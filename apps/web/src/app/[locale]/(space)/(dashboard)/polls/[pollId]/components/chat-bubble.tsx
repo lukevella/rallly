@@ -6,13 +6,13 @@ import { useTranslation } from "@/i18n/client";
 
 /**
  * A note or comment as a chat bubble, clamped to three lines with a toggle.
- * Plain drops the bubble for lists, where the text sits under a name.
+ * Neutral drops the primary tint, for lists where many sit together.
  */
 export function ChatBubble({
-  plain = false,
+  neutral = false,
   children,
 }: {
-  plain?: boolean;
+  neutral?: boolean;
   children: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -36,9 +36,8 @@ export function ChatBubble({
   return (
     <blockquote
       className={cn(
-        "flex w-fit max-w-prose flex-col items-start gap-1",
-        !plain &&
-          "rounded-2xl rounded-tl-sm bg-primary/15 px-3 py-2 dark:bg-primary/25",
+        "flex w-fit max-w-prose flex-col items-start gap-1 rounded-2xl rounded-tl-sm px-3 py-2",
+        neutral ? "bg-foreground/5" : "bg-primary/15 dark:bg-primary/25",
       )}
     >
       <p

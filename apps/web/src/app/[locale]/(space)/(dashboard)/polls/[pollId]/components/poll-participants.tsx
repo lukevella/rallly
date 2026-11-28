@@ -64,7 +64,7 @@ export function PollParticipants({
 
 function ParticipantRow({ participant }: { participant: Participant }) {
   return (
-    <li className="col-span-full grid grid-cols-subgrid items-center gap-y-0.5 py-2.5 pr-3 pl-5">
+    <li className="col-span-full grid grid-cols-subgrid items-center gap-y-1 py-2.5 pr-3 pl-5">
       <OptimizedAvatarImage
         size="sm"
         name={participant.name}
@@ -89,7 +89,7 @@ function ParticipantRow({ participant }: { participant: Participant }) {
       {/* Under the name, past the avatar. */}
       {participant.note ? (
         <div className="col-start-2 -col-end-1 text-sm">
-          <ChatBubble plain>{participant.note}</ChatBubble>
+          <ChatBubble neutral>{participant.note}</ChatBubble>
         </div>
       ) : null}
     </li>
