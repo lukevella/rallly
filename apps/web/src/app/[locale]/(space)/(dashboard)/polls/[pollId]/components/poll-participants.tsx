@@ -8,7 +8,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
-import { MoreHorizontalIcon, TrashIcon } from "lucide-react";
+import {
+  LinkIcon,
+  MailIcon,
+  MoreHorizontalIcon,
+  TrashIcon,
+} from "lucide-react";
 import type React from "react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import {
@@ -64,14 +69,21 @@ function ParticipantRow({ participant }: { participant: Participant }) {
       />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="min-w-0">
-          <p className="truncate font-medium text-sm">{participant.name}</p>
+          <p className="truncate text-sm">{participant.name}</p>
           <p className="flex items-center gap-1.5 text-muted-foreground text-xs">
+            {/* How they responded, as an icon named for screen readers. */}
             {participant.viaInvite ? (
-              <Trans i18nKey="overviewViaInvite" defaults="Email invite" />
+              <MailIcon className="size-3.5 shrink-0" aria-hidden="true" />
             ) : (
-              <Trans i18nKey="overviewViaLink" defaults="Shared link" />
+              <LinkIcon className="size-3.5 shrink-0" aria-hidden="true" />
             )}
-            <span aria-hidden="true">·</span>
+            <span className="sr-only">
+              {participant.viaInvite ? (
+                <Trans i18nKey="overviewViaInvite" defaults="Email invite" />
+              ) : (
+                <Trans i18nKey="overviewViaLink" defaults="Shared link" />
+              )}
+            </span>
             <RelativeTime value={participant.respondedAt} />
           </p>
         </div>
