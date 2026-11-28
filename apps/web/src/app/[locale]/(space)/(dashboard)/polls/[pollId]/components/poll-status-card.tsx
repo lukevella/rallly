@@ -205,10 +205,7 @@ export function ViewInvitePageButton({ inviteLink }: { inviteLink: string }) {
       rel="noopener noreferrer"
       className={buttonVariants()}
     >
-      <Trans
-        i18nKey="pollStatusCardViewInvitePage"
-        defaults="View invite page"
-      />
+      <Trans i18nKey="invitePage" defaults="Invite page" />
       <ExternalLinkIcon data-icon="inline-end" aria-hidden="true" />
     </a>
   );
