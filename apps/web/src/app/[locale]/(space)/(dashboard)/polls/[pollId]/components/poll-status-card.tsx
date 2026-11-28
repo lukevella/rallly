@@ -9,7 +9,6 @@ import {
   AlertTitle,
 } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
-import { toast } from "@rallly/ui/sonner";
 import copy from "copy-to-clipboard";
 import {
   CalendarCheckIcon,
@@ -18,7 +17,7 @@ import {
   PlayIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import type React from "react";
+import React from "react";
 import { AddToCalendarButton } from "@/features/calendars/components/add-to-calendar-button";
 import { usePoll } from "@/features/poll/client";
 import {
@@ -169,9 +168,13 @@ function ReopenButton({ pollId }: { pollId: string }) {
   );
 }
 
+/** Reads Copied for two seconds after a copy, in place of a toast. */
 export function CopyLinkButton({ inviteLink }: { inviteLink: string }) {
   const { t } = useTranslation();
   const poll = usePoll();
+  const [copied, setCopied] = React.useState(false);
+  const timeout = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  React.useEffect(() => () => clearTimeout(timeout.current), []);
   return (
     <Button
       variant="ghost"
@@ -181,11 +184,21 @@ export function CopyLinkButton({ inviteLink }: { inviteLink: string }) {
           ...pollEventProperties({ pollId: poll.id, spaceId: poll.spaceId }),
         });
         if (copy(inviteLink)) {
-          toast.success(t("linkCopied", { defaultValue: "Link copied" }));
+          setCopied(true);
+          clearTimeout(timeout.current);
+          timeout.current = setTimeout(() => setCopied(false), 2000);
         }
       }}
     >
-      <Trans i18nKey="copy" defaults="Copy" />
+      {copied ? (
+        <Trans i18nKey="copied" defaults="Copied" />
+      ) : (
+        <Trans i18nKey="copy" defaults="Copy" />
+      )}
+      {/* The label above is hidden by aria-label, so the copy is announced here. */}
+      <span className="sr-only" aria-live="polite">
+        {copied ? t("linkCopied", { defaultValue: "Link copied" }) : null}
+      </span>
     </Button>
   );
 }
