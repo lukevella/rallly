@@ -92,12 +92,7 @@ export function PollStatusCard({
       ) : null}
       <StatusCard
         inviteLink={inviteLink}
-        actions={
-          <>
-            <CopyLinkButton inviteLink={inviteLink} />
-            <ViewInvitePageButton inviteLink={inviteLink} />
-          </>
-        }
+        actions={<CopyLinkButton inviteLink={inviteLink} />}
       />
     </div>
   );
@@ -180,6 +175,7 @@ export function CopyLinkButton({ inviteLink }: { inviteLink: string }) {
   return (
     <Button
       variant="ghost"
+      aria-label={t("copyInviteLink", { defaultValue: "Copy invite link" })}
       onClick={() => {
         posthog?.capture("poll_page:invite_link_copy", {
           ...pollEventProperties({ pollId: poll.id, spaceId: poll.spaceId }),
@@ -189,7 +185,7 @@ export function CopyLinkButton({ inviteLink }: { inviteLink: string }) {
         }
       }}
     >
-      <Trans i18nKey="copyInviteLink" defaults="Copy invite link" />
+      <Trans i18nKey="copy" defaults="Copy" />
     </Button>
   );
 }
