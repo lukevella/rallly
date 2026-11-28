@@ -115,10 +115,6 @@ export default async function Page({
               />
               <PollStats
                 responseCount={participants.length}
-                invitedCount={invites.length}
-                respondedInviteCount={
-                  invites.filter((invite) => invite.participantId).length
-                }
                 inviteAction={
                   <ShareButton pollId={poll.id} pollStatus={poll.status} />
                 }

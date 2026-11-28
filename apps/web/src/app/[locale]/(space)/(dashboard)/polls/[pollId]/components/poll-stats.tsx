@@ -32,13 +32,11 @@ type Participant = {
 };
 
 /**
- * Two cards: who has responded (with email invite progress and the way to
- * invite more), and the best date so far with a shortcut to finalize it.
+ * Two cards: how many have responded (with the way to invite more), and the
+ * best date so far with a shortcut to finalize it.
  */
 export function PollStats({
   responseCount,
-  invitedCount,
-  respondedInviteCount,
   inviteAction,
   options,
   participants,
@@ -46,8 +44,6 @@ export function PollStats({
   canFinalize,
 }: {
   responseCount: number;
-  invitedCount: number;
-  respondedInviteCount: number;
   /** Sits in the responses card's top right corner. */
   inviteAction?: React.ReactNode;
   options: Option[];
@@ -67,25 +63,6 @@ export function PollStats({
         </StatCardHeader>
         <StatCardFooter className="items-center">
           <StatCardValue>{responseCount}</StatCardValue>
-          {invitedCount > 0 ? (
-            <span className="flex items-center gap-2 text-muted-foreground text-sm">
-              {invitedCount > respondedInviteCount ? (
-                <Trans
-                  i18nKey="pollStatsAwaiting"
-                  defaults="Awaiting {count}"
-                  values={{ count: invitedCount - respondedInviteCount }}
-                />
-              ) : (
-                <span className="sr-only">
-                  <Trans
-                    i18nKey="pollStatsAllInviteesResponded"
-                    defaults="All invitees responded"
-                  />
-                </span>
-              )}
-              <ProgressDonut value={respondedInviteCount} max={invitedCount} />
-            </span>
-          ) : null}
         </StatCardFooter>
       </StatCard>
       <BestDateCard
@@ -292,7 +269,7 @@ function BestDateCard({
   );
 }
 
-/** A share as a ring: invitees who responded, or respondents who can make a date. */
+/** Respondents who can make a date, as a ring. */
 function ProgressDonut({
   value,
   secondary = 0,
