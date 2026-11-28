@@ -131,6 +131,22 @@ export default async function Page({
                 canFinalize={poll.status !== "scheduled"}
               />
               <PollSections>
+                <PollInvitees
+                  pollId={poll.id}
+                  pollStatus={poll.status}
+                  initialInvites={invites.map((invite) =>
+                    toPollInviteListItem({ pollId: poll.id, invite }),
+                  )}
+                  title={
+                    <Trans
+                      t={t}
+                      i18n={i18n}
+                      ns="app"
+                      i18nKey="pollInviteesHeading"
+                      defaults="Invitees"
+                    />
+                  }
+                />
                 <PollResults
                   title={
                     <Trans
@@ -160,22 +176,6 @@ export default async function Page({
                     }
                   />
                 ) : null}
-                <PollInvitees
-                  pollId={poll.id}
-                  pollStatus={poll.status}
-                  initialInvites={invites.map((invite) =>
-                    toPollInviteListItem({ pollId: poll.id, invite }),
-                  )}
-                  title={
-                    <Trans
-                      t={t}
-                      i18n={i18n}
-                      ns="app"
-                      i18nKey="pollInviteesHeading"
-                      defaults="Invitees"
-                    />
-                  }
-                />
                 {activity.length > 0 || comments.length > 0 ? (
                   <PollActivitySection
                     activity={activity}
