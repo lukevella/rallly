@@ -179,6 +179,7 @@ export function CopyLinkButton({ inviteLink }: { inviteLink: string }) {
   const poll = usePoll();
   return (
     <Button
+      variant="ghost"
       onClick={() => {
         posthog?.capture("poll_page:invite_link_copy", {
           ...pollEventProperties({ pollId: poll.id, spaceId: poll.spaceId }),
@@ -206,7 +207,7 @@ export function ViewInvitePageButton({ inviteLink }: { inviteLink: string }) {
       }
       target="_blank"
       rel="noopener noreferrer"
-      className={buttonVariants({ variant: "primary" })}
+      className={buttonVariants()}
     >
       <Trans
         i18nKey="pollStatusCardViewInvitePage"
