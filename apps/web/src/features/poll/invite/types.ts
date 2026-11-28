@@ -5,6 +5,7 @@ export type PollInviteListItem = {
   email: string;
   status: PollInviteStatus;
   inviteUrl: string;
+  sentAt: Date;
 };
 
 export type BallotVote = "yes" | "ifNeedBe" | "no";

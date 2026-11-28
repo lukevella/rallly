@@ -11,12 +11,14 @@ import { PollProvider } from "@/features/poll/client";
 import { NotificationToggle } from "@/features/poll/components/notification-toggle";
 import { PollAdminMenu } from "@/features/poll/components/poll-admin-menu";
 import { loadPollInvites } from "@/features/poll/invite/loaders";
+import { toPollInviteListItem } from "@/features/poll/invite/utils";
 import { loadAdminPoll, loadPollActivity } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { getTranslation } from "@/i18n/server";
 import { PollActivitySection } from "./components/poll-activity";
 import { PollBreadcrumb } from "./components/poll-breadcrumb";
 import { PollDetails } from "./components/poll-details";
+import { PollInvitees } from "./components/poll-invitees";
 import { PollParticipants } from "./components/poll-participants";
 import { PollResults } from "./components/poll-results";
 import { PollSections } from "./components/poll-section";
@@ -158,6 +160,21 @@ export default async function Page({
                     }
                   />
                 ) : null}
+                <PollInvitees
+                  pollId={poll.id}
+                  initialInvites={invites.map((invite) =>
+                    toPollInviteListItem({ pollId: poll.id, invite }),
+                  )}
+                  title={
+                    <Trans
+                      t={t}
+                      i18n={i18n}
+                      ns="app"
+                      i18nKey="pollInviteesHeading"
+                      defaults="Invitees"
+                    />
+                  }
+                />
                 {activity.length > 0 || comments.length > 0 ? (
                   <PollActivitySection
                     activity={activity}

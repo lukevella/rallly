@@ -893,6 +893,7 @@
   "pollDeletedDescription": "It may have been deleted by its creator or removed after a period of inactivity.",
   "pollDeletedTitle": "This poll has been deleted",
   "pollDeleteError": "Failed to delete poll",
+  "pollInviteesHeading": "Invitees",
   "pollNotFoundDescription": "We couldn't find the poll you're looking for.",
   "pollNotificationsDescription": "Get notified by email when there is activity on your polls",
   "pollParticipantsActions": "Actions for {name}",

@@ -1,3 +1,4 @@
+import { shortUrl } from "@rallly/utils/absolute-url";
 import { EMAIL_INVITES_PER_SEAT_PER_MONTH } from "@/features/poll/invite/constants";
 import { instantToWallTime } from "@/lib/datetime/wall-time";
 import type {
@@ -7,6 +8,7 @@ import type {
   BallotTallies,
   BallotViewer,
   BallotVote,
+  PollInviteListItem,
 } from "./types";
 
 export type PollInviteStatus = "sent" | "opened" | "responded";
@@ -43,6 +45,30 @@ export function getPollInvitePath({
   token: string;
 }) {
   return `/invite/${pollId}?token=${token}`;
+}
+
+/** An invite as the host's lists show it: one shape for the page and the API. */
+export function toPollInviteListItem({
+  pollId,
+  invite,
+}: {
+  pollId: string;
+  invite: {
+    id: string;
+    email: string;
+    token: string;
+    openedAt: Date | null;
+    participantId: string | null;
+    createdAt: Date;
+  };
+}): PollInviteListItem {
+  return {
+    id: invite.id,
+    email: invite.email,
+    status: derivePollInviteStatus(invite),
+    inviteUrl: shortUrl(getPollInvitePath({ pollId, token: invite.token })),
+    sentAt: invite.createdAt,
+  };
 }
 
 /**
