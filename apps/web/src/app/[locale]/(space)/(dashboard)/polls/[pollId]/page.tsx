@@ -22,13 +22,11 @@ import { PollInvitees } from "./components/poll-invitees";
 import { PollParticipants } from "./components/poll-participants";
 import { PollResults } from "./components/poll-results";
 import { PollSections } from "./components/poll-section";
-import { PollStats } from "./components/poll-stats";
 import {
   PollStatusCard,
   ViewInvitePageButton,
 } from "./components/poll-status-card";
 import { PollStatusLabel } from "./components/poll-status-label";
-import { ShareButton } from "./components/share-button";
 
 export default async function Page({
   params,
@@ -119,16 +117,6 @@ export default async function Page({
                 inviteLink={poll.inviteLink}
                 event={poll.event}
                 floating={poll.timeZone === null}
-              />
-              <PollStats
-                responseCount={participants.length}
-                inviteAction={
-                  <ShareButton pollId={poll.id} pollStatus={poll.status} />
-                }
-                options={poll.options}
-                participants={participants}
-                timeZone={poll.timeZone}
-                canFinalize={poll.status !== "scheduled"}
               />
               <PollSections>
                 <PollInvitees

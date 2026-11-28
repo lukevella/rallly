@@ -359,9 +359,8 @@ test.describe("Booking a poll", () => {
 
     await loginWithEmail(page, { email: BOOKING_HOST_EMAIL });
     await page.goto(`/polls/${poll.id}`);
-    await page
-      .getByRole("button", { name: "Pick this date", exact: true })
-      .click();
+    // The poll's only date, picked from its results row.
+    await page.getByRole("button", { name: /^Pick / }).click();
 
     const dialog = page.getByRole("dialog");
 

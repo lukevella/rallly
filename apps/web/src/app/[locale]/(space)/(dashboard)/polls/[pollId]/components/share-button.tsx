@@ -19,7 +19,7 @@ export function ShareButton({
   const share = useSharePollDialog(pollId);
   return (
     <>
-      <Button size="sm" onClick={() => share.open("manual")}>
+      <Button onClick={() => share.open("manual")}>
         <MailIcon data-icon="inline-start" aria-hidden="true" />
         <Trans i18nKey="pollStatsInviteByEmail" defaults="Invite by email" />
       </Button>

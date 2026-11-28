@@ -10,8 +10,8 @@ import { RouterLoadingIndicator } from "@/components/router-loading-indicator";
 import { PollBreadcrumb } from "./components/poll-breadcrumb";
 
 /**
- * The page's outline: title and facts, the share bar, the two stat cards, the
- * results card and the activity log.
+ * The page's outline: title and facts, the share bar, then each section's
+ * heading over its card: invitees, results and the activity log.
  */
 export default function Loading() {
   return (
@@ -34,22 +34,10 @@ export default function Loading() {
                 <Skeleton className="h-4 w-48" />
                 <Skeleton className="h-8 w-56" />
               </section>
-              <div className="flex gap-4 overflow-hidden">
-                {[0, 1].map((i) => (
-                  <div
-                    key={i}
-                    className="flex min-h-32 min-w-72 flex-1 flex-col justify-between rounded-xl bg-card p-4 ring-1 ring-button-outline ring-inset sm:min-w-64 dark:bg-foreground/[0.03]"
-                  >
-                    <Skeleton className="h-7 w-32" />
-                    <Skeleton className="h-8 w-16" />
-                  </div>
-                ))}
-              </div>
+              <SectionHeadingSkeleton />
+              <div className="h-24 rounded-xl bg-card ring-1 ring-button-outline ring-inset dark:bg-foreground/[0.03]" />
+              <SectionHeadingSkeleton />
               <section className="overflow-hidden rounded-xl border border-button-outline bg-card dark:bg-foreground/[0.03]">
-                <div className="flex h-14 items-center justify-between border-button-outline border-b px-5">
-                  <Skeleton className="h-4 w-20" />
-                  <Skeleton className="h-8 w-48" />
-                </div>
                 {Array.from({ length: 4 }, (_, i) => (
                   <div
                     // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
@@ -61,8 +49,8 @@ export default function Loading() {
                   </div>
                 ))}
               </section>
+              <SectionHeadingSkeleton />
               <section className="flex flex-col gap-4 px-1">
-                <Skeleton className="h-4 w-16" />
                 {Array.from({ length: 3 }, (_, i) => (
                   <div
                     // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
@@ -82,5 +70,15 @@ export default function Loading() {
         </PageContent>
       </PageShell>
     </>
+  );
+}
+
+/** A section's title and the line under it. */
+function SectionHeadingSkeleton() {
+  return (
+    <div className="flex flex-col gap-2 px-1 pt-8">
+      <Skeleton className="h-4 w-20" />
+      <Skeleton className="h-4 w-64" />
+    </div>
   );
 }

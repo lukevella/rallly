@@ -101,17 +101,11 @@ test.describe("poll admin page", () => {
     await loginWithEmail(page, { email: HOST_EMAIL });
     await page.goto(`/polls/${poll.id}`);
 
-    // One best date: the card shows it with no tied dates to step through,
-    // and the results star only that row (its label and the card heading).
+    // One best date: the results star only that row, sorted to the top.
     await expect(page.getByText(/Sep 10/).first()).toBeVisible();
-    await expect(page.getByText("Best date", { exact: true })).toHaveCount(2);
-    await expect(
-      page.getByRole("button", { name: "Next tied date" }),
-    ).toHaveCount(0);
+    await expect(page.getByText("Best date", { exact: true })).toHaveCount(1);
 
-    await page
-      .getByRole("button", { name: "Pick this date", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^Pick .*Sep 10/ }).click();
     const dialog = page.getByRole("dialog");
     await expect(
       dialog.getByRole("heading", { name: "Choose who to notify" }),
