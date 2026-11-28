@@ -58,7 +58,7 @@ import { AvailabilityPopover } from "./availability-popover";
 import { ChatBubble } from "./chat-bubble";
 import { FinalizeDialog } from "./finalize-dialog";
 import { optionZone } from "./option-date";
-import { PollSection, PollSectionEmpty } from "./poll-section";
+import { PollSectionEmpty } from "./poll-section";
 
 type Option = { id: string; startTime: Date; duration: number };
 type Participant = {
@@ -76,13 +76,11 @@ type View = "list" | "table";
 
 /** Every option with its availability, sortable by popularity or date. */
 export function PollResults({
-  title,
   options,
   participants,
   timeZone,
   canPick,
 }: {
-  title: React.ReactNode;
   options: Option[];
   participants: Participant[];
   /** Null for a poll whose times float: shown as entered, not converted. */
@@ -120,38 +118,7 @@ export function PollResults({
     !options.every((option) => option.duration === options[0]?.duration);
   const bestIds = bestOptionIds(ranked);
   const topOptions = ranked.filter((option) => bestIds.has(option.id));
-  const topOption = topOptions.length === 1 ? topOptions[0] : undefined;
-  const summary = topOption ? (
-    <Trans
-      i18nKey="pollResultsSummaryBest"
-      defaults="Best match: {date}"
-      values={{
-        date: [
-          formatDateTime(
-            topOption.startTime,
-            "weekdayMonthDayShort",
-            optionZone(topOption, timeZone === null),
-          ),
-          topOption.duration > 0
-            ? formatDateTime(
-                topOption.startTime,
-                "time",
-                optionZone(topOption, timeZone === null),
-              )
-            : null,
-        ]
-          .filter(Boolean)
-          .join(", "),
-      }}
-    />
-  ) : topOptions.length > 1 ? (
-    <Trans
-      i18nKey="pollResultsSummaryTied"
-      defaults="{count} dates tied for best"
-      values={{ count: topOptions.length }}
-    />
-  ) : null;
-
+  const _topOption = topOptions.length === 1 ? topOptions[0] : undefined;
   const pickLabel = canPick
     ? (option: TableOption) =>
         t("pollResultsPickDate", {
@@ -190,12 +157,16 @@ export function PollResults({
       }
     : undefined;
   return (
-    <PollSection
-      id="poll-results"
-      title={title}
-      summary={summary}
-      flush={rows.length > 0}
-      action={
+    // Titled above the card with the response count, controls beside it.
+    <section aria-labelledby="poll-results" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
+        <h2 id="poll-results" className="font-medium text-sm">
+          <Trans
+            i18nKey="pollResultsResponseCount"
+            defaults="{count, plural, =0 {No responses} one {# response} other {# responses}}"
+            values={{ count: participants.length }}
+          />
+        </h2>
         <div className="flex flex-wrap items-center gap-2">
           {rows.length > 0 ? <ExportCsvButton /> : null}
           {rows.length > 0 ? (
@@ -256,44 +227,47 @@ export function PollResults({
             </SegmentedControl>
           ) : null}
         </div>
-      }
-    >
-      {rows.length === 0 ? (
-        <PollSectionEmpty>
-          <Trans
-            i18nKey="pollResultsEmpty"
-            defaults="This poll has no dates."
+      </div>
+      <div className="overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]">
+        {rows.length === 0 ? (
+          <div className="p-5">
+            <PollSectionEmpty>
+              <Trans
+                i18nKey="pollResultsEmpty"
+                defaults="This poll has no dates."
+              />
+            </PollSectionEmpty>
+          </div>
+        ) : view === "table" ? (
+          <ResultsTable
+            options={rows}
+            participants={participants}
+            floating={timeZone === null}
+            hasTimes={hasTimes}
+            bestIds={bestIds}
+            showDuration={showEndTime}
+            onPick={onPick}
           />
-        </PollSectionEmpty>
-      ) : view === "table" ? (
-        <ResultsTable
-          options={rows}
-          participants={participants}
-          floating={timeZone === null}
-          hasTimes={hasTimes}
-          bestIds={bestIds}
-          showDuration={showEndTime}
-          onPick={onPick}
-        />
-      ) : (
-        <ResultsList
-          options={rows}
-          participants={participants}
-          floating={timeZone === null}
-          hasTimes={hasTimes}
-          showEndTime={showEndTime}
-          bestIds={bestIds}
-          pickLabel={pickLabel}
-          onPick={onPick}
-        />
-      )}
-      {pickedOptionId ? (
-        <FinalizeDialog
-          {...finalizeDialog.dialogProps}
-          optionId={pickedOptionId}
-        />
-      ) : null}
-    </PollSection>
+        ) : (
+          <ResultsList
+            options={rows}
+            participants={participants}
+            floating={timeZone === null}
+            hasTimes={hasTimes}
+            showEndTime={showEndTime}
+            bestIds={bestIds}
+            pickLabel={pickLabel}
+            onPick={onPick}
+          />
+        )}
+        {pickedOptionId ? (
+          <FinalizeDialog
+            {...finalizeDialog.dialogProps}
+            optionId={pickedOptionId}
+          />
+        ) : null}
+      </div>
+    </section>
   );
 }
 

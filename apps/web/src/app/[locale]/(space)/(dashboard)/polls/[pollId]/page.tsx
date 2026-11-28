@@ -148,15 +148,6 @@ export default async function Page({
                   }
                 />
                 <PollResults
-                  title={
-                    <Trans
-                      t={t}
-                      i18n={i18n}
-                      ns="app"
-                      i18nKey="pollResultsHeading"
-                      defaults="Results"
-                    />
-                  }
                   options={poll.options}
                   participants={tableParticipants}
                   timeZone={poll.timeZone}
