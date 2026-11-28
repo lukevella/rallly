@@ -23,7 +23,6 @@ import {
 import { Trans, useTranslation } from "@/i18n/client";
 import { RelativeTime } from "@/lib/datetime/relative-time";
 import { ChatBubble } from "./chat-bubble";
-import { PollSection } from "./poll-section";
 
 type Participant = {
   id: string;
@@ -44,18 +43,23 @@ export function PollParticipants({
   participants: Participant[];
 }) {
   return (
-    <PollSection
-      id="poll-participants"
-      title={title}
-      count={participants.length}
-      flush
+    // Titled above the card, like Activity.
+    <section
+      aria-labelledby="poll-participants"
+      className="flex flex-col gap-4"
     >
-      <ul className="divide-y divide-button-outline">
+      <h2 id="poll-participants" className="px-1 font-medium text-sm">
+        {title}
+        <span className="ml-2 font-normal text-muted-foreground tabular-nums">
+          {participants.length}
+        </span>
+      </h2>
+      <ul className="divide-y divide-button-outline overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]">
         {participants.map((participant) => (
           <ParticipantRow key={participant.id} participant={participant} />
         ))}
       </ul>
-    </PollSection>
+    </section>
   );
 }
 
