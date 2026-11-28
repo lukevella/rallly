@@ -22,12 +22,15 @@ import {
 } from "@/features/poll/utils";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTime } from "@/lib/datetime/client";
+import { AvailabilityPopover } from "./availability-popover";
 import { FinalizeDialog } from "./finalize-dialog";
 import { optionZone } from "./option-date";
 
 type Option = { id: string; startTime: Date; duration: number };
 type Participant = {
   id: string;
+  name: string;
+  image: string | null;
   votes: { optionId: string; type: VoteType }[];
 };
 
@@ -239,22 +242,13 @@ function BestDateCard({
           </span>
         )}
         {current ? (
-          <span className="flex shrink-0 items-center">
-            <span className="sr-only">
-              <Trans
-                i18nKey="pollStatsCanMakeItOfTotal"
-                defaults="{count} of {total} can make it"
-                values={{
-                  count:
-                    current.votes.yes.length + current.votes.ifNeedBe.length,
-                  total: participants.length,
-                }}
-              />
-            </span>
-            <ProgressDonut
-              value={current.votes.yes.length}
-              secondary={current.votes.ifNeedBe.length}
-              max={participants.length}
+          <span className="-me-2 shrink-0">
+            <AvailabilityPopover
+              option={current}
+              participants={participants}
+              floating={floating}
+              highlight
+              view="best_date"
             />
           </span>
         ) : null}
@@ -266,65 +260,5 @@ function BestDateCard({
         />
       ) : null}
     </StatCard>
-  );
-}
-
-/** Respondents who can make a date, as a ring. */
-function ProgressDonut({
-  value,
-  secondary = 0,
-  max,
-}: {
-  value: number;
-  /** A second share after the first, in amber: if need be votes. */
-  secondary?: number;
-  max: number;
-}) {
-  const radius = 16;
-  const circumference = 2 * Math.PI * radius;
-  const primaryLength = max > 0 ? (value / max) * circumference : 0;
-  const secondaryLength = max > 0 ? (secondary / max) * circumference : 0;
-  // Round caps would overlap where two segments meet.
-  const linecap = secondary > 0 ? "butt" : "round";
-  return (
-    <svg
-      viewBox="0 0 40 40"
-      aria-hidden="true"
-      className="size-8 shrink-0 -rotate-90"
-    >
-      <circle
-        cx="20"
-        cy="20"
-        r={radius}
-        fill="none"
-        strokeWidth="4"
-        className="stroke-foreground/10"
-      />
-      {primaryLength > 0 ? (
-        <circle
-          cx="20"
-          cy="20"
-          r={radius}
-          fill="none"
-          strokeWidth="4"
-          strokeLinecap={linecap}
-          strokeDasharray={`${primaryLength} ${circumference}`}
-          className="stroke-green-500"
-        />
-      ) : null}
-      {secondaryLength > 0 ? (
-        <circle
-          cx="20"
-          cy="20"
-          r={radius}
-          fill="none"
-          strokeWidth="4"
-          strokeLinecap={linecap}
-          strokeDasharray={`${secondaryLength} ${circumference}`}
-          strokeDashoffset={-primaryLength}
-          className="stroke-amber-400"
-        />
-      ) : null}
-    </svg>
   );
 }

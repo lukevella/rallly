@@ -930,7 +930,6 @@
   "pollsListStatus": "Status",
   "pollsListStatusFilter": "Filter by status",
   "pollStatsBestDate": "Best date",
-  "pollStatsCanMakeItOfTotal": "{count} of {total} can make it",
   "pollStatsInviteByEmail": "Invite by email",
   "pollStatsNextTiedDate": "Next tied date",
   "pollStatsNoAvailableDate": "No dates with availability yet",
