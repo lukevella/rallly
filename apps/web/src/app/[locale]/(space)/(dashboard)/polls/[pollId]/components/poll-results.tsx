@@ -398,9 +398,7 @@ function BreakdownList({
               />
               <VoteDot type={type} />
             </span>
-            <span className="truncate text-muted-foreground">
-              {participant.name}
-            </span>
+            <span className="truncate text-foreground">{participant.name}</span>
           </li>
         ) : null;
       })}
