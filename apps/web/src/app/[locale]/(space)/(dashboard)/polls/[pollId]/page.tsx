@@ -17,6 +17,7 @@ import { getTranslation } from "@/i18n/server";
 import { PollActivitySection } from "./components/poll-activity";
 import { PollBreadcrumb } from "./components/poll-breadcrumb";
 import { PollDetails } from "./components/poll-details";
+import { PollParticipants } from "./components/poll-participants";
 import { PollResults } from "./components/poll-results";
 import { PollSections } from "./components/poll-section";
 import { PollStats } from "./components/poll-stats";
@@ -143,6 +144,20 @@ export default async function Page({
                   timeZone={poll.timeZone}
                   canPick={poll.status !== "scheduled"}
                 />
+                {tableParticipants.length > 0 ? (
+                  <PollParticipants
+                    participants={tableParticipants}
+                    title={
+                      <Trans
+                        t={t}
+                        i18n={i18n}
+                        ns="app"
+                        i18nKey="pollParticipantsHeading"
+                        defaults="Participants"
+                      />
+                    }
+                  />
+                ) : null}
                 {activity.length > 0 || comments.length > 0 ? (
                   <PollActivitySection
                     activity={activity}
