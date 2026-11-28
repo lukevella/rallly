@@ -4,8 +4,17 @@ import { cn } from "@rallly/ui";
 import React from "react";
 import { useTranslation } from "@/i18n/client";
 
-/** A note or comment as a chat bubble, clamped to three lines with a toggle. */
-export function ChatBubble({ children }: { children: React.ReactNode }) {
+/**
+ * A note or comment as a chat bubble, clamped to three lines with a toggle.
+ * Plain drops the bubble for lists, where the text sits under a name.
+ */
+export function ChatBubble({
+  plain = false,
+  children,
+}: {
+  plain?: boolean;
+  children: React.ReactNode;
+}) {
   const { t } = useTranslation();
   const ref = React.useRef<HTMLParagraphElement>(null);
   const [expanded, setExpanded] = React.useState(false);
@@ -27,8 +36,9 @@ export function ChatBubble({ children }: { children: React.ReactNode }) {
   return (
     <blockquote
       className={cn(
-        "flex w-fit max-w-prose flex-col items-start gap-1 rounded-2xl rounded-tl-sm px-3 py-2",
-        "bg-primary/15 dark:bg-primary/25",
+        "flex w-fit max-w-prose flex-col items-start gap-1",
+        !plain &&
+          "rounded-2xl rounded-tl-sm bg-primary/15 px-3 py-2 dark:bg-primary/25",
       )}
     >
       <p

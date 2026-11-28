@@ -51,7 +51,9 @@ export function PollParticipants({
           {participants.length}
         </span>
       </h2>
-      <ul className="divide-y divide-button-outline overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]">
+      {/* One grid for every row, so names, emails and times line up. Phones
+        drop the email and badge columns. */}
+      <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-button-outline overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground sm:grid-cols-[auto_minmax(0,max-content)_minmax(0,1fr)_auto_auto_auto] dark:bg-foreground/[0.03]">
         {participants.map((participant) => (
           <ParticipantRow key={participant.id} participant={participant} />
         ))}
@@ -62,41 +64,32 @@ export function PollParticipants({
 
 function ParticipantRow({ participant }: { participant: Participant }) {
   return (
-    <li className="flex flex-col gap-2 py-2.5 pr-3 pl-5">
-      <div className="flex min-w-0 items-center gap-3">
-        <OptimizedAvatarImage
-          size="sm"
-          name={participant.name}
-          src={participant.image ?? undefined}
-        />
-        <p className="flex min-w-0 flex-1 items-baseline gap-2 text-sm">
-          <span className="truncate">{participant.name}</span>
-          {/* Gives way first, so the name keeps its room; on phones the
-            name takes the whole line. */}
-          {participant.email ? (
-            <span className="hidden shrink-[100] truncate text-muted-foreground sm:inline">
-              {participant.email}
-            </span>
-          ) : null}
-        </p>
+    <li className="col-span-full grid grid-cols-subgrid items-center gap-y-0.5 py-2.5 pr-3 pl-5">
+      <OptimizedAvatarImage
+        size="sm"
+        name={participant.name}
+        src={participant.image ?? undefined}
+      />
+      <span className="truncate text-sm">{participant.name}</span>
+      <span className="truncate text-muted-foreground text-sm max-sm:hidden">
+        {participant.email}
+      </span>
+      {/* Present but empty without an invite, so the columns stay put. */}
+      <span className="flex max-sm:hidden">
         {participant.viaInvite ? (
-          <Badge
-            variant="secondary"
-            size="sm"
-            className="shrink-0 max-sm:hidden"
-          >
+          <Badge variant="secondary" size="sm">
             <Trans i18nKey="pollParticipantsInvited" defaults="Invited" />
           </Badge>
         ) : null}
-        <span className="shrink-0 whitespace-nowrap text-muted-foreground text-sm">
-          <RelativeTime value={participant.respondedAt} />
-        </span>
-        <ParticipantActions participant={participant} />
-      </div>
-      {/* Indented past the avatar, so the note sits under the name. */}
+      </span>
+      <span className="whitespace-nowrap text-end text-muted-foreground text-sm">
+        <RelativeTime value={participant.respondedAt} />
+      </span>
+      <ParticipantActions participant={participant} />
+      {/* Under the name, past the avatar. */}
       {participant.note ? (
-        <div className="pl-9 text-sm">
-          <ChatBubble>{participant.note}</ChatBubble>
+        <div className="col-start-2 -col-end-1 text-sm">
+          <ChatBubble plain>{participant.note}</ChatBubble>
         </div>
       ) : null}
     </li>
