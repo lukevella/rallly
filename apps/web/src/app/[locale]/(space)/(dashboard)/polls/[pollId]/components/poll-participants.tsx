@@ -1,5 +1,6 @@
 "use client";
 
+import { Badge } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
@@ -8,12 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
-import {
-  LinkIcon,
-  MailIcon,
-  MoreHorizontalIcon,
-  TrashIcon,
-} from "lucide-react";
+import { MoreHorizontalIcon, TrashIcon } from "lucide-react";
 import type React from "react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import {
@@ -27,6 +23,7 @@ import { ChatBubble } from "./chat-bubble";
 type Participant = {
   id: string;
   name: string;
+  email: string | null;
   image: string | null;
   note: string | null;
   respondedAt: Date;
@@ -65,39 +62,43 @@ export function PollParticipants({
 
 function ParticipantRow({ participant }: { participant: Participant }) {
   return (
-    <li className="flex items-start gap-3 py-3 pr-3 pl-5">
-      <OptimizedAvatarImage
-        size="md"
-        name={participant.name}
-        src={participant.image ?? undefined}
-      />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="min-w-0">
-          <p className="truncate text-sm">{participant.name}</p>
-          <p className="flex items-center gap-1.5 text-muted-foreground text-xs">
-            {/* How they responded, as an icon named for screen readers. */}
-            {participant.viaInvite ? (
-              <MailIcon className="size-3.5 shrink-0" aria-hidden="true" />
-            ) : (
-              <LinkIcon className="size-3.5 shrink-0" aria-hidden="true" />
-            )}
-            <span className="sr-only">
-              {participant.viaInvite ? (
-                <Trans i18nKey="overviewViaInvite" defaults="Email invite" />
-              ) : (
-                <Trans i18nKey="overviewViaLink" defaults="Shared link" />
-              )}
+    <li className="flex flex-col gap-2 py-2.5 pr-3 pl-5">
+      <div className="flex min-w-0 items-center gap-3">
+        <OptimizedAvatarImage
+          size="sm"
+          name={participant.name}
+          src={participant.image ?? undefined}
+        />
+        <p className="flex min-w-0 flex-1 items-baseline gap-2 text-sm">
+          <span className="truncate">{participant.name}</span>
+          {/* Gives way first, so the name keeps its room; on phones the
+            name takes the whole line. */}
+          {participant.email ? (
+            <span className="hidden shrink-[100] truncate text-muted-foreground sm:inline">
+              {participant.email}
             </span>
-            <RelativeTime value={participant.respondedAt} />
-          </p>
-        </div>
-        {participant.note ? (
-          <div className="text-sm">
-            <ChatBubble>{participant.note}</ChatBubble>
-          </div>
+          ) : null}
+        </p>
+        {participant.viaInvite ? (
+          <Badge
+            variant="secondary"
+            size="sm"
+            className="shrink-0 max-sm:hidden"
+          >
+            <Trans i18nKey="pollParticipantsInvited" defaults="Invited" />
+          </Badge>
         ) : null}
+        <span className="shrink-0 whitespace-nowrap text-muted-foreground text-sm">
+          <RelativeTime value={participant.respondedAt} />
+        </span>
+        <ParticipantActions participant={participant} />
       </div>
-      <ParticipantActions participant={participant} />
+      {/* Indented past the avatar, so the note sits under the name. */}
+      {participant.note ? (
+        <div className="pl-9 text-sm">
+          <ChatBubble>{participant.note}</ChatBubble>
+        </div>
+      ) : null}
     </li>
   );
 }
