@@ -60,6 +60,7 @@ export function toPollInviteListItem({
     openedAt: Date | null;
     participantId: string | null;
     createdAt: Date;
+    participant: { name: string; createdAt: Date } | null;
   };
 }): PollInviteListItem {
   return {
@@ -68,6 +69,12 @@ export function toPollInviteListItem({
     status: derivePollInviteStatus(invite),
     inviteUrl: shortUrl(getPollInvitePath({ pollId, token: invite.token })),
     sentAt: invite.createdAt,
+    response: invite.participant
+      ? {
+          name: invite.participant.name,
+          respondedAt: invite.participant.createdAt,
+        }
+      : null,
   };
 }
 

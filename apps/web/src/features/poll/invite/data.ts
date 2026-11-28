@@ -18,6 +18,7 @@ export async function listPollInvites({ pollId }: { pollId: string }) {
       openedAt: true,
       participantId: true,
       createdAt: true,
+      participant: { select: { name: true, createdAt: true } },
     },
     orderBy: { createdAt: "desc" },
   });

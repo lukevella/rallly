@@ -162,6 +162,7 @@ export default async function Page({
                 ) : null}
                 <PollInvitees
                   pollId={poll.id}
+                  pollStatus={poll.status}
                   initialInvites={invites.map((invite) =>
                     toPollInviteListItem({ pollId: poll.id, invite }),
                   )}
