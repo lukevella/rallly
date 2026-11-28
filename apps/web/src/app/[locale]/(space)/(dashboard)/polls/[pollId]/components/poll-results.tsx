@@ -846,7 +846,7 @@ function ResultsList({
     return (
       <li
         key={option.id}
-        className="col-span-full grid min-h-16 grid-cols-subgrid items-center gap-x-6 border-button-outline border-b py-4 pr-5 pl-4 last:border-b-0 hover:bg-foreground/[0.04] dark:hover:bg-foreground/[0.02]"
+        className="col-span-full grid min-h-14 grid-cols-subgrid items-center gap-x-6 border-button-outline border-b py-3 pr-5 pl-4 last:border-b-0 hover:bg-foreground/[0.04] dark:hover:bg-foreground/[0.02]"
       >
         <OptionDay option={option} floating={floating} />
         {hasTimes ? (
