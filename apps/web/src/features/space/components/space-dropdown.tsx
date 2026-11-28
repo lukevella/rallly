@@ -22,6 +22,7 @@ import {
   SettingsIcon,
   UserPlusIcon,
 } from "lucide-react";
+import { usePathname } from "next/navigation";
 import React from "react";
 import { Link } from "@/components/link";
 import { RouterLoadingIndicator } from "@/components/router-loading-indicator";
@@ -44,6 +45,7 @@ export function SpaceDropdown({
   }[];
 }) {
   const { data: activeSpace } = useSpace();
+  const pathname = usePathname();
   const [pendingSpaceId, setPendingSpaceId] = React.useState<string>();
 
   const setActiveSpace = useMutation(
@@ -105,7 +107,14 @@ export function SpaceDropdown({
               onValueChange={(value) => {
                 if (value === selectedSpaceId) return;
                 setPendingSpaceId(value);
-                setActiveSpace.mutate({ spaceId: value });
+                // A poll belongs to the space it was opened in, so leaving
+                // it for another space lands on that space's poll list.
+                setActiveSpace.mutate({
+                  spaceId: value,
+                  redirectTo: /\/polls\/[^/]+/.test(pathname)
+                    ? "/polls"
+                    : undefined,
+                });
               }}
             >
               {spaces.map((space) => (

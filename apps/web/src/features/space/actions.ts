@@ -3,6 +3,7 @@
 import { subject } from "@casl/ability";
 import { prisma } from "@rallly/database";
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import { createMiddleware } from "next-safe-action";
 import * as z from "zod";
 import { getInstancePolicy } from "@/features/instance-policy/data";
@@ -67,7 +68,12 @@ const spaceUpdateAbilityMiddleware = createMiddleware<{
 
 export const setActiveSpaceAction = authActionClient
   .metadata({ actionName: "set_active_space" })
-  .inputSchema(z.object({ spaceId: z.string() }))
+  .inputSchema(
+    z.object({
+      spaceId: z.string(),
+      redirectTo: z.literal("/polls").optional(),
+    }),
+  )
   .action(async ({ ctx, parsedInput }) => {
     const updated = await setActiveSpace({
       userId: ctx.user.id,
@@ -81,8 +87,6 @@ export const setActiveSpaceAction = authActionClient
       });
     }
 
-    refresh();
-
     track(ctx.user, {
       event: "space_set_active",
       properties: {
@@ -92,6 +96,12 @@ export const setActiveSpaceAction = authActionClient
         space: parsedInput.spaceId,
       },
     });
+
+    if (parsedInput.redirectTo) {
+      redirect(parsedInput.redirectTo);
+    }
+
+    refresh();
   });
 
 export const createSpaceAction = authActionClient
