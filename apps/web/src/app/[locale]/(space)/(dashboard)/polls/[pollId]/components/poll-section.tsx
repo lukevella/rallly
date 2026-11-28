@@ -26,7 +26,7 @@ export function PollSectionHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-1">
       <div className="min-w-0">
-        <h2 id={id} className="font-medium text-sm">
+        <h2 id={id} className="font-medium text-base">
           {title}
           {count !== undefined ? (
             <span className="ml-2 font-normal text-muted-foreground tabular-nums">

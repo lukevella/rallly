@@ -77,7 +77,7 @@ export default function Loading() {
 function SectionHeadingSkeleton() {
   return (
     <div className="flex flex-col gap-2 px-1 pt-8">
-      <Skeleton className="h-4 w-20" />
+      <Skeleton className="h-5 w-24" />
       <Skeleton className="h-4 w-64" />
     </div>
   );
