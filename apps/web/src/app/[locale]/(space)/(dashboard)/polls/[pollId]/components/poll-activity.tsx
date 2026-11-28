@@ -44,6 +44,7 @@ import {
 import { Trans } from "@/i18n/client";
 import { Time } from "@/lib/datetime/time";
 import { ChatBubble } from "./chat-bubble";
+import { PollSectionHeader } from "./poll-section";
 
 type ActivityRow = {
   id: string;
@@ -556,9 +557,16 @@ export function PollActivitySection({
 }) {
   return (
     <section aria-labelledby="poll-activity" className="flex flex-col gap-4">
-      <h2 id="poll-activity" className="px-1 font-medium text-sm">
-        {title}
-      </h2>
+      <PollSectionHeader
+        id="poll-activity"
+        title={title}
+        description={
+          <Trans
+            i18nKey="pollActivityDescription"
+            defaults="Responses, comments and changes to this poll."
+          />
+        }
+      />
       <PollActivityList
         activity={activity}
         comments={comments}

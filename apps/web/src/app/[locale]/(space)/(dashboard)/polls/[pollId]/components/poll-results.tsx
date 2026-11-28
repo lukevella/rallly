@@ -58,7 +58,7 @@ import { AvailabilityPopover } from "./availability-popover";
 import { ChatBubble } from "./chat-bubble";
 import { FinalizeDialog } from "./finalize-dialog";
 import { optionZone } from "./option-date";
-import { PollSectionEmpty } from "./poll-section";
+import { PollSectionEmpty, PollSectionHeader } from "./poll-section";
 
 type Option = { id: string; startTime: Date; duration: number };
 type Participant = {
@@ -157,77 +157,83 @@ export function PollResults({
       }
     : undefined;
   return (
-    // Titled above the card with the response count, controls beside it.
+    // Titled above the card like Invitees, controls beside the title.
     <section aria-labelledby="poll-results" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
-        <h2 id="poll-results" className="font-medium text-sm">
+      <PollSectionHeader
+        id="poll-results"
+        title={<Trans i18nKey="pollResultsHeading" defaults="Results" />}
+        description={
           <Trans
-            i18nKey="pollResultsResponseCount"
-            defaults="{count, plural, =0 {No responses} one {# response} other {# responses}}"
-            values={{ count: participants.length }}
+            i18nKey="pollResultsDescription"
+            defaults="How many people can make each date."
           />
-        </h2>
-        <div className="flex flex-wrap items-center gap-2">
-          {rows.length > 0 ? <ExportCsvButton /> : null}
-          {rows.length > 0 ? (
-            <SegmentedControl
-              aria-label={t("pollResultsView", { defaultValue: "View" })}
-              value={view}
-              onValueChange={(value) => {
-                setView(value as View);
-                posthog?.capture("poll_page:results_view_change", {
-                  ...pollEventProperties({
-                    pollId: poll.id,
-                    spaceId: poll.spaceId,
-                  }),
-                  view: value,
-                  option_count: options.length,
-                  participant_count: participants.length,
-                });
-              }}
-            >
-              <ViewOption
-                value="list"
-                label={t("pollResultsViewList", { defaultValue: "List" })}
+        }
+        action={
+          <>
+            {rows.length > 0 ? <ExportCsvButton /> : null}
+            {rows.length > 0 ? (
+              <SegmentedControl
+                aria-label={t("pollResultsView", { defaultValue: "View" })}
+                value={view}
+                onValueChange={(value) => {
+                  setView(value as View);
+                  posthog?.capture("poll_page:results_view_change", {
+                    ...pollEventProperties({
+                      pollId: poll.id,
+                      spaceId: poll.spaceId,
+                    }),
+                    view: value,
+                    option_count: options.length,
+                    participant_count: participants.length,
+                  });
+                }}
               >
-                <ListIcon aria-hidden="true" className="size-4" />
-              </ViewOption>
-              <ViewOption
-                value="table"
-                label={t("pollResultsViewTable", { defaultValue: "Table" })}
+                <ViewOption
+                  value="list"
+                  label={t("pollResultsViewList", { defaultValue: "List" })}
+                >
+                  <ListIcon aria-hidden="true" className="size-4" />
+                </ViewOption>
+                <ViewOption
+                  value="table"
+                  label={t("pollResultsViewTable", { defaultValue: "Table" })}
+                >
+                  <Table2Icon aria-hidden="true" className="size-4" />
+                </ViewOption>
+              </SegmentedControl>
+            ) : null}
+            {ranked.length > 1 ? (
+              <SegmentedControl
+                aria-label={t("pollResultsSort", { defaultValue: "Sort by" })}
+                value={sort}
+                onValueChange={(value) => {
+                  posthog?.capture("poll_page:results_sort_change", {
+                    sort: value,
+                    ...pollEventProperties({
+                      pollId: poll.id,
+                      spaceId: poll.spaceId,
+                    }),
+                  });
+                  setSort(value as Sort);
+                }}
               >
-                <Table2Icon aria-hidden="true" className="size-4" />
-              </ViewOption>
-            </SegmentedControl>
-          ) : null}
-          {ranked.length > 1 ? (
-            <SegmentedControl
-              aria-label={t("pollResultsSort", { defaultValue: "Sort by" })}
-              value={sort}
-              onValueChange={(value) => {
-                posthog?.capture("poll_page:results_sort_change", {
-                  sort: value,
-                  ...pollEventProperties({
-                    pollId: poll.id,
-                    spaceId: poll.spaceId,
-                  }),
-                });
-                setSort(value as Sort);
-              }}
-            >
-              <SegmentedControlItem value="popularity" className="px-3 text-sm">
-                <Trans
-                  i18nKey="pollResultsSortPopularity"
-                  defaults="Popularity"
-                />
-              </SegmentedControlItem>
-              <SegmentedControlItem value="date" className="px-3 text-sm">
-                <Trans i18nKey="pollResultsSortDate" defaults="Date" />
-              </SegmentedControlItem>
-            </SegmentedControl>
-          ) : null}
-        </div>
-      </div>
+                <SegmentedControlItem
+                  value="popularity"
+                  className="px-3 text-sm"
+                >
+                  <Trans
+                    i18nKey="pollResultsSortPopularity"
+                    defaults="Popularity"
+                  />
+                </SegmentedControlItem>
+                <SegmentedControlItem value="date" className="px-3 text-sm">
+                  <Trans i18nKey="pollResultsSortDate" defaults="Date" />
+                </SegmentedControlItem>
+              </SegmentedControl>
+            ) : null}
+          </>
+        }
+      />
       <div className="overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]">
         {rows.length === 0 ? (
           <div className="p-5">

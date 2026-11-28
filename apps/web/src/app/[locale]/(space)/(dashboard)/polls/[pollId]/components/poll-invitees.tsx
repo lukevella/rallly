@@ -21,6 +21,7 @@ import type { PollStatus } from "@/features/poll/schema";
 import { Trans, useTranslation } from "@/i18n/client";
 import { RelativeTime } from "@/lib/datetime/relative-time";
 import { trpc } from "@/trpc/client";
+import { PollSectionHeader } from "./poll-section";
 import { ShareButton } from "./share-button";
 
 const RECENT_LIMIT = 4;
@@ -49,20 +50,17 @@ export function PollInvitees({
 
   return (
     <section aria-labelledby="poll-invitees" className="flex flex-col gap-4">
-      <div className="flex items-start justify-between gap-4 px-1">
-        <div className="min-w-0">
-          <h2 id="poll-invitees" className="font-medium text-sm">
-            {title}
-          </h2>
-          <p className="mt-1 text-muted-foreground text-sm">
-            <Trans
-              i18nKey="pollInviteesDescription"
-              defaults="Send each person their own link and see who has responded."
-            />
-          </p>
-        </div>
-        <ShareButton pollId={pollId} pollStatus={pollStatus} />
-      </div>
+      <PollSectionHeader
+        id="poll-invitees"
+        title={title}
+        description={
+          <Trans
+            i18nKey="pollInviteesDescription"
+            defaults="Send each person their own link and see who has responded."
+          />
+        }
+        action={<ShareButton pollId={pollId} pollStatus={pollStatus} />}
+      />
       {invites.length === 0 ? (
         <InviteesEmpty />
       ) : (

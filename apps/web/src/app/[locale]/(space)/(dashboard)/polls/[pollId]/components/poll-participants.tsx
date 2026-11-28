@@ -19,6 +19,7 @@ import {
 import { Trans, useTranslation } from "@/i18n/client";
 import { RelativeTime } from "@/lib/datetime/relative-time";
 import { ChatBubble } from "./chat-bubble";
+import { PollSectionHeader } from "./poll-section";
 
 type Participant = {
   id: string;
@@ -40,17 +41,22 @@ export function PollParticipants({
   participants: Participant[];
 }) {
   return (
-    // Titled above the card, like Activity.
+    // Titled above the card, like Invitees.
     <section
       aria-labelledby="poll-participants"
       className="flex flex-col gap-4"
     >
-      <h2 id="poll-participants" className="px-1 font-medium text-sm">
-        {title}
-        <span className="ml-2 font-normal text-muted-foreground tabular-nums">
-          {participants.length}
-        </span>
-      </h2>
+      <PollSectionHeader
+        id="poll-participants"
+        title={title}
+        count={participants.length}
+        description={
+          <Trans
+            i18nKey="pollParticipantsDescription"
+            defaults="Everyone who has responded, and any notes they left."
+          />
+        }
+      />
       {/* One grid for every row, so names, emails and times line up. Phones
         drop the email and badge columns. */}
       <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-button-outline overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground sm:grid-cols-[auto_minmax(0,max-content)_minmax(0,1fr)_auto_auto_auto] dark:bg-foreground/[0.03]">
