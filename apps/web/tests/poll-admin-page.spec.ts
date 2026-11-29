@@ -8,7 +8,7 @@ import {
 import { createUserInDb, loginWithEmail } from "./test-utils";
 
 /**
- * The new poll page (/polls/[id]) end to end: it recommends the best date and
+ * The new poll page (/polls/[id]) end to end: its Results tab recommends the best date and
  * finalizes it, emailing only the recipients left in the To field.
  */
 
@@ -100,6 +100,8 @@ test.describe("poll admin page", () => {
 
     await loginWithEmail(page, { email: HOST_EMAIL });
     await page.goto(`/polls/${poll.id}`);
+    await page.getByRole("link", { name: /^Results/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/polls/${poll.id}/results$`));
 
     // One best date: the results star only that row, sorted to the top.
     await expect(page.getByText(/Sep 10/).first()).toBeVisible();

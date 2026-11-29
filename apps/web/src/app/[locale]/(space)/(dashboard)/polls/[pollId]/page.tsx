@@ -1,31 +1,15 @@
 import { redirect } from "next/navigation";
 import { Trans } from "react-i18next/TransWithoutContext";
-import {
-  PageColumn,
-  PageContent,
-  PageHeader,
-  PageShell,
-  PageTitle,
-} from "@/components/page";
-import { PollProvider } from "@/features/poll/client";
-import { NotificationToggle } from "@/features/poll/components/notification-toggle";
-import { PollAdminMenu } from "@/features/poll/components/poll-admin-menu";
 import { loadPollInvites } from "@/features/poll/invite/loaders";
 import { toPollInviteListItem } from "@/features/poll/invite/utils";
 import { loadAdminPoll } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { getTranslation } from "@/i18n/server";
-import { PollBreadcrumb } from "./components/poll-breadcrumb";
-import { PollDetails } from "./components/poll-details";
 import { PollInvitees } from "./components/poll-invitees";
+import { PollPageShell } from "./components/poll-page-shell";
 import { PollParticipants } from "./components/poll-participants";
-import { PollResults } from "./components/poll-results";
 import { PollSections } from "./components/poll-section";
-import {
-  PollStatusCard,
-  ViewInvitePageButton,
-} from "./components/poll-status-card";
-import { PollStatusLabel } from "./components/poll-status-label";
+import { PollStatusCard } from "./components/poll-status-card";
 
 export default async function Page({
   params,
@@ -33,10 +17,11 @@ export default async function Page({
   params: Promise<{ pollId: string }>;
 }) {
   const { pollId } = await params;
-  const [{ poll, participants, comments }, space] = await Promise.all([
+  const [data, space] = await Promise.all([
     loadAdminPoll(pollId),
     loadActiveSpace(),
   ]);
+  const { poll, participants } = data;
 
   // This page reads within the active space. A poll the host manages
   // elsewhere (another space, or none) opens on the legacy page, which
@@ -56,108 +41,53 @@ export default async function Page({
     ),
   );
 
-  const tableParticipants = participants.map((participant) => ({
+  const respondents = participants.map((participant) => ({
     ...participant,
     respondedAt: participant.createdAt,
     viaInvite: invitedParticipantIds.has(participant.id),
   }));
 
   return (
-    <PageShell
-      menuInNav
-      nav={
-        <PollBreadcrumb
-          title={poll.title}
-          status={<PollStatusLabel status={poll.status} />}
+    <PollPageShell data={data}>
+      <PollStatusCard
+        pollId={poll.id}
+        status={poll.status}
+        inviteLink={poll.inviteLink}
+        event={poll.event}
+        floating={poll.timeZone === null}
+      />
+      <PollSections>
+        <PollInvitees
+          pollId={poll.id}
+          pollStatus={poll.status}
+          initialInvites={invites.map((invite) =>
+            toPollInviteListItem({ pollId: poll.id, invite }),
+          )}
+          title={
+            <Trans
+              t={t}
+              i18n={i18n}
+              ns="app"
+              i18nKey="pollInviteesHeading"
+              defaults="Invitees"
+            />
+          }
         />
-      }
-      navActions={
-        // The header actions read the poll from the poll provider.
-        <PollProvider
-          poll={poll}
-          participants={participants}
-          comments={comments}
-          viewerRole="admin"
-        >
-          <div className="flex items-center gap-1.5">
-            <ViewInvitePageButton inviteLink={poll.inviteLink} />
-            <NotificationToggle />
-            <PollAdminMenu />
-          </div>
-        </PollProvider>
-      }
-    >
-      <PageHeader>
-        <PageColumn>
-          <PageTitle
-            id="poll-title"
-            showMenuButton={false}
-            badge={<PollStatusLabel status={poll.status} />}
-          >
-            {poll.title}
-          </PageTitle>
-          <PollDetails poll={poll} />
-        </PageColumn>
-      </PageHeader>
-      <PageContent>
-        <PageColumn>
-          <div className="flex flex-col gap-4 px-4 pt-6 pb-16">
-            {/* The finalize dialog and participant menus read the poll from the provider */}
-            <PollProvider
-              poll={poll}
-              participants={participants}
-              comments={comments}
-              viewerRole="admin"
-            >
-              <PollStatusCard
-                pollId={poll.id}
-                status={poll.status}
-                inviteLink={poll.inviteLink}
-                event={poll.event}
-                floating={poll.timeZone === null}
+        {respondents.length > 0 ? (
+          <PollParticipants
+            participants={respondents}
+            title={
+              <Trans
+                t={t}
+                i18n={i18n}
+                ns="app"
+                i18nKey="pollParticipantsHeading"
+                defaults="Participants"
               />
-              <PollSections>
-                <PollInvitees
-                  pollId={poll.id}
-                  pollStatus={poll.status}
-                  initialInvites={invites.map((invite) =>
-                    toPollInviteListItem({ pollId: poll.id, invite }),
-                  )}
-                  title={
-                    <Trans
-                      t={t}
-                      i18n={i18n}
-                      ns="app"
-                      i18nKey="pollInviteesHeading"
-                      defaults="Invitees"
-                    />
-                  }
-                />
-                <PollResults
-                  options={poll.options}
-                  participants={tableParticipants}
-                  timeZone={poll.timeZone}
-                  canPick={poll.status !== "scheduled"}
-                />
-                {tableParticipants.length > 0 ? (
-                  <PollParticipants
-                    participants={tableParticipants}
-                    title={
-                      <Trans
-                        t={t}
-                        i18n={i18n}
-                        ns="app"
-                        i18nKey="pollParticipantsHeading"
-                        defaults="Participants"
-                      />
-                    }
-                  />
-                ) : null}
-              </PollSections>
-            </PollProvider>
-          </div>
-        </PageColumn>
-      </PageContent>
-    </PageShell>
+            }
+          />
+        ) : null}
+      </PollSections>
+    </PollPageShell>
   );
 }

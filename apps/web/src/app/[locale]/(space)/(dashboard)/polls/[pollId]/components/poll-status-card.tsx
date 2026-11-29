@@ -37,6 +37,7 @@ export function PollStatusCard({
   inviteLink,
   event,
   floating,
+  showInviteLink = true,
 }: {
   pollId: string;
   status: PollStatus;
@@ -44,6 +45,8 @@ export function PollStatusCard({
   event: { id: string; start: Date; duration: number } | null;
   /** Times stored as UTC wall time: an all-day event or a floating poll. */
   floating: boolean;
+  /** Off where only the closed or scheduled alert belongs, as on Results. */
+  showInviteLink?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -89,10 +92,12 @@ export function PollStatusCard({
           </AlertAction>
         </Alert>
       ) : null}
-      <StatusCard
-        inviteLink={inviteLink}
-        actions={<CopyLinkButton inviteLink={inviteLink} />}
-      />
+      {showInviteLink ? (
+        <StatusCard
+          inviteLink={inviteLink}
+          actions={<CopyLinkButton inviteLink={inviteLink} />}
+        />
+      ) : null}
     </div>
   );
 }
