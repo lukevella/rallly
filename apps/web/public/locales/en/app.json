@@ -900,8 +900,6 @@
   "pollInviteesAllRespondedDescription": "Every invitee has answered.",
   "pollInviteesAwaitingMore": "{count, plural, one {1 more} other {# more}}",
   "pollInviteesAwaitingResponse": "Waiting for a response",
-  "pollInviteesEmptyDescription": "Invite people by email to send each of them a personal link.",
-  "pollInviteesEmptyTitle": "No invites sent",
   "pollInviteesHeading": "Invitees",
   "pollInviteesProgress": "Invitees who have responded",
   "pollInviteesResponded": "Responded",

@@ -21,7 +21,7 @@ import { PollSectionHeader } from "./poll-section";
 const AWAITING_LIMIT = 4;
 
 /**
- * Email invites: an empty state until someone is invited, then how many have
+ * Email invites, once someone is invited: how many have
  * responded beside who we're still waiting for. The full list lives in the
  * invite by email sheet. Reads the invite list the sheet keeps fresh, seeded
  * from the server, so sending or removing an invite shows here without a
@@ -43,6 +43,19 @@ export function PollInvitees({
     { initialData: initialInvites },
   );
   const share = useSharePollDialog(pollId);
+  const sheet = (
+    <InviteByEmailSheet
+      {...share.dialog.dialogProps}
+      pollId={pollId}
+      pollStatus={pollStatus}
+    />
+  );
+
+  // Hidden until someone is invited: the Invite by email tile above starts
+  // it. The sheet stays mounted so removing the last invite doesn't close it.
+  if (invites.length === 0) {
+    return sheet;
+  }
 
   return (
     <section aria-labelledby="poll-invitees" className="flex flex-col gap-4">
@@ -59,53 +72,23 @@ export function PollInvitees({
           </Button>
         }
       />
-      {invites.length === 0 ? (
-        <InviteesEmpty />
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <InviteesSummary
-            invites={invites}
-            onViewAll={() => share.open("manual")}
-          />
-          <AwaitingResponse
-            invites={invites}
-            onViewAll={() => share.open("manual")}
-          />
-        </div>
-      )}
-      <InviteByEmailSheet
-        {...share.dialog.dialogProps}
-        pollId={pollId}
-        pollStatus={pollStatus}
-      />
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <InviteesSummary
+          invites={invites}
+          onViewAll={() => share.open("manual")}
+        />
+        <AwaitingResponse
+          invites={invites}
+          onViewAll={() => share.open("manual")}
+        />
+      </div>
+      {sheet}
     </section>
   );
 }
 
 const cardClassName =
   "rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]";
-
-function InviteesEmpty() {
-  return (
-    <div className={cn(cardClassName, "flex items-center gap-4 px-5 py-4")}>
-      <MailIcon
-        aria-hidden="true"
-        className="size-6 shrink-0 text-muted-foreground"
-      />
-      <div className="min-w-0">
-        <p className="font-medium text-sm">
-          <Trans i18nKey="pollInviteesEmptyTitle" defaults="No invites sent" />
-        </p>
-        <p className="text-muted-foreground text-sm">
-          <Trans
-            i18nKey="pollInviteesEmptyDescription"
-            defaults="Invite people by email to send each of them a personal link."
-          />
-        </p>
-      </div>
-    </div>
-  );
-}
 
 /** Responded out of invited, opening the full list in the sheet. */
 function InviteesSummary({
