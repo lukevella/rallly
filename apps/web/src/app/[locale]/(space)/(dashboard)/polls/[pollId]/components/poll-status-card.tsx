@@ -134,9 +134,9 @@ function StatusCard({
     <section className="overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-button-outline ring-inset dark:bg-foreground/[0.03]">
       {preview || details ? (
         // Phones show no preview, so without facts there is nothing to show.
-        <div className="flex items-start gap-6 p-4 sm:p-5 max-lg:[&:not(:has(dd))]:hidden">
+        <div className="flex items-stretch gap-6 p-4 sm:p-5 max-lg:[&:not(:has(dd))]:hidden">
           {preview}
-          <div className="min-w-0 flex-1">{details}</div>
+          <div className="@container min-w-0 flex-1">{details}</div>
         </div>
       ) : null}
       <div className="flex flex-col gap-3 border-button-outline not-first:border-t px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
