@@ -40,13 +40,12 @@ export function PollPageSkeleton({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** A section: its title and the line under it, over its content. */
+/** A section: its title over its content. */
 export function SectionSkeleton({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2 px-1">
+      <div className="flex h-9 items-center px-1">
         <Skeleton className="h-5 w-24" />
-        <Skeleton className="h-4 w-64" />
       </div>
       {children}
     </div>

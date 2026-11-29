@@ -45,12 +45,6 @@ export function PollInvitees({
       <PollSectionHeader
         id="poll-invitees"
         title={title}
-        description={
-          <Trans
-            i18nKey="pollInviteesDescription"
-            defaults="Send each person their own link and see who has responded."
-          />
-        }
         action={
           <Button onClick={() => share.open("manual")}>
             <MailIcon data-icon="inline-start" aria-hidden="true" />

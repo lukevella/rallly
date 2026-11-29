@@ -2,7 +2,8 @@ import type React from "react";
 
 /**
  * A section's heading above its content: title (with an optional count) and
- * a line saying what it holds, with the section's controls on the right.
+ * optionally a line saying what it holds, with the section's controls on the
+ * right.
  */
 export function PollSectionHeader({
   id,
@@ -15,11 +16,11 @@ export function PollSectionHeader({
   id: string;
   title: React.ReactNode;
   count?: number;
-  description: React.ReactNode;
+  description?: React.ReactNode;
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-1">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
       <div className="min-w-0">
         <h2 id={id} className="font-medium text-base">
           {title}
@@ -29,7 +30,9 @@ export function PollSectionHeader({
             </span>
           ) : null}
         </h2>
-        <p className="mt-1 text-muted-foreground text-sm">{description}</p>
+        {description ? (
+          <p className="mt-1 text-muted-foreground text-sm">{description}</p>
+        ) : null}
       </div>
       {action ? (
         <div className="flex flex-wrap items-center gap-2">{action}</div>

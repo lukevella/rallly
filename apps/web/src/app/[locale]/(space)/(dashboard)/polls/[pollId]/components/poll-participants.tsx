@@ -50,12 +50,6 @@ export function PollParticipants({
         id="poll-participants"
         title={title}
         count={participants.length}
-        description={
-          <Trans
-            i18nKey="pollParticipantsDescription"
-            defaults="Everyone who has responded, and any notes they left."
-          />
-        }
       />
       {/* One grid for every row, so names, emails and times line up. Phones
         drop the email and badge columns. */}
