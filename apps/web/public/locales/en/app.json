@@ -910,7 +910,6 @@
   "pollNotificationsDescription": "Get notified by email when there is activity on your polls",
   "pollParticipantsActions": "Actions for {name}",
   "pollParticipantsHeading": "Participants",
-  "pollParticipantsInvited": "Invited",
   "pollRemovedDescription": "It violated our terms of use and is no longer available.",
   "pollRemovedTitle": "This poll has been removed",
   "pollRemovedWarningDescription": "Treat the message that sent you here as suspicious. Do not call phone numbers, follow links, or send money or personal details in response to it.",

@@ -1,6 +1,5 @@
 "use client";
 
-import { Badge } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
@@ -28,7 +27,6 @@ type Participant = {
   image: string | null;
   note: string | null;
   respondedAt: Date;
-  viaInvite: boolean;
   editUrl: string;
 };
 
@@ -52,8 +50,8 @@ export function PollParticipants({
         count={participants.length}
       />
       {/* One grid for every row, so names, emails and times line up. Phones
-        drop the email and badge columns. */}
-      <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-button-outline overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground sm:grid-cols-[auto_minmax(0,max-content)_minmax(0,1fr)_auto_auto_auto] dark:bg-foreground/[0.03]">
+        drop the email column. */}
+      <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-button-outline overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground sm:grid-cols-[auto_minmax(0,max-content)_minmax(0,1fr)_auto_auto] dark:bg-foreground/[0.03]">
         {participants.map((participant) => (
           <ParticipantRow key={participant.id} participant={participant} />
         ))}
@@ -73,14 +71,6 @@ function ParticipantRow({ participant }: { participant: Participant }) {
       <span className="truncate text-sm">{participant.name}</span>
       <span className="truncate text-muted-foreground text-sm max-sm:hidden">
         {participant.email}
-      </span>
-      {/* Present but empty without an invite, so the columns stay put. */}
-      <span className="flex max-sm:hidden">
-        {participant.viaInvite ? (
-          <Badge variant="secondary" size="sm">
-            <Trans i18nKey="pollParticipantsInvited" defaults="Invited" />
-          </Badge>
-        ) : null}
       </span>
       <span className="whitespace-nowrap text-end text-muted-foreground text-sm">
         <RelativeTime value={participant.respondedAt} />
