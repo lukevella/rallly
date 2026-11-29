@@ -9,12 +9,11 @@ import {
   AlertTitle,
 } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
-import { Card, CardContent, CardFooter } from "@rallly/ui/card";
+import { Card, CardContent } from "@rallly/ui/card";
 import copy from "copy-to-clipboard";
 import {
   CalendarCheckIcon,
   ExternalLinkIcon,
-  LinkIcon,
   LockIcon,
   PlayIcon,
 } from "lucide-react";
@@ -118,8 +117,8 @@ export function PollStatusCard({
 }
 
 /**
- * The invite page preview beside the event facts, with the invite link and
- * its copy button in the footer.
+ * The invite page preview beside the invite link, its copy button and the
+ * event facts.
  */
 function StatusCard({
   inviteLink,
@@ -134,38 +133,28 @@ function StatusCard({
 }) {
   return (
     <Card>
-      {preview || details ? (
-        // Phones show no preview, so without facts there is nothing to show.
-        <CardContent className="flex items-start gap-6 max-lg:[&:not(:has(dd))]:hidden">
-          {preview}
-          <div className="min-w-0 flex-1">{details}</div>
-        </CardContent>
-      ) : null}
-      {/* Tinted like the results table's header, to set the footer apart. */}
-      <CardFooter className="flex-col items-stretch gap-3 border-card-border not-first:border-t bg-gray-50 sm:flex-row sm:items-center sm:gap-2 dark:bg-[color-mix(in_oklab,var(--color-foreground)_3%,var(--color-background))]">
-        <div className="flex min-w-0 items-center gap-2 text-sm">
-          <LinkIcon
-            aria-hidden="true"
-            className="size-4 shrink-0 text-muted-foreground"
-          />
-          {/* The icon stands in for the label, which stays for screen readers. */}
-          <span className="sr-only">
-            <Trans i18nKey="pollStatusCardInviteLink" defaults="Invite link:" />
-          </span>
-          <a
-            href={inviteLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-w-0 truncate text-muted-foreground text-sm hover:text-foreground hover:underline"
-          >
-            {inviteLink.replace(/^https?:\/\//, "")}
-          </a>
+      <CardContent className="flex items-start gap-6">
+        {preview}
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <div className="text-sm">
+            <p className="text-muted-foreground">
+              <Trans i18nKey="invitePage" defaults="Invite page" />
+            </p>
+            <div className="mt-1 flex min-w-0 items-center gap-2">
+              <a
+                href={inviteLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-w-0 truncate hover:underline"
+              >
+                {inviteLink.replace(/^https?:\/\//, "")}
+              </a>
+              <div className="flex shrink-0 items-center gap-2">{actions}</div>
+            </div>
+          </div>
+          {details}
         </div>
-        {/* Full width on phones, where the link takes its own line. */}
-        <div className="flex shrink-0 items-center gap-2 *:flex-1 sm:*:flex-none">
-          {actions}
-        </div>
-      </CardFooter>
+      </CardContent>
     </Card>
   );
 }

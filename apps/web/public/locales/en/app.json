@@ -953,7 +953,6 @@
   "pollStatusAlertScheduled": "Scheduled for <date />",
   "pollStatusAlertScheduledDescription": "Participants can no longer change their responses.",
   "pollStatusCanceled": "Canceled",
-  "pollStatusCardInviteLink": "Invite link:",
   "pollStatusClosed": "Closed",
   "pollStatusOpen": "Open",
   "pollStatusScheduled": "Scheduled",
