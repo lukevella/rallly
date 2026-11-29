@@ -140,7 +140,8 @@ function StatusCard({
           <div className="@container min-w-0 flex-1">{details}</div>
         </div>
       ) : null}
-      <div className="flex flex-col gap-3 border-button-outline not-first:border-t px-4 py-3 sm:flex-row sm:items-center sm:gap-2 sm:px-5">
+      {/* Tinted like the results table's header, to set the footer apart. */}
+      <div className="flex flex-col gap-3 border-button-outline not-first:border-t bg-gray-50 px-4 py-3 sm:flex-row sm:items-center sm:gap-2 sm:px-5 dark:bg-[color-mix(in_oklab,var(--color-foreground)_3%,var(--color-background))]">
         <div className="flex min-w-0 items-center gap-2 text-sm">
           <LinkIcon
             aria-hidden="true"

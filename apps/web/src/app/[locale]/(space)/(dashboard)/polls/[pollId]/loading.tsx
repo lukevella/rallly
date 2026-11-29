@@ -17,7 +17,7 @@ export default function Loading() {
             <Skeleton className="h-4 w-24" />
           </div>
         </div>
-        <div className="flex h-15 items-center justify-between gap-4 border-button-outline border-t px-5">
+        <div className="flex h-15 items-center justify-between gap-4 border-button-outline border-t bg-gray-50 px-5 dark:bg-[color-mix(in_oklab,var(--color-foreground)_3%,var(--color-background))]">
           <Skeleton className="h-4 w-48" />
           <Skeleton className="h-8 w-20" />
         </div>
