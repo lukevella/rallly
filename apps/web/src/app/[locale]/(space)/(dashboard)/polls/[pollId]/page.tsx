@@ -102,20 +102,18 @@ export default async function Page({
           />
         }
       />
-      {respondents.length > 0 ? (
-        <PollParticipants
-          participants={respondents}
-          title={
-            <Trans
-              t={t}
-              i18n={i18n}
-              ns="app"
-              i18nKey="pollParticipantsHeading"
-              defaults="Participants"
-            />
-          }
-        />
-      ) : null}
+      <PollParticipants
+        participants={respondents}
+        title={
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="pollResponsesHeading"
+            defaults="Responses"
+          />
+        }
+      />
     </PollPageShell>
   );
 }

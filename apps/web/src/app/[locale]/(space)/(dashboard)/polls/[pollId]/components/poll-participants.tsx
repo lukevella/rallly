@@ -8,8 +8,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
-import { MoreHorizontalIcon, TrashIcon } from "lucide-react";
+import { MoreHorizontalIcon, TrashIcon, UsersIcon } from "lucide-react";
 import type React from "react";
+import {
+  EmptyState,
+  EmptyStateDescription,
+  EmptyStateIcon,
+  EmptyStateTitle,
+} from "@/components/empty-state";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import {
   CopyEditLinkMenuItem,
@@ -30,7 +36,13 @@ type Participant = {
   editUrl: string;
 };
 
-/** Everyone who responded, with how and when, their note and their actions. */
+const cardClassName =
+  "overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]";
+
+/**
+ * Everyone who responded, with when, their note and their actions. Always
+ * shown: before anyone responds it says where responses will appear.
+ */
 export function PollParticipants({
   title,
   participants,
@@ -39,23 +51,40 @@ export function PollParticipants({
   participants: Participant[];
 }) {
   return (
-    // Titled above the card, like Invitees.
     <section
       aria-labelledby="poll-participants"
       className="flex flex-col gap-4"
     >
-      <PollSectionHeader
-        id="poll-participants"
-        title={title}
-        count={participants.length}
-      />
-      {/* One grid for every row, so names, emails and times line up. Phones
-        drop the email column. */}
-      <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-button-outline overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground sm:grid-cols-[auto_minmax(0,max-content)_minmax(0,1fr)_auto_auto] dark:bg-foreground/[0.03]">
-        {participants.map((participant) => (
-          <ParticipantRow key={participant.id} participant={participant} />
-        ))}
-      </ul>
+      <PollSectionHeader id="poll-participants" title={title} />
+      {participants.length === 0 ? (
+        <div className={cardClassName}>
+          <EmptyState>
+            <EmptyStateIcon>
+              <UsersIcon />
+            </EmptyStateIcon>
+            <EmptyStateTitle>
+              <Trans
+                i18nKey="pollResponsesEmptyTitle"
+                defaults="No responses yet"
+              />
+            </EmptyStateTitle>
+            <EmptyStateDescription>
+              <Trans
+                i18nKey="pollResponsesEmptyDescription"
+                defaults="When participants respond, they'll appear here."
+              />
+            </EmptyStateDescription>
+          </EmptyState>
+        </div>
+      ) : (
+        // One grid for every row, so names, emails and times line up. Phones
+        // drop the email column.
+        <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-button-outline overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground sm:grid-cols-[auto_minmax(0,max-content)_minmax(0,1fr)_auto_auto] dark:bg-foreground/[0.03]">
+          {participants.map((participant) => (
+            <ParticipantRow key={participant.id} participant={participant} />
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
@@ -69,7 +98,7 @@ function ParticipantRow({ participant }: { participant: Participant }) {
         src={participant.image ?? undefined}
       />
       <span className="truncate text-sm">{participant.name}</span>
-      <span className="truncate text-muted-foreground text-xs max-sm:hidden">
+      <span className="truncate text-muted-foreground text-sm max-sm:hidden">
         {participant.email}
       </span>
       <span className="whitespace-nowrap text-end text-muted-foreground text-sm">
