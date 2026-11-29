@@ -10,10 +10,10 @@ export default function Loading() {
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
             key={i}
-            className="flex items-center gap-3"
+            className="flex gap-3"
           >
-            <Skeleton className="size-8 rounded-full" />
-            <div className="flex flex-col gap-2">
+            <Skeleton className="size-8 shrink-0 rounded-full" />
+            <div className="flex flex-col gap-2 pt-1.5">
               <Skeleton className="h-4 w-56" />
               <Skeleton className="h-3 w-20" />
             </div>
