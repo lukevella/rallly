@@ -11,6 +11,7 @@ import { loadInstanceBranding } from "@/features/branding/loaders";
 import { loadInstancePolicy } from "@/features/instance-policy/loaders";
 import { loadFooterLinks } from "@/features/instance-settings/loaders";
 import { EventMetaDescription } from "@/features/poll/components/event-meta-description";
+import { AccessibleBallot } from "@/features/poll/invite/components/accessible-ballot";
 import { InviteOpenRecorder } from "@/features/poll/invite/components/invite-open-recorder";
 import { PollUnavailable } from "@/features/poll/invite/components/poll-unavailable";
 import { loadInviteBallot } from "@/features/poll/invite/loaders";
@@ -23,7 +24,6 @@ import {
 } from "@/features/poll/vote/loaders";
 import { getTranslation } from "@/i18n/server";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
-import { AccessibleBallot } from "./components/accessible-ballot";
 import { CollapsibleDescription } from "./components/collapsible-description";
 import { EventLockup } from "./components/event-lockup";
 import { InviteHelp } from "./components/help/invite-help";
