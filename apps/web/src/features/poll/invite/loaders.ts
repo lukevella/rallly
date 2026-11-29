@@ -32,15 +32,16 @@ export const loadInviteBallot = cache(
 );
 
 /**
- * The invite ballot as someone opening the shared link sees it: no session,
- * no token, so none of the host's own answers. For the host's preview.
+ * The invite ballot as someone opening the shared link sees it, for the
+ * host's preview: no session or token, so none of the host's own answers, and
+ * no responses, so the thumbnail shows the dates without anyone's results.
  */
 export const loadInviteBallotPreview = cache(async (pollId: string) => {
   await loadAdminPoll(pollId);
   const source = await getBallotSource({ pollId });
   return source
     ? projectBallot({
-        source,
+        source: { ...source, responses: [] },
         viewer: { userId: null, linkedResponseIds: [] },
       })
     : null;
