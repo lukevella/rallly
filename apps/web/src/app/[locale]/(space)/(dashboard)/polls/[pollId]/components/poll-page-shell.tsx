@@ -43,7 +43,7 @@ export function PollPageShell({
           comments={comments}
           viewerRole="admin"
         >
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <ViewInvitePageButton inviteLink={poll.inviteLink} />
             <NotificationToggle />
             <PollAdminMenu />
@@ -66,7 +66,9 @@ export function PollPageShell({
       </PageHeader>
       <PageContent>
         <PageColumn>
-          <div className="flex flex-col gap-4 px-4 pt-6 pb-16">
+          {/* The page's one vertical rhythm: 24px under the tabs, 40px
+              between sections. */}
+          <div className="flex flex-col gap-10 px-4 pt-6 pb-16">
             <PollProvider
               poll={poll}
               participants={participants}

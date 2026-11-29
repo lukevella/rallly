@@ -195,7 +195,7 @@ function RecentlyResponded({ invites }: { invites: PollInviteListItem[] }) {
       ) : (
         <ul className="divide-y divide-button-outline">
           {recent.map((invite) => (
-            <li key={invite.id} className="flex items-center gap-3 px-5 py-2.5">
+            <li key={invite.id} className="flex items-center gap-3 px-5 py-3">
               <OptimizedAvatarImage size="sm" name={invite.response.name} />
               <span className="min-w-0 flex-1 truncate text-sm">
                 {invite.response.name}
@@ -221,7 +221,7 @@ function InviteeList({ invites }: { invites: PollInviteListItem[] }) {
       {invites.map((invite) => (
         <li
           key={invite.id}
-          className="col-span-full grid grid-cols-subgrid items-center rounded-lg px-2 py-1.5 hover:bg-accent"
+          className="col-span-full grid grid-cols-subgrid items-center rounded-lg px-2 py-2 hover:bg-accent"
         >
           <span className="truncate text-sm">{invite.email}</span>
           {/* Kept to its own width; grid cells stretch otherwise. */}

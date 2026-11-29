@@ -34,7 +34,7 @@ export function PollPageSkeleton({ children }: { children: React.ReactNode }) {
         </PageHeader>
         <PageContent>
           <PageColumn>
-            <div aria-hidden className="flex flex-col gap-4 px-4 pt-6 pb-16">
+            <div aria-hidden className="flex flex-col gap-10 px-4 pt-6 pb-16">
               {children}
             </div>
           </PageColumn>
@@ -44,12 +44,15 @@ export function PollPageSkeleton({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** A section's title and the line under it. */
-export function SectionHeadingSkeleton() {
+/** A section: its title and the line under it, over its content. */
+export function SectionSkeleton({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 px-1 pt-8">
-      <Skeleton className="h-5 w-24" />
-      <Skeleton className="h-4 w-64" />
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2 px-1">
+        <Skeleton className="h-5 w-24" />
+        <Skeleton className="h-4 w-64" />
+      </div>
+      {children}
     </div>
   );
 }

@@ -48,8 +48,13 @@ export function PollStatusCard({
   /** Off where only the closed or scheduled alert belongs, as on Results. */
   showInviteLink?: boolean;
 }) {
+  const alert = status === "closed" || (status === "scheduled" && event);
+  // Nothing to show takes no space, so it never adds a gap above the page.
+  if (!alert && !showInviteLink) {
+    return null;
+  }
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {status === "closed" ? (
         <Alert>
           <LockIcon aria-hidden="true" />
@@ -112,7 +117,7 @@ function StatusCard({
   return (
     <section className="overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-button-outline ring-inset dark:bg-foreground/[0.03]">
       <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
+        <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">
           <span className="shrink-0">
             <Trans i18nKey="pollStatusCardInviteLink" defaults="Invite link:" />
           </span>
@@ -126,7 +131,7 @@ function StatusCard({
           </a>
         </div>
         {/* Full width on phones, where the link takes its own line. */}
-        <div className="flex shrink-0 items-center gap-1.5 *:flex-1 sm:*:flex-none">
+        <div className="flex shrink-0 items-center gap-2 *:flex-1 sm:*:flex-none">
           {actions}
         </div>
       </div>

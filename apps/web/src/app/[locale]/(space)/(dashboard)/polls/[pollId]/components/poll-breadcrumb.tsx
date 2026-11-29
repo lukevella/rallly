@@ -37,7 +37,7 @@ export function PollBreadcrumb({
       <BreadcrumbList className="flex-nowrap">
         <BreadcrumbItem className="shrink-0">
           <BreadcrumbLink
-            className="flex items-center gap-x-1.5"
+            className="flex items-center gap-x-2"
             render={<Link href="/polls" />}
           >
             <ArrowLeftIcon aria-hidden="true" className="size-4" />

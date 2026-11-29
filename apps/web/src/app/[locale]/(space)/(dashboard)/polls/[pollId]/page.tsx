@@ -8,7 +8,6 @@ import { getTranslation } from "@/i18n/server";
 import { PollInvitees } from "./components/poll-invitees";
 import { PollPageShell } from "./components/poll-page-shell";
 import { PollParticipants } from "./components/poll-participants";
-import { PollSections } from "./components/poll-section";
 import { PollStatusCard } from "./components/poll-status-card";
 
 export default async function Page({
@@ -56,38 +55,36 @@ export default async function Page({
         event={poll.event}
         floating={poll.timeZone === null}
       />
-      <PollSections>
-        <PollInvitees
-          pollId={poll.id}
-          pollStatus={poll.status}
-          initialInvites={invites.map((invite) =>
-            toPollInviteListItem({ pollId: poll.id, invite }),
-          )}
+      <PollInvitees
+        pollId={poll.id}
+        pollStatus={poll.status}
+        initialInvites={invites.map((invite) =>
+          toPollInviteListItem({ pollId: poll.id, invite }),
+        )}
+        title={
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="pollInviteesHeading"
+            defaults="Invitees"
+          />
+        }
+      />
+      {respondents.length > 0 ? (
+        <PollParticipants
+          participants={respondents}
           title={
             <Trans
               t={t}
               i18n={i18n}
               ns="app"
-              i18nKey="pollInviteesHeading"
-              defaults="Invitees"
+              i18nKey="pollParticipantsHeading"
+              defaults="Participants"
             />
           }
         />
-        {respondents.length > 0 ? (
-          <PollParticipants
-            participants={respondents}
-            title={
-              <Trans
-                t={t}
-                i18n={i18n}
-                ns="app"
-                i18nKey="pollParticipantsHeading"
-                defaults="Participants"
-              />
-            }
-          />
-        ) : null}
-      </PollSections>
+      ) : null}
     </PollPageShell>
   );
 }

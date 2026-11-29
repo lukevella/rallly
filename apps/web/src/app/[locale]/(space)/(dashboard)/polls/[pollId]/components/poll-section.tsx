@@ -1,10 +1,5 @@
 import type React from "react";
 
-/** Stacks the sections, spaced well apart so each heading reads as a break. */
-export function PollSections({ children }: { children: React.ReactNode }) {
-  return <div className="mt-6 flex flex-col gap-10">{children}</div>;
-}
-
 /**
  * A section's heading above its content: title (with an optional count) and
  * a line saying what it holds, with the section's controls on the right.

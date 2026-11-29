@@ -90,7 +90,7 @@ export function AvailabilityPopover({
     </>
   );
   const triggerClassName = cn(
-    "gap-1.5 px-2 tabular-nums",
+    "gap-2 px-2 tabular-nums",
     highlight ? "text-foreground" : "text-muted-foreground",
   );
   return (
@@ -225,7 +225,7 @@ function BreakdownList({
   participantsById: Map<string, Participant>;
 }) {
   return (
-    <ul className="flex min-w-0 flex-col gap-2.5">
+    <ul className="flex min-w-0 flex-col gap-3">
       {entries.map(({ id, type }) => {
         const participant = participantsById.get(id);
         return participant ? (
