@@ -136,9 +136,9 @@ function StatusCard({
     <Card>
       {preview || details ? (
         // Phones show no preview, so without facts there is nothing to show.
-        <CardContent className="flex items-stretch gap-6 max-lg:[&:not(:has(dd))]:hidden">
+        <CardContent className="flex items-start gap-6 max-lg:[&:not(:has(dd))]:hidden">
           {preview}
-          <div className="@container min-w-0 flex-1">{details}</div>
+          <div className="min-w-0 flex-1">{details}</div>
         </CardContent>
       ) : null}
       {/* Tinted like the results table's header, to set the footer apart. */}
