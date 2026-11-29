@@ -13,6 +13,7 @@ import copy from "copy-to-clipboard";
 import {
   CalendarCheckIcon,
   ExternalLinkIcon,
+  LinkIcon,
   LockIcon,
   PlayIcon,
 } from "lucide-react";
@@ -141,7 +142,12 @@ function StatusCard({
       ) : null}
       <div className="flex flex-col gap-3 border-button-outline not-first:border-t px-4 py-3 sm:flex-row sm:items-center sm:gap-2 sm:px-5">
         <div className="flex min-w-0 items-center gap-2 text-sm">
-          <span className="shrink-0">
+          <LinkIcon
+            aria-hidden="true"
+            className="size-4 shrink-0 text-muted-foreground"
+          />
+          {/* The icon stands in for the label, which stays for screen readers. */}
+          <span className="sr-only">
             <Trans i18nKey="pollStatusCardInviteLink" defaults="Invite link:" />
           </span>
           <a
