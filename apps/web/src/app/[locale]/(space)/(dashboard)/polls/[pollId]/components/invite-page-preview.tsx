@@ -49,6 +49,11 @@ export function InvitePagePreview({
       return;
     }
     const measure = () => {
+      // Hidden below lg, where there is nothing to measure.
+      if (frame.offsetWidth === 0) {
+        setFit(null);
+        return;
+      }
       const scale = box.clientWidth / frame.offsetWidth;
       setFit({ scale, height: frame.offsetHeight * scale });
     };
