@@ -94,7 +94,7 @@ function ParticipantRow({ participant }: { participant: Participant }) {
       <ParticipantActions participant={participant} />
       {/* Under the name, past the avatar. */}
       {participant.note ? (
-        <div className="col-start-2 -col-end-1 text-xs">
+        <div className="col-start-2 -col-end-1 text-sm">
           <ChatBubble neutral>{participant.note}</ChatBubble>
         </div>
       ) : null}
