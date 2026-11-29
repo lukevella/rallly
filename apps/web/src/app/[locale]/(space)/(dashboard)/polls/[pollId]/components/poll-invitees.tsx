@@ -147,7 +147,7 @@ function InviteesSummary({
         </p>
       </div>
       <Progress
-        className="h-1.5"
+        className="h-1.5 bg-gray-200 dark:bg-gray-800"
         value={(responded / invites.length) * 100}
         aria-label={t("pollInviteesProgress", {
           defaultValue: "Invitees who have responded",
