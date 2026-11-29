@@ -135,7 +135,7 @@ function StatusCard({
     <Card>
       <CardContent className="flex items-start gap-6">
         {preview}
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="text-sm">
             <p className="text-muted-foreground">
               <Trans i18nKey="invitePage" defaults="Invite page" />
@@ -149,7 +149,10 @@ function StatusCard({
               >
                 {inviteLink.replace(/^https?:\/\//, "")}
               </a>
-              <div className="flex shrink-0 items-center gap-2">{actions}</div>
+              {/* Pulled into the line's height, so the link spaces like the facts. */}
+              <div className="-my-2 flex shrink-0 items-center gap-2">
+                {actions}
+              </div>
             </div>
           </div>
           {details}
