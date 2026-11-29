@@ -69,7 +69,7 @@ function ParticipantRow({ participant }: { participant: Participant }) {
         src={participant.image ?? undefined}
       />
       <span className="truncate text-sm">{participant.name}</span>
-      <span className="truncate text-muted-foreground text-sm max-sm:hidden">
+      <span className="truncate text-muted-foreground text-xs max-sm:hidden">
         {participant.email}
       </span>
       <span className="whitespace-nowrap text-end text-muted-foreground text-sm">
