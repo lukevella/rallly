@@ -1,7 +1,6 @@
 import { cn } from "@rallly/ui";
 import { ClockIcon, MapPinIcon } from "lucide-react";
 import { Trans } from "react-i18next/TransWithoutContext";
-import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { PollConferencingSummary } from "@/features/conferencing/components/poll-conferencing-summary";
 import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
 import VoteIcon from "@/features/poll/components/vote-icon";
@@ -14,8 +13,8 @@ const factIconClassName =
 
 /**
  * The poll's facts in one column: duration, location and video call, then
- * the answers participants can give and the organizer under labels, as the
- * invite page shows them.
+ * the answers participants can give under a label, as the invite page shows
+ * them.
  */
 export async function PollDetails({
   poll,
@@ -142,30 +141,6 @@ export async function PollDetails({
           </ul>
         </dd>
       </div>
-      {poll.user ? (
-        <div>
-          <dt className="text-muted-foreground">
-            <Trans
-              t={t}
-              i18n={i18n}
-              ns="app"
-              i18nKey="eventHeaderOrganizer"
-              defaults="Organizer"
-            />
-          </dt>
-          <dd className="mt-1 flex items-center gap-1">
-            <span aria-hidden="true" className="flex shrink-0">
-              <OptimizedAvatarImage
-                size="sm"
-                className="size-5"
-                name={poll.user.name}
-                src={poll.user.image ?? undefined}
-              />
-            </span>
-            <span className="min-w-0 truncate">{poll.user.name}</span>
-          </dd>
-        </div>
-      ) : null}
     </dl>
   );
 }
