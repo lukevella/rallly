@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { loadPollInvites } from "@/features/poll/invite/loaders";
 import { loadAdminPoll } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
+import { PollExport } from "../components/poll-export";
 import { PollPageShell } from "../components/poll-page-shell";
 import { PollResults } from "../components/poll-results";
 import { PollStatusCard } from "../components/poll-status-card";
@@ -50,6 +51,7 @@ export default async function Page({
         timeZone={poll.timeZone}
         canPick={poll.status !== "scheduled"}
       />
+      <PollExport />
     </PollPageShell>
   );
 }

@@ -21,7 +21,6 @@ import {
   ChevronsLeftIcon,
   ChevronsRightIcon,
   ClockIcon,
-  DownloadIcon,
   ListIcon,
   MessageSquareTextIcon,
   StarIcon,
@@ -38,7 +37,6 @@ import {
 } from "@/components/empty-state";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { usePoll } from "@/features/poll/client";
-import { useCsvExporter } from "@/features/poll/components/manage-poll/use-csv-exporter";
 import {
   CopyEditLinkMenuItem,
   DeleteParticipantModal,
@@ -164,7 +162,6 @@ export function PollResults({
     >
       {rows.length > 0 ? (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <ExportCsvButton />
           <SegmentedControl
             aria-label={t("pollResultsView", { defaultValue: "View" })}
             value={view}
@@ -1067,28 +1064,5 @@ function ResultsTable({
         ) : null}
       </table>
     </div>
-  );
-}
-
-function ExportCsvButton() {
-  const { t } = useTranslation();
-  const { exportToCsv } = useCsvExporter();
-  const label = t("exportToCsv", { defaultValue: "Export to CSV" });
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={label}
-            onClick={exportToCsv}
-          />
-        }
-      >
-        <DownloadIcon aria-hidden="true" />
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
   );
 }
