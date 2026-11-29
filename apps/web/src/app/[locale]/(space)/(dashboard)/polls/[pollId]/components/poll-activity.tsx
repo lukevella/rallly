@@ -41,10 +41,9 @@ import {
   EventDate,
   EventTimeRange,
 } from "@/features/scheduled-event/components/event-date-time";
-import { Trans } from "@/i18n/client";
+import { Trans, useTranslation } from "@/i18n/client";
 import { Time } from "@/lib/datetime/time";
 import { ChatBubble } from "./chat-bubble";
-import { PollSectionHeader } from "./poll-section";
 
 type ActivityRow = {
   id: string;
@@ -541,32 +540,22 @@ function ActivityDescription({
 }
 
 /** Everything that has happened on the poll, from its creation onwards. */
+/** The poll's history, untitled: the Activity tab names it. */
 export function PollActivitySection({
-  title,
   activity,
   comments,
   participants,
   timeZone,
 }: {
-  title: React.ReactNode;
   activity: ActivityRow[];
   comments: PollComment[];
   /** Responses still on the poll, for their avatars. */
   participants: Participant[];
   timeZone: string | null;
 }) {
+  const { t } = useTranslation();
   return (
-    <section aria-labelledby="poll-activity" className="flex flex-col gap-4">
-      <PollSectionHeader
-        id="poll-activity"
-        title={title}
-        description={
-          <Trans
-            i18nKey="pollActivityDescription"
-            defaults="Responses, comments and changes to this poll."
-          />
-        }
-      />
+    <section aria-label={t("pollActivityLabel", { defaultValue: "Activity" })}>
       <PollActivityList
         activity={activity}
         comments={comments}

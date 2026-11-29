@@ -6,20 +6,25 @@ import type React from "react";
 import { Link } from "@/components/link";
 import { Trans, useTranslation } from "@/i18n/client";
 
-/** Overview and Results, each its own page under the poll's header. */
+/** Overview, Results and Activity, each its own page under the poll's header. */
 export function PollTabs({ pollId }: { pollId: string }) {
   const { t } = useTranslation();
-  const onResults = usePathname().endsWith("/results");
+  const pathname = usePathname();
+  const onResults = pathname.endsWith("/results");
+  const onActivity = pathname.endsWith("/activity");
   return (
     <nav
       aria-label={t("pollTabsLabel", { defaultValue: "Poll" })}
       className="mx-4 mt-5 flex gap-6 border-border border-b"
     >
-      <PollTab href={`/polls/${pollId}`} current={!onResults}>
+      <PollTab href={`/polls/${pollId}`} current={!onResults && !onActivity}>
         <Trans i18nKey="pollTabsOverview" defaults="Overview" />
       </PollTab>
       <PollTab href={`/polls/${pollId}/results`} current={onResults}>
         <Trans i18nKey="pollTabsResults" defaults="Results" />
+      </PollTab>
+      <PollTab href={`/polls/${pollId}/activity`} current={onActivity}>
+        <Trans i18nKey="pollTabsActivity" defaults="Activity" />
       </PollTab>
     </nav>
   );
