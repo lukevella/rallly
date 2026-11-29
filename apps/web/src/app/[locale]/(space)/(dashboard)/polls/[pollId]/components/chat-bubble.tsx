@@ -6,15 +6,8 @@ import { useTranslation } from "@/i18n/client";
 
 /**
  * A note or comment as a chat bubble, clamped to three lines with a toggle.
- * Neutral drops the primary tint, for lists where many sit together.
  */
-export function ChatBubble({
-  neutral = false,
-  children,
-}: {
-  neutral?: boolean;
-  children: React.ReactNode;
-}) {
+export function ChatBubble({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   const ref = React.useRef<HTMLParagraphElement>(null);
   const [expanded, setExpanded] = React.useState(false);
@@ -34,12 +27,7 @@ export function ChatBubble({
   }, []);
 
   return (
-    <blockquote
-      className={cn(
-        "flex w-fit max-w-prose flex-col items-start gap-1 rounded-2xl rounded-tl-sm px-3 py-2",
-        neutral ? "bg-foreground/5" : "bg-primary/15 dark:bg-primary/25",
-      )}
-    >
+    <blockquote className="flex w-fit max-w-prose flex-col items-start gap-1 rounded-2xl rounded-tl-sm border border-primary/30 bg-primary/10 px-3 py-2 text-[color-mix(in_oklab,var(--color-primary)_30%,var(--color-foreground))] dark:border-primary/40 dark:bg-primary/20">
       <p
         ref={ref}
         className={cn(

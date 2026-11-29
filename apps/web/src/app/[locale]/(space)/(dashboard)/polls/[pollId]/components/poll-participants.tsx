@@ -95,7 +95,7 @@ function ParticipantRow({ participant }: { participant: Participant }) {
       {/* Under the name, past the avatar. */}
       {participant.note ? (
         <div className="col-start-2 -col-end-1 text-sm">
-          <ChatBubble neutral>{participant.note}</ChatBubble>
+          <ChatBubble>{participant.note}</ChatBubble>
         </div>
       ) : null}
     </li>
