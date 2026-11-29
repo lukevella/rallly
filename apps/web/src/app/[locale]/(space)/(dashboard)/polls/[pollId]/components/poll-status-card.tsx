@@ -9,6 +9,7 @@ import {
   AlertTitle,
 } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
+import { Card, CardContent, CardFooter } from "@rallly/ui/card";
 import copy from "copy-to-clipboard";
 import {
   CalendarCheckIcon,
@@ -132,16 +133,16 @@ function StatusCard({
   details?: React.ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-button-outline ring-inset dark:bg-foreground/[0.03]">
+    <Card>
       {preview || details ? (
         // Phones show no preview, so without facts there is nothing to show.
-        <div className="flex items-stretch gap-6 p-4 sm:p-5 max-lg:[&:not(:has(dd))]:hidden">
+        <CardContent className="flex items-stretch gap-6 max-lg:[&:not(:has(dd))]:hidden">
           {preview}
           <div className="@container min-w-0 flex-1">{details}</div>
-        </div>
+        </CardContent>
       ) : null}
       {/* Tinted like the results table's header, to set the footer apart. */}
-      <div className="flex flex-col gap-3 border-button-outline not-first:border-t bg-gray-50 px-4 py-3 sm:flex-row sm:items-center sm:gap-2 sm:px-5 dark:bg-[color-mix(in_oklab,var(--color-foreground)_3%,var(--color-background))]">
+      <CardFooter className="flex-col items-stretch gap-3 border-card-border not-first:border-t bg-gray-50 sm:flex-row sm:items-center sm:gap-2 dark:bg-[color-mix(in_oklab,var(--color-foreground)_3%,var(--color-background))]">
         <div className="flex min-w-0 items-center gap-2 text-sm">
           <LinkIcon
             aria-hidden="true"
@@ -164,8 +165,8 @@ function StatusCard({
         <div className="flex shrink-0 items-center gap-2 *:flex-1 sm:*:flex-none">
           {actions}
         </div>
-      </div>
-    </section>
+      </CardFooter>
+    </Card>
   );
 }
 
