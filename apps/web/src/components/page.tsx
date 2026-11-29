@@ -144,7 +144,7 @@ export function PageToolbarSkeleton({
   );
 }
 
-// Centres a page's header and content in a max-w-5xl column. The scroll
+// Centres a page's header and content in a max-w-4xl column. The scroll
 // area stays full width so the scrollbar sits at the edge of the main area.
 // Children bring their own px-4, so the gutter is 16px on small screens and
 // 32px from md.
@@ -153,7 +153,7 @@ export function PageColumn({
   className,
 }: React.PropsWithChildren<{ className?: string }>) {
   return (
-    <div className={cn("mx-auto w-full max-w-5xl md:px-4", className)}>
+    <div className={cn("mx-auto w-full max-w-4xl md:px-4", className)}>
       {children}
     </div>
   );

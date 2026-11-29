@@ -17,7 +17,7 @@ export function PollPageSkeleton({ children }: { children: React.ReactNode }) {
       <RouterLoadingIndicator />
       <PageShell menuInNav nav={<PollBreadcrumb />}>
         <PageHeader>
-          <PageColumn className="max-w-4xl">
+          <PageColumn>
             <PageTitleSkeleton showMenuButton={false} />
             <div
               aria-hidden
@@ -29,7 +29,7 @@ export function PollPageSkeleton({ children }: { children: React.ReactNode }) {
           </PageColumn>
         </PageHeader>
         <PageContent>
-          <PageColumn className="max-w-4xl">
+          <PageColumn>
             <div aria-hidden className="flex flex-col gap-10 px-4 pt-6 pb-16">
               {children}
             </div>
