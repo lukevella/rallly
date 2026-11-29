@@ -31,6 +31,21 @@ export const loadInviteBallot = cache(
   },
 );
 
+/**
+ * The invite ballot as someone opening the shared link sees it: no session,
+ * no token, so none of the host's own answers. For the host's preview.
+ */
+export const loadInviteBallotPreview = cache(async (pollId: string) => {
+  await loadAdminPoll(pollId);
+  const source = await getBallotSource({ pollId });
+  return source
+    ? projectBallot({
+        source,
+        viewer: { userId: null, linkedResponseIds: [] },
+      })
+    : null;
+});
+
 /** The poll's live email invites, for its host. */
 export const loadPollInvites = cache(async (pollId: string) => {
   await loadAdminPoll(pollId);

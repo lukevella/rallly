@@ -1,10 +1,16 @@
 import { redirect } from "next/navigation";
 import { Trans } from "react-i18next/TransWithoutContext";
-import { loadPollInvites } from "@/features/poll/invite/loaders";
+import {
+  loadInviteBallotPreview,
+  loadPollInvites,
+} from "@/features/poll/invite/loaders";
 import { toPollInviteListItem } from "@/features/poll/invite/utils";
 import { loadAdminPoll } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { getTranslation } from "@/i18n/server";
+import { getLocale } from "@/i18n/server/get-locale";
+import { getDeviceDateTimeConfig } from "@/lib/datetime/server";
+import { InvitePagePreview } from "./components/invite-page-preview";
 import { PollInvitees } from "./components/poll-invitees";
 import { PollPageShell } from "./components/poll-page-shell";
 import { PollParticipants } from "./components/poll-participants";
@@ -29,10 +35,14 @@ export default async function Page({
     redirect(`/poll/${pollId}`);
   }
 
-  const [invites, { t, i18n }] = await Promise.all([
-    loadPollInvites(pollId),
-    getTranslation(),
-  ]);
+  const [invites, ballot, { t, i18n }, locale, deviceDateTime] =
+    await Promise.all([
+      loadPollInvites(pollId),
+      loadInviteBallotPreview(pollId),
+      getTranslation(),
+      getLocale(),
+      getDeviceDateTimeConfig(),
+    ]);
 
   const invitedParticipantIds = new Set(
     invites.flatMap((invite) =>
@@ -54,6 +64,16 @@ export default async function Page({
         inviteLink={poll.inviteLink}
         event={poll.event}
         floating={poll.timeZone === null}
+        preview={
+          ballot ? (
+            <InvitePagePreview
+              poll={poll}
+              ballot={ballot}
+              inviteLink={poll.inviteLink}
+              dateTime={{ locale, ...deviceDateTime }}
+            />
+          ) : null
+        }
       />
       <PollInvitees
         pollId={poll.id}

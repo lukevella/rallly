@@ -38,6 +38,7 @@ export function PollStatusCard({
   event,
   floating,
   showInviteLink = true,
+  preview,
 }: {
   pollId: string;
   status: PollStatus;
@@ -47,6 +48,8 @@ export function PollStatusCard({
   floating: boolean;
   /** Off where only the closed or scheduled alert belongs, as on Results. */
   showInviteLink?: boolean;
+  /** A thumbnail of the invite page, beside the link from lg. */
+  preview?: React.ReactNode;
 }) {
   const alert = status === "closed" || (status === "scheduled" && event);
   // Nothing to show takes no space, so it never adds a gap above the page.
@@ -101,6 +104,7 @@ export function PollStatusCard({
         <StatusCard
           inviteLink={inviteLink}
           actions={<CopyLinkButton inviteLink={inviteLink} />}
+          preview={preview}
         />
       ) : null}
     </div>
@@ -110,13 +114,15 @@ export function PollStatusCard({
 function StatusCard({
   inviteLink,
   actions,
+  preview,
 }: {
   inviteLink: string;
   actions: React.ReactNode;
+  preview?: React.ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-button-outline ring-inset dark:bg-foreground/[0.03]">
-      <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+    <section className="flex items-center gap-4 overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-button-outline ring-inset lg:p-3 dark:bg-foreground/[0.03]">
+      <div className="flex min-w-0 flex-1 flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
         <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">
           <span className="shrink-0">
             <Trans i18nKey="pollStatusCardInviteLink" defaults="Invite link:" />
@@ -135,6 +141,7 @@ function StatusCard({
           {actions}
         </div>
       </div>
+      {preview}
     </section>
   );
 }
