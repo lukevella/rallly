@@ -39,6 +39,7 @@ export function PollStatusCard({
   floating,
   showInviteLink = true,
   preview,
+  details,
 }: {
   pollId: string;
   status: PollStatus;
@@ -50,6 +51,8 @@ export function PollStatusCard({
   showInviteLink?: boolean;
   /** A thumbnail of the invite page, beside the link from lg. */
   preview?: React.ReactNode;
+  /** The event facts, beside the preview. */
+  details?: React.ReactNode;
 }) {
   const alert = status === "closed" || (status === "scheduled" && event);
   // Nothing to show takes no space, so it never adds a gap above the page.
@@ -105,24 +108,38 @@ export function PollStatusCard({
           inviteLink={inviteLink}
           actions={<CopyLinkButton inviteLink={inviteLink} />}
           preview={preview}
+          details={details}
         />
       ) : null}
     </div>
   );
 }
 
+/**
+ * The invite page preview beside the event facts, with the invite link and
+ * its copy button in the footer.
+ */
 function StatusCard({
   inviteLink,
   actions,
   preview,
+  details,
 }: {
   inviteLink: string;
   actions: React.ReactNode;
   preview?: React.ReactNode;
+  details?: React.ReactNode;
 }) {
   return (
-    <section className="flex items-center gap-4 overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-button-outline ring-inset lg:p-3 dark:bg-foreground/[0.03]">
-      <div className="flex min-w-0 flex-1 flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+    <section className="overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-button-outline ring-inset dark:bg-foreground/[0.03]">
+      {preview || details ? (
+        // Phones show no preview, so without facts there is nothing to show.
+        <div className="flex items-start gap-6 p-4 sm:p-5 max-lg:[&:not(:has(dd))]:hidden">
+          {preview}
+          <div className="min-w-0 flex-1">{details}</div>
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-3 border-button-outline not-first:border-t px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
         <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">
           <span className="shrink-0">
             <Trans i18nKey="pollStatusCardInviteLink" defaults="Invite link:" />
@@ -141,7 +158,6 @@ function StatusCard({
           {actions}
         </div>
       </div>
-      {preview}
     </section>
   );
 }

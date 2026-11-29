@@ -11,7 +11,6 @@ import { NotificationToggle } from "@/features/poll/components/notification-togg
 import { PollAdminMenu } from "@/features/poll/components/poll-admin-menu";
 import type { loadAdminPoll } from "@/features/poll/loaders";
 import { PollBreadcrumb } from "./poll-breadcrumb";
-import { PollDetails } from "./poll-details";
 import { ViewInvitePageButton } from "./poll-status-card";
 import { PollStatusLabel } from "./poll-status-label";
 import { PollTabs } from "./poll-tabs";
@@ -60,7 +59,6 @@ export function PollPageShell({
           >
             {poll.title}
           </PageTitle>
-          <PollDetails poll={poll} />
           <PollTabs pollId={poll.id} />
         </PageColumn>
       </PageHeader>

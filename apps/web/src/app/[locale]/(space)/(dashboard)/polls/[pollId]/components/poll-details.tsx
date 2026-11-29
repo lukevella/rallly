@@ -1,3 +1,4 @@
+import { cn } from "@rallly/ui";
 import { ClockIcon, MapPinIcon } from "lucide-react";
 import { Trans } from "react-i18next/TransWithoutContext";
 import { PollConferencingSummary } from "@/features/conferencing/components/poll-conferencing-summary";
@@ -9,8 +10,14 @@ import { formatDuration } from "@/lib/datetime/format";
 const factIconClassName =
   "mt-[calc((1lh-1rem)/2)] size-4 shrink-0 text-muted-foreground";
 
-/** The event facts in a row under the title. */
-export async function PollDetails({ poll }: { poll: Poll }) {
+/** The event facts: duration, location and video call, one per line. */
+export async function PollDetails({
+  poll,
+  className,
+}: {
+  poll: Poll;
+  className?: string;
+}) {
   const { t, i18n } = await getTranslation();
   const firstOption = poll.options[0];
   const sharedDuration =
@@ -26,7 +33,7 @@ export async function PollDetails({ poll }: { poll: Poll }) {
     poll.options.every((option) => option.duration === 0);
 
   return (
-    <dl className="flex flex-wrap gap-x-5 gap-y-2 px-4 pt-2 text-muted-foreground text-sm empty:hidden">
+    <dl className={cn("flex flex-col gap-3 text-sm empty:hidden", className)}>
       {sharedDuration || allDay ? (
         <div>
           <dt className="sr-only">

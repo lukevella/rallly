@@ -11,6 +11,7 @@ import { getTranslation } from "@/i18n/server";
 import { getLocale } from "@/i18n/server/get-locale";
 import { getDeviceDateTimeConfig } from "@/lib/datetime/server";
 import { InvitePagePreview } from "./components/invite-page-preview";
+import { PollDetails } from "./components/poll-details";
 import { PollInvitees } from "./components/poll-invitees";
 import { PollPageShell } from "./components/poll-page-shell";
 import { PollParticipants } from "./components/poll-participants";
@@ -64,6 +65,7 @@ export default async function Page({
         inviteLink={poll.inviteLink}
         event={poll.event}
         floating={poll.timeZone === null}
+        details={<PollDetails poll={poll} />}
         preview={
           ballot ? (
             <InvitePagePreview

@@ -19,10 +19,6 @@ export function PollPageSkeleton({ children }: { children: React.ReactNode }) {
         <PageHeader>
           <PageColumn className="max-w-4xl">
             <PageTitleSkeleton showMenuButton={false} />
-            <div aria-hidden className="flex gap-5 px-4 pt-3">
-              <Skeleton className="h-4 w-12" />
-              <Skeleton className="h-4 w-24" />
-            </div>
             <div
               aria-hidden
               className="mx-4 mt-5 flex gap-6 border-border border-b py-3"
