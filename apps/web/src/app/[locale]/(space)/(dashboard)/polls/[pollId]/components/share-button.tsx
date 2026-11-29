@@ -2,10 +2,8 @@
 
 import { Button } from "@rallly/ui/button";
 import { MailIcon } from "lucide-react";
-import {
-  SharePollDialog,
-  useSharePollDialog,
-} from "@/features/poll/components/share-dialog";
+import { InviteByEmailSheet } from "@/features/poll/components/invite-by-email-sheet";
+import { useSharePollDialog } from "@/features/poll/components/share-dialog";
 import type { PollStatus } from "@/features/poll/schema";
 import { Trans } from "@/i18n/client";
 
@@ -23,7 +21,7 @@ export function ShareButton({
         <MailIcon data-icon="inline-start" aria-hidden="true" />
         <Trans i18nKey="pollStatsInviteByEmail" defaults="Invite by email" />
       </Button>
-      <SharePollDialog
+      <InviteByEmailSheet
         {...share.dialog.dialogProps}
         pollId={pollId}
         pollStatus={pollStatus}
