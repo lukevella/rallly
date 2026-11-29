@@ -52,7 +52,7 @@ export function PollPageShell({
       }
     >
       <PageHeader>
-        <PageColumn>
+        <PageColumn className="max-w-4xl">
           <PageTitle
             id="poll-title"
             showMenuButton={false}
@@ -65,7 +65,7 @@ export function PollPageShell({
         </PageColumn>
       </PageHeader>
       <PageContent>
-        <PageColumn>
+        <PageColumn className="max-w-4xl">
           {/* The page's one vertical rhythm: 24px under the tabs, 40px
               between sections. */}
           <div className="flex flex-col gap-10 px-4 pt-6 pb-16">
