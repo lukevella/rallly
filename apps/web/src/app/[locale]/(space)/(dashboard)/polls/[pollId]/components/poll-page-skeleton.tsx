@@ -30,7 +30,7 @@ export function PollPageSkeleton({ children }: { children: React.ReactNode }) {
         </PageHeader>
         <PageContent>
           <PageColumn>
-            <div aria-hidden className="flex flex-col gap-10 px-4 pt-6 pb-16">
+            <div aria-hidden className="flex flex-col gap-8 px-4 pt-6 pb-16">
               {children}
             </div>
           </PageColumn>

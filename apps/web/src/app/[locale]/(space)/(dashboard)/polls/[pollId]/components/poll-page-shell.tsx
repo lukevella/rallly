@@ -64,9 +64,9 @@ export function PollPageShell({
       </PageHeader>
       <PageContent>
         <PageColumn>
-          {/* The page's one vertical rhythm: 24px under the tabs, 40px
+          {/* The page's one vertical rhythm: 24px under the tabs, 32px
               between sections. */}
-          <div className="flex flex-col gap-10 px-4 pt-6 pb-16">
+          <div className="flex flex-col gap-8 px-4 pt-6 pb-16">
             <PollProvider
               poll={poll}
               participants={participants}
