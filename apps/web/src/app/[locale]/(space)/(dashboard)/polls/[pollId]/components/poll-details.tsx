@@ -13,8 +13,9 @@ const factIconClassName =
   "mt-[calc((1lh-1rem)/2)] size-4 shrink-0 text-muted-foreground";
 
 /**
- * The poll's facts, one per line: organizer, duration, location, video call
- * and the answers participants can give.
+ * The poll's facts, one per line (duration, location, video call), then the
+ * answers participants can give and the organizer under labels, as the
+ * invite page shows them.
  */
 export async function PollDetails({
   poll,
@@ -39,27 +40,6 @@ export async function PollDetails({
 
   return (
     <dl className={cn("flex flex-col gap-3 text-sm empty:hidden", className)}>
-      {poll.user ? (
-        <div>
-          <dt className="sr-only">
-            <Trans
-              t={t}
-              i18n={i18n}
-              ns="app"
-              i18nKey="eventHeaderOrganizer"
-              defaults="Organizer"
-            />
-          </dt>
-          <dd className="flex items-center gap-2">
-            <OptimizedAvatarImage
-              size="sm"
-              name={poll.user.name}
-              src={poll.user.image ?? undefined}
-            />
-            <span className="min-w-0 truncate">{poll.user.name}</span>
-          </dd>
-        </div>
-      ) : null}
       {sharedDuration || allDay ? (
         <div>
           <dt className="sr-only">
@@ -128,7 +108,7 @@ export async function PollDetails({
         </div>
       ) : null}
       <div>
-        <dt className="sr-only">
+        <dt className="text-muted-foreground">
           <Trans
             t={t}
             i18n={i18n}
@@ -137,15 +117,15 @@ export async function PollDetails({
             defaults="Response options"
           />
         </dt>
-        <dd>
+        <dd className="mt-1">
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <li className="flex items-center gap-2">
-              <VoteIcon type="yes" />
+              <VoteIcon round type="yes" className="size-4" />
               <Trans t={t} i18n={i18n} ns="app" i18nKey="yes" defaults="Yes" />
             </li>
             {poll.allowTentativeVotes ? (
               <li className="flex items-center gap-2">
-                <VoteIcon type="ifNeedBe" />
+                <VoteIcon round type="ifNeedBe" className="size-4" />
                 <Trans
                   t={t}
                   i18n={i18n}
@@ -156,12 +136,36 @@ export async function PollDetails({
               </li>
             ) : null}
             <li className="flex items-center gap-2">
-              <VoteIcon type="no" />
+              <VoteIcon round type="no" className="size-4" />
               <Trans t={t} i18n={i18n} ns="app" i18nKey="no" defaults="No" />
             </li>
           </ul>
         </dd>
       </div>
+      {poll.user ? (
+        <div>
+          <dt className="text-muted-foreground">
+            <Trans
+              t={t}
+              i18n={i18n}
+              ns="app"
+              i18nKey="eventHeaderOrganizer"
+              defaults="Organizer"
+            />
+          </dt>
+          <dd className="mt-1 flex items-center gap-1">
+            <span aria-hidden="true" className="flex shrink-0">
+              <OptimizedAvatarImage
+                size="sm"
+                className="size-5"
+                name={poll.user.name}
+                src={poll.user.image ?? undefined}
+              />
+            </span>
+            <span className="min-w-0 truncate">{poll.user.name}</span>
+          </dd>
+        </div>
+      ) : null}
     </dl>
   );
 }
