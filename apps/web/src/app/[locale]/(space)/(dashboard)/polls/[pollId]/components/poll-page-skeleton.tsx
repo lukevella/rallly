@@ -10,7 +10,7 @@ import {
 import { RouterLoadingIndicator } from "@/components/router-loading-indicator";
 import { PollBreadcrumb } from "./poll-breadcrumb";
 
-/** The shared header's outline (title, facts, tabs) over a page's own. */
+/** The shared header's outline (title and the three tabs) over a page's own. */
 export function PollPageSkeleton({ children }: { children: React.ReactNode }) {
   return (
     <>
@@ -23,6 +23,7 @@ export function PollPageSkeleton({ children }: { children: React.ReactNode }) {
               aria-hidden
               className="mx-4 mt-5 flex gap-6 border-border border-b py-3"
             >
+              <Skeleton className="h-4 w-16" />
               <Skeleton className="h-4 w-16" />
               <Skeleton className="h-4 w-16" />
             </div>
