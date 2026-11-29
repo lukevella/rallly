@@ -139,8 +139,8 @@ function StatusCard({
           <div className="@container min-w-0 flex-1">{details}</div>
         </div>
       ) : null}
-      <div className="flex flex-col gap-3 border-button-outline not-first:border-t px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+      <div className="flex flex-col gap-3 border-button-outline not-first:border-t px-4 py-3 sm:flex-row sm:items-center sm:gap-2 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2 text-sm">
           <span className="shrink-0">
             <Trans i18nKey="pollStatusCardInviteLink" defaults="Invite link:" />
           </span>
