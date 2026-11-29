@@ -58,7 +58,7 @@ import { AvailabilityPopover } from "./availability-popover";
 import { ChatBubble } from "./chat-bubble";
 import { FinalizeDialog } from "./finalize-dialog";
 import { optionZone } from "./option-date";
-import { PollSectionEmpty, PollSectionHeader } from "./poll-section";
+import { PollSectionEmpty } from "./poll-section";
 
 type Option = { id: string; startTime: Date; duration: number };
 type Participant = {
@@ -157,83 +157,71 @@ export function PollResults({
       }
     : undefined;
   return (
-    // Titled above the card like Invitees, controls beside the title.
-    <section aria-labelledby="poll-results" className="flex flex-col gap-4">
-      <PollSectionHeader
-        id="poll-results"
-        title={<Trans i18nKey="pollResultsHeading" defaults="Results" />}
-        description={
-          <Trans
-            i18nKey="pollResultsDescription"
-            defaults="How many people can make each date."
-          />
-        }
-        action={
-          <>
-            {rows.length > 0 ? <ExportCsvButton /> : null}
-            {rows.length > 0 ? (
-              <SegmentedControl
-                aria-label={t("pollResultsView", { defaultValue: "View" })}
-                value={view}
-                onValueChange={(value) => {
-                  setView(value as View);
-                  posthog?.capture("poll_page:results_view_change", {
-                    ...pollEventProperties({
-                      pollId: poll.id,
-                      spaceId: poll.spaceId,
-                    }),
-                    view: value,
-                    option_count: options.length,
-                    participant_count: participants.length,
-                  });
-                }}
-              >
-                <ViewOption
-                  value="list"
-                  label={t("pollResultsViewList", { defaultValue: "List" })}
-                >
-                  <ListIcon aria-hidden="true" className="size-4" />
-                </ViewOption>
-                <ViewOption
-                  value="table"
-                  label={t("pollResultsViewTable", { defaultValue: "Table" })}
-                >
-                  <Table2Icon aria-hidden="true" className="size-4" />
-                </ViewOption>
-              </SegmentedControl>
-            ) : null}
-            {ranked.length > 1 ? (
-              <SegmentedControl
-                aria-label={t("pollResultsSort", { defaultValue: "Sort by" })}
-                value={sort}
-                onValueChange={(value) => {
-                  posthog?.capture("poll_page:results_sort_change", {
-                    sort: value,
-                    ...pollEventProperties({
-                      pollId: poll.id,
-                      spaceId: poll.spaceId,
-                    }),
-                  });
-                  setSort(value as Sort);
-                }}
-              >
-                <SegmentedControlItem
-                  value="popularity"
-                  className="px-3 text-sm"
-                >
-                  <Trans
-                    i18nKey="pollResultsSortPopularity"
-                    defaults="Popularity"
-                  />
-                </SegmentedControlItem>
-                <SegmentedControlItem value="date" className="px-3 text-sm">
-                  <Trans i18nKey="pollResultsSortDate" defaults="Date" />
-                </SegmentedControlItem>
-              </SegmentedControl>
-            ) : null}
-          </>
-        }
-      />
+    // Untitled: the Results tab already names it. Controls sit above the card.
+    <section
+      aria-label={t("pollResultsLabel", { defaultValue: "Results" })}
+      className="flex flex-col gap-4"
+    >
+      {rows.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ExportCsvButton />
+          <SegmentedControl
+            aria-label={t("pollResultsView", { defaultValue: "View" })}
+            value={view}
+            onValueChange={(value) => {
+              setView(value as View);
+              posthog?.capture("poll_page:results_view_change", {
+                ...pollEventProperties({
+                  pollId: poll.id,
+                  spaceId: poll.spaceId,
+                }),
+                view: value,
+                option_count: options.length,
+                participant_count: participants.length,
+              });
+            }}
+          >
+            <ViewOption
+              value="list"
+              label={t("pollResultsViewList", { defaultValue: "List" })}
+            >
+              <ListIcon aria-hidden="true" className="size-4" />
+            </ViewOption>
+            <ViewOption
+              value="table"
+              label={t("pollResultsViewTable", { defaultValue: "Table" })}
+            >
+              <Table2Icon aria-hidden="true" className="size-4" />
+            </ViewOption>
+          </SegmentedControl>
+          {ranked.length > 1 ? (
+            <SegmentedControl
+              aria-label={t("pollResultsSort", { defaultValue: "Sort by" })}
+              value={sort}
+              onValueChange={(value) => {
+                posthog?.capture("poll_page:results_sort_change", {
+                  sort: value,
+                  ...pollEventProperties({
+                    pollId: poll.id,
+                    spaceId: poll.spaceId,
+                  }),
+                });
+                setSort(value as Sort);
+              }}
+            >
+              <SegmentedControlItem value="popularity" className="px-3 text-sm">
+                <Trans
+                  i18nKey="pollResultsSortPopularity"
+                  defaults="Popularity"
+                />
+              </SegmentedControlItem>
+              <SegmentedControlItem value="date" className="px-3 text-sm">
+                <Trans i18nKey="pollResultsSortDate" defaults="Date" />
+              </SegmentedControlItem>
+            </SegmentedControl>
+          ) : null}
+        </div>
+      ) : null}
       <div className="overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]">
         {rows.length === 0 ? (
           <div className="p-5">
@@ -400,7 +388,7 @@ function MonthLabel({ month, year }: { month: string; year?: string }) {
 /** Weekday and day of the month, shared by the list and the table. */
 function DayLabel({ weekday, day }: { weekday: string; day: string }) {
   return (
-    <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+    <span className="inline-flex items-baseline gap-2 whitespace-nowrap">
       <span className="text-muted-foreground">{weekday}</span>
       <span className="font-medium tabular-nums">{day}</span>
     </span>
@@ -463,7 +451,7 @@ function OptionTime({
   }
   const end = new Date(option.startTime.getTime() + option.duration * 60_000);
   return (
-    <span className="col-span-3 grid grid-cols-subgrid gap-x-1.5 whitespace-nowrap text-muted-foreground tabular-nums">
+    <span className="col-span-3 grid grid-cols-subgrid gap-x-2 whitespace-nowrap text-muted-foreground tabular-nums">
       <span className="text-end text-foreground">
         {formatDateTime(option.startTime, "time", zone)}
       </span>
@@ -689,7 +677,7 @@ function ParticipantCell({
             <button
               type="button"
               className={cn(
-                "-mx-1.5 -my-1 flex min-w-0 items-center gap-2 rounded-control-sm px-1.5 py-1 text-start hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-primary data-popup-open:bg-foreground/5",
+                "-mx-2 -my-1 flex min-w-0 items-center gap-2 rounded-control-sm px-2 py-1 text-start hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-primary data-popup-open:bg-foreground/5",
                 // Fills the cell, so a long name truncates inside the column
                 // instead of running past its edge.
                 expanded && "w-[calc(100%+0.75rem)]",
@@ -730,7 +718,7 @@ function ParticipantCell({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-72">
           <div className="flex flex-col gap-3 p-2">
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-3">
               <OptimizedAvatarImage
                 size="md"
                 name={participant.name}
@@ -740,7 +728,7 @@ function ParticipantCell({
                 <p className="truncate font-medium text-sm">
                   {participant.name}
                 </p>
-                <p className="flex items-center gap-1.5 text-muted-foreground text-xs">
+                <p className="flex items-center gap-2 text-muted-foreground text-xs">
                   {participant.viaInvite ? (
                     <Trans
                       i18nKey="overviewViaInvite"
@@ -918,7 +906,7 @@ function ResultsTable({
                   )}
                 >
                   <span className="flex flex-col items-start gap-1">
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex items-center gap-2">
                       <DayLabel weekday={weekday} day={day} />
                       {bestIds.has(option.id) ? <BestMarker size="sm" /> : null}
                     </span>
@@ -1038,7 +1026,7 @@ function ResultsTable({
             <tr>
               <th
                 scope="row"
-                className="sticky left-0 z-10 border-t border-r bg-gray-50 px-5 py-2.5 text-start font-normal text-muted-foreground dark:bg-[color-mix(in_oklab,var(--color-foreground)_3%,var(--color-background))]"
+                className="sticky left-0 z-10 border-t border-r bg-gray-50 px-5 py-3 text-start font-normal text-muted-foreground dark:bg-[color-mix(in_oklab,var(--color-foreground)_3%,var(--color-background))]"
               >
                 <span className="sr-only">
                   <Trans
