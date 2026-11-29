@@ -15,6 +15,7 @@ import { PollDetails } from "./components/poll-details";
 import { PollInvitees } from "./components/poll-invitees";
 import { PollPageShell } from "./components/poll-page-shell";
 import { PollParticipants } from "./components/poll-participants";
+import { PollQuickActions } from "./components/poll-quick-actions";
 import { PollStatusCard } from "./components/poll-status-card";
 
 export default async function Page({
@@ -59,24 +60,28 @@ export default async function Page({
 
   return (
     <PollPageShell data={data}>
-      <PollStatusCard
-        pollId={poll.id}
-        status={poll.status}
-        inviteLink={poll.inviteLink}
-        event={poll.event}
-        floating={poll.timeZone === null}
-        details={<PollDetails poll={poll} />}
-        preview={
-          ballot ? (
-            <InvitePagePreview
-              poll={poll}
-              ballot={ballot}
-              inviteLink={poll.inviteLink}
-              dateTime={{ locale, ...deviceDateTime }}
-            />
-          ) : null
-        }
-      />
+      {/* The actions sit close to the card they act on. */}
+      <div className="flex flex-col gap-4">
+        <PollQuickActions pollId={poll.id} inviteLink={poll.inviteLink} />
+        <PollStatusCard
+          pollId={poll.id}
+          status={poll.status}
+          inviteLink={poll.inviteLink}
+          event={poll.event}
+          floating={poll.timeZone === null}
+          details={<PollDetails poll={poll} />}
+          preview={
+            ballot ? (
+              <InvitePagePreview
+                poll={poll}
+                ballot={ballot}
+                inviteLink={poll.inviteLink}
+                dateTime={{ locale, ...deviceDateTime }}
+              />
+            ) : null
+          }
+        />
+      </div>
       <PollInvitees
         pollId={poll.id}
         pollStatus={poll.status}

@@ -36,7 +36,11 @@ export class PollPage {
   async copyInviteLink() {
     // The poll page shows the link on the page; the legacy page in its dialog
     if (new URL(this.page.url()).pathname.includes("/polls/")) {
-      await this.page.getByRole("button", { name: "Copy invite link" }).click();
+      // Both the quick action and the card's Copy button copy it.
+      await this.page
+        .getByRole("button", { name: "Copy invite link" })
+        .first()
+        .click();
     } else {
       const dialog = await this.openShareDialog();
       await dialog.getByRole("button", { name: "Copy" }).click();
