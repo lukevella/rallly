@@ -107,7 +107,7 @@ export default async function Layout({
         <SidebarInset
           id="main-content"
           tabIndex={-1}
-          className="h-svh min-w-0 bg-gray-50 dark:bg-background"
+          className="h-svh min-w-0 bg-[color-mix(in_oklab,var(--color-gray-50)_50%,var(--color-white))] dark:bg-background"
         >
           <LicenseLimitWarning />
           <PastDueAlert />
