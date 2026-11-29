@@ -2,6 +2,7 @@
 
 import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
+import { Progress } from "@rallly/ui/progress";
 import { CircleCheckIcon, MailIcon, Maximize2Icon } from "lucide-react";
 import type React from "react";
 import { InviteByEmailSheet } from "@/features/poll/components/invite-by-email-sheet";
@@ -116,7 +117,6 @@ function InviteesSummary({
 }) {
   const { t } = useTranslation();
   const responded = invites.filter((invite) => invite.response).length;
-  const awaiting = invites.length - responded;
   return (
     <div
       className={cn(
@@ -146,13 +146,13 @@ function InviteesSummary({
           <Trans i18nKey="pollInviteesResponded" defaults="Responded" />
         </p>
       </div>
-      <p className="text-muted-foreground text-sm">
-        <Trans
-          i18nKey="pollInviteesAwaitingCount"
-          defaults="{count} awaiting"
-          values={{ count: awaiting }}
-        />
-      </p>
+      <Progress
+        className="h-1.5"
+        value={(responded / invites.length) * 100}
+        aria-label={t("pollInviteesProgress", {
+          defaultValue: "Invitees who have responded",
+        })}
+      />
     </div>
   );
 }
