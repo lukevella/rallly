@@ -12,10 +12,9 @@ import { NotificationToggle } from "@/features/poll/components/notification-togg
 import { PollAdminMenu } from "@/features/poll/components/poll-admin-menu";
 import { loadPollInvites } from "@/features/poll/invite/loaders";
 import { toPollInviteListItem } from "@/features/poll/invite/utils";
-import { loadAdminPoll, loadPollActivity } from "@/features/poll/loaders";
+import { loadAdminPoll } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { getTranslation } from "@/i18n/server";
-import { PollActivitySection } from "./components/poll-activity";
 import { PollBreadcrumb } from "./components/poll-breadcrumb";
 import { PollDetails } from "./components/poll-details";
 import { PollInvitees } from "./components/poll-invitees";
@@ -46,9 +45,8 @@ export default async function Page({
     redirect(`/poll/${pollId}`);
   }
 
-  const [invites, activity, { t, i18n }] = await Promise.all([
+  const [invites, { t, i18n }] = await Promise.all([
     loadPollInvites(pollId),
-    loadPollActivity(pollId),
     getTranslation(),
   ]);
 
@@ -151,23 +149,6 @@ export default async function Page({
                         ns="app"
                         i18nKey="pollParticipantsHeading"
                         defaults="Participants"
-                      />
-                    }
-                  />
-                ) : null}
-                {activity.length > 0 || comments.length > 0 ? (
-                  <PollActivitySection
-                    activity={activity}
-                    participants={participants}
-                    comments={comments}
-                    timeZone={poll.timeZone}
-                    title={
-                      <Trans
-                        t={t}
-                        i18n={i18n}
-                        ns="app"
-                        i18nKey="pollActivityHeading"
-                        defaults="Activity"
                       />
                     }
                   />

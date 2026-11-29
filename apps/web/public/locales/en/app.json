@@ -846,7 +846,6 @@
   "pollActivityDescriptionAdded": "Description added",
   "pollActivityDescriptionChanged": "Description changed",
   "pollActivityDescriptionRemoved": "Description removed",
-  "pollActivityHeading": "Activity",
   "pollActivityIfNeedBeTurnedOff": "“If need be” answers turned off",
   "pollActivityIfNeedBeTurnedOn": "“If need be” answers turned on",
   "pollActivityInviteOpened": "<b>{email}</b> opened their invite",

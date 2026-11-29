@@ -11,7 +11,7 @@ import { PollBreadcrumb } from "./components/poll-breadcrumb";
 
 /**
  * The page's outline: title and facts, the share bar, then each section's
- * heading over its card: invitees, results and the activity log.
+ * heading over its card: invitees and results.
  */
 export default function Loading() {
   return (
@@ -46,22 +46,6 @@ export default function Loading() {
                   >
                     <Skeleton className="size-6 rounded-full" />
                     <Skeleton className="h-4 flex-1" />
-                  </div>
-                ))}
-              </section>
-              <SectionHeadingSkeleton />
-              <section className="flex flex-col gap-4 px-1">
-                {Array.from({ length: 3 }, (_, i) => (
-                  <div
-                    // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
-                    key={i}
-                    className="flex items-center gap-3"
-                  >
-                    <Skeleton className="size-8 rounded-full" />
-                    <div className="flex flex-col gap-1.5">
-                      <Skeleton className="h-4 w-40" />
-                      <Skeleton className="h-3 w-24" />
-                    </div>
                   </div>
                 ))}
               </section>
