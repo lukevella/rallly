@@ -2,7 +2,7 @@ import type React from "react";
 
 /** Stacks the sections, spaced well apart so each heading reads as a break. */
 export function PollSections({ children }: { children: React.ReactNode }) {
-  return <div className="mt-6 flex flex-col gap-12">{children}</div>;
+  return <div className="mt-6 flex flex-col gap-10">{children}</div>;
 }
 
 /**
