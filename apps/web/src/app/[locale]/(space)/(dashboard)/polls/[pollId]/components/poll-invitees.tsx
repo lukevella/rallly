@@ -2,35 +2,26 @@
 
 import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  useDialog,
-} from "@rallly/ui/dialog";
 import { MailIcon, Maximize2Icon, MessageSquareDashedIcon } from "lucide-react";
 import type React from "react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
-import {
-  InviteeRowMenu,
-  InviteeStatusPill,
-} from "@/features/poll/components/invitee-list";
+import { InviteByEmailSheet } from "@/features/poll/components/invite-by-email-sheet";
+import { useSharePollDialog } from "@/features/poll/components/share-dialog";
 import type { PollInviteListItem } from "@/features/poll/invite/types";
 import type { PollStatus } from "@/features/poll/schema";
 import { Trans, useTranslation } from "@/i18n/client";
 import { RelativeTime } from "@/lib/datetime/relative-time";
 import { trpc } from "@/trpc/client";
 import { PollSectionHeader } from "./poll-section";
-import { ShareButton } from "./share-button";
 
 const RECENT_LIMIT = 4;
 
 /**
  * Email invites: an empty state until someone is invited, then how many have
- * responded beside who responded most recently. Reads the invite list the
- * share dialog keeps fresh, seeded from the server, so sending or removing
- * an invite shows here without a reload.
+ * responded beside who responded most recently. The full list lives in the
+ * invite by email sheet. Reads the invite list the sheet keeps fresh, seeded
+ * from the server, so sending or removing an invite shows here without a
+ * reload.
  */
 export function PollInvitees({
   pollId,
@@ -47,6 +38,7 @@ export function PollInvitees({
     { pollId },
     { initialData: initialInvites },
   );
+  const share = useSharePollDialog(pollId);
 
   return (
     <section aria-labelledby="poll-invitees" className="flex flex-col gap-4">
@@ -59,16 +51,32 @@ export function PollInvitees({
             defaults="Send each person their own link and see who has responded."
           />
         }
-        action={<ShareButton pollId={pollId} pollStatus={pollStatus} />}
+        action={
+          <Button onClick={() => share.open("manual")}>
+            <MailIcon data-icon="inline-start" aria-hidden="true" />
+            <Trans
+              i18nKey="pollStatsInviteByEmail"
+              defaults="Invite by email"
+            />
+          </Button>
+        }
       />
       {invites.length === 0 ? (
         <InviteesEmpty />
       ) : (
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <InviteesSummary invites={invites} />
+          <InviteesSummary
+            invites={invites}
+            onViewAll={() => share.open("manual")}
+          />
           <RecentlyResponded invites={invites} />
         </div>
       )}
+      <InviteByEmailSheet
+        {...share.dialog.dialogProps}
+        pollId={pollId}
+        pollStatus={pollStatus}
+      />
     </section>
   );
 }
@@ -98,10 +106,15 @@ function InviteesEmpty() {
   );
 }
 
-/** Responded out of invited, opening the full list. */
-function InviteesSummary({ invites }: { invites: PollInviteListItem[] }) {
+/** Responded out of invited, opening the full list in the sheet. */
+function InviteesSummary({
+  invites,
+  onViewAll,
+}: {
+  invites: PollInviteListItem[];
+  onViewAll: () => void;
+}) {
   const { t } = useTranslation();
-  const listDialog = useDialog();
   const responded = invites.filter((invite) => invite.response).length;
   const awaiting = invites.length - responded;
   return (
@@ -118,7 +131,7 @@ function InviteesSummary({ invites }: { invites: PollInviteListItem[] }) {
         aria-label={t("pollInviteesViewAll", {
           defaultValue: "View all invitees",
         })}
-        onClick={() => listDialog.trigger()}
+        onClick={onViewAll}
       >
         <Maximize2Icon aria-hidden="true" />
       </Button>
@@ -140,16 +153,6 @@ function InviteesSummary({ invites }: { invites: PollInviteListItem[] }) {
           values={{ count: awaiting }}
         />
       </p>
-      <Dialog {...listDialog.dialogProps}>
-        <DialogContent size="lg">
-          <DialogHeader>
-            <DialogTitle>
-              <Trans i18nKey="pollInviteesHeading" defaults="Invitees" />
-            </DialogTitle>
-          </DialogHeader>
-          <InviteeList invites={invites} />
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
@@ -211,34 +214,5 @@ function RecentlyResponded({ invites }: { invites: PollInviteListItem[] }) {
         </ul>
       )}
     </div>
-  );
-}
-
-/** Every invite with its status, when it went out and its actions. */
-function InviteeList({ invites }: { invites: PollInviteListItem[] }) {
-  return (
-    <ul className="-mx-2 grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3">
-      {invites.map((invite) => (
-        <li
-          key={invite.id}
-          className="col-span-full grid grid-cols-subgrid items-center rounded-lg px-2 py-2 hover:bg-accent"
-        >
-          <span className="truncate text-sm">{invite.email}</span>
-          {/* Kept to its own width; grid cells stretch otherwise. */}
-          <span className="flex">
-            <InviteeStatusPill status={invite.status} />
-          </span>
-          <span className="whitespace-nowrap text-end text-muted-foreground text-sm">
-            <RelativeTime value={invite.sentAt} />
-          </span>
-          <InviteeRowMenu
-            inviteId={invite.id}
-            email={invite.email}
-            status={invite.status}
-            inviteUrl={invite.inviteUrl}
-          />
-        </li>
-      ))}
-    </ul>
   );
 }

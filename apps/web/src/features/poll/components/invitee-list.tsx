@@ -67,7 +67,7 @@ export function InviteeStatusPill({ status }: { status: InviteeRowStatus }) {
  * this rather than the generic invite link. Removing is offered only while
  * the invite is pending: a converted one belongs to the response.
  */
-export function InviteeRowMenu({
+function InviteeRowMenu({
   inviteId,
   email,
   status,
