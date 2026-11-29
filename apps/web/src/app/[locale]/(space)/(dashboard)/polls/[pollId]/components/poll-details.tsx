@@ -1,8 +1,10 @@
 import { cn } from "@rallly/ui";
 import { ClockIcon, MapPinIcon } from "lucide-react";
 import { Trans } from "react-i18next/TransWithoutContext";
+import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { PollConferencingSummary } from "@/features/conferencing/components/poll-conferencing-summary";
 import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
+import VoteIcon from "@/features/poll/components/vote-icon";
 import type { PollDetails as Poll } from "@/features/poll/types";
 import { getTranslation } from "@/i18n/server";
 import { formatDuration } from "@/lib/datetime/format";
@@ -10,7 +12,10 @@ import { formatDuration } from "@/lib/datetime/format";
 const factIconClassName =
   "mt-[calc((1lh-1rem)/2)] size-4 shrink-0 text-muted-foreground";
 
-/** The event facts: duration, location and video call, one per line. */
+/**
+ * The poll's facts, one per line: organizer, duration, location, video call
+ * and the answers participants can give.
+ */
 export async function PollDetails({
   poll,
   className,
@@ -34,6 +39,27 @@ export async function PollDetails({
 
   return (
     <dl className={cn("flex flex-col gap-3 text-sm empty:hidden", className)}>
+      {poll.user ? (
+        <div>
+          <dt className="sr-only">
+            <Trans
+              t={t}
+              i18n={i18n}
+              ns="app"
+              i18nKey="eventHeaderOrganizer"
+              defaults="Organizer"
+            />
+          </dt>
+          <dd className="flex items-center gap-2">
+            <OptimizedAvatarImage
+              size="sm"
+              name={poll.user.name}
+              src={poll.user.image ?? undefined}
+            />
+            <span className="min-w-0 truncate">{poll.user.name}</span>
+          </dd>
+        </div>
+      ) : null}
       {sharedDuration || allDay ? (
         <div>
           <dt className="sr-only">
@@ -101,6 +127,41 @@ export async function PollDetails({
           </dd>
         </div>
       ) : null}
+      <div>
+        <dt className="sr-only">
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="responseOptions"
+            defaults="Response options"
+          />
+        </dt>
+        <dd>
+          <ul className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <li className="flex items-center gap-2">
+              <VoteIcon type="yes" />
+              <Trans t={t} i18n={i18n} ns="app" i18nKey="yes" defaults="Yes" />
+            </li>
+            {poll.allowTentativeVotes ? (
+              <li className="flex items-center gap-2">
+                <VoteIcon type="ifNeedBe" />
+                <Trans
+                  t={t}
+                  i18n={i18n}
+                  ns="app"
+                  i18nKey="ifNeedBe"
+                  defaults="If need be"
+                />
+              </li>
+            ) : null}
+            <li className="flex items-center gap-2">
+              <VoteIcon type="no" />
+              <Trans t={t} i18n={i18n} ns="app" i18nKey="no" defaults="No" />
+            </li>
+          </ul>
+        </dd>
+      </div>
     </dl>
   );
 }
