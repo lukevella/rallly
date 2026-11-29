@@ -71,7 +71,7 @@ export function InvitePagePreview({
       <div
         ref={frameRef}
         inert
-        className="pointer-events-none absolute top-1/2 left-1/2 w-max select-none p-8"
+        className="pointer-events-none absolute top-1/2 left-1/2 w-max select-none p-8 [&_*::-webkit-scrollbar]:hidden [&_*]:[scrollbar-width:none]"
         style={{
           transform: `translate(-50%, -50%) scale(${scale ?? 0})`,
           visibility: scale === null ? "hidden" : undefined,
