@@ -33,26 +33,27 @@ export function InvitePagePreview({
   const { t } = useTranslation();
   const boxRef = React.useRef<HTMLAnchorElement>(null);
   const frameRef = React.useRef<HTMLDivElement>(null);
-  const [scale, setScale] = React.useState<number | null>(null);
+  const [fit, setFit] = React.useState<{
+    scale: number;
+    height: number;
+  } | null>(null);
 
   // The ballot sizes itself to the viewport, so its size is measured rather
-  // than assumed. Layout sizes ignore the transform, so this never loops.
+  // than assumed. The thumbnail keeps a fixed width and takes the page's
+  // proportions, so the padding around it is even on every side. Layout sizes
+  // ignore the transform, so this never loops.
   React.useLayoutEffect(() => {
     const box = boxRef.current;
     const frame = frameRef.current;
     if (!box || !frame) {
       return;
     }
-    const measure = () =>
-      setScale(
-        Math.min(
-          box.clientWidth / frame.offsetWidth,
-          box.clientHeight / frame.offsetHeight,
-        ),
-      );
+    const measure = () => {
+      const scale = box.clientWidth / frame.offsetWidth;
+      setFit({ scale, height: frame.offsetHeight * scale });
+    };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(box);
     observer.observe(frame);
     return () => observer.disconnect();
   }, []);
@@ -66,6 +67,7 @@ export function InvitePagePreview({
       aria-label={t("invitePagePreviewOpen", {
         defaultValue: "Open the invite page",
       })}
+      style={{ height: fit?.height }}
       className="relative block h-44 w-64 shrink-0 overflow-hidden rounded-lg bg-gray-100 ring-1 ring-button-outline ring-inset focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 max-lg:hidden dark:bg-gray-900"
     >
       <div
@@ -73,8 +75,8 @@ export function InvitePagePreview({
         inert
         className="pointer-events-none absolute top-1/2 left-1/2 w-max select-none p-8 [&_*::-webkit-scrollbar]:hidden [&_*]:[scrollbar-width:none]"
         style={{
-          transform: `translate(-50%, -50%) scale(${scale ?? 0})`,
-          visibility: scale === null ? "hidden" : undefined,
+          transform: `translate(-50%, -50%) scale(${fit?.scale ?? 0})`,
+          visibility: fit === null ? "hidden" : undefined,
         }}
       >
         <div
