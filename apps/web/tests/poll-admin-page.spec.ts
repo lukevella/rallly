@@ -100,7 +100,7 @@ test.describe("poll admin page", () => {
 
     await loginWithEmail(page, { email: HOST_EMAIL });
     await page.goto(`/polls/${poll.id}`);
-    await page.getByRole("link", { name: "Results" }).click();
+    await page.getByRole("link", { name: "Results", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/polls/${poll.id}/results$`));
 
     // One best date: the results star only that row, sorted to the top.

@@ -66,13 +66,9 @@ async function renameThroughInviteLink(
   }
 }
 
-/** Through the participant's menu in the poll page's results table. */
+/** Through the participant's menu in the poll page's participants list. */
 async function deleteResponse(page: Page, name: string) {
-  await page.getByRole("radio", { name: "Table" }).click();
-  await page
-    .getByRole("button", { name: new RegExp(`^${name}`) })
-    .first()
-    .click();
+  await page.getByRole("button", { name: `Actions for ${name}` }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   const dialog = page.getByRole("dialog", { name: `Delete ${name}?` });
   await dialog.getByRole("button", { name: "Delete" }).click();
