@@ -7,13 +7,7 @@ import { Link } from "@/components/link";
 import { Trans, useTranslation } from "@/i18n/client";
 
 /** Overview and Results, each its own page under the poll's header. */
-export function PollTabs({
-  pollId,
-  responseCount,
-}: {
-  pollId: string;
-  responseCount: number;
-}) {
+export function PollTabs({ pollId }: { pollId: string }) {
   const { t } = useTranslation();
   const onResults = usePathname().endsWith("/results");
   return (
@@ -25,10 +19,7 @@ export function PollTabs({
         <Trans i18nKey="pollTabsOverview" defaults="Overview" />
       </PollTab>
       <PollTab href={`/polls/${pollId}/results`} current={onResults}>
-        <Trans i18nKey="pollTabsResults" defaults="Results" />{" "}
-        <span className="ml-1 text-muted-foreground tabular-nums">
-          {responseCount}
-        </span>
+        <Trans i18nKey="pollTabsResults" defaults="Results" />
       </PollTab>
     </nav>
   );

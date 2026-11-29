@@ -61,7 +61,7 @@ export function PollPageShell({
             {poll.title}
           </PageTitle>
           <PollDetails poll={poll} />
-          <PollTabs pollId={poll.id} responseCount={participants.length} />
+          <PollTabs pollId={poll.id} />
         </PageColumn>
       </PageHeader>
       <PageContent>
