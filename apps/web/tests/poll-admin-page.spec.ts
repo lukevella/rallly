@@ -103,11 +103,15 @@ test.describe("poll admin page", () => {
     await page.getByRole("link", { name: "Results" }).click();
     await expect(page).toHaveURL(new RegExp(`/polls/${poll.id}/results$`));
 
-    // One best date: the results star only that row, sorted to the top.
-    await expect(page.getByText(/Sep 10/).first()).toBeVisible();
-    await expect(page.getByText("Best date", { exact: true })).toHaveCount(1);
+    // One best date: it leads the top dates, the only one starred there.
+    const topDates = page.getByRole("list", { name: "Top dates" });
+    const leader = topDates.getByRole("listitem").first();
+    await expect(leader).toContainText(/September 10/);
+    await expect(topDates.getByText("Best date", { exact: true })).toHaveCount(
+      1,
+    );
 
-    await page.getByRole("button", { name: /^Pick .*Sep 10/ }).click();
+    await leader.getByRole("button", { name: "Pick this date" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
       dialog.getByRole("heading", { name: "Choose who to notify" }),
