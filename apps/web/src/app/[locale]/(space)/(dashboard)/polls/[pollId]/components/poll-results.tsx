@@ -155,71 +155,81 @@ export function PollResults({
       }
     : undefined;
   return (
-    // Untitled: the Results tab already names it. Controls sit above the card.
-    <section
-      aria-label={t("pollResultsLabel", { defaultValue: "Results" })}
-      className="flex flex-col gap-4"
-    >
-      {rows.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <SegmentedControl
-            aria-label={t("pollResultsView", { defaultValue: "View" })}
-            value={view}
-            onValueChange={(value) => {
-              setView(value as View);
-              posthog?.capture("poll_page:results_view_change", {
-                ...pollEventProperties({
-                  pollId: poll.id,
-                  spaceId: poll.spaceId,
-                }),
-                view: value,
-                option_count: options.length,
-                participant_count: participants.length,
-              });
-            }}
-          >
-            <ViewOption
-              value="list"
-              label={t("pollResultsViewList", { defaultValue: "List" })}
-            >
-              <ListIcon aria-hidden="true" className="size-4" />
-            </ViewOption>
-            <ViewOption
-              value="table"
-              label={t("pollResultsViewTable", { defaultValue: "Table" })}
-            >
-              <Table2Icon aria-hidden="true" className="size-4" />
-            </ViewOption>
-          </SegmentedControl>
-          {ranked.length > 1 ? (
-            <SegmentedControl
-              aria-label={t("pollResultsSort", { defaultValue: "Sort by" })}
-              value={sort}
-              onValueChange={(value) => {
-                posthog?.capture("poll_page:results_sort_change", {
-                  sort: value,
-                  ...pollEventProperties({
-                    pollId: poll.id,
-                    spaceId: poll.spaceId,
-                  }),
-                });
-                setSort(value as Sort);
-              }}
-            >
-              <SegmentedControlItem value="popularity" className="px-3 text-sm">
-                <Trans
-                  i18nKey="pollResultsSortPopularity"
-                  defaults="Popularity"
-                />
-              </SegmentedControlItem>
-              <SegmentedControlItem value="date" className="px-3 text-sm">
-                <Trans i18nKey="pollResultsSortDate" defaults="Date" />
-              </SegmentedControlItem>
-            </SegmentedControl>
+    // The tab names the section; the card's header carries the count and controls.
+    <section aria-label={t("pollResultsLabel", { defaultValue: "Results" })}>
+      <div className="overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]">
+        {/* The card's own header: how many responded, and how to view them. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-button-outline border-b px-5 py-3">
+          <h2 className="font-medium text-sm">
+            <Trans
+              i18nKey="pollResultsResponseCount"
+              defaults="{count, plural, =0 {No responses} one {1 response} other {# responses}}"
+              values={{ count: participants.length }}
+            />
+          </h2>
+          {rows.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <SegmentedControl
+                aria-label={t("pollResultsView", { defaultValue: "View" })}
+                value={view}
+                onValueChange={(value) => {
+                  setView(value as View);
+                  posthog?.capture("poll_page:results_view_change", {
+                    ...pollEventProperties({
+                      pollId: poll.id,
+                      spaceId: poll.spaceId,
+                    }),
+                    view: value,
+                    option_count: options.length,
+                    participant_count: participants.length,
+                  });
+                }}
+              >
+                <ViewOption
+                  value="list"
+                  label={t("pollResultsViewList", { defaultValue: "List" })}
+                >
+                  <ListIcon aria-hidden="true" className="size-4" />
+                </ViewOption>
+                <ViewOption
+                  value="table"
+                  label={t("pollResultsViewTable", { defaultValue: "Table" })}
+                >
+                  <Table2Icon aria-hidden="true" className="size-4" />
+                </ViewOption>
+              </SegmentedControl>
+              {ranked.length > 1 ? (
+                <SegmentedControl
+                  aria-label={t("pollResultsSort", { defaultValue: "Sort by" })}
+                  value={sort}
+                  onValueChange={(value) => {
+                    posthog?.capture("poll_page:results_sort_change", {
+                      sort: value,
+                      ...pollEventProperties({
+                        pollId: poll.id,
+                        spaceId: poll.spaceId,
+                      }),
+                    });
+                    setSort(value as Sort);
+                  }}
+                >
+                  <SegmentedControlItem
+                    value="popularity"
+                    className="px-3 text-sm"
+                  >
+                    <Trans
+                      i18nKey="pollResultsSortPopularity"
+                      defaults="Popularity"
+                    />
+                  </SegmentedControlItem>
+                  <SegmentedControlItem value="date" className="px-3 text-sm">
+                    <Trans i18nKey="pollResultsSortDate" defaults="Date" />
+                  </SegmentedControlItem>
+                </SegmentedControl>
+              ) : null}
+            </div>
           ) : null}
         </div>
-      ) : null}
-      <div className="overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]">
         {rows.length === 0 ? (
           <div className="p-5">
             <PollSectionEmpty>
