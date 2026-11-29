@@ -55,7 +55,7 @@ import { RelativeTime } from "@/lib/datetime/relative-time";
 import { AvailabilityPopover } from "./availability-popover";
 import { ChatBubble } from "./chat-bubble";
 import { FinalizeDialog } from "./finalize-dialog";
-import { OptionDateHeader, optionZone } from "./option-date";
+import { optionZone } from "./option-date";
 import { PollSectionEmpty } from "./poll-section";
 
 type Option = { id: string; startTime: Date; duration: number };
@@ -156,17 +156,7 @@ export function PollResults({
     : undefined;
   return (
     // The tab names the section; the card's header carries the count and controls.
-    <section
-      aria-label={t("pollResultsLabel", { defaultValue: "Results" })}
-      className="flex flex-col gap-4"
-    >
-      <TopDates
-        options={ranked}
-        participants={participants}
-        floating={timeZone === null}
-        bestIds={bestIds}
-        onPick={onPick}
-      />
+    <section aria-label={t("pollResultsLabel", { defaultValue: "Results" })}>
       <div className="overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]">
         {/* The card's own header: how many responded, and how to view them. */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-button-outline border-b px-5 py-3">
@@ -279,79 +269,6 @@ export function PollResults({
         ) : null}
       </div>
     </section>
-  );
-}
-
-const TOP_DATES_LIMIT = 3;
-
-/**
- * The leading dates, most available first, each with its score and a way to
- * pick it. Dates no one can make are left out, so it's empty until someone
- * is available.
- */
-function TopDates({
-  options,
-  participants,
-  floating,
-  bestIds,
-  onPick,
-}: {
-  /** Ranked by popularity. */
-  options: TableOption[];
-  participants: Participant[];
-  floating: boolean;
-  bestIds: Set<string>;
-  /** Omitted once a date can no longer be picked. */
-  onPick?: (option: TableOption, source?: string) => void;
-}) {
-  const { t } = useTranslation();
-  const top = options
-    .filter(
-      (option) => option.votes.yes.length + option.votes.ifNeedBe.length > 0,
-    )
-    .slice(0, TOP_DATES_LIMIT);
-  if (top.length === 0) {
-    return null;
-  }
-  return (
-    <ol
-      aria-label={t("pollResultsTopDates", { defaultValue: "Top dates" })}
-      className="divide-y divide-button-outline overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]"
-    >
-      {top.map((option) => {
-        const isBest = bestIds.has(option.id);
-        return (
-          <li
-            key={option.id}
-            className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4"
-          >
-            <OptionDateHeader option={option} floating={floating} />
-            <div className="flex items-center gap-3">
-              {isBest ? <BestMarker /> : null}
-              <AvailabilityPopover
-                option={option}
-                participants={participants}
-                floating={floating}
-                highlight={isBest}
-                view="best_date"
-                onFinalize={onPick ? () => onPick(option) : undefined}
-              />
-              {onPick ? (
-                <Button
-                  variant={isBest ? "primary" : "default"}
-                  onClick={() => onPick(option, "results_top_dates")}
-                >
-                  <Trans
-                    i18nKey="pollResultsPickThisDate"
-                    defaults="Pick this date"
-                  />
-                </Button>
-              ) : null}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 
