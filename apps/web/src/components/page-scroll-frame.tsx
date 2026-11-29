@@ -4,8 +4,10 @@ import { cn } from "@rallly/ui";
 import React from "react";
 
 /**
- * PageShell's top bar over its scroll area. The bar gains a bottom border once
- * the content has scrolled, marking where the content slides under it.
+ * PageShell's scroll area, the whole page height, with the top bar stuck to
+ * its top. The bar gains a bottom border once the content has scrolled,
+ * marking where the content slides under it. The scrollbar's space is always
+ * kept, so a page that scrolls and one that doesn't line up the same.
  */
 export function PageScrollFrame({
   nav,
@@ -18,11 +20,19 @@ export function PageScrollFrame({
   const [scrolled, setScrolled] = React.useState(false);
 
   return (
-    <>
+    <div
+      data-slot="page-scroll"
+      className={cn(
+        "relative flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]",
+        // Breathing room where the hidden empty bar would be.
+        !nav && !navActions && "max-md:pt-4",
+      )}
+      onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
+    >
       <div
         className={cn(
           // Always a border, transparent at the top, so the bar never resizes.
-          "flex h-12 shrink-0 items-center gap-4 border-b px-4 transition-colors md:h-14",
+          "sticky top-0 z-30 flex h-12 shrink-0 items-center gap-4 border-b bg-background px-4 transition-colors md:h-14",
           scrolled ? "border-border" : "border-transparent",
           // An empty bar keeps titles level across pages on wide screens; on
           // phones it would only be a gap above the title.
@@ -34,17 +44,7 @@ export function PageScrollFrame({
           <div className="flex shrink-0 items-center gap-2">{navActions}</div>
         ) : null}
       </div>
-      <div
-        data-slot="page-scroll"
-        className={cn(
-          "relative flex min-h-0 flex-1 flex-col overflow-y-auto",
-          // Breathing room where the hidden empty bar would be.
-          !nav && !navActions && "max-md:pt-4",
-        )}
-        onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
-      >
-        {children}
-      </div>
-    </>
+      {children}
+    </div>
   );
 }
