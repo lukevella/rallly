@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@rallly/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@rallly/ui/sheet";
 import type React from "react";
 import { InviteByEmail } from "@/features/poll/components/invite-by-email";
 import type { PollStatus } from "@/features/poll/schema";
@@ -27,24 +21,25 @@ export function InviteByEmailSheet({
   return (
     <Sheet {...sheetProps}>
       <SheetContent
-        className="flex flex-col overflow-y-auto sm:max-w-lg"
+        className="flex flex-col gap-0 p-0 sm:max-w-lg"
         data-testid="invite-participant-dialog"
       >
-        <SheetHeader>
-          <SheetTitle>
+        {/* A header bar of its own, so the title reads apart from the form. */}
+        <SheetHeader className="border-b px-6 py-4">
+          <SheetTitle className="text-base">
             <Trans
               i18nKey="shareDialogInviteByEmail"
               defaults="Invite by email"
             />
           </SheetTitle>
-          <SheetDescription>
-            <Trans
-              i18nKey="shareDialogEmailOnlyDescription"
-              defaults="Invite people by email."
-            />
-          </SheetDescription>
         </SheetHeader>
-        <InviteByEmail pollId={pollId} pollStatus={pollStatus} />
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6">
+          <InviteByEmail
+            pollId={pollId}
+            pollStatus={pollStatus}
+            scrollList={false}
+          />
+        </div>
       </SheetContent>
     </Sheet>
   );
