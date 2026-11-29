@@ -90,7 +90,8 @@ async function deleteResponse(page: Page, name: string) {
 
 async function reopenShareDialog(page: Page) {
   await page.reload();
-  await page.getByRole("button", { name: "Invite by email" }).click();
+  // The quick action and the Invitees section both open it.
+  await page.getByRole("button", { name: "Invite by email" }).first().click();
   return page.getByRole("dialog", { name: "Invite by email" });
 }
 
@@ -353,7 +354,7 @@ test.describe("Email invites", () => {
 
     await page.reload();
     await expect(
-      page.getByRole("button", { name: "Invite by email" }),
+      page.getByRole("button", { name: "Invite by email" }).first(),
     ).toBeVisible();
     await expect(dialog).toBeHidden();
   });

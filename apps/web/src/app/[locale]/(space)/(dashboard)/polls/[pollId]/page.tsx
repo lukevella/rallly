@@ -62,7 +62,11 @@ export default async function Page({
     <PollPageShell data={data}>
       {/* The actions sit close to the card they act on. */}
       <div className="flex flex-col gap-4">
-        <PollQuickActions pollId={poll.id} inviteLink={poll.inviteLink} />
+        <PollQuickActions
+          pollId={poll.id}
+          pollStatus={poll.status}
+          inviteLink={poll.inviteLink}
+        />
         <PollStatusCard
           pollId={poll.id}
           status={poll.status}
