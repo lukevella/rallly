@@ -105,7 +105,7 @@ test.describe("poll admin page", () => {
 
     // One best date: the results star only that row, sorted to the top. The
     // list shows the month and day apart, so the pick button names the date.
-    const pickBest = page.getByRole("button", { name: /^Pick .*Sep 10/ });
+    const pickBest = page.getByRole("button", { name: /^Pick .*September 10/ });
     await expect(pickBest).toBeVisible();
     await expect(page.getByText("Best date", { exact: true })).toHaveCount(1);
 
