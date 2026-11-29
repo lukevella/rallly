@@ -10,9 +10,12 @@ import {
 } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
 import { Card, CardContent } from "@rallly/ui/card";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import copy from "copy-to-clipboard";
 import {
   CalendarCheckIcon,
+  CheckIcon,
+  CopyIcon,
   ExternalLinkIcon,
   LockIcon,
   PlayIcon,
@@ -150,7 +153,7 @@ function StatusCard({
                 {inviteLink.replace(/^https?:\/\//, "")}
               </a>
               {/* Pulled into the line's height, so the link spaces like the facts. */}
-              <div className="-my-2 flex shrink-0 items-center gap-2">
+              <div className="-my-1 flex shrink-0 items-center gap-2">
                 {actions}
               </div>
             </div>
@@ -201,7 +204,7 @@ function ReopenButton({ pollId }: { pollId: string }) {
   );
 }
 
-/** Reads Copied for two seconds after a copy, in place of a toast. */
+/** An icon button; its tooltip reads Copied for two seconds after a copy. */
 export function CopyLinkButton({ inviteLink }: { inviteLink: string }) {
   const { t } = useTranslation();
   const poll = usePoll();
@@ -209,30 +212,49 @@ export function CopyLinkButton({ inviteLink }: { inviteLink: string }) {
   const timeout = React.useRef<ReturnType<typeof setTimeout>>(undefined);
   React.useEffect(() => () => clearTimeout(timeout.current), []);
   return (
-    <Button
-      variant="ghost"
-      aria-label={t("copyInviteLink", { defaultValue: "Copy invite link" })}
-      onClick={() => {
-        posthog?.capture("poll_page:invite_link_copy", {
-          ...pollEventProperties({ pollId: poll.id, spaceId: poll.spaceId }),
-        });
-        if (copy(inviteLink)) {
-          setCopied(true);
-          clearTimeout(timeout.current);
-          timeout.current = setTimeout(() => setCopied(false), 2000);
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("copyInviteLink", {
+              defaultValue: "Copy invite link",
+            })}
+            onClick={() => {
+              posthog?.capture("poll_page:invite_link_copy", {
+                ...pollEventProperties({
+                  pollId: poll.id,
+                  spaceId: poll.spaceId,
+                }),
+              });
+              if (copy(inviteLink)) {
+                setCopied(true);
+                clearTimeout(timeout.current);
+                timeout.current = setTimeout(() => setCopied(false), 2000);
+              }
+            }}
+          />
         }
-      }}
-    >
-      {copied ? (
-        <Trans i18nKey="copied" defaults="Copied" />
-      ) : (
-        <Trans i18nKey="copy" defaults="Copy" />
-      )}
-      {/* The label above is hidden by aria-label, so the copy is announced here. */}
-      <span className="sr-only" aria-live="polite">
-        {copied ? t("linkCopied", { defaultValue: "Link copied" }) : null}
-      </span>
-    </Button>
+      >
+        {copied ? (
+          <CheckIcon aria-hidden="true" />
+        ) : (
+          <CopyIcon aria-hidden="true" />
+        )}
+        {/* The aria-label names the button, so the copy is announced here. */}
+        <span className="sr-only" aria-live="polite">
+          {copied ? t("linkCopied", { defaultValue: "Link copied" }) : null}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>
+        {copied ? (
+          <Trans i18nKey="copied" defaults="Copied" />
+        ) : (
+          <Trans i18nKey="copyInviteLink" defaults="Copy invite link" />
+        )}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
