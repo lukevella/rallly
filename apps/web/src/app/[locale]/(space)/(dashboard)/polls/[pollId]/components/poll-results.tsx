@@ -1022,19 +1022,27 @@ function ResultsTable({
                   onMouseEnter={() => setHoveredId(option.id)}
                   className={cn(
                     // Pinned under the month row; solid, so rows scroll under it.
-                    "sticky top-11 z-20 border-r border-b px-4 py-3 text-start align-top last:border-r-0",
+                    "sticky top-11 z-20 border-r border-b px-4 py-3 text-center align-top last:border-r-0",
                     hoveredId === option.id
                       ? "bg-[color-mix(in_oklab,var(--color-foreground)_4%,var(--color-card))] dark:bg-[color-mix(in_oklab,var(--color-foreground)_5%,var(--color-background))]"
                       : "bg-card dark:bg-[color-mix(in_oklab,var(--color-foreground)_3%,var(--color-background))]",
                   )}
                 >
-                  <span className="flex flex-col items-start gap-1">
-                    <span className="flex items-center gap-2">
-                      <DayLabel weekday={weekday} day={day} />
-                      {bestIds.has(option.id) ? <BestMarker size="sm" /> : null}
+                  <span className="flex flex-col items-center gap-1">
+                    {/* Star-sized tracks on both sides keep the date centered. */}
+                    <span className="grid grid-cols-[--spacing(3.5)_auto_--spacing(3.5)] items-center gap-1.5">
+                      <span className="col-start-2 whitespace-nowrap">
+                        <span className="text-muted-foreground">{weekday}</span>{" "}
+                        <span className="font-medium tabular-nums">{day}</span>
+                      </span>
+                      {bestIds.has(option.id) ? (
+                        <span className="flex justify-self-start">
+                          <BestMarker size="sm" />
+                        </span>
+                      ) : null}
                     </span>
                     {option.duration > 0 ? (
-                      <span className="flex flex-col items-start gap-1 whitespace-nowrap text-xs tabular-nums">
+                      <span className="flex flex-col items-center gap-1 whitespace-nowrap text-xs tabular-nums">
                         <span>
                           {formatDateTime(option.startTime, "time", {
                             timeZone: zone,
