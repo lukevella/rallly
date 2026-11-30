@@ -53,7 +53,7 @@ export function MutePollForm({
         </div>
         <div className="flex flex-col gap-2">
           <Link
-            href={`/poll/${pollId}`}
+            href={`/polls/${pollId}`}
             className={buttonVariants({ variant: "primary" })}
           >
             <Trans i18nKey="mutePollGoToPoll" defaults="Go to poll" />

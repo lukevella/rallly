@@ -491,7 +491,7 @@ const pollSchema = z
     options: z.array(pollOptionSchema),
     adminUrl: z
       .string()
-      .meta({ example: "https://app.rallly.co/poll/Xk3pQ9vLm2Ab" }),
+      .meta({ example: "https://app.rallly.co/polls/Xk3pQ9vLm2Ab" }),
     inviteUrl: z
       .string()
       .meta({ example: "https://rallly.co/invite/Xk3pQ9vLm2Ab" }),

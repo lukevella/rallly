@@ -49,7 +49,7 @@ export function DuplicateDialog({
               {
                 onSuccess: async (res) => {
                   if (res.ok) {
-                    router.push(`/poll/${res.data.id}`);
+                    router.push(`/polls/${res.data.id}`);
                     return;
                   }
                   props.onOpenChange?.(false);
