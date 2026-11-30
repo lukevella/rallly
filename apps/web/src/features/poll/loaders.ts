@@ -20,7 +20,7 @@ import { getPollInvitePath } from "@/features/poll/invite/utils";
 import type { PollStatus } from "@/features/poll/schema";
 import { loadActiveSpaceContentScope } from "@/features/space/loaders";
 import { getUser } from "@/features/user/data";
-import { getSession } from "@/lib/auth";
+import { getSession, getSessionState } from "@/lib/auth";
 import { getPathname } from "@/lib/pathname";
 import { buildSafeRedirectUrl } from "@/lib/utils/redirect";
 
@@ -176,7 +176,16 @@ export const loadManagedPoll = cache(async (pollId: string) => {
 
 /** loadManagedPoll, or null instead of a 404. Still redirects to login. */
 export const loadOptionalManagedPoll = cache(async (pollId: string) => {
-  const result = await resolveAdminPoll(pollId);
+  const [state, result] = await Promise.all([
+    getSessionState(),
+    resolveAdminPoll(pollId),
+  ]);
+
+  // An unreadable session is not "logged out": fail the render so the
+  // error boundary offers a retry instead of a login form.
+  if (state.status === "error") {
+    throw new Error("Failed to read session");
+  }
 
   if (!result.user || result.user.isGuest) {
     redirect(
