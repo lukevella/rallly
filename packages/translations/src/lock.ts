@@ -30,10 +30,12 @@ export const planLocale = ({
   en,
   messages,
   lock,
+  locale,
 }: {
   en: Messages;
   messages: Messages;
   lock: Lock;
+  locale: string;
 }): LocalePlan => {
   const stale: string[] = [];
   const adopt: string[] = [];
@@ -53,8 +55,11 @@ export const planLocale = ({
     }
 
     const valid =
-      validateTranslation({ source, translation: messages[key] as string })
-        .length === 0;
+      validateTranslation({
+        source,
+        translation: messages[key] as string,
+        locale,
+      }).length === 0;
     if (!valid) stale.push(key);
     else if (!locked) adopt.push(key);
   }

@@ -274,12 +274,126 @@ const compareBranches = ({
 
 const reservedTag = /<\/?num-\d+/;
 
+const pluralSampleSize = 200;
+const pluralRulesCache = new Map<string, Intl.PluralRules>();
+
+const pluralRules = ({
+  locale,
+  type,
+}: {
+  locale: string;
+  type: Intl.PluralRulesOptions["type"];
+}) => {
+  const cacheKey = `${locale}:${type}`;
+  const cached = pluralRulesCache.get(cacheKey);
+  if (cached) return cached;
+  const rules = new Intl.PluralRules(locale, { type });
+  pluralRulesCache.set(cacheKey, rules);
+  return rules;
+};
+
+const sharedCategories = ({
+  locale,
+  type,
+  offset,
+  keys,
+}: {
+  locale: string;
+  type: Intl.PluralRulesOptions["type"];
+  offset: number;
+  keys: string[];
+}) => {
+  const rules = pluralRules({ locale, type });
+  const counts = new Map<string, number>();
+  for (let n = 0; n <= pluralSampleSize; n++) {
+    if (keys.includes(`=${n}`)) continue;
+    const selected = rules.select(n - offset);
+    const category = keys.includes(selected) ? selected : "other";
+    counts.set(category, (counts.get(category) ?? 0) + 1);
+  }
+  return new Set(
+    [...counts].filter(([, count]) => count > 1).map(([category]) => category),
+  );
+};
+
+const selfClosingTag = /<[\w-]+\s*\/>/g;
+const digit = /\p{Nd}/u;
+
+const printsLiteralDigit = (elements: MessageFormatElement[]) => {
+  let pound = false;
+  let literalDigit = false;
+  const walk = (nodes: MessageFormatElement[]) => {
+    for (const node of nodes) {
+      switch (node.type) {
+        case TYPE.pound:
+          pound = true;
+          break;
+        case TYPE.literal:
+          if (digit.test(node.value.replace(selfClosingTag, ""))) {
+            literalDigit = true;
+          }
+          break;
+        case TYPE.tag:
+          walk(node.children);
+          break;
+        case TYPE.select:
+          for (const option of Object.values(node.options)) walk(option.value);
+          break;
+      }
+    }
+  };
+  walk(elements);
+  return literalDigit && !pound;
+};
+
+const literalCountReasons = ({
+  elements,
+  locale,
+  reasons,
+}: {
+  elements: MessageFormatElement[];
+  locale: string;
+  reasons: Set<string>;
+}) => {
+  for (const node of elements) {
+    switch (node.type) {
+      case TYPE.tag:
+        literalCountReasons({ elements: node.children, locale, reasons });
+        break;
+      case TYPE.select:
+        for (const option of Object.values(node.options)) {
+          literalCountReasons({ elements: option.value, locale, reasons });
+        }
+        break;
+      case TYPE.plural: {
+        const shared = sharedCategories({
+          locale,
+          type: node.pluralType,
+          offset: node.offset,
+          keys: Object.keys(node.options),
+        });
+        for (const [key, option] of Object.entries(node.options)) {
+          if (shared.has(key) && printsLiteralDigit(option.value)) {
+            reasons.add(
+              `the plural for {${node.value}} prints a literal number in the "${key}" case, but in ${locale} "${key}" also covers other counts; write # instead of the number so the actual count is shown`,
+            );
+          }
+          literalCountReasons({ elements: option.value, locale, reasons });
+        }
+        break;
+      }
+    }
+  }
+};
+
 export const validateTranslation = ({
   source,
   translation,
+  locale,
 }: {
   source: string;
   translation: string;
+  locale?: string;
 }) => {
   if (translation.trim() === "") {
     return ["the translation is empty"];
@@ -356,6 +470,14 @@ export const validateTranslation = ({
     reasons,
     hint,
   });
+
+  if (locale) {
+    literalCountReasons({
+      elements: parsedTranslation.ast,
+      locale,
+      reasons,
+    });
+  }
 
   return [...reasons];
 };

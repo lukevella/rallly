@@ -229,3 +229,115 @@ describe("validateTranslation", () => {
   it("skips comparison when the source does not parse", () =>
     expect(v("broken {", "kaputt {")).toEqual([]));
 });
+
+describe("validateTranslation with a locale", () => {
+  const source = "{count, plural, one {# response} other {# responses}}";
+  const inLocale = (locale: string, translation: string) =>
+    validateTranslation({ source, translation, locale });
+
+  it("rejects a literal 1 where one covers 21 and 31", () => {
+    const reasons = inLocale(
+      "ru",
+      "{count, plural, one {1 ответ} few {# ответа} many {# ответов} other {# ответа}}",
+    );
+    expect(reasons).toHaveLength(1);
+    expect(reasons[0]).toContain('"one" case');
+    expect(reasons[0]).toContain("#");
+  });
+
+  it("rejects a literal 2 where few covers 3, 4, 22", () =>
+    expect(
+      inLocale(
+        "ru",
+        "{count, plural, one {# участник} few {2 участника} many {# участников} other {# участников}}",
+      )[0],
+    ).toContain('"few" case'));
+
+  it("accepts # in every category", () =>
+    expect(
+      inLocale(
+        "ru",
+        "{count, plural, one {# ответ} few {# ответа} many {# ответов} other {# ответа}}",
+      ),
+    ).toEqual([]));
+
+  it("accepts a literal 1 where one matches only 1", () => {
+    expect(
+      inLocale(
+        "pl",
+        "{count, plural, one {1 odpowiedź} few {# odpowiedzi} many {# odpowiedzi} other {# odpowiedzi}}",
+      ),
+    ).toEqual([]);
+    expect(
+      inLocale(
+        "cs",
+        "{count, plural, one {1 odpověď} few {# odpovědi} many {# odpovědi} other {# odpovědí}}",
+      ),
+    ).toEqual([]);
+  });
+
+  it("subtracts exact number cases from what a category covers", () => {
+    expect(
+      inLocale(
+        "fr",
+        "{count, plural, =0 {Aucune réponse} one {1 réponse} other {# réponses}}",
+      ),
+    ).toEqual([]);
+    expect(
+      inLocale("fr", "{count, plural, one {1 réponse} other {# réponses}}"),
+    ).not.toEqual([]);
+  });
+
+  it("rejects a literal count in other", () =>
+    expect(
+      inLocale(
+        "en",
+        "{count, plural, one {# response} other {2 responses}}",
+      )[0],
+    ).toContain('"other" case'));
+
+  it("counts categories missing from the translation as other", () =>
+    expect(
+      inLocale(
+        "ru",
+        "{count, plural, =0 {нет} =1 {1 ответ} few {# ответа} other {# ответов}}",
+      ),
+    ).toEqual([]));
+
+  it("allows literal digits in exact number cases", () =>
+    expect(
+      inLocale(
+        "ru",
+        "{count, plural, =1 {1 ответ} one {# ответ} few {# ответа} many {# ответов} other {# ответа}}",
+      ),
+    ).toEqual([]));
+
+  it("ignores digits in tag names", () =>
+    expect(
+      validateTranslation({
+        source: "{count, plural, one {<0>#</0> poll<1/>} other {# polls}}",
+        translation:
+          "{count, plural, one {<0>опрос</0><1/>} few {# опроса} many {# опросов} other {# опроса}}",
+        locale: "ru",
+      }),
+    ).toEqual([]));
+
+  it("checks plurals nested in a select", () =>
+    expect(
+      validateTranslation({
+        source:
+          "{k, select, a {{count, plural, one {# poll} other {# polls}}} other {x}}",
+        translation:
+          "{k, select, a {{count, plural, one {1 опрос} few {# опроса} many {# опросов} other {# опросов}}} other {x}}",
+        locale: "ru",
+      }),
+    ).not.toEqual([]));
+
+  it("skips the check without a locale", () =>
+    expect(
+      v(
+        source,
+        "{count, plural, one {1 ответ} few {# ответа} many {# ответов} other {# ответа}}",
+      ),
+    ).toEqual([]));
+});
