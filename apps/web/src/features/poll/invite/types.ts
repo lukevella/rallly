@@ -5,6 +5,9 @@ export type PollInviteListItem = {
   email: string;
   status: PollInviteStatus;
   inviteUrl: string;
+  sentAt: Date;
+  /** Set once the invitee responds, from their response. */
+  response: { name: string; respondedAt: Date } | null;
 };
 
 export type BallotVote = "yes" | "ifNeedBe" | "no";

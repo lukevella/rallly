@@ -1,0 +1,159 @@
+"use client";
+
+import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@rallly/ui/dropdown-menu";
+import { MoreHorizontalIcon, TrashIcon, UsersIcon } from "lucide-react";
+import type React from "react";
+import {
+  EmptyState,
+  EmptyStateDescription,
+  EmptyStateIcon,
+  EmptyStateTitle,
+} from "@/components/empty-state";
+import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
+import {
+  CopyEditLinkMenuItem,
+  DeleteParticipantModal,
+} from "@/features/poll/components/participant-dropdown";
+import { Trans, useTranslation } from "@/i18n/client";
+import { RelativeTime } from "@/lib/datetime/relative-time";
+import { ChatBubble } from "./chat-bubble";
+import { PollSectionHeader } from "./poll-section";
+
+type Participant = {
+  id: string;
+  name: string;
+  email: string | null;
+  image: string | null;
+  note: string | null;
+  respondedAt: Date;
+  editUrl: string;
+};
+
+const cardClassName =
+  "overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]";
+
+/**
+ * Everyone who responded, with when, their note and their actions. Always
+ * shown: before anyone responds it says where responses will appear.
+ */
+export function PollParticipants({
+  title,
+  participants,
+}: {
+  title: React.ReactNode;
+  participants: Participant[];
+}) {
+  return (
+    <section
+      aria-labelledby="poll-participants"
+      className="flex flex-col gap-4"
+    >
+      <PollSectionHeader id="poll-participants" title={title} />
+      {participants.length === 0 ? (
+        <div className={cardClassName}>
+          <EmptyState>
+            <EmptyStateIcon>
+              <UsersIcon />
+            </EmptyStateIcon>
+            <EmptyStateTitle>
+              <Trans
+                i18nKey="pollResponsesEmptyTitle"
+                defaults="No responses yet"
+              />
+            </EmptyStateTitle>
+            <EmptyStateDescription>
+              <Trans
+                i18nKey="pollResponsesEmptyDescription"
+                defaults="When participants respond, they'll appear here."
+              />
+            </EmptyStateDescription>
+          </EmptyState>
+        </div>
+      ) : (
+        // One grid for every row, so names, emails and times line up. Phones
+        // drop the email column.
+        <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-button-outline overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground sm:grid-cols-[auto_minmax(0,max-content)_minmax(0,1fr)_auto_auto] dark:bg-foreground/[0.03]">
+          {participants.map((participant) => (
+            <ParticipantRow key={participant.id} participant={participant} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ParticipantRow({ participant }: { participant: Participant }) {
+  return (
+    <li className="col-span-full grid grid-cols-subgrid items-center gap-y-1 py-3 pr-3 pl-5">
+      <OptimizedAvatarImage
+        size="sm"
+        name={participant.name}
+        src={participant.image ?? undefined}
+      />
+      <span className="truncate text-sm">{participant.name}</span>
+      <span className="truncate text-muted-foreground text-sm max-sm:hidden">
+        {participant.email}
+      </span>
+      <span className="whitespace-nowrap text-end text-muted-foreground text-sm">
+        <RelativeTime value={participant.respondedAt} />
+      </span>
+      <ParticipantActions participant={participant} />
+      {/* Under the name, past the avatar. */}
+      {participant.note ? (
+        <div className="col-start-2 -col-end-1 text-sm">
+          <ChatBubble>{participant.note}</ChatBubble>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function ParticipantActions({ participant }: { participant: Participant }) {
+  const { t } = useTranslation();
+  const deleteDialog = useDialog();
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t("pollParticipantsActions", {
+                defaultValue: "Actions for {name}",
+                name: participant.name,
+              })}
+            />
+          }
+        >
+          <MoreHorizontalIcon aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <CopyEditLinkMenuItem
+            editUrl={participant.editUrl}
+            participantName={participant.name}
+          />
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => deleteDialog.trigger()}
+          >
+            <TrashIcon />
+            <Trans i18nKey="delete" defaults="Delete" />
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <DeleteParticipantModal
+        {...deleteDialog.dialogProps}
+        participantId={participant.id}
+        participantName={participant.name}
+      />
+    </>
+  );
+}

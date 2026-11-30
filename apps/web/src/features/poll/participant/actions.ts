@@ -182,7 +182,7 @@ async function sendNewResponseNotificationEmail({
         participantName,
         note: note ?? undefined,
         canReply: !!participantEmail,
-        pollUrl: absoluteUrl(`/poll/${pollId}`),
+        pollUrl: absoluteUrl(`/polls/${pollId}`),
         unsubscribeUrl: absoluteUrl(`/unsubscribe/${unsubscribeToken}`),
         disableNotificationsUrl: absoluteUrl("/settings/notifications"),
         title: pollTitle,

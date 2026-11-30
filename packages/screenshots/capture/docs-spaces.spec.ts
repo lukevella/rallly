@@ -126,9 +126,9 @@ test("spaces and poll admin screenshots", async ({ page }) => {
     clip: collaborationBox,
   });
 
-  await page.goto(`/poll/${pollId}`);
+  await page.goto(`/polls/${pollId}`);
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Manage" }).click();
+  await page.getByRole("button", { name: "Poll options" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).waitFor();
   await page.screenshot({
     path: docsImagePath("administrators/delete-poll-menu"),

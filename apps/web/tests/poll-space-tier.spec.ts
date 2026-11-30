@@ -7,11 +7,10 @@ import {
   upgradeSpaceToPro,
 } from "./test-utils";
 
-// A poll admin page authorizes against the poll's own space, so a member of
-// several spaces can open a poll that belongs to a space other than the
-// active one. The page's paid features follow the poll's space, both in the
-// controls it shows and in what the server allows, and opening it does not
-// change which space is active.
+// A member of several spaces can open a poll that belongs to a space other
+// than the active one: the poll page switches to the poll's space, so its
+// paid features follow that space, both in the controls it shows and in
+// what the server allows.
 
 // One login shared by both tests: the second checks the state the first
 // leaves behind.
@@ -97,9 +96,10 @@ test.afterAll(async () => {
 
 test("a poll in a pro space keeps its pro features while a hobby space is active", async () => {
   await page.goto(`/poll/${pollId}`);
-  await expect(page).toHaveURL(new RegExp(`/poll/${pollId}$`));
+  await expect(page).toHaveURL(new RegExp(`/polls/${pollId}$`));
+  await expect(page.getByRole("button", { name: teamName })).toBeVisible();
 
-  await page.getByRole("button", { name: "Manage" }).click();
+  await page.getByRole("button", { name: "Poll options" }).click();
   const duplicateItem = page.getByRole("menuitem", { name: "Duplicate" });
   await expect(duplicateItem).not.toContainText("Pro");
   await duplicateItem.click();
@@ -110,14 +110,16 @@ test("a poll in a pro space keeps its pro features while a hobby space is active
     .getByRole("button", { name: "Duplicate" })
     .click();
 
-  await expect(page).toHaveURL(/\/poll\/(?!space-tier-)[\w-]+$/);
+  await expect(page).toHaveURL(/\/polls?\/(?!space-tier-)[\w-]+$/);
   await expect(
     page.getByRole("heading", { name: "Team offsite copy" }).first(),
   ).toBeVisible();
 });
 
-test("opening the poll leaves the active space unchanged", async () => {
+test("opening the poll makes its space the active one", async () => {
   await page.goto("/polls");
-  await expect(page.getByRole("button", { name: /Personal/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: teamName })).not.toBeVisible();
+  await expect(page.getByRole("button", { name: teamName })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Personal/ }),
+  ).not.toBeVisible();
 });

@@ -11,6 +11,7 @@ import { loadInstanceBranding } from "@/features/branding/loaders";
 import { loadInstancePolicy } from "@/features/instance-policy/loaders";
 import { loadFooterLinks } from "@/features/instance-settings/loaders";
 import { EventMetaDescription } from "@/features/poll/components/event-meta-description";
+import { AccessibleBallot } from "@/features/poll/invite/components/accessible-ballot";
 import { InviteOpenRecorder } from "@/features/poll/invite/components/invite-open-recorder";
 import { PollUnavailable } from "@/features/poll/invite/components/poll-unavailable";
 import { loadInviteBallot } from "@/features/poll/invite/loaders";
@@ -23,7 +24,6 @@ import {
 } from "@/features/poll/vote/loaders";
 import { getTranslation } from "@/i18n/server";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
-import { AccessibleBallot } from "./components/accessible-ballot";
 import { CollapsibleDescription } from "./components/collapsible-description";
 import { EventLockup } from "./components/event-lockup";
 import { InviteHelp } from "./components/help/invite-help";
@@ -157,7 +157,7 @@ async function PageContent({ params, searchParams }: PageProps) {
         <div className="flex flex-wrap items-start gap-x-3 px-4 lg:w-full lg:flex-nowrap lg:items-center lg:gap-x-4 lg:px-4">
           <div className="ml-auto flex h-12 shrink-0 items-center gap-1">
             {canManage ? (
-              <ManagePollLink pollId={poll.id}>
+              <ManagePollLink pollId={poll.id} loggedIn={!!responder}>
                 {t("managePoll", { defaultValue: "Manage poll" })}
               </ManagePollLink>
             ) : null}

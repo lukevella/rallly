@@ -165,7 +165,7 @@ function toPollResponseBody(poll: {
       options: poll.options.map((option) =>
         toOptionResponse(poll.kind, option),
       ),
-      adminUrl: absoluteUrl(`/poll/${poll.id}`),
+      adminUrl: absoluteUrl(`/polls/${poll.id}`),
       inviteUrl: shortUrl(`/invite/${poll.id}`),
     },
   };

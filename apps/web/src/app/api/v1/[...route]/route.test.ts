@@ -228,7 +228,7 @@ describe("API v1 - /polls", () => {
         image: null,
       },
       options: [],
-      adminUrl: "https://example.com/poll/test-poll-id",
+      adminUrl: "https://example.com/polls/test-poll-id",
       inviteUrl: "https://example.com/invite/test-poll-id",
     });
   });
@@ -898,7 +898,7 @@ describe("API v1 - /polls", () => {
       const json = await res.json();
       expectMatchesContract(pollResponseSchema, json);
       expect(json.data.id).toBe("test-poll-id");
-      expect(json.data.adminUrl).toBe("https://example.com/poll/test-poll-id");
+      expect(json.data.adminUrl).toBe("https://example.com/polls/test-poll-id");
       expect(json.data.inviteUrl).toBe(
         "https://example.com/invite/test-poll-id",
       );
@@ -2475,7 +2475,7 @@ describe("API v1 - /polls", () => {
         startTime: "2025-01-15T09:00:00.000Z",
         duration: 30,
       });
-      expect(json.data.adminUrl).toBe("https://example.com/poll/test-poll-id");
+      expect(json.data.adminUrl).toBe("https://example.com/polls/test-poll-id");
       expect(json.data.inviteUrl).toBe(
         "https://example.com/invite/test-poll-id",
       );
@@ -2645,7 +2645,7 @@ describe("API v1 - /polls", () => {
         },
       ]);
       expect(json.data[0].adminUrl).toBe(
-        "https://example.com/poll/test-poll-id",
+        "https://example.com/polls/test-poll-id",
       );
       expect(json.data[0].inviteUrl).toBe(
         "https://example.com/invite/test-poll-id",

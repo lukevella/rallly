@@ -1,13 +1,9 @@
-import { shortUrl } from "@rallly/utils/absolute-url";
 import { TRPCError } from "@trpc/server";
 import * as z from "zod";
 import { hasPollAdminAccess } from "@/features/poll/data";
 import { listPollInvites } from "@/features/poll/invite/data";
 import type { PollInviteListItem } from "@/features/poll/invite/types";
-import {
-  derivePollInviteStatus,
-  getPollInvitePath,
-} from "@/features/poll/invite/utils";
+import { toPollInviteListItem } from "@/features/poll/invite/utils";
 import { privateProcedure, router } from "../../trpc";
 
 export const invites = router({
@@ -20,13 +16,8 @@ export const invites = router({
 
       const invites = await listPollInvites({ pollId: input.pollId });
 
-      return invites.map((invite) => ({
-        id: invite.id,
-        email: invite.email,
-        status: derivePollInviteStatus(invite),
-        inviteUrl: shortUrl(
-          getPollInvitePath({ pollId: input.pollId, token: invite.token }),
-        ),
-      }));
+      return invites.map((invite) =>
+        toPollInviteListItem({ pollId: input.pollId, invite }),
+      );
     }),
 });

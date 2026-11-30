@@ -358,11 +358,11 @@ test.describe("Booking a poll", () => {
     }
 
     await loginWithEmail(page, { email: BOOKING_HOST_EMAIL });
-    await page.goto(`/poll/${poll.id}`);
-    await page.getByRole("button", { name: "Finalize" }).click();
+    await page.goto(`/polls/${poll.id}/results`);
+    // The poll's only date, picked from its results row.
+    await page.getByRole("button", { name: /^Pick / }).click();
 
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("button", { name: /September/ }).click();
 
     // Everyone with an email starts selected; keep only the first Alice.
     await dialog.getByLabel("Alice Again").uncheck();

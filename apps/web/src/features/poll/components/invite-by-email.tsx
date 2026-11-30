@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
-import { passwordManagerIgnoreProps } from "@rallly/ui";
+import { cn, passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import {
   InputGroup,
@@ -56,9 +56,12 @@ type InviteFormValues = { email: string };
 export function InviteByEmail({
   pollId,
   pollStatus,
+  scrollList = true,
 }: {
   pollId: string;
   pollStatus: PollStatus;
+  /** Off where the container scrolls, as in a sheet, so there's one scroll area. */
+  scrollList?: boolean;
 }) {
   const { user } = useUser();
   const isFree = useIsFree();
@@ -326,7 +329,10 @@ export function InviteByEmail({
             </h4>
             <ul
               aria-labelledby="share-dialog-invited-heading"
-              className="-mx-1.5 max-h-72 min-h-0 overflow-y-auto px-1.5"
+              className={cn(
+                "-mx-1.5 px-1.5",
+                scrollList && "max-h-72 min-h-0 overflow-y-auto",
+              )}
             >
               {rows.map((row) => (
                 <InviteeRow

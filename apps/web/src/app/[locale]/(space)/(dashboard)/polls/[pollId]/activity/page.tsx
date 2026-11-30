@@ -1,13 +1,9 @@
-import { ActivityIcon } from "lucide-react";
-import {
-  EmptyState,
-  EmptyStateDescription,
-  EmptyStateIcon,
-  EmptyStateTitle,
-} from "@/components/empty-state";
-import { PollActivityList } from "@/features/activity/components/poll-activity-list";
-import { loadPoll, loadPollActivity } from "@/features/poll/loaders";
-import { Trans } from "@/i18n/client";
+import { loadAdminPoll, loadPollActivity } from "@/features/poll/loaders";
+import { loadActiveSpace } from "@/features/space/loaders";
+import { PollActivitySection } from "../components/poll-activity";
+import { PollPageShell } from "../components/poll-page-shell";
+import { PollSpaceGate } from "../components/poll-space-gate";
+import Loading from "./loading";
 
 export default async function Page({
   params,
@@ -15,33 +11,34 @@ export default async function Page({
   params: Promise<{ pollId: string }>;
 }) {
   const { pollId } = await params;
-  const [poll, activity] = await Promise.all([
-    loadPoll(pollId),
-    loadPollActivity(pollId),
+  const [data, space] = await Promise.all([
+    loadAdminPoll(pollId),
+    loadActiveSpace(),
   ]);
+  const { poll } = data;
 
-  if (activity.length === 0) {
+  // loadAdminPoll admits only effective members of the poll's space, or
+  // the creator of a poll in no space, so the poll is the user's to bring
+  // into the active space.
+  if (poll.spaceId !== space.id) {
     return (
-      <EmptyState className="h-96">
-        <EmptyStateIcon>
-          <ActivityIcon />
-        </EmptyStateIcon>
-        <EmptyStateTitle>
-          <Trans i18nKey="pollOverviewNoActivity" defaults="No activity yet" />
-        </EmptyStateTitle>
-        <EmptyStateDescription>
-          <Trans
-            i18nKey="pollActivityPageEmptyDescription"
-            defaults="Activity on this poll will show up here."
-          />
-        </EmptyStateDescription>
-      </EmptyState>
+      <PollSpaceGate spaceId={poll.spaceId}>
+        <Loading />
+      </PollSpaceGate>
     );
   }
 
+  // Scoped to the active space, so read only once the poll is known to be in it.
+  const activity = await loadPollActivity(pollId);
+
   return (
-    <div className="px-7.5 pt-4 pb-8">
-      <PollActivityList activity={activity} timeZone={poll.timeZone} />
-    </div>
+    <PollPageShell data={data}>
+      <PollActivitySection
+        activity={activity}
+        comments={data.comments}
+        participants={data.participants}
+        timeZone={poll.timeZone}
+      />
+    </PollPageShell>
   );
 }

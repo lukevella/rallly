@@ -12,6 +12,7 @@ import { RelativeDate } from "./relative-date";
 export async function QuickCreateWidget() {
   const polls = await getGuestPolls();
   const { t, i18n } = await getTranslation();
+
   return (
     <div className="space-y-8">
       <div className="space-y-6">
@@ -51,7 +52,7 @@ export async function QuickCreateWidget() {
               {polls.map((poll) => (
                 <li key={poll.id}>
                   <Link
-                    href={`/poll/${poll.id}`}
+                    href={`/invite/${poll.id}`}
                     className="flex items-center gap-3 rounded-2xl border border-card-border bg-card p-3 hover:bg-card-accent"
                   >
                     <div>

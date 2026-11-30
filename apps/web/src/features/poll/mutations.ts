@@ -271,9 +271,11 @@ export const deletePoll = async (
 export async function adoptOrphanedPolls({
   userId,
   spaceId,
+  source,
 }: {
   userId: string;
   spaceId: string;
+  source: "setup" | "poll_page";
 }) {
   const adoptedOpenCount = await countAdoptableOpenPolls({
     userId,
@@ -294,7 +296,7 @@ export async function adoptOrphanedPolls({
     userId,
     spaceId,
     adoptedOpenCount,
-    source: "setup",
+    source,
   });
 }
 
