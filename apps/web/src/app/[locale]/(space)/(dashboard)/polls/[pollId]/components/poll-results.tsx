@@ -44,10 +44,12 @@ import {
 } from "@/components/empty-state";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { usePoll } from "@/features/poll/client";
+import { optionZone } from "@/features/poll/components/option-date";
 import {
   CopyEditLinkMenuItem,
   DeleteParticipantModal,
 } from "@/features/poll/components/participant-dropdown";
+import { VoteBreakdownList } from "@/features/poll/components/vote-breakdown";
 import VoteIcon from "@/features/poll/components/vote-icon";
 import type { VoteType } from "@/features/poll/constants";
 import {
@@ -59,10 +61,9 @@ import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTime, useDateTimeConfig } from "@/lib/datetime/client";
 import { formatDateParts, formatDuration } from "@/lib/datetime/format";
 import { RelativeTime } from "@/lib/datetime/relative-time";
-import { AvailabilityPopover, BreakdownList } from "./availability-popover";
+import { AvailabilityPopover } from "./availability-popover";
 import { ChatBubble } from "./chat-bubble";
 import { FinalizeDialog } from "./finalize-dialog";
-import { optionZone } from "./option-date";
 import { PollSectionEmpty } from "./poll-section";
 import type { ResultsView } from "./results-view-cookie";
 import { parseResultsView, RESULTS_VIEW_COOKIE } from "./results-view-cookie";
@@ -410,9 +411,20 @@ function SegmentNames({
       {/* Styled as a popover so the avatar list reads as it does in the
           breakdown, in both themes. */}
       <TooltipContent className="max-h-80 overflow-y-auto rounded-popup bg-popover p-3 text-popover-foreground shadow-md ring-1 ring-foreground/10 dark:ring-foreground/20">
-        <BreakdownList
-          entries={ids.map((id) => ({ id, type }))}
-          participantsById={participantsById}
+        <VoteBreakdownList
+          entries={ids.flatMap((id) => {
+            const participant = participantsById.get(id);
+            return participant
+              ? [
+                  {
+                    id,
+                    name: participant.name,
+                    image: participant.image,
+                    vote: type,
+                  },
+                ]
+              : [];
+          })}
         />
       </TooltipContent>
     </Tooltip>

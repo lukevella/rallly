@@ -203,11 +203,17 @@ export function availableCount({
   return others + (liveVote === "yes" || liveVote === "ifNeedBe" ? 1 : 0);
 }
 
-const voteOrder: Record<BallotVote, number> = { yes: 0, ifNeedBe: 1, no: 2 };
+const voteOrder: Record<BallotVote | "none", number> = {
+  yes: 0,
+  ifNeedBe: 1,
+  no: 2,
+  none: 3,
+};
 
 /**
- * Everyone's answer to one option, yes first, with the viewer's saved answer
- * swapped for the one they are choosing now, under `viewerName`.
+ * Everyone's answer to one option, yes first and no answer last, with the
+ * viewer's saved answer swapped for the one they are choosing now, under
+ * `viewerName`.
  */
 export function optionBreakdown({
   tallies,
@@ -224,27 +230,30 @@ export function optionBreakdown({
 }): BallotBreakdownEntry[] {
   const others: BallotBreakdownEntry[] = [];
   let saved: BallotVote | null = null;
-  for (const [index, vote] of votes.entries()) {
-    const response = tallies.responses[index];
-    if (!response || !vote) continue;
+  let viewerResponded = false;
+  for (const [index, response] of tallies.responses.entries()) {
+    const vote = votes[index] ?? null;
     if (response.id === activeResponseId) {
       saved = vote;
+      viewerResponded = true;
     } else {
       others.push({ responseId: response.id, name: response.name, vote });
     }
   }
-  const viewer: BallotBreakdownEntry[] = liveVote
-    ? [
-        {
-          responseId: activeResponseId ?? "viewer",
-          name: viewerName,
-          vote: liveVote,
-          viewer: { unsaved: saved !== liveVote },
-        },
-      ]
-    : [];
+  // A saved response still shows, as no answer, until its viewer picks one.
+  const viewer: BallotBreakdownEntry[] =
+    liveVote || viewerResponded
+      ? [
+          {
+            responseId: activeResponseId ?? "viewer",
+            name: viewerName,
+            vote: liveVote ?? null,
+            viewer: { unsaved: saved !== (liveVote ?? null) },
+          },
+        ]
+      : [];
   return [...viewer, ...others].sort(
-    (a, b) => voteOrder[a.vote] - voteOrder[b.vote],
+    (a, b) => voteOrder[a.vote ?? "none"] - voteOrder[b.vote ?? "none"],
   );
 }
 

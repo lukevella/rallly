@@ -158,7 +158,6 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
                 <BallotOptionBreakdown
                   option={option}
                   timeZone={breakdownTimeZone}
-                  total={total}
                   tallies={tallies}
                   votes={votes}
                   activeResponseId={activeResponseId}

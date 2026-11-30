@@ -117,7 +117,7 @@ export function BallotCount({
             row, which would change the vote. */}
         <PopoverContent
           align="end"
-          className="w-72 gap-0 p-0"
+          className="w-80 max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
           onClick={(event) => event.stopPropagation()}
         >
           {breakdown}

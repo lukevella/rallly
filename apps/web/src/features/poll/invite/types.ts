@@ -54,7 +54,8 @@ export type BallotTallies = {
 export type BallotBreakdownEntry = {
   responseId: string;
   name: string | null;
-  vote: BallotVote;
+  /** Null when they haven't answered this option. */
+  vote: BallotVote | null;
   /** `unsaved` while their answer differs from the one on record. */
   viewer?: { unsaved: boolean };
 };
