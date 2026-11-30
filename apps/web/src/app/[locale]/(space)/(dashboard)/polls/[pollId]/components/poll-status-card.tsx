@@ -138,12 +138,12 @@ function StatusCard({
     <Card>
       <CardContent className="flex items-start gap-6">
         {preview}
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-5">
           <div className="text-sm">
             <p className="text-muted-foreground">
               <Trans i18nKey="invitePage" defaults="Invite page" />
             </p>
-            <div className="mt-1 flex min-w-0 items-center gap-2">
+            <div className="mt-2 flex min-w-0 items-center gap-2">
               <a
                 href={inviteLink}
                 target="_blank"

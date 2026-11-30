@@ -7,7 +7,7 @@ const tones = {
   closed: "bg-muted-foreground/60 ring-muted-foreground/15",
 } as const;
 
-/** The poll's status beside its title: a coloured dot and the word. */
+/** The poll's status: a coloured dot and the word. */
 export function PollStatusLabel({
   status,
 }: {
@@ -17,7 +17,7 @@ export function PollStatusLabel({
     return null;
   }
   return (
-    <span className="ms-2 inline-flex shrink-0 items-center gap-2 text-muted-foreground text-sm">
+    <span className="inline-flex shrink-0 items-center gap-2 text-muted-foreground text-sm">
       <span
         aria-hidden="true"
         className={cn("size-1.5 rounded-full ring-[3px]", tones[status])}

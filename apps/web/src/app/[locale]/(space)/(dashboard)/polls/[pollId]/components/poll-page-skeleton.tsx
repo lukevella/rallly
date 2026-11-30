@@ -16,6 +16,10 @@ export function PollPageShellSkeleton() {
       <PageHeader>
         <PageColumn>
           <PageTitleSkeleton showMenuButton={false} />
+          {/* As tall as the metadata line under the title. */}
+          <div aria-hidden className="mt-1 flex h-5 items-center px-4">
+            <Skeleton className="h-4 w-48" />
+          </div>
           {/* As tall as the real tabs, so nothing shifts when they load. */}
           <div
             aria-hidden
