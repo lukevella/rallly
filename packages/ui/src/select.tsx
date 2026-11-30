@@ -50,12 +50,15 @@ function SelectTrigger({
 function SelectContent({
   className,
   children,
+  align,
   ...props
-}: SelectPrimitive.Popup.Props) {
+}: SelectPrimitive.Popup.Props &
+  Pick<SelectPrimitive.Positioner.Props, "align">) {
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
         alignItemWithTrigger={false}
+        align={align}
         sideOffset={4}
         className="isolate z-50"
       >

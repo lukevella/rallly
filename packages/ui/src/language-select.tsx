@@ -143,7 +143,7 @@ function LanguageFlag({
 function LanguageSelectContent({
   className,
   ...props
-}: Omit<SelectPrimitive.Popup.Props, "children">) {
+}: Omit<React.ComponentProps<typeof SelectContent>, "children">) {
   return (
     <SelectContent className={cn("max-h-[360px]", className)} {...props}>
       {Object.entries(languages).map(([code, name]) => (

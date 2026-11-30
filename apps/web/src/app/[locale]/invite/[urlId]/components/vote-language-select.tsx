@@ -47,7 +47,7 @@ export function VoteLanguageSelect({ pollId }: { pollId: string }) {
       }}
     >
       <LanguageSelectButton label={label} />
-      <LanguageSelectContent />
+      <LanguageSelectContent align="end" />
     </LanguageSelect>
   );
 }
