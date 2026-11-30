@@ -905,7 +905,7 @@
   "pollResponsesEmptyDescription": "參與者回覆後，回覆會顯示在這裡。",
   "pollResponsesEmptyTitle": "尚無回覆",
   "pollResponsesHeading": "回覆",
-  "pollResultsAvailableCount": "{total} 個選項中有 {count} 個可參加",
+  "pollResultsAvailableCount": "{total} 位參與者中有 {count} 位可參加",
   "pollResultsEmpty": "此投票沒有日期。",
   "pollResultsLabel": "結果",
   "pollResultsLeftNote": "留下留言",
