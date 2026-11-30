@@ -848,6 +848,23 @@ function ExpandNamesButton({
 }
 
 /**
+ * A cell's answer as a tile inset from the grid lines; no answer and "no"
+ * stay plain.
+ */
+const cellTint = {
+  yes: {
+    base: "bg-green-50 dark:bg-green-500/10",
+    hover: "group-hover/row:bg-green-100 dark:group-hover/row:bg-green-500/15",
+    active: "bg-green-100 dark:bg-green-500/15",
+  },
+  ifNeedBe: {
+    base: "bg-amber-50 dark:bg-amber-500/10",
+    hover: "group-hover/row:bg-amber-100 dark:group-hover/row:bg-amber-500/15",
+    active: "bg-amber-100 dark:bg-amber-500/15",
+  },
+};
+
+/**
  * Everyone's answer to every option as a grid: participants down the side,
  * options across the top in the current sort order, the best columns tinted.
  * Runs edge to edge in its section and scrolls sideways with names pinned.
@@ -1037,17 +1054,33 @@ function ResultsTable({
                   />
                 </th>
                 {options.map((option) => {
+                  const vote = votes.get(option.id);
+                  const tint =
+                    vote === "yes" || vote === "ifNeedBe"
+                      ? cellTint[vote]
+                      : undefined;
                   return (
                     <td
                       key={option.id}
                       onMouseEnter={() => setHoveredId(option.id)}
                       className={cn(
-                        "border-r border-b text-center last:border-r-0 group-hover/row:bg-foreground/[0.04] dark:group-hover/row:bg-foreground/[0.02]",
+                        "relative border-r border-b text-center last:border-r-0 group-hover/row:bg-foreground/[0.04] dark:group-hover/row:bg-foreground/[0.02]",
                         hoveredId === option.id &&
                           "bg-foreground/[0.04] dark:bg-foreground/[0.02]",
                       )}
                     >
-                      <span className="inline-flex">
+                      {tint ? (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "absolute inset-0.5",
+                            tint.base,
+                            tint.hover,
+                            hoveredId === option.id && tint.active,
+                          )}
+                        />
+                      ) : null}
+                      <span className="relative inline-flex">
                         <VoteIcon
                           type={votes.get(option.id)}
                           round={true}
