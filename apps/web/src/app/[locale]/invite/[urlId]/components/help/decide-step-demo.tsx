@@ -70,7 +70,7 @@ export function DecideStepDemo({ playback }: { playback: Playback }) {
                         rowIndex * ROW_STAGGER,
                     )}
                   >
-                    <VoteIcon round type={vote} size="sm" className="size-4" />
+                    <VoteIcon type={vote} />
                   </m.div>
                 ))}
               </div>

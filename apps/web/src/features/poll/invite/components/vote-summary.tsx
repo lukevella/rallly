@@ -24,7 +24,7 @@ export function VoteSummary({
     >
       {availableCount > 0 ? (
         <span className="flex items-center gap-2">
-          <VoteIcon round type="yes" className="size-4" />
+          <VoteIcon type="yes" />
           <Trans
             i18nKey="voteSummaryAvailable"
             defaults="{availableCount} of {total} available"
@@ -33,7 +33,7 @@ export function VoteSummary({
         </span>
       ) : ifNeedBeCount === 0 ? (
         <span className="flex items-center gap-2">
-          <VoteIcon round type="no" className="size-4" />
+          <VoteIcon type="no" />
           <Trans
             i18nKey="voteSummaryNotAvailable"
             defaults="You're not available"
@@ -42,7 +42,7 @@ export function VoteSummary({
       ) : null}
       {ifNeedBeCount > 0 ? (
         <span className="flex items-center gap-2">
-          <VoteIcon round type="ifNeedBe" className="size-4" />
+          <VoteIcon type="ifNeedBe" />
           <Trans
             i18nKey="voteSummaryIfNeedBe"
             defaults="{count} if need be"

@@ -111,9 +111,8 @@ export function BallotBarOption({
         <span aria-hidden="true" className="flex shrink-0">
           {vote ? (
             <VoteIcon
-              round
               type={vote}
-              className={compact ? "lg:size-4" : undefined}
+              className={compact ? "size-5 lg:size-4" : "size-5"}
             />
           ) : (
             <span

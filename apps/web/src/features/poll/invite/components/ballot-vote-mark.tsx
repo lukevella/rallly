@@ -29,7 +29,7 @@ export function BallotVoteMark({ vote }: { vote: BallotVote | undefined }) {
   return (
     <span ref={ref} aria-hidden="true" className="flex shrink-0">
       {vote ? (
-        <VoteIcon round type={vote} className="lg:size-4" />
+        <VoteIcon type={vote} className="size-5 lg:size-4" />
       ) : (
         <span className="size-5 rounded-full border border-gray-500 border-dashed lg:size-4 dark:border-gray-400" />
       )}

@@ -167,7 +167,7 @@ function BreakdownGroup({
   return (
     <details open={vote !== "no"} className="group">
       <summary className="-mx-1 flex cursor-pointer list-none items-center gap-1.5 rounded-md px-1 py-0.5 text-muted-foreground text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-        <VoteIcon round type={vote} className="size-3.5 shrink-0" />
+        <VoteIcon type={vote} className="size-3.5 shrink-0" />
         {label}
         <span className="tabular-nums">{entries.length}</span>
         <ChevronDownIcon

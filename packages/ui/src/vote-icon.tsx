@@ -12,7 +12,7 @@ const voteIconVariants = cva("transition-[color] duration-200 ease-out-ui", {
   variants: {
     size: {
       sm: "size-3",
-      md: "size-5",
+      md: "size-4",
     },
     type: {
       yes: "text-green-500 dark:text-green-400",
@@ -34,16 +34,12 @@ type VoteIconProps = {
    */
   title?: string;
   className?: string;
-  /** Every answer in one circle that fills the box. For the row ballot. */
-  round?: boolean;
 } & Omit<VariantProps<typeof voteIconVariants>, "type">;
 
 /**
  * Glyph paths, drawn small in a 20x20 box and scaled up about the centre to
  * sit inside their container.
  */
-type VoteIconChoice = Exclude<VoteIconType, "pending">;
-
 const glyphs: Record<VoteIconType, { d: string }> = {
   pending: {
     d: "M8 9H12C12.552 9 13 9.448 13 10C13 10.552 12.552 11 12 11H8C7.448 11 7 10.552 7 10C7 9.448 7.448 9 8 9Z",
@@ -59,19 +55,8 @@ const glyphs: Record<VoteIconType, { d: string }> = {
   },
 };
 
-/**
- * Container outlines share one command structure (four line + curve pairs)
- * so the animated icon can interpolate between any two of them.
- */
 const CIRCLE =
   "M10 1L10 1C14.971 1 19 5.029 19 10L19 10C19 14.971 14.971 19 10 19L10 19C5.029 19 1 14.971 1 10L1 10C1 5.029 5.029 1 10 1Z";
-
-const containers: Record<VoteIconChoice, string> = {
-  yes: CIRCLE,
-  ifNeedBe:
-    "M10 1L10 1C17.2 1 19 2.8 19 10L19 10C19 17.2 17.2 19 10 19L10 19C2.8 19 1 17.2 1 10L1 10C1 2.8 2.8 1 10 1Z",
-  no: "M10 1L16 1C17.657 1 19 2.343 19 4L19 16C19 17.657 17.657 19 16 19L4 19C2.343 19 1 17.657 1 16L1 4C1 2.343 2.343 1 4 1Z",
-};
 
 /**
  * In dark mode a solid fill glares, so the container fades to a tint and the
@@ -100,7 +85,6 @@ function IconFrame({
   size,
   title,
   className,
-  round = false,
   children,
 }: VoteIconProps & { type: VoteIconType; children: React.ReactNode }) {
   return (
@@ -113,27 +97,19 @@ function IconFrame({
       className={cn(voteIconVariants({ size, type }), className)}
     >
       {title ? <title>{title}</title> : null}
-      {/* Filled shapes read heavier than bare glyphs, so the artwork is inset
-          within the box rather than filling it, unless it is a round one. */}
-      <g
-        transform={`translate(10 10) scale(${round ? 1.11 : 0.8}) translate(-10 -10)`}
-      >
+      <g transform="translate(10 10) scale(1.11) translate(-10 -10)">
         {children}
       </g>
     </svg>
   );
 }
 
-/** Pending is a bare dash; the other votes sit in a filled container. */
+/** Pending is a bare dash; the other votes sit in a filled circle. */
 export function VoteIcon({ type = "pending", ...props }: VoteIconProps) {
   return (
     <IconFrame type={type} {...props}>
       {type === "pending" ? null : (
-        <path
-          d={props.round ? CIRCLE : containers[type]}
-          fill="currentColor"
-          className={containerClassName}
-        />
+        <path d={CIRCLE} fill="currentColor" className={containerClassName} />
       )}
       <Glyph type={type} />
     </IconFrame>
@@ -147,9 +123,9 @@ const ORIGIN = {
 } as const;
 
 /**
- * VoteIcon that morphs its container and swaps its glyph when `type`
- * changes; leaving pending grows the container in from the centre. For controls that cycle the vote in place; static icons should
- * use VoteIcon.
+ * VoteIcon that swaps its glyph when `type` changes; leaving pending grows
+ * the circle in from the centre. For controls that cycle the vote in place;
+ * static icons should use VoteIcon.
  */
 export function AnimatedVoteIcon({
   type = "pending",
@@ -168,14 +144,9 @@ export function AnimatedVoteIcon({
     <IconFrame type={type} {...props}>
       <motion.path
         initial={false}
-        animate={{
-          d: type === "pending" || props.round ? CIRCLE : containers[type],
-          ...(type === "pending" ? hidden : shown),
-        }}
-        transition={{
-          ...transition,
-          d: reduceMotion ? { duration: 0 } : transition,
-        }}
+        d={CIRCLE}
+        animate={type === "pending" ? hidden : shown}
+        transition={transition}
         style={ORIGIN}
         fill="currentColor"
         className={containerClassName}
