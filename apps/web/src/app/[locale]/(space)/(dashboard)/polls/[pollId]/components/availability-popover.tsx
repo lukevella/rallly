@@ -105,12 +105,13 @@ export function AvailabilityPopover({
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-88 max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
+        className="w-80 max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
       >
-        <div className="flex shrink-0 flex-col gap-4 border-popover-border border-b p-4">
+        <div className="flex shrink-0 flex-col gap-3 border-popover-border border-b p-3">
           <OptionDateHeader option={option} floating={floating} />
           {onFinalize ? (
             <Button
+              size="sm"
               className="w-full"
               onClick={() => {
                 // Closed first, so the finalize dialog isn't stacked on it.
@@ -127,7 +128,7 @@ export function AvailabilityPopover({
           ) : null}
         </div>
         {/* Scrolls on its own, so a long list keeps the header in view. */}
-        <div className="max-h-72 overflow-y-auto overscroll-contain px-4 py-3">
+        <div className="max-h-72 overflow-y-auto overscroll-contain px-3 py-2.5">
           <VoteBreakdown
             optionId={option.id}
             votes={option.votes}
@@ -225,11 +226,11 @@ function BreakdownList({
   participantsById: Map<string, Participant>;
 }) {
   return (
-    <ul className="flex min-w-0 flex-col gap-3">
+    <ul className="flex min-w-0 flex-col gap-2">
       {entries.map(({ id, type }) => {
         const participant = participantsById.get(id);
         return participant ? (
-          <li key={id} className="flex min-w-0 items-center gap-3">
+          <li key={id} className="flex min-w-0 items-center gap-2.5">
             {/* The answer as a coloured dot on the avatar, named for screen readers. */}
             <span className="relative shrink-0">
               <OptimizedAvatarImage
