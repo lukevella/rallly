@@ -100,18 +100,13 @@ export function PollResults({
     value: string,
     defaultValue: string,
   ) => {
-    const params = new URLSearchParams(searchParams);
+    const url = new URL(window.location.href);
     if (value === defaultValue) {
-      params.delete(name);
+      url.searchParams.delete(name);
     } else {
-      params.set(name, value);
+      url.searchParams.set(name, value);
     }
-    const query = params.toString();
-    window.history.replaceState(
-      null,
-      "",
-      `${window.location.pathname}${query ? `?${query}` : ""}`,
-    );
+    window.history.replaceState(null, "", url);
   };
   const finalizeDialog = useDialog();
   const [pickedOptionId, setPickedOptionId] = React.useState<string>();
