@@ -140,7 +140,7 @@ function InviteesSummary({
         })}
       >
         <StackedProgressFill value={responded / invites.length}>
-          <StackedProgressSegment className="grow bg-green-500" />
+          <StackedProgressSegment className="grow bg-primary" />
         </StackedProgressFill>
       </StackedProgress>
     </div>
