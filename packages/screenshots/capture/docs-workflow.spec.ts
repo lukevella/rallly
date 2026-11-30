@@ -18,7 +18,7 @@ dayjs.extend(timezone);
  */
 
 const timeZone = "America/New_York";
-// Shaped like a real invite link id, since the Share dialog shows it.
+// Shaped like a real invite link id, since the poll page shows it.
 const pollId = "Kq7xN2pLw9Rt";
 const organizer = {
   id: "docs-workflow-user",
@@ -168,20 +168,21 @@ async function settle(page: Page) {
   await page.mouse.move(0, 0);
 }
 
-// Invite links read as production rather than the dev server.
+// Invite links read as production rather than the dev server, with or
+// without the protocol the page shows them with.
 async function showProductionUrls(page: Page) {
   await page.evaluate((origin) => {
+    const host = new URL(origin).host;
     const walker = document.createTreeWalker(
       document.body,
       NodeFilter.SHOW_TEXT,
     );
     while (walker.nextNode()) {
       const node = walker.currentNode;
-      if (node.nodeValue?.includes(origin)) {
-        node.nodeValue = node.nodeValue.replaceAll(
-          origin,
-          "https://app.rallly.co",
-        );
+      if (node.nodeValue?.includes(host)) {
+        node.nodeValue = node.nodeValue
+          .replaceAll(origin, "https://app.rallly.co")
+          .replaceAll(host, "app.rallly.co");
       }
     }
   }, new URL(page.url()).origin);
@@ -300,8 +301,13 @@ test("create a poll", async ({ page }) => {
   await setCreateBarVisibility(page, "visible");
 
   await page.getByRole("button", { name: "Create poll" }).click();
-  const share = page.getByRole("dialog", { name: "Share" });
-  await settledDialog(share);
+  await page.waitForURL(/\/polls\/[^/]+$/);
+  await page
+    .getByRole("button", { name: "Copy invite link" })
+    .first()
+    .waitFor();
+  // The router's loading bar fades out after the page has painted.
+  await page.waitForTimeout(1000);
   await settle(page);
   await showProductionUrls(page);
   await page.screenshot({ path: docsImagePath("workflow/poll-created") });
@@ -317,13 +323,22 @@ test("invite participants", async ({ page, browser }) => {
   const guestPage = await guest.newPage();
   await guestPage.goto(`/invite/${pollId}`);
   await guestPage.getByRole("heading", { name: "Monthly Meetup" }).waitFor();
-  const selectors = guestPage.getByTestId("vote-selector");
-  await selectors.first().waitFor();
-  // Clicks cycle yes, if need be, no.
-  await selectors.nth(0).click();
-  await selectors.nth(1).click();
-  await selectors.nth(1).click();
-  await selectors.nth(3).click();
+  // Each option is a group of radios named by its date and time. A mouse
+  // click on a radio shrinks it away, so answer the way a keyboard does.
+  const options = guestPage
+    .getByRole("main")
+    .locator("fieldset:has(input[type=radio])");
+  await options.first().waitFor();
+  const answer = async (index: number, name: string) => {
+    await options.nth(index).getByRole("radio", { name, exact: true }).focus();
+    await guestPage.keyboard.press("Space");
+  };
+  await answer(0, "Yes");
+  await answer(1, "If need be");
+  await answer(3, "Yes");
+  await guestPage.evaluate(() =>
+    (document.activeElement as HTMLElement | null)?.blur(),
+  );
   await settle(guestPage);
   // Vote changes animate.
   await guestPage.waitForTimeout(600);
@@ -332,27 +347,29 @@ test("invite participants", async ({ page, browser }) => {
 
   await deleteAllMessages();
   await loginWithEmail(page, { email: organizer.email });
-  await page.goto(`/poll/${pollId}`);
-  await page.getByText("Olivia Brown").waitFor();
-  await settle(page);
-  await page.screenshot({ path: docsImagePath("workflow/review") });
-
-  await page.getByRole("button", { name: "Share" }).click();
-  const share = page.getByRole("dialog", { name: "Share" });
-  await share.getByText("priya@example.com").waitFor();
-  await settledDialog(share);
+  await page.goto(`/polls/${pollId}`);
+  await page.getByText("Olivia Brown").first().waitFor();
   await settle(page);
   await showProductionUrls(page);
-  await page.screenshot({ path: docsImagePath("workflow/invite-link") });
+  await page.screenshot({ path: docsImagePath("workflow/poll-overview") });
+
+  // The tile at the top; the Invitees section has a button of the same name.
+  await page.getByRole("button", { name: "Invite by email" }).first().click();
+  const sheet = page.getByRole("dialog", { name: "Invite by email" });
+  await sheet.getByText("priya@example.com").waitFor();
+  await settledDialog(sheet);
+  await settle(page);
+  await page.screenshot({ path: docsImagePath("workflow/invite-by-email") });
 });
 
 test("edit a poll", async ({ page }) => {
   await deleteAllMessages();
   await loginWithEmail(page, { email: organizer.email });
-  await page.goto(`/poll/${pollId}`);
-  await page.getByText("Olivia Brown").waitFor();
-  await page.getByRole("button", { name: "Manage" }).click();
+  await page.goto(`/polls/${pollId}`);
+  await page.getByText("Olivia Brown").first().waitFor();
+  await page.getByRole("button", { name: "Poll options" }).click();
   await page.getByRole("menuitem", { name: "Edit" }).waitFor();
+  await showProductionUrls(page);
   await page.waitForTimeout(300);
   await page.screenshot({
     path: docsImagePath("administrators/edit-poll-menu"),
@@ -366,39 +383,51 @@ test("edit a poll", async ({ page }) => {
   });
 });
 
-test("finalize", async ({ page }) => {
+test("finalize", async ({ page, browser }) => {
   await deleteAllMessages();
   await loginWithEmail(page, { email: organizer.email });
-  await page.goto(`/poll/${pollId}`);
-  await page.getByText("Olivia Brown").waitFor();
+  await page.goto(`/polls/${pollId}/results`);
+  // Each row's pick button is named after its date.
+  const pick = page
+    .getByRole("button", {
+      name: new RegExp(`^Pick .*${base.format("MMMM D")}\\b`),
+    })
+    .first();
+  await pick.waitFor();
+  await settle(page);
+  await page.screenshot({ path: docsImagePath("workflow/results") });
 
-  await page.getByRole("button", { name: "Finalize" }).click();
+  await pick.click();
   // The dialog takes each step's title as its name.
   const dialog = page.getByRole("dialog");
-  await dialog.getByText("Finalize poll").waitFor();
-  await settledDialog(dialog);
-  await settle(page);
-  await page.screenshot({ path: docsImagePath("workflow/finalize") });
-
-  await dialog
-    .getByRole("button")
-    .filter({ hasText: base.format("D") })
-    .first()
-    .click();
-  await page.getByRole("dialog", { name: "Notify participants" }).waitFor();
+  await page.getByRole("dialog", { name: "Choose who to notify" }).waitFor();
   await settledDialog(dialog);
   await settle(page);
   await page.screenshot({ path: docsImagePath("workflow/finalize-notify") });
 
   await dialog.getByRole("button", { name: "Next" }).click();
-  await page.getByRole("dialog", { name: "Summary" }).waitFor();
+  await page.getByRole("dialog", { name: "Review and finalize" }).waitFor();
   await settledDialog(dialog);
   await settle(page);
   await page.screenshot({ path: docsImagePath("workflow/finalize-summary") });
 
   await dialog.getByRole("button", { name: /^Finalize/ }).click();
   await dialog.getByRole("button", { name: "Back to poll" }).click();
-  await page.getByText("Add to calendar", { exact: false }).first().waitFor();
-  await settle(page);
-  await page.screenshot({ path: docsImagePath("workflow/finalized") });
+  await page.getByText("Scheduled for", { exact: false }).first().waitFor();
+
+  // What participants see once the date is set.
+  const guest = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 2,
+    timezoneId: timeZone,
+  });
+  const guestPage = await guest.newPage();
+  await guestPage.goto(`/invite/${pollId}`);
+  await guestPage
+    .getByRole("button", { name: "Add to calendar" })
+    .first()
+    .waitFor();
+  await settle(guestPage);
+  await guestPage.screenshot({ path: docsImagePath("workflow/finalized") });
+  await guest.close();
 });
