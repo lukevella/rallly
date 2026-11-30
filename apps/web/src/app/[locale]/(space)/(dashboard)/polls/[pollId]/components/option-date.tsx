@@ -21,21 +21,19 @@ function DateTile({ option, floating }: { option: Option; floating: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className="flex size-12 shrink-0 flex-col overflow-hidden rounded-lg border border-card-border bg-card text-center"
+      className="flex size-10 shrink-0 flex-col justify-center gap-1 overflow-hidden rounded-md border border-card-border bg-card text-center"
     >
-      <div className="border-card-border border-b text-[11px] text-muted-foreground uppercase leading-4">
+      <div className="text-[9px] text-muted-foreground uppercase leading-none">
         {weekday}
       </div>
-      <div className="flex grow items-center justify-center font-medium text-lg tabular-nums leading-none">
-        {day}
-      </div>
+      <div className="font-medium text-sm tabular-nums leading-none">{day}</div>
     </div>
   );
 }
 
 /**
  * The option's date beside a calendar tile, with its time range or All day
- * under it. Shared by the vote breakdown and the finalize dialog.
+ * under it.
  */
 export function OptionDateHeader({
   option,
@@ -47,14 +45,14 @@ export function OptionDateHeader({
   const { formatDateTime } = useDateTime();
   const zone = optionZone(option, floating);
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex items-center gap-3">
       <DateTile option={option} floating={floating} />
       <div className="min-w-0">
-        <p className="font-medium text-base">
+        <p className="font-medium text-sm">
           {formatDateTime(option.startTime, "weekdayMonthDay", zone)}
         </p>
         {option.duration > 0 ? (
-          <p className="text-muted-foreground tabular-nums">
+          <p className="text-muted-foreground text-xs tabular-nums">
             {formatDateTime(option.startTime, "time", zone)}
             {" – "}
             {formatDateTime(
@@ -64,7 +62,7 @@ export function OptionDateHeader({
             )}
           </p>
         ) : (
-          <p className="text-muted-foreground">
+          <p className="text-muted-foreground text-xs">
             <Trans i18nKey="allDay" defaults="All day" />
           </p>
         )}
