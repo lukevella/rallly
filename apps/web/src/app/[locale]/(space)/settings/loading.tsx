@@ -1,5 +1,5 @@
-import { RouterLoadingIndicator } from "@/components/router-loading-indicator";
+import { SettingsPageSkeleton } from "@/components/settings-layout";
 
-export default async function Loading() {
-  return <RouterLoadingIndicator />;
+export default function Loading() {
+  return <SettingsPageSkeleton />;
 }

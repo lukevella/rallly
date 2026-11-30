@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { RouterLoadingIndicator } from "@/components/router-loading-indicator";
 import {
   SettingsPage,
   SettingsPageContent,
@@ -27,7 +26,7 @@ export default function BrandingPage() {
         </SettingsPageDescription>
       </SettingsPageHeader>
       <SettingsPageContent>
-        <Suspense fallback={<RouterLoadingIndicator />}>
+        <Suspense>
           <BrandingSettings />
         </Suspense>
       </SettingsPageContent>

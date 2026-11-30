@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { RouterLoadingIndicator } from "@/components/router-loading-indicator";
 import { SessionRefresher } from "@/components/session-refresher";
 import { TierProvider } from "@/features/billing/client";
 import { PayWall } from "@/features/billing/components/pay-wall";
@@ -69,7 +68,7 @@ async function OptionalSpaceGate({ children }: { children: React.ReactNode }) {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<RouterLoadingIndicator />}>
+    <Suspense>
       <OptionalSpaceGate>{children}</OptionalSpaceGate>
     </Suspense>
   );

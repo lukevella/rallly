@@ -35,7 +35,6 @@ import {
 import { useRouter } from "next/navigation";
 import React from "react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
-import { RouterLoadingIndicator } from "@/components/router-loading-indicator";
 import { CommandMenuContext, useSpaceMenu } from "@/features/navigation/client";
 import {
   SEARCH_INDEX_STALE_TIME,
@@ -645,7 +644,6 @@ export function CommandMenuProvider({
         }}
         dismiss={close}
       />
-      {setActiveSpace.isPending ? <RouterLoadingIndicator /> : null}
       {children}
     </CommandMenuContext.Provider>
   );

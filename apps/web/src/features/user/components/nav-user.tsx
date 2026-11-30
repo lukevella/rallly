@@ -25,10 +25,9 @@ import {
   UserIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import React from "react";
+import type React from "react";
 import { Link } from "@/components/link";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
-import { RouterLoadingIndicator } from "@/components/router-loading-indicator";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { signOut } from "@/lib/auth-client";
@@ -115,62 +114,53 @@ function UserMenuContent({
   side: "top" | "bottom";
   children?: React.ReactNode;
 }) {
-  const [isPending, setIsPending] = React.useState(false);
   const { theme, setTheme } = useTheme();
   const router = useRouter();
 
   return (
-    <>
-      {isPending && <RouterLoadingIndicator />}
-      <DropdownMenuContent className={className} align={align} side={side}>
-        {children}
-        <DropdownMenuItem render={<Link href="/settings/profile" />}>
-          <UserIcon />
-          <Trans i18nKey="profile" defaults="Profile" />
-        </DropdownMenuItem>
-        <DropdownMenuItem render={<Link href="/settings/preferences" />}>
-          <Settings2Icon />
-          <Trans i18nKey="preferences" defaults="Preferences" />
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <SunMoonIcon />
-            <Trans i18nKey="theme" defaults="Theme" />
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-              <DropdownMenuRadioItem value="system">
-                <MonitorIcon />
-                <Trans i18nKey="themeSystem" defaults="System" />
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="light">
-                <SunIcon />
-                <Trans i18nKey="themeLight" defaults="Light" />
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="dark">
-                <MoonIcon />
-                <Trans i18nKey="themeDark" defaults="Dark" />
-              </DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onClick={async () => {
-            setIsPending(true);
-            try {
-              await signOut();
-              router.refresh();
-            } finally {
-              setIsPending(false);
-            }
-          }}
-        >
-          <LogOutIcon />
-          <Trans i18nKey="signOut" defaults="Sign out" />
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </>
+    <DropdownMenuContent className={className} align={align} side={side}>
+      {children}
+      <DropdownMenuItem render={<Link href="/settings/profile" />}>
+        <UserIcon />
+        <Trans i18nKey="profile" defaults="Profile" />
+      </DropdownMenuItem>
+      <DropdownMenuItem render={<Link href="/settings/preferences" />}>
+        <Settings2Icon />
+        <Trans i18nKey="preferences" defaults="Preferences" />
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger>
+          <SunMoonIcon />
+          <Trans i18nKey="theme" defaults="Theme" />
+        </DropdownMenuSubTrigger>
+        <DropdownMenuSubContent>
+          <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+            <DropdownMenuRadioItem value="system">
+              <MonitorIcon />
+              <Trans i18nKey="themeSystem" defaults="System" />
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="light">
+              <SunIcon />
+              <Trans i18nKey="themeLight" defaults="Light" />
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="dark">
+              <MoonIcon />
+              <Trans i18nKey="themeDark" defaults="Dark" />
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        onClick={async () => {
+          await signOut();
+          router.refresh();
+        }}
+      >
+        <LogOutIcon />
+        <Trans i18nKey="signOut" defaults="Sign out" />
+      </DropdownMenuItem>
+    </DropdownMenuContent>
   );
 }
