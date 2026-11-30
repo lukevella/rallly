@@ -143,10 +143,12 @@ const judge = ({
   items,
   attempt,
   protectedTerms,
+  locale,
 }: {
   items: TranslationItem[];
   attempt: Attempt;
   protectedTerms: string[];
+  locale: string;
 }) => {
   const accepted: Messages = {};
   const rejected: TranslationItem[] = [];
@@ -169,7 +171,11 @@ const judge = ({
       continue;
     }
     const reasons = [
-      ...validateTranslation({ source: item.source, translation: value }),
+      ...validateTranslation({
+        source: item.source,
+        translation: value,
+        locale,
+      }),
       ...protectedTermReasons({
         protectedTerms,
         source: item.source,
@@ -194,6 +200,7 @@ const translateGroup = async ({
   complete,
   model,
   system,
+  locale,
   items,
   protectedTerms,
   canSplit,
@@ -201,6 +208,7 @@ const translateGroup = async ({
   complete: Complete;
   model: string;
   system: string;
+  locale: string;
   items: TranslationItem[];
   protectedTerms: string[];
   canSplit: boolean;
@@ -233,6 +241,7 @@ const translateGroup = async ({
         complete,
         model,
         system,
+        locale,
         items: half,
         protectedTerms,
         canSplit: false,
@@ -243,7 +252,12 @@ const translateGroup = async ({
     return { translated, failed };
   }
 
-  const firstPass = judge({ items, attempt: first, protectedTerms });
+  const firstPass = judge({
+    items,
+    attempt: first,
+    protectedTerms,
+    locale,
+  });
   if (firstPass.rejected.length === 0) {
     return { translated: firstPass.accepted, failed: [] };
   }
@@ -269,6 +283,7 @@ const translateGroup = async ({
     items: firstPass.rejected,
     attempt: second,
     protectedTerms,
+    locale,
   });
 
   return {
@@ -304,6 +319,7 @@ export const translateItems = async ({
       complete,
       model,
       system,
+      locale,
       items: items.slice(i, i + chunkSize),
       protectedTerms: glossary.doNotTranslate,
       canSplit: true,
