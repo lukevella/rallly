@@ -4,7 +4,6 @@ vi.mock("server-only", () => ({}));
 
 const mockFindMany = vi.fn();
 const mockCount = vi.fn();
-const mockOptionGroupBy = vi.fn();
 const mockParticipantGroupBy = vi.fn();
 
 vi.mock("@rallly/database", () => ({
@@ -12,9 +11,6 @@ vi.mock("@rallly/database", () => ({
     poll: {
       findMany: (...args: unknown[]) => mockFindMany(...args),
       count: (...args: unknown[]) => mockCount(...args),
-    },
-    option: {
-      groupBy: (...args: unknown[]) => mockOptionGroupBy(...args),
     },
     participant: {
       groupBy: (...args: unknown[]) => mockParticipantGroupBy(...args),
@@ -125,22 +121,16 @@ describe("getPolls", () => {
     title: `Poll ${id}`,
     status: "open",
     closedReason: null,
-    timeZone: "Europe/London",
     createdAt: new Date("2025-01-10T12:00:00Z"),
     updatedAt: new Date("2025-01-11T12:00:00Z"),
     user: null,
   });
 
-  it("returns each poll's participant count and option date range", async () => {
-    const start = new Date("2025-02-03T09:00:00Z");
-    const end = new Date("2025-02-07T15:00:00Z");
+  it("returns each poll's participant count", async () => {
     mockCount.mockResolvedValue(2);
     mockFindMany.mockResolvedValue([
       makeListedPoll("p1"),
       makeListedPoll("p2"),
-    ]);
-    mockOptionGroupBy.mockResolvedValue([
-      { pollId: "p1", _min: { startTime: start }, _max: { startTime: end } },
     ]);
     // A poll with no participants has no group
     mockParticipantGroupBy.mockResolvedValue([
@@ -149,12 +139,6 @@ describe("getPolls", () => {
 
     const result = await getPolls({ scope: { spaceId } });
 
-    expect(mockOptionGroupBy).toHaveBeenCalledWith({
-      by: ["pollId"],
-      where: { pollId: { in: ["p1", "p2"] } },
-      _min: { startTime: true },
-      _max: { startTime: true },
-    });
     expect(mockParticipantGroupBy).toHaveBeenCalledWith({
       by: ["pollId"],
       where: { pollId: { in: ["p1", "p2"] } },
@@ -164,14 +148,10 @@ describe("getPolls", () => {
     expect(result.polls[0]).toMatchObject({
       id: "p1",
       participantCount: 3,
-      timeZone: "Europe/London",
-      dateRange: { start, end },
     });
-    // A poll with no options has no range to show
     expect(result.polls[1]).toMatchObject({
       id: "p2",
       participantCount: 0,
-      dateRange: null,
     });
   });
 });

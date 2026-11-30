@@ -54,8 +54,6 @@ import {
 } from "@/features/poll/limit/client";
 import type { PollClosedReason, PollStatus } from "@/features/poll/schema";
 import { Trans, useTranslation } from "@/i18n/client";
-import { TimeRange } from "@/lib/datetime/time";
-import type { DateInput } from "@/lib/datetime/types";
 import { trpc } from "@/trpc/client";
 
 type PollRow = {
@@ -63,33 +61,9 @@ type PollRow = {
   title: string;
   status: PollStatus;
   closedReason: PollClosedReason | null;
-  timeZone: string | null;
   participantCount: number;
-  dateRange: { start: DateInput; end: DateInput } | null;
   user: { name: string; image: string | null } | null;
 };
-
-function PollDateRange({
-  start,
-  end,
-  timeZone,
-}: {
-  start: DateInput;
-  end: DateInput;
-  timeZone: string | null;
-}) {
-  // A poll without a zone stores floating times (and all-day dates) as UTC
-  // wall time, so show them as stored. Otherwise use the viewer's zone.
-  return (
-    <TimeRange
-      start={start}
-      end={end}
-      preset="date"
-      timeZone={timeZone === null ? "UTC" : undefined}
-      className="truncate"
-    />
-  );
-}
 
 function PollTitleLink({
   id,
@@ -338,22 +312,6 @@ const columns = [
       />
     ),
   }),
-  columnHelper.accessor("dateRange", {
-    header: () => <Trans i18nKey="pollsListDates" defaults="Dates" />,
-    meta: {
-      className: "hidden justify-end text-muted-foreground text-xs md:flex",
-    },
-    cell: ({ getValue, row }) => {
-      const range = getValue();
-      return range ? (
-        <PollDateRange
-          start={range.start}
-          end={range.end}
-          timeZone={row.original.timeZone}
-        />
-      ) : null;
-    },
-  }),
   columnHelper.accessor("participantCount", {
     header: () => <Trans i18nKey="participants" defaults="Participants" />,
     meta: {
@@ -443,7 +401,7 @@ export function PollsList({
   return (
     <DataList
       table={table}
-      className="grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] md:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto]"
+      className="grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]"
     />
   );
 }

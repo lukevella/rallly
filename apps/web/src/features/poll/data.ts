@@ -363,7 +363,6 @@ export const getPolls = async ({
         title: true,
         status: true,
         closedReason: true,
-        timeZone: true,
         createdAt: true,
         updatedAt: true,
         user: {
@@ -383,35 +382,21 @@ export const getPolls = async ({
   const pollIds = polls.map((poll) => poll.id);
   // Counted per page: a relation _count compiles to a GROUP BY over the
   // whole participants table, joined after the fact
-  const [optionRanges, participantCounts] = await Promise.all([
-    prisma.option.groupBy({
-      by: ["pollId"],
-      where: { pollId: { in: pollIds } },
-      _min: { startTime: true },
-      _max: { startTime: true },
-    }),
-    prisma.participant.groupBy({
-      by: ["pollId"],
-      where: { pollId: { in: pollIds } },
-      _count: { _all: true },
-    }),
-  ]);
-  const rangeByPollId = new Map(
-    optionRanges.map((range) => [range.pollId, range]),
-  );
+  const participantCounts = await prisma.participant.groupBy({
+    by: ["pollId"],
+    where: { pollId: { in: pollIds } },
+    _count: { _all: true },
+  });
   const participantCountByPollId = new Map(
     participantCounts.map((row) => [row.pollId, row._count._all]),
   );
 
   const transformedPolls = polls.map((poll) => {
-    const range = rangeByPollId.get(poll.id);
     return {
       id: poll.id,
       title: poll.title,
       status: poll.status,
       closedReason: poll.closedReason,
-      // Null means the poll's times are floating: shown as stored to everyone
-      timeZone: poll.timeZone,
       createdAt: poll.createdAt,
       updatedAt: poll.updatedAt,
       user: poll.user
@@ -422,10 +407,6 @@ export const getPolls = async ({
           }
         : null,
       participantCount: participantCountByPollId.get(poll.id) ?? 0,
-      dateRange:
-        range?._min.startTime && range._max.startTime
-          ? { start: range._min.startTime, end: range._max.startTime }
-          : null,
     };
   });
 
