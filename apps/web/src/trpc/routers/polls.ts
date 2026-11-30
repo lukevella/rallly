@@ -367,7 +367,7 @@ export const polls = router({
         };
       }
 
-      const pollLink = absoluteUrl(`/poll/${pollId}`);
+      const pollLink = absoluteUrl(`/polls/${pollId}`);
 
       const participantLink = shortUrl(`/invite/${pollId}`);
 
@@ -1507,7 +1507,7 @@ export const polls = router({
             },
             props: {
               name: hostName,
-              pollUrl: absoluteUrl(`/poll/${poll.id}`),
+              pollUrl: absoluteUrl(`/polls/${poll.id}`),
               location: poll.location || undefined,
               conferencing: emailConferencing,
               title: poll.title,

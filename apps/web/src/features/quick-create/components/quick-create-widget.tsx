@@ -52,7 +52,7 @@ export async function QuickCreateWidget() {
               {polls.map((poll) => (
                 <li key={poll.id}>
                   <Link
-                    href={`/poll/${poll.id}`}
+                    href={`/polls/${poll.id}`}
                     className="flex items-center gap-3 rounded-2xl border border-card-border bg-card p-3 hover:bg-card-accent"
                   >
                     <div>

@@ -214,7 +214,7 @@
           },
           "adminUrl": {
             "type": "string",
-            "example": "https://app.rallly.co/poll/Xk3pQ9vLm2Ab"
+            "example": "https://app.rallly.co/polls/Xk3pQ9vLm2Ab"
           },
           "inviteUrl": {
             "type": "string",
