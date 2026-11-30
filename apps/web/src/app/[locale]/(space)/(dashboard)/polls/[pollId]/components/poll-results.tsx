@@ -15,6 +15,11 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "@rallly/ui/segmented-control";
+import {
+  StackedProgress,
+  StackedProgressFill,
+  StackedProgressSegment,
+} from "@rallly/ui/stacked-progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import Cookies from "js-cookie";
 import {
@@ -54,7 +59,7 @@ import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTime, useDateTimeConfig } from "@/lib/datetime/client";
 import { formatDateParts, formatDuration } from "@/lib/datetime/format";
 import { RelativeTime } from "@/lib/datetime/relative-time";
-import { AvailabilityPopover } from "./availability-popover";
+import { AvailabilityPopover, BreakdownList } from "./availability-popover";
 import { ChatBubble } from "./chat-bubble";
 import { FinalizeDialog } from "./finalize-dialog";
 import { optionZone } from "./option-date";
@@ -387,31 +392,76 @@ function BestMarker({ size = "default" }: { size?: "default" | "sm" }) {
   );
 }
 
-/** Share of respondents available: yes first, then if need be. */
+/** Who answered one way, shown on hover over that answer's segment. */
+function SegmentNames({
+  ids,
+  type,
+  participantsById,
+  segment,
+}: {
+  ids: string[];
+  type: VoteType;
+  participantsById: Map<string, { name: string; image: string | null }>;
+  segment: React.ReactElement;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger delay={0} render={segment} />
+      {/* Styled as a popover so the avatar list reads as it does in the
+          breakdown, in both themes. */}
+      <TooltipContent className="max-h-80 overflow-y-auto rounded-popup bg-popover p-3 text-popover-foreground shadow-md ring-1 ring-foreground/10 dark:ring-foreground/20">
+        <BreakdownList
+          entries={ids.map((id) => ({ id, type }))}
+          participantsById={participantsById}
+        />
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * Share of respondents available: yes first, then if need be. Hovering a
+ * segment names who answered that way; the counts popover is the accessible
+ * route to the same list, so the bar stays hidden from assistive technology.
+ */
 function AvailabilityBar({
   yes,
   ifNeedBe,
   total,
+  participantsById,
 }: {
-  yes: number;
-  ifNeedBe: number;
+  yes: string[];
+  ifNeedBe: string[];
   total: number;
+  participantsById: Map<string, { name: string; image: string | null }>;
 }) {
-  const percent = (count: number) => (total > 0 ? (count / total) * 100 : 0);
+  const available = yes.length + ifNeedBe.length;
   return (
-    <div
-      aria-hidden="true"
-      className="flex h-2 w-full overflow-hidden rounded-full bg-foreground/10"
-    >
-      <div
-        className="h-full w-(--width) bg-green-500"
-        style={{ "--width": `${percent(yes)}%` } as React.CSSProperties}
-      />
-      <div
-        className="h-full w-(--width) bg-amber-400"
-        style={{ "--width": `${percent(ifNeedBe)}%` } as React.CSSProperties}
-      />
-    </div>
+    <StackedProgress aria-hidden="true">
+      <StackedProgressFill value={total > 0 ? available / total : 0}>
+        {yes.length > 0 ? (
+          <SegmentNames
+            ids={yes}
+            type="yes"
+            participantsById={participantsById}
+            segment={
+              <StackedProgressSegment
+                value={yes.length / available}
+                className="bg-green-500"
+              />
+            }
+          />
+        ) : null}
+        {ifNeedBe.length > 0 ? (
+          <SegmentNames
+            ids={ifNeedBe}
+            type="ifNeedBe"
+            participantsById={participantsById}
+            segment={<StackedProgressSegment className="grow bg-amber-400" />}
+          />
+        ) : null}
+      </StackedProgressFill>
+    </StackedProgress>
   );
 }
 
@@ -594,10 +644,9 @@ function ResultsList({
   const months = useDateGroups(options, { floating, by: "month" });
   const showYear = spansYears(months);
   const total = participants.length;
+  const participantsById = new Map(participants.map((p) => [p.id, p]));
 
   const row = (option: TableOption) => {
-    const yes = option.votes.yes.length;
-    const ifNeedBe = option.votes.ifNeedBe.length;
     const label = pickLabel?.(option);
     const isBest = bestIds.has(option.id);
     return (
@@ -613,7 +662,12 @@ function ResultsList({
             showEnd={showEndTime}
           />
         ) : null}
-        <AvailabilityBar yes={yes} ifNeedBe={ifNeedBe} total={total} />
+        <AvailabilityBar
+          yes={option.votes.yes}
+          ifNeedBe={option.votes.ifNeedBe}
+          total={total}
+          participantsById={participantsById}
+        />
         <span className="flex items-center justify-end gap-2">
           {/* A slot either way, so counts stay aligned down the list. */}
           <span className="flex size-4">{isBest ? <BestMarker /> : null}</span>
