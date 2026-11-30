@@ -1605,7 +1605,6 @@ export function AccessibleBallot({
                                 <BallotOptionBreakdown
                                   option={option}
                                   timeZone={breakdownTimeZone}
-                                  total={total}
                                   tallies={ballot.tallies}
                                   votes={ballot.tallies.votes[optionId] ?? []}
                                   activeResponseId={state.activeResponseId}

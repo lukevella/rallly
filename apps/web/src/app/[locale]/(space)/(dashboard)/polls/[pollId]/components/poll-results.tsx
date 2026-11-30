@@ -39,6 +39,7 @@ import {
 } from "@/components/empty-state";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { usePoll } from "@/features/poll/client";
+import { optionZone } from "@/features/poll/components/option-date";
 import {
   CopyEditLinkMenuItem,
   DeleteParticipantModal,
@@ -57,7 +58,6 @@ import { RelativeTime } from "@/lib/datetime/relative-time";
 import { AvailabilityPopover } from "./availability-popover";
 import { ChatBubble } from "./chat-bubble";
 import { FinalizeDialog } from "./finalize-dialog";
-import { optionZone } from "./option-date";
 import { PollSectionEmpty } from "./poll-section";
 import type { ResultsView } from "./results-view-cookie";
 import { parseResultsView, RESULTS_VIEW_COOKIE } from "./results-view-cookie";

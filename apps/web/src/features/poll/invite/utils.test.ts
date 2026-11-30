@@ -325,16 +325,20 @@ describe("optionBreakdown", () => {
     ).toHaveLength(4);
   });
 
-  it("leaves out a response with no answer to the option", () => {
+  it("lists responses with no answer to the option last", () => {
     expect(
       optionBreakdown({
         tallies,
-        votes: ["yes", null, null],
+        votes: [null, "yes", null],
         activeResponseId: null,
         liveVote: undefined,
         viewerName: "You",
-      }).map((entry) => entry.name),
-    ).toEqual(["Ann"]);
+      }).map((entry) => [entry.name, entry.vote]),
+    ).toEqual([
+      ["Bob", "yes"],
+      ["Ann", null],
+      ["Cy", null],
+    ]);
   });
 });
 
