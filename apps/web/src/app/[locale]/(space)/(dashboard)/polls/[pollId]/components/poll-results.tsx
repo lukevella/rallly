@@ -21,10 +21,8 @@ import {
   ChevronsLeftIcon,
   ChevronsRightIcon,
   ClockIcon,
-  ListIcon,
   MessageSquareTextIcon,
   StarIcon,
-  Table2Icon,
   TrashIcon,
   UsersIcon,
 } from "lucide-react";
@@ -202,18 +200,12 @@ export function PollResults({
                   });
                 }}
               >
-                <ViewOption
-                  value="list"
-                  label={t("pollResultsViewList", { defaultValue: "List" })}
-                >
-                  <ListIcon aria-hidden="true" className="size-4" />
-                </ViewOption>
-                <ViewOption
-                  value="table"
-                  label={t("pollResultsViewTable", { defaultValue: "Table" })}
-                >
-                  <Table2Icon aria-hidden="true" className="size-4" />
-                </ViewOption>
+                <SegmentedControlItem value="list" className="px-3 text-sm">
+                  <Trans i18nKey="pollResultsViewList" defaults="List" />
+                </SegmentedControlItem>
+                <SegmentedControlItem value="table" className="px-3 text-sm">
+                  <Trans i18nKey="pollResultsViewTable" defaults="Table" />
+                </SegmentedControlItem>
               </SegmentedControl>
               {ranked.length > 1 ? (
                 <SegmentedControl
@@ -286,34 +278,6 @@ export function PollResults({
         ) : null}
       </div>
     </section>
-  );
-}
-
-/** An icon-only view option whose label also shows as a tooltip. */
-function ViewOption({
-  value,
-  label,
-  children,
-}: {
-  value: View;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <SegmentedControlItem
-            value={value}
-            className="px-2"
-            aria-label={label}
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
   );
 }
 
