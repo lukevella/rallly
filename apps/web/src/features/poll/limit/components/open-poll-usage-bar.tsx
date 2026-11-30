@@ -1,7 +1,11 @@
 "use client";
 
 import { cn } from "@rallly/ui";
-import { Progress } from "@rallly/ui/progress";
+import {
+  StackedProgress,
+  StackedProgressFill,
+  StackedProgressSegment,
+} from "@rallly/ui/stacked-progress";
 import { Trans, useTranslation } from "@/i18n/client";
 
 export function OpenPollUsageBar({
@@ -34,16 +38,23 @@ export function OpenPollUsageBar({
           {usageText}
         </span>
       </div>
-      <Progress
-        value={Math.min((openCount / limit) * 100, 100)}
+      <StackedProgress
+        role="progressbar"
         aria-label={t("openPolls", { defaultValue: "Open polls" })}
-        getAriaValueText={() => usageText}
-        className="h-2 bg-gray-100 dark:bg-gray-800"
-        indicatorClassName={cn(
-          "bg-none",
-          isAtLimit ? "bg-destructive-solid" : "bg-green-500",
-        )}
-      />
+        aria-valuemin={0}
+        aria-valuemax={limit}
+        aria-valuenow={Math.min(openCount, limit)}
+        aria-valuetext={usageText}
+      >
+        <StackedProgressFill value={openCount / limit}>
+          <StackedProgressSegment
+            className={cn(
+              "grow",
+              isAtLimit ? "bg-destructive-solid" : "bg-green-500",
+            )}
+          />
+        </StackedProgressFill>
+      </StackedProgress>
     </div>
   );
 }
