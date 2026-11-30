@@ -253,12 +253,13 @@ export function AccessibleBallot({
     setCameBack(direction === "back");
     setOnDetailsStep(direction === "forward");
   }, []);
-  // In case the slide in never ends, the panels must still scroll again.
+  // In case the slide in never ends, the panels must still scroll again. An
+  // exit that interrupts it disarms the timer, and the next entry restarts it.
   React.useEffect(() => {
-    if (!stepEntering) return;
+    if (!stepEntering || stepExit) return;
     const timeout = setTimeout(() => setStepEntering(false), 1500);
     return () => clearTimeout(timeout);
-  }, [stepEntering]);
+  }, [stepEntering, stepExit]);
   // A step sliding in or out overflows the panels, so they don't scroll meanwhile.
   const stepMoving = stepExit !== null || stepEntering;
   // In case the exit never runs, the step must still move on.
