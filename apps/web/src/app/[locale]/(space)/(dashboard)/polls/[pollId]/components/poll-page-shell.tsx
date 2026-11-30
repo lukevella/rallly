@@ -15,17 +15,20 @@ import { ViewInvitePageButton } from "./poll-status-card";
 import { PollStatusLabel } from "./poll-status-label";
 import { PollTabs } from "./poll-tabs";
 
+type AdminPollData = Awaited<ReturnType<typeof loadAdminPoll>>;
+
 /**
- * The header every poll page shares (title, details, Overview and Results
- * tabs) over the page's own content, which reads the poll from the provider.
+ * The header every poll tab shares (title and the tabs), rendered by the
+ * poll's layout so it stays put while the tab's content loads.
  */
 export function PollPageShell({
-  data: { poll, participants, comments },
+  data,
   children,
 }: {
-  data: Awaited<ReturnType<typeof loadAdminPoll>>;
+  data: AdminPollData;
   children: React.ReactNode;
 }) {
+  const { poll } = data;
   return (
     <PageShell
       menuInNav
@@ -36,18 +39,13 @@ export function PollPageShell({
         />
       }
       navActions={
-        <PollProvider
-          poll={poll}
-          participants={participants}
-          comments={comments}
-          viewerRole="admin"
-        >
+        <PollAdminProvider data={data}>
           <div className="flex items-center gap-2">
             <ViewInvitePageButton inviteLink={poll.inviteLink} />
             <NotificationToggle />
             <PollAdminMenu />
           </div>
-        </PollProvider>
+        </PollAdminProvider>
       }
     >
       <PageHeader>
@@ -66,18 +64,32 @@ export function PollPageShell({
         <PageColumn>
           {/* The page's one vertical rhythm: 24px under the tabs, 32px
               between sections. */}
-          <div className="flex flex-col gap-8 px-4 pt-6 pb-16">
-            <PollProvider
-              poll={poll}
-              participants={participants}
-              comments={comments}
-              viewerRole="admin"
-            >
-              {children}
-            </PollProvider>
-          </div>
+          <div className="flex flex-col gap-8 px-4 pt-6 pb-16">{children}</div>
         </PageColumn>
       </PageContent>
     </PageShell>
+  );
+}
+
+/**
+ * The poll as the host sees it, for a tab's content. Each tab provides its
+ * own read so the content never runs on the layout's older copy.
+ */
+export function PollAdminProvider({
+  data: { poll, participants, comments },
+  children,
+}: {
+  data: AdminPollData;
+  children: React.ReactNode;
+}) {
+  return (
+    <PollProvider
+      poll={poll}
+      participants={participants}
+      comments={comments}
+      viewerRole="admin"
+    >
+      {children}
+    </PollProvider>
   );
 }

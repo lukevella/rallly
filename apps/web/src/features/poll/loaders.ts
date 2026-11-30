@@ -129,6 +129,12 @@ export const loadAdminPoll = cache(async (pollId: string) => {
   };
 });
 
+/** loadAdminPoll, or null for a missing poll instead of a 404. */
+export const loadOptionalAdminPoll = cache(async (pollId: string) => {
+  const poll = await loadPollDetails(pollId);
+  return poll ? loadAdminPoll(pollId) : null;
+});
+
 // The meeting is minted from the poll owner's account at booking, whoever
 // edits the poll, so the form offers what the owner can use.
 export const loadPollConferencingOptions = cache(async (pollId: string) => {
