@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { Trans } from "react-i18next/TransWithoutContext";
 import {
   loadInviteBallotPreview,
@@ -16,7 +15,9 @@ import { PollInvitees } from "./components/poll-invitees";
 import { PollPageShell } from "./components/poll-page-shell";
 import { PollParticipants } from "./components/poll-participants";
 import { PollQuickActions } from "./components/poll-quick-actions";
+import { PollSpaceGate } from "./components/poll-space-gate";
 import { PollStatusCard } from "./components/poll-status-card";
+import Loading from "./loading";
 
 export default async function Page({
   params,
@@ -30,11 +31,15 @@ export default async function Page({
   ]);
   const { poll, participants } = data;
 
-  // This page reads within the active space. A poll the host manages
-  // elsewhere (another space, or none) opens on the legacy page, which
-  // sends only active space polls here.
+  // loadAdminPoll admits only effective members of the poll's space, or
+  // the creator of a poll in no space, so the poll is the user's to bring
+  // into the active space.
   if (poll.spaceId !== space.id) {
-    redirect(`/poll/${pollId}`);
+    return (
+      <PollSpaceGate spaceId={poll.spaceId}>
+        <Loading />
+      </PollSpaceGate>
+    );
   }
 
   const [invites, ballot, { t, i18n }, locale, deviceDateTime] =

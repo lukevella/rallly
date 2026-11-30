@@ -20,9 +20,10 @@ async function AdminPageWithFooterLinks({
     loadAdminPoll(urlId),
   ]);
 
-  // Polls in the active space are managed on the poll page. This page stays
-  // for the rest: guest polls, and polls in a space the host isn't in now.
-  if (activeSpace && poll.spaceId === activeSpace.id) {
+  // A poll in a space is managed on the poll page, which switches to that
+  // space if it isn't the active one. loadAdminPoll has already proven the
+  // user is a member. This page stays for polls in no space: guest polls.
+  if (poll.spaceId) {
     redirect(`/polls/${poll.id}`);
   }
 

@@ -1,11 +1,12 @@
-import { redirect } from "next/navigation";
 import { loadPollInvites } from "@/features/poll/invite/loaders";
 import { loadAdminPoll } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { PollExport } from "../components/poll-export";
 import { PollPageShell } from "../components/poll-page-shell";
 import { PollResults } from "../components/poll-results";
+import { PollSpaceGate } from "../components/poll-space-gate";
 import { PollStatusCard } from "../components/poll-status-card";
+import Loading from "./loading";
 
 export default async function Page({
   params,
@@ -20,9 +21,15 @@ export default async function Page({
   ]);
   const { poll } = data;
 
-  // Polls outside the active space open on the legacy page, as on Overview.
+  // loadAdminPoll admits only effective members of the poll's space, or
+  // the creator of a poll in no space, so the poll is the user's to bring
+  // into the active space.
   if (poll.spaceId !== space.id) {
-    redirect(`/poll/${pollId}`);
+    return (
+      <PollSpaceGate spaceId={poll.spaceId}>
+        <Loading />
+      </PollSpaceGate>
+    );
   }
 
   const invitedParticipantIds = new Set(
