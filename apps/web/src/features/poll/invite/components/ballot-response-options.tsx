@@ -37,7 +37,7 @@ export function BallotResponseOptions({
         {options.map(({ type, label }) => (
           <li key={type} className="flex items-center gap-2">
             <span aria-hidden="true" className="flex">
-              <VoteIcon round type={type} className="size-4" />
+              <VoteIcon type={type} />
             </span>
             {label}
           </li>

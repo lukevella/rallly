@@ -101,7 +101,7 @@ export async function InviteHelp({ poll }: { poll: PollDetails }) {
                   className="whitespace-nowrap py-2.5 pr-4 font-medium"
                 >
                   <span className="flex items-center gap-2">
-                    <VoteIcon round type={type} className="size-4" />
+                    <VoteIcon type={type} />
                     {label}
                   </span>
                 </th>

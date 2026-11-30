@@ -210,7 +210,6 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
               )}
             >
               <VoteIcon
-                round
                 type={choice}
                 className="size-5 lg:[@media(pointer:fine)]:size-4"
               />

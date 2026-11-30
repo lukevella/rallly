@@ -119,12 +119,12 @@ export async function PollDetails({
         <dd className="mt-1">
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <li className="flex items-center gap-2">
-              <VoteIcon round type="yes" className="size-4" />
+              <VoteIcon type="yes" />
               <Trans t={t} i18n={i18n} ns="app" i18nKey="yes" defaults="Yes" />
             </li>
             {poll.allowTentativeVotes ? (
               <li className="flex items-center gap-2">
-                <VoteIcon round type="ifNeedBe" className="size-4" />
+                <VoteIcon type="ifNeedBe" />
                 <Trans
                   t={t}
                   i18n={i18n}
@@ -135,7 +135,7 @@ export async function PollDetails({
               </li>
             ) : null}
             <li className="flex items-center gap-2">
-              <VoteIcon round type="no" className="size-4" />
+              <VoteIcon type="no" />
               <Trans t={t} i18n={i18n} ns="app" i18nKey="no" defaults="No" />
             </li>
           </ul>

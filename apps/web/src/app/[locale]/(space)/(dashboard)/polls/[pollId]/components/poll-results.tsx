@@ -1135,11 +1135,7 @@ function ResultsTable({
                         />
                       ) : null}
                       <span className="relative inline-flex">
-                        <VoteIcon
-                          type={votes.get(option.id)}
-                          round={true}
-                          className="size-4"
-                        />
+                        <VoteIcon type={votes.get(option.id)} />
                       </span>
                     </td>
                   );
