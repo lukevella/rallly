@@ -1,12 +1,11 @@
-import { redirect } from "next/navigation";
 import { loadPollInvites } from "@/features/poll/invite/loaders";
 import { loadAdminPoll } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { PollExport } from "../components/poll-export";
 import { PollPageShell } from "../components/poll-page-shell";
 import { PollResults } from "../components/poll-results";
+import { PollSpaceGate } from "../components/poll-space-gate";
 import { PollStatusCard } from "../components/poll-status-card";
-import { SwitchToPollSpace } from "../components/switch-to-poll-space";
 import Loading from "./loading";
 
 export default async function Page({
@@ -22,17 +21,14 @@ export default async function Page({
   ]);
   const { poll } = data;
 
+  // loadAdminPoll admits only effective members of the poll's space, or
+  // the creator of a poll in no space, so the poll is the user's to bring
+  // into the active space.
   if (poll.spaceId !== space.id) {
-    // Guest and legacy polls belong to no space; the legacy page keeps them.
-    if (!poll.spaceId) {
-      redirect(`/poll/${pollId}`);
-    }
-    // loadAdminPoll admits only effective members of the poll's space, so
-    // the poll is in another of the user's spaces: switch to it.
     return (
-      <SwitchToPollSpace spaceId={poll.spaceId}>
+      <PollSpaceGate spaceId={poll.spaceId}>
         <Loading />
-      </SwitchToPollSpace>
+      </PollSpaceGate>
     );
   }
 

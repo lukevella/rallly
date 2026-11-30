@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { Trans } from "react-i18next/TransWithoutContext";
 import {
   loadInviteBallotPreview,
@@ -16,8 +15,8 @@ import { PollInvitees } from "./components/poll-invitees";
 import { PollPageShell } from "./components/poll-page-shell";
 import { PollParticipants } from "./components/poll-participants";
 import { PollQuickActions } from "./components/poll-quick-actions";
+import { PollSpaceGate } from "./components/poll-space-gate";
 import { PollStatusCard } from "./components/poll-status-card";
-import { SwitchToPollSpace } from "./components/switch-to-poll-space";
 import Loading from "./loading";
 
 export default async function Page({
@@ -32,17 +31,14 @@ export default async function Page({
   ]);
   const { poll, participants } = data;
 
+  // loadAdminPoll admits only effective members of the poll's space, or
+  // the creator of a poll in no space, so the poll is the user's to bring
+  // into the active space.
   if (poll.spaceId !== space.id) {
-    // Guest and legacy polls belong to no space; the legacy page keeps them.
-    if (!poll.spaceId) {
-      redirect(`/poll/${pollId}`);
-    }
-    // loadAdminPoll admits only effective members of the poll's space, so
-    // the poll is in another of the user's spaces: switch to it.
     return (
-      <SwitchToPollSpace spaceId={poll.spaceId}>
+      <PollSpaceGate spaceId={poll.spaceId}>
         <Loading />
-      </SwitchToPollSpace>
+      </PollSpaceGate>
     );
   }
 

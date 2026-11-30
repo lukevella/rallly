@@ -65,6 +65,7 @@ export const setupSpaceAction = authActionClient
       await adoptOrphanedPolls({
         userId: ctx.user.id,
         spaceId: ownedSpace.id,
+        source: "setup",
       });
       refresh();
       return;
@@ -90,6 +91,7 @@ export const setupSpaceAction = authActionClient
     await adoptOrphanedPolls({
       userId: ctx.user.id,
       spaceId: space.id,
+      source: "setup",
     });
 
     identifyGroup({
