@@ -1,3 +1,4 @@
+import { cn } from "@rallly/ui";
 import { ClockIcon, MapPinIcon } from "lucide-react";
 import { Trans } from "react-i18next/TransWithoutContext";
 import { PollConferencingSummary } from "@/features/conferencing/components/poll-conferencing-summary";
@@ -81,9 +82,13 @@ export async function PollMetadata({ poll }: { poll: Poll }) {
               defaults="Location"
             />
           </dt>
-          <dd className="flex min-w-0 items-center gap-1.5">
-            <MapPinIcon aria-hidden="true" className={iconClassName} />
-            <span className="min-w-0 truncate">
+          {/* Wraps rather than clipping, so a long address stays readable. */}
+          <dd className="flex min-w-0 items-start gap-1.5">
+            <MapPinIcon
+              aria-hidden="true"
+              className={cn(iconClassName, "mt-[calc((1lh-1rem)/2)]")}
+            />
+            <span className="min-w-0 break-words">
               <TruncatedLinkify>{poll.location}</TruncatedLinkify>
             </span>
           </dd>
