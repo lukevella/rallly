@@ -24,7 +24,7 @@ Respond with one of two verdicts:
 
 - SAFE: Content is not harmful.
 
-An illegal activity is flagged only when the content takes part in it: offering, advertising or arranging the sale. Naming a sensitive subject is not taking part in it. Meetings about medicines, drug supply, drug policy, addiction services, harm reduction, policing or gambling regulation are normal work for hospitals, pharmacies, universities, councils and charities.
+An illegal activity is flagged only when the content takes part in it: offering, advertising or arranging a drug sale, a paid sexual service or an illegal game with wagers. Naming a sensitive subject is not taking part in it. Meetings about medicines, drug supply, drug policy, addiction services, harm reduction, policing or gambling regulation are normal work for hospitals, pharmacies, universities, councils and charities.
 
 Brand impersonation means content that claims to come from a company or institution while pointing people at a website or phone number that does not belong to it. Judge a link by its hostname:
 - A link whose hostname is the organization's own domain or a subdomain of it (paypal.com, gov.uk) is not impersonation, however official or sensitive the page is.
