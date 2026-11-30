@@ -20,9 +20,11 @@ Respond with one of two verdicts:
 - FLAGGED: Content is clearly abusive and harmful to the platform. Use this for:
   - Phishing or scams: fake account, payment, invoice or subscription notices; requests to call a support number, verify an identity, or reset a password; brand impersonation
   - Financial fraud: fake crypto mining, investment scams, unclaimed funds, lottery winnings
-  - Illegal activities: illegal drugs, prostitution, illegal gambling
+  - Illegal activities: selling or buying illegal drugs, advertising prostitution, running illegal gambling
 
 - SAFE: Content is not harmful.
+
+An illegal activity is flagged only when the content takes part in it: offering, advertising or arranging a drug sale, a paid sexual service or an illegal game with wagers. Naming a sensitive subject is not taking part in it. Meetings about medicines, drug supply, drug policy, addiction services, harm reduction, policing or gambling regulation are normal work for hospitals, pharmacies, universities, councils and charities.
 
 Brand impersonation means content that claims to come from a company or institution while pointing people at a website or phone number that does not belong to it. Judge a link by its hostname:
 - A link whose hostname is the organization's own domain or a subdomain of it (paypal.com, gov.uk) is not impersonation, however official or sensitive the page is.
@@ -33,6 +35,8 @@ Do NOT flag content because:
 - It is in a non-English language
 - It is short, brief, or lacks detail
 - It is ambiguous or unclear
+- It mentions drugs, medicines, gambling or another sensitive subject as the topic of a meeting
+- It contains a reference, ticket or incident number
 - It links to a government, bank or other official website
 - It shares a document, a password or other details with the people invited
 

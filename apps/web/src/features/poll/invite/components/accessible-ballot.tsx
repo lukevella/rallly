@@ -34,6 +34,7 @@ import {
   CalendarCheckIcon,
   CalendarDaysIcon,
   CheckIcon,
+  CircleAlertIcon,
   CircleCheckIcon,
   CircleHelpIcon,
   CircleXIcon,
@@ -189,9 +190,9 @@ export function AccessibleBallot({
   const [detailsError, setDetailsError] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState(false);
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
-  const formMessageRef = React.useRef<HTMLParagraphElement>(null);
+  const formMessageRef = React.useRef<HTMLDivElement>(null);
   const formHeadingRef = React.useRef<HTMLHeadingElement>(null);
-  const barTextRef = React.useRef<HTMLParagraphElement>(null);
+  const barTextRef = React.useRef<HTMLDivElement>(null);
   const thanksHeadingRef = React.useRef<HTMLHeadingElement>(null);
   // What was just saved, said above the answers until the page is left: a first
   // response or a change to one. A later visit has only the response bar.
@@ -2039,11 +2040,12 @@ export function AccessibleBallot({
               // to save, or to say it was saved.
               <div
                 className={cn(
-                  "flex flex-col gap-2",
+                  // The fade lets clicks through to the content beneath it.
+                  "pointer-events-none flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4 [&_[data-slot=alert]]:pointer-events-auto [&_button]:pointer-events-auto",
                   onDetailsStep
                     ? // The card fits an empty note, so a long one can push this past its foot.
-                      "pt-6 lg:sticky lg:bottom-0 lg:z-20 lg:mt-auto lg:bg-card/70 lg:pb-6 lg:backdrop-blur-md"
-                    : "sticky bottom-0 z-20 mt-6 bg-card/70 py-3 backdrop-blur-md max-lg:-mx-4 max-lg:px-4 lg:-mx-8 lg:px-8",
+                      "pt-6 lg:sticky lg:bottom-0 lg:z-20 lg:mt-auto lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:pt-6 lg:pb-6"
+                    : "sticky bottom-0 z-20 mt-3 bg-linear-to-t from-70% from-card to-transparent pt-6 pb-3 max-lg:-mx-4 max-lg:px-4 lg:-mx-8 lg:mt-9 lg:from-0% lg:px-8 lg:pt-0 lg:pb-6",
                   // For a saved response it arrives with the first change, so it
                   // rises into place rather than popping in.
                   !isNew &&
@@ -2052,17 +2054,23 @@ export function AccessibleBallot({
               >
                 {/* Next to the button that raised it, for what has no field of its own. */}
                 {saveError || (errorFor("votes") && answeredCount === 0) ? (
-                  <p
+                  // biome-ignore lint/a11y/useValidAriaRole: focus moves here and reads it out, so it drops the alert's live region
+                  <Alert
                     ref={formMessageRef}
+                    role={undefined}
                     tabIndex={-1}
-                    className="text-rose-700 text-sm outline-none dark:text-rose-400"
+                    variant="error"
+                    className="outline-none backdrop-blur-md lg:w-auto"
                   >
-                    {saveError ?? errorFor("votes")?.message}
-                  </p>
+                    <CircleAlertIcon aria-hidden="true" />
+                    <AlertDescription>
+                      {saveError ?? errorFor("votes")?.message}
+                    </AlertDescription>
+                  </Alert>
                 ) : null}
                 <div
                   className={cn(
-                    "flex flex-wrap gap-2 lg:flex-nowrap lg:items-center lg:justify-end",
+                    "flex flex-wrap gap-2 lg:ml-auto lg:flex-nowrap lg:items-center lg:justify-end",
                     onDetailsStep && "justify-end",
                   )}
                 >

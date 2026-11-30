@@ -14,9 +14,10 @@ type InputOTPProps = Omit<
   "maxLength" | "pattern" | "children" | "render" | "onComplete"
 > & {
   onValidCode?: (code: string) => void;
+  fullWidth?: boolean;
 };
 
-function InputOTP({ onValidCode, ...props }: InputOTPProps) {
+function InputOTP({ onValidCode, fullWidth, ...props }: InputOTPProps) {
   const { t } = useTranslation();
   return (
     <InputOTPBase
@@ -27,15 +28,17 @@ function InputOTP({ onValidCode, ...props }: InputOTPProps) {
         defaultValue: "Enter your 6-digit code",
       })}
       onComplete={onValidCode}
+      containerClassName={fullWidth ? "w-full" : undefined}
       {...props}
     >
-      <InputOTPGroup>
-        <InputOTPSlot index={0} />
-        <InputOTPSlot index={1} />
-        <InputOTPSlot index={2} />
-        <InputOTPSlot index={3} />
-        <InputOTPSlot index={4} />
-        <InputOTPSlot index={5} />
+      <InputOTPGroup className={fullWidth ? "flex-1" : undefined}>
+        {[0, 1, 2, 3, 4, 5].map((index) => (
+          <InputOTPSlot
+            key={index}
+            index={index}
+            className={fullWidth ? "w-auto flex-1" : undefined}
+          />
+        ))}
       </InputOTPGroup>
     </InputOTPBase>
   );
