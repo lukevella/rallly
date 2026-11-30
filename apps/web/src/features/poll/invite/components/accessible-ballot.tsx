@@ -122,6 +122,10 @@ const fieldIconButtonClassName = "text-muted-foreground";
 const stepAfterCardClassName =
   "lg:fill-mode-backwards lg:[animation-delay:320ms] motion-reduce:[animation-delay:0ms]";
 
+/** The card is briefly smaller than its content as it resizes, so no scrollbar flashes. */
+const pauseScrollWhileResizingClassName =
+  "lg:[[data-resizing]_&]:overflow-hidden";
+
 /** The fields' own fill, which the input group's control drops. */
 const fieldGroupClassName = "bg-background/80 dark:bg-foreground/5";
 
@@ -235,6 +239,8 @@ export function AccessibleBallot({
     null,
   );
   const [cameBack, setCameBack] = React.useState(false);
+  // The arriving step, until its slide in ends.
+  const [stepEntering, setStepEntering] = React.useState(false);
   const mainRef = React.useRef<HTMLElement>(null);
   // The card's size before a step change, so it can morph to the next one.
   const cardBefore = React.useRef<DOMRect | null>(null);
@@ -243,9 +249,19 @@ export function AccessibleBallot({
       mainRef.current?.closest("[data-invite-card]")?.getBoundingClientRect() ??
       null;
     setStepExit(null);
+    setStepEntering(true);
     setCameBack(direction === "back");
     setOnDetailsStep(direction === "forward");
   }, []);
+  // In case the slide in never ends, the panels must still scroll again. An
+  // exit that interrupts it disarms the timer, and the next entry restarts it.
+  React.useEffect(() => {
+    if (!stepEntering || stepExit) return;
+    const timeout = setTimeout(() => setStepEntering(false), 1500);
+    return () => clearTimeout(timeout);
+  }, [stepEntering, stepExit]);
+  // A step sliding in or out overflows the panels, so they don't scroll meanwhile.
+  const stepMoving = stepExit !== null || stepEntering;
   // In case the exit never runs, the step must still move on.
   React.useEffect(() => {
     if (!stepExit) return;
@@ -289,13 +305,17 @@ export function AccessibleBallot({
     }
     const to = card.getBoundingClientRect();
     if (from.width === to.width && from.height === to.height) return;
-    card.animate(
+    card.dataset.resizing = "";
+    const animation = card.animate(
       {
         width: [`${from.width}px`, `${to.width}px`],
         height: [`${from.height}px`, `${to.height}px`],
       },
       { duration: 320, easing: "cubic-bezier(0.77, 0, 0.175, 1)" },
     );
+    const done = () => delete card.dataset.resizing;
+    animation.addEventListener("finish", done);
+    animation.addEventListener("cancel", done);
   }, [onDetailsStep, justSaved]);
   const previousStep = React.useRef(onDetailsStep);
   if (onDetailsStep && state.mode !== "new") {
@@ -1182,6 +1202,8 @@ export function AccessibleBallot({
           : {})}
         className={cn(
           "flex flex-col gap-6 focus-visible:outline-2 focus-visible:outline-ring lg:relative lg:min-h-0 lg:overflow-y-auto lg:p-6",
+          pauseScrollWhileResizingClassName,
+          stepMoving && "lg:overflow-y-hidden",
           // Below lg the rest would push the card or the thanks below the fold, so
           // only the branding stays there. From lg all of it stays beside every step.
           !lockup && compactOnPhone && "max-lg:hidden",
@@ -1269,6 +1291,8 @@ export function AccessibleBallot({
           : {})}
         className={cn(
           "mx-auto flex w-full min-w-0 flex-col focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 lg:relative lg:min-h-0 lg:overflow-y-auto lg:overscroll-none lg:px-8",
+          pauseScrollWhileResizingClassName,
+          stepMoving && "lg:overflow-y-hidden",
           "lg:col-start-2 lg:border-l",
           // On a phone the details sit above, and a rule across the screen
           // sets the options apart from them.
@@ -1628,9 +1652,9 @@ export function AccessibleBallot({
             noValidate
             onSubmit={submit}
             onAnimationEnd={(event) => {
-              if (stepExit && event.target === event.currentTarget) {
-                finishStepExit(stepExit);
-              }
+              if (event.target !== event.currentTarget) return;
+              if (stepExit) finishStepExit(stepExit);
+              else setStepEntering(false);
             }}
             aria-labelledby={onDetailsStep ? "details-heading" : "form-heading"}
             className={cn(
