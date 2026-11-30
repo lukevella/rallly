@@ -64,26 +64,37 @@ export function VoteBreakdown({
               }
             />
           ) : null}
-          <ul className="flex min-w-0 flex-col gap-2">
-            {entries.map((entry) => (
-              <li key={entry.id} className="flex min-w-0 items-center gap-2.5">
-                {/* The answer as a coloured dot on the avatar, named for screen readers. */}
-                <span className="relative shrink-0">
-                  <OptimizedAvatarImage
-                    size="sm"
-                    name={entry.name}
-                    src={entry.image ?? undefined}
-                  />
-                  <VoteDot type={entry.vote} />
-                </span>
-                <span className="truncate text-foreground">{entry.name}</span>
-                {entry.badge}
-              </li>
-            ))}
-          </ul>
+          <VoteBreakdownList entries={entries} />
         </div>
       ) : null}
     </>
+  );
+}
+
+/** People with their answer as a dot on the avatar. */
+export function VoteBreakdownList({
+  entries,
+}: {
+  entries: VoteBreakdownEntry[];
+}) {
+  return (
+    <ul className="flex min-w-0 flex-col gap-2">
+      {entries.map((entry) => (
+        <li key={entry.id} className="flex min-w-0 items-center gap-2.5">
+          {/* The answer as a coloured dot on the avatar, named for screen readers. */}
+          <span className="relative shrink-0">
+            <OptimizedAvatarImage
+              size="sm"
+              name={entry.name}
+              src={entry.image ?? undefined}
+            />
+            <VoteDot type={entry.vote} />
+          </span>
+          <span className="truncate text-foreground">{entry.name}</span>
+          {entry.badge}
+        </li>
+      ))}
+    </ul>
   );
 }
 

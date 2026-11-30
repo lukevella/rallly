@@ -2,7 +2,11 @@
 
 import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
-import { Progress } from "@rallly/ui/progress";
+import {
+  StackedProgress,
+  StackedProgressFill,
+  StackedProgressSegment,
+} from "@rallly/ui/stacked-progress";
 import { CircleCheckIcon, MailIcon, Maximize2Icon } from "lucide-react";
 import type React from "react";
 import { InviteByEmailSheet } from "@/features/poll/components/invite-by-email-sheet";
@@ -129,13 +133,16 @@ function InviteesSummary({
           <Trans i18nKey="pollInviteesResponded" defaults="Responded" />
         </p>
       </div>
-      <Progress
-        className="h-1.5 bg-gray-200 dark:bg-gray-800"
-        value={(responded / invites.length) * 100}
+      <StackedProgress
+        role="img"
         aria-label={t("pollInviteesProgress", {
           defaultValue: "Invitees who have responded",
         })}
-      />
+      >
+        <StackedProgressFill value={responded / invites.length}>
+          <StackedProgressSegment className="grow bg-primary" />
+        </StackedProgressFill>
+      </StackedProgress>
     </div>
   );
 }
