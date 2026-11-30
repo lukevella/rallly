@@ -410,7 +410,9 @@ function SegmentNames({
         delay={0}
         render={<div className={className} style={style} />}
       />
-      <TooltipContent className="max-h-80 overflow-y-auto">
+      {/* Styled as a popover so the avatar list reads as it does in the
+          breakdown, in both themes. */}
+      <TooltipContent className="max-h-80 overflow-y-auto rounded-popup bg-popover p-3 text-popover-foreground shadow-md ring-1 ring-foreground/10 dark:ring-foreground/20">
         <BreakdownList
           entries={ids.map((id) => ({ id, type }))}
           participantsById={participantsById}
