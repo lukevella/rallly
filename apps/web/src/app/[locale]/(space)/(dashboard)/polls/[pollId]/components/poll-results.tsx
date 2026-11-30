@@ -54,7 +54,7 @@ import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTime, useDateTimeConfig } from "@/lib/datetime/client";
 import { formatDateParts, formatDuration } from "@/lib/datetime/format";
 import { RelativeTime } from "@/lib/datetime/relative-time";
-import { AvailabilityPopover } from "./availability-popover";
+import { AvailabilityPopover, BreakdownList } from "./availability-popover";
 import { ChatBubble } from "./chat-bubble";
 import { FinalizeDialog } from "./finalize-dialog";
 import { optionZone } from "./option-date";
@@ -387,17 +387,56 @@ function BestMarker({ size = "default" }: { size?: "default" | "sm" }) {
   );
 }
 
-/** Share of respondents available: yes first, then if need be. */
+const stripes =
+  "bg-[repeating-linear-gradient(-45deg,transparent_0_4px,rgb(255_255_255/0.2)_4px_6px)]";
+
+/** Who answered one way, shown on hover over that answer's segment. */
+function SegmentNames({
+  ids,
+  type,
+  participantsById,
+  className,
+  style,
+}: {
+  ids: string[];
+  type: VoteType;
+  participantsById: Map<string, { name: string; image: string | null }>;
+  className: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        delay={0}
+        render={<div className={className} style={style} />}
+      />
+      <TooltipContent className="max-h-80 overflow-y-auto">
+        <BreakdownList
+          entries={ids.map((id) => ({ id, type }))}
+          participantsById={participantsById}
+        />
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * Share of respondents available: yes first, then if need be. Hovering a
+ * segment names who answered that way; the counts popover is the accessible
+ * route to the same list, so the bar stays hidden from assistive technology.
+ */
 function AvailabilityBar({
   yes,
   ifNeedBe,
   total,
+  participantsById,
 }: {
-  yes: number;
-  ifNeedBe: number;
+  yes: string[];
+  ifNeedBe: string[];
   total: number;
+  participantsById: Map<string, { name: string; image: string | null }>;
 }) {
-  const available = yes + ifNeedBe;
+  const available = yes.length + ifNeedBe.length;
   const percent = (count: number, of: number) =>
     of > 0 ? (count / of) * 100 : 0;
   return (
@@ -412,13 +451,27 @@ function AvailabilityBar({
           { "--width": `${percent(available, total)}%` } as React.CSSProperties
         }
       >
-        <div
-          className="h-full w-(--width) bg-green-500"
-          style={
-            { "--width": `${percent(yes, available)}%` } as React.CSSProperties
-          }
-        />
-        <div className="h-full grow bg-amber-400" />
+        {yes.length > 0 ? (
+          <SegmentNames
+            ids={yes}
+            type="yes"
+            participantsById={participantsById}
+            className={cn("h-full w-(--width) bg-green-500", stripes)}
+            style={
+              {
+                "--width": `${percent(yes.length, available)}%`,
+              } as React.CSSProperties
+            }
+          />
+        ) : null}
+        {ifNeedBe.length > 0 ? (
+          <SegmentNames
+            ids={ifNeedBe}
+            type="ifNeedBe"
+            participantsById={participantsById}
+            className={cn("h-full grow bg-amber-400", stripes)}
+          />
+        ) : null}
       </div>
     </div>
   );
@@ -603,10 +656,9 @@ function ResultsList({
   const months = useDateGroups(options, { floating, by: "month" });
   const showYear = spansYears(months);
   const total = participants.length;
+  const participantsById = new Map(participants.map((p) => [p.id, p]));
 
   const row = (option: TableOption) => {
-    const yes = option.votes.yes.length;
-    const ifNeedBe = option.votes.ifNeedBe.length;
     const label = pickLabel?.(option);
     const isBest = bestIds.has(option.id);
     return (
@@ -622,7 +674,12 @@ function ResultsList({
             showEnd={showEndTime}
           />
         ) : null}
-        <AvailabilityBar yes={yes} ifNeedBe={ifNeedBe} total={total} />
+        <AvailabilityBar
+          yes={option.votes.yes}
+          ifNeedBe={option.votes.ifNeedBe}
+          total={total}
+          participantsById={participantsById}
+        />
         <span className="flex items-center justify-end gap-2">
           {/* A slot either way, so counts stay aligned down the list. */}
           <span className="flex size-4">{isBest ? <BestMarker /> : null}</span>

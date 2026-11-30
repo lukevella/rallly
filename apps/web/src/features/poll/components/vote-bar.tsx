@@ -35,10 +35,10 @@ export function VoteBar({
         style={{ width: width(yes + ifNeedBe, total) }}
       >
         <div
-          className="h-full bg-green-500"
+          className="h-full bg-[repeating-linear-gradient(-45deg,transparent_0_4px,rgb(255_255_255/0.2)_4px_6px)] bg-green-500"
           style={{ width: width(yes, yes + ifNeedBe) }}
         />
-        <div className="h-full grow bg-amber-400" />
+        <div className="h-full grow bg-[repeating-linear-gradient(-45deg,transparent_0_4px,rgb(255_255_255/0.2)_4px_6px)] bg-amber-400" />
       </div>
     </div>
   );

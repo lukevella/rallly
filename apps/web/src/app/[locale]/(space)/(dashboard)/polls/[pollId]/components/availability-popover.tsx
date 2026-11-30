@@ -220,12 +220,13 @@ function BreakdownNote({
   );
 }
 
-function BreakdownList({
+/** People with their answer as a dot on the avatar. */
+export function BreakdownList({
   entries,
   participantsById,
 }: {
   entries: { id: string; type?: VoteType }[];
-  participantsById: Map<string, Participant>;
+  participantsById: Map<string, Pick<Participant, "name" | "image">>;
 }) {
   return (
     <ul className="flex min-w-0 flex-col gap-2">
