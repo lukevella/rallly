@@ -16,6 +16,7 @@ import {
   SegmentedControlItem,
 } from "@rallly/ui/segmented-control";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
+import Cookies from "js-cookie";
 import {
   CalendarCheckIcon,
   ChevronsLeftIcon,
@@ -58,6 +59,8 @@ import { ChatBubble } from "./chat-bubble";
 import { FinalizeDialog } from "./finalize-dialog";
 import { optionZone } from "./option-date";
 import { PollSectionEmpty } from "./poll-section";
+import type { ResultsView } from "./results-view-cookie";
+import { parseResultsView, RESULTS_VIEW_COOKIE } from "./results-view-cookie";
 
 type Option = { id: string; startTime: Date; duration: number };
 type Participant = {
@@ -70,8 +73,9 @@ type Participant = {
   viaInvite: boolean;
   editUrl: string;
 };
+
+type View = ResultsView;
 type Sort = "popularity" | "date";
-type View = "list" | "table";
 
 /** Every option with its availability, sortable by popularity or date. */
 export function PollResults({
@@ -79,6 +83,7 @@ export function PollResults({
   participants,
   timeZone,
   canPick,
+  savedView,
 }: {
   options: Option[];
   participants: Participant[];
@@ -86,6 +91,8 @@ export function PollResults({
   timeZone: string | null;
   /** Whether a date can still be picked: not once the poll is scheduled. */
   canPick: boolean;
+  /** The view the host last picked; the URL's `view` overrides it. */
+  savedView: View;
 }) {
   const { t } = useTranslation();
   const { formatDateTime } = useDateTime();
@@ -93,7 +100,9 @@ export function PollResults({
   const searchParams = useSearchParams();
   const sort: Sort =
     searchParams.get("sort") === "date" ? "date" : "popularity";
-  const view: View = searchParams.get("view") === "table" ? "table" : "list";
+  const [preferredView, setPreferredView] = React.useState(savedView);
+  const view: View =
+    parseResultsView(searchParams.get("view")) ?? preferredView;
   // Client-only display state, so write the URL without a server round trip.
   const setSearchParam = (
     name: string,
@@ -190,7 +199,14 @@ export function PollResults({
                 aria-label={t("pollResultsView", { defaultValue: "View" })}
                 value={view}
                 onValueChange={(value) => {
-                  setSearchParam("view", value as View, "list");
+                  Cookies.set(RESULTS_VIEW_COOKIE, value, {
+                    expires: 365,
+                    path: "/",
+                    sameSite: "lax",
+                  });
+                  setPreferredView(value as View);
+                  // The choice is now the saved default, so the URL drops it.
+                  setSearchParam("view", value, value);
                   posthog?.capture("poll_page:results_view_change", {
                     ...pollEventProperties({
                       pollId: poll.id,

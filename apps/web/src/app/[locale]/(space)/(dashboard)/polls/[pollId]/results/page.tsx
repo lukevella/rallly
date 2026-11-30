@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { loadPollInvites } from "@/features/poll/invite/loaders";
 import { loadAdminPoll } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
@@ -6,6 +7,10 @@ import { PollAdminProvider } from "../components/poll-page-shell";
 import { PollResults } from "../components/poll-results";
 import { PollSpaceGate } from "../components/poll-space-gate";
 import { PollStatusCard } from "../components/poll-status-card";
+import {
+  parseResultsView,
+  RESULTS_VIEW_COOKIE,
+} from "../components/results-view-cookie";
 import Loading from "./loading";
 
 export default async function Page({
@@ -14,10 +19,11 @@ export default async function Page({
   params: Promise<{ pollId: string }>;
 }) {
   const { pollId } = await params;
-  const [data, space, invites] = await Promise.all([
+  const [data, space, invites, cookieStore] = await Promise.all([
     loadAdminPoll(pollId),
     loadActiveSpace(),
     loadPollInvites(pollId),
+    cookies(),
   ]);
   const { poll } = data;
 
@@ -57,6 +63,10 @@ export default async function Page({
         }))}
         timeZone={poll.timeZone}
         canPick={poll.status !== "scheduled"}
+        savedView={
+          parseResultsView(cookieStore.get(RESULTS_VIEW_COOKIE)?.value) ??
+          "list"
+        }
       />
       <PollExport />
     </PollAdminProvider>
