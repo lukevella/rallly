@@ -1,20 +1,50 @@
 import { cn } from "@rallly/ui";
-import { ClockIcon, MapPinIcon } from "lucide-react";
+import { CheckIcon, XIcon } from "lucide-react";
+import type React from "react";
 import { Trans } from "react-i18next/TransWithoutContext";
-import { PollConferencingSummary } from "@/features/conferencing/components/poll-conferencing-summary";
-import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
 import VoteIcon from "@/features/poll/components/vote-icon";
 import type { PollDetails as Poll } from "@/features/poll/types";
 import { getTranslation } from "@/i18n/server";
-import { formatDuration } from "@/lib/datetime/format";
-
-const factIconClassName =
-  "mt-[calc((1lh-1rem)/2)] size-4 shrink-0 text-muted-foreground";
 
 /**
- * The poll's facts in one column: duration, location and video call, then
- * the answers participants can give under a label, as the invite page shows
- * them.
+ * A setting by its name in the settings form, after a check when it is on or
+ * a cross when it is off.
+ */
+function SettingItem({
+  label,
+  state,
+  enabled,
+}: {
+  label: React.ReactNode;
+  state: React.ReactNode;
+  enabled: boolean;
+}) {
+  const Icon = enabled ? CheckIcon : XIcon;
+  return (
+    <li
+      className={cn(
+        "flex items-start gap-2",
+        enabled ? undefined : "text-muted-foreground",
+      )}
+    >
+      <Icon
+        aria-hidden="true"
+        className={cn(
+          "mt-[calc((1lh-1rem)/2)] size-4 shrink-0",
+          enabled ? "text-green-600 dark:text-green-500" : undefined,
+        )}
+      />
+      <span className="min-w-0">
+        {label}
+        <span className="sr-only"> ({state})</span>
+      </span>
+    </li>
+  );
+}
+
+/**
+ * The answers participants can give, as the invite page shows them, and a
+ * summary of the poll's settings.
  */
 export async function PollDetails({
   poll,
@@ -24,88 +54,26 @@ export async function PollDetails({
   className?: string;
 }) {
   const { t, i18n } = await getTranslation();
-  const firstOption = poll.options[0];
-  const sharedDuration =
-    firstOption &&
-    poll.options.every(
-      (option) =>
-        option.duration > 0 && option.duration === firstOption.duration,
-    )
-      ? firstOption.duration
-      : null;
-  const allDay =
-    poll.options.length > 0 &&
-    poll.options.every((option) => option.duration === 0);
-
+  const state = (enabled: boolean) =>
+    enabled ? (
+      <Trans
+        t={t}
+        i18n={i18n}
+        ns="app"
+        i18nKey="pollDetailsSettingOn"
+        defaults="On"
+      />
+    ) : (
+      <Trans
+        t={t}
+        i18n={i18n}
+        ns="app"
+        i18nKey="pollDetailsSettingOff"
+        defaults="Off"
+      />
+    );
   return (
-    <dl className={cn("flex flex-col gap-3 text-sm", className)}>
-      {sharedDuration || allDay ? (
-        <div>
-          <dt className="sr-only">
-            <Trans
-              t={t}
-              i18n={i18n}
-              ns="app"
-              i18nKey="eventHeaderDuration"
-              defaults="Duration"
-            />
-          </dt>
-          <dd className="flex items-start gap-2">
-            <ClockIcon aria-hidden="true" className={factIconClassName} />
-            <span className="min-w-0">
-              {sharedDuration ? (
-                formatDuration(sharedDuration, i18n.language)
-              ) : (
-                <Trans
-                  t={t}
-                  i18n={i18n}
-                  ns="app"
-                  i18nKey="allDay"
-                  defaults="All day"
-                />
-              )}
-            </span>
-          </dd>
-        </div>
-      ) : null}
-      {poll.location ? (
-        <div>
-          <dt className="sr-only">
-            <Trans
-              t={t}
-              i18n={i18n}
-              ns="app"
-              i18nKey="eventHeaderLocation"
-              defaults="Location"
-            />
-          </dt>
-          <dd className="flex items-start gap-2">
-            <MapPinIcon aria-hidden="true" className={factIconClassName} />
-            <span className="min-w-0">
-              <TruncatedLinkify>{poll.location}</TruncatedLinkify>
-            </span>
-          </dd>
-        </div>
-      ) : null}
-      {poll.conferencing ? (
-        <div>
-          <dt className="sr-only">
-            <Trans
-              t={t}
-              i18n={i18n}
-              ns="app"
-              i18nKey="eventHeaderVideoCall"
-              defaults="Video call"
-            />
-          </dt>
-          <dd className="flex items-start gap-2 [&>svg]:mt-[calc((1lh-1rem)/2)] [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground">
-            <PollConferencingSummary
-              conferencing={poll.conferencing}
-              meetingUri={poll.event?.conferencingUri}
-            />
-          </dd>
-        </div>
-      ) : null}
+    <dl className={cn("flex flex-col gap-5 text-sm", className)}>
       <div>
         <dt className="text-muted-foreground">
           <Trans
@@ -116,7 +84,7 @@ export async function PollDetails({
             defaults="Response options"
           />
         </dt>
-        <dd className="mt-1">
+        <dd className="mt-2">
           <ul className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <li className="flex items-center gap-2">
               <VoteIcon type="yes" />
@@ -138,6 +106,73 @@ export async function PollDetails({
               <VoteIcon type="no" />
               <Trans t={t} i18n={i18n} ns="app" i18nKey="no" defaults="No" />
             </li>
+          </ul>
+        </dd>
+      </div>
+      <div>
+        <dt className="text-muted-foreground">
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="pollDetailsSettings"
+            defaults="Settings"
+          />
+        </dt>
+        <dd className="mt-2">
+          <ul className="grid gap-x-4 gap-y-2.5 sm:grid-cols-2">
+            <SettingItem
+              enabled={poll.requireParticipantEmail}
+              label={
+                <Trans
+                  t={t}
+                  i18n={i18n}
+                  ns="app"
+                  i18nKey="requireParticipantEmailTitle"
+                  defaults="Require email"
+                />
+              }
+              state={state(poll.requireParticipantEmail)}
+            />
+            <SettingItem
+              enabled={!poll.disableComments}
+              label={
+                <Trans
+                  t={t}
+                  i18n={i18n}
+                  ns="app"
+                  i18nKey="commentsSettingTitle"
+                  defaults="Comments"
+                />
+              }
+              state={state(!poll.disableComments)}
+            />
+            <SettingItem
+              enabled={poll.hideParticipants}
+              label={
+                <Trans
+                  t={t}
+                  i18n={i18n}
+                  ns="app"
+                  i18nKey="hideParticipantsTitle"
+                  defaults="Hide participant names"
+                />
+              }
+              state={state(poll.hideParticipants)}
+            />
+            <SettingItem
+              enabled={poll.hideScores}
+              label={
+                <Trans
+                  t={t}
+                  i18n={i18n}
+                  ns="app"
+                  i18nKey="hideScoresTitle"
+                  defaults="Hide votes"
+                />
+              }
+              state={state(poll.hideScores)}
+            />
           </ul>
         </dd>
       </div>

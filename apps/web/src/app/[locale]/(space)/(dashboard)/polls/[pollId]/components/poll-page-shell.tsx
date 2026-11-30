@@ -11,6 +11,7 @@ import { NotificationToggle } from "@/features/poll/components/notification-togg
 import { PollAdminMenu } from "@/features/poll/components/poll-admin-menu";
 import type { loadManagedPoll } from "@/features/poll/loaders";
 import { PollBreadcrumb } from "./poll-breadcrumb";
+import { PollMetadata } from "./poll-metadata";
 import { ViewInvitePageButton } from "./poll-status-card";
 import { PollStatusLabel } from "./poll-status-label";
 import { PollTabs } from "./poll-tabs";
@@ -50,13 +51,10 @@ export function PollPageShell({
     >
       <PageHeader>
         <PageColumn>
-          <PageTitle
-            id="poll-title"
-            showMenuButton={false}
-            badge={<PollStatusLabel status={poll.status} />}
-          >
+          <PageTitle id="poll-title" showMenuButton={false}>
             {poll.title}
           </PageTitle>
+          <PollMetadata poll={poll} />
           <PollTabs pollId={poll.id} />
         </PageColumn>
       </PageHeader>

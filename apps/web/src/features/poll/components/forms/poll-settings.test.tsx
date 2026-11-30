@@ -119,17 +119,17 @@ describe("PollSettingsForm comments setting", () => {
   });
 });
 
-describe("PollSettingsForm vote options setting", () => {
+describe("PollSettingsForm response options setting", () => {
   it("offers all three answers by default", () => {
     render(<TestForm />);
     expect(
-      screen.getByRole("combobox", { name: /vote options/i }),
+      screen.getByRole("combobox", { name: /response options/i }),
     ).toHaveTextContent(/if need be/i);
   });
 
   it("reflects polls that are already yes/no only", () => {
     render(<TestForm allowTentativeVotes={false} />);
-    const trigger = screen.getByRole("combobox", { name: /vote options/i });
+    const trigger = screen.getByRole("combobox", { name: /response options/i });
     expect(trigger).toHaveTextContent(/yes/i);
     expect(trigger).not.toHaveTextContent(/if need be/i);
   });
@@ -137,7 +137,7 @@ describe("PollSettingsForm vote options setting", () => {
   it("can be changed to a plain yes/no poll", async () => {
     const user = userEvent.setup();
     render(<TestForm />);
-    const trigger = screen.getByRole("combobox", { name: /vote options/i });
+    const trigger = screen.getByRole("combobox", { name: /response options/i });
     await user.click(trigger);
     await user.click(await screen.findByRole("option", { name: "Yes No" }));
     expect(trigger).toHaveTextContent(/yes/i);
@@ -145,18 +145,18 @@ describe("PollSettingsForm vote options setting", () => {
   });
 });
 
-describe("PollSettingsForm vote options lock", () => {
+describe("PollSettingsForm response options lock", () => {
   it("stays editable while no response uses the tentative vote", () => {
     render(<TestForm />);
     expect(
-      screen.getByRole("combobox", { name: /vote options/i }),
+      screen.getByRole("combobox", { name: /response options/i }),
     ).not.toBeDisabled();
   });
 
   it("locks the answer set once a response uses the tentative vote", () => {
     render(<TestForm hasTentativeVotes={true} />);
     expect(
-      screen.getByRole("combobox", { name: /vote options/i }),
+      screen.getByRole("combobox", { name: /response options/i }),
     ).toBeDisabled();
   });
 
@@ -165,7 +165,7 @@ describe("PollSettingsForm vote options lock", () => {
     // nothing left to strand, so switching it back on must stay available.
     render(<TestForm allowTentativeVotes={false} hasTentativeVotes={true} />);
     expect(
-      screen.getByRole("combobox", { name: /vote options/i }),
+      screen.getByRole("combobox", { name: /response options/i }),
     ).not.toBeDisabled();
   });
 

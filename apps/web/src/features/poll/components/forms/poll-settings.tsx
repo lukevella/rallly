@@ -173,8 +173,8 @@ export const PollSettingsForm = ({
                   <FieldContent>
                     <FieldLabel htmlFor="vote-options">
                       <Trans
-                        i18nKey="voteOptionsSettingTitle"
-                        defaults="Vote options"
+                        i18nKey="responseOptions"
+                        defaults="Response options"
                       />
                     </FieldLabel>
                     <FieldDescription>
