@@ -324,6 +324,9 @@ function VerifyEmailChangeForm({
                 </div>
                 <InputOTP
                   id={otpId}
+                  aria-label={t("verificationCodeLabel", {
+                    defaultValue: "Verification code",
+                  })}
                   fullWidth
                   {...field}
                   disabled={formState.isSubmitting}

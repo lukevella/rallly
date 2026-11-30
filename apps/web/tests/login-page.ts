@@ -32,7 +32,7 @@ export class LoginPage {
         .getByRole("heading", { name: "Check your email" })
         .waitFor();
       await this.page
-        .getByRole("textbox", { name: "Enter your 6-digit code" })
+        .getByRole("textbox", { name: "Verification code" })
         .fill(code);
     }
 

@@ -218,6 +218,9 @@ export function OTPForm({
                   </div>
                   <InputOTP
                     id={otpId}
+                    aria-label={t("verificationCodeLabel", {
+                      defaultValue: "Verification code",
+                    })}
                     fullWidth
                     disabled={isBusy}
                     autoFocus={true}

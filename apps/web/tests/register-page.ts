@@ -46,7 +46,7 @@ export class RegisterPage {
     // Handle verification code
     const code = await getCode(email);
     await this.page
-      .getByRole("textbox", { name: "Enter your 6-digit code" })
+      .getByRole("textbox", { name: "Verification code" })
       .fill(code);
 
     // New accounts have no name and go through onboarding. The space name
