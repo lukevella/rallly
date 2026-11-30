@@ -17,10 +17,11 @@ import { InviteLinkRow } from "@/features/poll/components/invite-link-row";
 import { Trans } from "@/i18n/client";
 
 /**
- * Shown to a guest once their poll is created, since the poll's page needs
- * an account: the invite link to share, the page participants see, and a
- * way to log in to manage the poll. It can't be dismissed: the only ways on
- * are its links. Signed in hosts go straight to the poll's page instead.
+ * Shown to a guest once their poll is created: the invite link to share, the
+ * page participants see, and the way to manage the poll. Guests manage on
+ * the legacy page, which doesn't need an account. It can't be dismissed: the
+ * only ways on are its links. Signed in hosts go straight to the poll's page
+ * instead.
  */
 export function PollCreatedDialog({ pollId }: { pollId: string }) {
   const inviteLink = shortUrl(`/invite/${pollId}`);
@@ -38,8 +39,8 @@ export function PollCreatedDialog({ pollId }: { pollId: string }) {
           </DialogTitle>
           <DialogDescription>
             <Trans
-              i18nKey="pollCreatedDialogGuestDescription"
-              defaults="Share the invite link with the people you want to respond. Log in to manage this poll and see who responded."
+              i18nKey="pollCreatedDialogDescription"
+              defaults="Share the invite link with the people you want to respond."
             />
           </DialogDescription>
         </DialogHeader>
@@ -58,15 +59,19 @@ export function PollCreatedDialog({ pollId }: { pollId: string }) {
             <ExternalLinkIcon data-icon="inline-end" aria-hidden="true" />
           </a>
           <Link
-            href={`/login?redirectTo=${encodeURIComponent(`/polls/${pollId}`)}`}
+            href={`/poll/${pollId}`}
             className={buttonVariants({ variant: "primary" })}
             onClick={() =>
-              posthog?.capture("poll_creation:login_to_manage_click", {
+              posthog?.capture("poll_creation:manage_link_click", {
                 poll_id: pollId,
+                is_guest: true,
               })
             }
           >
-            <Trans i18nKey="logInToManage" defaults="Log in to manage" />
+            <Trans
+              i18nKey="pollCreatedDialogManagePoll"
+              defaults="Manage poll"
+            />
           </Link>
         </DialogFooter>
       </DialogContent>

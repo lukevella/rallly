@@ -103,11 +103,8 @@ export class NewPollPage {
         .textContent();
       pollId = inviteLink?.trim().split("/").pop();
       await expect(
-        dialog.getByRole("link", { name: "Log in to manage" }),
-      ).toHaveAttribute(
-        "href",
-        `/login?redirectTo=${encodeURIComponent(`/polls/${pollId}`)}`,
-      );
+        dialog.getByRole("link", { name: "Manage poll" }),
+      ).toHaveAttribute("href", `/poll/${pollId}`);
     }
     if (!pollId) {
       throw new Error("Couldn't tell which poll was created");

@@ -6,9 +6,9 @@ import { ArrowUpRightIcon } from "lucide-react";
 import { Link } from "@/components/link";
 
 /**
- * Takes the host to the poll's page. A guest host logs in first, since the
- * poll's page needs an account; logging in brings their guest polls along.
- * Client only because the click is tracked.
+ * Takes the host to where they manage the poll: the poll's page when signed
+ * in, the legacy page for a guest host, since the poll's page needs an
+ * account. Client only because the click is tracked.
  */
 export function ManagePollLink({
   pollId,
@@ -19,15 +19,10 @@ export function ManagePollLink({
   loggedIn: boolean;
   children: React.ReactNode;
 }) {
-  const pollPage = `/polls/${pollId}`;
   return (
     <Link
       className={cn(buttonVariants(), "mr-1")}
-      href={
-        loggedIn
-          ? pollPage
-          : `/login?redirectTo=${encodeURIComponent(pollPage)}`
-      }
+      href={loggedIn ? `/polls/${pollId}` : `/poll/${pollId}`}
       onClick={() => {
         posthog?.capture("poll_vote:manage_poll_link_click", {
           poll_id: pollId,

@@ -158,9 +158,7 @@ async function PageContent({ params, searchParams }: PageProps) {
           <div className="ml-auto flex h-12 shrink-0 items-center gap-1">
             {canManage ? (
               <ManagePollLink pollId={poll.id} loggedIn={!!responder}>
-                {responder
-                  ? t("managePoll", { defaultValue: "Manage poll" })
-                  : t("logInToManage", { defaultValue: "Log in to manage" })}
+                {t("managePoll", { defaultValue: "Manage poll" })}
               </ManagePollLink>
             ) : null}
             {poll.disableComments ? null : (
