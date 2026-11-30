@@ -9,13 +9,13 @@ import {
 import { PollProvider } from "@/features/poll/client";
 import { NotificationToggle } from "@/features/poll/components/notification-toggle";
 import { PollAdminMenu } from "@/features/poll/components/poll-admin-menu";
-import type { loadAdminPoll } from "@/features/poll/loaders";
+import type { loadManagedPoll } from "@/features/poll/loaders";
 import { PollBreadcrumb } from "./poll-breadcrumb";
 import { ViewInvitePageButton } from "./poll-status-card";
 import { PollStatusLabel } from "./poll-status-label";
 import { PollTabs } from "./poll-tabs";
 
-type AdminPollData = Awaited<ReturnType<typeof loadAdminPoll>>;
+type AdminPollData = Awaited<ReturnType<typeof loadManagedPoll>>;
 
 /**
  * The header every poll tab shares (title and the tabs), rendered by the
