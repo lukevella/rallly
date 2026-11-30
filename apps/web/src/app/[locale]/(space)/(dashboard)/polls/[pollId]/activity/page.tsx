@@ -3,6 +3,8 @@ import { loadAdminPoll, loadPollActivity } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { PollActivitySection } from "../components/poll-activity";
 import { PollPageShell } from "../components/poll-page-shell";
+import { SwitchToPollSpace } from "../components/switch-to-poll-space";
+import Loading from "./loading";
 
 export default async function Page({
   params,
@@ -16,9 +18,18 @@ export default async function Page({
   ]);
   const { poll } = data;
 
-  // Polls outside the active space open on the legacy page, as on Overview.
   if (poll.spaceId !== space.id) {
-    redirect(`/poll/${pollId}`);
+    // Guest and legacy polls belong to no space; the legacy page keeps them.
+    if (!poll.spaceId) {
+      redirect(`/poll/${pollId}`);
+    }
+    // loadAdminPoll admits only effective members of the poll's space, so
+    // the poll is in another of the user's spaces: switch to it.
+    return (
+      <SwitchToPollSpace spaceId={poll.spaceId}>
+        <Loading />
+      </SwitchToPollSpace>
+    );
   }
 
   // Scoped to the active space, so read only once the poll is known to be in it.
