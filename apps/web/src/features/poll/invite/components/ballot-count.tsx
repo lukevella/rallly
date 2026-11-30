@@ -3,6 +3,7 @@
 import { cn } from "@rallly/ui";
 import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
 import { UserRoundIcon } from "lucide-react";
+import * as React from "react";
 import { Trans } from "@/i18n/client";
 
 const digits = Array.from({ length: 10 }, (_, digit) => digit);
@@ -58,6 +59,10 @@ export function BallotCount({
   breakdown?: React.ReactNode;
   onBreakdownOpen?: () => void;
 }) {
+  // Whether a click holds the breakdown open. Base UI lets a click close one
+  // that hover opened once 500ms have passed, so a click after reading it
+  // would shut it; here the click pins it instead, and leaving no longer closes it.
+  const pinnedRef = React.useRef(false);
   const content = (
     <>
       <UserRoundIcon className="size-3.5" aria-hidden="true" />
@@ -72,18 +77,29 @@ export function BallotCount({
   if (breakdown) {
     return (
       <Popover
-        onOpenChange={(open) => {
-          if (open) onBreakdownOpen?.();
+        onOpenChange={(open, details) => {
+          if (open) {
+            pinnedRef.current = details.reason !== "trigger-hover";
+            onBreakdownOpen?.();
+            return;
+          }
+          if (!pinnedRef.current && details.reason === "trigger-press") {
+            pinnedRef.current = true;
+            details.cancel();
+          } else if (pinnedRef.current && details.reason === "trigger-hover") {
+            details.cancel();
+          }
         }}
       >
         <PopoverTrigger
           data-testid="ballot-tally"
+          openOnHover
           render={<button type="button" />}
           className={cn(
             className,
             // Inset by the same 3px from the row's top, bottom and right edges, with
             // the radius that keeps it concentric with the row's corners.
-            "relative z-10 -my-1.5 -mr-2.75 h-10.5 cursor-pointer rounded-control border border-foreground/10 bg-background/50 px-2.5 shadow-xs backdrop-blur-sm hover:bg-background/70 focus-visible:outline-2 focus-visible:outline-ring data-popup-open:bg-background/70 lg:[@media(pointer:fine)]:h-8",
+            "relative z-10 -my-1.5 -mr-2.75 h-10.5 cursor-pointer rounded-control border border-foreground/10 bg-background/50 px-2.5 shadow-xs backdrop-blur-sm transition-colors hover:border-foreground/20 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-popup-open:border-foreground/20 data-popup-open:bg-accent data-popup-open:text-foreground lg:[@media(pointer:fine)]:h-8",
           )}
         >
           {content}
