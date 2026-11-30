@@ -360,17 +360,16 @@ test.describe("Email invites", () => {
     await loginWithEmail(page, { email: FREE_HOST });
     const newPollPage = new NewPollPage(page);
     await newPollPage.goto();
-    const pollPage = await newPollPage.create({ name: `${POLL_TITLE} Free` });
+    await newPollPage.create({ name: `${POLL_TITLE} Free` });
 
-    const dialog = await pollPage.openShareDialog();
-    const sendButton = dialog.getByRole("button", { name: /Send invite/ });
-    await expect(sendButton).toBeEnabled();
-    await expect(sendButton.getByText("Pro")).toBeVisible();
-
-    await dialog.getByLabel("Email address").fill(INVITEE);
-    await sendButton.click();
+    const tile = page.getByRole("button", { name: /^Invite by email/ }).first();
+    await expect(tile.getByText("Unlock with Rallly Pro")).toBeAttached();
+    await tile.click();
 
     await expect(page.getByText("Select plan:")).toBeVisible();
+    await expect(
+      page.getByRole("dialog", { name: "Invite by email" }),
+    ).toBeHidden();
     const count = await prisma.pollInvite.count({
       where: { email: INVITEE, poll: { title: `${POLL_TITLE} Free` } },
     });
