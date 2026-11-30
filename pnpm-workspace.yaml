@@ -31,3 +31,6 @@ packageExtensions:
     peerDependenciesMeta:
       zod:
         optional: true
+
+minimumReleaseAgeExclude:
+  - '@upstash/ratelimit@2.2.4'
