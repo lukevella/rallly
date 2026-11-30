@@ -1,15 +1,10 @@
 import { cookies } from "next/headers";
 import { Trans } from "react-i18next/TransWithoutContext";
-import {
-  loadInviteBallotPreview,
-  loadPollInvites,
-} from "@/features/poll/invite/loaders";
+import { loadPollInvites } from "@/features/poll/invite/loaders";
 import { toPollInviteListItem } from "@/features/poll/invite/utils";
 import { loadManagedPoll } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { getTranslation } from "@/i18n/server";
-import { getLocale } from "@/i18n/server/get-locale";
-import { getDeviceDateTimeConfig } from "@/lib/datetime/server";
 import { InvitePagePreview } from "./components/invite-page-preview";
 import { PollDetails } from "./components/poll-details";
 import { PollInvitees } from "./components/poll-invitees";
@@ -45,15 +40,11 @@ export default async function Page({
     );
   }
 
-  const [invites, ballot, { t, i18n }, locale, deviceDateTime, cookieStore] =
-    await Promise.all([
-      loadPollInvites(pollId),
-      loadInviteBallotPreview(pollId),
-      getTranslation(),
-      getLocale(),
-      getDeviceDateTimeConfig(),
-      cookies(),
-    ]);
+  const [invites, { t, i18n }, cookieStore] = await Promise.all([
+    loadPollInvites(pollId),
+    getTranslation(),
+    cookies(),
+  ]);
 
   const invitedParticipantIds = new Set(
     invites.flatMap((invite) =>
@@ -83,16 +74,7 @@ export default async function Page({
           event={poll.event}
           floating={poll.timeZone === null}
           details={<PollDetails poll={poll} />}
-          preview={
-            ballot ? (
-              <InvitePagePreview
-                poll={poll}
-                ballot={ballot}
-                inviteLink={poll.inviteLink}
-                dateTime={{ locale, ...deviceDateTime }}
-              />
-            ) : null
-          }
+          preview={<InvitePagePreview inviteLink={poll.inviteLink} />}
         />
       </div>
       <PollInvitees
