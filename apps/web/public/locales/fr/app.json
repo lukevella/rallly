@@ -887,7 +887,7 @@
   "pollExportHeading": "Exporter",
   "pollInviteesAllResponded": "Tout le monde a répondu",
   "pollInviteesAllRespondedDescription": "Tous les invités ont répondu.",
-  "pollInviteesAwaitingMore": "{count, plural, one {1 de plus} other {# de plus}}",
+  "pollInviteesAwaitingMore": "{count, plural, one {# de plus} other {# de plus}}",
   "pollInviteesAwaitingResponse": "En attente d'une réponse",
   "pollInviteesHeading": "Invités",
   "pollInviteesProgress": "Invités ayant répondu",
