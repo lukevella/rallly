@@ -149,7 +149,7 @@ const runFile = async ({
     en = readOne(enPath);
     messages = readOne(messagesPath);
     lock = readOne(lockFile);
-    plan = planLocale({ en, messages, lock });
+    plan = planLocale({ en, messages, lock, locale });
   } catch (error) {
     return failedFile(error);
   }
