@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { Trans } from "react-i18next/TransWithoutContext";
 import {
   loadInviteBallotPreview,
@@ -17,6 +18,8 @@ import { PollParticipants } from "./components/poll-participants";
 import { PollQuickActions } from "./components/poll-quick-actions";
 import { PollSpaceGate } from "./components/poll-space-gate";
 import { PollStatusCard } from "./components/poll-status-card";
+import { TableViewAlert } from "./components/table-view-alert";
+import { TABLE_VIEW_ALERT_DISMISSED_COOKIE } from "./components/table-view-alert-cookie";
 import Loading from "./loading";
 
 export default async function Page({
@@ -42,13 +45,14 @@ export default async function Page({
     );
   }
 
-  const [invites, ballot, { t, i18n }, locale, deviceDateTime] =
+  const [invites, ballot, { t, i18n }, locale, deviceDateTime, cookieStore] =
     await Promise.all([
       loadPollInvites(pollId),
       loadInviteBallotPreview(pollId),
       getTranslation(),
       getLocale(),
       getDeviceDateTimeConfig(),
+      cookies(),
     ]);
 
   const invitedParticipantIds = new Set(
@@ -107,6 +111,10 @@ export default async function Page({
           />
         }
       />
+      {respondents.length > 0 &&
+      !cookieStore.has(TABLE_VIEW_ALERT_DISMISSED_COOKIE) ? (
+        <TableViewAlert pollId={poll.id} spaceId={poll.spaceId} />
+      ) : null}
       <PollParticipants
         participants={respondents}
         title={
