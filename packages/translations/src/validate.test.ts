@@ -288,6 +288,22 @@ describe("validateTranslation with a locale", () => {
     ).not.toEqual([]);
   });
 
+  it("rejects a literal count in other", () =>
+    expect(
+      inLocale(
+        "en",
+        "{count, plural, one {# response} other {2 responses}}",
+      )[0],
+    ).toContain('"other" case'));
+
+  it("counts categories missing from the translation as other", () =>
+    expect(
+      inLocale(
+        "ru",
+        "{count, plural, =0 {нет} =1 {1 ответ} few {# ответа} other {# ответов}}",
+      ),
+    ).toEqual([]));
+
   it("allows literal digits in exact number cases", () =>
     expect(
       inLocale(

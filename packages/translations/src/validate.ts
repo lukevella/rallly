@@ -307,7 +307,8 @@ const sharedCategories = ({
   const counts = new Map<string, number>();
   for (let n = 0; n <= pluralSampleSize; n++) {
     if (keys.includes(`=${n}`)) continue;
-    const category = rules.select(n - offset);
+    const selected = rules.select(n - offset);
+    const category = keys.includes(selected) ? selected : "other";
     counts.set(category, (counts.get(category) ?? 0) + 1);
   }
   return new Set(
@@ -372,11 +373,7 @@ const literalCountReasons = ({
           keys: Object.keys(node.options),
         });
         for (const [key, option] of Object.entries(node.options)) {
-          if (
-            key !== "other" &&
-            shared.has(key) &&
-            printsLiteralDigit(option.value)
-          ) {
+          if (shared.has(key) && printsLiteralDigit(option.value)) {
             reasons.add(
               `the plural for {${node.value}} prints a literal number in the "${key}" case, but in ${locale} "${key}" also covers other counts; write # instead of the number so the actual count is shown`,
             );
