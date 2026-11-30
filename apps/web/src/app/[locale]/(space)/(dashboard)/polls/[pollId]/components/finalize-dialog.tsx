@@ -1,7 +1,6 @@
 "use client";
 
 import { posthog } from "@rallly/posthog/client";
-import { cn } from "@rallly/ui";
 import { Alert, AlertDescription } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
@@ -34,12 +33,9 @@ import {
 import { Trans } from "@/i18n/client";
 import { trpc } from "@/trpc/client";
 
-type Step = "recipients" | "confirm";
-
 /**
- * Finalizes the poll on a date already picked, in two steps: who to notify,
- * then a confirmation of what the event carries and how many get the email.
- * The legacy page keeps its wizard in
+ * Finalizes the poll on a date already picked: a summary of what the event
+ * carries, then who to notify. The legacy page keeps its wizard in
  * `features/poll/components/finalize-poll-dialog.tsx`.
  */
 export function FinalizeDialog({
@@ -48,11 +44,9 @@ export function FinalizeDialog({
 }: DialogProps & { optionId: string }) {
   const poll = usePoll();
   const [done, setDone] = React.useState(false);
-  const [step, setStep] = React.useState<Step>("recipients");
   const onOpenChange = (open: boolean) => {
     if (!open && !done) {
       posthog?.capture("poll_finalize:dialog_dismiss", {
-        step,
         ...pollEventProperties({ pollId: poll.id, spaceId: poll.spaceId }),
       });
     }
@@ -67,24 +61,12 @@ export function FinalizeDialog({
       onOpenChangeComplete={(open) => {
         if (!open) {
           setDone(false);
-          setStep("recipients");
         }
       }}
     >
       <DialogContent className="w-auto sm:max-w-none">
         <FinalizeContent
           optionId={optionId}
-          step={step}
-          onStepChange={(next) => {
-            posthog?.capture("poll_finalize:step_view", {
-              step: next,
-              ...pollEventProperties({
-                pollId: poll.id,
-                spaceId: poll.spaceId,
-              }),
-            });
-            setStep(next);
-          }}
           done={done}
           onDone={() => setDone(true)}
           onClose={() => onOpenChange(false)}
@@ -98,15 +80,11 @@ export function FinalizeDialog({
 // an email.
 function FinalizeContent({
   optionId,
-  step,
-  onStepChange,
   done,
   onDone,
   onClose,
 }: {
   optionId: string;
-  step: Step;
-  onStepChange: (step: Step) => void;
   done: boolean;
   onDone: () => void;
   onClose: () => void;
@@ -195,39 +173,25 @@ function FinalizeContent({
   }
 
   return (
-    // The confirmation has less to show, so it narrows. Marked as a dialog
-    // step, so the footer spans the dialog's edges.
+    // Marked as a dialog step, so the footer spans the dialog's edges.
     <div
       data-slot="dialog-step"
-      className={cn(
-        "grid w-[calc(100vw-4rem)] gap-4",
-        step === "recipients" ? "sm:w-[32rem]" : "sm:w-[26rem]",
-      )}
+      className="grid w-[calc(100vw-4rem)] gap-6 sm:w-[32rem]"
     >
       <DialogHeader>
         <DialogTitle>
-          {step === "recipients" ? (
-            <Trans
-              i18nKey="finalizeStepRecipientsTitle"
-              defaults="Choose who to notify"
-            />
-          ) : (
-            <Trans
-              i18nKey="finalizeStepConfirmTitle"
-              defaults="Review and finalize"
-            />
-          )}
+          <Trans i18nKey="finalizePoll" defaults="Finalize poll" />
         </DialogTitle>
-        <DialogDescription>
-          <Trans
-            i18nKey="finalizeStepCount"
-            defaults="Step {current} of {total}"
-            values={{ current: STEPS.indexOf(step) + 1, total: STEPS.length }}
-          />
-        </DialogDescription>
       </DialogHeader>
-      {step === "recipients" ? (
-        participants.length > 0 ? (
+      <SummaryStep option={option} showPendingLink />
+      <div className="flex flex-col gap-3">
+        <h3 className="font-medium text-sm">
+          <Trans
+            i18nKey="finalizeSelectWhoToNotify"
+            defaults="Select who to notify"
+          />
+        </h3>
+        {participants.length > 0 ? (
           <NotifyStep
             compact
             optionId={option.id}
@@ -241,58 +205,35 @@ function FinalizeContent({
               defaults="No one has responded, so there's no one to notify."
             />
           </p>
-        )
-      ) : (
-        <div className="flex flex-col gap-4">
-          <p className="font-medium text-sm">{poll.title}</p>
-          <SummaryStep option={option} showPendingLink />
-        </div>
-      )}
+        )}
+      </div>
       <PayWallDialog
         pricing={payWallPricing}
         isOpen={payWall.dialogProps.open}
         onOpenChange={payWall.dialogProps.onOpenChange}
       />
       <DialogFooter>
-        {step === "recipients" ? (
-          <>
-            <Button onClick={onClose}>
-              <Trans i18nKey="cancel" defaults="Cancel" />
-            </Button>
-            <Button variant="primary" onClick={() => onStepChange("confirm")}>
-              <Trans i18nKey="next" defaults="Next" />
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              disabled={finalize.isPending}
-              onClick={() => onStepChange("recipients")}
-            >
-              <Trans i18nKey="back" defaults="Back" />
-            </Button>
-            <Button
-              variant="primary"
-              loading={finalize.isPending}
-              onClick={() => {
-                finalize.mutate({
-                  pollId: poll.id,
-                  optionId: option.id,
-                  notifyParticipantIds: Array.from(notifyIds),
-                });
-              }}
-            >
-              <Trans
-                i18nKey="finalizeAndNotify"
-                defaults="{count, plural, =0 {Finalize} one {Finalize and notify # participant} other {Finalize and notify # participants}}"
-                values={{ count: notifyIds.size }}
-              />
-            </Button>
-          </>
-        )}
+        <Button disabled={finalize.isPending} onClick={onClose}>
+          <Trans i18nKey="cancel" defaults="Cancel" />
+        </Button>
+        <Button
+          variant="primary"
+          loading={finalize.isPending}
+          onClick={() => {
+            finalize.mutate({
+              pollId: poll.id,
+              optionId: option.id,
+              notifyParticipantIds: Array.from(notifyIds),
+            });
+          }}
+        >
+          <Trans
+            i18nKey="finalizeAndNotify"
+            defaults="{count, plural, =0 {Finalize} one {Finalize and notify # participant} other {Finalize and notify # participants}}"
+            values={{ count: notifyIds.size }}
+          />
+        </Button>
       </DialogFooter>
     </div>
   );
 }
-
-const STEPS: Step[] = ["recipients", "confirm"];
