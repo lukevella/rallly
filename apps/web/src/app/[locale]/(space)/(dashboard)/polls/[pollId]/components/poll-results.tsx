@@ -15,6 +15,11 @@ import {
   SegmentedControl,
   SegmentedControlItem,
 } from "@rallly/ui/segmented-control";
+import {
+  StackedProgress,
+  StackedProgressFill,
+  StackedProgressSegment,
+} from "@rallly/ui/stacked-progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import Cookies from "js-cookie";
 import {
@@ -387,29 +392,21 @@ function BestMarker({ size = "default" }: { size?: "default" | "sm" }) {
   );
 }
 
-const stripes =
-  "bg-[repeating-linear-gradient(-45deg,transparent_0_4px,rgb(255_255_255/0.2)_4px_6px)]";
-
 /** Who answered one way, shown on hover over that answer's segment. */
 function SegmentNames({
   ids,
   type,
   participantsById,
-  className,
-  style,
+  segment,
 }: {
   ids: string[];
   type: VoteType;
   participantsById: Map<string, { name: string; image: string | null }>;
-  className: string;
-  style?: React.CSSProperties;
+  segment: React.ReactElement;
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger
-        delay={0}
-        render={<div className={className} style={style} />}
-      />
+      <TooltipTrigger delay={0} render={segment} />
       {/* Styled as a popover so the avatar list reads as it does in the
           breakdown, in both themes. */}
       <TooltipContent className="max-h-80 overflow-y-auto rounded-popup bg-popover p-3 text-popover-foreground shadow-md ring-1 ring-foreground/10 dark:ring-foreground/20">
@@ -439,30 +436,19 @@ function AvailabilityBar({
   participantsById: Map<string, { name: string; image: string | null }>;
 }) {
   const available = yes.length + ifNeedBe.length;
-  const percent = (count: number, of: number) =>
-    of > 0 ? (count / of) * 100 : 0;
   return (
-    <div
-      aria-hidden="true"
-      className="h-2 w-full overflow-hidden rounded-full bg-foreground/10"
-    >
-      {/* The fill is its own rounded bar, so its end is round wherever it stops. */}
-      <div
-        className="flex h-full w-(--width) overflow-hidden rounded-full"
-        style={
-          { "--width": `${percent(available, total)}%` } as React.CSSProperties
-        }
-      >
+    <StackedProgress aria-hidden="true">
+      <StackedProgressFill value={total > 0 ? available / total : 0}>
         {yes.length > 0 ? (
           <SegmentNames
             ids={yes}
             type="yes"
             participantsById={participantsById}
-            className={cn("h-full w-(--width) bg-green-500", stripes)}
-            style={
-              {
-                "--width": `${percent(yes.length, available)}%`,
-              } as React.CSSProperties
+            segment={
+              <StackedProgressSegment
+                value={yes.length / available}
+                className="bg-green-500"
+              />
             }
           />
         ) : null}
@@ -471,11 +457,11 @@ function AvailabilityBar({
             ids={ifNeedBe}
             type="ifNeedBe"
             participantsById={participantsById}
-            className={cn("h-full grow bg-amber-400", stripes)}
+            segment={<StackedProgressSegment className="grow bg-amber-400" />}
           />
         ) : null}
-      </div>
-    </div>
+      </StackedProgressFill>
+    </StackedProgress>
   );
 }
 

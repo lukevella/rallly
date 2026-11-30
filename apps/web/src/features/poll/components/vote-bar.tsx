@@ -1,6 +1,11 @@
 "use client";
 
 import { cn } from "@rallly/ui";
+import {
+  StackedProgress,
+  StackedProgressFill,
+  StackedProgressSegment,
+} from "@rallly/ui/stacked-progress";
 import { useTranslation } from "@/i18n/client";
 
 export function VoteBar({
@@ -15,10 +20,8 @@ export function VoteBar({
   className?: string;
 }) {
   const { t } = useTranslation();
-  const width = (count: number, of: number) =>
-    of > 0 ? `${(count / of) * 100}%` : "0%";
   return (
-    <div
+    <StackedProgress
       role="img"
       aria-label={t("voteBarLabel", {
         defaultValue:
@@ -27,19 +30,15 @@ export function VoteBar({
         ifNeedBe,
         total,
       })}
-      className={cn("h-1.5 overflow-hidden rounded-sm bg-muted", className)}
+      className={cn("h-1.5", className)}
     >
-      {/* The fill is its own rounded bar, so its end is round wherever it stops. */}
-      <div
-        className="flex h-full overflow-hidden rounded-sm"
-        style={{ width: width(yes + ifNeedBe, total) }}
-      >
-        <div
-          className="h-full bg-[repeating-linear-gradient(-45deg,transparent_0_4px,rgb(255_255_255/0.2)_4px_6px)] bg-green-500"
-          style={{ width: width(yes, yes + ifNeedBe) }}
+      <StackedProgressFill value={total > 0 ? (yes + ifNeedBe) / total : 0}>
+        <StackedProgressSegment
+          value={yes + ifNeedBe > 0 ? yes / (yes + ifNeedBe) : 0}
+          className="bg-green-500"
         />
-        <div className="h-full grow bg-[repeating-linear-gradient(-45deg,transparent_0_4px,rgb(255_255_255/0.2)_4px_6px)] bg-amber-400" />
-      </div>
-    </div>
+        <StackedProgressSegment className="grow bg-amber-400" />
+      </StackedProgressFill>
+    </StackedProgress>
   );
 }
