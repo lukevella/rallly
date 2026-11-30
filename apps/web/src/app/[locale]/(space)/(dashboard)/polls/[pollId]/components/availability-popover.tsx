@@ -4,7 +4,11 @@ import { posthog } from "@rallly/posthog/client";
 import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
-import { CalendarCheckIcon, ChevronDownIcon } from "lucide-react";
+import {
+  CalendarCheckIcon,
+  CalendarXIcon,
+  ChevronDownIcon,
+} from "lucide-react";
 import React from "react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { usePoll } from "@/features/poll/client";
@@ -96,7 +100,7 @@ export function AvailabilityPopover({
         align="end"
         className="w-80 max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
       >
-        <div className="flex shrink-0 flex-col gap-3 border-popover-border border-b p-3">
+        <div className="flex shrink-0 flex-col gap-3 p-3">
           <OptionDateHeader option={option} floating={floating} />
           {onFinalize ? (
             <Button
@@ -116,15 +120,18 @@ export function AvailabilityPopover({
             </Button>
           ) : null}
         </div>
-        {/* Scrolls on its own, so a long list keeps the header in view. */}
-        <div className="max-h-72 overflow-y-auto overscroll-contain px-3 py-2.5">
-          <VoteBreakdown
-            optionId={option.id}
-            votes={option.votes}
-            participants={participants}
-            participantsById={participantsById}
-          />
-        </div>
+        {/* Nothing to break down until someone has responded. */}
+        {participants.length > 0 ? (
+          // Scrolls on its own, so a long list keeps the header in view.
+          <div className="max-h-72 overflow-y-auto overscroll-contain border-popover-border border-t px-3 py-2.5">
+            <VoteBreakdown
+              optionId={option.id}
+              votes={option.votes}
+              participants={participants}
+              participantsById={participantsById}
+            />
+          </div>
+        ) : null}
       </PopoverContent>
     </Popover>
   );
@@ -147,14 +154,6 @@ function VoteBreakdown({
   participants: Participant[];
   participantsById: Map<string, Participant>;
 }) {
-  if (participants.length === 0) {
-    return (
-      <p className="text-muted-foreground">
-        <Trans i18nKey="pollResultsNoVotes" defaults="No responses yet" />
-      </p>
-    );
-  }
-
   const noAnswer = participants
     .filter((p) => !p.votes.some((vote) => vote.optionId === optionId))
     .map((p) => p.id);
@@ -172,19 +171,51 @@ function VoteBreakdown({
 
   // One list: who can make it first, then who can't or didn't answer.
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-3">
       {available.length === 0 ? (
-        <p className="text-muted-foreground">
-          <Trans
-            i18nKey="pollResultsNoOneAvailable"
-            defaults="No one can make it"
-          />
-        </p>
+        <BreakdownNote
+          icon={<CalendarXIcon />}
+          title={
+            <Trans
+              i18nKey="pollResultsNoOneAvailable"
+              defaults="No one can make it"
+            />
+          }
+          description={
+            <Trans
+              i18nKey="pollResultsNoOneAvailableHint"
+              defaults="Everyone said no or hasn't answered."
+            />
+          }
+        />
       ) : null}
       <BreakdownList
         entries={[...available, ...unavailable]}
         participantsById={participantsById}
       />
+    </div>
+  );
+}
+
+/** A short status in place of, or above, the list of people. */
+function BreakdownNote({
+  icon,
+  title,
+  description,
+}: {
+  icon: React.ReactNode;
+  title: React.ReactNode;
+  description: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground [&>svg]:size-4">
+        {icon}
+      </span>
+      <div className="min-w-0">
+        <p className="text-foreground">{title}</p>
+        <p className="text-muted-foreground text-xs">{description}</p>
+      </div>
     </div>
   );
 }
