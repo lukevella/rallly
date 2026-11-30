@@ -15,7 +15,7 @@ export function AuthPageDescription({
 }: {
   children: React.ReactNode;
 }) {
-  return <p className="mt-2 text-muted-foreground">{children}</p>;
+  return <p className="mt-6 text-muted-foreground">{children}</p>;
 }
 
 export function AuthPageContent({ children }: { children: React.ReactNode }) {

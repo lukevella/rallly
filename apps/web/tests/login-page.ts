@@ -29,10 +29,10 @@ export class LoginPage {
       // Handle verification code for email OTP login
       const code = await getCode(email);
       await this.page
-        .getByRole("heading", { name: "Verify your email" })
+        .getByRole("heading", { name: "Check your email" })
         .waitFor();
       await this.page
-        .getByRole("textbox", { name: "Enter your 6-digit code" })
+        .getByRole("textbox", { name: "Verification code" })
         .fill(code);
     }
 

@@ -26,6 +26,9 @@ import { InputOTP } from "@/components/input-otp";
 import { checkEmailAvailabilityAction } from "@/features/user/actions";
 import { Trans, useTranslation } from "@/i18n/client";
 import { authClient } from "@/lib/auth-client";
+import { useCooldown } from "@/lib/use-cooldown";
+
+const RESEND_COOLDOWN_SECONDS = 30;
 
 const emailSchema = z.object({
   email: z.email(),
@@ -175,11 +178,38 @@ function VerifyEmailChangeForm({
   onVerified: () => void;
 }) {
   const { t } = useTranslation();
+  const otpId = React.useId();
+  const resendCooldown = useCooldown(RESEND_COOLDOWN_SECONDS);
+  const [isResending, setIsResending] = React.useState(false);
   const form = useForm({
     defaultValues: { otp: "" },
     resolver: zodResolver(otpSchema),
   });
   const { formState } = form;
+
+  const resend = async () => {
+    setIsResending(true);
+    try {
+      const res = await authClient.emailOtp.requestEmailChange({ newEmail });
+      if (res.error) {
+        toast.error(
+          t("resendCodeError", {
+            defaultValue: "We couldn't send a new code. Please try again.",
+          }),
+        );
+        return;
+      }
+      form.clearErrors("otp");
+      resendCooldown.restart();
+      toast.success(
+        t("resendCodeSuccess", {
+          defaultValue: "We've sent the code again",
+        }),
+      );
+    } finally {
+      setIsResending(false);
+    }
+  };
 
   const handleSubmit = form.handleSubmit(async (data) => {
     const res = await authClient.emailOtp.changeEmail({
@@ -261,8 +291,43 @@ function VerifyEmailChangeForm({
             control={form.control}
             name="otp"
             render={({ field, fieldState }) => (
-              <Field>
+              <Field className="gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <FieldLabel htmlFor={otpId}>
+                    <Trans
+                      i18nKey="verificationCodeLabel"
+                      defaults="Verification code"
+                    />
+                  </FieldLabel>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto px-0 text-foreground"
+                    disabled={
+                      formState.isSubmitting ||
+                      isResending ||
+                      resendCooldown.secondsLeft > 0
+                    }
+                    onClick={resend}
+                  >
+                    {resendCooldown.secondsLeft > 0 ? (
+                      <Trans
+                        i18nKey="resendCodeIn"
+                        defaults="Resend in {seconds}s"
+                        values={{ seconds: resendCooldown.secondsLeft }}
+                      />
+                    ) : (
+                      <Trans i18nKey="resendCode" defaults="Resend" />
+                    )}
+                  </Button>
+                </div>
                 <InputOTP
+                  id={otpId}
+                  aria-label={t("verificationCodeLabel", {
+                    defaultValue: "Verification code",
+                  })}
+                  fullWidth
                   {...field}
                   disabled={formState.isSubmitting}
                   autoFocus={true}

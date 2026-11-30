@@ -52,13 +52,11 @@ test.describe.serial(() => {
       await page.getByRole("button", { name: "Continue with email" }).click();
 
       // Should show the verification code prompt (not an error) to prevent email enumeration
-      await page.getByRole("heading", { name: "Verify your email" }).waitFor();
+      await page.getByRole("heading", { name: "Check your email" }).waitFor();
 
       // The existing user should have received a sign-in OTP
       const code = await getCode(testUserEmail);
-      await page
-        .getByRole("textbox", { name: "Enter your 6-digit code" })
-        .fill(code);
+      await page.getByRole("textbox", { name: "Verification code" }).fill(code);
 
       // Existing user should be signed in
       await expectSignedInAs(page, "Test User");
@@ -73,10 +71,10 @@ test.describe.serial(() => {
 
       await page.getByRole("button", { name: "Continue with email" }).click();
 
-      await page.getByRole("heading", { name: "Verify your email" }).waitFor();
+      await page.getByRole("heading", { name: "Check your email" }).waitFor();
 
       await page
-        .getByRole("textbox", { name: "Enter your 6-digit code" })
+        .getByRole("textbox", { name: "Verification code" })
         .fill("000000");
 
       await expect(
@@ -93,13 +91,11 @@ test.describe.serial(() => {
 
       await page.getByRole("button", { name: "Continue with email" }).click();
 
-      await page.getByRole("heading", { name: "Verify your email" }).waitFor();
+      await page.getByRole("heading", { name: "Check your email" }).waitFor();
 
       const code = await getCode(testUserEmail);
 
-      await page
-        .getByRole("textbox", { name: "Enter your 6-digit code" })
-        .fill(code);
+      await page.getByRole("textbox", { name: "Verification code" }).fill(code);
 
       await expectSignedInAs(page, "Test User");
     });
@@ -114,13 +110,11 @@ test.describe.serial(() => {
 
       await page.getByRole("button", { name: "Continue with email" }).click();
 
-      await page.getByRole("heading", { name: "Verify your email" }).waitFor();
+      await page.getByRole("heading", { name: "Check your email" }).waitFor();
 
       const code = await getCode(testUserEmail);
 
-      await page
-        .getByRole("textbox", { name: "Enter your 6-digit code" })
-        .fill(code);
+      await page.getByRole("textbox", { name: "Verification code" }).fill(code);
 
       await expectSignedInAs(page, "Test User");
     });

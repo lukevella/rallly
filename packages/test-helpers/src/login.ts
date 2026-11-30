@@ -22,7 +22,7 @@ export async function loginWithEmail(
   await page.getByRole("heading", { name: "Welcome" }).first().waitFor();
 
   const nextScreen = page
-    .getByRole("heading", { name: /Verify your email|Finish logging in/ })
+    .getByRole("heading", { name: "Check your email" })
     .or(page.getByLabel("Password"))
     .first();
 
@@ -53,7 +53,7 @@ export async function loginWithEmail(
     // as the heading above applies: getByLabel matches the hidden staging
     // copy of the OTP input too, getByRole does not.
     const codeInput = page.getByRole("textbox", {
-      name: "Enter your 6-digit code",
+      name: "Verification code",
     });
     // Same hydration race as the email step: a code filled too early never
     // submits. Clearing first makes the refill register as a change.

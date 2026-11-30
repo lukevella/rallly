@@ -1,4 +1,4 @@
-import { buttonVariants } from "@rallly/ui";
+import { buttonVariants, cn } from "@rallly/ui";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -32,23 +32,13 @@ export default async function VerifyPage() {
     <AuthPageContainer>
       <AuthPageHeader>
         <AuthPageTitle>
-          {isRegistrationEnabled ? (
-            <Trans
-              t={t}
-              i18n={i18n}
-              ns="app"
-              i18nKey="verifyEmailTitle"
-              defaults="Verify your email"
-            />
-          ) : (
-            <Trans
-              t={t}
-              i18n={i18n}
-              ns="app"
-              i18nKey="loginVerifyTitle"
-              defaults="Finish logging in"
-            />
-          )}
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="checkYourEmail"
+            defaults="Check your email"
+          />
         </AuthPageTitle>
         <AuthPageDescription>
           {isRegistrationEnabled ? (
@@ -56,8 +46,8 @@ export default async function VerifyPage() {
               t={t}
               i18n={i18n}
               ns="app"
-              i18nKey="verifyEmailDescription"
-              defaults="Enter the 6-digit code we sent to <b>{email}</b>"
+              i18nKey="otpSentDescription"
+              defaults="We've sent a 6-digit code to <b>{email}</b>."
               values={{ email }}
               components={{
                 b: <strong className="font-medium text-foreground" />,
@@ -85,11 +75,10 @@ export default async function VerifyPage() {
         />
         <LinkWithRedirectTo
           href="/login"
-          className={buttonVariants({
-            size: "xl",
-            variant: "link",
-            className: "w-full",
-          })}
+          className={cn(
+            buttonVariants({ size: "xl", variant: "link" }),
+            "w-full text-foreground",
+          )}
         >
           <Trans t={t} i18n={i18n} ns="app" i18nKey="back" defaults="Back" />
         </LinkWithRedirectTo>
@@ -104,9 +93,9 @@ export async function generateMetadata(props: {
   const params = await props.params;
   const { t } = await getTranslation(params.locale);
   return {
-    title: t("verifyEmail", {
+    title: t("checkYourEmail", {
       ns: "app",
-      defaultValue: "Verify your email",
+      defaultValue: "Check your email",
     }),
   };
 }

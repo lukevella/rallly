@@ -23,7 +23,7 @@ export class RegisterPage {
     // so submitting more than once is safe.
     await expect(async () => {
       const verifyHeading = this.page.getByRole("heading", {
-        name: "Verify your email",
+        name: "Check your email",
       });
       // A previous attempt may have submitted successfully with the
       // navigation landing only after its wait expired — the login form is
@@ -46,7 +46,7 @@ export class RegisterPage {
     // Handle verification code
     const code = await getCode(email);
     await this.page
-      .getByRole("textbox", { name: "Enter your 6-digit code" })
+      .getByRole("textbox", { name: "Verification code" })
       .fill(code);
 
     // New accounts have no name and go through onboarding. The space name
