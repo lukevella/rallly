@@ -112,7 +112,7 @@ test.describe("poll admin page", () => {
     await pickBest.click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Choose who to notify" }),
+      dialog.getByRole("heading", { name: "Select who to notify" }),
     ).toBeVisible();
 
     // Everyone with an email starts selected; Carol has none to send to.
@@ -121,10 +121,6 @@ test.describe("poll admin page", () => {
     await expect(dialog.getByLabel("Carol")).toBeDisabled();
     await dialog.getByLabel("Bob").uncheck();
 
-    await dialog.getByRole("button", { name: "Next" }).click();
-    await expect(
-      dialog.getByRole("heading", { name: "Review and finalize" }),
-    ).toBeVisible();
     await dialog
       .getByRole("button", { name: "Finalize and notify 1 participant" })
       .click();

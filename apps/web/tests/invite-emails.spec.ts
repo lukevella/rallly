@@ -14,7 +14,7 @@ import { createSpaceInDb, createUserInDb, loginWithEmail } from "./test-utils";
  * the booking sends its first batch and the minute cron drains the queue.
  * The first suite seeds a booked event with a queued email, runs the cron
  * and asserts on mailpit and the queue row; the second books through the
- * finalize wizard.
+ * finalize dialog.
  */
 
 const CRON_SECRET = process.env.CRON_SECRET;
@@ -367,7 +367,6 @@ test.describe("Booking a poll", () => {
     // Everyone with an email starts selected; keep only the first Alice.
     await dialog.getByLabel("Alice Again").uncheck();
     await dialog.getByLabel("Bob").uncheck();
-    await dialog.getByRole("button", { name: "Next" }).click();
     await dialog
       .getByRole("button", { name: "Finalize and notify 1 participant" })
       .click();
