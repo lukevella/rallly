@@ -4,19 +4,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import { posthog } from "@rallly/posthog/client";
 import { Button } from "@rallly/ui/button";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@rallly/ui/form";
+import { Field, FieldError, FieldLabel } from "@rallly/ui/field";
+import { Form } from "@rallly/ui/form";
 import { toast } from "@rallly/ui/sonner";
 import { InfoIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import React from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import * as z from "zod";
 
 import { InputOTP } from "@/components/input-otp";
@@ -51,6 +45,9 @@ export function OTPForm({
   const isCaptchaEnabled = useFeatureFlag("captcha");
   const isTurnstileEnabled = isCaptchaEnabled && !!turnstileSiteKey;
   const turnstileRef = React.useRef<TurnstileInstance>(null);
+  const otpId = React.useId();
+  const helpId = React.useId();
+  const errorId = React.useId();
   const resendCooldown = useCooldown(RESEND_COOLDOWN_SECONDS);
   const [isResending, setIsResending] = React.useState(false);
   const form = useForm({
@@ -185,19 +182,19 @@ export function OTPForm({
     <div className="space-y-6">
       <Form {...form}>
         <form className="space-y-4" onSubmit={handleSubmit}>
-          <FormField
+          <Controller
             control={form.control}
             name="otp"
-            render={({ field }) => {
+            render={({ field, fieldState }) => {
               return (
-                <FormItem className="gap-2.5">
+                <Field className="gap-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <FormLabel>
+                    <FieldLabel htmlFor={otpId}>
                       <Trans
                         i18nKey="verificationCodeLabel"
                         defaults="Verification code"
                       />
-                    </FormLabel>
+                    </FieldLabel>
                     <Button
                       type="button"
                       variant="link"
@@ -219,19 +216,22 @@ export function OTPForm({
                       )}
                     </Button>
                   </div>
-                  <FormControl>
-                    <InputOTP
-                      fullWidth
-                      disabled={isBusy}
-                      autoFocus={true}
-                      onValidCode={() => {
-                        handleSubmit();
-                      }}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
+                  <InputOTP
+                    id={otpId}
+                    fullWidth
+                    disabled={isBusy}
+                    autoFocus={true}
+                    onValidCode={() => {
+                      handleSubmit();
+                    }}
+                    aria-invalid={fieldState.invalid}
+                    aria-describedby={
+                      fieldState.invalid ? `${helpId} ${errorId}` : helpId
+                    }
+                    {...field}
+                  />
+                  <FieldError id={errorId} errors={[fieldState.error]} />
+                </Field>
               );
             }}
           />
@@ -253,7 +253,10 @@ export function OTPForm({
           </Button>
         </form>
       </Form>
-      <p className="flex items-center gap-2.5 rounded-lg bg-muted px-3 py-2.5 text-muted-foreground text-sm">
+      <p
+        id={helpId}
+        className="flex items-center gap-2.5 rounded-lg bg-muted px-3 py-2.5 text-muted-foreground text-sm"
+      >
         <InfoIcon className="size-4 shrink-0" />
         <Trans
           i18nKey="verificationCodeHelp"

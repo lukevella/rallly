@@ -22,7 +22,7 @@ export async function loginWithEmail(
   await page.getByRole("heading", { name: "Welcome" }).first().waitFor();
 
   const nextScreen = page
-    .getByRole("heading", { name: /Verify your email|Finish logging in/ })
+    .getByRole("heading", { name: "Check your email" })
     .or(page.getByLabel("Password"))
     .first();
 

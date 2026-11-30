@@ -23,7 +23,7 @@ export class RegisterPage {
     // so submitting more than once is safe.
     await expect(async () => {
       const verifyHeading = this.page.getByRole("heading", {
-        name: "Verify your email",
+        name: "Check your email",
       });
       // A previous attempt may have submitted successfully with the
       // navigation landing only after its wait expired — the login form is

@@ -52,7 +52,7 @@ test.describe.serial(() => {
       await page.getByRole("button", { name: "Continue with email" }).click();
 
       // Should show the verification code prompt (not an error) to prevent email enumeration
-      await page.getByRole("heading", { name: "Verify your email" }).waitFor();
+      await page.getByRole("heading", { name: "Check your email" }).waitFor();
 
       // The existing user should have received a sign-in OTP
       const code = await getCode(testUserEmail);
@@ -73,7 +73,7 @@ test.describe.serial(() => {
 
       await page.getByRole("button", { name: "Continue with email" }).click();
 
-      await page.getByRole("heading", { name: "Verify your email" }).waitFor();
+      await page.getByRole("heading", { name: "Check your email" }).waitFor();
 
       await page
         .getByRole("textbox", { name: "Enter your 6-digit code" })
@@ -93,7 +93,7 @@ test.describe.serial(() => {
 
       await page.getByRole("button", { name: "Continue with email" }).click();
 
-      await page.getByRole("heading", { name: "Verify your email" }).waitFor();
+      await page.getByRole("heading", { name: "Check your email" }).waitFor();
 
       const code = await getCode(testUserEmail);
 
@@ -114,7 +114,7 @@ test.describe.serial(() => {
 
       await page.getByRole("button", { name: "Continue with email" }).click();
 
-      await page.getByRole("heading", { name: "Verify your email" }).waitFor();
+      await page.getByRole("heading", { name: "Check your email" }).waitFor();
 
       const code = await getCode(testUserEmail);
 
