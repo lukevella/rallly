@@ -1,6 +1,6 @@
 import type React from "react";
 import { Suspense } from "react";
-import { loadOptionalAdminPoll } from "@/features/poll/loaders";
+import { loadOptionalManagedPoll } from "@/features/poll/loaders";
 import { PollPageShell } from "./components/poll-page-shell";
 import { PollPageShellSkeleton } from "./components/poll-page-skeleton";
 
@@ -30,7 +30,7 @@ async function PollLayout({
   children: React.ReactNode;
 }) {
   const { pollId } = await params;
-  const data = await loadOptionalAdminPoll(pollId);
+  const data = await loadOptionalManagedPoll(pollId);
 
   // No poll: the page's notFound() renders the poll 404 without a header.
   if (!data) {

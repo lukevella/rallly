@@ -1,4 +1,4 @@
-import { loadAdminPoll, loadPollActivity } from "@/features/poll/loaders";
+import { loadManagedPoll, loadPollActivity } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { PollActivitySection } from "../components/poll-activity";
 import { PollAdminProvider } from "../components/poll-page-shell";
@@ -12,12 +12,12 @@ export default async function Page({
 }) {
   const { pollId } = await params;
   const [data, space] = await Promise.all([
-    loadAdminPoll(pollId),
+    loadManagedPoll(pollId),
     loadActiveSpace(),
   ]);
   const { poll } = data;
 
-  // loadAdminPoll admits only effective members of the poll's space, or
+  // loadManagedPoll admits only effective members of the poll's space, or
   // the creator of a poll in no space, so the poll is the user's to bring
   // into the active space.
   if (poll.spaceId !== space.id) {

@@ -21,6 +21,8 @@ import type { PollStatus } from "@/features/poll/schema";
 import { loadActiveSpaceContentScope } from "@/features/space/loaders";
 import { getUser } from "@/features/user/data";
 import { getSession } from "@/lib/auth";
+import { getPathname } from "@/lib/pathname";
+import { buildSafeRedirectUrl } from "@/lib/utils/redirect";
 
 export const loadPolls = cache(
   async ({
@@ -93,20 +95,25 @@ export const loadPollDetails = cache(async (pollId: string) => {
 /**
  * The poll as its host sees it: every response with its note and edit link,
  * every comment. Access is proven once here, so nothing downstream checks
- * again. Anyone else lands on the invite page, the same place a guest does.
+ * again. The callers decide what a visitor without access sees.
  */
-export const loadAdminPoll = cache(async (pollId: string) => {
-  const poll = await loadPollDetails(pollId);
+const resolveAdminPoll = cache(async (pollId: string) => {
+  const [poll, session] = await Promise.all([
+    loadPollDetails(pollId),
+    getSession(),
+  ]);
+  const user = session?.user ?? null;
 
   if (!poll) {
-    notFound();
+    return { status: "notFound", user } as const;
   }
 
-  const session = await getSession();
-  const user = session?.user;
+  if (!user) {
+    return { status: "unauthenticated", user } as const;
+  }
 
-  if (!user || !(await canUserManagePoll(user, poll))) {
-    redirect(`/invite/${pollId}`);
+  if (!(await canUserManagePoll(user, poll))) {
+    return { status: "forbidden", user } as const;
   }
 
   const [participants, comments] = await Promise.all([
@@ -115,24 +122,72 @@ export const loadAdminPoll = cache(async (pollId: string) => {
   ]);
 
   return {
-    poll,
-    // The host gets each response's edit link, the one its confirmation
-    // email carried, to hand to a respondent who left no email. Built from
-    // the same path so the two can never diverge.
-    participants: participants.map(({ token, ...participant }) => ({
-      ...participant,
-      hidden: false,
-      editUrl: shortUrl(getPollInvitePath({ pollId, token })),
-    })),
-    comments,
+    status: "ok",
     user,
-  };
+    data: {
+      poll,
+      // The host gets each response's edit link, the one its confirmation
+      // email carried, to hand to a respondent who left no email. Built from
+      // the same path so the two can never diverge.
+      participants: participants.map(({ token, ...participant }) => ({
+        ...participant,
+        hidden: false,
+        editUrl: shortUrl(getPollInvitePath({ pollId, token })),
+      })),
+      comments,
+      user,
+    },
+  } as const;
 });
 
-/** loadAdminPoll, or null for a missing poll instead of a 404. */
-export const loadOptionalAdminPoll = cache(async (pollId: string) => {
-  const poll = await loadPollDetails(pollId);
-  return poll ? loadAdminPoll(pollId) : null;
+/**
+ * The host's poll for the guest-capable /poll/[urlId] page. Anyone without
+ * access lands on the invite page, the same place a guest does.
+ */
+export const loadAdminPoll = cache(async (pollId: string) => {
+  const result = await resolveAdminPoll(pollId);
+
+  if (result.status === "notFound") {
+    notFound();
+  }
+
+  if (result.status !== "ok") {
+    redirect(`/invite/${pollId}`);
+  }
+
+  return result.data;
+});
+
+/**
+ * The host's poll for the dashboard's /polls/[pollId] pages, which require
+ * an account: a visitor who is logged out or a guest goes to the login page
+ * and comes back here; a signed-in user who can't manage the poll gets the
+ * same 404 as a missing poll, so the page never reveals that it exists.
+ */
+export const loadManagedPoll = cache(async (pollId: string) => {
+  const data = await loadOptionalManagedPoll(pollId);
+
+  if (!data) {
+    notFound();
+  }
+
+  return data;
+});
+
+/** loadManagedPoll, or null instead of a 404. Still redirects to login. */
+export const loadOptionalManagedPoll = cache(async (pollId: string) => {
+  const result = await resolveAdminPoll(pollId);
+
+  if (!result.user || result.user.isGuest) {
+    redirect(
+      buildSafeRedirectUrl({
+        destination: "/login",
+        returnUrl: await getPathname(),
+      }),
+    );
+  }
+
+  return result.status === "ok" ? result.data : null;
 });
 
 // The meeting is minted from the poll owner's account at booking, whoever

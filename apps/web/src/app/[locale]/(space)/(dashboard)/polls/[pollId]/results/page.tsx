@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { loadPollInvites } from "@/features/poll/invite/loaders";
-import { loadAdminPoll } from "@/features/poll/loaders";
+import { loadManagedPoll } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { PollExport } from "../components/poll-export";
 import { PollAdminProvider } from "../components/poll-page-shell";
@@ -20,14 +20,14 @@ export default async function Page({
 }) {
   const { pollId } = await params;
   const [data, space, invites, cookieStore] = await Promise.all([
-    loadAdminPoll(pollId),
+    loadManagedPoll(pollId),
     loadActiveSpace(),
     loadPollInvites(pollId),
     cookies(),
   ]);
   const { poll } = data;
 
-  // loadAdminPoll admits only effective members of the poll's space, or
+  // loadManagedPoll admits only effective members of the poll's space, or
   // the creator of a poll in no space, so the poll is the user's to bring
   // into the active space.
   if (poll.spaceId !== space.id) {

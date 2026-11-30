@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { listParticipantIdsByToken } from "@/features/poll/data";
-import { loadAdminPoll } from "@/features/poll/loaders";
+import { loadManagedPoll } from "@/features/poll/loaders";
 import { getSession } from "@/lib/auth";
 import { getBallotSource, listPollInvites } from "./data";
 import { projectBallot } from "./utils";
@@ -37,7 +37,7 @@ export const loadInviteBallot = cache(
  * no responses, so the thumbnail shows the dates without anyone's results.
  */
 export const loadInviteBallotPreview = cache(async (pollId: string) => {
-  await loadAdminPoll(pollId);
+  await loadManagedPoll(pollId);
   const source = await getBallotSource({ pollId });
   return source
     ? projectBallot({
@@ -49,6 +49,6 @@ export const loadInviteBallotPreview = cache(async (pollId: string) => {
 
 /** The poll's live email invites, for its host. */
 export const loadPollInvites = cache(async (pollId: string) => {
-  await loadAdminPoll(pollId);
+  await loadManagedPoll(pollId);
   return listPollInvites({ pollId });
 });
