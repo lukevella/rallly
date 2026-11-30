@@ -4,19 +4,8 @@ import { posthog } from "@rallly/posthog/client";
 import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
-import {
-  CalendarCheckIcon,
-  CalendarXIcon,
-  ChevronDownIcon,
-  UsersIcon,
-} from "lucide-react";
+import { CalendarCheckIcon, ChevronDownIcon } from "lucide-react";
 import React from "react";
-import {
-  EmptyState,
-  EmptyStateDescription,
-  EmptyStateIcon,
-  EmptyStateTitle,
-} from "@/components/empty-state";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { usePoll } from "@/features/poll/client";
 import type { VoteType } from "@/features/poll/constants";
@@ -160,14 +149,9 @@ function VoteBreakdown({
 }) {
   if (participants.length === 0) {
     return (
-      <EmptyState className="py-4">
-        <EmptyStateIcon>
-          <UsersIcon />
-        </EmptyStateIcon>
-        <EmptyStateTitle>
-          <Trans i18nKey="pollResultsNoVotes" defaults="No responses yet" />
-        </EmptyStateTitle>
-      </EmptyState>
+      <p className="text-muted-foreground">
+        <Trans i18nKey="pollResultsNoVotes" defaults="No responses yet" />
+      </p>
     );
   }
 
@@ -186,35 +170,22 @@ function VoteBreakdown({
     ...noAnswer.map((id) => ({ id, type: undefined })),
   ];
 
-  if (available.length === 0) {
-    return (
-      <EmptyState className="py-4">
-        <EmptyStateIcon>
-          <CalendarXIcon />
-        </EmptyStateIcon>
-        <EmptyStateTitle>
+  // One list: who can make it first, then who can't or didn't answer.
+  return (
+    <div className="flex flex-col gap-2.5">
+      {available.length === 0 ? (
+        <p className="text-muted-foreground">
           <Trans
             i18nKey="pollResultsNoOneAvailable"
             defaults="No one can make it"
           />
-        </EmptyStateTitle>
-        <EmptyStateDescription>
-          <Trans
-            i18nKey="pollResultsNoOneAvailableDescription"
-            defaults="{count, plural, one {# participant said no or didn't answer for this date.} other {# participants said no or didn't answer for this date.}}"
-            values={{ count: unavailable.length }}
-          />
-        </EmptyStateDescription>
-      </EmptyState>
-    );
-  }
-
-  // One list: who can make it first, then who can't or didn't answer.
-  return (
-    <BreakdownList
-      entries={[...available, ...unavailable]}
-      participantsById={participantsById}
-    />
+        </p>
+      ) : null}
+      <BreakdownList
+        entries={[...available, ...unavailable]}
+        participantsById={participantsById}
+      />
+    </div>
   );
 }
 
