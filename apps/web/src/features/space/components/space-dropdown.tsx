@@ -25,7 +25,6 @@ import {
 import { usePathname } from "next/navigation";
 import React from "react";
 import { Link } from "@/components/link";
-import { RouterLoadingIndicator } from "@/components/router-loading-indicator";
 import { setActiveSpaceAction } from "@/features/space/actions";
 import { useSpace } from "@/features/space/client";
 import { SpaceTierLabel } from "@/features/space/components/space-tier";
@@ -165,7 +164,6 @@ export function SpaceDropdown({
         </p>
       </div>
       <CreateSpaceDialog {...newSpaceDialog.dialogProps} />
-      {isSwitching ? <RouterLoadingIndicator /> : null}
     </>
   );
 }

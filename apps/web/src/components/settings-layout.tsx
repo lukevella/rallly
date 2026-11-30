@@ -1,4 +1,5 @@
 import { cn } from "@rallly/ui";
+import { Skeleton } from "@rallly/ui/skeleton";
 
 export function SettingsPage({
   children,
@@ -94,4 +95,49 @@ export function SettingsPageContent({
   className?: string;
 }) {
   return <div className={cn("flex flex-col gap-6", className)}>{children}</div>;
+}
+
+function SettingsSectionSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className="flex flex-col gap-6 rounded-2xl border border-card-border bg-card p-4">
+      <div>
+        <div className="flex h-6 items-center">
+          <Skeleton className="h-4 w-32" />
+        </div>
+        <div className="mt-0.5 flex h-5 items-center">
+          <Skeleton className="h-3.5 w-64 max-w-full" />
+        </div>
+      </div>
+      <div className="space-y-4">
+        {Array.from({ length: rows }, (_, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
+          <Skeleton key={i} className="h-9 w-full rounded-control" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The outline every settings page shares, while its content loads. */
+export function SettingsPageSkeleton() {
+  return (
+    <div aria-hidden>
+      <SettingsPage>
+        <SettingsPageHeader>
+          <div className="flex h-[1.5625rem] items-center">
+            <Skeleton className="h-5 w-40" />
+          </div>
+          <div className="flex h-5 items-center">
+            <Skeleton className="h-3.5 w-72 max-w-full" />
+          </div>
+        </SettingsPageHeader>
+        <SettingsPageContent>
+          <div className="space-y-6">
+            <SettingsSectionSkeleton rows={3} />
+            <SettingsSectionSkeleton rows={1} />
+          </div>
+        </SettingsPageContent>
+      </SettingsPage>
+    </div>
+  );
 }
