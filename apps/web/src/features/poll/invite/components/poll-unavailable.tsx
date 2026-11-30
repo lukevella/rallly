@@ -24,9 +24,13 @@ function PollUnavailableShell({
 }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <main id="main-content" tabIndex={-1} className="flex-1 p-4 pt-10">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex flex-1 flex-col p-4 pt-10"
+      >
         <DefaultLogo className="mx-auto" />
-        <EmptyState className="py-12">{children}</EmptyState>
+        <EmptyState className="flex-1 py-12">{children}</EmptyState>
       </main>
       {footerLinks.length > 0 ? (
         <footer className="flex justify-center p-4 pb-10">
