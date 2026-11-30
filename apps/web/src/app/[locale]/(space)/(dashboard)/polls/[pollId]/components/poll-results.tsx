@@ -28,6 +28,7 @@ import {
   TrashIcon,
   UsersIcon,
 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import React from "react";
 import {
   EmptyState,
@@ -88,9 +89,30 @@ export function PollResults({
 }) {
   const { t } = useTranslation();
   const { formatDateTime } = useDateTime();
-  const [sort, setSort] = React.useState<Sort>("popularity");
   const poll = usePoll();
-  const [view, setView] = React.useState<View>("list");
+  const searchParams = useSearchParams();
+  const sort: Sort =
+    searchParams.get("sort") === "date" ? "date" : "popularity";
+  const view: View = searchParams.get("view") === "table" ? "table" : "list";
+  // Client-only display state, so write the URL without a server round trip.
+  const setSearchParam = (
+    name: string,
+    value: string,
+    defaultValue: string,
+  ) => {
+    const params = new URLSearchParams(searchParams);
+    if (value === defaultValue) {
+      params.delete(name);
+    } else {
+      params.set(name, value);
+    }
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}`,
+    );
+  };
   const finalizeDialog = useDialog();
   const [pickedOptionId, setPickedOptionId] = React.useState<string>();
 
@@ -173,7 +195,7 @@ export function PollResults({
                 aria-label={t("pollResultsView", { defaultValue: "View" })}
                 value={view}
                 onValueChange={(value) => {
-                  setView(value as View);
+                  setSearchParam("view", value as View, "list");
                   posthog?.capture("poll_page:results_view_change", {
                     ...pollEventProperties({
                       pollId: poll.id,
@@ -210,7 +232,7 @@ export function PollResults({
                         spaceId: poll.spaceId,
                       }),
                     });
-                    setSort(value as Sort);
+                    setSearchParam("sort", value as Sort, "popularity");
                   }}
                 >
                   <SegmentedControlItem
