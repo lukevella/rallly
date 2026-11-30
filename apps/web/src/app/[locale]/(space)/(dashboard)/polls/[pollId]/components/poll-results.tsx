@@ -397,20 +397,29 @@ function AvailabilityBar({
   ifNeedBe: number;
   total: number;
 }) {
-  const percent = (count: number) => (total > 0 ? (count / total) * 100 : 0);
+  const available = yes + ifNeedBe;
+  const percent = (count: number, of: number) =>
+    of > 0 ? (count / of) * 100 : 0;
   return (
     <div
       aria-hidden="true"
-      className="flex h-2 w-full overflow-hidden rounded-full bg-foreground/10"
+      className="h-2 w-full overflow-hidden rounded-full bg-foreground/10"
     >
+      {/* The fill is its own rounded bar, so its end is round wherever it stops. */}
       <div
-        className="h-full w-(--width) bg-green-500"
-        style={{ "--width": `${percent(yes)}%` } as React.CSSProperties}
-      />
-      <div
-        className="h-full w-(--width) bg-amber-400"
-        style={{ "--width": `${percent(ifNeedBe)}%` } as React.CSSProperties}
-      />
+        className="flex h-full w-(--width) overflow-hidden rounded-full"
+        style={
+          { "--width": `${percent(available, total)}%` } as React.CSSProperties
+        }
+      >
+        <div
+          className="h-full w-(--width) bg-green-500"
+          style={
+            { "--width": `${percent(yes, available)}%` } as React.CSSProperties
+          }
+        />
+        <div className="h-full grow bg-amber-400" />
+      </div>
     </div>
   );
 }
