@@ -1,7 +1,7 @@
 import { loadAdminPoll, loadPollActivity } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { PollActivitySection } from "../components/poll-activity";
-import { PollPageShell } from "../components/poll-page-shell";
+import { PollAdminProvider } from "../components/poll-page-shell";
 import { PollSpaceGate } from "../components/poll-space-gate";
 import Loading from "./loading";
 
@@ -32,13 +32,13 @@ export default async function Page({
   const activity = await loadPollActivity(pollId);
 
   return (
-    <PollPageShell data={data}>
+    <PollAdminProvider data={data}>
       <PollActivitySection
         activity={activity}
         comments={data.comments}
         participants={data.participants}
         timeZone={poll.timeZone}
       />
-    </PollPageShell>
+    </PollAdminProvider>
   );
 }

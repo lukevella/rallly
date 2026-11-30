@@ -10,8 +10,8 @@ import {
 import { RouterLoadingIndicator } from "@/components/router-loading-indicator";
 import { PollBreadcrumb } from "./poll-breadcrumb";
 
-/** The shared header's outline (title and the three tabs) over a page's own. */
-export function PollPageSkeleton({ children }: { children: React.ReactNode }) {
+/** The shared header's outline (title and the three tabs), while the poll loads. */
+export function PollPageShellSkeleton() {
   return (
     <>
       <RouterLoadingIndicator />
@@ -30,14 +30,20 @@ export function PollPageSkeleton({ children }: { children: React.ReactNode }) {
             </div>
           </PageColumn>
         </PageHeader>
-        <PageContent>
-          <PageColumn>
-            <div aria-hidden className="flex flex-col gap-8 px-4 pt-6 pb-16">
-              {children}
-            </div>
-          </PageColumn>
-        </PageContent>
+        <PageContent />
       </PageShell>
+    </>
+  );
+}
+
+/** A tab's content outline, under the header the layout keeps in place. */
+export function PollPageSkeleton({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      <RouterLoadingIndicator />
+      <div aria-hidden className="flex flex-col gap-8">
+        {children}
+      </div>
     </>
   );
 }

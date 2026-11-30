@@ -12,7 +12,7 @@ import { getDeviceDateTimeConfig } from "@/lib/datetime/server";
 import { InvitePagePreview } from "./components/invite-page-preview";
 import { PollDetails } from "./components/poll-details";
 import { PollInvitees } from "./components/poll-invitees";
-import { PollPageShell } from "./components/poll-page-shell";
+import { PollAdminProvider } from "./components/poll-page-shell";
 import { PollParticipants } from "./components/poll-participants";
 import { PollQuickActions } from "./components/poll-quick-actions";
 import { PollSpaceGate } from "./components/poll-space-gate";
@@ -64,7 +64,7 @@ export default async function Page({
   }));
 
   return (
-    <PollPageShell data={data}>
+    <PollAdminProvider data={data}>
       {/* The actions sit close to the card they act on. */}
       <div className="flex flex-col gap-4">
         <PollQuickActions
@@ -119,6 +119,6 @@ export default async function Page({
           />
         }
       />
-    </PollPageShell>
+    </PollAdminProvider>
   );
 }

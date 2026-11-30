@@ -2,7 +2,7 @@ import { loadPollInvites } from "@/features/poll/invite/loaders";
 import { loadAdminPoll } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { PollExport } from "../components/poll-export";
-import { PollPageShell } from "../components/poll-page-shell";
+import { PollAdminProvider } from "../components/poll-page-shell";
 import { PollResults } from "../components/poll-results";
 import { PollSpaceGate } from "../components/poll-space-gate";
 import { PollStatusCard } from "../components/poll-status-card";
@@ -39,7 +39,7 @@ export default async function Page({
   );
 
   return (
-    <PollPageShell data={data}>
+    <PollAdminProvider data={data}>
       <PollStatusCard
         pollId={poll.id}
         status={poll.status}
@@ -59,6 +59,6 @@ export default async function Page({
         canPick={poll.status !== "scheduled"}
       />
       <PollExport />
-    </PollPageShell>
+    </PollAdminProvider>
   );
 }
