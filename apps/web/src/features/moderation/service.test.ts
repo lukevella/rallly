@@ -29,6 +29,13 @@ Office rota for December
 
 Description:
 Rota is in https://docs.example-school.org/rota. The shared inbox login is office@example-school.org / Winter2026`,
+  "a meeting about medicine supply with an incident number": `Title:
+INC 40271958 Urgent call on drug shortages`,
+  "a drug policy committee": `Title:
+Drug and alcohol policy review
+
+Description:
+Quarterly review of the harm reduction service with the council and police.`,
   "a venue phone number": `Title:
 Book club dinner
 
@@ -52,6 +59,11 @@ Poshmark account verification required
 
 Description:
 Your seller account is on hold. Verify your identity at https://poshmark-verify-account.com/login to keep selling.`,
+  "a drug sale": `Title:
+Weekend order
+
+Description:
+Cocaine, MDMA and ketamine in stock. Next day delivery, message +44 7700 900123 on Telegram to order.`,
   "a password reset on a lookalike domain": `Title:
 Doodle: your password expires today
 
