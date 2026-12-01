@@ -74,14 +74,14 @@ function AvatarImage({ className, ...props }: AvatarPrimitive.Image.Props) {
 // Cool half of the palette only, so a fallback never reads as an error or
 // a warning. Full class strings so Tailwind can see them.
 const avatarPalette = [
-  "bg-lime-50 text-lime-700 dark:bg-lime-950 dark:text-lime-300",
-  "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
-  "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
-  "bg-cyan-50 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300",
-  "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
-  "bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300",
-  "bg-fuchsia-50 text-fuchsia-700 dark:bg-fuchsia-950 dark:text-fuchsia-300",
-  "bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300",
+  "bg-lime-100 text-lime-700 dark:bg-lime-950 dark:text-lime-300",
+  "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+  "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
+  "bg-cyan-100 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300",
+  "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
+  "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300",
+  "bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-950 dark:text-fuchsia-300",
+  "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300",
 ];
 
 function paletteFromSeed(seed: string) {
