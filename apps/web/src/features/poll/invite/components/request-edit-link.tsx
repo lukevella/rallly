@@ -32,15 +32,21 @@ export function RequestEditLink({ pollId }: { pollId: string }) {
   const [sentTo, setSentTo] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState(false);
+  // Bumped each time the sheet opens, so a request from an earlier opening
+  // that finishes late does not replace the form in this one.
+  const openingRef = React.useRef(0);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
+    const opening = openingRef.current;
     const email = String(new FormData(event.currentTarget).get("email") ?? "");
     setPending(true);
     setError(null);
     const result = await runBallotAction(() =>
       requestResponseEditLinksAction({ pollId, email }),
     );
+    if (opening !== openingRef.current) return;
     setPending(false);
     if (result.ok) {
       posthog?.capture("poll_vote:edit_link_request_submit", {
@@ -68,8 +74,10 @@ export function RequestEditLink({ pollId }: { pollId: string }) {
           posthog?.capture("poll_vote:already_voted_click", {
             poll_id: pollId,
           });
+          openingRef.current += 1;
           setSentTo(null);
           setError(null);
+          setPending(false);
           dialog.trigger();
         }}
       >
@@ -136,6 +144,7 @@ export function RequestEditLink({ pollId }: { pollId: string }) {
                   type="submit"
                   variant="primary"
                   loading={pending}
+                  disabled={pending}
                   className="self-start"
                 >
                   <Trans i18nKey="sendLink" defaults="Send link" />
