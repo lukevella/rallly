@@ -181,7 +181,7 @@ export const loadOptionalActiveSpace = cache(async () => {
 // Upcoming and past are measured against the viewer's present, so the device
 // zone wins; the stored preference is a fallback for devices whose zone
 // cookie hasn't been set yet. The session zone override never applies.
-const loadViewerTimeZone = cache(async () => {
+export const loadViewerTimeZone = cache(async () => {
   const [user, deviceTimeZone] = await Promise.all([
     loadUser(),
     getDeviceTimeZone(),

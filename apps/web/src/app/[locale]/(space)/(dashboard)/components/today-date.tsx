@@ -1,29 +1,29 @@
-"use client";
-
-import { Trans } from "@/i18n/client";
-import { useDateTimeConfig } from "@/lib/datetime/client";
+import { Trans } from "react-i18next/TransWithoutContext";
+import { loadViewerTimeZone } from "@/features/space/loaders";
+import { getTranslation } from "@/i18n/server";
 import { formatDateTime } from "@/lib/datetime/format";
-import { useHydrated } from "@/lib/datetime/use-hydrated";
 
-// "Now" is read only after hydration, in the viewer's zone, so the server
-// never renders a date the browser disagrees with.
-export function TodayDate({ className }: { className?: string }) {
-  const hydrated = useHydrated();
-  const { locale, timeZone } = useDateTimeConfig();
-
-  if (!hydrated || !timeZone) {
-    return <p className={className}> </p>;
-  }
+// Rendered on the server in the viewer's device zone so the line takes its
+// space from the first paint. The page is request bound (session reads), so
+// reading "now" here is safe.
+export async function TodayDate({ className }: { className?: string }) {
+  const [{ t, i18n }, timeZone] = await Promise.all([
+    getTranslation(),
+    loadViewerTimeZone(),
+  ]);
 
   return (
     <p className={className}>
       <Trans
+        t={t}
+        i18n={i18n}
+        ns="app"
         i18nKey="homeTodayIs"
         defaults="Today is {date}"
         values={{
           date: formatDateTime(new Date(), {
             preset: "dateFull",
-            locale,
+            locale: i18n.language,
             timeZone,
           }),
         }}
