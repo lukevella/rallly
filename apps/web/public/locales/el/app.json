@@ -1315,7 +1315,6 @@
   "voteStatusClosedResponded": "Κλειστή. Απαντήσατε ως {name}",
   "voteStatusLabel": "Κατάσταση",
   "voteStatusPassed": "Αυτές οι ώρες έχουν περάσει",
-  "voteStatusRespondedAs": "Απαντήσατε ως {name}",
   "voteStatusScheduledFor": "Προγραμματισμένο για <date></date>",
   "voteStatusUnsaved": "Μη αποθηκευμένες αλλαγές",
   "voteSummaryAvailable": "{availableCount} από {total} διαθέσιμες",

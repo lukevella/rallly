@@ -1315,7 +1315,6 @@
   "voteStatusClosedResponded": "已結束。您以 {name} 的身分回覆",
   "voteStatusLabel": "狀態",
   "voteStatusPassed": "這些時間已經過去",
-  "voteStatusRespondedAs": "您以 {name} 的身分回覆",
   "voteStatusScheduledFor": "排定於 <date></date>",
   "voteStatusUnsaved": "未儲存的變更",
   "voteSummaryAvailable": "{total} 個時間中有 {availableCount} 個可參加",

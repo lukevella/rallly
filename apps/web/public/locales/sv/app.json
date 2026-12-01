@@ -1315,7 +1315,6 @@
   "voteStatusClosedResponded": "Stängd. Du svarade som {name}",
   "voteStatusLabel": "Status",
   "voteStatusPassed": "Dessa tider har passerat",
-  "voteStatusRespondedAs": "Du svarade som {name}",
   "voteStatusScheduledFor": "Schemalagd till <date></date>",
   "voteStatusUnsaved": "Osparade ändringar",
   "voteSummaryAvailable": "{availableCount} av {total} tillgängliga",

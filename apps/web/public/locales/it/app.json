@@ -1315,7 +1315,6 @@
   "voteStatusClosedResponded": "Chiuso. Hai risposto come {name}",
   "voteStatusLabel": "Stato",
   "voteStatusPassed": "Questi orari sono passati",
-  "voteStatusRespondedAs": "Hai risposto come {name}",
   "voteStatusScheduledFor": "Programmato per <date></date>",
   "voteStatusUnsaved": "Modifiche non salvate",
   "voteSummaryAvailable": "{availableCount} di {total} disponibili",

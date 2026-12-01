@@ -1315,7 +1315,6 @@
   "voteStatusClosedResponded": "Suljettu. Vastasit nimellä {name}",
   "voteStatusLabel": "Tila",
   "voteStatusPassed": "Nämä ajat ovat menneet",
-  "voteStatusRespondedAs": "Vastasit nimellä {name}",
   "voteStatusScheduledFor": "Ajastettu ajalle <date></date>",
   "voteStatusUnsaved": "Tallentamattomia muutoksia",
   "voteSummaryAvailable": "{availableCount} / {total} sopii",

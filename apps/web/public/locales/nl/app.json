@@ -1315,7 +1315,6 @@
   "voteStatusClosedResponded": "Gesloten. Je hebt geantwoord als {name}",
   "voteStatusLabel": "Status",
   "voteStatusPassed": "Deze tijden zijn voorbij",
-  "voteStatusRespondedAs": "Je hebt geantwoord als {name}",
   "voteStatusScheduledFor": "Gepland voor <date></date>",
   "voteStatusUnsaved": "Niet-opgeslagen wijzigingen",
   "voteSummaryAvailable": "{availableCount} van {total} beschikbaar",

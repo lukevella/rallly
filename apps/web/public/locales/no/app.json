@@ -1315,7 +1315,6 @@
   "voteStatusClosedResponded": "Stengt. Du svarte som {name}",
   "voteStatusLabel": "Status",
   "voteStatusPassed": "Disse tidene har passert",
-  "voteStatusRespondedAs": "Du svarte som {name}",
   "voteStatusScheduledFor": "Planlagt til <date></date>",
   "voteStatusUnsaved": "Ulagrede endringer",
   "voteSummaryAvailable": "{availableCount} av {total} tilgjengelige",
