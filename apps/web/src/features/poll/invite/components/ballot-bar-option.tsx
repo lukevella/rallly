@@ -45,7 +45,6 @@ export function BallotBarOption({
   isPast,
   onCycle,
   count,
-  savedCount,
   total,
   compact = false,
   timesChangedAt,
@@ -63,8 +62,6 @@ export function BallotBarOption({
   onCycle: () => void;
   /** How many people can make it; absent when scores are hidden. */
   count?: number;
-  /** The count from saved answers; the difference shows beside it. */
-  savedCount?: number;
   total: number;
   /** A 40px row from lg with a mouse, matching the rows that can be answered. */
   compact?: boolean;
@@ -154,8 +151,7 @@ export function BallotBarOption({
       {count !== undefined ? (
         <span className="[&_[data-testid=ballot-tally]]:text-foreground">
           <BallotCount
-            value={savedCount ?? count}
-            pending={savedCount === undefined ? 0 : count - savedCount}
+            value={count}
             breakdown={canVote ? undefined : breakdown}
             onBreakdownOpen={onBreakdownOpen}
           />

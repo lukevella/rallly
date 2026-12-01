@@ -47,51 +47,15 @@ function RollingCount({ value }: { value: number }) {
 }
 
 /**
- * The viewer's unsaved change to the count. Stays mounted so it can grow in
- * and shrink away, keeping the last change on screen while it leaves.
- */
-function PendingChange({ value }: { value: number }) {
-  const [shown, setShown] = React.useState(value);
-  if (value !== 0 && value !== shown) setShown(value);
-  const visible = value !== 0;
-  return (
-    // Offsets the row's gap so it takes no room while hidden. As tall as the
-    // digits, with the change at their top like a superscript.
-    <span
-      aria-hidden="true"
-      className={cn(
-        "-ml-1 grid h-[1em] items-start transition-[grid-template-columns] duration-200 ease-out-ui motion-reduce:transition-none",
-        visible ? "grid-cols-[1fr]" : "grid-cols-[0fr]",
-      )}
-    >
-      <span className="overflow-hidden">
-        <span
-          className={cn(
-            "block pl-0.5 text-[10px] text-muted-foreground leading-none transition-[opacity,transform] duration-200 ease-out-ui motion-reduce:transition-none",
-            visible ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0",
-          )}
-        >
-          {shown > 0 ? `+${shown}` : shown < 0 ? `−${-shown}` : null}
-        </span>
-      </span>
-    </span>
-  );
-}
-
-/**
- * How many people can make an option, from saved answers, read out with the
- * viewer's unsaved change. With `breakdown` it
- * is a button that opens who answered what in a popover.
+ * How many people can make an option. With `breakdown` it is a button that
+ * opens who answered what in a popover.
  */
 export function BallotCount({
   value,
-  pending = 0,
   breakdown,
   onBreakdownOpen,
 }: {
   value: number;
-  /** How the viewer's unsaved answer would change the count: -1, 0 or 1. */
-  pending?: number;
   breakdown?: React.ReactNode;
   onBreakdownOpen?: () => void;
 }) {
@@ -105,7 +69,6 @@ export function BallotCount({
       {/* Rolls to the new count as an answer changes it. Hidden whole, with the
           ticker's own reading of the number: the sentence below says it. */}
       <RollingCount value={value} />
-      <PendingChange value={pending} />
     </>
   );
   const className =
@@ -143,22 +106,11 @@ export function BallotCount({
         >
           {content}
           <span className="sr-only">
-            {pending === 0 ? (
-              <Trans
-                i18nKey="ballotShowBreakdown"
-                defaults="{count} available, show who answered"
-                values={{ count: value }}
-              />
-            ) : (
-              <Trans
-                i18nKey="ballotShowBreakdownPending"
-                defaults="{count} available, {change, select, add {1 more with your answer} other {1 fewer with your answer}}, show who answered"
-                values={{
-                  count: value,
-                  change: pending > 0 ? "add" : "remove",
-                }}
-              />
-            )}
+            <Trans
+              i18nKey="ballotShowBreakdown"
+              defaults="{count} available, show who answered"
+              values={{ count: value }}
+            />
           </span>
         </PopoverTrigger>
         {/* React events cross the portal: keep clicks in here from reaching the
@@ -178,19 +130,11 @@ export function BallotCount({
     <span data-testid="ballot-tally" className={className}>
       {content}
       <span className="sr-only">
-        {pending === 0 ? (
-          <Trans
-            i18nKey="ballotAvailableCount"
-            defaults="{count} available"
-            values={{ count: value }}
-          />
-        ) : (
-          <Trans
-            i18nKey="ballotAvailableCountPending"
-            defaults="{count} available, {change, select, add {1 more with your answer} other {1 fewer with your answer}}"
-            values={{ count: value, change: pending > 0 ? "add" : "remove" }}
-          />
-        )}
+        <Trans
+          i18nKey="ballotAvailableCount"
+          defaults="{count} available"
+          values={{ count: value }}
+        />
       </span>
     </span>
   );
