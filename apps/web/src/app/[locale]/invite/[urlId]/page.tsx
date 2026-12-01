@@ -14,7 +14,10 @@ import { EventMetaDescription } from "@/features/poll/components/event-meta-desc
 import { AccessibleBallot } from "@/features/poll/invite/components/accessible-ballot";
 import { InviteOpenRecorder } from "@/features/poll/invite/components/invite-open-recorder";
 import { PollUnavailable } from "@/features/poll/invite/components/poll-unavailable";
-import { loadInviteBallot } from "@/features/poll/invite/loaders";
+import {
+  loadInviteBallot,
+  loadOptionalInvitee,
+} from "@/features/poll/invite/loaders";
 import { loadPollAvailability, loadPollDetails } from "@/features/poll/loaders";
 import { PoweredByLink } from "@/features/poll/vote/components/powered-by-link";
 import {
@@ -70,6 +73,7 @@ async function PageContent({ params, searchParams }: PageProps) {
     Promise.all([
       loadPollDetails(urlId),
       tokenRead.then((token) => loadInviteBallot(urlId, token)),
+      tokenRead.then((token) => loadOptionalInvitee(urlId, token)),
       loadInstanceBranding(),
       loadInstancePolicy(),
       loadCanManagePoll(urlId),
@@ -97,6 +101,7 @@ async function PageContent({ params, searchParams }: PageProps) {
     [
       poll,
       ballot,
+      invitee,
       instanceBranding,
       instancePolicy,
       canManage,
@@ -203,8 +208,9 @@ async function PageContent({ params, searchParams }: PageProps) {
         <AccessibleBallot
           poll={poll}
           ballot={ballot}
-          defaultName={responder?.name}
-          defaultEmail={responder?.email}
+          // The link names its invitee, who may not be the signed in user.
+          defaultName={invitee?.name ?? responder?.name}
+          defaultEmail={invitee?.email ?? responder?.email}
           showCreatePollPrompt={
             !hideAttribution && isFeatureEnabled("createPollPrompt")
           }
