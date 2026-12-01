@@ -102,6 +102,8 @@ const ACTIVITY_EVENTS: Record<string, WebhookEventType> = {
   response_created: "poll.participant.created",
   response_updated: "poll.participant.updated",
   response_deleted: "poll.participant.deleted",
+  edit_link_requested: "poll.participant.edit_link_requested",
+  invite_sent: "poll.invite.created",
 };
 
 export const WEBHOOK_ACTIVITY_TYPES = Object.keys(ACTIVITY_EVENTS);
@@ -145,6 +147,7 @@ export function buildWebhookPayload({
     type: string;
     participantId: string | null;
     optionId: string | null;
+    inviteId?: string | null;
     payload: unknown;
     createdAt: Date;
   };
@@ -160,6 +163,7 @@ export function buildWebhookPayload({
     userId: null,
     participantId: activity.participantId ?? undefined,
     optionId: activity.optionId ?? undefined,
+    inviteId: activity.inviteId ?? undefined,
     payload: activity.payload,
   });
 
@@ -241,6 +245,33 @@ export function buildWebhookPayload({
         data: {
           poll: pollRef,
           event: toTimeRange(poll.kind, event.payload),
+          notifyParticipantIds: event.payload.notifyParticipantIds ?? [],
+        },
+      };
+    case "edit_link_requested":
+      return {
+        ...base,
+        type: "poll.participant.edit_link_requested",
+        data: {
+          poll: pollRef,
+          participant: participantRef(event.participantId),
+        },
+      };
+    case "invite_sent":
+      // Without the link the event is no use to a receiver.
+      if (!event.payload.inviteUrl) {
+        return null;
+      }
+      return {
+        ...base,
+        type: "poll.invite.created",
+        data: {
+          poll: pollRef,
+          invite: {
+            id: event.inviteId,
+            email: event.payload.email,
+            inviteUrl: event.payload.inviteUrl,
+          },
         },
       };
     default:

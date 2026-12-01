@@ -72,7 +72,7 @@ describe("toWebhookEventType", () => {
   });
 
   it("returns null for activities that are not webhook events", () => {
-    expect(toWebhookEventType("invite_sent")).toBeNull();
+    expect(toWebhookEventType("invite_opened")).toBeNull();
     expect(toWebhookEventType("option_added")).toBeNull();
   });
 });
@@ -144,6 +144,110 @@ describe("buildWebhookPayload", () => {
         },
       },
     });
+  });
+
+  it("carries who the organizer chose to notify", () => {
+    const payload = buildWebhookPayload({
+      activity: {
+        id: "act_5",
+        type: "poll_scheduled",
+        participantId: null,
+        optionId: "opt_1",
+        payload: {
+          start: "2026-10-01T09:00:00.000Z",
+          duration: 30,
+          notifyParticipantIds: ["part_1", "part_2"],
+        },
+        createdAt,
+      },
+      poll,
+    });
+
+    expect(payload?.data).toMatchObject({
+      notifyParticipantIds: ["part_1", "part_2"],
+    });
+  });
+
+  it("notifies no one when the activity predates the selection", () => {
+    const payload = buildWebhookPayload({
+      activity: {
+        id: "act_6",
+        type: "poll_scheduled",
+        participantId: null,
+        optionId: "opt_1",
+        payload: { start: "2026-10-01T09:00:00.000Z", duration: 30 },
+        createdAt,
+      },
+      poll,
+    });
+
+    expect(payload?.data).toMatchObject({ notifyParticipantIds: [] });
+  });
+
+  it("names the response whose edit link was asked for", () => {
+    const payload = buildWebhookPayload({
+      activity: {
+        id: "act_9",
+        type: "edit_link_requested",
+        participantId: "part_1",
+        optionId: null,
+        payload: {},
+        createdAt,
+      },
+      poll,
+    });
+
+    expect(payload).toMatchObject({
+      type: "poll.participant.edit_link_requested",
+      data: { poll: { id: "Xk3pQ9vLm2Ab" }, participant: { id: "part_1" } },
+    });
+  });
+
+  it("carries the invitee's personal link", () => {
+    const payload = buildWebhookPayload({
+      activity: {
+        id: "act_7",
+        type: "invite_sent",
+        participantId: null,
+        optionId: null,
+        inviteId: "inv_1",
+        payload: {
+          email: "alex@example.com",
+          inviteUrl: "https://rallly.co/invite/Xk3pQ9vLm2Ab?token=abc",
+        },
+        createdAt,
+      },
+      poll,
+    });
+
+    expect(payload).toMatchObject({
+      type: "poll.invite.created",
+      data: {
+        poll: { id: "Xk3pQ9vLm2Ab" },
+        invite: {
+          id: "inv_1",
+          email: "alex@example.com",
+          inviteUrl: "https://rallly.co/invite/Xk3pQ9vLm2Ab?token=abc",
+        },
+      },
+    });
+  });
+
+  it("drops an invite recorded before its link was kept", () => {
+    const payload = buildWebhookPayload({
+      activity: {
+        id: "act_8",
+        type: "invite_sent",
+        participantId: null,
+        optionId: null,
+        inviteId: "inv_1",
+        payload: { email: "alex@example.com" },
+        createdAt,
+      },
+      poll,
+    });
+
+    expect(payload).toBeNull();
   });
 
   it("spans the whole day for a scheduled date poll", () => {
@@ -237,9 +341,10 @@ describe("buildWebhookPayload", () => {
       buildWebhookPayload({
         activity: {
           id: "act_5",
-          type: "invite_sent",
+          type: "invite_opened",
           participantId: null,
           optionId: null,
+          inviteId: "inv_1",
           payload: { email: "jessie@example.com" },
           createdAt,
         },

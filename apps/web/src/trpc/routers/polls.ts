@@ -9,6 +9,7 @@ import { after } from "next/server";
 import * as z from "zod";
 import { getInstanceBranding } from "@/emails/branding";
 import { toEmailConferencing } from "@/emails/conferencing";
+import { sendsParticipantEmails } from "@/emails/participants";
 import { scheduleQueuedEmailDelivery } from "@/emails/queue";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { getPollChanges } from "@/features/activity/utils";
@@ -1163,7 +1164,7 @@ export const polls = router({
           description: true,
           spaceId: true,
           hideParticipants: true,
-          space: { select: { tier: true } },
+          space: { select: { tier: true, selfManagedParticipantEmails: true } },
           user: {
             select: {
               id: true,
@@ -1357,6 +1358,11 @@ export const polls = router({
       >();
       // An address is emailed when any participant behind it was selected.
       const notifyIds = new Set(input.notifyParticipantIds);
+      // Who the host chose to tell, recorded and sent on in the webhook
+      // whether Rallly emails them or the space sends its own.
+      const notifyParticipantIds = poll.participants
+        .filter((p) => p.email && notifyIds.has(p.id))
+        .map((p) => p.id);
       const notifyEmails = new Set(
         poll.participants.flatMap((p) =>
           p.email && notifyIds.has(p.id) ? [p.email.trim().toLowerCase()] : [],
@@ -1384,9 +1390,11 @@ export const polls = router({
         });
       }
       const inviteData = Array.from(invitesByEmail.values());
-      const selectedInviteUids = Array.from(invitesByEmail)
-        .filter(([key]) => notifyEmails.has(key))
-        .map(([, invite]) => invite.uid);
+      const selectedInviteUids = sendsParticipantEmails(poll.space)
+        ? Array.from(invitesByEmail)
+            .filter(([key]) => notifyEmails.has(key))
+            .map(([, invite]) => invite.uid)
+        : [];
 
       // Spent before the event is written, so the queue only ever holds
       // emails the budget allowed. The schedule goes ahead either way; the
@@ -1453,6 +1461,7 @@ export const polls = router({
             payload: {
               start: option.startTime.toISOString(),
               duration: option.duration,
+              notifyParticipantIds,
             },
           },
         ]);

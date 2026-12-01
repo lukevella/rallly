@@ -1,17 +1,17 @@
 model Space {
-  id                         String     @id @default(uuid())
-  name                       String
-  image                      String?
-  ownerId                    String     @map("owner_id")
-  tier                       SpaceTier  @default(hobby)
-  spaceType                  SpaceType? @map("space_type")
+  id                           String     @id @default(uuid())
+  name                         String
+  image                        String?
+  ownerId                      String     @map("owner_id")
+  tier                         SpaceTier  @default(hobby)
+  spaceType                    SpaceType? @map("space_type")
   // Self-declared sector, optional. Stored as a string rather than an enum
   // because the taxonomy is expected to change; validation lives in
   // features/space/schema.ts.
-  industry                   String?
-  primaryColor               String?    @map("primary_color")
-  showBranding               Boolean    @default(false) @map("show_branding")
-  hideAttribution            Boolean    @default(false) @map("hide_attribution")
+  industry                     String?
+  primaryColor                 String?    @map("primary_color")
+  showBranding                 Boolean    @default(false) @map("show_branding")
+  hideAttribution              Boolean    @default(false) @map("hide_attribution")
   // The Team collaboration setting (Settings -> Collaboration).
   // Whether members share everything they create (everyone sees
   // everything) or work independently (everyone, admins included, only
@@ -20,15 +20,21 @@ model Space {
   // kept existing multi-member spaces shared to preserve their behavior.
   // When the org layer lands, shared
   // spaces map to teams and unshared spaces to organizations.
-  shared                     Boolean    @default(false)
+  shared                       Boolean    @default(false)
   // Set by hand when support grants the nonprofit discount; checkout applies
   // the coupon from this. An existing subscription gets it in Stripe.
-  nonprofitDiscountGrantedAt DateTime?  @map("nonprofit_discount_granted_at")
+  nonprofitDiscountGrantedAt   DateTime?  @map("nonprofit_discount_granted_at")
   // Set by hand by support; raises the monthly API poll limit above the
   // included amount. Never lowers it and never adds to a purchased add-on.
-  apiPollQuotaOverride       Int?       @map("api_poll_quota_override")
-  createdAt                  DateTime   @default(now()) @map("created_at")
-  updatedAt                  DateTime   @updatedAt @map("updated_at")
+  apiPollQuotaOverride         Int?       @map("api_poll_quota_override")
+  // Set by hand by support for integrators who send their own participant
+  // emails. When on, Rallly emails no participant or invitee of this space's
+  // polls: no invites, response confirmations, edit links, booked event
+  // invites, RSVP confirmations or cancellations. Emails to the host and
+  // members are unaffected.
+  selfManagedParticipantEmails Boolean    @default(false) @map("self_managed_participant_emails")
+  createdAt                    DateTime   @default(now()) @map("created_at")
+  updatedAt                    DateTime   @updatedAt @map("updated_at")
 
   owner           User             @relation("UserSpaces", fields: [ownerId], references: [id], onDelete: Cascade)
   polls           Poll[]

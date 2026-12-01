@@ -14,6 +14,8 @@ export const webhookEventTypeSchema = z
     "poll.participant.created",
     "poll.participant.updated",
     "poll.participant.deleted",
+    "poll.participant.edit_link_requested",
+    "poll.invite.created",
   ])
   .meta({
     id: "WebhookEventType",
@@ -161,6 +163,11 @@ export const pollScheduledEventSchema = z
       event: webhookScheduledEventSchema.meta({
         description: "The calendar event the poll was scheduled as.",
       }),
+      notifyParticipantIds: z.array(z.string()).meta({
+        description:
+          "The participants the organizer chose to tell about the time.",
+        example: ["cm5h8x2k40001q9l4a1b2c3d4"],
+      }),
     }),
   })
   .meta({
@@ -220,6 +227,46 @@ export const pollParticipantDeletedEventSchema = z
       "A response was removed, by the participant or the organizer. `data.participant` is a reference to the removed response; fetching it returns 404.",
   });
 
+export const pollParticipantEditLinkRequestedEventSchema = z
+  .object({
+    ...envelope,
+    type: z.literal("poll.participant.edit_link_requested"),
+    data: participantEventData,
+  })
+  .meta({
+    id: "PollParticipantEditLinkRequestedEvent",
+    description:
+      "Someone asked for this response's edit link from the invite page by typing its email address. One event per matching response.",
+  });
+
+export const pollInviteCreatedEventSchema = z
+  .object({
+    ...envelope,
+    type: z.literal("poll.invite.created"),
+    data: z.object({
+      poll: webhookPollRefSchema,
+      invite: z.object({
+        id: z.string().meta({
+          description: "The invite's id.",
+          example: "cm5h8x2k40002q9l4e5f6a7b8",
+        }),
+        email: z.string().meta({
+          description: "The address the organizer invited.",
+          example: "alex@example.com",
+        }),
+        inviteUrl: z.url().meta({
+          description:
+            "The invitee's personal link. A response made through it is tied to this invite. Inviting a removed invitee again sends a new event with a new link, and the old one stops working.",
+          example: "https://rallly.co/invite/Xk3pQ9vLm2Ab?token=abc123",
+        }),
+      }),
+    }),
+  })
+  .meta({
+    id: "PollInviteCreatedEvent",
+    description: "The organizer invited someone by email.",
+  });
+
 export const webhookEventSchema = z
   .discriminatedUnion("type", [
     pollCreatedEventSchema,
@@ -231,6 +278,8 @@ export const webhookEventSchema = z
     pollParticipantCreatedEventSchema,
     pollParticipantUpdatedEventSchema,
     pollParticipantDeletedEventSchema,
+    pollParticipantEditLinkRequestedEventSchema,
+    pollInviteCreatedEventSchema,
   ])
   .meta({ id: "WebhookEvent" });
 

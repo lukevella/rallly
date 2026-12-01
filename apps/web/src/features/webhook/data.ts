@@ -130,6 +130,7 @@ export async function listWebhookActivities({
       type: true,
       participantId: true,
       optionId: true,
+      inviteId: true,
       payload: true,
       createdAt: true,
       poll: { select: { id: true, kind: true } },

@@ -2,7 +2,11 @@ import "server-only";
 
 import { prisma } from "@rallly/database";
 import type { AuthorizedSpaceId } from "@/lib/tenant-scope";
-import { parsePollActivity } from "./schema";
+import {
+  FEED_HIDDEN_ACTIVITY_TYPES,
+  isFeedEvent,
+  parsePollActivity,
+} from "./schema";
 
 /**
  * Latest activity for a poll, newest first; every row when no limit is
@@ -25,6 +29,7 @@ export async function listPollActivity({
   const rows = await prisma.pollActivity.findMany({
     where: {
       pollId,
+      type: { notIn: [...FEED_HIDDEN_ACTIVITY_TYPES] },
       ...(participantId && { participantId }),
       poll: {
         spaceId,
@@ -37,6 +42,8 @@ export async function listPollActivity({
 
   return rows.flatMap((row) => {
     const event = parsePollActivity(row);
-    return event ? [{ id: row.id, createdAt: row.createdAt, event }] : [];
+    return event && isFeedEvent(event)
+      ? [{ id: row.id, createdAt: row.createdAt, event }]
+      : [];
   });
 }
