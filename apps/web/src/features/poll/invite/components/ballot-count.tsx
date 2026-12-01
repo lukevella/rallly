@@ -47,6 +47,37 @@ function RollingCount({ value }: { value: number }) {
 }
 
 /**
+ * The viewer's unsaved change to the count. Stays mounted so it can grow in
+ * and shrink away, keeping the last change on screen while it leaves.
+ */
+function PendingChange({ value }: { value: number }) {
+  const [shown, setShown] = React.useState(value);
+  if (value !== 0 && value !== shown) setShown(value);
+  const visible = value !== 0;
+  return (
+    // Offsets the row's gap so it takes no room while hidden.
+    <span
+      aria-hidden="true"
+      className={cn(
+        "-ml-1 grid transition-[grid-template-columns] duration-200 ease-out-ui motion-reduce:transition-none",
+        visible ? "grid-cols-[1fr]" : "grid-cols-[0fr]",
+      )}
+    >
+      <span className="overflow-hidden">
+        <span
+          className={cn(
+            "block pl-0.5 text-[10px] text-muted-foreground transition-[opacity,transform] duration-200 ease-out-ui motion-reduce:transition-none",
+            visible ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0",
+          )}
+        >
+          {shown > 0 ? `+${shown}` : shown < 0 ? `−${-shown}` : null}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/**
  * How many people can make an option, from saved answers. With `breakdown` it
  * is a button that opens who answered what in a popover.
  */
@@ -72,11 +103,7 @@ export function BallotCount({
       {/* Rolls to the new count as an answer changes it. Hidden whole, with the
           ticker's own reading of the number: the sentence below says it. */}
       <RollingCount value={value} />
-      {pending !== 0 ? (
-        <span aria-hidden="true" className="text-muted-foreground">
-          {pending > 0 ? `+${pending}` : `\u2212${-pending}`}
-        </span>
-      ) : null}
+      <PendingChange value={pending} />
     </>
   );
   const className =
