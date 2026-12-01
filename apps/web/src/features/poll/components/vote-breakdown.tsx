@@ -38,7 +38,9 @@ export function VoteBreakdown({
     <>
       <div className="flex shrink-0 flex-col gap-3 p-3">
         <OptionDateHeader option={option} floating={floating} />
-        {entries.length > 0 ? (
+        {/* Not until someone has answered this option: an empty bar would
+            read as everyone saying no. */}
+        {entries.some((entry) => entry.vote) ? (
           <VoteBar
             yes={entries.filter((entry) => entry.vote === "yes").length}
             ifNeedBe={
