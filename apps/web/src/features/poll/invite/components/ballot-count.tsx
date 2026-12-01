@@ -47,15 +47,18 @@ function RollingCount({ value }: { value: number }) {
 }
 
 /**
- * How many people can make an option. With `breakdown` it is a button that
- * opens who answered what in a popover.
+ * How many people can make an option, from saved answers. With `breakdown` it
+ * is a button that opens who answered what in a popover.
  */
 export function BallotCount({
   value,
+  pending = 0,
   breakdown,
   onBreakdownOpen,
 }: {
   value: number;
+  /** How the viewer's unsaved answer would change the count: -1, 0 or 1. */
+  pending?: number;
   breakdown?: React.ReactNode;
   onBreakdownOpen?: () => void;
 }) {
@@ -69,6 +72,11 @@ export function BallotCount({
       {/* Rolls to the new count as an answer changes it. Hidden whole, with the
           ticker's own reading of the number: the sentence below says it. */}
       <RollingCount value={value} />
+      {pending !== 0 ? (
+        <span aria-hidden="true" className="text-muted-foreground">
+          {pending > 0 ? `+${pending}` : `\u2212${-pending}`}
+        </span>
+      ) : null}
     </>
   );
   const className =

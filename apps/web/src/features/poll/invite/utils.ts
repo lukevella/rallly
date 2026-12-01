@@ -203,6 +203,11 @@ export function availableCount({
   return others + (liveVote === "yes" || liveVote === "ifNeedBe" ? 1 : 0);
 }
 
+/** How many people can make an option by their saved answers. */
+export function savedAvailableCount(votes: (BallotVote | null)[]): number {
+  return votes.filter((vote) => vote === "yes" || vote === "ifNeedBe").length;
+}
+
 const voteOrder: Record<BallotVote | "none", number> = {
   yes: 0,
   ifNeedBe: 1,

@@ -83,6 +83,7 @@ import type { Ballot, BallotVote } from "@/features/poll/invite/types";
 import {
   availableCount,
   groupBallotOptions,
+  savedAvailableCount,
 } from "@/features/poll/invite/utils";
 import {
   addParticipantAction,
@@ -1620,6 +1621,13 @@ export function AccessibleBallot({
                                     activeResponseId: state.activeResponseId,
                                     liveVote: vote,
                                   })
+                                : undefined
+                            }
+                            savedCount={
+                              ballot.tallies
+                                ? savedAvailableCount(
+                                    ballot.tallies.votes[optionId] ?? [],
+                                  )
                                 : undefined
                             }
                             total={total}

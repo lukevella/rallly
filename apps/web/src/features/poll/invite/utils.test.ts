@@ -10,6 +10,7 @@ import {
   nextVote,
   optionBreakdown,
   projectBallot,
+  savedAvailableCount,
 } from "./utils";
 
 describe("derivePollInviteStatus", () => {
@@ -254,6 +255,12 @@ describe("availableCount", () => {
         liveVote: undefined,
       }),
     ).toBe(2);
+  });
+});
+
+describe("savedAvailableCount", () => {
+  it("counts yes and if need be", () => {
+    expect(savedAvailableCount(["yes", "ifNeedBe", "no", null])).toBe(2);
   });
 });
 

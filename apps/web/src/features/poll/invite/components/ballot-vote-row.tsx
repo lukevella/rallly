@@ -12,7 +12,11 @@ import type {
   BallotTallies,
   BallotVote,
 } from "@/features/poll/invite/types";
-import { availableCount, nextVote } from "@/features/poll/invite/utils";
+import {
+  availableCount,
+  nextVote,
+  savedAvailableCount,
+} from "@/features/poll/invite/utils";
 import { useTranslation } from "@/i18n/client";
 
 /** The hover for the rows a mouse can cycle. */
@@ -81,6 +85,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   const liveCount = tallies
     ? availableCount({ tallies, votes, activeResponseId, liveVote: vote })
     : null;
+  const savedCount = savedAvailableCount(votes);
   const countId = `count-${optionId}`;
   const answerChoices: BallotVote[] = allowTentativeVotes
     ? ["yes", "ifNeedBe", "no"]
@@ -152,7 +157,8 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
           className="[&_[data-testid=ballot-tally]]:text-foreground"
         >
           <BallotCount
-            value={liveCount}
+            value={savedCount}
+            pending={liveCount - savedCount}
             breakdown={
               breakdownTimeZone === undefined ? undefined : (
                 <BallotOptionBreakdown
