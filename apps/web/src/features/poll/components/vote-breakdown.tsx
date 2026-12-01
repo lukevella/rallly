@@ -1,7 +1,6 @@
 "use client";
 
 import { cn } from "@rallly/ui";
-import { CalendarXIcon } from "lucide-react";
 import type React from "react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import type { VoteType } from "@/features/poll/constants";
@@ -34,9 +33,6 @@ export function VoteBreakdown({
   /** Under the date, such as a button to pick it. */
   action?: React.ReactNode;
 }) {
-  const noneAvailable = !entries.some(
-    (entry) => entry.vote === "yes" || entry.vote === "ifNeedBe",
-  );
   return (
     <>
       <div className="flex shrink-0 flex-col gap-3 p-3">
@@ -47,23 +43,6 @@ export function VoteBreakdown({
       {entries.length > 0 ? (
         // Scrolls on its own, so a long list keeps the header in view.
         <div className="flex max-h-72 flex-col gap-3 overflow-y-auto overscroll-contain border-popover-border border-t px-3 py-2.5">
-          {noneAvailable ? (
-            <BreakdownNote
-              icon={<CalendarXIcon />}
-              title={
-                <Trans
-                  i18nKey="pollResultsNoOneAvailable"
-                  defaults="No one can make it"
-                />
-              }
-              description={
-                <Trans
-                  i18nKey="pollResultsNoOneAvailableHint"
-                  defaults="Everyone said no or hasn't answered."
-                />
-              }
-            />
-          ) : null}
           <VoteBreakdownList entries={entries} />
         </div>
       ) : null}
@@ -95,29 +74,6 @@ export function VoteBreakdownList({
         </li>
       ))}
     </ul>
-  );
-}
-
-/** A short status above the list of people. */
-function BreakdownNote({
-  icon,
-  title,
-  description,
-}: {
-  icon: React.ReactNode;
-  title: React.ReactNode;
-  description: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground [&>svg]:size-4">
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className="text-foreground">{title}</p>
-        <p className="text-muted-foreground text-xs">{description}</p>
-      </div>
-    </div>
   );
 }
 
