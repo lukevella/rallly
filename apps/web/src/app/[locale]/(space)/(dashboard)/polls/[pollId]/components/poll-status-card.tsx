@@ -223,6 +223,7 @@ export function CopyLinkButton({ inviteLink }: { inviteLink: string }) {
             })}
             onClick={() => {
               posthog?.capture("poll_page:invite_link_copy", {
+                source: "status_card",
                 ...pollEventProperties({
                   pollId: poll.id,
                   spaceId: poll.spaceId,
