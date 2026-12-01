@@ -116,7 +116,7 @@
   "resetPassword_preview": "Use este link para redefinir sua senha.",
   "resetPassword_subject": "Redefina sua senha",
   "responseEditLinks_button": "Revisar resposta em {domain}",
-  "responseEditLinks_content": "Você solicitou um link para alterar sua resposta à enquete <b>{title}</b>. Enquanto a enquete ainda estiver aberta, você pode alterá-la usando o {count, plural, one {link} other {links}} abaixo.",
+  "responseEditLinks_content": "Você solicitou um link para alterar sua resposta à enquete <b>{title}</b>. Enquanto a enquete ainda estiver aberta, você pode alterá-la usando {count, plural, one {o link} other {os links}} abaixo.",
   "responseEditLinks_footnote": "Você está recebendo este e-mail porque alguém solicitou o link de edição de uma resposta em <domain />. Se não foi você, ignore este e-mail.",
   "responseEditLinks_heading": "Altere sua resposta",
   "responseEditLinks_namedButton": "Revisar a resposta de {name}",

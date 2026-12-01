@@ -116,7 +116,7 @@
   "resetPassword_preview": "Используйте эту ссылку, чтобы сбросить пароль.",
   "resetPassword_subject": "Сброс пароля",
   "responseEditLinks_button": "Просмотреть ответ на {domain}",
-  "responseEditLinks_content": "Вы запросили ссылку, чтобы изменить свой ответ на <b>{title}</b>. Пока опрос открыт, вы можете изменить его, используя {count, plural, one {ссылку} other {ссылки}} ниже.",
+  "responseEditLinks_content": "Вы запросили ссылку, чтобы изменить свой ответ на <b>{title}</b>. Пока опрос открыт, вы можете изменить его, используя {count, plural, =1 {ссылку} other {ссылки}} ниже.",
   "responseEditLinks_footnote": "Вы получаете это письмо, потому что кто-то запросил ссылку для изменения ответа на <domain />. Если это были не вы, просто проигнорируйте это письмо.",
   "responseEditLinks_heading": "Измените свой ответ",
   "responseEditLinks_namedButton": "Просмотреть ответ {name}",

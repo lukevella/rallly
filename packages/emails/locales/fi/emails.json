@@ -116,7 +116,7 @@
   "resetPassword_preview": "Käytä tätä linkkiä vaihtaaksesi salasanasi.",
   "resetPassword_subject": "Vaihda salasanasi",
   "responseEditLinks_button": "Tarkista vastaus osoitteessa {domain}",
-  "responseEditLinks_content": "Pyysit linkkiä, jolla voit muuttaa vastaustasi kyselyyn <b>{title}</b>. Niin kauan kuin kysely on avoinna, voit muuttaa sitä alla olevalla {count, plural, one {linkillä} other {linkeillä}}.",
+  "responseEditLinks_content": "Pyysit linkkiä, jolla voit muuttaa vastaustasi kyselyyn <b>{title}</b>. Niin kauan kuin kysely on avoinna, voit muuttaa sitä {count, plural, one {alla olevalla linkillä} other {alla olevilla linkeillä}}.",
   "responseEditLinks_footnote": "Saat tämän sähköpostin, koska joku pyysi linkkiä vastauksen muokkaamiseen osoitteessa <domain />. Jos et pyytänyt tätä, voit jättää viestin huomiotta.",
   "responseEditLinks_heading": "Muuta vastaustasi",
   "responseEditLinks_namedButton": "Tarkista käyttäjän {name} vastaus",

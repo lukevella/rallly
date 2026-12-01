@@ -116,7 +116,7 @@
   "resetPassword_preview": "Utilisez ce lien pour réinitialiser votre mot de passe.",
   "resetPassword_subject": "Réinitialiser votre mot de passe",
   "responseEditLinks_button": "Revoir la réponse sur {domain}",
-  "responseEditLinks_content": "Vous avez demandé un lien pour modifier votre réponse à <b>{title}</b>. Tant que le sondage est ouvert, vous pouvez la modifier à l’aide du {count, plural, one {lien} other {lien}} ci-dessous.",
+  "responseEditLinks_content": "Vous avez demandé un lien pour modifier votre réponse à <b>{title}</b>. Tant que le sondage est ouvert, vous pouvez la modifier à l’aide {count, plural, one {du lien} other {des liens}} ci-dessous.",
   "responseEditLinks_footnote": "Vous recevez cet e-mail parce qu’une personne a demandé le lien de modification d’une réponse sur <domain />. Si ce n’était pas vous, veuillez ignorer cet e-mail.",
   "responseEditLinks_heading": "Modifier votre réponse",
   "responseEditLinks_namedButton": "Revoir la réponse de {name}",

@@ -60,7 +60,7 @@
   "alreadyLoggedInDescription": "Przejdź do swojego panelu lub wyloguj się, aby użyć innego konta.",
   "alreadyLoggedInTitle": "Jesteś już zalogowany",
   "alreadyMember": "Ta osoba jest już członkiem tej przestrzeni",
-  "alreadyVoted": "Głosujesz już?",
+  "alreadyVoted": "Już głosowałeś?",
   "apiAccess": "Dostęp do API",
   "apiAccessBenefitDescription": "Twórz ankiety i odczytuj wyniki z własnych systemów",
   "apiAccessUpgradeDescription": "Utwórz klucze API, aby programowo zarządzać ankietami. Zawarte w planie Pro, ze współdzielonym limitem {count} żądań na minutę w całej Twojej przestrzeni.",
