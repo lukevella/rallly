@@ -10,7 +10,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@rallly/ui/sidebar";
-import { SettingsIcon } from "lucide-react";
+import { ArrowUpRightIcon, LifeBuoyIcon, SettingsIcon } from "lucide-react";
 import { Suspense } from "react";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { PastDueAlert } from "@/features/billing/components/past-due-alert";
@@ -94,6 +94,21 @@ export default async function Layout({
                     >
                       <SettingsIcon />
                       <Trans i18nKey="settings" defaults="Settings" />
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      render={
+                        <a
+                          href="https://support.rallly.co"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        />
+                      }
+                    >
+                      <LifeBuoyIcon />
+                      <Trans i18nKey="support" defaults="Support" />
+                      <ArrowUpRightIcon className="ml-auto text-muted-foreground" />
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 </SidebarMenu>
