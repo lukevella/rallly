@@ -32,7 +32,7 @@ export function PageScrollFrame({
       <div
         className={cn(
           // Always a border, transparent at the top, so the bar never resizes.
-          "sticky top-0 z-30 flex h-12 shrink-0 items-center gap-4 border-b bg-background px-4 transition-colors md:h-14",
+          "sticky top-0 z-30 flex h-12 shrink-0 items-center gap-4 border-b bg-sidebar px-4 transition-colors md:h-14",
           scrolled ? "border-border" : "border-transparent",
           // An empty bar keeps titles level across pages on wide screens; on
           // phones it would only be a gap above the title.

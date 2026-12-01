@@ -126,11 +126,18 @@
 }
 
 /*
- * In dark mode the sidebar panel sits one step lighter than the page so the
- * two read as separate surfaces. Scoped to the panel rather than the
+ * The sidebar panel sits one step away from the page so the two read as
+ * separate surfaces: darker in light mode, with white reserved for the active
+ * item, and lighter in dark mode. Scoped to the panel rather than the
  * --sidebar token, which also paints the body of public pages.
  */
+[data-sidebar="sidebar"] {
+  --sidebar: var(--color-gray-100);
+  --sidebar-accent: var(--color-white);
+}
+
 .dark [data-sidebar="sidebar"] {
+  --sidebar-accent: var(--color-gray-800);
   --sidebar: oklch(0.24 0.006 var(--gray-hue));
 }
 
