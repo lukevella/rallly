@@ -215,7 +215,7 @@ test.describe("invite ballot", () => {
     const tally = options(page).nth(1).getByTestId("ballot-tally");
     await expect(tally).toContainText("0 available");
     await answer(options(page).nth(1), "Yes");
-    await expect(tally).toContainText("1 available");
+    await expect(tally).toContainText("0 available, 1 more with your answer");
 
     const discard = page.getByRole("button", { name: "Discard" });
     await discard.click();

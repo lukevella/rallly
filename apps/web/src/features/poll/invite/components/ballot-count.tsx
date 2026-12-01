@@ -79,7 +79,8 @@ function PendingChange({ value }: { value: number }) {
 }
 
 /**
- * How many people can make an option, from saved answers. With `breakdown` it
+ * How many people can make an option, from saved answers, read out with the
+ * viewer's unsaved change. With `breakdown` it
  * is a button that opens who answered what in a popover.
  */
 export function BallotCount({
@@ -142,11 +143,22 @@ export function BallotCount({
         >
           {content}
           <span className="sr-only">
-            <Trans
-              i18nKey="ballotShowBreakdown"
-              defaults="{count} available, show who answered"
-              values={{ count: value }}
-            />
+            {pending === 0 ? (
+              <Trans
+                i18nKey="ballotShowBreakdown"
+                defaults="{count} available, show who answered"
+                values={{ count: value }}
+              />
+            ) : (
+              <Trans
+                i18nKey="ballotShowBreakdownPending"
+                defaults="{count} available, {change, select, add {1 more with your answer} other {1 fewer with your answer}}, show who answered"
+                values={{
+                  count: value,
+                  change: pending > 0 ? "add" : "remove",
+                }}
+              />
+            )}
           </span>
         </PopoverTrigger>
         {/* React events cross the portal: keep clicks in here from reaching the
@@ -166,11 +178,19 @@ export function BallotCount({
     <span data-testid="ballot-tally" className={className}>
       {content}
       <span className="sr-only">
-        <Trans
-          i18nKey="ballotAvailableCount"
-          defaults="{count} available"
-          values={{ count: value }}
-        />
+        {pending === 0 ? (
+          <Trans
+            i18nKey="ballotAvailableCount"
+            defaults="{count} available"
+            values={{ count: value }}
+          />
+        ) : (
+          <Trans
+            i18nKey="ballotAvailableCountPending"
+            defaults="{count} available, {change, select, add {1 more with your answer} other {1 fewer with your answer}}"
+            values={{ count: value, change: pending > 0 ? "add" : "remove" }}
+          />
+        )}
       </span>
     </span>
   );
