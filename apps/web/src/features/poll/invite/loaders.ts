@@ -4,7 +4,11 @@ import { cache } from "react";
 import { listParticipantIdsByToken } from "@/features/poll/data";
 import { loadManagedPoll } from "@/features/poll/loaders";
 import { getSession } from "@/lib/auth";
-import { getBallotSource, listPollInvites } from "./data";
+import {
+  getBallotSource,
+  getPendingPollInvitee,
+  listPollInvites,
+} from "./data";
 import { projectBallot } from "./utils";
 
 /**
@@ -36,3 +40,9 @@ export const loadPollInvites = cache(async (pollId: string) => {
   await loadManagedPoll(pollId);
   return listPollInvites({ pollId });
 });
+
+/** Who the emailed link was sent to, so their details start filled in. */
+export const loadOptionalInvitee = cache(
+  async (pollId: string, token?: string) =>
+    token ? getPendingPollInvitee({ pollId, token }) : null,
+);

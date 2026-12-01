@@ -10,6 +10,13 @@ export type PollInviteListItem = {
   response: { name: string; respondedAt: Date } | null;
 };
 
+/** Who a pending invite was sent to, to prefill their response. */
+export type PollInvitee = {
+  email: string;
+  /** Null until the host can give each invitee a name. */
+  name: string | null;
+};
+
 export type BallotVote = "yes" | "ifNeedBe" | "no";
 
 /**

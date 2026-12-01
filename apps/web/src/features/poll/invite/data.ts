@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@rallly/database";
-import type { BallotSource } from "./types";
+import type { BallotSource, PollInvitee } from "./types";
 
 /**
  * Non revoked invites for a poll, newest first. Revoked rows are kept in the
@@ -22,6 +22,25 @@ export async function listPollInvites({ pollId }: { pollId: string }) {
     },
     orderBy: { createdAt: "desc" },
   });
+}
+
+/**
+ * The invitee a link's token names, while their invite can still be answered:
+ * the same condition under which a response claims the invite.
+ */
+export async function getPendingPollInvitee({
+  pollId,
+  token,
+}: {
+  pollId: string;
+  token: string;
+}): Promise<PollInvitee | null> {
+  const invite = await prisma.pollInvite.findFirst({
+    where: { pollId, token, participantId: null, revokedAt: null },
+    select: { email: true },
+  });
+
+  return invite ? { email: invite.email, name: null } : null;
 }
 
 /**
