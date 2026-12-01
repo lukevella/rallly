@@ -55,18 +55,19 @@ function PendingChange({ value }: { value: number }) {
   if (value !== 0 && value !== shown) setShown(value);
   const visible = value !== 0;
   return (
-    // Offsets the row's gap so it takes no room while hidden.
+    // Offsets the row's gap so it takes no room while hidden. As tall as the
+    // digits, with the change at their top like a superscript.
     <span
       aria-hidden="true"
       className={cn(
-        "-ml-1 grid transition-[grid-template-columns] duration-200 ease-out-ui motion-reduce:transition-none",
+        "-ml-1 grid h-[1em] items-start transition-[grid-template-columns] duration-200 ease-out-ui motion-reduce:transition-none",
         visible ? "grid-cols-[1fr]" : "grid-cols-[0fr]",
       )}
     >
       <span className="overflow-hidden">
         <span
           className={cn(
-            "block pl-0.5 text-[10px] text-muted-foreground transition-[opacity,transform] duration-200 ease-out-ui motion-reduce:transition-none",
+            "block pl-0.5 text-[10px] text-muted-foreground leading-none transition-[opacity,transform] duration-200 ease-out-ui motion-reduce:transition-none",
             visible ? "translate-y-0 opacity-100" : "translate-y-1 opacity-0",
           )}
         >
