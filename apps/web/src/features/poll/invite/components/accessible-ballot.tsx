@@ -2064,89 +2064,104 @@ export function AccessibleBallot({
               <div
                 className={cn(
                   // The fade lets clicks through to the content beneath it.
-                  "pointer-events-none flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4 [&_[data-slot=alert]]:pointer-events-auto [&_button]:pointer-events-auto",
+                  "pointer-events-none [&_[data-slot=alert]]:pointer-events-auto [&_button]:pointer-events-auto",
                   onDetailsStep
                     ? // The card fits an empty note, so a long one can push this past its foot.
-                      "pt-6 lg:sticky lg:bottom-0 lg:z-20 lg:mt-auto lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:pt-6 lg:pb-6"
-                    : "sticky bottom-0 z-20 mt-3 bg-linear-to-t from-70% from-card to-transparent pt-6 pb-3 max-lg:-mx-4 max-lg:px-4 lg:-mx-8 lg:mt-9 lg:from-0% lg:px-8 lg:pt-0 lg:pb-6",
-                  // For a saved response it arrives with the first change, so it
-                  // rises into place rather than popping in.
-                  !isNew &&
-                    "fade-in motion-safe:slide-in-from-bottom-4 animate-in duration-200 ease-out-ui",
+                      "lg:sticky lg:bottom-0 lg:z-20 lg:mt-auto"
+                    : "sticky bottom-0 z-20 mt-3 max-lg:-mx-4 lg:-mx-8 lg:mt-9",
+                  // The rise starts below the foot of the panel, which would
+                  // otherwise flash a scrollbar while it plays.
+                  !isNew && "overflow-y-clip",
                 )}
               >
-                {/* Next to the button that raised it, for what has no field of its own. */}
-                {saveError || (errorFor("votes") && answeredCount === 0) ? (
-                  // biome-ignore lint/a11y/useValidAriaRole: focus moves here and reads it out, so it drops the alert's live region
-                  <Alert
-                    ref={formMessageRef}
-                    role={undefined}
-                    tabIndex={-1}
-                    variant="error"
-                    className="outline-none backdrop-blur-md lg:w-auto"
-                  >
-                    <CircleAlertIcon aria-hidden="true" />
-                    <AlertDescription>
-                      {saveError ?? errorFor("votes")?.message}
-                    </AlertDescription>
-                  </Alert>
-                ) : null}
                 <div
                   className={cn(
-                    "flex flex-wrap gap-2 lg:ml-auto lg:flex-nowrap lg:items-center lg:justify-end",
-                    onDetailsStep && "justify-end",
+                    "flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4",
+                    onDetailsStep
+                      ? "pt-6 lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:pt-6 lg:pb-6"
+                      : "bg-linear-to-t from-70% from-card to-transparent pt-6 pb-3 max-lg:px-4 lg:from-0% lg:px-8 lg:pt-0 lg:pb-6",
+                    // For a saved response it arrives with the first change, so it
+                    // rises into place rather than popping in.
+                    !isNew &&
+                      "fade-in motion-safe:slide-in-from-bottom-4 animate-in duration-200 ease-out-ui",
                   )}
                 >
-                  {onDetailsStep ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={backToAvailability}
+                  {/* Next to the button that raised it, for what has no field of its own. */}
+                  {saveError || (errorFor("votes") && answeredCount === 0) ? (
+                    // biome-ignore lint/a11y/useValidAriaRole: focus moves here and reads it out, so it drops the alert's live region
+                    <Alert
+                      ref={formMessageRef}
+                      role={undefined}
+                      tabIndex={-1}
+                      variant="error"
+                      className="outline-none backdrop-blur-md lg:w-auto"
                     >
-                      <Trans i18nKey="back" defaults="Back" />
-                    </Button>
+                      <CircleAlertIcon aria-hidden="true" />
+                      <AlertDescription>
+                        {saveError ?? errorFor("votes")?.message}
+                      </AlertDescription>
+                    </Alert>
                   ) : null}
-                  {!isNew && hasChanges ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className={`${ballotBarButtonClassName} lg:h-9 lg:rounded-control`}
-                      aria-disabled={pending || undefined}
-                      onClick={() => {
-                        if (!pending) discardChanges();
-                      }}
-                    >
-                      <Trans i18nKey="discard" defaults="Discard" />
-                    </Button>
-                  ) : null}
-                  {isNew || hasChanges ? (
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      className={cn(
-                        onDetailsStep
-                          ? undefined
-                          : `${ballotBarButtonClassName} flex-1 lg:h-9 lg:flex-none lg:rounded-control`,
-                      )}
-                      aria-disabled={pending || undefined}
-                    >
-                      {isNew && !onDetailsStep ? (
-                        <Trans i18nKey="continue" defaults="Continue" />
-                      ) : pending ? (
-                        <Trans i18nKey="screenReaderSaving" defaults="Saving" />
-                      ) : isNew ? (
-                        <Trans
-                          i18nKey="screenReaderConfirm"
-                          defaults="Confirm"
-                        />
-                      ) : (
-                        <Trans
-                          i18nKey="screenReaderSaveChanges"
-                          defaults="Save changes"
-                        />
-                      )}
-                    </Button>
-                  ) : null}
+                  <div
+                    className={cn(
+                      "flex flex-wrap gap-2 lg:ml-auto lg:flex-nowrap lg:items-center lg:justify-end",
+                      onDetailsStep && "justify-end",
+                    )}
+                  >
+                    {onDetailsStep ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={backToAvailability}
+                      >
+                        <Trans i18nKey="back" defaults="Back" />
+                      </Button>
+                    ) : null}
+                    {!isNew && hasChanges ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className={`${ballotBarButtonClassName} lg:h-9 lg:rounded-control`}
+                        aria-disabled={pending || undefined}
+                        onClick={() => {
+                          if (!pending) discardChanges();
+                        }}
+                      >
+                        <Trans i18nKey="discard" defaults="Discard" />
+                      </Button>
+                    ) : null}
+                    {isNew || hasChanges ? (
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        className={cn(
+                          onDetailsStep
+                            ? undefined
+                            : `${ballotBarButtonClassName} flex-1 lg:h-9 lg:flex-none lg:rounded-control`,
+                        )}
+                        aria-disabled={pending || undefined}
+                      >
+                        {isNew && !onDetailsStep ? (
+                          <Trans i18nKey="continue" defaults="Continue" />
+                        ) : pending ? (
+                          <Trans
+                            i18nKey="screenReaderSaving"
+                            defaults="Saving"
+                          />
+                        ) : isNew ? (
+                          <Trans
+                            i18nKey="screenReaderConfirm"
+                            defaults="Confirm"
+                          />
+                        ) : (
+                          <Trans
+                            i18nKey="screenReaderSaveChanges"
+                            defaults="Save changes"
+                          />
+                        )}
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
               </div>
             ) : null}
