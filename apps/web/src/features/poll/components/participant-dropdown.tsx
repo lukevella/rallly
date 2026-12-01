@@ -135,6 +135,29 @@ export const ParticipantDropdown = ({
 };
 
 /**
+ * Opens the response's edit link here, so the host can change someone's
+ * votes without a private window. The link's token names the response even
+ * when the host is signed in.
+ */
+export const EditResponseMenuItem = ({ editUrl }: { editUrl: string }) => {
+  const poll = usePoll();
+
+  return (
+    <DropdownMenuItem
+      render={<a href={editUrl} />}
+      onClick={() => {
+        posthog?.capture("poll_page:participant_edit_response_click", {
+          poll_id: poll.id,
+        });
+      }}
+    >
+      <PencilIcon />
+      <Trans i18nKey="editResponse" defaults="Edit response" />
+    </DropdownMenuItem>
+  );
+};
+
+/**
  * The per response edit link, for handing edit access to someone who
  * responded without an email (or lost the confirmation email).
  */

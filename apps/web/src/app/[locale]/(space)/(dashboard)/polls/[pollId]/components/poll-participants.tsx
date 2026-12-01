@@ -20,6 +20,7 @@ import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import {
   CopyEditLinkMenuItem,
   DeleteParticipantModal,
+  EditResponseMenuItem,
 } from "@/features/poll/components/participant-dropdown";
 import { Trans, useTranslation } from "@/i18n/client";
 import { RelativeTime } from "@/lib/datetime/relative-time";
@@ -136,6 +137,7 @@ function ParticipantActions({ participant }: { participant: Participant }) {
           <MoreHorizontalIcon aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <EditResponseMenuItem editUrl={participant.editUrl} />
           <CopyEditLinkMenuItem
             editUrl={participant.editUrl}
             participantName={participant.name}

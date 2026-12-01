@@ -48,6 +48,7 @@ import { optionZone } from "@/features/poll/components/option-date";
 import {
   CopyEditLinkMenuItem,
   DeleteParticipantModal,
+  EditResponseMenuItem,
 } from "@/features/poll/components/participant-dropdown";
 import { VoteBreakdownList } from "@/features/poll/components/vote-breakdown";
 import VoteIcon from "@/features/poll/components/vote-icon";
@@ -855,6 +856,7 @@ function ParticipantCell({
             ) : null}
           </div>
           <DropdownMenuSeparator />
+          <EditResponseMenuItem editUrl={participant.editUrl} />
           <CopyEditLinkMenuItem
             editUrl={participant.editUrl}
             participantName={participant.name}
