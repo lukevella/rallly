@@ -1315,7 +1315,6 @@
   "voteStatusClosedResponded": "Lezárva. {name} néven válaszoltál",
   "voteStatusLabel": "Állapot",
   "voteStatusPassed": "Ezek az időpontok már elmúltak",
-  "voteStatusRespondedAs": "{name} néven válaszoltál",
   "voteStatusScheduledFor": "Ütemezve: <date></date>",
   "voteStatusUnsaved": "Nem mentett módosítások",
   "voteSummaryAvailable": "{availableCount}/{total} elérhető",

@@ -1315,7 +1315,6 @@
   "voteStatusClosedResponded": "已关闭。您的回答身份是 {name}",
   "voteStatusLabel": "状态",
   "voteStatusPassed": "这些时间已过去",
-  "voteStatusRespondedAs": "您的回答身份是 {name}",
   "voteStatusScheduledFor": "安排于 <date></date>",
   "voteStatusUnsaved": "未保存的更改",
   "voteSummaryAvailable": "{availableCount} / {total} 可用",

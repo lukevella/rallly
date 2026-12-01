@@ -1315,7 +1315,6 @@
   "voteStatusClosedResponded": "Закрыт. Вы ответили как {name}",
   "voteStatusLabel": "Статус",
   "voteStatusPassed": "Это время уже прошло",
-  "voteStatusRespondedAs": "Вы ответили как {name}",
   "voteStatusScheduledFor": "Запланировано на <date></date>",
   "voteStatusUnsaved": "Несохранённые изменения",
   "voteSummaryAvailable": "{availableCount} из {total} доступны",

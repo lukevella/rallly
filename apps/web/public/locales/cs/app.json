@@ -1315,7 +1315,6 @@
   "voteStatusClosedResponded": "Uzavřeno. Odpověděli jste jako {name}",
   "voteStatusLabel": "Stav",
   "voteStatusPassed": "Tyto termíny již uplynuly",
-  "voteStatusRespondedAs": "Odpověděli jste jako {name}",
   "voteStatusScheduledFor": "Naplánováno na <date></date>",
   "voteStatusUnsaved": "Neuložené změny",
   "voteSummaryAvailable": "{availableCount} z {total} dostupných",
