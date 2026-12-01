@@ -8,7 +8,7 @@ export const LazyRichTextEditor = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="min-h-32 w-full rounded-lg border border-input bg-transparent shadow-xs" />
+      <div className="min-h-32 w-full rounded-lg border border-input bg-white shadow-xs dark:bg-input/30" />
     ),
   },
 ) as typeof RichTextEditorType;
