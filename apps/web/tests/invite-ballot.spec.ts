@@ -179,9 +179,7 @@ test.describe("invite ballot", () => {
 
     const { context, page } = await freshPage(browser);
     await page.goto(`/invite/ballot-spec-token?token=${participant.token}`);
-    await expect(responseBar(page)).toContainText(
-      "You responded as Token Owner",
-    );
+    await expect(responseBar(page)).toContainText("Token Owner");
 
     // Nothing to save until an answer changes.
     const save = page.getByRole("button", { name: "Save changes" });
@@ -227,22 +225,24 @@ test.describe("invite ballot", () => {
     await context.close();
   });
 
-  test("rename and delete from the response menu", async ({ browser }) => {
+  test("rename and delete from the status bar", async ({ browser }) => {
     await seedPoll({ id: "ballot-spec-manage" });
     const { context, page } = await freshPage(browser);
     await page.goto("/invite/ballot-spec-manage");
     await addParticipant(page, "Before");
     await page.reload();
 
-    await page.getByRole("button", { name: "More options" }).click();
-    await page.getByRole("menuitem", { name: "Change name" }).click();
+    await responseBar(page)
+      .getByRole("button", { name: "Change name" })
+      .click();
     const rename = page.getByRole("dialog", { name: "Change name" });
     await rename.getByLabel("Name").fill("Renamed");
     await rename.getByRole("button", { name: "Save" }).click();
-    await expect(responseBar(page)).toContainText("You responded as Renamed");
+    await expect(responseBar(page)).toContainText("Renamed");
 
-    await page.getByRole("button", { name: "More options" }).click();
-    await page.getByRole("menuitem", { name: "Delete response" }).click();
+    await responseBar(page)
+      .getByRole("button", { name: "Delete response" })
+      .click();
     await page
       .getByRole("dialog", { name: "Delete your answers?" })
       .getByRole("button", { name: "Delete" })
@@ -298,7 +298,7 @@ test.describe("invite ballot", () => {
     await expect(responseBar(page)).toHaveCount(0);
 
     await page.getByRole("button", { name: "View or change response" }).click();
-    await expect(responseBar(page)).toContainText("You responded as Thanked");
+    await expect(responseBar(page)).toContainText("Thanked");
     await expect(radio(options(page).nth(0), "Yes")).toBeChecked();
     await context.close();
   });
