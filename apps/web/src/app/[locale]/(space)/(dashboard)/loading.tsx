@@ -7,6 +7,12 @@ import {
   PageTitleSkeleton,
   PageToolbarSkeleton,
 } from "@/components/page";
+import {
+  StatCard,
+  StatCardFooter,
+  StatCardHeader,
+  StatCardStack,
+} from "@/components/stat-card";
 import { EventsListSkeleton } from "@/features/scheduled-event/components/events-list";
 
 // Shaped like the home page. Other dashboard routes provide their own
@@ -22,13 +28,22 @@ export default function Loading() {
       </PageHeader>
       <PageContent>
         <PageColumn className="pb-8">
-          <div aria-hidden className="flex gap-4 overflow-hidden px-4 pt-3">
-            {["a", "b"].map((key) => (
-              <Skeleton
-                key={key}
-                className="h-32 min-w-72 flex-1 rounded-xl sm:min-w-64"
-              />
-            ))}
+          <div aria-hidden className="px-4 pt-3">
+            <StatCardStack>
+              {["a", "b"].map((key) => (
+                <StatCard key={key}>
+                  <StatCardHeader>
+                    <div className="flex items-center gap-2">
+                      <Skeleton className="size-7 rounded-lg" />
+                      <Skeleton className="h-3.5 w-24" />
+                    </div>
+                  </StatCardHeader>
+                  <StatCardFooter>
+                    <Skeleton className="h-8 w-10" />
+                  </StatCardFooter>
+                </StatCard>
+              ))}
+            </StatCardStack>
           </div>
           <div className="pt-2">
             <PageToolbarSkeleton />
