@@ -2,6 +2,7 @@
 
 import { sendNewParticipantEmail } from "@rallly/emails/templates/new-participant";
 import { sendNewParticipantConfirmationEmail } from "@rallly/emails/templates/new-participant-confirmation";
+import { sendResponseEditLinksEmail } from "@rallly/emails/templates/response-edit-links";
 import { createLogger } from "@rallly/logger";
 import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
 import { Effect } from "effect";
@@ -15,6 +16,7 @@ import { getNotificationRecipient } from "@/features/notifications/data";
 import { createUnsubscribeToken } from "@/features/notifications/utils";
 import {
   getParticipant,
+  getResponsesByEmail,
   hasPollAdminAccess,
   listParticipantIdsByToken,
 } from "@/features/poll/data";
@@ -29,13 +31,14 @@ import {
   addParticipantSchema,
   deleteParticipantSchema,
   renameParticipantSchema,
+  requestResponseEditLinksSchema,
   updateParticipantVotesSchema,
 } from "@/features/poll/participant/schema";
 import { getLocale } from "@/i18n/server/get-locale";
 import { runtime } from "@/lib/effect/runtime";
 import { AppError } from "@/lib/errors/app-error";
 import { flushPostHog, track, trackSystemEvent } from "@/lib/posthog";
-import { createRateLimitGuard } from "@/lib/rate-limit";
+import { createRateLimitGuard, createRatelimit } from "@/lib/rate-limit";
 import {
   anyUserActionClient,
   createRateLimitMiddleware,
@@ -398,4 +401,93 @@ export const deleteParticipantAction = optionalUserActionClient
     }
 
     return result;
+  });
+
+// Anyone can type an address, so one address gets its links at most this
+// often per poll. Past it the request still says the email is on its way.
+const responseEditLinksLimit = createRatelimit(3, "1 h");
+
+async function sendResponseEditLinks({
+  pollId,
+  email,
+  locale,
+}: {
+  pollId: string;
+  email: string;
+  locale: string;
+}) {
+  const limited =
+    responseEditLinksLimit &&
+    !(
+      await responseEditLinksLimit.limit(
+        `response_edit_links:${pollId}:${email.toLowerCase()}`,
+      )
+    ).success;
+  if (limited) {
+    return "rate_limited";
+  }
+
+  const poll = await getResponsesByEmail({ pollId, email });
+  if (!poll || poll.participants.length === 0) {
+    return "no_response";
+  }
+
+  // Sent to an address the visitor typed, so it is charged to the poll
+  // owner, as the confirmation email is.
+  const { allowed } = await runtime.runPromise(
+    chargeEmailBudget({
+      ownerId: poll.userId,
+      tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
+      pollId: poll.id,
+      kind: "response_edit_links",
+      recipients: 1,
+    }).pipe(Effect.provide(EmailBudgetStore.layer)),
+  );
+  if (allowed === 0) {
+    return "budget_exhausted";
+  }
+
+  await sendResponseEditLinksEmail({
+    to: email,
+    locale,
+    branding: poll.space
+      ? await getSpaceBranding(poll.space)
+      : await getInstanceBranding(),
+    props: {
+      title: poll.title,
+      responses: poll.participants.map((participant) => ({
+        name: participant.name,
+        editUrl: shortUrl(
+          getPollInvitePath({ pollId: poll.id, token: participant.token }),
+        ),
+      })),
+    },
+  });
+  return "sent";
+}
+
+/**
+ * Emails the edit links of every response on the poll left under an
+ * address. The result is the same whether or not the address responded, and
+ * the work runs after the response, so neither tells who voted.
+ */
+export const requestResponseEditLinksAction = optionalUserActionClient
+  .metadata({ actionName: "request_response_edit_links" })
+  .use(createRateLimitMiddleware({ requests: 10, duration: "10 m", by: "ip" }))
+  .inputSchema(requestResponseEditLinksSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const { pollId, email } = parsedInput;
+    ctx.event.pollId = pollId;
+    const locale = await getLocale();
+
+    after(async () => {
+      const outcome = await sendResponseEditLinks({ pollId, email, locale });
+      trackSystemEvent({
+        event: "poll_vote:edit_link_email_send",
+        properties: { poll_id: pollId, outcome },
+      });
+      await flushPostHog();
+    });
+
+    return { ok: true as const };
   });

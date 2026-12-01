@@ -578,6 +578,43 @@ export async function getParticipant({
 }
 
 /**
+ * The responses on an open poll left under an email address, for emailing
+ * their edit links back to it. Null when the poll takes no edits. The match
+ * ignores case: the column is plain text, stored as typed.
+ */
+export async function getResponsesByEmail({
+  pollId,
+  email,
+}: {
+  pollId: string;
+  email: string;
+}) {
+  return prisma.poll.findFirst({
+    where: { id: pollId, status: "open", deleted: false },
+    select: {
+      id: true,
+      userId: true,
+      title: true,
+      space: {
+        select: {
+          id: true,
+          tier: true,
+          showBranding: true,
+          hideAttribution: true,
+          primaryColor: true,
+          image: true,
+        },
+      },
+      participants: {
+        where: { email: { equals: email.trim(), mode: "insensitive" } },
+        orderBy: { createdAt: "asc" },
+        select: { name: true, token: true },
+      },
+    },
+  });
+}
+
+/**
  * The responses an emailed link may edit. A response token names exactly one
  * row. A legacy seal names a guest user instead, so it resolves to that
  * user's responses in the poll that carry an email, the only rows such a

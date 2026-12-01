@@ -19,7 +19,7 @@ export const buttonVariants = cva(
           "border-transparent bg-transparent text-foreground ring-1 ring-transparent ring-inset hover:bg-accent not-aria-[haspopup]:active:scale-[.98] active:bg-accent data-popup-open:bg-accent motion-reduce:active:scale-100 [&>svg]:opacity-75",
         actionBar:
           "border-transparent bg-action-bar text-action-bar-foreground hover:bg-action-bar-foreground/10 not-aria-[haspopup]:active:scale-[.98] active:bg-action-bar-foreground/20 data-popup-open:bg-action-bar-foreground/20 motion-reduce:active:scale-100",
-        link: "border-transparent text-primary underline-offset-4 hover:underline active:opacity-70",
+        link: "border-transparent text-foreground underline-offset-4 hover:underline active:opacity-70",
       },
       size: {
         default:

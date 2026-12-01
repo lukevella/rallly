@@ -7,5 +7,6 @@ export const EMAIL_BUDGET_WINDOW = "24 h";
 
 export const EMAIL_BUDGET_KINDS = [
   "participant_confirmation",
+  "response_edit_links",
   "scheduled_event_invite",
 ] as const;

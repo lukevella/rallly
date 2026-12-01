@@ -79,6 +79,7 @@ import { BallotTimeControls } from "@/features/poll/invite/components/ballot-tim
 import type { BallotTimeValue } from "@/features/poll/invite/components/ballot-time-text";
 import { BallotTimeText } from "@/features/poll/invite/components/ballot-time-text";
 import { PastTimesToggle } from "@/features/poll/invite/components/past-times-toggle";
+import { RequestEditLink } from "@/features/poll/invite/components/request-edit-link";
 import type { Ballot, BallotVote } from "@/features/poll/invite/types";
 import {
   availableCount,
@@ -1391,6 +1392,11 @@ export function AccessibleBallot({
                 )}
               </p>
             </div>
+            {/* A voter who lost their edit link asks for it again. An invite
+                link already names its response. */}
+            {barState === "new" && !token ? (
+              <RequestEditLink pollId={ballot.pollId} />
+            ) : null}
             {/* Only while the response can still be changed. */}
             {active && ballot.canRespond ? (
               <DropdownMenu>
