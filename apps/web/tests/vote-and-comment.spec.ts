@@ -72,13 +72,13 @@ test.describe(() => {
   test("should be able to edit submission", async ({ page: newPage }) => {
     await newPage.goto(editSubmissionUrl);
     await expect(newPage.getByRole("region", { name: "Status" })).toContainText(
-      "You responded as Anne",
+      "Anne",
       { timeout: 10000 },
     );
-    // Only a response that can still be changed has its menu.
+    // Only a response that can still be changed can be renamed.
     await expect(
       newPage.getByRole("region", { name: "Status" }).getByRole("button", {
-        name: "More options",
+        name: "Change name",
       }),
     ).toBeVisible();
   });

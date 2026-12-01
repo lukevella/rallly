@@ -53,14 +53,13 @@ async function renameThroughInviteLink(
   try {
     const { guestPage } = guest;
     const status = guestPage.getByRole("region", { name: "Status" });
-    await expect(status).toContainText(`You responded as ${from}`);
-    await guestPage.getByRole("button", { name: "More options" }).click();
-    await guestPage.getByRole("menuitem", { name: "Change name" }).click();
+    await expect(status).toContainText(from);
+    await status.getByRole("button", { name: "Change name" }).click();
     const dialog = guestPage.getByRole("dialog", { name: "Change name" });
     await dialog.getByLabel("Name").fill(to);
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();
-    await expect(status).toContainText(`You responded as ${to}`);
+    await expect(status).toContainText(to);
   } finally {
     await guest.close();
   }
