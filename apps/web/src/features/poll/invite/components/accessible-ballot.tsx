@@ -13,12 +13,6 @@ import {
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@rallly/ui/dropdown-menu";
 import { Field, FieldLabel } from "@rallly/ui/field";
 import { Input } from "@rallly/ui/input";
 import {
@@ -43,11 +37,9 @@ import {
   HistoryIcon,
   LockIcon,
   MapPinIcon,
-  MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
   TrashIcon,
-  UserRoundPenIcon,
 } from "lucide-react";
 import * as React from "react";
 import { flushSync } from "react-dom";
@@ -1315,135 +1307,130 @@ export function AccessibleBallot({
             data-invite-status={barState}
             aria-label={t("voteStatusLabel", { defaultValue: "Status" })}
             // Edge to edge across the panel, whose side padding it cancels.
-            className="sticky top-0 z-30 -mx-4 mb-6 flex h-13 shrink-0 items-center justify-between gap-3 border-b bg-card px-4 text-sm lg:-mx-8 lg:px-8"
+            className="sticky top-0 z-30 -mx-4 mb-6 flex h-13 shrink-0 items-center justify-between gap-3 border-b bg-card px-4 text-sm lg:-mx-8 lg:px-5"
           >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <barIcon.Icon
-                aria-hidden="true"
-                className={cn("size-5 shrink-0", barIcon.className)}
-              />
-              {/* Takes focus when changes are saved: it is where that is said. */}
-              <p
-                ref={barTextRef}
-                tabIndex={-1}
-                className="min-w-0 truncate font-medium outline-none"
-              >
-                {barState === "new" ? (
-                  <Trans
-                    i18nKey="screenReaderFormHeading"
-                    defaults="When can you make it?"
-                  />
-                ) : barState === "saved" && notice === "changes" ? (
-                  <Trans
-                    i18nKey="voteNoticeChangesSaved"
-                    defaults="Changes saved"
-                  />
-                ) : barState === "saved" ? (
-                  <Trans
-                    i18nKey="voteStatusRespondedAs"
-                    defaults="You responded as {name}"
-                    values={{ name: active?.name }}
-                  />
-                ) : barState === "unsaved" ? (
-                  <Trans
-                    i18nKey="voteStatusUnsaved"
-                    defaults="Unsaved changes"
-                  />
-                ) : barState === "passed" ? (
-                  <Trans
-                    i18nKey="voteStatusPassed"
-                    defaults="These times have passed"
-                  />
-                ) : barState === "scheduled" ? (
-                  poll.event ? (
+            {(barState === "saved" || barState === "unsaved") && active ? (
+              <div className="flex min-w-0 items-center gap-2">
+                <span aria-hidden="true" className="flex shrink-0">
+                  <OptimizedAvatarImage size="sm" name={active.name} />
+                </span>
+                {/* Takes focus when changes are saved, and says so. */}
+                <p
+                  ref={barTextRef}
+                  tabIndex={-1}
+                  className="min-w-0 truncate font-medium outline-none"
+                >
+                  {notice === "changes" ? (
+                    <span className="sr-only">
+                      <Trans
+                        i18nKey="voteNoticeChangesSaved"
+                        defaults="Changes saved"
+                      />{" "}
+                    </span>
+                  ) : null}
+                  {active.name}
+                </p>
+                <Button
+                  aria-label={t("screenReaderChangeName", {
+                    defaultValue: "Change name",
+                  })}
+                  variant="ghost"
+                  size="icon-sm"
+                  className="shrink-0 text-muted-foreground"
+                  onClick={() => {
+                    capture("poll_vote:change_name_click");
+                    setDetailsError(null);
+                    detailsDialog.trigger();
+                  }}
+                >
+                  <PencilIcon />
+                </Button>
+              </div>
+            ) : (
+              <div className="flex min-w-0 items-center gap-2.5">
+                <barIcon.Icon
+                  aria-hidden="true"
+                  className={cn("size-5 shrink-0", barIcon.className)}
+                />
+                {/* Takes focus when changes are saved: it is where that is said. */}
+                <p
+                  ref={barTextRef}
+                  tabIndex={-1}
+                  className="min-w-0 truncate font-medium outline-none"
+                >
+                  {barState === "new" ? (
                     <Trans
-                      i18nKey="voteStatusScheduledFor"
-                      defaults="Scheduled for <date></date>"
-                      components={{
-                        date: (
-                          <EventDate
-                            value={poll.event.start}
-                            allDay={poll.event.duration === 0}
-                            timeZone={poll.timeZone}
-                            preset="weekdayMonthDay"
-                          />
-                        ),
-                      }}
+                      i18nKey="screenReaderFormHeading"
+                      defaults="When can you make it?"
+                    />
+                  ) : barState === "passed" ? (
+                    <Trans
+                      i18nKey="voteStatusPassed"
+                      defaults="These times have passed"
+                    />
+                  ) : barState === "scheduled" ? (
+                    poll.event ? (
+                      <Trans
+                        i18nKey="voteStatusScheduledFor"
+                        defaults="Scheduled for <date></date>"
+                        components={{
+                          date: (
+                            <EventDate
+                              value={poll.event.start}
+                              allDay={poll.event.duration === 0}
+                              timeZone={poll.timeZone}
+                              preset="weekdayMonthDay"
+                            />
+                          ),
+                        }}
+                      />
+                    ) : (
+                      <Trans
+                        i18nKey="pollStatusScheduled"
+                        defaults="Scheduled"
+                      />
+                    )
+                  ) : barState === "canceled" ? (
+                    <Trans
+                      i18nKey="voteStatusCanceled"
+                      defaults="This poll was canceled"
+                    />
+                  ) : active ? (
+                    <Trans
+                      i18nKey="voteStatusClosedResponded"
+                      defaults="Closed. You responded as {name}"
+                      values={{ name: active.name }}
                     />
                   ) : (
-                    <Trans i18nKey="pollStatusScheduled" defaults="Scheduled" />
-                  )
-                ) : barState === "canceled" ? (
-                  <Trans
-                    i18nKey="voteStatusCanceled"
-                    defaults="This poll was canceled"
-                  />
-                ) : active ? (
-                  <Trans
-                    i18nKey="voteStatusClosedResponded"
-                    defaults="Closed. You responded as {name}"
-                    values={{ name: active.name }}
-                  />
-                ) : (
-                  <Trans
-                    i18nKey="voteStatusClosed"
-                    defaults="This poll is closed"
-                  />
-                )}
-              </p>
-            </div>
+                    <Trans
+                      i18nKey="voteStatusClosed"
+                      defaults="This poll is closed"
+                    />
+                  )}
+                </p>
+              </div>
+            )}
             {/* A voter who lost their edit link asks for it again. An invite
                 link already names its response. */}
             {barState === "new" && !token ? (
               <RequestEditLink pollId={ballot.pollId} />
             ) : null}
-            {/* Only while the response can still be changed. */}
-            {active && ballot.canRespond ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      aria-label={t("moreOptions", {
-                        defaultValue: "More options",
-                      })}
-                      variant="ghost"
-                      size="icon"
-                      className="shrink-0"
-                    />
-                  }
-                >
-                  <MoreHorizontalIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    onClick={() => {
-                      capture("poll_vote:change_name_click");
-                      setDetailsError(null);
-                      detailsDialog.trigger();
-                    }}
-                  >
-                    <UserRoundPenIcon />
-                    <Trans
-                      i18nKey="screenReaderChangeName"
-                      defaults="Change name"
-                    />
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => {
-                      capture("poll_vote:delete_response_click");
-                      setDeleteError(null);
-                      deleteDialog.trigger();
-                    }}
-                  >
-                    <TrashIcon />
-                    <Trans
-                      i18nKey="screenReaderDeleteResponse"
-                      defaults="Delete response"
-                    />
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+            {(barState === "saved" || barState === "unsaved") && active ? (
+              <Button
+                aria-label={t("screenReaderDeleteResponse", {
+                  defaultValue: "Delete response",
+                })}
+                variant="ghost"
+                size="icon"
+                className="-me-2 shrink-0 text-muted-foreground"
+                onClick={() => {
+                  capture("poll_vote:delete_response_click");
+                  setDeleteError(null);
+                  deleteDialog.trigger();
+                }}
+              >
+                <TrashIcon />
+              </Button>
             ) : null}
           </section>
         ) : null}
