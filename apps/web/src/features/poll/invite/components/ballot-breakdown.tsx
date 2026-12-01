@@ -1,9 +1,6 @@
 "use client";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
-import { PencilIcon } from "lucide-react";
 import { VoteBreakdown } from "@/features/poll/components/vote-breakdown";
-import { Trans, useTranslation } from "@/i18n/client";
 import type {
   Ballot,
   BallotBreakdownEntry,
@@ -21,28 +18,17 @@ export function BallotOptionBreakdown({
   timeZone,
   tallies,
   votes,
-  activeResponseId,
-  liveVote,
 }: {
   option: Ballot["options"][number];
   timeZone: string | null;
   tallies: BallotTallies;
   votes: (BallotVote | null)[];
-  activeResponseId: string | null;
-  liveVote: BallotVote | undefined;
 }) {
-  const { t } = useTranslation();
   return (
     <BallotBreakdown
       option={option}
       timeZone={timeZone}
-      entries={optionBreakdown({
-        tallies,
-        votes,
-        activeResponseId,
-        liveVote,
-        viewerName: t("you", { defaultValue: "You" }),
-      })}
+      entries={optionBreakdown({ tallies, votes })}
     />
   );
 }
@@ -74,30 +60,9 @@ export function BallotBreakdown({
                 id: entry.responseId,
                 name: entry.name,
                 vote: entry.vote ?? undefined,
-                badge: entry.viewer?.unsaved ? <UnsavedBadge /> : undefined,
               },
             ],
       )}
     />
-  );
-}
-
-/** An unsaved answer, drawn like the Pro badge. */
-function UnsavedBadge() {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={<span />}
-        className="inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"
-      >
-        <PencilIcon aria-hidden="true" className="size-3" />
-        <span className="sr-only">
-          <Trans i18nKey="voteStatusUnsaved" defaults="Unsaved changes" />
-        </span>
-      </TooltipTrigger>
-      <TooltipContent side="top">
-        <Trans i18nKey="voteStatusUnsaved" defaults="Unsaved changes" />
-      </TooltipContent>
-    </Tooltip>
   );
 }

@@ -1631,8 +1631,6 @@ export function AccessibleBallot({
                                   timeZone={breakdownTimeZone}
                                   tallies={ballot.tallies}
                                   votes={ballot.tallies.votes[optionId] ?? []}
-                                  activeResponseId={state.activeResponseId}
-                                  liveVote={vote}
                                 />
                               ) : undefined
                             }

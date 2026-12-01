@@ -50,14 +50,12 @@ export type BallotTallies = {
   votes: Record<string, (BallotVote | null)[]>;
 };
 
-/** A row of an option's breakdown. `viewer` marks the person looking at it. */
+/** A row of an option's breakdown. */
 export type BallotBreakdownEntry = {
   responseId: string;
   name: string | null;
   /** Null when they haven't answered this option. */
   vote: BallotVote | null;
-  /** `unsaved` while their answer differs from the one on record. */
-  viewer?: { unsaved: boolean };
 };
 
 /** The ballot as one viewer may see it. */

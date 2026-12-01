@@ -266,63 +266,14 @@ describe("optionBreakdown", () => {
     ],
     votes: {},
   };
-  const votes = ["no" as const, "ifNeedBe" as const, "yes" as const];
 
   it("orders yes, if need be, then no", () => {
     expect(
       optionBreakdown({
         tallies,
-        votes,
-        activeResponseId: null,
-        liveVote: undefined,
-        viewerName: "You",
+        votes: ["no", "ifNeedBe", "yes"],
       }).map((entry) => entry.name),
     ).toEqual(["Cy", "Bob", "Ann"]);
-  });
-
-  it("swaps the active response for the live vote", () => {
-    expect(
-      optionBreakdown({
-        tallies,
-        votes,
-        activeResponseId: "r1",
-        liveVote: "yes",
-        viewerName: "Ann",
-      }),
-    ).toEqual([
-      {
-        responseId: "r1",
-        name: "Ann",
-        vote: "yes",
-        viewer: { unsaved: true },
-      },
-      { responseId: "r3", name: "Cy", vote: "yes" },
-      { responseId: "r2", name: "Bob", vote: "ifNeedBe" },
-    ]);
-  });
-
-  it("marks the viewer saved while their answer matches the record", () => {
-    expect(
-      optionBreakdown({
-        tallies,
-        votes,
-        activeResponseId: "r2",
-        liveVote: "ifNeedBe",
-        viewerName: "You",
-      }).find((entry) => entry.viewer)?.viewer,
-    ).toEqual({ unsaved: false });
-  });
-
-  it("adds a first time viewer once they answer", () => {
-    expect(
-      optionBreakdown({
-        tallies,
-        votes,
-        activeResponseId: null,
-        liveVote: "no",
-        viewerName: "You",
-      }),
-    ).toHaveLength(4);
   });
 
   it("lists responses with no answer to the option last", () => {
@@ -330,9 +281,6 @@ describe("optionBreakdown", () => {
       optionBreakdown({
         tallies,
         votes: [null, "yes", null],
-        activeResponseId: null,
-        liveVote: undefined,
-        viewerName: "You",
       }).map((entry) => [entry.name, entry.vote]),
     ).toEqual([
       ["Bob", "yes"],
