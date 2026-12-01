@@ -32,7 +32,7 @@ import {
 } from "lucide-react";
 import type React from "react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
-import type { PollActivityEvent, PollChange } from "@/features/activity/schema";
+import type { PollChange, PollFeedEvent } from "@/features/activity/schema";
 import type { PollConferencing } from "@/features/conferencing/schema";
 import { conferencingProviderLabels } from "@/features/conferencing/utils";
 import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
@@ -48,10 +48,10 @@ import { ChatBubble } from "./chat-bubble";
 type ActivityRow = {
   id: string;
   createdAt: Date;
-  event: PollActivityEvent;
+  event: PollFeedEvent;
 };
 
-const iconByType: Record<PollActivityEvent["type"], LucideIcon> = {
+const iconByType: Record<PollFeedEvent["type"], LucideIcon> = {
   poll_created: PlusIcon,
   poll_updated: PencilIcon,
   poll_closed: CircleStopIcon,
@@ -85,10 +85,7 @@ const toneClassName = {
   comment: "bg-foreground/5 text-muted-foreground",
 };
 
-const toneByType: Record<
-  PollActivityEvent["type"],
-  keyof typeof toneClassName
-> = {
+const toneByType: Record<PollFeedEvent["type"], keyof typeof toneClassName> = {
   poll_created: "milestone",
   poll_updated: "changed",
   poll_closed: "closed",
@@ -348,7 +345,7 @@ function ActivityDescription({
   event,
   timeZone,
 }: {
-  event: PollActivityEvent;
+  event: PollFeedEvent;
   timeZone: string | null;
 }) {
   const b = <b className="font-medium" />;

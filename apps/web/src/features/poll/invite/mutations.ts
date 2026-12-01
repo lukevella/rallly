@@ -5,6 +5,7 @@ import { sendPollInviteEmail } from "@rallly/emails/templates/poll-invite";
 import { createLogger } from "@rallly/logger";
 import { shortUrl } from "@rallly/utils/absolute-url";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
+import { sendsParticipantEmails } from "@/emails/participants";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { startOfUtcMonth } from "@/features/api-keys/quota/utils";
 import { resolveSpaceTier } from "@/features/billing/utils";
@@ -112,6 +113,7 @@ export async function sendPollInvite({
             hideAttribution: true,
             primaryColor: true,
             image: true,
+            selfManagedParticipantEmails: true,
           },
         },
       },
@@ -177,6 +179,7 @@ export async function sendPollInvite({
   }
 
   const token = generateAccessToken();
+  const inviteUrl = shortUrl(getPollInvitePath({ pollId, token }));
 
   // A reactivated invite keeps its id and gains a second invite_sent event,
   // so the rollback below must only touch events from this attempt.
@@ -230,7 +233,7 @@ export async function sendPollInvite({
           type: "invite_sent",
           userId,
           inviteId: row.id,
-          payload: { email: row.email },
+          payload: { email: row.email, inviteUrl },
         },
       ]);
 
@@ -252,6 +255,12 @@ export async function sendPollInvite({
     throw error;
   }
 
+  // The space sends its own invites: the poll.invite.created webhook
+  // carries the link.
+  if (!sendsParticipantEmails(poll.space)) {
+    return { ok: true, invite };
+  }
+
   try {
     await sendPollInviteEmail({
       to: email,
@@ -265,7 +274,7 @@ export async function sendPollInvite({
       props: {
         hostName: sender.name,
         pollTitle: poll.title,
-        inviteUrl: shortUrl(getPollInvitePath({ pollId, token })),
+        inviteUrl,
       },
     });
   } catch (error) {

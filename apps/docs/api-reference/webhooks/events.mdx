@@ -67,6 +67,8 @@ One event per transition. A poll that is closed, reopened and closed again produ
 | `poll.participant.created` | Someone responded |
 | `poll.participant.updated` | A participant changed their response |
 | `poll.participant.deleted` | A response was removed |
+| `poll.participant.edit_link_requested` | Someone asked for a response's edit link |
+| `poll.invite.created` | The organizer invited someone by email |
 
 ### Payloads
 
@@ -143,6 +145,8 @@ One event per transition. A poll that is closed, reopened and closed again produ
   <Accordion title="poll.scheduled">
     The organizer picked a time. The poll stops accepting responses, and `event` is the span that was chosen: `start` inclusive, `end` exclusive, both UTC instants. `allDay: true` means a whole calendar day, given as midnight to midnight UTC.
 
+    `notifyParticipantIds` lists the participants the organizer chose to tell about the time.
+
     ```json
     {
       "version": "2026-09-20",
@@ -157,7 +161,8 @@ One event per transition. A poll that is closed, reopened and closed again produ
           "start": "2025-01-15T09:00:00.000Z",
           "end": "2025-01-15T09:30:00.000Z",
           "allDay": false
-        }
+        },
+        "notifyParticipantIds": ["cm5h8x2k40001q9l4a1b2c3d4"]
       }
     }
     ```
@@ -234,6 +239,48 @@ One event per transition. A poll that is closed, reopened and closed again produ
         },
         "participant": {
           "id": "cm5j2r8wb0003q9l4a1x6p0zt"
+        }
+      }
+    }
+    ```
+  </Accordion>
+  <Accordion title="poll.participant.edit_link_requested">
+    Someone asked for this response's edit link from the invite page by typing its email address. A poll with several responses under the address sends one event for each.
+
+    ```json
+    {
+      "version": "2026-09-20",
+      "id": "cm5h8x2k40000q9l4f7e2d3an",
+      "type": "poll.participant.edit_link_requested",
+      "createdAt": "2025-01-12T08:30:00.000Z",
+      "data": {
+        "poll": {
+          "id": "Xk3pQ9vLm2Ab"
+        },
+        "participant": {
+          "id": "cm5h8x2k40001q9l4a1b2c3d4"
+        }
+      }
+    }
+    ```
+  </Accordion>
+  <Accordion title="poll.invite.created">
+    The organizer invited someone by email. `inviteUrl` is the invitee's personal link: a response made through it is tied to the invite. Inviting a removed invitee again sends a new event with a new link, and the old link stops working.
+
+    ```json
+    {
+      "version": "2026-09-20",
+      "id": "cm5h8x2k40000q9l4f7e2d3an",
+      "type": "poll.invite.created",
+      "createdAt": "2025-01-12T08:30:00.000Z",
+      "data": {
+        "poll": {
+          "id": "Xk3pQ9vLm2Ab"
+        },
+        "invite": {
+          "id": "cm5h8x2k40002q9l4e5f6a7b8",
+          "email": "alex@example.com",
+          "inviteUrl": "https://rallly.co/invite/Xk3pQ9vLm2Ab?token=abc123"
         }
       }
     }

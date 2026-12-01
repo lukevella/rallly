@@ -603,12 +603,13 @@ export async function getResponsesByEmail({
           hideAttribution: true,
           primaryColor: true,
           image: true,
+          selfManagedParticipantEmails: true,
         },
       },
       participants: {
         where: { email: { equals: email.trim(), mode: "insensitive" } },
         orderBy: { createdAt: "asc" },
-        select: { name: true, token: true },
+        select: { id: true, name: true, token: true },
       },
     },
   });

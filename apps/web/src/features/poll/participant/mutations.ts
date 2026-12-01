@@ -120,6 +120,7 @@ export type AddParticipantResult =
           hideAttribution: boolean;
           primaryColor: string | null;
           image: string | null;
+          selfManagedParticipantEmails: boolean;
         } | null;
       };
       editToken: string;
@@ -226,6 +227,7 @@ export async function addParticipant({
                   hideAttribution: true,
                   primaryColor: true,
                   image: true,
+                  selfManagedParticipantEmails: true,
                 },
               },
             },
@@ -445,4 +447,29 @@ export async function deleteParticipant({
   revalidatePollPages();
 
   return { ok: true };
+}
+
+/**
+ * Records that someone asked for these responses' edit links, so the poll's
+ * webhooks can tell a space that sends its own participant emails.
+ */
+export async function recordEditLinkRequests({
+  pollId,
+  participantIds,
+}: {
+  pollId: string;
+  participantIds: string[];
+}) {
+  await prisma.$transaction(async (tx) => {
+    await recordPollActivities(
+      tx,
+      participantIds.map((participantId) => ({
+        pollId,
+        type: "edit_link_requested" as const,
+        participantId,
+        payload: {},
+      })),
+    );
+    scheduleWebhookDispatch({ pollId });
+  });
 }

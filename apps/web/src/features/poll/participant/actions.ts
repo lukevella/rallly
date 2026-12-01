@@ -8,6 +8,7 @@ import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
 import { Effect } from "effect";
 import { after } from "next/server";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
+import { sendsParticipantEmails } from "@/emails/participants";
 import { env } from "@/env";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import { chargeEmailBudget } from "@/features/email-budget/mutations";
@@ -24,6 +25,7 @@ import { getPollInvitePath } from "@/features/poll/invite/utils";
 import {
   addParticipant,
   deleteParticipant,
+  recordEditLinkRequests,
   renameParticipant,
   updateParticipantVotes,
 } from "@/features/poll/participant/mutations";
@@ -228,7 +230,7 @@ export const addParticipantAction = anyUserActionClient
 
     const { participant, poll, editToken, viaInvite, totalResponses } = result;
 
-    if (email) {
+    if (email && sendsParticipantEmails(poll.space)) {
       after(async () => {
         // Sent to an address the responder typed, so it is charged to the
         // poll owner: a host cannot use their poll to mail strangers.
@@ -430,6 +432,16 @@ async function sendResponseEditLinks({
   const poll = await getResponsesByEmail({ pollId, email });
   if (!poll || poll.participants.length === 0) {
     return "no_response";
+  }
+
+  await recordEditLinkRequests({
+    pollId: poll.id,
+    participantIds: poll.participants.map((participant) => participant.id),
+  });
+
+  // The space sends its own: the webhook tells it whose links were asked for.
+  if (!sendsParticipantEmails(poll.space)) {
+    return "self_managed";
   }
 
   // Sent to an address the visitor typed, so it is charged to the poll

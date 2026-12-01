@@ -92,6 +92,7 @@ export function getScheduledEventRsvpEmailData(eventId: string) {
           hideAttribution: true,
           primaryColor: true,
           image: true,
+          selfManagedParticipantEmails: true,
         },
       },
     },
@@ -576,6 +577,7 @@ export function getInviteEmailData({ uid }: { uid: string }) {
               hideAttribution: true,
               primaryColor: true,
               image: true,
+              selfManagedParticipantEmails: true,
             },
           },
           polls: {

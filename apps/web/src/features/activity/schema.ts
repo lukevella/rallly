@@ -133,13 +133,28 @@ export const pollActivitySchema = z.discriminatedUnion("type", [
     // The payload is the scheduled time. The option is optional because a
     // poll can be scheduled for a time that isn't one of its options.
     optionId: z.string().optional(),
-    payload: optionSnapshotSchema,
+    // Who the host chose to notify. Missing on activity recorded before it
+    // was kept.
+    payload: optionSnapshotSchema.extend({
+      notifyParticipantIds: z.array(z.string()).optional(),
+    }),
   }),
   z.object({
     type: z.literal("invite_sent"),
     ...actor,
     inviteId: z.string(),
-    payload: inviteePayloadSchema,
+    // The personal link sent, for the webhook. Missing on activity recorded
+    // before it was kept.
+    payload: inviteePayloadSchema.extend({
+      inviteUrl: z.string().optional(),
+    }),
+  }),
+  z.object({
+    // Someone typed this response's email to get its edit link again. The
+    // requester is anonymous: the address is unverified.
+    type: z.literal("edit_link_requested"),
+    participantId: z.string(),
+    payload: z.object({}),
   }),
   z.object({
     // Opening is the invitee's own act, and invitees are not users.
@@ -216,6 +231,20 @@ export const pollActivitySchema = z.discriminatedUnion("type", [
 export type PollActivityEvent = z.infer<typeof pollActivitySchema>;
 
 export type PollActivityType = PollActivityEvent["type"];
+
+/** Recorded for webhooks only; the activity feed doesn't show them. */
+export const FEED_HIDDEN_ACTIVITY_TYPES = ["edit_link_requested"] as const;
+
+export type PollFeedEvent = Exclude<
+  PollActivityEvent,
+  { type: (typeof FEED_HIDDEN_ACTIVITY_TYPES)[number] }
+>;
+
+export function isFeedEvent(event: PollActivityEvent): event is PollFeedEvent {
+  return !(FEED_HIDDEN_ACTIVITY_TYPES as readonly string[]).includes(
+    event.type,
+  );
+}
 
 /**
  * Rehydrates a stored activity row into a typed event. Returns null for rows

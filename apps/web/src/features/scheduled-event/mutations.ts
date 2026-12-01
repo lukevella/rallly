@@ -12,6 +12,7 @@ import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
 import { toEmailConferencing } from "@/emails/conferencing";
+import { sendsParticipantEmails } from "@/emails/participants";
 import { parseConferencing } from "@/features/conferencing/data";
 import { getConferencingUri } from "@/features/conferencing/utils";
 import {
@@ -138,6 +139,11 @@ export const sendScheduledEventInviteEmail = Effect.fn(
   if (host.banned) {
     return yield* new QueuedEmailSkipped({ reason: "Poll owner is banned" });
   }
+  if (!sendsParticipantEmails(event.space)) {
+    return yield* new QueuedEmailSkipped({
+      reason: "Space sends its own participant emails",
+    });
+  }
 
   const location = parseLocation(event.location, {
     scheduledEventId: event.id,
@@ -249,8 +255,14 @@ export async function sendScheduledEventCanceledEmails({
 }) {
   const event = await prisma.scheduledEvent.findUniqueOrThrow({
     where: { id: eventId },
-    include: { invites: true },
+    include: {
+      invites: true,
+      space: { select: { selfManagedParticipantEmails: true } },
+    },
   });
+  if (!sendsParticipantEmails(event.space)) {
+    return;
+  }
 
   const location = parseLocation(event.location, {
     scheduledEventId: event.id,
