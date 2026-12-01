@@ -6,6 +6,7 @@ import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import type { VoteType } from "@/features/poll/constants";
 import { Trans } from "@/i18n/client";
 import { OptionDateHeader } from "./option-date";
+import { VoteBar } from "./vote-bar";
 
 /** A person in the breakdown. No `vote` means they haven't answered. */
 export type VoteBreakdownEntry = {
@@ -37,6 +38,15 @@ export function VoteBreakdown({
     <>
       <div className="flex shrink-0 flex-col gap-3 p-3">
         <OptionDateHeader option={option} floating={floating} />
+        {entries.length > 0 ? (
+          <VoteBar
+            yes={entries.filter((entry) => entry.vote === "yes").length}
+            ifNeedBe={
+              entries.filter((entry) => entry.vote === "ifNeedBe").length
+            }
+            total={entries.length}
+          />
+        ) : null}
         {action}
       </div>
       {/* Nothing to break down until someone has responded. */}
