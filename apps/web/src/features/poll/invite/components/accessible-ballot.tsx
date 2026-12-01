@@ -127,7 +127,7 @@ const pauseScrollWhileResizingClassName =
   "lg:[[data-resizing]_&]:overflow-hidden";
 
 /** The fields' own fill, which the input group's control drops. */
-const fieldGroupClassName = "bg-background/80 dark:bg-foreground/5";
+const fieldGroupClassName = "bg-white dark:bg-foreground/5";
 
 /**
  * Disabled shortcuts stay focusable so Undo can't drop focus to the page, which

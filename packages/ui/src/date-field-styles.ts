@@ -9,7 +9,7 @@ import { cn } from "./lib/utils";
  * through `has-[]` selectors, so the states are re-expressed here.
  */
 export const fieldGroupClassName = cn(
-  "flex h-9 w-full min-w-0 items-center rounded-control border border-input bg-background/80 py-1 pr-1 pl-2 text-sm outline-none transition-colors dark:bg-input/30",
+  "flex h-9 w-full min-w-0 items-center rounded-control border border-input bg-white py-1 pr-1 pl-2 text-sm outline-none transition-colors dark:bg-input/30",
   "data-[focus-within]:border-ring data-[focus-within]:ring-3 data-[focus-within]:ring-ring/50",
   "data-[invalid]:border-destructive data-[invalid]:ring-3 data-[invalid]:ring-destructive/20 dark:data-[invalid]:ring-destructive/40",
   "data-[disabled]:opacity-50",

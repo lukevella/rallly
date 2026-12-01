@@ -131,7 +131,7 @@ export function PageToolbarSkeleton({
       aria-hidden
       className="flex flex-wrap items-center gap-x-2 gap-y-4 px-4 pt-6 pb-3"
     >
-      <div className="flex h-9 min-w-40 flex-1 items-center gap-2 rounded-control border border-input px-3 max-sm:order-first sm:min-w-48 dark:bg-input/30">
+      <div className="flex h-9 min-w-40 flex-1 items-center gap-2 rounded-control border border-input bg-white px-3 max-sm:order-first sm:min-w-48 dark:bg-input/30">
         <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
         <Skeleton className="h-3.5 w-32" />
       </div>
