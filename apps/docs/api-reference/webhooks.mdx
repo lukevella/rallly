@@ -30,21 +30,6 @@ An event says what happened and to which poll or participant. It references both
 
 See [Events](/api-reference/webhooks/events) for the envelope, the headers and every event with its payload.
 
-## Sending participant emails yourself
-
-On request, Rallly can stop emailing the participants and invitees of your space's polls, so they only ever hear from you. Contact support to turn it on. Organizers and participants use Rallly as before; each email Rallly would have sent becomes an event for you to act on:
-
-| Email Rallly no longer sends | Event to handle |
-| --- | --- |
-| Response confirmation with the edit link | `poll.participant.created` |
-| Edit link, when someone asks for it again | `poll.participant.edit_link_requested` |
-| Email invite with the personal link | `poll.invite.created` |
-| Final time with a calendar invite | `poll.scheduled`, for each id in `notifyParticipantIds` |
-
-A participant's `editUrl` and an invite's `inviteUrl` let anyone holding them respond as that person. Send them only to the participant's stored email or the invite's `email`, never to an address typed in a request.
-
-Confirmations for event RSVPs and notices of cancelled events are not sent either, and have no event yet.
-
 ## Delivery
 
 Every delivery is a `POST` with a JSON body. Respond with any `2xx` status within 10 seconds; the response body is ignored. Redirects are not followed and count as failures.
