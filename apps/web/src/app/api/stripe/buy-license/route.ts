@@ -5,12 +5,16 @@ import { createLicenseCheckoutSession } from "@/features/licensing/mutations";
 import { licenseCheckoutProductSchema } from "@/features/licensing/schema";
 
 export async function GET(request: NextRequest) {
-  const product = licenseCheckoutProductSchema.parse(
+  const parsed = licenseCheckoutProductSchema.safeParse(
     request.nextUrl.searchParams.get("product"),
   );
 
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Unknown product" }, { status: 400 });
+  }
+
   const result = await createLicenseCheckoutSession({
-    product,
+    product: parsed.data,
     stripe: getStripe(),
   });
 
