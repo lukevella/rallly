@@ -127,6 +127,31 @@ export function PollResults({
   const finalizeDialog = useDialog();
   const [pickedOptionId, setPickedOptionId] = React.useState<string>();
 
+  // Once per page load, so view share counts hosts who never touch the toggle.
+  const viewCapturedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (viewCapturedRef.current) return;
+    viewCapturedRef.current = true;
+    posthog?.capture("poll_page:results_view", {
+      ...pollEventProperties({ pollId: poll.id, spaceId: poll.spaceId }),
+      view,
+      view_source: parseResultsView(searchParams.get("view"))
+        ? "url"
+        : parseResultsView(Cookies.get(RESULTS_VIEW_COOKIE))
+          ? "saved"
+          : "default",
+      option_count: options.length,
+      participant_count: participants.length,
+    });
+  }, [
+    poll.id,
+    poll.spaceId,
+    view,
+    searchParams,
+    options.length,
+    participants.length,
+  ]);
+
   const ranked = React.useMemo(
     () => rankOptionsByPopularity({ options, participants }),
     [options, participants],
