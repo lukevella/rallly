@@ -78,9 +78,8 @@ export function PollParticipants({
           </EmptyState>
         </div>
       ) : (
-        // One grid for every row, so names, emails and times line up. Phones
-        // drop the email column.
-        <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-button-outline overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground sm:grid-cols-[auto_minmax(0,max-content)_minmax(0,1fr)_auto_auto] dark:bg-foreground/[0.03]">
+        // One grid for every row, so times and actions line up.
+        <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-button-outline overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]">
           {participants.map((participant) => (
             <ParticipantRow key={participant.id} participant={participant} />
           ))}
@@ -98,9 +97,14 @@ function ParticipantRow({ participant }: { participant: Participant }) {
         name={participant.name}
         src={participant.image ?? undefined}
       />
-      <span className="truncate text-sm">{participant.name}</span>
-      <span className="truncate text-muted-foreground text-sm max-sm:hidden">
-        {participant.email}
+      {/* The email gives way before the name does. Phones drop it. */}
+      <span className="flex min-w-0 items-baseline gap-2 text-sm">
+        <span className="max-w-full shrink-0 truncate">{participant.name}</span>
+        {participant.email ? (
+          <span className="min-w-0 truncate text-muted-foreground max-sm:hidden">
+            {participant.email}
+          </span>
+        ) : null}
       </span>
       <span className="whitespace-nowrap text-end text-muted-foreground text-sm">
         <RelativeTime value={participant.respondedAt} />
