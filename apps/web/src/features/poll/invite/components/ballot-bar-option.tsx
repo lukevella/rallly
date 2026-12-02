@@ -29,7 +29,7 @@ const borderHover: Record<BallotVote | "none", string> = {
 };
 
 const rowClassName =
-  "relative isolate flex min-h-12.5 w-full items-center gap-3 overflow-hidden rounded-xl border bg-card py-1.5 pr-3.5 pl-3 text-left";
+  "relative isolate flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-xl border bg-card py-1 pr-3.5 pl-3 text-left";
 
 /**
  * One option as a single bar: its width is the share of the group who can make
@@ -173,7 +173,7 @@ export function BallotBarOption({
           onClick={onCycle}
           className={cn(
             rowClassName,
-            "scroll-mt-16 scroll-mb-24 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2",
+            "scroll-mt-16 scroll-mb-24 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 max-lg:scroll-mt-24",
             vote && borderTint[vote],
             borderHover[vote ?? "none"],
           )}

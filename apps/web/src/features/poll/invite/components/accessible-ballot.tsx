@@ -119,6 +119,16 @@ const stepAfterCardClassName =
 const pauseScrollWhileResizingClassName =
   "lg:[[data-resizing]_&]:overflow-hidden";
 
+/**
+ * The options, one section per day (or month, for a date poll). On a phone
+ * each heading is its own edge to edge row that sticks under the status bar
+ * (h-13) while its section scrolls, so every row under it reads as part of it.
+ */
+const optionGroupsClassName = "mt-5 flex flex-col gap-4 max-lg:gap-3";
+const optionGroupClassName = "flex flex-col gap-1.5 max-lg:gap-1";
+const optionGroupHeadingClassName =
+  "font-normal text-sm max-lg:sticky max-lg:top-[calc(--spacing(13)-1px)] max-lg:z-20 max-lg:-mx-4 max-lg:mb-1 max-lg:border-y max-lg:bg-gray-50 max-lg:px-4 max-lg:py-2 max-lg:font-medium max-lg:dark:bg-gray-900";
+
 /** The fields' own fill, which the input group's control drops. */
 const fieldGroupClassName = "bg-white dark:bg-foreground/5";
 
@@ -1584,18 +1594,18 @@ export function AccessibleBallot({
                 <PastTimesToggle past={trackedPast} labelled={true} />
               </p>
             ) : null}
-            <div className="mt-5 flex flex-col gap-4">
+            <div className={optionGroupsClassName}>
               {groups.map((group) => {
                 const first = optionsById.get(group.optionIds[0] ?? "");
                 return (
-                  <section key={group.key} className="flex flex-col gap-1.5">
-                    <h3 className="font-normal text-sm">
+                  <section key={group.key} className={optionGroupClassName}>
+                    <h3 className={optionGroupHeadingClassName}>
                       <BallotTimeText
                         value={dayHeading(first, group.key)}
                         changedAt={timesChangedAt}
                       />
                     </h3>
-                    <ul className="flex flex-col gap-1.5">
+                    <ul className="flex flex-col gap-1.5 max-lg:gap-1">
                       {group.optionIds.map((optionId) => {
                         const option = optionsById.get(optionId);
                         if (!option) return null;
@@ -1770,12 +1780,12 @@ export function AccessibleBallot({
                 </div>
               ) : null}
 
-              <div className="mt-5 flex flex-col gap-4">
+              <div className={optionGroupsClassName}>
                 {groups.map((group) => {
                   const first = optionsById.get(group.optionIds[0] ?? "");
                   return (
-                    <section key={group.key} className="flex flex-col gap-1.5">
-                      <h3 className="font-normal text-sm">
+                    <section key={group.key} className={optionGroupClassName}>
+                      <h3 className={optionGroupHeadingClassName}>
                         <BallotTimeText
                           value={dayHeading(first, group.key)}
                           changedAt={timesChangedAt}
