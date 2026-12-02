@@ -13,7 +13,7 @@ import { Trans } from "@/i18n/client";
 /** A 404 for a poll that doesn't exist or a path under one that doesn't. */
 export function PollNotFound() {
   return (
-    <div className="flex h-full items-center justify-center">
+    <div className="flex flex-1 items-center justify-center">
       <EmptyState>
         <EmptyStateIcon>
           <FileSearchIcon />
