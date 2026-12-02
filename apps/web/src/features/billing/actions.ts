@@ -292,11 +292,8 @@ export const switchToYearlyAction = authActionClient
         customerId,
         subscriptionId: subscription.id,
         subscriptionItemId: subscription.subscriptionItemId,
-        priceIds: [
-          priceSet.monthly.id,
-          priceSet.yearly.id,
-          subscription.priceId,
-        ],
+        priceSetIds: [priceSet.monthly.id, priceSet.yearly.id],
+        currentPriceId: subscription.priceId,
         item: { price: priceSet.yearly.id, quantity: subscription.quantity },
         returnFlow: "interval",
       }),

@@ -3,6 +3,7 @@ import {
   buildSubscriptionUpdate,
   canChangeApiPollTier,
   classifyApiPollTierChange,
+  groupPortalPricesByProduct,
   isEarlySupporter,
   isStripeCurrencyConflictError,
   resolvePriceSet,
@@ -688,5 +689,58 @@ describe("buildSubscriptionUpdate", () => {
       proration_behavior: "always_invoice",
       payment_behavior: "pending_if_incomplete",
     });
+  });
+});
+
+describe("groupPortalPricesByProduct", () => {
+  const monthly = {
+    id: "price_monthly",
+    product: "prod_pro",
+    interval: "month",
+  };
+  const yearly = { id: "price_yearly", product: "prod_pro", interval: "year" };
+
+  it("lists the price set when the subscriber is on it", () => {
+    expect(
+      groupPortalPricesByProduct({
+        prices: [monthly, yearly, monthly],
+        currentPriceId: monthly.id,
+      }),
+    ).toEqual(new Map([["prod_pro", ["price_monthly", "price_yearly"]]]));
+  });
+
+  it("puts a legacy price in place of the set price with its interval", () => {
+    const legacyMonthly = {
+      id: "price_legacy",
+      product: "prod_pro",
+      interval: "month",
+    };
+
+    expect(
+      groupPortalPricesByProduct({
+        prices: [monthly, yearly, legacyMonthly],
+        currentPriceId: legacyMonthly.id,
+      }),
+    ).toEqual(new Map([["prod_pro", ["price_yearly", "price_legacy"]]]));
+  });
+
+  it("keeps the whole set when the legacy price is on another product", () => {
+    const legacyMonthly = {
+      id: "price_legacy",
+      product: "prod_old",
+      interval: "month",
+    };
+
+    expect(
+      groupPortalPricesByProduct({
+        prices: [monthly, yearly, legacyMonthly],
+        currentPriceId: legacyMonthly.id,
+      }),
+    ).toEqual(
+      new Map([
+        ["prod_pro", ["price_monthly", "price_yearly"]],
+        ["prod_old", ["price_legacy"]],
+      ]),
+    );
   });
 });

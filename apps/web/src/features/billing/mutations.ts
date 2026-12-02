@@ -14,7 +14,10 @@ import type {
   CancellationReason,
 } from "@/features/billing/schema";
 import { getStripe } from "@/features/billing/service";
-import { isStripeResourceMissingError } from "@/features/billing/utils";
+import {
+  groupPortalPricesByProduct,
+  isStripeResourceMissingError,
+} from "@/features/billing/utils";
 
 async function findConfigurationByMetadata(
   match: Record<string, string>,
@@ -37,21 +40,30 @@ async function findConfigurationByMetadata(
   return undefined;
 }
 
-async function createFlowsConfiguration({ priceIds }: { priceIds: string[] }) {
+async function createFlowsConfiguration({
+  priceIds,
+  currentPriceId,
+}: {
+  priceIds: string[];
+  currentPriceId: string;
+}) {
   const stripe = getStripe();
   const priceKey = portalConfigPriceKey(priceIds);
 
-  // Stripe validates that every price listed under a product belongs to it,
-  // so group by product rather than assume the set shares one.
-  const pricesByProduct = new Map<string, string[]>();
-  for (const priceId of new Set(priceIds)) {
-    const price = await stripe.prices.retrieve(priceId);
-    const productId = price.product as string;
-    pricesByProduct.set(productId, [
-      ...(pricesByProduct.get(productId) ?? []),
-      priceId,
-    ]);
-  }
+  const prices = await Promise.all(
+    [...new Set(priceIds)].map(async (priceId) => {
+      const price = await stripe.prices.retrieve(priceId);
+      return {
+        id: price.id,
+        product: price.product as string,
+        interval: price.recurring?.interval ?? null,
+      };
+    }),
+  );
+  const pricesByProduct = groupPortalPricesByProduct({
+    prices,
+    currentPriceId,
+  });
 
   return stripe.billingPortal.configurations.create(
     {
@@ -140,8 +152,10 @@ function memoiseConfigurationId(key: string, resolve: () => Promise<string>) {
 
 export function getFlowsPortalConfigurationId({
   priceIds,
+  currentPriceId,
 }: {
   priceIds: string[];
+  currentPriceId: string;
 }) {
   const priceKey = portalConfigPriceKey(priceIds);
   return memoiseConfigurationId(`flows:${priceKey}`, async () => {
@@ -152,7 +166,7 @@ export function getFlowsPortalConfigurationId({
     if (existing) {
       return existing;
     }
-    return (await createFlowsConfiguration({ priceIds })).id;
+    return (await createFlowsConfiguration({ priceIds, currentPriceId })).id;
   });
 }
 
@@ -185,23 +199,30 @@ export function billingReturnUrl(flow: BillingReturnFlow) {
  * neither the current nor early supporter price (a legacy tail price):
  * Stripe's subscription_update_confirm requires the item's current price to
  * be in the configuration's product price list, or the flow fails outright.
+ * Where it shares a product and interval with a price in the set, it takes
+ * that price's place (see groupPortalPricesByProduct).
  */
 export async function createStripeSubscriptionUpdateConfirmation({
   customerId,
   subscriptionId,
   subscriptionItemId,
-  priceIds,
+  priceSetIds,
+  currentPriceId,
   item,
   returnFlow,
 }: {
   customerId: string;
   subscriptionId: string;
   subscriptionItemId: string;
-  priceIds: string[];
+  priceSetIds: string[];
+  currentPriceId: string;
   item: { quantity?: number; price?: string };
   returnFlow: BillingReturnFlow;
 }) {
-  const configurationId = await getFlowsPortalConfigurationId({ priceIds });
+  const configurationId = await getFlowsPortalConfigurationId({
+    priceIds: [...priceSetIds, currentPriceId],
+    currentPriceId,
+  });
 
   const portalSession = await getStripe().billingPortal.sessions.create({
     customer: customerId,

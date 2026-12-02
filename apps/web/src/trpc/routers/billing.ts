@@ -61,11 +61,8 @@ export const billing = router({
           customerId: ctx.user.customerId,
           subscriptionId: subscription.id,
           subscriptionItemId: subscription.subscriptionItemId,
-          priceIds: [
-            priceSet.monthly.id,
-            priceSet.yearly.id,
-            subscription.priceId,
-          ],
+          priceSetIds: [priceSet.monthly.id, priceSet.yearly.id],
+          currentPriceId: subscription.priceId,
           item: { quantity: newSeatCount },
           returnFlow: "seats",
         },

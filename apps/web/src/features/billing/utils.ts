@@ -69,6 +69,36 @@ export function isEarlySupporter({
   return priceId !== pricing.monthly.id && priceId !== pricing.yearly.id;
 }
 
+/**
+ * Groups the prices a billing portal configuration lists by product. Stripe
+ * rejects two prices with the same interval under one product, and a legacy
+ * subscriber's own price must be listed for the confirmation flow to accept
+ * their item, so it takes the place of the set's price for that interval.
+ */
+export function groupPortalPricesByProduct({
+  prices,
+  currentPriceId,
+}: {
+  prices: Array<{ id: string; product: string; interval: string | null }>;
+  currentPriceId: string;
+}) {
+  const current = prices.find((price) => price.id === currentPriceId);
+  const pricesByProduct = new Map<string, string[]>();
+  for (const price of prices) {
+    const displaced =
+      current !== undefined &&
+      price.id !== current.id &&
+      price.product === current.product &&
+      price.interval === current.interval;
+    const listed = pricesByProduct.get(price.product) ?? [];
+    if (displaced || listed.includes(price.id)) {
+      continue;
+    }
+    pricesByProduct.set(price.product, [...listed, price.id]);
+  }
+  return pricesByProduct;
+}
+
 /** The monthly/yearly pair a subscriber may move between without repricing. */
 export function resolvePriceSet({
   earlySupporter,
