@@ -25,7 +25,7 @@ export function PageScrollFrame({
       className={cn(
         "relative flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]",
         // Breathing room where the hidden empty bar would be.
-        !nav && !navActions && "max-md:pt-4",
+        !nav && !navActions && "max-md:pt-2",
       )}
       onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
     >

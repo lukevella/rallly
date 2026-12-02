@@ -62,7 +62,7 @@ export function PageHeader({
   children,
   className,
 }: React.PropsWithChildren<{ className?: string }>) {
-  return <div className={cn("shrink-0", className)}>{children}</div>;
+  return <div className={cn("shrink-0 pt-2", className)}>{children}</div>;
 }
 
 // The page title, at the top of a centred column (PageColumn) with the
