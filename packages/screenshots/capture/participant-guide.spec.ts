@@ -151,12 +151,15 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await prisma.poll.deleteMany({ where: { id: pollId } });
-  if (organizerName !== undefined) {
-    await prisma.user.update({
-      where: { id: organizerId },
-      data: { name: organizerName },
-    });
+  try {
+    await prisma.poll.deleteMany({ where: { id: pollId } });
+  } finally {
+    if (organizerName !== undefined) {
+      await prisma.user.update({
+        where: { id: organizerId },
+        data: { name: organizerName },
+      });
+    }
   }
 });
 
