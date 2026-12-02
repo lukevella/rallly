@@ -2080,7 +2080,7 @@ export function AccessibleBallot({
                     "flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4",
                     onDetailsStep
                       ? "pt-6 lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:pt-6 lg:pb-6"
-                      : "bg-linear-to-t from-70% from-card to-transparent pt-6 pb-3 max-lg:px-4 lg:from-0% lg:px-8 lg:pt-0 lg:pb-6",
+                      : "pt-6 pb-3 max-lg:px-4 lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:px-8 lg:pt-0 lg:pb-6",
                     // For a saved response it arrives with the first change, so it
                     // rises into place rather than popping in.
                     !isNew &&
@@ -2138,7 +2138,7 @@ export function AccessibleBallot({
                         className={cn(
                           onDetailsStep
                             ? undefined
-                            : `${ballotBarButtonClassName} flex-1 lg:h-9 lg:flex-none lg:rounded-control`,
+                            : `${ballotBarButtonClassName} flex-1 max-lg:shadow-[0_4px_24px_rgb(0_0_0/0.3)] lg:h-9 lg:flex-none lg:rounded-control max-lg:dark:shadow-[0_4px_24px_rgb(0_0_0/0.8)]`,
                         )}
                         aria-disabled={pending || undefined}
                       >
