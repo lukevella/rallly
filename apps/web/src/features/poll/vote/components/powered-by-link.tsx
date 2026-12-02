@@ -9,9 +9,11 @@ import { Trans } from "@/i18n/client";
 export function PoweredByLink({
   pollId,
   spaceId,
+  placement,
 }: {
   pollId: string;
   spaceId: string | null;
+  placement: "sidebar" | "footer";
 }) {
   return (
     <Link
@@ -21,6 +23,7 @@ export function PoweredByLink({
         posthog?.capture("poll_footer:powered_by_link_click", {
           pollId,
           spaceId,
+          placement,
           $groups: {
             poll: pollId,
             ...(spaceId ? { space: spaceId } : {}),

@@ -216,7 +216,11 @@ async function PageContent({ params, searchParams }: PageProps) {
           }
           sidebarFooter={
             hideAttribution ? null : (
-              <PoweredByLink pollId={poll.id} spaceId={poll.spaceId} />
+              <PoweredByLink
+                pollId={poll.id}
+                spaceId={poll.spaceId}
+                placement="sidebar"
+              />
             )
           }
           lockup={
@@ -245,7 +249,11 @@ async function PageContent({ params, searchParams }: PageProps) {
       <footer className="flex w-full shrink-0 flex-col items-center gap-6 px-4 pt-4 pb-10 text-xs lg:h-20 lg:flex-row lg:justify-center lg:py-0">
         {hideAttribution ? null : (
           <div className="lg:hidden">
-            <PoweredByLink pollId={poll.id} spaceId={poll.spaceId} />
+            <PoweredByLink
+              pollId={poll.id}
+              spaceId={poll.spaceId}
+              placement="footer"
+            />
           </div>
         )}
         <InstanceFooterLinks
