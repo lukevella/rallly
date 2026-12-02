@@ -38,7 +38,7 @@ export function PageScrollFrame({
       className={cn(
         "relative flex flex-1 flex-col [html:has(&)]:[scrollbar-gutter:stable]",
         // Breathing room where the hidden empty bar would be.
-        !nav && !navActions && "max-md:pt-4",
+        !nav && !navActions && "max-md:pt-2",
       )}
     >
       <div
