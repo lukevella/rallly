@@ -5,7 +5,7 @@ import LogoWordmark from "@/features/branding/assets/logo.svg";
 import { DEFAULT_APP_NAME } from "@/features/branding/constants";
 import { Trans } from "@/i18n/client";
 
-/** The attribution, faint like a watermark. Client only because the click is tracked. */
+/** The attribution, muted like a watermark. Client only because the click is tracked. */
 export function PoweredByLink({
   pollId,
   spaceId,
@@ -15,7 +15,7 @@ export function PoweredByLink({
 }) {
   return (
     <Link
-      className="inline-flex min-h-6 shrink-0 items-center gap-2 whitespace-nowrap font-normal text-muted-foreground/60 text-xs transition-colors hover:text-muted-foreground"
+      className="inline-flex min-h-6 shrink-0 items-center gap-2 whitespace-nowrap font-normal text-muted-foreground text-xs transition-colors hover:text-foreground"
       href="https://rallly.co?utm_source=rallly&utm_medium=poll&utm_campaign=powered_by"
       onClick={() => {
         posthog?.capture("poll_footer:powered_by_link_click", {
