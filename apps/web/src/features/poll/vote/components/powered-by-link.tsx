@@ -15,7 +15,7 @@ export function PoweredByLink({
 }) {
   return (
     <Link
-      className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-normal text-muted-foreground/60 text-xs transition-colors hover:text-muted-foreground"
+      className="inline-flex min-h-6 shrink-0 items-center gap-2 whitespace-nowrap font-normal text-muted-foreground/60 text-xs transition-colors hover:text-muted-foreground"
       href="https://rallly.co?utm_source=rallly&utm_medium=poll&utm_campaign=powered_by"
       onClick={() => {
         posthog?.capture("poll_footer:powered_by_link_click", {

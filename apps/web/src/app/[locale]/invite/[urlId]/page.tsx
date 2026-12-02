@@ -244,7 +244,7 @@ async function PageContent({ params, searchParams }: PageProps) {
           attribution comes first; from lg it moves to the foot of the sidebar. */}
       <footer className="flex w-full shrink-0 flex-col items-center gap-6 px-4 pt-4 pb-10 text-xs lg:h-20 lg:flex-row lg:justify-center lg:py-0">
         {hideAttribution ? null : (
-          <div className="lg:hidden [&>a]:h-6">
+          <div className="lg:hidden">
             <PoweredByLink pollId={poll.id} spaceId={poll.spaceId} />
           </div>
         )}
