@@ -78,7 +78,7 @@ test.describe("space branding on the invite page", () => {
     });
 
     await readPrimaryVar(page);
-    await expect(page.getByText("Powered by")).toBeHidden();
+    await expect(page.getByRole("link", { name: /^Powered by/ })).toBeHidden();
   });
 
   test("hobby space with attribution removed still shows the footer credit", async ({
@@ -90,7 +90,7 @@ test.describe("space branding on the invite page", () => {
     });
 
     await readPrimaryVar(page);
-    await expect(page.getByText("Powered by")).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Powered by/ })).toBeVisible();
   });
 
   test("the footer credit stays inside the page's own scroll container", async ({
@@ -106,7 +106,9 @@ test.describe("space branding on the invite page", () => {
     // instead and give the page a second scrollbar.
     await page.setViewportSize({ width: 1280, height: 400 });
     await readPrimaryVar(page);
-    await expect(page.getByText("Powered by")).toBeAttached();
+    await expect(
+      page.getByRole("link", { name: /^Powered by/ }),
+    ).toBeAttached();
 
     const documentOverflow = await page.evaluate(
       () =>

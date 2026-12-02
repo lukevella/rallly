@@ -203,7 +203,7 @@ async function PageContent({ params, searchParams }: PageProps) {
           tall as the screen, and never taller than it is wide. */}
       <div
         data-invite-card
-        className="flex flex-1 flex-col lg:mx-auto lg:my-auto lg:max-h-[calc(100dvh-8rem)] lg:w-fit lg:max-w-[calc(100%-2rem)] lg:flex-none lg:shrink lg:overflow-hidden lg:rounded-2xl lg:border lg:bg-card lg:shadow-xs"
+        className="flex flex-col lg:mx-auto lg:my-auto lg:max-h-[calc(100dvh-9rem)] lg:w-fit lg:max-w-[calc(100%-2rem)] lg:flex-none lg:shrink lg:overflow-hidden lg:rounded-2xl lg:border lg:bg-card lg:shadow-xs"
       >
         <AccessibleBallot
           poll={poll}
@@ -213,6 +213,15 @@ async function PageContent({ params, searchParams }: PageProps) {
           defaultEmail={invitee?.email ?? responder?.email}
           showCreatePollPrompt={
             !hideAttribution && isFeatureEnabled("createPollPrompt")
+          }
+          sidebarFooter={
+            hideAttribution ? null : (
+              <PoweredByLink
+                pollId={poll.id}
+                spaceId={poll.spaceId}
+                placement="sidebar"
+              />
+            )
           }
           lockup={
             brand ? (
@@ -235,22 +244,22 @@ async function PageContent({ params, searchParams }: PageProps) {
           }
         />
       </div>
-      {/* Last in the reading order, and outside the card from lg. Its top padding
-          keeps the links clear of the buttons above on a phone. */}
-      <footer className="w-full shrink-0 px-4 pt-8 pb-6 text-xs lg:flex lg:h-16 lg:items-center lg:justify-center lg:py-0">
-        <div className="flex flex-wrap items-center justify-center gap-x-4">
-          {hideAttribution ? null : (
+      {/* Last in the reading order, and outside the card from lg. On a phone the
+          attribution comes first; from lg it moves to the foot of the sidebar. */}
+      <footer className="flex w-full shrink-0 flex-col items-center gap-6 px-4 pt-4 pb-10 text-xs lg:h-20 lg:flex-row lg:justify-center lg:py-0">
+        {hideAttribution ? null : (
+          <div className="lg:hidden">
             <PoweredByLink
               pollId={poll.id}
               spaceId={poll.spaceId}
-              plain={true}
+              placement="footer"
             />
-          )}
-          <InstanceFooterLinks
-            links={links}
-            className="justify-center gap-y-0 [&_a]:inline-flex [&_a]:h-6 [&_a]:items-center [&_a]:text-xs"
-          />
-        </div>
+          </div>
+        )}
+        <InstanceFooterLinks
+          links={links}
+          className="justify-center gap-y-0 [&_a]:inline-flex [&_a]:h-6 [&_a]:items-center [&_a]:text-xs"
+        />
       </footer>
     </>
   );

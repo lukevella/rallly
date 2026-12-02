@@ -149,6 +149,7 @@ export function AccessibleBallot({
   ballot,
   description,
   lockup,
+  sidebarFooter,
   showCreatePollPrompt,
   defaultName,
   defaultEmail,
@@ -157,6 +158,8 @@ export function AccessibleBallot({
   ballot: Ballot;
   /** The space and title, in place of the title on its own. */
   lockup: React.ReactNode;
+  /** Pinned to the foot of the sidebar from lg. */
+  sidebarFooter?: React.ReactNode;
   /** An invitation to make a poll, where the page still credits Rallly. */
   showCreatePollPrompt: boolean;
   /** A signed-in viewer's own details, which a new response starts with. */
@@ -1173,8 +1176,8 @@ export function AccessibleBallot({
         // card's border.
         "lg:flex-none",
         compactCard
-          ? "lg:h-[min(31rem,calc(100dvh-8rem-2px))] lg:w-auto lg:grid-cols-[20rem_28rem] xl:grid-cols-[24rem_28rem]"
-          : "lg:h-[min(calc(100dvh-8rem-2px),min(100vw-2rem,64rem))] lg:w-[calc(100vw-2rem)] lg:max-w-5xl lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]",
+          ? "lg:h-[min(31rem,calc(100dvh-9rem-2px))] lg:w-auto lg:grid-cols-[20rem_28rem] xl:grid-cols-[24rem_28rem]"
+          : "lg:h-[min(calc(100dvh-9rem-2px),min(100vw-2rem,64rem))] lg:w-[calc(100vw-2rem)] lg:max-w-5xl lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]",
         compactOnPhone ? "max-lg:gap-y-4" : "max-lg:gap-y-6",
         // Below lg the title sits in the header, so the description that
         // follows it keeps the same gap it has under the title from lg.
@@ -1262,6 +1265,11 @@ export function AccessibleBallot({
               </span>
               <span className="min-w-0 truncate">{poll.user.name}</span>
             </div>
+          </div>
+        ) : null}
+        {sidebarFooter ? (
+          <div className="-mx-6 mt-auto -mb-6 flex justify-center px-6 py-4 max-lg:hidden">
+            {sidebarFooter}
           </div>
         ) : null}
       </div>
