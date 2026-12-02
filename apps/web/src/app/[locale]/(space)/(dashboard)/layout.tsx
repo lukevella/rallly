@@ -116,15 +116,18 @@ export default async function Layout({
             </SidebarGroup>
           </SidebarFooter>
         </Sidebar>
-        {/* Bounded to the viewport so a page can own its scroll area (list
-          views scroll their rows under a fixed header); other pages scroll
-          the wrapper below instead of the window. */}
-        <SidebarInset id="main-content" tabIndex={-1} className="h-svh min-w-0">
+        {/* The document scrolls, not this element: the sidebar is fixed and
+          each page's top bar sticks to the viewport. Clipping (not a scroll
+          container, so sticky still works) keeps the page enter rise from
+          making a short page scroll for a moment. */}
+        <SidebarInset
+          id="main-content"
+          tabIndex={-1}
+          className="min-w-0 overflow-y-clip"
+        >
           <LicenseLimitWarning />
           <PastDueAlert />
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-          </div>
+          {children}
         </SidebarInset>
       </CommandMenuProvider>
     </SpaceSidebarProvider>

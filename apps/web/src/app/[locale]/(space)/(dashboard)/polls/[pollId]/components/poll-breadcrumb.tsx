@@ -66,21 +66,10 @@ export function useScrolledPast() {
   const [scrolledPast, setScrolledPast] = React.useState(false);
 
   React.useEffect(() => {
-    const check = () => {
-      // A full load briefly holds hidden copies of streamed content.
-      const scroller = Array.from(
-        document.querySelectorAll<HTMLElement>('[data-slot="page-scroll"]'),
-      ).find((element) => !element.closest("[hidden]"));
-      setScrolledPast((scroller?.scrollTop ?? 0) > REVEAL_OFFSET);
-    };
+    const check = () => setScrolledPast(window.scrollY > REVEAL_OFFSET);
     check();
-    // Capture catches the inner scroll area, whose scroll events don't bubble.
-    document.addEventListener("scroll", check, {
-      capture: true,
-      passive: true,
-    });
-    return () =>
-      document.removeEventListener("scroll", check, { capture: true });
+    window.addEventListener("scroll", check, { passive: true });
+    return () => window.removeEventListener("scroll", check);
   }, []);
 
   return scrolledPast;
