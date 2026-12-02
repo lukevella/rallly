@@ -1,18 +1,12 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import {
-  BarChart2Icon,
-  CalendarDaysIcon,
-  HomeIcon,
-  UsersIcon,
-} from "lucide-react";
+import { BarChart2Icon, HomeIcon, UsersIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import React from "react";
 import { SEARCH_INDEX_STALE_TIME } from "@/features/navigation/constants";
 import { useSpace } from "@/features/space/client";
 import { useTranslation } from "@/i18n/client";
-import { useFeatureFlag } from "@/lib/feature-flags/client";
 import { trpc } from "@/trpc/client";
 
 export interface NavigationItem {
@@ -39,7 +33,6 @@ export interface NavigationConfig {
 export const useSpaceMenu = () => {
   const { t } = useTranslation();
   const pathname = usePathname();
-  const isCalendarsEnabled = useFeatureFlag("calendars");
   const { data: space } = useSpace();
   // The members page is a management surface (inviting, roles, the
   // collaboration setting); members meet the roster through in-context
@@ -65,17 +58,6 @@ export const useSpaceMenu = () => {
               icon: BarChart2Icon,
               isActive: pathname === "/polls",
             },
-            ...(isCalendarsEnabled
-              ? [
-                  {
-                    id: "calendar",
-                    label: t("calendar", { defaultValue: "Calendar" }),
-                    href: "/calendar",
-                    icon: CalendarDaysIcon,
-                    isActive: pathname === "/calendar",
-                  },
-                ]
-              : []),
             ...(isAdmin
               ? [
                   {
@@ -91,7 +73,7 @@ export const useSpaceMenu = () => {
         },
       ],
     }),
-    [pathname, t, isCalendarsEnabled, isAdmin],
+    [pathname, t, isAdmin],
   );
 
   return React.useMemo(
