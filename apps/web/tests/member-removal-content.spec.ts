@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
-import { deleteAllMessages, getMessages } from "@rallly/test-helpers";
+import {
+  captureOne,
+  deleteAllMessages,
+  getAttachmentText,
+  getMessages,
+} from "@rallly/test-helpers";
 import dayjs from "dayjs";
 import {
   createUserInDb,
@@ -436,6 +441,21 @@ test.describe("Member removal", () => {
           ).length;
         })
         .toBe(1);
+    }
+
+    // Each copy names its own recipient and nobody else.
+    for (const attendee of attendees) {
+      const { email } = await captureOne(attendee.email);
+      const ics = (
+        await getAttachmentText(email.ID, email.Attachments[0].PartID)
+      ).replace(/\r?\n[ \t]/g, "");
+      expect(ics).toContain("METHOD:CANCEL");
+      expect(ics).toContain(attendee.email);
+      for (const other of attendees) {
+        if (other.email !== attendee.email) {
+          expect(ics).not.toContain(other.email);
+        }
+      }
     }
   });
 });
