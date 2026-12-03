@@ -13,7 +13,6 @@ import type React from "react";
 import { Link } from "@/components/link";
 import { usePoll } from "@/features/poll/client";
 import ManagePoll from "@/features/poll/components/manage-poll";
-import { NotificationToggle } from "@/features/poll/components/notification-toggle";
 import { LegacyPollContextProvider } from "@/features/poll/components/poll-context-provider";
 import { PollPageShell } from "@/features/poll/components/poll-page-shell";
 import { PollPrimaryActions } from "@/features/poll/components/poll-primary-actions";
@@ -22,7 +21,6 @@ import { Trans } from "@/i18n/client";
 const AdminControls = () => {
   return (
     <>
-      <NotificationToggle />
       <ManagePoll />
       <PollPrimaryActions />
     </>

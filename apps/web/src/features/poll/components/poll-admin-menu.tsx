@@ -25,6 +25,7 @@ import { usePoll } from "@/features/poll/client";
 import { ClosePollDialog } from "@/features/poll/components/close-poll-dialog";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
 import { DeletePollDialog } from "@/features/poll/components/manage-poll/delete-poll-dialog";
+import { NotificationMenuItem } from "@/features/poll/components/notification-menu-item";
 import {
   getOpenPollLimitRefusal,
   showOpenPollLimit,
@@ -111,6 +112,7 @@ export function PollAdminMenu() {
               <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
             </DropdownMenuItem>
           ) : null}
+          <NotificationMenuItem />
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"

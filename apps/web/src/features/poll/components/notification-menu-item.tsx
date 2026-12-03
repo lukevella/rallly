@@ -1,9 +1,8 @@
 "use client";
 
 import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
-import { Button } from "@rallly/ui/button";
+import { DropdownMenuItem } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import { useMutation } from "@tanstack/react-query";
 import { BellIcon, BellOffIcon } from "lucide-react";
 import { setPollMutedAction } from "@/features/poll/actions";
@@ -11,7 +10,8 @@ import { usePoll } from "@/features/poll/client";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 
-export function NotificationToggle() {
+/** Mutes or unmutes the organizer's notifications for the poll, for an overflow menu. */
+export function NotificationMenuItem() {
   const poll = usePoll();
   const { user, ownsObject } = useUser();
   const { t } = useTranslation();
@@ -57,48 +57,18 @@ export function NotificationToggle() {
   }
 
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-pressed={poll.muted}
-            aria-label={
-              poll.muted
-                ? t("unmuteNotifications", {
-                    defaultValue: "Unmute notifications",
-                  })
-                : t("muteNotifications", { defaultValue: "Mute notifications" })
-            }
-            loading={setPollMuted.isPending}
-            onClick={() => {
-              setPollMuted.mutate({ pollId: poll.id, muted: !poll.muted });
-            }}
-          >
-            {poll.muted ? <BellOffIcon /> : <BellIcon />}
-            <span className="sr-only">
-              {poll.muted
-                ? t("unmuteNotifications", {
-                    defaultValue: "Unmute notifications",
-                  })
-                : t("muteNotifications", {
-                    defaultValue: "Mute notifications",
-                  })}
-            </span>
-          </Button>
-        }
-      />
-      <TooltipContent>
-        {poll.muted ? (
-          <Trans
-            i18nKey="unmuteNotifications"
-            defaults="Unmute notifications"
-          />
-        ) : (
-          <Trans i18nKey="muteNotifications" defaults="Mute notifications" />
-        )}
-      </TooltipContent>
-    </Tooltip>
+    <DropdownMenuItem
+      disabled={setPollMuted.isPending}
+      onClick={() => {
+        setPollMuted.mutate({ pollId: poll.id, muted: !poll.muted });
+      }}
+    >
+      {poll.muted ? <BellIcon /> : <BellOffIcon />}
+      {poll.muted ? (
+        <Trans i18nKey="unmuteNotifications" defaults="Unmute notifications" />
+      ) : (
+        <Trans i18nKey="muteNotifications" defaults="Mute notifications" />
+      )}
+    </DropdownMenuItem>
   );
 }

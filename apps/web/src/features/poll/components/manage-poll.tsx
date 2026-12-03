@@ -31,6 +31,7 @@ import { Trans, useTranslation } from "@/i18n/client";
 import { trpc } from "@/trpc/client";
 import { DeletePollDialog } from "./manage-poll/delete-poll-dialog";
 import { useCsvExporter } from "./manage-poll/use-csv-exporter";
+import { NotificationMenuItem } from "./notification-menu-item";
 
 function OpenCloseToggle() {
   const poll = usePoll();
@@ -145,6 +146,7 @@ const ManagePoll: React.FunctionComponent<{
             <Trans i18nKey="duplicate" defaults="Duplicate" />
             {isFree ? <ProBadge /> : null}
           </DropdownMenuItem>
+          <NotificationMenuItem />
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
