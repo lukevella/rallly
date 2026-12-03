@@ -71,16 +71,6 @@ export function TopDates({
     <FinalizeDialog {...finalizeDialog.dialogProps} optionId={pickedOptionId} />
   ) : null;
 
-  // Once scheduled, the status card's alert names the date. The dialog stays
-  // mounted so its success state survives the refresh that schedules the poll.
-  if (poll.status === "scheduled") {
-    return finalizeDialogElement;
-  }
-
-  if (!leader || bestIds.size === 0) {
-    return null;
-  }
-
   const onPick = (option: TableOption, source: string) => {
     posthog?.capture("poll_finalize:dialog_open", {
       source,
@@ -91,97 +81,118 @@ export function TopDates({
     finalizeDialog.trigger();
   };
 
+  // Once scheduled, the status card's alert names the date. The dialog is a
+  // sibling under a stable root, so its success state survives the refresh
+  // that schedules the poll.
+  const showCard = poll.status !== "scheduled" && bestIds.size > 0;
+
   return (
-    <section aria-labelledby="poll-top-dates" className="flex flex-col gap-4">
-      <PollSectionHeader
-        id="poll-top-dates"
-        title={<Trans i18nKey="pollTopDatesHeading" defaults="Top dates" />}
-        action={
-          <Button
-            variant="ghost"
-            render={<Link href={`/polls/${poll.id}/results`} />}
-            nativeButton={false}
-            onClick={() => {
-              posthog?.capture("poll_page:all_results_click", {
-                source: "overview_top_dates",
-                ...pollEventProperties({
-                  pollId: poll.id,
-                  spaceId: poll.spaceId,
-                }),
-              });
-            }}
-          >
-            <Trans i18nKey="pollTopDatesSeeAll" defaults="See all results" />
-            <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-          </Button>
-        }
-      />
-      <Card className="gap-0 py-0">
-        {tied ? (
-          // No date leads a tie, so the tied dates read as equals.
-          <DateRows
-            options={top}
-            participants={participants}
-            participantsById={participantsById}
-            timeZone={timeZone}
-            onPick={onPick}
-          />
-        ) : (
-          <>
-            {/* Chip, date and action on one grid, the bar under the date, so
-                dates line up with the runners up below. */}
-            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 p-5">
-              <OptionCalendarCard option={leader} timeZone={timeZone} />
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <p className="flex items-center gap-1 font-medium text-amber-600 text-xs leading-4 dark:text-amber-400">
-                  <StarIcon
-                    aria-hidden="true"
-                    className="size-3.5 fill-amber-400 text-amber-400"
-                  />
-                  <Trans i18nKey="pollStatsBestDate" defaults="Best date" />
-                </p>
-                <OptionLabel option={leader} floating={floating} size="lg" />
-              </div>
+    <>
+      {leader && showCard ? (
+        <section
+          aria-labelledby="poll-top-dates"
+          className="flex flex-col gap-4"
+        >
+          <PollSectionHeader
+            id="poll-top-dates"
+            title={<Trans i18nKey="pollTopDatesHeading" defaults="Top dates" />}
+            action={
               <Button
-                className="max-sm:col-span-2 max-sm:col-start-2 max-sm:justify-self-start"
-                onClick={() => onPick(leader, "overview_top_dates")}
+                variant="ghost"
+                render={<Link href={`/polls/${poll.id}/results`} />}
+                nativeButton={false}
+                onClick={() => {
+                  posthog?.capture("poll_page:all_results_click", {
+                    source: "overview_top_dates",
+                    ...pollEventProperties({
+                      pollId: poll.id,
+                      spaceId: poll.spaceId,
+                    }),
+                  });
+                }}
               >
-                <CalendarCheckIcon
-                  data-icon="inline-start"
-                  aria-hidden="true"
-                />
                 <Trans
-                  i18nKey="pollResultsPickThisDate"
-                  defaults="Pick this date"
+                  i18nKey="pollTopDatesSeeAll"
+                  defaults="See all results"
                 />
+                <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
               </Button>
-              <div className="col-span-2 col-start-2">
-                <AvailabilityRow
-                  option={leader}
-                  participants={participants}
-                  participantsById={participantsById}
-                  floating={floating}
-                  highlight
-                  onPick={() => onPick(leader, "overview_top_dates_breakdown")}
-                />
-              </div>
-            </div>
-            {runnersUp.length > 0 ? (
-              <div className="border-button-outline border-t">
-                <DateRows
-                  options={runnersUp}
-                  participants={participants}
-                  participantsById={participantsById}
-                  timeZone={timeZone}
-                  onPick={onPick}
-                />
-              </div>
-            ) : null}
-          </>
-        )}
-      </Card>
+            }
+          />
+          <Card className="gap-0 py-0">
+            {tied ? (
+              // No date leads a tie, so the tied dates read as equals.
+              <DateRows
+                options={top}
+                participants={participants}
+                participantsById={participantsById}
+                timeZone={timeZone}
+                onPick={onPick}
+              />
+            ) : (
+              <>
+                {/* Chip, date and action on one grid, the bar under the date, so
+                dates line up with the runners up below. */}
+                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 p-5">
+                  <OptionCalendarCard option={leader} timeZone={timeZone} />
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <p className="flex items-center gap-1 font-medium text-amber-600 text-xs leading-4 dark:text-amber-400">
+                      <StarIcon
+                        aria-hidden="true"
+                        className="size-3.5 fill-amber-400 text-amber-400"
+                      />
+                      <Trans i18nKey="pollStatsBestDate" defaults="Best date" />
+                    </p>
+                    <OptionLabel
+                      option={leader}
+                      floating={floating}
+                      size="lg"
+                    />
+                  </div>
+                  <Button
+                    className="max-sm:col-span-2 max-sm:col-start-2 max-sm:justify-self-start"
+                    onClick={() => onPick(leader, "overview_top_dates")}
+                  >
+                    <CalendarCheckIcon
+                      data-icon="inline-start"
+                      aria-hidden="true"
+                    />
+                    <Trans
+                      i18nKey="pollResultsPickThisDate"
+                      defaults="Pick this date"
+                    />
+                  </Button>
+                  <div className="col-span-2 col-start-2">
+                    <AvailabilityRow
+                      option={leader}
+                      participants={participants}
+                      participantsById={participantsById}
+                      floating={floating}
+                      highlight
+                      onPick={() =>
+                        onPick(leader, "overview_top_dates_breakdown")
+                      }
+                    />
+                  </div>
+                </div>
+                {runnersUp.length > 0 ? (
+                  <div className="border-button-outline border-t">
+                    <DateRows
+                      options={runnersUp}
+                      participants={participants}
+                      participantsById={participantsById}
+                      timeZone={timeZone}
+                      onPick={onPick}
+                    />
+                  </div>
+                ) : null}
+              </>
+            )}
+          </Card>
+        </section>
+      ) : null}
       {finalizeDialogElement}
-    </section>
+    </>
   );
 }
 
