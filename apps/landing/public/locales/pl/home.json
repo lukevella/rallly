@@ -296,6 +296,8 @@
   "timeZonePlannerFaq5Answer": "Tak. Link do strony zachowuje wybrane miasta, datę, czas trwania i godzinę, więc możesz wysłać go współpracownikowi. Możesz też skopiować godziny i wkleić je do zaproszenia.",
   "timeZonePlannerFaq6": "Co zrobić, jeśli nie ma terminu pasującego wszystkim?",
   "timeZonePlannerFaq6Answer": "Wybierz kilka rozsądnych opcji, które pasują większości osób, i wyślij je jako ankietę Rallly. Wszyscy zagłosują na odpowiadające im godziny, a Ty wybierzesz tę z największym poparciem.",
+  "timeZonePlannerFaqConverter": "Czym różni się od konwertera stref czasowych?",
+  "timeZonePlannerFaqConverterAnswer": "Konwerter przelicza jedną godzinę między dwiema strefami. Planer działa jak kalkulator stref czasowych dla spotkań: jednocześnie przelicza każdy termin dla wszystkich i pokazuje, w czyich godzinach pracy wypada, dzięki czemu widzisz część wspólną zamiast sprawdzać miasta po kolei.",
   "timeZonePlannerHeading": "Planer spotkań w różnych strefach czasowych",
   "timeZonePlannerHowToDescription": "Znalezienie terminu dla zespołu rozsianego po kontynentach wymaga trzech kroków.",
   "timeZonePlannerHowToTitle": "Jak zaplanować spotkanie w różnych strefach czasowych",

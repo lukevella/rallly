@@ -296,6 +296,8 @@
   "timeZonePlannerFaq5Answer": "Sì. Il link della pagina conserva le città, la data, la durata e l'orario selezionato, così puoi inviarlo a un collega. Puoi anche copiare gli orari e incollarli in un invito.",
   "timeZonePlannerFaq6": "Cosa succede se non c'è un orario adatto a tutti?",
   "timeZonePlannerFaq6Answer": "Scegli alcune opzioni ragionevoli per la maggior parte delle persone e inviale come sondaggio Rallly. Tutti votano gli orari più adatti e tu scegli quello con più consensi.",
+  "timeZonePlannerFaqConverter": "In cosa differisce da un convertitore di fuso orario?",
+  "timeZonePlannerFaqConverterAnswer": "Un convertitore converte un singolo orario tra due fusi. Il pianificatore funziona come un calcolatore di fusi orari per le riunioni: converte ogni fascia per tutti contemporaneamente e mostra in quali orari lavorativi ricade per ciascuno, così puoi vedere la sovrapposizione senza controllare le città una per una.",
   "timeZonePlannerHeading": "Pianificatore di riunioni tra fusi orari",
   "timeZonePlannerHowToDescription": "Trovare un orario per un team distribuito tra più continenti richiede tre passaggi.",
   "timeZonePlannerHowToTitle": "Come pianificare una riunione tra fusi orari diversi",
