@@ -413,14 +413,14 @@ describe("nextVote", () => {
 
 describe("getMonthlyEmailInviteLimit", () => {
   it("scales with paid seats", () => {
-    expect(getMonthlyEmailInviteLimit({ enforced: true, seats: 5 })).toBe(1000);
+    expect(getMonthlyEmailInviteLimit({ enforced: true, seats: 5 })).toBe(2500);
   });
 
   it("gives at least one seat's worth without a subscription", () => {
     expect(getMonthlyEmailInviteLimit({ enforced: true, seats: null })).toBe(
-      200,
+      500,
     );
-    expect(getMonthlyEmailInviteLimit({ enforced: true, seats: 0 })).toBe(200);
+    expect(getMonthlyEmailInviteLimit({ enforced: true, seats: 0 })).toBe(500);
   });
 
   it("has no limit when not enforced", () => {
