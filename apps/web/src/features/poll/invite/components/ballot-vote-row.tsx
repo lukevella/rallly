@@ -104,7 +104,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
         onVote(optionId, nextVote(vote, allowTentativeVotes), "row");
       }}
       className={cn(
-        "group relative isolate flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 overflow-hidden rounded-control-lg border bg-card py-1 pr-3.5 pl-3 lg:[@media(pointer:fine)]:min-h-10 lg:[@media(pointer:fine)]:py-0",
+        "group relative isolate flex min-h-12.5 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 overflow-hidden rounded-control-lg border bg-card py-1.5 pr-3.5 pl-3 lg:[@media(pointer:fine)]:min-h-10 lg:[@media(pointer:fine)]:py-0",
         isPast
           ? "opacity-60"
           : [
@@ -139,7 +139,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
       <span
         aria-hidden="true"
         data-testid="option-time"
-        className="flex min-h-8 min-w-0 flex-1 items-center text-sm tabular-nums lg:[@media(pointer:fine)]:min-h-9.5"
+        className="flex min-h-9 min-w-0 flex-1 items-center text-sm tabular-nums lg:[@media(pointer:fine)]:min-h-9.5"
       >
         <BallotTimeText
           value={weekday === undefined ? label : { day: label, weekday }}
@@ -188,7 +188,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
           >
             <input
               type="radio"
-              className="peer absolute inset-0 z-10 m-0 size-full cursor-pointer scroll-mt-16 scroll-mb-24 opacity-0 max-lg:scroll-mt-24"
+              className="peer absolute inset-0 z-10 m-0 size-full cursor-pointer scroll-mt-16 scroll-mb-24 opacity-0"
               name={`vote-${optionId}`}
               value={choice}
               checked={vote === choice}
