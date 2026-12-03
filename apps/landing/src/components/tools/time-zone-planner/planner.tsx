@@ -7,10 +7,12 @@ import {
   CalendarIcon,
   CheckIcon,
   CopyIcon,
+  DownloadIcon,
   LinkIcon,
   PlusIcon,
 } from "lucide-react";
 import * as React from "react";
+import { createGoogleCalendarUrl, createIcsFile } from "./calendar";
 import type { City } from "./cities";
 import { findCityForTimeZone, getCity } from "./cities";
 import { CityPicker } from "./city-picker";
@@ -52,6 +54,9 @@ export type TimeZonePlannerLabels = DurationLabels & {
   outsideHours: string;
   copySummary: string;
   copyLink: string;
+  addToGoogleCalendar: string;
+  downloadIcs: string;
+  eventTitle: string;
   copied: string;
   to: string;
 };
@@ -236,8 +241,8 @@ export function TimeZonePlanner({
     timeZone: "UTC",
   }).format(new Date(`${state.date}T12:00:00Z`));
 
-  const copySummary = async () => {
-    const lines = rows.map(({ city }) => {
+  const summaryLines = () =>
+    rows.map(({ city }) => {
       const date = new Intl.DateTimeFormat(locale, {
         weekday: "short",
         day: "numeric",
@@ -249,14 +254,48 @@ export function TimeZonePlanner({
       );
       return `${city.name}: ${date}, ${time(city.timeZone).format(slotStart)} ${labels.to} ${time(city.timeZone).format(slotEnd)} (${offset})`;
     });
-    await copy(lines.join("\n"), "times");
-  };
 
-  const copyLink = async () => {
+  const shareUrl = () => {
     const url = new URL(window.location.href);
     url.search = serializeState(state);
     url.hash = "";
-    await copy(url.toString(), "link");
+    return url.toString();
+  };
+
+  const calendarEvent = () => ({
+    title: labels.eventTitle,
+    description: summaryLines().join("\n"),
+    url: shareUrl(),
+    start: slotStart,
+    end: slotEnd,
+  });
+
+  const copySummary = () => copy(summaryLines().join("\n"), "times");
+
+  const copyLink = () => copy(shareUrl(), "link");
+
+  const openGoogleCalendar = () => {
+    window.open(
+      createGoogleCalendarUrl(calendarEvent()),
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
+
+  const downloadIcs = () => {
+    const file = createIcsFile({
+      ...calendarEvent(),
+      uid: crypto.randomUUID(),
+      now: new Date(),
+    });
+    const href = URL.createObjectURL(
+      new Blob([file], { type: "text/calendar;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = `meeting-${state.date}.ics`;
+    link.click();
+    URL.revokeObjectURL(href);
   };
 
   const copy = async (text: string, kind: "times" | "link") => {
@@ -479,7 +518,7 @@ export function TimeZonePlanner({
             </span>
           )}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={copyLink}>
             {copied === "link" ? <CheckIcon /> : <LinkIcon />}
             {copied === "link" ? labels.copied : labels.copyLink}
@@ -487,6 +526,14 @@ export function TimeZonePlanner({
           <Button size="sm" onClick={copySummary}>
             {copied === "times" ? <CheckIcon /> : <CopyIcon />}
             {copied === "times" ? labels.copied : labels.copySummary}
+          </Button>
+          <Button size="sm" onClick={openGoogleCalendar}>
+            <CalendarIcon />
+            {labels.addToGoogleCalendar}
+          </Button>
+          <Button size="sm" onClick={downloadIcs}>
+            <DownloadIcon />
+            {labels.downloadIcs}
           </Button>
         </div>
       </div>

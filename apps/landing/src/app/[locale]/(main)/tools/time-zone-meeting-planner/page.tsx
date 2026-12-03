@@ -124,6 +124,18 @@ export default async function Page(props: {
       ns: "home",
       defaultValue: "Copy link",
     }),
+    addToGoogleCalendar: t("timeZonePlannerAddToGoogleCalendar", {
+      ns: "home",
+      defaultValue: "Add to Google Calendar",
+    }),
+    downloadIcs: t("timeZonePlannerDownloadIcs", {
+      ns: "home",
+      defaultValue: "Download ICS file",
+    }),
+    eventTitle: t("timeZonePlannerEventTitle", {
+      ns: "home",
+      defaultValue: "Meeting",
+    }),
     copied: t("timeZonePlannerCopied", { ns: "home", defaultValue: "Copied" }),
     to: t("timeZonePlannerTo", { ns: "home", defaultValue: "to" }),
     duration30: t("timeZonePlannerDuration30", {
