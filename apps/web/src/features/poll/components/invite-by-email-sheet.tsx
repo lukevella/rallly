@@ -3,6 +3,7 @@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@rallly/ui/sheet";
 import type React from "react";
 import { InviteByEmail } from "@/features/poll/components/invite-by-email";
+import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import type { PollStatus } from "@/features/poll/schema";
 import { Trans } from "@/i18n/client";
 
@@ -13,10 +14,12 @@ import { Trans } from "@/i18n/client";
 export function InviteByEmailSheet({
   pollId,
   pollStatus,
+  inviteUsage,
   ...sheetProps
 }: React.ComponentProps<typeof Sheet> & {
   pollId: string;
   pollStatus: PollStatus;
+  inviteUsage: EmailInviteUsage | null;
 }) {
   return (
     <Sheet {...sheetProps}>
@@ -37,6 +40,7 @@ export function InviteByEmailSheet({
           <InviteByEmail
             pollId={pollId}
             pollStatus={pollStatus}
+            initialUsage={inviteUsage}
             scrollList={false}
           />
         </div>

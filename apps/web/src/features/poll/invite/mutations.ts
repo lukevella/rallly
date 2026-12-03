@@ -13,9 +13,11 @@ import {
   isEmailInviteQuotaEnabled,
   MAX_EMAIL_INVITES_PER_DAY,
 } from "@/features/poll/invite/constants";
+import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import {
   getMonthlyEmailInviteLimit,
   getPollInvitePath,
+  toEmailInviteUsage,
 } from "@/features/poll/invite/utils";
 import { generateAccessToken } from "@/features/poll/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
@@ -32,7 +34,7 @@ function toPeriodDate(period: Date) {
 /**
  * Counts one invite against the space's month. With a limit, the increment
  * and the check are one statement, so concurrent sends can never exceed it.
- * Returns false when the limit is already reached.
+ * Returns the new count, or null when the limit is already reached.
  */
 async function reserveEmailInviteSlot(
   tx: Prisma.TransactionClient,
@@ -50,7 +52,7 @@ async function reserveEmailInviteSlot(
     WHERE ${limit}::int IS NULL OR space_usage.count < ${limit}::int
     RETURNING count
   `;
-  return rows.length > 0;
+  return rows[0]?.count ?? null;
 }
 
 /**
@@ -79,7 +81,12 @@ type SentPollInvite = {
 };
 
 export type SendPollInviteResult =
-  | { ok: true; invite: SentPollInvite }
+  | {
+      ok: true;
+      invite: SentPollInvite;
+      /** The space's allowance after this send; null when none was charged. */
+      usage: EmailInviteUsage | null;
+    }
   | {
       ok: false;
       reason:
@@ -230,21 +237,24 @@ export async function sendPollInvite({
   const spaceId = sendsEmail ? poll.spaceId : null;
   const monthlyLimit = getMonthlyEmailInviteLimit({
     enforced: isEmailInviteQuotaEnabled,
+    tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
     seats: poll.space?.subscriptions[0]?.quantity ?? null,
   });
 
   let invite: SentPollInvite;
+  let usage: EmailInviteUsage | null = null;
   try {
-    invite = await prisma.$transaction(async (tx) => {
-      if (
-        spaceId &&
-        !(await reserveEmailInviteSlot(tx, {
+    ({ invite, usage } = await prisma.$transaction(async (tx) => {
+      let used: number | null = null;
+      if (spaceId) {
+        used = await reserveEmailInviteSlot(tx, {
           spaceId,
           period,
           limit: monthlyLimit,
-        }))
-      ) {
-        throw new MonthlyLimitReached();
+        });
+        if (used === null) {
+          throw new MonthlyLimitReached();
+        }
       }
 
       let row: SentPollInvite;
@@ -289,8 +299,14 @@ export async function sendPollInvite({
         },
       ]);
 
-      return row;
-    });
+      return {
+        invite: row,
+        usage:
+          used === null
+            ? null
+            : toEmailInviteUsage({ used, limit: monthlyLimit, period }),
+      };
+    }));
   } catch (error) {
     if (error instanceof MonthlyLimitReached) {
       return { ok: false, reason: "monthlyLimit" };
@@ -310,7 +326,7 @@ export async function sendPollInvite({
   // The space sends its own invites: the poll.invite.created webhook
   // carries the link.
   if (!sendsEmail) {
-    return { ok: true, invite };
+    return { ok: true, invite, usage };
   }
 
   try {
@@ -370,7 +386,7 @@ export async function sendPollInvite({
     return { ok: false, reason: "sendFailed" };
   }
 
-  return { ok: true, invite };
+  return { ok: true, invite, usage };
 }
 
 /**

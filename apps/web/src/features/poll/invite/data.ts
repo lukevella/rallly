@@ -1,7 +1,25 @@
 import "server-only";
 
 import { prisma } from "@rallly/database";
+import type { AuthorizedSpaceId } from "@/features/space/types";
 import type { BallotSource, PollInvitee } from "./types";
+
+/** How many email invites the space has spent in the given UTC month. */
+export async function getEmailInviteUsageCount({
+  spaceId,
+  period,
+}: {
+  spaceId: AuthorizedSpaceId;
+  period: Date;
+}) {
+  const usage = await prisma.spaceUsage.findUnique({
+    where: {
+      spaceId_resource_period: { spaceId, resource: "email_invite", period },
+    },
+    select: { count: true },
+  });
+  return usage?.count ?? 0;
+}
 
 /**
  * Non revoked invites for a poll, newest first. Revoked rows are kept in the

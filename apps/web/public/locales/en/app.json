@@ -505,6 +505,8 @@
   "invalidSessionLabel": "Session",
   "invalidSessionTitle": "Your session is no longer valid",
   "inviteCanceledSuccess": "Invite canceled successfully",
+  "inviteEmailUsageRemaining": "{remaining, number} of {limit, number} invites left",
+  "inviteEmailUsageResets": "Resets {date}",
   "inviteeRowOptions": "Options for {email}",
   "inviteFailed": "Failed to send invitation",
   "inviteHelpChangeDescription": "You can edit it while the poll is open. Add your email and we'll send you a link to edit it from any device.",

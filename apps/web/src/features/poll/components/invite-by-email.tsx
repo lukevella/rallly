@@ -25,6 +25,7 @@ import {
 import { Spinner } from "@/components/spinner";
 import { showPayWall, useIsFree } from "@/features/billing/client";
 import { ProBadge } from "@/features/billing/components/pro-badge";
+import { InviteEmailUsage } from "@/features/poll/components/invite-email-usage";
 import type { InviteeRowStatus } from "@/features/poll/components/invitee-list";
 import {
   InviteeListPreview,
@@ -32,6 +33,7 @@ import {
 } from "@/features/poll/components/invitee-list";
 import { sendPollInviteAction } from "@/features/poll/invite/actions";
 import { sendPollInviteSchema } from "@/features/poll/invite/schema";
+import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import type { PollStatus } from "@/features/poll/schema";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -56,10 +58,13 @@ type InviteFormValues = { email: string };
 export function InviteByEmail({
   pollId,
   pollStatus,
+  initialUsage = null,
   scrollList = true,
 }: {
   pollId: string;
   pollStatus: PollStatus;
+  /** The space's allowance this month; null hides the meter. */
+  initialUsage?: EmailInviteUsage | null;
   /** Off where the container scrolls, as in a sheet, so there's one scroll area. */
   scrollList?: boolean;
 }) {
@@ -80,6 +85,7 @@ export function InviteByEmail({
     defaultValues: { email: "" },
   });
   const [sending, setSending] = React.useState<string[]>([]);
+  const [usage, setUsage] = React.useState(initialUsage);
   const [announcement, setAnnouncement] = React.useState("");
   const announceTimeout = React.useRef<ReturnType<typeof setTimeout> | null>(
     null,
@@ -128,6 +134,9 @@ export function InviteByEmail({
     mutationOptions(sendPollInviteAction, {
       onSuccess: async (data, input) => {
         if (data.ok) {
+          if (data.usage) {
+            setUsage(data.usage);
+          }
           announce(
             t("shareDialogInviteSent", {
               defaultValue: "Invite sent to {email}",
@@ -143,6 +152,9 @@ export function InviteByEmail({
           return;
         }
         setSending((prev) => prev.filter((address) => address !== input.email));
+        if (data.reason === "monthlyLimit") {
+          setUsage((prev) => (prev ? { ...prev, used: prev.limit } : prev));
+        }
         const messages = {
           alreadyInvited: t("shareDialogAlreadyInvited", {
             defaultValue: "{email} is already invited",
@@ -254,6 +266,11 @@ export function InviteByEmail({
           {isFree ? <ProBadge /> : null}
         </Button>
       </form>
+      {usage ? (
+        <div className="mt-3">
+          <InviteEmailUsage usage={usage} />
+        </div>
+      ) : null}
       {!isOpen ? (
         <p
           id="share-dialog-closed-reason"
