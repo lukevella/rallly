@@ -538,7 +538,7 @@ function OptionTime({
   const zone = optionZone(option, floating);
   if (!showEnd) {
     return (
-      <span className="whitespace-nowrap text-end tabular-nums">
+      <span className="whitespace-nowrap text-end tabular-nums max-sm:min-w-[8ch]">
         {option.duration > 0
           ? formatDateTime(option.startTime, "time", zone)
           : null}
@@ -549,30 +549,20 @@ function OptionTime({
     return (
       <>
         <span />
-        <span className="max-sm:hidden" />
-        <span className="max-sm:hidden" />
+        <span />
+        <span />
       </>
     );
   }
   const end = new Date(option.startTime.getTime() + option.duration * 60_000);
-  const start = formatDateTime(option.startTime, "time", zone);
-  const endLabel = formatDateTime(end, "time", zone);
   return (
-    <>
-      <span className="col-span-3 grid grid-cols-subgrid gap-x-2 whitespace-nowrap text-muted-foreground tabular-nums max-sm:hidden">
-        <span className="text-end text-foreground">{start}</span>
-        <span>–</span>
-        <span>{endLabel}</span>
+    <span className="col-span-3 grid grid-cols-subgrid gap-x-2 whitespace-nowrap text-muted-foreground tabular-nums max-sm:flex max-sm:gap-x-1.5">
+      <span className="text-end text-foreground max-sm:min-w-[8ch]">
+        {formatDateTime(option.startTime, "time", zone)}
       </span>
-      {/* Phones have one time column: the end sits under the start. */}
-      <span className="flex flex-col items-end whitespace-nowrap text-muted-foreground text-xs tabular-nums leading-tight sm:hidden">
-        <span className="text-foreground text-sm">{start}</span>
-        <span>
-          <span className="sr-only">–</span>
-          {endLabel}
-        </span>
-      </span>
-    </>
+      <span>–</span>
+      <span>{formatDateTime(end, "time", zone)}</span>
+    </span>
   );
 }
 
@@ -677,23 +667,34 @@ function ResultsList({
     return (
       <li
         key={option.id}
-        className="col-span-full grid min-h-14 grid-cols-subgrid items-center gap-x-6 border-button-outline border-b py-3 pr-5 pl-4 last:border-b-0 hover:bg-foreground/[0.04] max-sm:min-h-11 max-sm:gap-x-3 max-sm:py-1.5 max-sm:pr-2 max-sm:pl-4 dark:hover:bg-foreground/[0.02]"
+        className="col-span-full grid min-h-14 grid-cols-subgrid items-center gap-x-6 border-button-outline border-b py-3 pr-5 pl-4 last:border-b-0 hover:bg-foreground/[0.04] max-sm:gap-x-3 max-sm:gap-y-1.5 max-sm:py-2.5 max-sm:pr-2 max-sm:pl-4 dark:hover:bg-foreground/[0.02]"
       >
+        {/* On phones a row is two lines with a grid of its own (see
+            `columns`): the date and time across the first, then the bar with
+            the count and pick button after it. */}
         <OptionDay option={option} floating={floating} />
         {hasTimes ? (
-          <OptionTime
-            option={option}
-            floating={floating}
-            showEnd={showEndTime}
-          />
+          // Its cells join the row's grid on wider screens; on phones they
+          // run inline across the rest of the first line.
+          <span className="contents max-sm:col-[2/-1] max-sm:flex">
+            <OptionTime
+              option={option}
+              floating={floating}
+              showEnd={showEndTime}
+            />
+          </span>
         ) : null}
-        <AvailabilityBar
-          yes={option.votes.yes}
-          ifNeedBe={option.votes.ifNeedBe}
-          total={total}
-          participantsById={participantsById}
-        />
-        <span className="flex items-center justify-end gap-2">
+        <div className="max-sm:col-[1/3] max-sm:row-start-2">
+          <AvailabilityBar
+            yes={option.votes.yes}
+            ifNeedBe={option.votes.ifNeedBe}
+            total={total}
+            participantsById={participantsById}
+          />
+        </div>
+        {/* On phones the count and pick button hang into the row's padding,
+            so their full size targets don't make the second line tall. */}
+        <span className="flex items-center justify-end gap-2 max-sm:col-3 max-sm:row-start-2 max-sm:-my-1.5">
           {/* A slot either way, so counts stay aligned down the list. */}
           <span className="flex size-4">{isBest ? <BestMarker /> : null}</span>
           <AvailabilityPopover
@@ -706,7 +707,7 @@ function ResultsList({
           />
         </span>
         {onPick && label ? (
-          <span>
+          <span className="max-sm:col-4 max-sm:row-start-2 max-sm:-my-1.5">
             <PickButton
               label={label}
               onClick={() => onPick(option, "results_star")}
@@ -718,24 +719,33 @@ function ResultsList({
   };
 
   const columns = ({ phone }: { phone: boolean }) =>
-    [
-      // Month, then the day. On phones the month is a row of its own.
-      ...(phone ? [] : ["auto"]),
-      "auto",
-      // On phones a time with an end is one stacked cell.
-      ...(showEndTime && !phone
-        ? ["auto", "auto", "auto"]
-        : hasTimes
-          ? ["auto"]
-          : []),
-      phone ? "minmax(2rem,1fr)" : "minmax(3rem,1fr)",
-      "auto",
-      ...(onPick ? ["auto"] : []),
-    ].join(" ");
+    (phone
+      ? [
+          // The month is a row of its own. The day, then the time running
+          // to the edge; under them the bar, the count and the pick button.
+          "auto",
+          "minmax(0,1fr)",
+          "auto",
+          ...(onPick ? ["auto"] : []),
+        ]
+      : [
+          // Month, then the day.
+          "auto",
+          "auto",
+          ...(showEndTime
+            ? ["auto", "auto", "auto"]
+            : hasTimes
+              ? ["auto"]
+              : []),
+          "minmax(3rem,1fr)",
+          "auto",
+          ...(onPick ? ["auto"] : []),
+        ]
+    ).join(" ");
 
   return (
     // Phones get no side scroll, which would trap the sticky month rows; the
-    // rows are laid out to fit instead.
+    // two line rows fit instead.
     <div className="sm:overflow-x-auto sm:overscroll-x-none">
       <ol
         className="grid grid-cols-(--list-cols) text-sm max-sm:grid-cols-(--list-cols-phone)"
