@@ -275,16 +275,9 @@ export async function sendScheduledEventCanceledEmails({
     ? getConferencingUri(conferencing)
     : undefined;
 
-  // A floating time is anchored in each recipient's zone, so it needs one copy
-  // per zone; a zoned or all-day event shares a single copy.
-  const floating = !event.timeZone && !event.allDay;
-  const icsByZone = new Map<string, string>();
-  const getIcsContent = (inviteeTimeZone: string | null) => {
-    const key = floating ? (inviteeTimeZone ?? "") : "";
-    const cached = icsByZone.get(key);
-    if (cached) {
-      return cached;
-    }
+  // One copy per recipient, naming only that recipient: a shared copy would
+  // show every attendee's address to the others.
+  const getIcsContent = (invite: (typeof event.invites)[number]) => {
     const ics = createIcsEvent({
       uid: event.uid,
       sequence: event.sequence,
@@ -297,12 +290,9 @@ export async function sendScheduledEventCanceledEmails({
       end: event.end,
       allDay: event.allDay,
       timeZone: event.timeZone ?? undefined,
-      recipientTimeZone: key || undefined,
+      recipientTimeZone: invite.inviteeTimeZone,
       organizer,
-      attendees: event.invites.map((attendee) => ({
-        name: attendee.inviteeName,
-        email: attendee.inviteeEmail,
-      })),
+      attendees: [{ name: invite.inviteeName, email: invite.inviteeEmail }],
       method: "cancel",
       status: "CANCELLED",
     });
@@ -311,7 +301,6 @@ export async function sendScheduledEventCanceledEmails({
         `Failed to generate cancellation ICS: ${ics.error?.message ?? "empty"}`,
       );
     }
-    icsByZone.set(key, ics.value);
     return ics.value;
   };
 
@@ -321,7 +310,7 @@ export async function sendScheduledEventCanceledEmails({
     .filter((invite) => invite.status !== "declined")
     .map((invite) => ({
       invite,
-      icsContent: getIcsContent(invite.inviteeTimeZone),
+      icsContent: getIcsContent(invite),
     }));
 
   for (const { invite, icsContent } of recipients) {
