@@ -5,6 +5,7 @@ import {
   getOffsetMinutes,
   getRowCells,
   isWithinWorkingHours,
+  prefers12Hour,
   zonedMidnight,
   zonedWallTime,
 } from "./time";
@@ -144,5 +145,13 @@ describe("zonedWallTime", () => {
     expect(
       zonedWallTime("2026-11-01", 1380, "America/New_York").toISOString(),
     ).toBe("2026-11-02T04:00:00.000Z");
+  });
+});
+
+describe("prefers12Hour", () => {
+  it("follows the locale's clock", () => {
+    expect(prefers12Hour("en-US")).toBe(true);
+    expect(prefers12Hour("en-GB")).toBe(false);
+    expect(prefers12Hour("de")).toBe(false);
   });
 });

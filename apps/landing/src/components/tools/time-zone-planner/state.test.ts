@@ -7,6 +7,7 @@ import {
   parseAmount,
   parseState,
   removeCity,
+  STATE_PARAMS,
   serializeState,
   splitDuration,
   toDurationMinutes,
@@ -20,6 +21,19 @@ const state: PlannerState = {
 describe("parseState", () => {
   it("round trips through the URL", () => {
     expect(parseState(serializeState(state), defaultState)).toEqual(state);
+  });
+
+  it("keeps an explicit time format and drops an unknown one", () => {
+    const withFormat = { ...state, timeFormat: "24h" as const };
+    expect(parseState(serializeState(withFormat), defaultState)).toEqual(
+      withFormat,
+    );
+    expect(parseState("?f=36h", defaultState).timeFormat).toBeUndefined();
+    expect(serializeState(state)).not.toContain("f=");
+    const written = new URLSearchParams(serializeState(withFormat));
+    expect([...new Set(written.keys())].sort()).toEqual(
+      [...STATE_PARAMS].sort(),
+    );
   });
 
   it("ignores names from older links", () => {

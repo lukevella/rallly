@@ -140,3 +140,11 @@ export function isWithinWorkingHours(
     endWall.hour * 60 + endWall.minute <= WORK_END_MINUTES
   );
 }
+
+/** Whether the locale writes times on a 12 hour clock */
+export function prefers12Hour(locale: string) {
+  const { hourCycle } = new Intl.DateTimeFormat(locale, {
+    hour: "numeric",
+  }).resolvedOptions();
+  return hourCycle === "h11" || hourCycle === "h12";
+}

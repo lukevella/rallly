@@ -120,4 +120,17 @@ describe("formatMeetingText", () => {
     });
     expect(short.split("\n")[1]).toBe("75 minutes");
   });
+
+  it("follows an explicit 24 hour clock", () => {
+    const text = formatMeetingText({
+      locale: "en-US",
+      cities: [{ name: "London", timeZone: "Europe/London" }],
+      start: new Date("2026-12-03T14:00:00Z"),
+      end: new Date("2026-12-03T15:00:00Z"),
+      durationMinutes: 60,
+      hour12: false,
+      labels: { meetingTime: "{time}", duration: "{duration}" },
+    });
+    expect(text.split("\n")[0]).toBe("Thu, Dec 3, 14:00 (London)");
+  });
 });

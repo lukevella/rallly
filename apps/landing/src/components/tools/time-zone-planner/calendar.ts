@@ -93,6 +93,7 @@ export function formatMeetingText({
   start,
   end,
   durationMinutes,
+  hour12,
   labels,
 }: {
   locale: string;
@@ -100,9 +101,11 @@ export function formatMeetingText({
   start: Date;
   end: Date;
   durationMinutes: number;
+  hour12?: boolean;
   labels: { meetingTime: string; duration: string };
 }) {
   const [main] = cities;
+  const cycle = hour12 === undefined ? undefined : hour12 ? "h12" : "h23";
   const lines: string[] = [];
   if (main) {
     const headline = new Intl.DateTimeFormat(locale, {
@@ -111,6 +114,7 @@ export function formatMeetingText({
       day: "numeric",
       hour: "numeric",
       minute: "2-digit",
+      hourCycle: cycle,
       timeZone: main.timeZone,
     }).format(start);
     lines.push(
@@ -130,6 +134,7 @@ export function formatMeetingText({
       day: "numeric",
       hour: "numeric",
       minute: "2-digit",
+      hourCycle: cycle,
       timeZone: city.timeZone,
     }).formatRange(start, end);
     const offset = formatUtcOffset(getOffsetMinutes(city.timeZone, start));

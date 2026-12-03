@@ -32,39 +32,44 @@ import {
   MAX_PARTICIPANTS,
   parseState,
   removeCity,
+  STATE_PARAMS,
   STEP_MINUTES,
   serializeState,
 } from "./state";
 import {
   getLocalParts,
   isWithinWorkingHours,
+  prefers12Hour,
   zonedMidnight,
   zonedWallTime,
 } from "./time";
+import type { TimeFormatLabels } from "./time-format-select";
+import { TimeFormatSelect } from "./time-format-select";
 
-export type TimeZonePlannerLabels = DurationLabels & {
-  title: string;
-  date: string;
-  addCity: string;
-  searchCities: string;
-  noCities: string;
-  removeCity: string;
-  selectTime: string;
-  worksForEveryone: string;
-  /** Contains "{time}" and "{city}" */
-  worksForEveryoneAt: string;
-  /** Contains "{names}" */
-  outsideHours: string;
-  copySummary: string;
-  copyLink: string;
-  meetingTime: string;
-  durationLine: string;
-  addToGoogleCalendar: string;
-  downloadIcs: string;
-  eventTitle: string;
-  copied: string;
-  to: string;
-};
+export type TimeZonePlannerLabels = DurationLabels &
+  TimeFormatLabels & {
+    title: string;
+    date: string;
+    addCity: string;
+    searchCities: string;
+    noCities: string;
+    removeCity: string;
+    selectTime: string;
+    worksForEveryone: string;
+    /** Contains "{time}" and "{city}" */
+    worksForEveryoneAt: string;
+    /** Contains "{names}" */
+    outsideHours: string;
+    copySummary: string;
+    copyLink: string;
+    meetingTime: string;
+    durationLine: string;
+    addToGoogleCalendar: string;
+    downloadIcs: string;
+    eventTitle: string;
+    copied: string;
+    to: string;
+  };
 
 const MINUTE = 60_000;
 const DAY_MINUTES = 24 * 60;
@@ -153,7 +158,7 @@ export function TimeZonePlanner({
     const timeout = window.setTimeout(() => {
       const url = new URL(window.location.href);
       const own = new URLSearchParams(serializeState(state));
-      for (const key of ["p", "d", "t", "dur"]) {
+      for (const key of STATE_PARAMS) {
         url.searchParams.delete(key);
       }
       for (const [key, value] of own) {
@@ -224,10 +229,15 @@ export function TimeZonePlanner({
     }
   };
 
+  const hour12 = state.timeFormat
+    ? state.timeFormat === "12h"
+    : prefers12Hour(locale);
+
   const time = (timeZone: string) =>
     new Intl.DateTimeFormat(locale, {
       hour: "numeric",
       minute: "2-digit",
+      hourCycle: hour12 ? "h12" : "h23",
       timeZone,
     });
 
@@ -253,6 +263,7 @@ export function TimeZonePlanner({
       start: slotStart,
       end: slotEnd,
       durationMinutes: state.duration,
+      hour12,
       labels: {
         meetingTime: labels.meetingTime,
         duration: labels.durationLine,
@@ -376,6 +387,12 @@ export function TimeZonePlanner({
               )
             }
           />
+          <TimeFormatSelect
+            value={hour12 ? "12h" : "24h"}
+            labels={labels}
+            className={chip}
+            onChange={(timeFormat) => setState((s) => ({ ...s, timeFormat }))}
+          />
           {state.participants.length < MAX_PARTICIPANTS ? (
             <Popover open={picking} onOpenChange={setPicking}>
               <PopoverTrigger
@@ -427,6 +444,7 @@ export function TimeZonePlanner({
             slotStart={slotStart}
             slotEnd={slotEnd}
             durationMinutes={state.duration}
+            hour12={hour12}
             highlight={worksForEveryone ? "success" : "default"}
             dragging={dragging}
             labels={labels}

@@ -135,6 +135,18 @@ export default async function Page(props: {
       ns: "home",
       defaultValue: "Unit",
     }),
+    timeFormat: t("timeZonePlannerTimeFormat", {
+      ns: "home",
+      defaultValue: "Time format",
+    }),
+    timeFormat12h: t("timeZonePlannerTimeFormat12h", {
+      ns: "home",
+      defaultValue: "12h",
+    }),
+    timeFormat24h: t("timeZonePlannerTimeFormat24h", {
+      ns: "home",
+      defaultValue: "24h",
+    }),
     selectTime: t("timeZonePlannerSelectTime", {
       ns: "home",
       defaultValue: "Meeting time",
@@ -410,7 +422,7 @@ export default async function Page(props: {
         />
       </Section>
 
-      <div>
+      <div className="divide-y">
         <FaqSection
           locale={locale}
           title={

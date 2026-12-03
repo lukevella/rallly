@@ -29,6 +29,7 @@ export function PlannerRow({
   slotStart,
   slotEnd,
   durationMinutes,
+  hour12,
   highlight,
   dragging,
   labels,
@@ -41,6 +42,7 @@ export function PlannerRow({
   slotStart: Date;
   slotEnd: Date;
   durationMinutes: number;
+  hour12: boolean;
   highlight: "default" | "success";
   dragging: boolean;
   labels: { removeCity: string; to: string };
@@ -53,6 +55,7 @@ export function PlannerRow({
   const time = new Intl.DateTimeFormat(locale, {
     hour: "numeric",
     minute: "2-digit",
+    hourCycle: hour12 ? "h12" : "h23",
     timeZone: city.timeZone,
   });
   const weekday = new Intl.DateTimeFormat(locale, {
@@ -128,7 +131,9 @@ export function PlannerRow({
             >
               {cell.hour % 3 === 0 ? (
                 <span className="hidden text-[10px] text-gray-500 tabular-nums leading-none sm:inline">
-                  {String(cell.hour).padStart(2, "0")}
+                  {hour12
+                    ? cell.hour % 12 || 12
+                    : String(cell.hour).padStart(2, "0")}
                 </span>
               ) : null}
             </div>

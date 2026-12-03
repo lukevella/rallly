@@ -43,7 +43,15 @@ export type PlannerState = {
   date: string;
   startMinute: number;
   duration: number;
+  /** Unset follows the viewer's locale */
+  timeFormat?: TimeFormat;
 };
+
+export type TimeFormat = "12h" | "24h";
+
+function isTimeFormat(value: string | null): value is TimeFormat {
+  return value === "12h" || value === "24h";
+}
 
 export const defaultState: PlannerState = {
   participants: [
@@ -107,6 +115,8 @@ export function parseState(
     ? durationParam
     : fallback.duration;
 
+  const format = params.get("f");
+
   const startParam = params.get("t");
   const start = startParam === null ? Number.NaN : Number(startParam);
 
@@ -117,8 +127,12 @@ export function parseState(
     startMinute: Number.isFinite(start)
       ? clampStartMinute(start, duration)
       : clampStartMinute(fallback.startMinute, duration),
+    ...(isTimeFormat(format) ? { timeFormat: format } : {}),
   };
 }
+
+/** Every query param the planner owns, so a URL write can replace them all */
+export const STATE_PARAMS = ["p", "d", "t", "dur", "f"] as const;
 
 export function serializeState(state: PlannerState) {
   const params = new URLSearchParams();
@@ -128,6 +142,9 @@ export function serializeState(state: PlannerState) {
   params.set("d", state.date);
   params.set("t", String(state.startMinute));
   params.set("dur", String(state.duration));
+  if (state.timeFormat) {
+    params.set("f", state.timeFormat);
+  }
   return `?${params.toString()}`;
 }
 
