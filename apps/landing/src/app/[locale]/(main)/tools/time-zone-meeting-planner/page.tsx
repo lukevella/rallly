@@ -271,36 +271,13 @@ export default async function Page(props: {
           <Steps>
             <Step
               number={1}
-              illustration={<AddCitiesIllustration />}
-              title={
-                <Trans
-                  t={t}
-                  i18n={i18n}
-                  ns="home"
-                  i18nKey="timeZonePlannerStep1Title"
-                  defaults="Add everyone's city"
-                />
-              }
-            >
-              {
-                <Trans
-                  t={t}
-                  i18n={i18n}
-                  ns="home"
-                  i18nKey="timeZonePlannerStep1"
-                  defaults="Add a city for each person. Cities are more reliable than abbreviations like EST or CET, because a city knows its own daylight saving rules."
-                />
-              }
-            </Step>
-            <Step
-              number={2}
               illustration={<PickDateIllustration />}
               title={
                 <Trans
                   t={t}
                   i18n={i18n}
                   ns="home"
-                  i18nKey="timeZonePlannerStep2Title"
+                  i18nKey="timeZonePlannerStep1Title"
                   defaults="Pick the date"
                 />
               }
@@ -310,8 +287,31 @@ export default async function Page(props: {
                   t={t}
                   i18n={i18n}
                   ns="home"
-                  i18nKey="timeZonePlannerStep2"
+                  i18nKey="timeZonePlannerStep1"
                   defaults="Choose the day of the meeting. Offsets change when clocks go forward or back, so the gap between two cities in March can differ from the gap in December."
+                />
+              }
+            </Step>
+            <Step
+              number={2}
+              illustration={<AddCitiesIllustration />}
+              title={
+                <Trans
+                  t={t}
+                  i18n={i18n}
+                  ns="home"
+                  i18nKey="timeZonePlannerStep2Title"
+                  defaults="Add everyone's city"
+                />
+              }
+            >
+              {
+                <Trans
+                  t={t}
+                  i18n={i18n}
+                  ns="home"
+                  i18nKey="timeZonePlannerStep2"
+                  defaults="Add a city for each person. Cities are more reliable than abbreviations like EST or CET, because a city knows its own daylight saving rules."
                 />
               }
             </Step>
