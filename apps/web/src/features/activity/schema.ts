@@ -188,15 +188,26 @@ export const pollActivitySchema = z.discriminatedUnion("type", [
     type: z.literal("response_created"),
     ...actor,
     participantId: z.string(),
+    // The invite the response came through, for the webhook. Absent when it
+    // came through the generic link, and on rows written before it was kept.
+    inviteId: z.string().optional(),
     // A response's note is set once, when it's created, so the snapshot
     // stays accurate. Rows written before the note was recorded lack it.
-    payload: z.object({ name: z.string(), note: z.string().optional() }),
+    payload: z.object({
+      name: z.string(),
+      note: z.string().optional(),
+      inviteEmail: z.string().optional(),
+    }),
   }),
   z.object({
     type: z.literal("response_updated"),
     ...actor,
     participantId: z.string(),
-    payload: z.object({ name: z.string() }),
+    inviteId: z.string().optional(),
+    payload: z.object({
+      name: z.string(),
+      inviteEmail: z.string().optional(),
+    }),
   }),
   z.object({
     type: z.literal("response_deleted"),

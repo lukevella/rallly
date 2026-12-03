@@ -179,6 +179,10 @@ export function buildWebhookPayload({
   };
   const pollRef = { id: poll.id };
   const participantRef = (participantId: string) => ({ id: participantId });
+  // Recorded with the response, so a later revoke, re-invite or deletion of
+  // the invite does not change what a retried delivery says.
+  const inviteRef = (inviteId?: string, email?: string) =>
+    inviteId && email ? { id: inviteId, email } : null;
 
   switch (event.type) {
     case "poll_created":
@@ -205,7 +209,10 @@ export function buildWebhookPayload({
         type: "poll.participant.created",
         data: {
           poll: pollRef,
-          participant: participantRef(event.participantId),
+          participant: {
+            ...participantRef(event.participantId),
+            invite: inviteRef(event.inviteId, event.payload.inviteEmail),
+          },
         },
       };
     case "response_updated":
@@ -214,7 +221,10 @@ export function buildWebhookPayload({
         type: "poll.participant.updated",
         data: {
           poll: pollRef,
-          participant: participantRef(event.participantId),
+          participant: {
+            ...participantRef(event.participantId),
+            invite: inviteRef(event.inviteId, event.payload.inviteEmail),
+          },
         },
       };
     case "response_deleted":

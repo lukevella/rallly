@@ -185,7 +185,7 @@ One event per transition. A poll that is closed, reopened and closed again produ
     ```
   </Accordion>
   <Accordion title="poll.participant.created">
-    Someone responded to the poll.
+    Someone responded to the poll. `participant.invite` is the invite the response came through, `{ id, email }`, when the invitee responded with their personal link, and `null` when they used the poll's shared link. Match `invite.id` against the id `POST /polls/{pollId}/invites` returned. It records the invite as it was when the response was made, so revoking or re-inviting later does not change it.
 
     ```json
     {
@@ -198,14 +198,18 @@ One event per transition. A poll that is closed, reopened and closed again produ
           "id": "Xk3pQ9vLm2Ab"
         },
         "participant": {
-          "id": "cm5j2r8wb0003q9l4a1x6p0zt"
+          "id": "cm5j2r8wb0003q9l4a1x6p0zt",
+          "invite": {
+            "id": "cm5h8x2k40002q9l4e5f6a7b8",
+            "email": "alex@example.com"
+          }
         }
       }
     }
     ```
   </Accordion>
   <Accordion title="poll.participant.updated">
-    A participant changed their response or their name.
+    A participant changed their response or their name. `participant.invite` is set as for `poll.participant.created`.
 
     ```json
     {
@@ -218,7 +222,8 @@ One event per transition. A poll that is closed, reopened and closed again produ
           "id": "Xk3pQ9vLm2Ab"
         },
         "participant": {
-          "id": "cm5j2r8wb0003q9l4a1x6p0zt"
+          "id": "cm5j2r8wb0003q9l4a1x6p0zt",
+          "invite": null
         }
       }
     }

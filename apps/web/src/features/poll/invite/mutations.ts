@@ -387,7 +387,21 @@ export async function findPendingPollInvite(
 ) {
   return tx.pollInvite.findFirst({
     where: { pollId, token, participantId: null, revokedAt: null },
-    select: { id: true, token: true },
+    select: { id: true, token: true, email: true },
+  });
+}
+
+/**
+ * The invite a response answered, if it came through one. Read inside the
+ * response's transaction so its activity records the invite as it stood.
+ */
+export async function findPollInviteForParticipant(
+  tx: Prisma.TransactionClient,
+  { participantId }: { participantId: string },
+) {
+  return tx.pollInvite.findUnique({
+    where: { participantId },
+    select: { id: true, email: true },
   });
 }
 
