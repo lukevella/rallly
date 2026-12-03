@@ -53,9 +53,15 @@ export function PollPageShell({
             {poll.title}
           </PageTitle>
           <PollMetadata poll={poll} />
-          <PollTabs pollId={poll.id} />
         </PageColumn>
       </PageHeader>
+      {/* Outside PageHeader so it sticks for the whole page, under the top
+          bar (h-12, md:h-14), on the bar's background. */}
+      <div className="sticky top-12 z-20 mt-5 bg-sidebar md:top-14">
+        <PageColumn>
+          <PollTabs pollId={poll.id} />
+        </PageColumn>
+      </div>
       <PageContent>
         <PageColumn>
           {/* The page's one vertical rhythm: 24px under the tabs, 32px
