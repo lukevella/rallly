@@ -13,6 +13,20 @@ export function isValidDuration(minutes: number) {
   );
 }
 
+export type DurationUnit = "minutes" | "hours";
+
+/** Hours when the duration is a whole or quarter hour, minutes otherwise */
+export function splitDuration(minutes: number) {
+  return minutes >= 60 && minutes % 15 === 0
+    ? { amount: minutes / 60, unit: "hours" as const }
+    : { amount: minutes, unit: "minutes" as const };
+}
+
+export function toDurationMinutes(amount: number, unit: DurationUnit) {
+  const minutes = unit === "hours" ? Math.round(amount * 60) : amount;
+  return isValidDuration(minutes) ? minutes : null;
+}
+
 export const STEP_MINUTES = 15;
 export const MAX_PARTICIPANTS = 12;
 

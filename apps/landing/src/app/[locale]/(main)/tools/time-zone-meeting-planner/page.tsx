@@ -97,6 +97,14 @@ export default async function Page(props: {
       ns: "home",
       defaultValue: "minutes",
     }),
+    customDurationHours: t("timeZonePlannerCustomDurationHours", {
+      ns: "home",
+      defaultValue: "hours",
+    }),
+    customDurationUnit: t("timeZonePlannerCustomDurationUnit", {
+      ns: "home",
+      defaultValue: "Unit",
+    }),
     selectTime: t("timeZonePlannerSelectTime", {
       ns: "home",
       defaultValue: "Meeting time",

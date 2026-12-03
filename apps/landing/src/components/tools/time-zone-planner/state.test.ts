@@ -7,6 +7,8 @@ import {
   parseState,
   removeCity,
   serializeState,
+  splitDuration,
+  toDurationMinutes,
 } from "./state";
 
 const state: PlannerState = {
@@ -100,5 +102,29 @@ describe("isValidDuration", () => {
     expect(isValidDuration(7)).toBe(false);
     expect(isValidDuration(725)).toBe(false);
     expect(isValidDuration(Number.NaN)).toBe(false);
+  });
+});
+
+describe("splitDuration", () => {
+  it("uses hours for whole and quarter hours", () => {
+    expect(splitDuration(120)).toEqual({ amount: 2, unit: "hours" });
+    expect(splitDuration(90)).toEqual({ amount: 1.5, unit: "hours" });
+    expect(splitDuration(75)).toEqual({ amount: 1.25, unit: "hours" });
+  });
+
+  it("uses minutes otherwise", () => {
+    expect(splitDuration(45)).toEqual({ amount: 45, unit: "minutes" });
+    expect(splitDuration(50)).toEqual({ amount: 50, unit: "minutes" });
+    expect(splitDuration(95)).toEqual({ amount: 95, unit: "minutes" });
+  });
+});
+
+describe("toDurationMinutes", () => {
+  it("converts and rejects invalid amounts", () => {
+    expect(toDurationMinutes(1.5, "hours")).toBe(90);
+    expect(toDurationMinutes(50, "minutes")).toBe(50);
+    expect(toDurationMinutes(13, "hours")).toBeNull();
+    expect(toDurationMinutes(7, "minutes")).toBeNull();
+    expect(toDurationMinutes(Number.NaN, "minutes")).toBeNull();
   });
 });

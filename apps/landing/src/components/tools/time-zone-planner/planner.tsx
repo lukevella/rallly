@@ -18,6 +18,7 @@ import { findCityForTimeZone, getCity } from "./cities";
 import { CityPicker } from "./city-picker";
 import type { DurationLabels } from "./duration-picker";
 import { DurationPicker } from "./duration-picker";
+import GoogleCalendarIcon from "./google-calendar.svg";
 import { PlannerRow } from "./planner-row";
 import type { PlannerState } from "./state";
 import {
@@ -358,7 +359,6 @@ export function TimeZonePlanner({
           </label>
           <DurationPicker
             value={state.duration}
-            locale={locale}
             labels={labels}
             className={chip}
             onChange={(duration) =>
@@ -519,19 +519,19 @@ export function TimeZonePlanner({
           )}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={copyLink}>
+          <Button onClick={copyLink}>
             {copied === "link" ? <CheckIcon /> : <LinkIcon />}
             {copied === "link" ? labels.copied : labels.copyLink}
           </Button>
-          <Button size="sm" onClick={copySummary}>
+          <Button onClick={copySummary}>
             {copied === "times" ? <CheckIcon /> : <CopyIcon />}
             {copied === "times" ? labels.copied : labels.copySummary}
           </Button>
-          <Button size="sm" onClick={openGoogleCalendar}>
-            <CalendarIcon />
+          <Button onClick={openGoogleCalendar}>
+            <GoogleCalendarIcon className="size-4" />
             {labels.addToGoogleCalendar}
           </Button>
-          <Button size="sm" onClick={downloadIcs}>
+          <Button onClick={downloadIcs}>
             <DownloadIcon />
             {labels.downloadIcs}
           </Button>
