@@ -192,7 +192,7 @@ export function PollResults({
     <section aria-label={t("pollResultsLabel", { defaultValue: "Results" })}>
       {/* Clips rather than hides its overflow: a hidden overflow is a scroll
           container, and the list's month rows stick to the page, not to it. */}
-      <PollPanel className="overflow-clip">
+      <PollPanel className="overflow-clip *:[--card:inherit]">
         {/* The card's own header: how many responded, and how to view them. */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-button-outline border-b px-(--panel-inset) py-3">
           <h2 className="font-medium text-sm">

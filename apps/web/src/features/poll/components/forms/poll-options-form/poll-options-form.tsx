@@ -81,7 +81,7 @@ const PollOptionsForm = ({
   const navigationDate = new Date(watchNavigationDate ?? Date.now());
 
   return (
-    <Card>
+    <Card className="*:[--card:inherit]">
       <CardHeader className="border-card-border border-b">
         <div className="flex flex-col justify-between gap-4 sm:flex-row">
           <div>
