@@ -4,6 +4,7 @@ import {
   defaultState,
   isValidDate,
   isValidDuration,
+  parseAmount,
   parseState,
   removeCity,
   serializeState,
@@ -126,5 +127,22 @@ describe("toDurationMinutes", () => {
     expect(toDurationMinutes(13, "hours")).toBeNull();
     expect(toDurationMinutes(7, "minutes")).toBeNull();
     expect(toDurationMinutes(Number.NaN, "minutes")).toBeNull();
+  });
+});
+
+describe("parseAmount", () => {
+  it("accepts a dot or a comma as the decimal separator", () => {
+    expect(parseAmount("1.5")).toBe(1.5);
+    expect(parseAmount("1,5")).toBe(1.5);
+    expect(parseAmount(" 45 ")).toBe(45);
+    expect(parseAmount(",25")).toBe(0.25);
+  });
+
+  it("rejects anything that is not a plain positive number", () => {
+    expect(parseAmount("")).toBeNull();
+    expect(parseAmount("abc")).toBeNull();
+    expect(parseAmount("1.2.3")).toBeNull();
+    expect(parseAmount("-5")).toBeNull();
+    expect(parseAmount("1e3")).toBeNull();
   });
 });

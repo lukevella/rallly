@@ -22,6 +22,12 @@ export function splitDuration(minutes: number) {
     : { amount: minutes, unit: "minutes" as const };
 }
 
+/** A typed amount with either decimal separator, or null */
+export function parseAmount(text: string) {
+  const normalized = text.trim().replace(",", ".");
+  return /^\d*\.?\d+$/.test(normalized) ? Number(normalized) : null;
+}
+
 export function toDurationMinutes(amount: number, unit: DurationUnit) {
   const minutes = unit === "hours" ? Math.round(amount * 60) : amount;
   return isValidDuration(minutes) ? minutes : null;

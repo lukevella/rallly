@@ -270,6 +270,8 @@
   "timeZonePlannerCtaDescription": "Send a few options as a poll and let everyone vote for the times that suit them.",
   "timeZonePlannerCtaTitle": "Still need everyone to agree?",
   "timeZonePlannerCustomDuration": "Custom",
+  "timeZonePlannerCustomDurationError": "Enter 5 minutes to 12 hours",
+  "timeZonePlannerCustomDurationGroup": "Custom duration",
   "timeZonePlannerCustomDurationHours": "hours",
   "timeZonePlannerCustomDurationMinutes": "minutes",
   "timeZonePlannerCustomDurationUnit": "Unit",

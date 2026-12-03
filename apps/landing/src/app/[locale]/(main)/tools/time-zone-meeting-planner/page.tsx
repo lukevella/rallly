@@ -93,6 +93,14 @@ export default async function Page(props: {
       ns: "home",
       defaultValue: "Custom",
     }),
+    customDurationGroup: t("timeZonePlannerCustomDurationGroup", {
+      ns: "home",
+      defaultValue: "Custom duration",
+    }),
+    customDurationError: t("timeZonePlannerCustomDurationError", {
+      ns: "home",
+      defaultValue: "Enter 5 minutes to 12 hours",
+    }),
     customDurationMinutes: t("timeZonePlannerCustomDurationMinutes", {
       ns: "home",
       defaultValue: "minutes",

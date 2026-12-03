@@ -1,15 +1,18 @@
 "use client";
 
 import { cn, passwordManagerIgnoreProps } from "@rallly/ui";
-import { Button } from "@rallly/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@rallly/ui/select";
+import { ChevronDownIcon } from "lucide-react";
 import * as React from "react";
 import type { DurationUnit } from "./state";
 import {
   durations,
-  MAX_DURATION,
-  MIN_DURATION,
+  parseAmount,
   splitDuration,
   toDurationMinutes,
 } from "./state";
@@ -17,6 +20,8 @@ import {
 export type DurationLabels = {
   duration: string;
   customDuration: string;
+  customDurationGroup: string;
+  customDurationError: string;
   customDurationMinutes: string;
   customDurationHours: string;
   customDurationUnit: string;
@@ -29,12 +34,11 @@ export type DurationLabels = {
 
 type Preset = (typeof durations)[number];
 
+const CUSTOM = "custom";
+
 function isPreset(minutes: number): minutes is Preset {
   return (durations as readonly number[]).includes(minutes);
 }
-
-const itemClassName =
-  "flex items-center justify-between rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none";
 
 export function DurationPicker({
   value,
@@ -47,9 +51,10 @@ export function DurationPicker({
   className?: string;
   onChange: (minutes: number) => void;
 }) {
-  const [open, setOpen] = React.useState(false);
   const [customMode, setCustomMode] = React.useState(false);
   const isCustom = customMode || !isPreset(value);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const focusCustomOnClose = React.useRef(false);
   const presetLabels: Record<Preset, string> = {
     30: labels.duration30,
     45: labels.duration45,
@@ -57,55 +62,49 @@ export function DurationPicker({
     90: labels.duration90,
     120: labels.duration120,
   };
+  const selected = isCustom ? CUSTOM : String(value);
 
   return (
     <>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
-          aria-label={labels.duration}
-          render={<Button variant="ghost" className={className} />}
-        >
-          {isCustom || !isPreset(value)
-            ? labels.customDuration
-            : presetLabels[value]}
+      <Select<string>
+        value={selected}
+        onValueChange={(next) => {
+          if (next === CUSTOM) {
+            setCustomMode(true);
+            focusCustomOnClose.current = true;
+            return;
+          }
+          setCustomMode(false);
+          onChange(Number(next));
+        }}
+        onOpenChangeComplete={(open) => {
+          // The select hands focus back to its trigger on close; move it on once that is done
+          if (!open && focusCustomOnClose.current) {
+            focusCustomOnClose.current = false;
+            inputRef.current?.focus({ preventScroll: true });
+            inputRef.current?.select();
+          }
+        }}
+      >
+        <SelectTrigger className={cn("gap-1.5", className)}>
+          <span className="sr-only">{labels.duration}: </span>
+          {isCustom ? labels.customDuration : presetLabels[value as Preset]}
           <ChevronDownIcon className="text-gray-500" />
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-44 gap-0.5 p-1">
+        </SelectTrigger>
+        <SelectContent align="end">
           {durations.map((minutes) => (
-            <button
-              key={minutes}
-              type="button"
-              onClick={() => {
-                setCustomMode(false);
-                onChange(minutes);
-                setOpen(false);
-              }}
-              className={itemClassName}
-            >
+            <SelectItem key={minutes} value={String(minutes)}>
               {presetLabels[minutes]}
-              {!isCustom && value === minutes ? (
-                <CheckIcon className="size-4" />
-              ) : null}
-            </button>
+            </SelectItem>
           ))}
-          <button
-            type="button"
-            onClick={() => {
-              setCustomMode(true);
-              setOpen(false);
-            }}
-            className={itemClassName}
-          >
-            {labels.customDuration}
-            {isCustom ? <CheckIcon className="size-4" /> : null}
-          </button>
-        </PopoverContent>
-      </Popover>
+          <SelectItem value={CUSTOM}>{labels.customDuration}</SelectItem>
+        </SelectContent>
+      </Select>
       {isCustom ? (
         <CustomDuration
           value={value}
           labels={labels}
-          autoFocus={customMode}
+          inputRef={inputRef}
           onChange={onChange}
         />
       ) : null}
@@ -116,32 +115,29 @@ export function DurationPicker({
 function CustomDuration({
   value,
   labels,
-  autoFocus,
+  inputRef,
   onChange,
 }: {
   value: number;
   labels: DurationLabels;
-  autoFocus: boolean;
+  inputRef: React.RefObject<HTMLInputElement | null>;
   onChange: (minutes: number) => void;
 }) {
   const initial = splitDuration(value);
   const [unit, setUnit] = React.useState<DurationUnit>(initial.unit);
   const [draft, setDraft] = React.useState(String(initial.amount));
-  const inputRef = React.useRef<HTMLInputElement>(null);
-  const valid = toDurationMinutes(Number(draft), unit) !== null;
-
-  React.useEffect(() => {
-    if (autoFocus) {
-      inputRef.current?.focus({ preventScroll: true });
-      inputRef.current?.select();
-    }
-  }, [autoFocus]);
+  const errorId = React.useId();
+  const draftMinutes = (text: string, inUnit: DurationUnit) => {
+    const amount = parseAmount(text);
+    return amount === null ? null : toDurationMinutes(amount, inUnit);
+  };
+  const valid = draftMinutes(draft, unit) !== null;
 
   // Follow changes made elsewhere (a shared link) without fighting the draft
   const [syncedValue, setSyncedValue] = React.useState(value);
   if (value !== syncedValue) {
     setSyncedValue(value);
-    if (toDurationMinutes(Number(draft), unit) !== value) {
+    if (draftMinutes(draft, unit) !== value) {
       const next = splitDuration(value);
       setUnit(next.unit);
       setDraft(String(next.amount));
@@ -149,56 +145,66 @@ function CustomDuration({
   }
 
   return (
-    <div
-      className={cn(
-        "inline-flex h-8 items-stretch rounded-full bg-gray-100 text-gray-700 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40",
-        !valid && "ring-1 ring-amber-400",
-      )}
-    >
-      <input
-        {...passwordManagerIgnoreProps}
-        ref={inputRef}
-        type="number"
-        inputMode="decimal"
-        aria-label={labels.duration}
-        aria-invalid={!valid}
-        min={unit === "hours" ? MIN_DURATION / 60 : MIN_DURATION}
-        max={unit === "hours" ? MAX_DURATION / 60 : MAX_DURATION}
-        step={unit === "hours" ? 0.25 : 5}
-        value={draft}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          const minutes = toDurationMinutes(Number(e.target.value), unit);
-          if (minutes !== null) {
-            onChange(minutes);
-          }
-        }}
-        className="h-full w-14 rounded-l-full bg-transparent px-3 text-center tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-      />
-      <div className="relative h-full">
-        <select
-          aria-label={labels.customDurationUnit}
-          value={unit}
+    <div className="relative">
+      <fieldset
+        aria-label={labels.customDurationGroup}
+        className={cn(
+          "m-0 inline-flex h-8 min-w-0 items-stretch rounded-full border-0 bg-gray-100 p-0 text-gray-700 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40",
+          !valid && "ring-2 ring-amber-700",
+        )}
+      >
+        <input
+          {...passwordManagerIgnoreProps}
+          ref={inputRef}
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          aria-label={labels.duration}
+          aria-invalid={!valid}
+          aria-describedby={valid ? undefined : errorId}
+          value={draft}
           onChange={(e) => {
-            const nextUnit = e.target.value as DurationUnit;
-            // Keep the duration and show it in the new unit
-            const amount =
-              nextUnit === "hours"
-                ? Math.round((value / 60) * 100) / 100
-                : value;
-            setUnit(nextUnit);
-            setDraft(String(amount));
+            setDraft(e.target.value);
+            const minutes = draftMinutes(e.target.value, unit);
+            if (minutes !== null) {
+              onChange(minutes);
+            }
           }}
-          className="h-full cursor-pointer appearance-none rounded-r-full bg-transparent pr-8 pl-3 outline-none"
-        >
-          <option value="minutes">{labels.customDurationMinutes}</option>
-          <option value="hours">{labels.customDurationHours}</option>
-        </select>
-        <ChevronDownIcon
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-gray-500"
+          className="h-full w-14 rounded-l-full bg-transparent px-3 text-center tabular-nums outline-none"
         />
-      </div>
+        <div className="relative h-full">
+          <select
+            aria-label={labels.customDurationUnit}
+            value={unit}
+            onChange={(e) => {
+              const nextUnit = e.target.value as DurationUnit;
+              // Keep the duration and show it in the new unit
+              const amount =
+                nextUnit === "hours"
+                  ? Math.round((value / 60) * 100) / 100
+                  : value;
+              setUnit(nextUnit);
+              setDraft(String(amount));
+            }}
+            className="h-full cursor-pointer appearance-none rounded-r-full bg-transparent pr-8 pl-3 outline-none"
+          >
+            <option value="minutes">{labels.customDurationMinutes}</option>
+            <option value="hours">{labels.customDurationHours}</option>
+          </select>
+          <ChevronDownIcon
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-gray-500"
+          />
+        </div>
+      </fieldset>
+      {valid ? null : (
+        <p
+          id={errorId}
+          className="absolute top-full right-0 mt-1 whitespace-nowrap text-amber-700 text-xs"
+        >
+          {labels.customDurationError}
+        </p>
+      )}
     </div>
   );
 }
