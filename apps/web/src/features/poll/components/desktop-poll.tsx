@@ -334,7 +334,7 @@ const DesktopPoll: React.FunctionComponent = () => {
   }, []);
 
   return (
-    <Card>
+    <Card className="*:[--card:inherit]">
       <div ref={measureRef} style={{ height: expanded ? height : undefined }}>
         <div
           className={cn(

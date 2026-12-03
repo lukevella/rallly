@@ -135,7 +135,7 @@ function StatusCard({
   details?: React.ReactNode;
 }) {
   return (
-    <PollPanel className="flex items-start gap-6 p-(--panel-inset) sm:p-4">
+    <PollPanel className="flex items-start gap-6 p-(--panel-inset) sm:p-4 *:[--card:inherit]">
       {preview}
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         <div className="text-sm">

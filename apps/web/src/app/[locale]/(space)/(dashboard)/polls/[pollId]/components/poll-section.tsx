@@ -31,7 +31,13 @@ export function PollPanel({
   className,
   ...props
 }: React.ComponentProps<"div">) {
-  return <div className={cn(panelClassName, className)} {...props} />;
+  return (
+    <div
+      data-slot="card"
+      className={cn(panelClassName, className)}
+      {...props}
+    />
+  );
 }
 
 /** A labelled region of a poll's page: a heading above its content. */
