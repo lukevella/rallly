@@ -1,12 +1,6 @@
 "use client";
 
 import { cn, passwordManagerIgnoreProps } from "@rallly/ui";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from "@rallly/ui/select";
 import { ChevronDownIcon } from "lucide-react";
 import * as React from "react";
 import type { DurationUnit } from "./state";
@@ -54,7 +48,7 @@ export function DurationPicker({
   const [customMode, setCustomMode] = React.useState(false);
   const isCustom = customMode || !isPreset(value);
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const focusCustomOnClose = React.useRef(false);
+  const [focusCustom, setFocusCustom] = React.useState(0);
   const presetLabels: Record<Preset, string> = {
     30: labels.duration30,
     45: labels.duration45,
@@ -64,42 +58,45 @@ export function DurationPicker({
   };
   const selected = isCustom ? CUSTOM : String(value);
 
+  React.useEffect(() => {
+    if (focusCustom > 0) {
+      inputRef.current?.focus({ preventScroll: true });
+      inputRef.current?.select();
+    }
+  }, [focusCustom]);
+
   return (
     <>
-      <Select<string>
-        value={selected}
-        onValueChange={(next) => {
-          if (next === CUSTOM) {
-            setCustomMode(true);
-            focusCustomOnClose.current = true;
-            return;
-          }
-          setCustomMode(false);
-          onChange(Number(next));
-        }}
-        onOpenChangeComplete={(open) => {
-          // The select hands focus back to its trigger on close; move it on once that is done
-          if (!open && focusCustomOnClose.current) {
-            focusCustomOnClose.current = false;
-            inputRef.current?.focus({ preventScroll: true });
-            inputRef.current?.select();
-          }
-        }}
-      >
-        <SelectTrigger className={cn("gap-1.5", className)}>
-          <span className="sr-only">{labels.duration}: </span>
-          {isCustom ? labels.customDuration : presetLabels[value as Preset]}
-          <ChevronDownIcon className="text-gray-500" />
-        </SelectTrigger>
-        <SelectContent align="end">
+      <div className="relative inline-flex">
+        <select
+          aria-label={labels.duration}
+          value={selected}
+          onChange={(e) => {
+            if (e.target.value === CUSTOM) {
+              setCustomMode(true);
+              setFocusCustom((n) => n + 1);
+              return;
+            }
+            setCustomMode(false);
+            onChange(Number(e.target.value));
+          }}
+          className={cn(
+            className,
+            "cursor-pointer appearance-none pr-8 outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+          )}
+        >
           {durations.map((minutes) => (
-            <SelectItem key={minutes} value={String(minutes)}>
+            <option key={minutes} value={String(minutes)}>
               {presetLabels[minutes]}
-            </SelectItem>
+            </option>
           ))}
-          <SelectItem value={CUSTOM}>{labels.customDuration}</SelectItem>
-        </SelectContent>
-      </Select>
+          <option value={CUSTOM}>{labels.customDuration}</option>
+        </select>
+        <ChevronDownIcon
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-gray-500"
+        />
+      </div>
       {isCustom ? (
         <CustomDuration
           value={value}
