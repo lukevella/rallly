@@ -173,10 +173,6 @@ export default async function Page(props: {
       ns: "home",
       defaultValue: "Copy times",
     }),
-    copyLink: t("timeZonePlannerCopyLink", {
-      ns: "home",
-      defaultValue: "Copy link",
-    }),
     addToGoogleCalendar: t("timeZonePlannerAddToGoogleCalendar", {
       ns: "home",
       defaultValue: "Add to Google Calendar",

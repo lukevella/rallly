@@ -7,9 +7,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
 import {
   CalendarIcon,
   CheckIcon,
+  ChevronsUpDownIcon,
   CopyIcon,
   DownloadIcon,
-  LinkIcon,
   PlusIcon,
 } from "lucide-react";
 import * as React from "react";
@@ -65,7 +65,6 @@ export type TimeZonePlannerLabels = DurationLabels &
     /** Contains "{names}" */
     outsideHours: string;
     copySummary: string;
-    copyLink: string;
     meetingTime: string;
     durationLine: string;
     addToGoogleCalendar: string;
@@ -110,7 +109,7 @@ export function TimeZonePlanner({
   const [state, setState] = React.useState<PlannerState>(defaultState);
   const [ready, setReady] = React.useState(false);
   const [picking, setPicking] = React.useState(false);
-  const [copied, setCopied] = React.useState<"times" | "link" | null>(null);
+  const [copied, setCopied] = React.useState(false);
   const [dragging, setDragging] = React.useState(false);
   const tracksRef = React.useRef<HTMLDivElement>(null);
   const dateInputRef = React.useRef<HTMLInputElement>(null);
@@ -291,10 +290,6 @@ export function TimeZonePlanner({
     end: slotEnd,
   });
 
-  const copySummary = () => copy(meetingText(), "times");
-
-  const copyLink = () => copy(shareUrl(), "link");
-
   const openGoogleCalendar = () => {
     window.open(
       createGoogleCalendarUrl(calendarEvent()),
@@ -319,14 +314,11 @@ export function TimeZonePlanner({
     URL.revokeObjectURL(href);
   };
 
-  const copy = async (text: string, kind: "times" | "link") => {
+  const copySummary = async () => {
     try {
-      await navigator.clipboard.writeText(text);
-      setCopied(kind);
-      window.setTimeout(
-        () => setCopied((current) => (current === kind ? null : current)),
-        2000,
-      );
+      await navigator.clipboard.writeText(meetingText());
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard access can be denied; the page itself still shows everything
     }
@@ -362,11 +354,19 @@ export function TimeZonePlanner({
             <label
               className={cn(
                 control,
-                "relative inline-flex items-center gap-2 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+                // Padded like a default button with icons on both sides
+                "relative inline-flex items-center gap-1.5 px-4 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
               )}
             >
-              <CalendarIcon className="size-4 opacity-50" />
+              <CalendarIcon
+                data-icon="inline-start"
+                className="size-4 opacity-50"
+              />
               <span>{dateLabel}</span>
+              <ChevronsUpDownIcon
+                data-icon="inline-end"
+                className="size-4 opacity-50"
+              />
               <input
                 ref={dateInputRef}
                 type="date"
@@ -410,7 +410,7 @@ export function TimeZonePlanner({
             {state.participants.length < MAX_PARTICIPANTS ? (
               <Popover open={picking} onOpenChange={setPicking}>
                 <PopoverTrigger render={<Button />}>
-                  <PlusIcon />
+                  <PlusIcon data-icon="inline-start" />
                   {labels.addCity}
                 </PopoverTrigger>
                 <PopoverContent
@@ -545,21 +545,21 @@ export function TimeZonePlanner({
             </span>
           )}
         </p>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <Button onClick={copyLink}>
-            {copied === "link" ? <CheckIcon /> : <LinkIcon />}
-            {copied === "link" ? labels.copied : labels.copyLink}
-          </Button>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <Button onClick={copySummary}>
-            {copied === "times" ? <CheckIcon /> : <CopyIcon />}
-            {copied === "times" ? labels.copied : labels.copySummary}
+            {copied ? (
+              <CheckIcon data-icon="inline-start" />
+            ) : (
+              <CopyIcon data-icon="inline-start" />
+            )}
+            {copied ? labels.copied : labels.copySummary}
           </Button>
-          <Button onClick={openGoogleCalendar} className="col-span-2">
-            <GoogleCalendarIcon className="size-4" />
+          <Button onClick={openGoogleCalendar}>
+            <GoogleCalendarIcon data-icon="inline-start" className="size-4" />
             {labels.addToGoogleCalendar}
           </Button>
-          <Button onClick={downloadIcs} className="col-span-2">
-            <DownloadIcon />
+          <Button onClick={downloadIcs}>
+            <DownloadIcon data-icon="inline-start" />
             {labels.downloadIcs}
           </Button>
         </div>
