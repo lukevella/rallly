@@ -66,7 +66,7 @@ export function PollInvitees({
       id="poll-invitees"
       title={title}
       action={
-        <Button onClick={() => share.open("manual")}>
+        <Button variant="ghost" onClick={() => share.open("manual")}>
           <MailIcon data-icon="inline-start" aria-hidden="true" />
           <Trans i18nKey="pollStatsInviteByEmail" defaults="Invite by email" />
         </Button>

@@ -15,6 +15,7 @@ import { PollSpaceGate } from "./components/poll-space-gate";
 import { PollStatusCard } from "./components/poll-status-card";
 import { TableViewAlert } from "./components/table-view-alert";
 import { TABLE_VIEW_ALERT_DISMISSED_COOKIE } from "./components/table-view-alert-cookie";
+import { TopDates } from "./components/top-dates";
 import Loading from "./loading";
 
 export default async function Page({
@@ -77,6 +78,13 @@ export default async function Page({
           preview={<InvitePagePreview inviteLink={poll.inviteLink} />}
         />
       </div>
+      {respondents.length > 0 ? (
+        <TopDates
+          options={poll.options}
+          participants={respondents}
+          timeZone={poll.timeZone}
+        />
+      ) : null}
       <PollInvitees
         pollId={poll.id}
         pollStatus={poll.status}

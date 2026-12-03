@@ -40,7 +40,7 @@ export function AvailabilityPopover({
   floating: boolean;
   highlight: boolean;
   /** Where it sits, for analytics. */
-  view: "list" | "table" | "best_date";
+  view: "list" | "table" | "overview_top_dates";
   /** Omitted once a date can no longer be picked. */
   onFinalize?: () => void;
 }) {

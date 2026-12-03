@@ -12,7 +12,13 @@ export function optionZone(option: Option, floating: boolean) {
 }
 
 /** A small calendar page: the weekday over the day of the month. */
-function DateTile({ option, floating }: { option: Option; floating: boolean }) {
+export function OptionDateTile({
+  option,
+  floating,
+}: {
+  option: Option;
+  floating: boolean;
+}) {
   const { locale, timeZone } = useDateTimeConfig();
   const { weekday, day } = formatDateParts(option.startTime, {
     locale,
@@ -46,7 +52,7 @@ export function OptionDateHeader({
   const zone = optionZone(option, floating);
   return (
     <div className="flex items-center gap-3">
-      <DateTile option={option} floating={floating} />
+      <OptionDateTile option={option} floating={floating} />
       <div className="min-w-0">
         <p className="font-medium text-sm">
           {formatDateTime(option.startTime, "weekdayMonthDay", zone)}

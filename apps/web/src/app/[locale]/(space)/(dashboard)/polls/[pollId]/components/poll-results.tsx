@@ -439,7 +439,7 @@ function SegmentNames({
  * segment names who answered that way; the counts popover is the accessible
  * route to the same list, so the bar stays hidden from assistive technology.
  */
-function AvailabilityBar({
+export function AvailabilityBar({
   yes,
   ifNeedBe,
   total,
@@ -567,7 +567,7 @@ function OptionTime({
   );
 }
 
-type TableOption = Option & {
+export type TableOption = Option & {
   votes: { yes: string[]; ifNeedBe: string[]; no: string[] };
 };
 
