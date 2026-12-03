@@ -3,7 +3,7 @@
 import { posthog } from "@rallly/posthog/client";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
-import { ArrowRightIcon, CalendarCheckIcon, StarIcon } from "lucide-react";
+import { ArrowRightIcon, CalendarCheckIcon } from "lucide-react";
 import React from "react";
 import { Link } from "@/components/link";
 import { usePoll } from "@/features/poll/client";
@@ -21,7 +21,7 @@ import { useDateTime } from "@/lib/datetime/client";
 import { AvailabilityPopover } from "./availability-popover";
 import { FinalizeDialog } from "./finalize-dialog";
 import type { TableOption } from "./poll-results";
-import { AvailabilityBar } from "./poll-results";
+import { AvailabilityBar, BestMarker } from "./poll-results";
 import { PollPanel, PollSection } from "./poll-section";
 
 type Participant = React.ComponentProps<
@@ -149,20 +149,12 @@ export function TopDates({
                 dates line up with the runners up below. */}
                 <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-(--panel-inset) py-5">
                   <OptionDateTile option={leader} floating={floating} />
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <p className="flex items-center gap-1 font-medium text-amber-600 text-xs leading-4 dark:text-amber-400">
-                      <StarIcon
-                        aria-hidden="true"
-                        className="size-3.5 fill-amber-400 text-amber-400"
-                      />
-                      <Trans i18nKey="pollStatsBestDate" defaults="Best date" />
-                    </p>
-                    <OptionLabel
-                      option={leader}
-                      floating={floating}
-                      size="lg"
-                    />
-                  </div>
+                  <OptionLabel
+                    option={leader}
+                    floating={floating}
+                    size="lg"
+                    badge={<BestMarker />}
+                  />
                   <Button
                     className="max-sm:col-span-2 max-sm:col-start-2 max-sm:justify-self-start"
                     onClick={() => onPick(leader, "overview_top_dates")}
@@ -311,24 +303,29 @@ function OptionLabel({
   option,
   floating,
   size = "default",
+  badge,
 }: {
   option: Option;
   floating: boolean;
   size?: "default" | "lg";
+  badge?: React.ReactNode;
 }) {
   const { formatDateTime } = useDateTime();
   const zone = optionZone(option, floating);
   return (
     <div className="flex min-w-0 flex-col">
-      <span
-        className={
-          size === "lg"
-            ? "truncate font-medium text-base leading-6"
-            : "truncate text-sm leading-5"
-        }
-      >
-        {formatDateTime(option.startTime, "weekdayMonthDay", zone)}
-      </span>
+      <div className="flex min-w-0 items-center gap-3">
+        <span
+          className={
+            size === "lg"
+              ? "truncate font-medium text-base leading-6"
+              : "truncate text-sm leading-5"
+          }
+        >
+          {formatDateTime(option.startTime, "weekdayMonthDay", zone)}
+        </span>
+        {badge}
+      </div>
       {option.duration > 0 ? (
         <span className="text-muted-foreground text-sm tabular-nums leading-5">
           {formatDateTime(option.startTime, "time", zone)}

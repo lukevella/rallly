@@ -374,17 +374,14 @@ function PickButton({
  * Marks a best date (see bestOptionIds), the same ones the best date card
  * steps through. Passive: picking has its own control.
  */
-function BestMarker({ size = "default" }: { size?: "default" | "sm" }) {
+export function BestMarker() {
   return (
     <Tooltip>
-      <TooltipTrigger render={<span className="inline-flex" />}>
-        <StarIcon
-          aria-hidden="true"
-          className={cn(
-            "fill-amber-400 text-amber-400",
-            size === "sm" ? "size-3.5" : "size-4",
-          )}
-        />
+      <TooltipTrigger
+        render={<span />}
+        className="inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-amber-500/10 text-amber-500"
+      >
+        <StarIcon aria-hidden="true" className="size-3" />
         <span className="sr-only">
           <Trans i18nKey="pollStatsBestDate" defaults="Best date" />
         </span>
@@ -697,7 +694,9 @@ function ResultsList({
             so their full size targets don't make the second line tall. */}
         <span className="flex items-center justify-end gap-2 max-sm:col-3 max-sm:row-start-2 max-sm:-my-1.5">
           {/* A slot either way, so counts stay aligned down the list. */}
-          <span className="flex size-4">{isBest ? <BestMarker /> : null}</span>
+          <span className="flex size-5 items-center justify-center">
+            {isBest ? <BestMarker /> : null}
+          </span>
           <AvailabilityPopover
             option={option}
             participants={participants}
@@ -1066,14 +1065,14 @@ function ResultsTable({
                 >
                   <span className="flex flex-col items-center gap-1">
                     {/* Star-sized tracks on both sides keep the date centered. */}
-                    <span className="grid grid-cols-[--spacing(3.5)_auto_--spacing(3.5)] items-center gap-1.5">
+                    <span className="grid grid-cols-[--spacing(5)_auto_--spacing(5)] items-center gap-1.5">
                       <span className="col-start-2 whitespace-nowrap">
                         <span className="text-muted-foreground">{weekday}</span>{" "}
                         <span className="font-medium tabular-nums">{day}</span>
                       </span>
                       {bestIds.has(option.id) ? (
                         <span className="flex justify-self-start">
-                          <BestMarker size="sm" />
+                          <BestMarker />
                         </span>
                       ) : null}
                     </span>
