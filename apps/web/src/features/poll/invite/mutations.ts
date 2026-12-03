@@ -195,7 +195,12 @@ export async function sendPollInvite({
 
   const existing = await prisma.pollInvite.findUnique({
     where: { pollId_email: { pollId, email } },
-    select: { id: true, revokedAt: true, participantId: true },
+    select: {
+      id: true,
+      revokedAt: true,
+      participantId: true,
+      createdAt: true,
+    },
   });
 
   // A converted invite belongs to the response now, regardless of
@@ -255,7 +260,7 @@ export async function sendPollInvite({
           email,
           name,
           inviteUrl,
-          createdAt: attemptStartedAt,
+          createdAt: existing.createdAt,
         };
       } else {
         const created = await tx.pollInvite.create({
