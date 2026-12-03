@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { MAX_CONSECUTIVE_FAILURES, WEBHOOK_VERSION } from "./constants";
-import { webhookPingEventSchema } from "./schema";
+import { webhookEventSchema, webhookPingEventSchema } from "./schema";
 import {
   buildWebhookPayload,
   buildWebhookTestPayload,
@@ -293,18 +293,13 @@ describe("buildWebhookPayload", () => {
     expect(payload?.data).toEqual({ poll: { id: poll.id } });
   });
 
-  it.each([
-    ["response_created", "poll.participant.created"],
-    ["response_updated", "poll.participant.updated"],
-    ["response_deleted", "poll.participant.deleted"],
-  ] as const)("builds %s from the response snapshot", (type, eventType) => {
+  it("builds response_deleted from the response snapshot", () => {
     const payload = buildWebhookPayload({
       activity: {
         id: "act_9",
-        type,
+        type: "response_deleted",
         participantId: "part_1",
         optionId: null,
-        // response_deleted requires the vote snapshot; the others ignore it
         payload: { name: "Jessie", votes: [] },
         createdAt,
       },
@@ -315,8 +310,84 @@ describe("buildWebhookPayload", () => {
       version: expect.any(String),
       id: "act_9",
       createdAt: "2026-09-15T10:00:00.000Z",
-      type: eventType,
+      type: "poll.participant.deleted",
       data: { poll: { id: poll.id }, participant: { id: "part_1" } },
+    });
+  });
+
+  it.each([
+    ["response_created", "poll.participant.created"],
+    ["response_updated", "poll.participant.updated"],
+  ] as const)("builds %s with a null invite for a shared link response", (type, eventType) => {
+    const payload = buildWebhookPayload({
+      activity: {
+        id: "act_9",
+        type,
+        participantId: "part_1",
+        optionId: null,
+        payload: { name: "Jessie" },
+        createdAt,
+      },
+      poll,
+    });
+
+    expect(payload).toEqual({
+      version: expect.any(String),
+      id: "act_9",
+      createdAt: "2026-09-15T10:00:00.000Z",
+      type: eventType,
+      data: {
+        poll: { id: poll.id },
+        participant: { id: "part_1", invite: null },
+      },
+    });
+  });
+
+  it.each([
+    ["response_created", "poll.participant.created"],
+    ["response_updated", "poll.participant.updated"],
+  ] as const)("builds %s with the invite it came through", (type, eventType) => {
+    const payload = buildWebhookPayload({
+      activity: {
+        id: "act_10",
+        type,
+        participantId: "part_1",
+        optionId: null,
+        inviteId: "inv_1",
+        payload: { name: "Jessie", inviteEmail: "alex@example.com" },
+        createdAt,
+      },
+      poll,
+    });
+
+    expect(payload?.type).toBe(eventType);
+    expect(payload?.data).toEqual({
+      poll: { id: poll.id },
+      participant: {
+        id: "part_1",
+        invite: { id: "inv_1", email: "alex@example.com" },
+      },
+    });
+    expect(webhookEventSchema.safeParse(payload).success).toBe(true);
+  });
+
+  it("drops an invite recorded without its email", () => {
+    const payload = buildWebhookPayload({
+      activity: {
+        id: "act_12",
+        type: "response_created",
+        participantId: "part_1",
+        optionId: null,
+        inviteId: "inv_1",
+        payload: { name: "Jessie" },
+        createdAt,
+      },
+      poll,
+    });
+
+    expect(payload?.data).toEqual({
+      poll: { id: poll.id },
+      participant: { id: "part_1", invite: null },
     });
   });
 

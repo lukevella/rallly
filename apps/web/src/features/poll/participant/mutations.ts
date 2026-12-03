@@ -7,6 +7,7 @@ import { MAX_PARTICIPANTS } from "@/features/poll/constants";
 import {
   attachParticipantToInvite,
   findPendingPollInvite,
+  findPollInviteForParticipant,
 } from "@/features/poll/invite/mutations";
 import { revalidatePollPages } from "@/features/poll/mutations";
 import { generateAccessToken } from "@/features/poll/utils";
@@ -241,9 +242,11 @@ export async function addParticipant({
           type: "response_created",
           userId,
           participantId: participant.id,
+          ...(invite && { inviteId: invite.id }),
           payload: {
             name: participant.name,
             ...(participant.note && { note: participant.note }),
+            ...(invite && { inviteEmail: invite.email }),
           },
         },
       ]);
@@ -319,6 +322,7 @@ export async function updateParticipantVotes({
         data: { updatedAt: new Date() },
         select: { name: true },
       });
+      const invite = await findPollInviteForParticipant(tx, { participantId });
 
       await recordPollActivities(tx, [
         {
@@ -326,7 +330,11 @@ export async function updateParticipantVotes({
           type: "response_updated",
           userId: actorUserId,
           participantId,
-          payload: { name: participant.name },
+          ...(invite && { inviteId: invite.id }),
+          payload: {
+            name: participant.name,
+            ...(invite && { inviteEmail: invite.email }),
+          },
         },
       ]);
       scheduleWebhookDispatch({ pollId: pollId });
@@ -361,6 +369,7 @@ export async function renameParticipant({
         data: { name },
         select: null,
       });
+      const invite = await findPollInviteForParticipant(tx, { participantId });
 
       await recordPollActivities(tx, [
         {
@@ -368,7 +377,11 @@ export async function renameParticipant({
           type: "response_updated",
           userId: actorUserId,
           participantId,
-          payload: { name },
+          ...(invite && { inviteId: invite.id }),
+          payload: {
+            name,
+            ...(invite && { inviteEmail: invite.email }),
+          },
         },
       ]);
       scheduleWebhookDispatch({ pollId: pollId });
