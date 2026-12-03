@@ -379,7 +379,8 @@ export function BestMarker() {
     <Tooltip>
       <TooltipTrigger
         render={<span />}
-        className="inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-amber-500/10 text-amber-500"
+        tabIndex={0}
+        className="inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-amber-500/10 text-amber-500 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         <StarIcon aria-hidden="true" className="size-3" />
         <span className="sr-only">
