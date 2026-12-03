@@ -7,7 +7,6 @@ import {
   PageTitle,
 } from "@/components/page";
 import { PollProvider } from "@/features/poll/client";
-import { NotificationToggle } from "@/features/poll/components/notification-toggle";
 import { PollAdminMenu } from "@/features/poll/components/poll-admin-menu";
 import type { loadManagedPoll } from "@/features/poll/loaders";
 import { PollBreadcrumb } from "./poll-breadcrumb";
@@ -43,7 +42,6 @@ export function PollPageShell({
         <PollAdminProvider data={data}>
           <div className="flex items-center gap-2">
             <ViewInvitePageButton inviteLink={poll.inviteLink} />
-            <NotificationToggle />
             <PollAdminMenu />
           </div>
         </PollAdminProvider>
