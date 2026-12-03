@@ -1,6 +1,6 @@
 "use client";
 
-import { cn, passwordManagerIgnoreProps } from "@rallly/ui";
+import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import { XIcon } from "lucide-react";
 import type { City } from "./cities";
@@ -23,27 +23,29 @@ function cellTone(hour: number) {
 
 export function PlannerRow({
   city,
-  name,
+  isYou,
   locale,
   dayStart,
   dayEnd,
   slotStart,
   slotEnd,
   durationMinutes,
+  highlight,
+  dragging,
   labels,
-  onNameChange,
   onRemove,
 }: {
   city: City;
-  name?: string;
+  isYou: boolean;
   locale: string;
   dayStart: Date;
   dayEnd: Date;
   slotStart: Date;
   slotEnd: Date;
   durationMinutes: number;
-  labels: { personName: string; removeCity: string; to: string };
-  onNameChange: (name: string) => void;
+  highlight: "default" | "success";
+  dragging: boolean;
+  labels: { you: string; removeCity: string; to: string };
   onRemove?: () => void;
 }) {
   const dayLength = (dayEnd.getTime() - dayStart.getTime()) / 60_000;
@@ -75,7 +77,7 @@ export function PlannerRow({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={labels.removeCity}
+                aria-label={`${labels.removeCity} (${city.name})`}
                 onClick={onRemove}
                 className="text-gray-400 opacity-100 sm:opacity-0 sm:group-hover/row:opacity-100 sm:group-focus-within/row:opacity-100"
               >
@@ -83,21 +85,16 @@ export function PlannerRow({
               </Button>
             ) : null}
           </div>
-          <div className="flex items-center text-gray-500 text-sm">
-            <input
-              {...passwordManagerIgnoreProps}
-              type="text"
-              value={name ?? ""}
-              maxLength={40}
-              onChange={(e) => onNameChange(e.target.value)}
-              placeholder={labels.personName}
-              aria-label={`${labels.personName} (${city.name})`}
-              className="field-sizing-content min-w-[2ch] max-w-40 rounded-sm bg-transparent outline-none placeholder:text-gray-400 focus-visible:ring-2 focus-visible:ring-primary/30"
-            />
-            <span aria-hidden="true" className="px-1.5">
-              ·
-            </span>
-            <span className="tabular-nums">{offset}</span>
+          <div className="text-gray-500 text-sm tabular-nums">
+            {isYou ? (
+              <>
+                {labels.you}
+                <span aria-hidden="true" className="px-1.5">
+                  ·
+                </span>
+              </>
+            ) : null}
+            {offset}
           </div>
         </div>
         <div className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap">
@@ -105,7 +102,7 @@ export function PlannerRow({
             aria-hidden="true"
             className={cn(
               "size-2 self-center rounded-full",
-              works ? "bg-primary" : "bg-amber-400",
+              works ? "bg-green-600" : "bg-amber-400",
             )}
           />
           <span className="font-medium text-gray-800 text-xl tabular-nums tracking-tight sm:text-3xl">
@@ -113,13 +110,17 @@ export function PlannerRow({
           </span>
           <span className="text-gray-500 text-xs tabular-nums sm:text-sm">
             {labels.to} {time.format(slotEnd)}{" "}
-            <span className="hidden sm:inline">
-              {weekday.format(slotStart)}
-            </span>
+            <span className="hidden sm:inline">{weekday.format(slotEnd)}</span>
           </span>
         </div>
       </div>
-      <div className="relative h-10 overflow-hidden rounded-md">
+      <div
+        data-track
+        className={cn(
+          "relative h-10 overflow-hidden rounded-md",
+          dragging ? "cursor-grabbing" : "cursor-pointer",
+        )}
+      >
         {cells.map((cell) => (
           <div
             key={cell.offsetMinutes}
@@ -145,7 +146,12 @@ export function PlannerRow({
         ))}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 rounded-md bg-primary/10 ring-2 ring-primary ring-inset"
+          className={cn(
+            "pointer-events-none absolute inset-y-0 rounded-md ring-2 ring-inset",
+            highlight === "success"
+              ? "bg-green-600/10 ring-green-600"
+              : "bg-primary/10 ring-primary",
+          )}
           style={{ left: `${selectionLeft}%`, width: `${selectionWidth}%` }}
         />
       </div>

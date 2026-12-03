@@ -414,7 +414,7 @@ export function getCity(id: string) {
 
 // Engines report legacy aliases (Chrome says "Asia/Calcutta"), so compare
 // canonical names as the engine resolves them
-function canonicalize(timeZone: string) {
+export function canonicalTimeZone(timeZone: string) {
   try {
     return new Intl.DateTimeFormat("en", { timeZone }).resolvedOptions()
       .timeZone;
@@ -424,12 +424,12 @@ function canonicalize(timeZone: string) {
 }
 
 export function findCityForTimeZone(timeZone: string) {
-  const target = canonicalize(timeZone);
+  const target = canonicalTimeZone(timeZone);
   if (!target) {
     return undefined;
   }
   return (
     cities.find((city) => city.timeZone === timeZone) ??
-    cities.find((city) => canonicalize(city.timeZone) === target)
+    cities.find((city) => canonicalTimeZone(city.timeZone) === target)
   );
 }

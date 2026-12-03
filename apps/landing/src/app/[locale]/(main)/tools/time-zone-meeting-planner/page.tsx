@@ -89,9 +89,14 @@ export default async function Page(props: {
       ns: "home",
       defaultValue: "Remove city",
     }),
-    personName: t("timeZonePlannerPersonName", {
+    you: t("timeZonePlannerYou", { ns: "home", defaultValue: "You" }),
+    customDuration: t("timeZonePlannerCustomDuration", {
       ns: "home",
-      defaultValue: "Add name",
+      defaultValue: "Custom",
+    }),
+    customDurationMinutes: t("timeZonePlannerCustomDurationMinutes", {
+      ns: "home",
+      defaultValue: "minutes",
     }),
     selectTime: t("timeZonePlannerSelectTime", {
       ns: "home",
@@ -468,7 +473,7 @@ export default async function Page(props: {
                 i18n={i18n}
                 ns="home"
                 i18nKey="timeZonePlannerFaq3Answer"
-                defaults="Up to 12. You can add the same city more than once and give each row a name, which helps when several people share a time zone."
+                defaults="Up to 12, and you can pick from more than 350 cities. If someone lives in a smaller town, choose the nearest city in the same time zone."
               />
             }
           </FaqItem>
@@ -510,7 +515,7 @@ export default async function Page(props: {
                 i18n={i18n}
                 ns="home"
                 i18nKey="timeZonePlannerFaq5Answer"
-                defaults="Yes. The page link keeps your cities, names, date and selected time, so you can send it to a colleague. You can also copy the times and paste them into an invite."
+                defaults="Yes. The page link keeps your cities, date, duration and selected time, so you can send it to a colleague. You can also copy the times and paste them into an invite."
               />
             }
           </FaqItem>

@@ -1,19 +1,28 @@
 import { getCity } from "./cities";
 
 export const durations = [30, 45, 60, 90, 120] as const;
-export type Duration = (typeof durations)[number];
+export const MIN_DURATION = 5;
+export const MAX_DURATION = 12 * 60;
+
+export function isValidDuration(minutes: number) {
+  return (
+    Number.isInteger(minutes) &&
+    minutes >= MIN_DURATION &&
+    minutes <= MAX_DURATION &&
+    minutes % 5 === 0
+  );
+}
 
 export const STEP_MINUTES = 15;
 export const MAX_PARTICIPANTS = 12;
-export const MAX_NAME_LENGTH = 40;
 
-export type Participant = { cityId: string; name?: string };
+export type Participant = { cityId: string };
 
 export type PlannerState = {
   participants: Participant[];
   date: string;
   startMinute: number;
-  duration: Duration;
+  duration: number;
 };
 
 export const defaultState: PlannerState = {
@@ -32,7 +41,7 @@ export function clampStartMinute(minute: number, duration: number) {
   return Math.min(Math.max(snapped, 0), 24 * 60 - duration);
 }
 
-function isValidDate(value: string) {
+export function isValidDate(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) {
     return false;
@@ -42,6 +51,9 @@ function isValidDate(value: string) {
     number,
     number,
   ];
+  if (year < 1970 || year > 2100) {
+    return false;
+  }
   const date = new Date(Date.UTC(year, month - 1, day));
   return (
     date.getUTCFullYear() === year &&
@@ -51,13 +63,9 @@ function isValidDate(value: string) {
 }
 
 function parseParticipant(value: string): Participant | undefined {
-  const dot = value.indexOf(".");
-  const cityId = dot === -1 ? value : value.slice(0, dot);
-  if (!getCity(cityId)) {
-    return undefined;
-  }
-  const name = dot === -1 ? "" : value.slice(dot + 1).trim();
-  return name ? { cityId, name: name.slice(0, MAX_NAME_LENGTH) } : { cityId };
+  // Older links carried a name after a dot; keep only the city
+  const cityId = value.split(".")[0] ?? "";
+  return getCity(cityId) ? { cityId } : undefined;
 }
 
 export function parseState(
@@ -75,8 +83,9 @@ export function parseState(
   const date = params.get("d");
 
   const durationParam = Number(params.get("dur"));
-  const duration =
-    durations.find((d) => d === durationParam) ?? fallback.duration;
+  const duration = isValidDuration(durationParam)
+    ? durationParam
+    : fallback.duration;
 
   const startParam = params.get("t");
   const start = startParam === null ? Number.NaN : Number(startParam);
@@ -93,8 +102,8 @@ export function parseState(
 
 export function serializeState(state: PlannerState) {
   const params = new URLSearchParams();
-  for (const { cityId, name } of state.participants) {
-    params.append("p", name ? `${cityId}.${name}` : cityId);
+  for (const { cityId } of state.participants) {
+    params.append("p", cityId);
   }
   params.set("d", state.date);
   params.set("t", String(state.startMinute));

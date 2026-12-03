@@ -181,12 +181,7 @@ export const Footer = async ({ locale }: { locale: string }) => {
               </li>
             </ul>
             <div className="mt-10 mb-6 font-medium text-gray-800 text-sm uppercase tracking-wide">
-              <Trans
-                t={t}
-                ns="common"
-                i18nKey="freeTools"
-                defaults="Free tools"
-              />
+              <Trans t={t} ns="common" i18nKey="tools" defaults="Tools" />
             </div>
             <ul className="grid gap-3 text-sm">
               <li>

@@ -75,15 +75,20 @@ export function formatUtcOffset(minutes: number) {
     : `UTC${sign}${hours}`;
 }
 
-export function zonedMidnight(date: string, timeZone: string) {
+/** Instant of a wall clock time (minutes after local midnight) on a date */
+export function zonedWallTime(date: string, minutes: number, timeZone: string) {
   const { year, month, day } = parseDate(date);
-  const utcMidnight = Date.UTC(year, month - 1, day);
-  // Guess with the offset at UTC midnight, then correct with the offset at the guess
+  const utcWall = Date.UTC(year, month - 1, day, 0, minutes);
+  // Guess with the offset at the UTC reading, then correct with the offset at the guess
   const guess =
-    utcMidnight - getOffsetMinutes(timeZone, new Date(utcMidnight)) * MINUTE;
+    utcWall - getOffsetMinutes(timeZone, new Date(utcWall)) * MINUTE;
   return new Date(
-    utcMidnight - getOffsetMinutes(timeZone, new Date(guess)) * MINUTE,
+    utcWall - getOffsetMinutes(timeZone, new Date(guess)) * MINUTE,
   );
+}
+
+export function zonedMidnight(date: string, timeZone: string) {
+  return zonedWallTime(date, 0, timeZone);
 }
 
 export function getLocalParts(

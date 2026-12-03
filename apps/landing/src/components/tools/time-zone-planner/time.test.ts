@@ -6,6 +6,7 @@ import {
   getRowCells,
   isWithinWorkingHours,
   zonedMidnight,
+  zonedWallTime,
 } from "./time";
 
 describe("getOffsetMinutes", () => {
@@ -126,5 +127,22 @@ describe("getLocalParts", () => {
         "2026-12-02",
       ),
     ).toEqual({ minutes: 60, dayDelta: 1 });
+  });
+});
+
+describe("zonedWallTime", () => {
+  it("keeps the wall clock time across daylight saving changes", () => {
+    expect(
+      zonedWallTime("2026-12-02", 840, "Europe/London").toISOString(),
+    ).toBe("2026-12-02T14:00:00.000Z");
+    expect(
+      zonedWallTime("2026-03-29", 840, "Europe/London").toISOString(),
+    ).toBe("2026-03-29T13:00:00.000Z");
+  });
+
+  it("reaches the last hour of a 25 hour day", () => {
+    expect(
+      zonedWallTime("2026-11-01", 1380, "America/New_York").toISOString(),
+    ).toBe("2026-11-02T04:00:00.000Z");
   });
 });

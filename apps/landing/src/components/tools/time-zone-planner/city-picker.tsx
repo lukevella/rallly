@@ -1,16 +1,13 @@
 "use client";
 
 import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-  useComboboxAnchor,
-} from "@rallly/ui/combobox";
-import { InputGroupAddon } from "@rallly/ui/input-group";
-import { SearchIcon } from "lucide-react";
+  Command,
+  CommandEmpty,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@rallly/ui/command";
+import * as React from "react";
 import type { City } from "./cities";
 import { cities } from "./cities";
 
@@ -27,61 +24,42 @@ function matches(city: City, query: string) {
   );
 }
 
+/** Searchable city list, rendered inside the add city popover */
 export function CityPicker({
   labels,
   onSelect,
-  onDismiss,
 }: {
   labels: { searchCities: string; noCities: string };
   onSelect: (city: City) => void;
-  onDismiss: () => void;
 }) {
-  const anchorRef = useComboboxAnchor();
+  const [query, setQuery] = React.useState("");
+  const items = cities.filter((city) => matches(city, query));
+
   return (
-    <Combobox
-      items={cities}
-      value={null}
-      defaultOpen
-      onValueChange={(city) => {
-        if (city) {
-          onSelect(city);
-        }
-      }}
-      onOpenChange={(open, { reason }) => {
-        if (!open && reason !== "item-press") {
-          onDismiss();
-        }
-      }}
-      itemToStringLabel={(city: City | null) => city?.name ?? ""}
-      filter={(city: City | null, query: string) =>
-        !!city && matches(city, query)
-      }
-      autoHighlight
-    >
-      <div ref={anchorRef}>
-        <ComboboxInput
-          autoFocus
-          placeholder={labels.searchCities}
-          aria-label={labels.searchCities}
-        >
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-        </ComboboxInput>
-      </div>
-      <ComboboxContent align="start" anchor={anchorRef.current}>
-        <ComboboxEmpty>{labels.noCities}</ComboboxEmpty>
-        <ComboboxList>
-          {(city: City, index: number) => (
-            <ComboboxItem key={city.id} value={city} index={index}>
-              <span className="min-w-0 flex-1 truncate">{city.name}</span>
-              <span className="truncate text-muted-foreground text-xs">
-                {city.country}
-              </span>
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
+    <Command shouldFilter={false}>
+      <CommandInput
+        autoFocus
+        value={query}
+        onValueChange={setQuery}
+        placeholder={labels.searchCities}
+        aria-label={labels.searchCities}
+      />
+      <CommandList className="max-h-72 p-1">
+        <CommandEmpty>{labels.noCities}</CommandEmpty>
+        {items.map((city) => (
+          <CommandItem
+            key={city.id}
+            value={city.id}
+            className="p-2"
+            onSelect={() => onSelect(city)}
+          >
+            <span className="min-w-0 flex-1 truncate">{city.name}</span>
+            <span className="truncate text-muted-foreground text-xs">
+              {city.country}
+            </span>
+          </CommandItem>
+        ))}
+      </CommandList>
+    </Command>
   );
 }

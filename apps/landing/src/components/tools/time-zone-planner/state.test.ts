@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { PlannerState } from "./state";
-import { defaultState, parseState, removeCity, serializeState } from "./state";
+import {
+  defaultState,
+  isValidDate,
+  isValidDuration,
+  parseState,
+  removeCity,
+  serializeState,
+} from "./state";
 
 const state: PlannerState = {
   ...defaultState,
-  participants: [{ cityId: "dubai", name: "You" }, { cityId: "london" }],
+  participants: [{ cityId: "dubai" }, { cityId: "london" }],
 };
 
 describe("parseState", () => {
@@ -12,12 +19,10 @@ describe("parseState", () => {
     expect(parseState(serializeState(state), defaultState)).toEqual(state);
   });
 
-  it("keeps names with spaces and dots", () => {
-    const named: PlannerState = {
-      ...defaultState,
-      participants: [{ cityId: "new-york", name: "Tom J. Smith" }],
-    };
-    expect(parseState(serializeState(named), defaultState)).toEqual(named);
+  it("ignores names from older links", () => {
+    expect(
+      parseState("?p=london.Maya&p=new-york", defaultState).participants,
+    ).toEqual([{ cityId: "london" }, { cityId: "new-york" }]);
   });
 
   it("falls back per field on bad input", () => {
@@ -37,14 +42,13 @@ describe("parseState", () => {
       defaultState.date,
     );
     expect(parseState("?dur=7", defaultState).duration).toBe(60);
+    expect(parseState("?dur=75", defaultState).duration).toBe(75);
+    expect(parseState("?dur=1000", defaultState).duration).toBe(60);
+    expect(parseState("?dur=0", defaultState).duration).toBe(60);
     expect(parseState("", defaultState)).toEqual(defaultState);
   });
 
-  it("caps names and participants", () => {
-    const long = "x".repeat(100);
-    expect(
-      parseState(`?p=london.${long}`, defaultState).participants[0]?.name,
-    ).toHaveLength(40);
+  it("caps participants", () => {
     const many = Array.from({ length: 30 }, () => "p=london").join("&");
     expect(parseState(`?${many}`, defaultState).participants).toHaveLength(12);
   });
@@ -67,7 +71,7 @@ describe("removeCity", () => {
 
   it("leaves the selection alone for other rows", () => {
     const next = removeCity({ ...state, startMinute: 1020 }, 1, () => -240);
-    expect(next.participants).toEqual([{ cityId: "dubai", name: "You" }]);
+    expect(next.participants).toEqual([{ cityId: "dubai" }]);
     expect(next.startMinute).toBe(1020);
   });
 
@@ -75,5 +79,26 @@ describe("removeCity", () => {
     expect(
       removeCity({ ...state, startMinute: 60 }, 0, () => -240).startMinute,
     ).toBe(0);
+  });
+});
+
+describe("isValidDate", () => {
+  it("accepts real dates in a sensible range", () => {
+    expect(isValidDate("2026-02-28")).toBe(true);
+    expect(isValidDate("2026-02-30")).toBe(false);
+    expect(isValidDate("12345-12-03")).toBe(false);
+    expect(isValidDate("0001-01-01")).toBe(false);
+    expect(isValidDate("2101-01-01")).toBe(false);
+  });
+});
+
+describe("isValidDuration", () => {
+  it("accepts multiples of 5 from 5 minutes to 12 hours", () => {
+    expect(isValidDuration(5)).toBe(true);
+    expect(isValidDuration(75)).toBe(true);
+    expect(isValidDuration(720)).toBe(true);
+    expect(isValidDuration(7)).toBe(false);
+    expect(isValidDuration(725)).toBe(false);
+    expect(isValidDuration(Number.NaN)).toBe(false);
   });
 });
