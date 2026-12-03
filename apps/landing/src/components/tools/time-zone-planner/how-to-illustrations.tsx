@@ -1,15 +1,11 @@
 import { cn } from "@rallly/ui";
 import {
   CalendarIcon,
-  CheckIcon,
   ChevronDownIcon,
-  DownloadIcon,
-  LinkIcon,
   PlusIcon,
   SearchIcon,
 } from "lucide-react";
 import { DemoScreen } from "@/components/home/hero-demo/demo-frame";
-import GoogleCalendarIcon from "./google-calendar.svg";
 
 // Textless wireframes of the planner's own pieces, one per how to step. They
 // reuse the planner's shapes, tones and icons so each step points at
@@ -185,54 +181,5 @@ export const FindOverlapIllustration = () => (
         </div>
       </div>
     ))}
-  </DemoScreen>
-);
-
-// The planner footer: the summary line and the share actions, with the copy
-// button showing its confirmation.
-const Action = ({
-  icon,
-  className,
-  bar,
-}: {
-  icon: React.ReactNode;
-  className?: string;
-  bar: string;
-}) => (
-  <div
-    className={cn(
-      "flex h-7 items-center justify-center gap-1.5 rounded-md border border-gray-200 bg-white px-2 text-gray-500 shadow-xs",
-      className,
-    )}
-  >
-    {icon}
-    <Bar className={bar} />
-  </div>
-);
-
-export const ShareTimesIllustration = () => (
-  <DemoScreen className="w-full space-y-3 p-4">
-    <div className="flex items-center gap-1.5">
-      <div className="size-1.5 rounded-full bg-green-600" />
-      <Bar className="w-24" />
-    </div>
-    <div className="grid grid-cols-2 gap-1.5 border-gray-200/60 border-t pt-3">
-      <Action icon={<LinkIcon className="size-3" />} bar="w-8" />
-      <Action
-        icon={<CheckIcon className="size-3 text-green-600" />}
-        bar="w-9"
-        className="ring-2 ring-green-600/20"
-      />
-      <Action
-        icon={<GoogleCalendarIcon className="size-3" />}
-        bar="w-20"
-        className="col-span-2"
-      />
-      <Action
-        icon={<DownloadIcon className="size-3" />}
-        bar="w-16"
-        className="col-span-2"
-      />
-    </div>
   </DemoScreen>
 );

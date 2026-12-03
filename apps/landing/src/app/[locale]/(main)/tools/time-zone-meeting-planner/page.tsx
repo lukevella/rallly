@@ -18,7 +18,6 @@ import {
   AddCitiesIllustration,
   FindOverlapIllustration,
   PickDateIllustration,
-  ShareTimesIllustration,
 } from "@/components/tools/time-zone-planner/how-to-illustrations";
 import type { TimeZonePlannerLabels } from "@/components/tools/time-zone-planner/planner";
 import { TimeZonePlanner } from "@/components/tools/time-zone-planner/planner";
@@ -28,7 +27,11 @@ import { getAlternates } from "@/lib/alternates";
 const path = "/tools/time-zone-meeting-planner";
 
 function Steps({ children }: { children: React.ReactNode }) {
-  return <ol className="grid gap-4 sm:grid-cols-2">{children}</ol>;
+  return (
+    <ol className="-mx-4 grid snap-x snap-mandatory scroll-px-4 grid-cols-[repeat(3,min(80vw,22rem))] gap-4 overflow-x-auto px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid-cols-3 lg:overflow-x-visible lg:px-0">
+      {children}
+    </ol>
+  );
 }
 
 function Step({
@@ -43,7 +46,7 @@ function Step({
   children: React.ReactNode;
 }) {
   return (
-    <li className="rounded-2xl border bg-white p-1">
+    <li className="snap-start rounded-2xl border bg-white p-1">
       <div className="space-y-4 rounded-xl border bg-gray-100 p-4">
         <div
           aria-hidden="true"
@@ -263,7 +266,7 @@ export default async function Page(props: {
               i18n={i18n}
               ns="home"
               i18nKey="timeZonePlannerHowToDescription"
-              defaults="Finding a time for a team spread across continents takes four steps."
+              defaults="Finding a time for a team spread across continents takes three steps."
             />
           </SectionDescription>
         </SectionHeading>
@@ -335,29 +338,6 @@ export default async function Page(props: {
                   ns="home"
                   i18nKey="timeZonePlannerStep3"
                   defaults="Darker cells are working hours, lighter ones are early mornings, evenings and nights. Drag the highlighted slot until the summary says it works for everyone."
-                />
-              }
-            </Step>
-            <Step
-              number={4}
-              illustration={<ShareTimesIllustration />}
-              title={
-                <Trans
-                  t={t}
-                  i18n={i18n}
-                  ns="home"
-                  i18nKey="timeZonePlannerStep4Title"
-                  defaults="Share the times"
-                />
-              }
-            >
-              {
-                <Trans
-                  t={t}
-                  i18n={i18n}
-                  ns="home"
-                  i18nKey="timeZonePlannerStep4"
-                  defaults="Copy the times and paste them into your invite or chat, so everyone sees the meeting in their own local time. The page link also keeps your cities, date and time."
                 />
               }
             </Step>
