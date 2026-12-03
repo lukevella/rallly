@@ -513,9 +513,10 @@ function OptionDay({
     locale,
     timeZone: optionZone(option, floating).timeZone ?? timeZone ?? "UTC",
   });
-  // Right aligned in its column, so the day numbers line up.
+  // Right aligned in its column, so the day numbers line up; phones read it
+  // left aligned, like the rest of their two line rows.
   return (
-    <span className="justify-self-end">
+    <span className="justify-self-end max-sm:justify-self-start">
       <DayLabel weekday={weekday} day={day} />
     </span>
   );
@@ -538,7 +539,7 @@ function OptionTime({
   const zone = optionZone(option, floating);
   if (!showEnd) {
     return (
-      <span className="whitespace-nowrap text-end tabular-nums max-sm:min-w-[8ch]">
+      <span className="whitespace-nowrap text-end tabular-nums max-sm:text-start">
         {option.duration > 0
           ? formatDateTime(option.startTime, "time", zone)
           : null}
@@ -557,7 +558,7 @@ function OptionTime({
   const end = new Date(option.startTime.getTime() + option.duration * 60_000);
   return (
     <span className="col-span-3 grid grid-cols-subgrid gap-x-2 whitespace-nowrap text-muted-foreground tabular-nums max-sm:flex max-sm:gap-x-1.5">
-      <span className="text-end text-foreground max-sm:min-w-[8ch]">
+      <span className="text-end text-foreground max-sm:text-start">
         {formatDateTime(option.startTime, "time", zone)}
       </span>
       <span>–</span>
@@ -667,7 +668,7 @@ function ResultsList({
     return (
       <li
         key={option.id}
-        className="col-span-full grid min-h-14 grid-cols-subgrid items-center gap-x-6 border-button-outline border-b py-3 pr-5 pl-4 last:border-b-0 hover:bg-foreground/[0.04] max-sm:gap-x-3 max-sm:gap-y-1.5 max-sm:py-2.5 max-sm:pr-2 max-sm:pl-4 dark:hover:bg-foreground/[0.02]"
+        className="col-span-full grid min-h-14 grid-cols-subgrid items-center gap-x-6 border-button-outline border-b py-3 pr-5 pl-4 last:border-b-0 hover:bg-foreground/[0.04] max-sm:gap-x-3 max-sm:gap-y-2.5 max-sm:py-3.5 max-sm:pr-2 max-sm:pl-4 dark:hover:bg-foreground/[0.02]"
       >
         {/* On phones a row is two lines with a grid of its own (see
             `columns`): the date and time across the first, then the bar with
@@ -675,7 +676,7 @@ function ResultsList({
         <OptionDay option={option} floating={floating} />
         {hasTimes ? (
           // Its cells join the row's grid on wider screens; on phones they
-          // run inline across the rest of the first line.
+          // run inline, left aligned, across the rest of the first line.
           <span className="contents max-sm:col-[2/-1] max-sm:flex">
             <OptionTime
               option={option}
