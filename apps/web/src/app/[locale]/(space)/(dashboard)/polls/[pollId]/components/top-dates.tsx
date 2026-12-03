@@ -2,7 +2,6 @@
 
 import { posthog } from "@rallly/posthog/client";
 import { Button } from "@rallly/ui/button";
-import { Card } from "@rallly/ui/card";
 import { useDialog } from "@rallly/ui/dialog";
 import { ArrowRightIcon, CalendarCheckIcon, StarIcon } from "lucide-react";
 import React from "react";
@@ -23,7 +22,7 @@ import { AvailabilityPopover } from "./availability-popover";
 import { FinalizeDialog } from "./finalize-dialog";
 import type { TableOption } from "./poll-results";
 import { AvailabilityBar } from "./poll-results";
-import { PollSectionHeader } from "./poll-section";
+import { PollPanel, PollSection } from "./poll-section";
 
 type Participant = React.ComponentProps<
   typeof AvailabilityPopover
@@ -96,37 +95,30 @@ export function TopDates({
   return (
     <>
       {leader && showCard ? (
-        <section
-          aria-labelledby="poll-top-dates"
-          className="flex flex-col gap-4"
+        <PollSection
+          id="poll-top-dates"
+          title={<Trans i18nKey="pollTopDatesHeading" defaults="Top dates" />}
+          action={
+            <Button
+              variant="ghost"
+              render={<Link href={`/polls/${poll.id}/results`} />}
+              nativeButton={false}
+              onClick={() => {
+                posthog?.capture("poll_page:all_results_click", {
+                  source: "overview_top_dates",
+                  ...pollEventProperties({
+                    pollId: poll.id,
+                    spaceId: poll.spaceId,
+                  }),
+                });
+              }}
+            >
+              <Trans i18nKey="pollTopDatesSeeAll" defaults="See all results" />
+              <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
+            </Button>
+          }
         >
-          <PollSectionHeader
-            id="poll-top-dates"
-            title={<Trans i18nKey="pollTopDatesHeading" defaults="Top dates" />}
-            action={
-              <Button
-                variant="ghost"
-                render={<Link href={`/polls/${poll.id}/results`} />}
-                nativeButton={false}
-                onClick={() => {
-                  posthog?.capture("poll_page:all_results_click", {
-                    source: "overview_top_dates",
-                    ...pollEventProperties({
-                      pollId: poll.id,
-                      spaceId: poll.spaceId,
-                    }),
-                  });
-                }}
-              >
-                <Trans
-                  i18nKey="pollTopDatesSeeAll"
-                  defaults="See all results"
-                />
-                <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
-              </Button>
-            }
-          />
-          <Card className="gap-0 py-0">
+          <PollPanel>
             {tied ? (
               // No date leads a tie, so the tied dates read as equals, with
               // any lower ranked date set apart below them.
@@ -155,7 +147,7 @@ export function TopDates({
               <>
                 {/* Chip, date and action on one grid, the bar under the date, so
                 dates line up with the runners up below. */}
-                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 p-5">
+                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-(--panel-inset) py-5">
                   <OptionDateTile option={leader} floating={floating} />
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <p className="flex items-center gap-1 font-medium text-amber-600 text-xs leading-4 dark:text-amber-400">
@@ -210,8 +202,8 @@ export function TopDates({
                 ) : null}
               </>
             )}
-          </Card>
-        </section>
+          </PollPanel>
+        </PollSection>
       ) : null}
       {finalizeDialogElement}
     </>
@@ -240,7 +232,10 @@ function DateRows({
   return (
     <ul className="divide-y divide-button-outline">
       {options.map((option) => (
-        <li key={option.id} className="flex items-center gap-4 px-5 py-3">
+        <li
+          key={option.id}
+          className="flex items-center gap-4 px-(--panel-inset) py-3"
+        >
           <OptionDateTile option={option} floating={timeZone === null} />
           <div className="min-w-0 flex-1">
             <OptionLabel option={option} floating={timeZone === null} />
