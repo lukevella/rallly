@@ -11,7 +11,6 @@ import {
   SectionContent,
   SectionDescription,
   SectionHeading,
-  SectionSplit,
   SectionTitle,
 } from "@/components/section";
 import { GlobeGraphic } from "@/components/tools/time-zone-planner/globe-graphic";
@@ -384,70 +383,6 @@ export default async function Page(props: {
           className="mx-auto mt-10 max-w-xs lg:mt-0 lg:max-w-md"
         />
       </Section>
-
-      <SectionSplit>
-        <SectionHeading>
-          <SectionTitle>
-            <Trans
-              t={t}
-              i18n={i18n}
-              ns="home"
-              i18nKey="timeZonePlannerTipsTitle"
-              defaults="Tips for fair meetings across time zones"
-            />
-          </SectionTitle>
-        </SectionHeading>
-        <SectionContent>
-          <Prose>
-            <ul className="list-disc space-y-3 pl-5">
-              <li>
-                {
-                  <Trans
-                    t={t}
-                    i18n={i18n}
-                    ns="home"
-                    i18nKey="timeZonePlannerTip1"
-                    defaults="Name cities, not abbreviations. CST can mean Central Standard Time or China Standard Time, and IST is used in India, Ireland and Israel."
-                  />
-                }
-              </li>
-              <li>
-                {
-                  <Trans
-                    t={t}
-                    i18n={i18n}
-                    ns="home"
-                    i18nKey="timeZonePlannerTip2"
-                    defaults="Rotate the inconvenient slot. If a recurring meeting always lands early for one region, alternate so the same people are not always on the late shift."
-                  />
-                }
-              </li>
-              <li>
-                {
-                  <Trans
-                    t={t}
-                    i18n={i18n}
-                    ns="home"
-                    i18nKey="timeZonePlannerTip3"
-                    defaults="Keep it short when overlap is tight. A focused 30 minute meeting fits into a narrow window that a full hour would not."
-                  />
-                }
-              </li>
-              <li>
-                {
-                  <Trans
-                    t={t}
-                    i18n={i18n}
-                    ns="home"
-                    i18nKey="timeZonePlannerTip4"
-                    defaults="Let people vote when no slot works. Offer a few options and let everyone pick the times that suit them instead of guessing for them."
-                  />
-                }
-              </li>
-            </ul>
-          </Prose>
-        </SectionContent>
-      </SectionSplit>
 
       <div>
         <FaqSection
