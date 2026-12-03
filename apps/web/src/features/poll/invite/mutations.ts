@@ -18,6 +18,7 @@ import {
   getPollInvitePath,
 } from "@/features/poll/invite/utils";
 import { generateAccessToken } from "@/features/poll/utils";
+import type { AuthorizedSpaceId } from "@/features/space/types";
 
 const logger = createLogger("poll/invite/mutations");
 
@@ -69,8 +70,16 @@ async function releaseEmailInviteSlot(
   `;
 }
 
+type SentPollInvite = {
+  id: string;
+  email: string;
+  name: string | null;
+  inviteUrl: string;
+  createdAt: Date;
+};
+
 export type SendPollInviteResult =
-  | { ok: true; invite: { id: string; email: string } }
+  | { ok: true; invite: SentPollInvite }
   | {
       ok: false;
       reason:
@@ -88,14 +97,24 @@ export async function sendPollInvite({
   pollId,
   userId,
   email,
+  name = null,
+  spaceId: scopeSpaceId,
 }: {
   pollId: string;
   userId: string;
   email: string;
+  /** Prefills the invitee's response. */
+  name?: string | null;
+  /** Restricts the poll to a space, for callers whose proof is the space (API keys). */
+  spaceId?: AuthorizedSpaceId;
 }): Promise<SendPollInviteResult> {
   const [poll, sender] = await Promise.all([
     prisma.poll.findFirst({
-      where: { id: pollId, deleted: false },
+      where: {
+        id: pollId,
+        deleted: false,
+        ...(scopeSpaceId ? { spaceId: scopeSpaceId } : {}),
+      },
       select: {
         title: true,
         status: true,
@@ -136,16 +155,28 @@ export async function sendPollInvite({
     return { ok: false, reason: "paymentRequired" };
   }
 
+  // Both limits guard the reputation of the address Rallly sends from, so a
+  // space that delivers its own invites is held to neither.
+  const sendsEmail = sendsParticipantEmails(poll.space);
+
   // Counted against the sender, not the poll owner, so a co-member on a
   // shared space poll spends their own quota. The activity log records who
-  // sent what; a failed send deletes its event, so it does not count.
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const sentToday = await prisma.pollActivity.count({
-    where: { type: "invite_sent", userId, createdAt: { gte: since } },
-  });
+  // sent what; a failed send deletes its event, so it does not count, and
+  // invites in spaces that send their own emails were never emailed.
+  if (sendsEmail) {
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const sentToday = await prisma.pollActivity.count({
+      where: {
+        type: "invite_sent",
+        userId,
+        createdAt: { gte: since },
+        NOT: { poll: { space: { selfManagedParticipantEmails: true } } },
+      },
+    });
 
-  if (sentToday >= MAX_EMAIL_INVITES_PER_DAY) {
-    return { ok: false, reason: "dailyLimit" };
+    if (sentToday >= MAX_EMAIL_INVITES_PER_DAY) {
+      return { ok: false, reason: "dailyLimit" };
+    }
   }
 
   // Participant.email is plain text, so the match is made insensitive here;
@@ -187,13 +218,13 @@ export async function sendPollInvite({
   const period = startOfUtcMonth(attemptStartedAt);
   // Charged to the poll's space, pooled across its members. A poll without a
   // space has nothing to charge and, with billing on, cannot reach here.
-  const spaceId = poll.spaceId;
+  const spaceId = sendsEmail ? poll.spaceId : null;
   const monthlyLimit = getMonthlyEmailInviteLimit({
     enforced: isEmailInviteQuotaEnabled,
     seats: poll.space?.subscriptions[0]?.quantity ?? null,
   });
 
-  let invite: { id: string; email: string };
+  let invite: SentPollInvite;
   try {
     invite = await prisma.$transaction(async (tx) => {
       if (
@@ -207,24 +238,31 @@ export async function sendPollInvite({
         throw new MonthlyLimitReached();
       }
 
-      let row: { id: string; email: string };
+      let row: SentPollInvite;
       if (existing) {
         // A revoked row is reactivated with a fresh token so a leaked old
         // link never regains access. The claim only succeeds while the row
         // is still revoked, so two concurrent sends cannot both take it.
         const { count } = await tx.pollInvite.updateMany({
           where: { id: existing.id, revokedAt: { not: null } },
-          data: { revokedAt: null, token },
+          data: { revokedAt: null, token, name },
         });
         if (count === 0) {
           throw new InviteClaimedElsewhere();
         }
-        row = { id: existing.id, email };
+        row = {
+          id: existing.id,
+          email,
+          name,
+          inviteUrl,
+          createdAt: attemptStartedAt,
+        };
       } else {
-        row = await tx.pollInvite.create({
-          data: { pollId, email, token },
-          select: { id: true, email: true },
+        const created = await tx.pollInvite.create({
+          data: { pollId, email, name, token },
+          select: { id: true, email: true, name: true, createdAt: true },
         });
+        row = { ...created, inviteUrl };
       }
 
       await recordPollActivities(tx, [
@@ -233,7 +271,7 @@ export async function sendPollInvite({
           type: "invite_sent",
           userId,
           inviteId: row.id,
-          payload: { email: row.email, inviteUrl },
+          payload: { email: row.email, name: row.name, inviteUrl },
         },
       ]);
 
@@ -257,7 +295,7 @@ export async function sendPollInvite({
 
   // The space sends its own invites: the poll.invite.created webhook
   // carries the link.
-  if (!sendsParticipantEmails(poll.space)) {
+  if (!sendsEmail) {
     return { ok: true, invite };
   }
 

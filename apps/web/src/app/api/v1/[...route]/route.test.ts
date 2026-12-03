@@ -14,6 +14,7 @@ const mockGetSpaceMemberByEmail = vi.fn();
 const mockTrack = vi.fn();
 const mockIdentifyGroup = vi.fn();
 const mockQueueApiPollQuotaWarning = vi.fn();
+const mockSendPollInvite = vi.fn();
 const enabledFeatures = vi.hoisted(() => new Set<string>());
 
 const mockGetAvailableConferencingProviders = vi.fn(() => [] as string[]);
@@ -52,6 +53,10 @@ vi.mock("@/features/poll/data", () => ({
   getPollParticipant: (...args: unknown[]) => mockGetPollParticipant(...args),
   listPolls: (...args: unknown[]) => mockListPolls(...args),
   getPollWithOptions: (...args: unknown[]) => mockGetPollWithOptions(...args),
+}));
+
+vi.mock("@/features/poll/invite/mutations", () => ({
+  sendPollInvite: (...args: unknown[]) => mockSendPollInvite(...args),
 }));
 
 vi.mock("@/features/space/member/data", () => ({
@@ -126,6 +131,7 @@ import { RATE_LIMIT_PER_MINUTE } from "../../middleware/rate-limit";
 import { createPollRequestExamples } from "../examples";
 import {
   createPollInputSchema,
+  createPollInviteSuccessResponseSchema,
   deletePollSuccessResponseSchema,
   errorResponseSchema,
   getPollParticipantSuccessResponseSchema,
@@ -3488,6 +3494,114 @@ describe("API v1 - /polls", () => {
       );
 
       expect(res.status).toBe(401);
+    });
+  });
+
+  describe("Create poll invite", () => {
+    const authed = {
+      Authorization: `Bearer ${testApiKey}`,
+      "Content-Type": "application/json",
+    };
+    const createInvite = (body: unknown) =>
+      app.request("/v1/polls/test-poll-id/invites", {
+        method: "POST",
+        headers: authed,
+        body: JSON.stringify(body),
+      });
+
+    beforeEach(() => {
+      mockSendPollInvite.mockImplementation(
+        async ({ email, name }: { email: string; name: string | null }) => ({
+          ok: true,
+          invite: {
+            id: "invite-1",
+            email,
+            name,
+            inviteUrl: "https://example.com/invite/test-poll-id?token=t0k3n",
+            createdAt: new Date("2025-01-10T12:00:00Z"),
+          },
+        }),
+      );
+    });
+
+    it("should create an invite with a name, scoped to the key's space and sent as the owner", async () => {
+      const res = await createInvite({
+        email: "  Alex@Example.com ",
+        name: "  Alex Kim ",
+      });
+
+      expect(res.status).toBe(201);
+      const json = await res.json();
+      expectMatchesContract(createPollInviteSuccessResponseSchema, json);
+      expect(json.data).toEqual({
+        id: "invite-1",
+        pollId: "test-poll-id",
+        email: "alex@example.com",
+        name: "Alex Kim",
+        inviteUrl: "https://example.com/invite/test-poll-id?token=t0k3n",
+        createdAt: "2025-01-10T12:00:00.000Z",
+      });
+      expect(mockSendPollInvite).toHaveBeenCalledWith({
+        pollId: "test-poll-id",
+        spaceId: "test-space-id",
+        userId: "test-user-id",
+        email: "alex@example.com",
+        name: "Alex Kim",
+      });
+    });
+
+    it("should treat a missing or blank name as no name", async () => {
+      for (const body of [
+        { email: "alex@example.com" },
+        { email: "alex@example.com", name: "   " },
+      ]) {
+        const res = await createInvite(body);
+        expect(res.status).toBe(201);
+        expect((await res.json()).data.name).toBeNull();
+      }
+      expect(mockSendPollInvite).toHaveBeenCalledTimes(2);
+      for (const [args] of mockSendPollInvite.mock.calls) {
+        expect(args.name).toBeNull();
+      }
+    });
+
+    it.each([
+      ["an invalid email", { email: "not-an-email" }],
+      [
+        "a name over 100 characters",
+        { email: "a@example.com", name: "x".repeat(101) },
+      ],
+      ["an unknown field", { email: "a@example.com", nickname: "Al" }],
+    ])("should reject %s", async (_label, body) => {
+      const res = await createInvite(body);
+      await expectErrorEnvelope(res, { status: 400, code: "VALIDATION_ERROR" });
+      expect(mockSendPollInvite).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["notFound", 404, "POLL_NOT_FOUND"],
+      ["pollClosed", 409, "POLL_NOT_OPEN"],
+      ["paymentRequired", 403, "SPACE_NOT_PRO"],
+      ["alreadyInvited", 409, "ALREADY_INVITED"],
+      ["alreadyResponded", 409, "ALREADY_RESPONDED"],
+      ["dailyLimit", 429, "INVITE_LIMIT_EXCEEDED"],
+      ["monthlyLimit", 429, "INVITE_LIMIT_EXCEEDED"],
+      ["sendFailed", 502, "INVITE_EMAIL_FAILED"],
+    ])("should map %s to %i %s", async (reason, status, code) => {
+      mockSendPollInvite.mockResolvedValue({ ok: false, reason });
+      const res = await createInvite({ email: "alex@example.com" });
+      await expectErrorEnvelope(res, { status, code });
+    });
+
+    it("should return 401 without authorization", async () => {
+      const res = await app.request("/v1/polls/test-poll-id/invites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "alex@example.com" }),
+      });
+
+      expect(res.status).toBe(401);
+      expect(mockSendPollInvite).not.toHaveBeenCalled();
     });
   });
 

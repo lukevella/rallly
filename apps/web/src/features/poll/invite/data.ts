@@ -37,10 +37,10 @@ export async function getPendingPollInvitee({
 }): Promise<PollInvitee | null> {
   const invite = await prisma.pollInvite.findFirst({
     where: { pollId, token, participantId: null, revokedAt: null },
-    select: { email: true },
+    select: { email: true, name: true },
   });
 
-  return invite ? { email: invite.email, name: null } : null;
+  return invite;
 }
 
 /**

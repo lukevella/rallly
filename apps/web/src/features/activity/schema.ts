@@ -147,6 +147,8 @@ export const pollActivitySchema = z.discriminatedUnion("type", [
     // before it was kept.
     payload: inviteePayloadSchema.extend({
       inviteUrl: z.string().optional(),
+      // Missing on activity recorded before invites could carry a name.
+      name: z.string().nullable().optional(),
     }),
   }),
   z.object({

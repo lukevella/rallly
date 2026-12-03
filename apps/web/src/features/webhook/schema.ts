@@ -254,6 +254,11 @@ export const pollInviteCreatedEventSchema = z
           description: "The address the organizer invited.",
           example: "alex@example.com",
         }),
+        name: z.string().nullable().meta({
+          description:
+            "The name the organizer gave the invitee, or null if none was given. It fills in the name on the invitee's response.",
+          example: "Alex Kim",
+        }),
         inviteUrl: z.url().meta({
           description:
             "The invitee's personal link. A response made through it is tied to this invite. Inviting a removed invitee again sends a new event with a new link, and the old one stops working.",

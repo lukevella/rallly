@@ -13,7 +13,7 @@ export type PollInviteListItem = {
 /** Who a pending invite was sent to, to prefill their response. */
 export type PollInvitee = {
   email: string;
-  /** Null until the host can give each invitee a name. */
+  /** Null when the host gave no name. */
   name: string | null;
 };
 

@@ -4,6 +4,11 @@ icon: "clock-rotate-left"
 description: "Changes to the API, newest first."
 ---
 
+<Update label="2026-12-03">
+- `POST /polls/{pollId}/invites` invites someone to an open poll by email. Pass an optional `name` and it fills in the name on their response when they open their personal `inviteUrl`. New error codes: `POLL_NOT_OPEN`, `ALREADY_INVITED`, `ALREADY_RESPONDED`, `INVITE_LIMIT_EXCEEDED` and `INVITE_EMAIL_FAILED`. When the space sends participant emails itself, Rallly emails nothing and the invite limits do not apply.
+- The `poll.invite.created` webhook carries the invitee's `name`, or `null` when none was given.
+</Update>
+
 <Update label="2026-11-19">
 Participants now carry `editUrl`, the link that lets them change their response without signing in, on both `GET /polls/{pollId}/participants` and `GET /polls/{pollId}/participants/{participantId}`. It is the same link their confirmation email carried. Anyone holding it can edit the response, so share it only with that participant.
 </Update>

@@ -270,6 +270,7 @@ export function buildWebhookPayload({
           invite: {
             id: event.inviteId,
             email: event.payload.email,
+            name: event.payload.name ?? null,
             inviteUrl: event.payload.inviteUrl,
           },
         },
