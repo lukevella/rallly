@@ -30,7 +30,7 @@ export function UsageDonut({
         r={radius}
         fill="none"
         strokeWidth="2.5"
-        className="stroke-gray-100 dark:stroke-gray-800"
+        className="stroke-foreground/15"
       />
       <circle
         cx="8"
