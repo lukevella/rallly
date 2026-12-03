@@ -29,6 +29,7 @@ import {
   getPollWithOptions,
   listPolls,
 } from "@/features/poll/data";
+import { sendPollInvite } from "@/features/poll/invite/mutations";
 import { getPollInvitePath } from "@/features/poll/invite/utils";
 import { createPoll, deletePoll } from "@/features/poll/mutations";
 import { toAvailabilitySpans } from "@/features/poll/utils";
@@ -59,6 +60,8 @@ import { wideEvent } from "../../middleware/wide-event";
 import { createPollRequestExamples } from "../examples";
 import {
   createPollInputSchema,
+  createPollInviteInputSchema,
+  createPollInviteSuccessResponseSchema,
   deletePollSuccessResponseSchema,
   errorResponseSchema,
   getPollParticipantSuccessResponseSchema,
@@ -368,12 +371,17 @@ async function buildOpenApiSpec() {
           "| 404 | `NOT_FOUND` | No route matches the method and path |",
           "| 404 | `POLL_NOT_FOUND` | The poll does not exist or belongs to another space |",
           "| 404 | `PARTICIPANT_NOT_FOUND` | The participant does not exist or belongs to another poll |",
+          "| 409 | `POLL_NOT_OPEN` | The poll is closed, scheduled or canceled, so it takes no new invites |",
+          "| 409 | `ALREADY_INVITED` | The address already has a pending invite to the poll |",
+          "| 409 | `ALREADY_RESPONDED` | Someone with the address has already responded to the poll |",
           "| 429 | `RATE_LIMIT_EXCEEDED` | A rate limit window is exhausted |",
+          "| 429 | `INVITE_LIMIT_EXCEEDED` | The space owner has sent the most invites allowed in 24 hours, or the space has used its monthly invites |",
           ...(isPollQuotaEnabled
             ? [
                 "| 429 | `POLL_QUOTA_EXCEEDED` | The space has used its monthly API poll quota |",
               ]
             : []),
+          "| 502 | `INVITE_EMAIL_FAILED` | The invite email could not be sent; no invite was created |",
           "| 503 | `SERVICE_UNAVAILABLE` | Maintenance, or the rate limit store cannot be reached |",
           "| 500 | `INTERNAL_ERROR` | Unexpected failure; the request id is logged |",
         ].join("\n"),
@@ -1199,6 +1207,160 @@ app.get(
           participant,
         }),
       }),
+    );
+  },
+);
+
+const inviteErrors = {
+  notFound: {
+    status: 404,
+    code: "POLL_NOT_FOUND",
+    message: "Poll not found or does not belong to this space.",
+  },
+  pollClosed: {
+    status: 409,
+    code: "POLL_NOT_OPEN",
+    message: "The poll is not open, so it takes no new invites.",
+  },
+  paymentRequired: {
+    status: 403,
+    code: "SPACE_NOT_PRO",
+    message: "Email invites require a Pro subscription.",
+  },
+  alreadyInvited: {
+    status: 409,
+    code: "ALREADY_INVITED",
+    message: "This address already has a pending invite to the poll.",
+  },
+  alreadyResponded: {
+    status: 409,
+    code: "ALREADY_RESPONDED",
+    message: "Someone with this address has already responded to the poll.",
+  },
+  dailyLimit: {
+    status: 429,
+    code: "INVITE_LIMIT_EXCEEDED",
+    message: "The space owner has sent the most invites allowed in 24 hours.",
+  },
+  monthlyLimit: {
+    status: 429,
+    code: "INVITE_LIMIT_EXCEEDED",
+    message: "The space has used its invites for this month.",
+  },
+  sendFailed: {
+    status: 502,
+    code: "INVITE_EMAIL_FAILED",
+    message: "The invite email could not be sent. No invite was created.",
+  },
+} as const;
+
+app.post(
+  "/polls/:pollId/invites",
+  spaceApiKeyAuth,
+  rateLimit,
+  describeRoute({
+    tags: ["Polls"],
+    summary: "Invite someone to a poll",
+    description: [
+      "Invites one person to an open poll by email and responds with `201 Created` and the invite. The poll must belong to the space associated with the API key.",
+      "",
+      "Each invitee gets a personal `inviteUrl`. A response made through it is tied to the invite, and the form starts with the invitee's email and, when you pass one, their `name` filled in. They can still change both.",
+      "",
+      "Rallly emails the link on the space owner's behalf and counts it against the space owner's daily invite limit and the space's monthly invites, as invites sent from the app are. When the space sends participant emails itself, nothing is emailed, neither limit applies, and you deliver `inviteUrl` yourself.",
+      "",
+      "An address gets one pending invite per poll: inviting it again fails with `ALREADY_INVITED`. An invite removed in the app can be sent again; it gets a new link and the old one stops working.",
+    ].join("\n"),
+    security: [{ bearerAuth: [] }],
+    responses: {
+      201: {
+        description: "Invite created",
+        content: {
+          "application/json": {
+            schema: resolver(createPollInviteSuccessResponseSchema),
+          },
+        },
+      },
+      400: {
+        description: "Invalid request body",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      401: unauthorizedResponse,
+      403: spaceNotProResponse,
+      404: {
+        description: "Poll not found",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      409: {
+        description:
+          "The poll is not open (`POLL_NOT_OPEN`), the address already has a pending invite (`ALREADY_INVITED`), or someone with the address has already responded (`ALREADY_RESPONDED`)",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      429: {
+        description:
+          "Rate limit exceeded (`RATE_LIMIT_EXCEEDED`), or the space owner's daily invites or the space's monthly invites are used up (`INVITE_LIMIT_EXCEEDED`). Invite limits apply only when Rallly emails the invite.",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      502: {
+        description:
+          "The invite email could not be sent (`INVITE_EMAIL_FAILED`). No invite was created, so the request can be retried.",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      503: serviceUnavailableResponse,
+    },
+  }),
+  validator("json", createPollInviteInputSchema, validationHook),
+  async (c) => {
+    const { pollId } = c.req.param();
+    const { spaceId, spaceOwnerId } = c.get("apiAuth");
+    const { email, name } = c.req.valid("json");
+
+    const result = await sendPollInvite({
+      pollId,
+      spaceId,
+      userId: spaceOwnerId,
+      email,
+      name,
+    });
+
+    if (!result.ok) {
+      const error = inviteErrors[result.reason];
+      return c.json(apiError(error.code, error.message), error.status);
+    }
+
+    const { invite } = result;
+
+    return c.json(
+      createPollInviteSuccessResponseSchema.parse({
+        data: {
+          id: invite.id,
+          pollId,
+          email: invite.email,
+          name: invite.name,
+          inviteUrl: invite.inviteUrl,
+          createdAt: invite.createdAt.toISOString(),
+        },
+      }),
+      201,
     );
   },
 );

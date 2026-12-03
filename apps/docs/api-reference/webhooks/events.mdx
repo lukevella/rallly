@@ -265,7 +265,7 @@ One event per transition. A poll that is closed, reopened and closed again produ
     ```
   </Accordion>
   <Accordion title="poll.invite.created">
-    The organizer invited someone by email. `inviteUrl` is the invitee's personal link: a response made through it is tied to the invite. Inviting a removed invitee again sends a new event with a new link, and the old link stops working.
+    The organizer invited someone by email. `inviteUrl` is the invitee's personal link: a response made through it is tied to the invite. Inviting a removed invitee again sends a new event with a new link, and the old link stops working. `name` is what the organizer called the invitee, or `null` when they gave none; it fills in the name on the invitee's response.
 
     ```json
     {
@@ -280,6 +280,7 @@ One event per transition. A poll that is closed, reopened and closed again produ
         "invite": {
           "id": "cm5h8x2k40002q9l4e5f6a7b8",
           "email": "alex@example.com",
+          "name": "Alex Kim",
           "inviteUrl": "https://rallly.co/invite/Xk3pQ9vLm2Ab?token=abc123"
         }
       }

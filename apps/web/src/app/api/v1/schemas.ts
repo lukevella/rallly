@@ -669,3 +669,45 @@ export const getPollParticipantSuccessResponseSchema = z
     data: participantSchema,
   })
   .meta({ id: "GetPollParticipantResponse" });
+
+export const createPollInviteInputSchema = z
+  .strictObject({
+    email: z.string().trim().toLowerCase().pipe(z.email()).meta({
+      description:
+        "The invitee's email address. Compared case insensitively, so a poll has at most one invite per address.",
+      example: "alex@example.com",
+    }),
+    name: z
+      .string()
+      .trim()
+      .max(100)
+      .optional()
+      .transform((value) => value || null)
+      .meta({
+        description:
+          "What to call the invitee. When their personal link is opened, it fills in the name on their response; they can still change it. Blank is treated as no name.",
+        example: "Alex Kim",
+      }),
+  })
+  .meta({ id: "CreatePollInviteInput" });
+
+export const pollInviteSchema = z
+  .object({
+    id: z.string().meta({ example: "cm5h8x2k40002q9l4e5f6a7b8" }),
+    pollId: z.string().meta({ example: "Xk3pQ9vLm2Ab" }),
+    email: z.string().meta({ example: "alex@example.com" }),
+    name: z.string().nullable().meta({ example: "Alex Kim" }),
+    inviteUrl: z.string().meta({
+      description:
+        "The invitee's personal link. A response made through it is tied to this invite and starts with their name and email filled in. Anyone holding it can respond as the invitee, so share it only with them.",
+      example: "https://rallly.co/invite/Xk3pQ9vLm2Ab?token=abc123",
+    }),
+    createdAt: z.iso.datetime().meta({ example: "2025-01-10T12:00:00.000Z" }),
+  })
+  .meta({ id: "PollInvite" });
+
+export const createPollInviteSuccessResponseSchema = z
+  .object({
+    data: pollInviteSchema,
+  })
+  .meta({ id: "CreatePollInviteResponse" });
