@@ -190,7 +190,9 @@ export function PollResults({
   return (
     // The tab names the section; the card's header carries the count and controls.
     <section aria-label={t("pollResultsLabel", { defaultValue: "Results" })}>
-      <div className="overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]">
+      {/* Clips rather than hides its overflow: a hidden overflow is a scroll
+          container, and the list's month rows stick to the page, not to it. */}
+      <div className="overflow-clip rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]">
         {/* The card's own header: how many responded, and how to view them. */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-button-outline border-b px-5 py-3">
           <h2 className="font-medium text-sm">
@@ -547,20 +549,30 @@ function OptionTime({
     return (
       <>
         <span />
-        <span />
-        <span />
+        <span className="max-sm:hidden" />
+        <span className="max-sm:hidden" />
       </>
     );
   }
   const end = new Date(option.startTime.getTime() + option.duration * 60_000);
+  const start = formatDateTime(option.startTime, "time", zone);
+  const endLabel = formatDateTime(end, "time", zone);
   return (
-    <span className="col-span-3 grid grid-cols-subgrid gap-x-2 whitespace-nowrap text-muted-foreground tabular-nums">
-      <span className="text-end text-foreground">
-        {formatDateTime(option.startTime, "time", zone)}
+    <>
+      <span className="col-span-3 grid grid-cols-subgrid gap-x-2 whitespace-nowrap text-muted-foreground tabular-nums max-sm:hidden">
+        <span className="text-end text-foreground">{start}</span>
+        <span>–</span>
+        <span>{endLabel}</span>
       </span>
-      <span>–</span>
-      <span>{formatDateTime(end, "time", zone)}</span>
-    </span>
+      {/* Phones have one time column: the end sits under the start. */}
+      <span className="flex flex-col items-end whitespace-nowrap text-muted-foreground text-xs tabular-nums leading-tight sm:hidden">
+        <span className="text-foreground text-sm">{start}</span>
+        <span>
+          <span className="sr-only">–</span>
+          {endLabel}
+        </span>
+      </span>
+    </>
   );
 }
 
@@ -665,7 +677,7 @@ function ResultsList({
     return (
       <li
         key={option.id}
-        className="col-span-full grid min-h-14 grid-cols-subgrid items-center gap-x-6 border-button-outline border-b py-3 pr-5 pl-4 last:border-b-0 hover:bg-foreground/[0.04] dark:hover:bg-foreground/[0.02]"
+        className="col-span-full grid min-h-14 grid-cols-subgrid items-center gap-x-6 border-button-outline border-b py-3 pr-5 pl-4 last:border-b-0 hover:bg-foreground/[0.04] max-sm:min-h-11 max-sm:gap-x-3 max-sm:py-1.5 max-sm:pr-2 max-sm:pl-4 dark:hover:bg-foreground/[0.02]"
       >
         <OptionDay option={option} floating={floating} />
         {hasTimes ? (
@@ -705,25 +717,34 @@ function ResultsList({
     );
   };
 
+  const columns = ({ phone }: { phone: boolean }) =>
+    [
+      // Month, then the day. On phones the month is a row of its own.
+      ...(phone ? [] : ["auto"]),
+      "auto",
+      // On phones a time with an end is one stacked cell.
+      ...(showEndTime && !phone
+        ? ["auto", "auto", "auto"]
+        : hasTimes
+          ? ["auto"]
+          : []),
+      phone ? "minmax(2rem,1fr)" : "minmax(3rem,1fr)",
+      "auto",
+      ...(onPick ? ["auto"] : []),
+    ].join(" ");
+
   return (
-    <div className="overflow-x-auto overscroll-x-none">
+    // Phones get no side scroll, which would trap the sticky month rows; the
+    // rows are laid out to fit instead.
+    <div className="sm:overflow-x-auto sm:overscroll-x-none">
       <ol
-        className="grid text-sm"
-        style={{
-          gridTemplateColumns: [
-            // Month, then the day.
-            "auto",
-            "auto",
-            ...(showEndTime
-              ? ["auto", "auto", "auto"]
-              : hasTimes
-                ? ["auto"]
-                : []),
-            "minmax(3rem,1fr)",
-            "auto",
-            ...(onPick ? ["auto"] : []),
-          ].join(" "),
-        }}
+        className="grid grid-cols-(--list-cols) text-sm max-sm:grid-cols-(--list-cols-phone)"
+        style={
+          {
+            "--list-cols": columns({ phone: false }),
+            "--list-cols-phone": columns({ phone: true }),
+          } as React.CSSProperties
+        }
       >
         {months.map((month) => (
           <li
@@ -731,16 +752,18 @@ function ResultsList({
             className="col-span-full grid grid-cols-subgrid border-button-outline border-b last:border-b-0"
           >
             {/* Runs the group's height; the label sits level with its first
-                option. */}
-            <div className="border-button-outline border-r px-5">
-              <div className="flex h-16 items-center">
+                option. On phones it is its own row instead, stuck under the
+                page's top bar (h-12) while the month scrolls by, so every row
+                under it reads as part of it. */}
+            <div className="border-button-outline border-r px-5 max-sm:sticky max-sm:top-12 max-sm:z-10 max-sm:col-span-full max-sm:border-r-0 max-sm:border-b max-sm:bg-gray-50 max-sm:px-4 max-sm:dark:bg-[color-mix(in_oklab,var(--color-foreground)_3%,var(--color-background))]">
+              <div className="flex h-16 items-center max-sm:h-8">
                 <MonthLabel
                   month={month.parts.month}
                   year={showYear ? month.parts.year : undefined}
                 />
               </div>
             </div>
-            <ol className="col-[2/-1] grid grid-cols-subgrid">
+            <ol className="col-[2/-1] grid grid-cols-subgrid max-sm:col-span-full">
               {month.options.map(row)}
             </ol>
           </li>
