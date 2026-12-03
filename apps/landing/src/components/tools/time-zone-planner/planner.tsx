@@ -489,7 +489,7 @@ export function TimeZonePlanner({
         </div>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+      <div className="mt-6 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <p
           className="flex items-center gap-2 text-gray-700 text-sm"
           aria-live="polite"
@@ -518,7 +518,7 @@ export function TimeZonePlanner({
             </span>
           )}
         </p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <Button onClick={copyLink}>
             {copied === "link" ? <CheckIcon /> : <LinkIcon />}
             {copied === "link" ? labels.copied : labels.copyLink}
@@ -527,11 +527,11 @@ export function TimeZonePlanner({
             {copied === "times" ? <CheckIcon /> : <CopyIcon />}
             {copied === "times" ? labels.copied : labels.copySummary}
           </Button>
-          <Button onClick={openGoogleCalendar}>
+          <Button onClick={openGoogleCalendar} className="col-span-2">
             <GoogleCalendarIcon className="size-4" />
             {labels.addToGoogleCalendar}
           </Button>
-          <Button onClick={downloadIcs}>
+          <Button onClick={downloadIcs} className="col-span-2">
             <DownloadIcon />
             {labels.downloadIcs}
           </Button>

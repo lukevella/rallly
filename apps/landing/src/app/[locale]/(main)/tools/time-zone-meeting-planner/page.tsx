@@ -189,7 +189,7 @@ export default async function Page(props: {
             defaults="Compare working hours across cities and find a meeting time that works for everyone. Drag the highlighted slot to see each person's local time, then copy the times into your invite."
           />
         </p>
-        <div className="mt-8 rounded-2xl border bg-white p-4 shadow-sm sm:mt-12 sm:p-8">
+        <div className="-mx-4 mt-8 border-y bg-white p-4 sm:mx-0 sm:mt-12 sm:rounded-2xl sm:border sm:p-8 sm:shadow-sm">
           <TimeZonePlanner locale={locale} labels={labels} />
         </div>
       </Section>

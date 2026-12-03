@@ -173,7 +173,7 @@ function CustomDuration({
             onChange(minutes);
           }
         }}
-        className="h-full w-14 rounded-l-full bg-transparent pr-1 pl-3 text-right tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        className="h-full w-11 rounded-l-full bg-transparent pr-1.5 pl-3 text-right tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
       />
       <span aria-hidden="true" className="h-4 w-px bg-gray-300" />
       <select
