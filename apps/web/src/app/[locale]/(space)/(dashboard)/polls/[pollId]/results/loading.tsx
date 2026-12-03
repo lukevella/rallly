@@ -10,7 +10,7 @@ export default function Loading() {
   return (
     <PollPageSkeleton>
       <section className={cardSkeletonClassName}>
-        <div className="flex h-15 items-center justify-between gap-4 border-button-outline border-b px-5">
+        <div className="flex h-15 items-center justify-between gap-4 border-button-outline border-b px-(--panel-inset)">
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-9 w-48 rounded-control" />
         </div>
@@ -18,7 +18,7 @@ export default function Loading() {
           <div
             // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
             key={i}
-            className="flex h-14 items-center gap-6 border-button-outline border-b px-5 last:border-b-0"
+            className="flex h-14 items-center gap-6 border-button-outline border-b px-(--panel-inset) last:border-b-0"
           >
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-2 flex-1 rounded-full" />

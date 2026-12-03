@@ -61,8 +61,11 @@ export function PollPageShell({
       <PageContent>
         <PageColumn>
           {/* The page's one vertical rhythm: 24px under the tabs, 32px
-              between sections. */}
-          <div className="flex flex-col gap-8 px-4 pt-6 pb-16">{children}</div>
+              between sections. --page-gutter matches the title's px-4;
+              panels bleed past it on a phone (see PollPanel). */}
+          <div className="flex flex-col gap-8 px-(--page-gutter) pt-6 pb-16 [--page-gutter:--spacing(4)]">
+            {children}
+          </div>
         </PageColumn>
       </PageContent>
     </PageShell>

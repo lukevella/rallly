@@ -9,7 +9,6 @@ import {
   AlertTitle,
 } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
-import { Card, CardContent } from "@rallly/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import copy from "copy-to-clipboard";
 import {
@@ -33,6 +32,7 @@ import { pollEventProperties } from "@/features/poll/utils";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTime } from "@/lib/datetime/client";
 import { trpc } from "@/trpc/client";
+import { alertBleedClassName, PollPanel } from "./poll-section";
 
 /** The vote page link and the ways to share it, under an alert when the poll is closed or scheduled. */
 export function PollStatusCard({
@@ -66,7 +66,7 @@ export function PollStatusCard({
   return (
     <div className="flex flex-col gap-4">
       {status === "closed" ? (
-        <Alert>
+        <Alert className={alertBleedClassName}>
           <LockIcon aria-hidden="true" />
           <AlertTitle>
             <Trans
@@ -85,7 +85,7 @@ export function PollStatusCard({
           </AlertAction>
         </Alert>
       ) : status === "scheduled" && event ? (
-        <Alert variant="primary">
+        <Alert variant="primary" className={alertBleedClassName}>
           <CalendarCheckIcon aria-hidden="true" />
           <AlertTitle>
             <Trans
@@ -135,33 +135,31 @@ function StatusCard({
   details?: React.ReactNode;
 }) {
   return (
-    <Card>
-      <CardContent className="flex items-start gap-6">
-        {preview}
-        <div className="flex min-w-0 flex-1 flex-col gap-5">
-          <div className="text-sm">
-            <p className="text-muted-foreground">
-              <Trans i18nKey="invitePage" defaults="Invite page" />
-            </p>
-            <div className="mt-2 flex min-w-0 items-center gap-2">
-              <a
-                href={inviteLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-w-0 truncate hover:underline"
-              >
-                {inviteLink.replace(/^https?:\/\//, "")}
-              </a>
-              {/* Pulled into the line's height, so the link spaces like the facts. */}
-              <div className="-my-1 flex shrink-0 items-center gap-2">
-                {actions}
-              </div>
+    <PollPanel className="flex items-start gap-6 p-(--panel-inset) sm:p-4">
+      {preview}
+      <div className="flex min-w-0 flex-1 flex-col gap-5">
+        <div className="text-sm">
+          <p className="text-muted-foreground">
+            <Trans i18nKey="invitePage" defaults="Invite page" />
+          </p>
+          <div className="mt-2 flex min-w-0 items-center gap-2">
+            <a
+              href={inviteLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-w-0 truncate hover:underline"
+            >
+              {inviteLink.replace(/^https?:\/\//, "")}
+            </a>
+            {/* Pulled into the line's height, so the link spaces like the facts. */}
+            <div className="-my-1 flex shrink-0 items-center gap-2">
+              {actions}
             </div>
           </div>
-          {details}
         </div>
-      </CardContent>
-    </Card>
+        {details}
+      </div>
+    </PollPanel>
   );
 }
 

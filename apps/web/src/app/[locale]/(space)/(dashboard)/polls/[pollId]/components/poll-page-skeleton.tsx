@@ -8,6 +8,7 @@ import {
   PageTitleSkeleton,
 } from "@/components/page";
 import { PollBreadcrumb } from "./poll-breadcrumb";
+import { panelClassName } from "./poll-section";
 
 /** The shared header's outline (title and the three tabs), while the poll loads. */
 export function PollPageShellSkeleton() {
@@ -57,7 +58,7 @@ export function SectionSkeleton({
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="px-1">
+      <div className="sm:px-1">
         <div className="flex h-9 items-center justify-between gap-4">
           <Skeleton className="h-5 w-24" />
           {action ? <Skeleton className="h-9 w-36 rounded-control" /> : null}
@@ -69,9 +70,8 @@ export function SectionSkeleton({
   );
 }
 
-/** The card surface every section's content sits on. */
-export const cardSkeletonClassName =
-  "overflow-hidden rounded-xl border border-button-outline bg-card dark:bg-foreground/[0.03]";
+/** The card surface every section's content sits on, bleeding like `PollPanel`. */
+export const cardSkeletonClassName = `overflow-hidden ${panelClassName}`;
 
 /** A card of list rows, as the participants draw them. */
 export function ListCardSkeleton({ rows }: { rows: number }) {
@@ -81,7 +81,7 @@ export function ListCardSkeleton({ rows }: { rows: number }) {
         <div
           // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder rows
           key={i}
-          className="flex h-14 items-center gap-4 border-button-outline border-b px-5 last:border-b-0"
+          className="flex h-14 items-center gap-4 border-button-outline border-b px-(--panel-inset) last:border-b-0"
         >
           <Skeleton className="size-6 rounded-full" />
           <Skeleton className="h-4 flex-1" />

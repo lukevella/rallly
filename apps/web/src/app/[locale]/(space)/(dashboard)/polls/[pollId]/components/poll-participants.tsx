@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
@@ -25,7 +26,7 @@ import {
 import { Trans, useTranslation } from "@/i18n/client";
 import { RelativeTime } from "@/lib/datetime/relative-time";
 import { ChatBubble } from "./chat-bubble";
-import { PollSectionHeader } from "./poll-section";
+import { PollPanel, PollSection, panelClassName } from "./poll-section";
 
 type Participant = {
   id: string;
@@ -36,9 +37,6 @@ type Participant = {
   respondedAt: Date;
   editUrl: string;
 };
-
-const cardClassName =
-  "overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]";
 
 /**
  * Everyone who responded, with when, their note and their actions. Always
@@ -52,13 +50,9 @@ export function PollParticipants({
   participants: Participant[];
 }) {
   return (
-    <section
-      aria-labelledby="poll-participants"
-      className="flex flex-col gap-4"
-    >
-      <PollSectionHeader id="poll-participants" title={title} />
+    <PollSection id="poll-participants" title={title}>
       {participants.length === 0 ? (
-        <div className={cardClassName}>
+        <PollPanel>
           <EmptyState>
             <EmptyStateIcon>
               <UsersIcon />
@@ -76,22 +70,27 @@ export function PollParticipants({
               />
             </EmptyStateDescription>
           </EmptyState>
-        </div>
+        </PollPanel>
       ) : (
         // One grid for every row, so times and actions line up.
-        <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-button-outline overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]">
+        <ul
+          className={cn(
+            panelClassName,
+            "grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-button-outline overflow-hidden",
+          )}
+        >
           {participants.map((participant) => (
             <ParticipantRow key={participant.id} participant={participant} />
           ))}
         </ul>
       )}
-    </section>
+    </PollSection>
   );
 }
 
 function ParticipantRow({ participant }: { participant: Participant }) {
   return (
-    <li className="col-span-full grid grid-cols-subgrid items-center gap-y-1 py-3 pr-3 pl-5">
+    <li className="col-span-full grid grid-cols-subgrid items-center gap-y-1 py-3 pr-3 pl-(--panel-inset) max-sm:pr-2">
       <OptimizedAvatarImage
         size="sm"
         name={participant.name}
