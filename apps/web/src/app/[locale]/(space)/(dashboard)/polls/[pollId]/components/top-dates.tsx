@@ -98,8 +98,18 @@ export function TopDates({
         title={<Trans i18nKey="pollTopDatesHeading" defaults="Top dates" />}
         action={
           <Button
+            variant="ghost"
             render={<Link href={`/polls/${poll.id}/results`} />}
             nativeButton={false}
+            onClick={() => {
+              posthog?.capture("poll_page:all_results_click", {
+                source: "overview_top_dates",
+                ...pollEventProperties({
+                  pollId: poll.id,
+                  spaceId: poll.spaceId,
+                }),
+              });
+            }}
           >
             <Trans i18nKey="pollTopDatesSeeAll" defaults="See all results" />
             <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
@@ -216,7 +226,7 @@ function DateRows({
               participants={participants}
               floating={timeZone === null}
               highlight={false}
-              view="best_date"
+              view="overview_top_dates"
               onFinalize={() => onPick(option, "overview_top_dates_breakdown")}
             />
           </div>
@@ -258,7 +268,7 @@ function AvailabilityRow({
           participants={participants}
           floating={floating}
           highlight={highlight}
-          view="best_date"
+          view="overview_top_dates"
           onFinalize={onPick}
         />
       </div>
