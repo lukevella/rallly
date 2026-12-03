@@ -2,6 +2,7 @@
 
 import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
+import { Card, CardContent, CardFooter } from "@rallly/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
 import {
   CalendarIcon,
@@ -100,9 +101,11 @@ function slotStartOf(state: PlannerState) {
 export function TimeZonePlanner({
   locale,
   labels,
+  className,
 }: {
   locale: string;
   labels: TimeZonePlannerLabels;
+  className?: string;
 }) {
   const [state, setState] = React.useState<PlannerState>(defaultState);
   const [ready, setReady] = React.useState(false);
@@ -340,144 +343,152 @@ export function TimeZonePlanner({
     setPicking(false);
   };
 
-  // The shared select trigger's look, on native controls
+  // The shared select trigger's shape on native controls, white like the
+  // default button
   const control =
-    "h-9 rounded-control bg-foreground/5 px-2.5 text-foreground text-sm ring-1 ring-button-outline ring-inset transition-[background-color,box-shadow] hover:bg-foreground/10";
+    "h-9 rounded-control bg-white px-2.5 text-foreground text-sm ring-1 ring-button-outline ring-inset transition-[background-color,box-shadow] hover:bg-gray-50";
 
   return (
-    <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-medium text-gray-800 text-lg">{labels.title}</h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <label
-            className={cn(
-              control,
-              "relative inline-flex items-center gap-2 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
-            )}
-          >
-            <CalendarIcon className="size-4 opacity-50" />
-            <span>{dateLabel}</span>
-            <input
-              ref={dateInputRef}
-              type="date"
-              aria-label={labels.date}
-              value={state.date}
-              min="1970-01-01"
-              max="2100-12-31"
-              required
-              onClick={() => dateInputRef.current?.showPicker?.()}
-              onChange={(e) => {
-                const date = e.target.value;
-                if (isValidDate(date)) {
-                  setState((s) => ({ ...s, date }));
-                }
-              }}
-              className="absolute inset-0 cursor-pointer opacity-0"
+    <Card
+      className={cn(
+        "rounded-none border-x-0 sm:rounded-2xl sm:border-x",
+        className,
+      )}
+    >
+      <CardContent className="p-4 sm:p-8">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-medium text-gray-800 text-lg">{labels.title}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              className={cn(
+                control,
+                "relative inline-flex items-center gap-2 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+              )}
+            >
+              <CalendarIcon className="size-4 opacity-50" />
+              <span>{dateLabel}</span>
+              <input
+                ref={dateInputRef}
+                type="date"
+                aria-label={labels.date}
+                value={state.date}
+                min="1970-01-01"
+                max="2100-12-31"
+                required
+                onClick={() => dateInputRef.current?.showPicker?.()}
+                onChange={(e) => {
+                  const date = e.target.value;
+                  if (isValidDate(date)) {
+                    setState((s) => ({ ...s, date }));
+                  }
+                }}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              />
+            </label>
+            <DurationPicker
+              value={state.duration}
+              labels={labels}
+              className={control}
+              onChange={(duration) =>
+                setState((s) =>
+                  s.duration === duration
+                    ? s
+                    : {
+                        ...s,
+                        duration,
+                        startMinute: clampStartMinute(s.startMinute, duration),
+                      },
+                )
+              }
             />
-          </label>
-          <DurationPicker
-            value={state.duration}
-            labels={labels}
-            className={control}
-            onChange={(duration) =>
-              setState((s) =>
-                s.duration === duration
-                  ? s
-                  : {
-                      ...s,
-                      duration,
-                      startMinute: clampStartMinute(s.startMinute, duration),
-                    },
-              )
-            }
-          />
-          <TimeFormatSelect
-            value={hour12 ? "12h" : "24h"}
-            labels={labels}
-            className={control}
-            onChange={(timeFormat) => setState((s) => ({ ...s, timeFormat }))}
-          />
-          {state.participants.length < MAX_PARTICIPANTS ? (
-            <Popover open={picking} onOpenChange={setPicking}>
-              <PopoverTrigger render={<Button />}>
-                <PlusIcon />
-                {labels.addCity}
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                positionMethod="fixed"
-                className="w-72 gap-0 overflow-hidden p-0"
-              >
-                <CityPicker labels={labels} onSelect={addCity} />
-              </PopoverContent>
-            </Popover>
-          ) : null}
+            <TimeFormatSelect
+              value={hour12 ? "12h" : "24h"}
+              labels={labels}
+              className={control}
+              onChange={(timeFormat) => setState((s) => ({ ...s, timeFormat }))}
+            />
+            {state.participants.length < MAX_PARTICIPANTS ? (
+              <Popover open={picking} onOpenChange={setPicking}>
+                <PopoverTrigger render={<Button />}>
+                  <PlusIcon />
+                  {labels.addCity}
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  positionMethod="fixed"
+                  className="w-72 gap-0 overflow-hidden p-0"
+                >
+                  <CityPicker labels={labels} onSelect={addCity} />
+                </PopoverContent>
+              </Popover>
+            ) : null}
+          </div>
         </div>
-      </div>
-
-      <div
-        ref={tracksRef}
-        className="relative touch-pan-y select-none space-y-5"
-        onPointerDown={(e) => {
-          const target = e.target as HTMLElement;
-          // Only the hour strips and the scrubber start a drag
-          if (!target.closest("[data-track], [role=slider]")) {
-            return;
-          }
-          e.currentTarget.setPointerCapture(e.pointerId);
-          setDragging(true);
-          setStart(minuteFromPointer(e.clientX));
-        }}
-        onPointerMove={(e) => {
-          if (dragging) {
-            setStart(minuteFromPointer(e.clientX));
-          }
-        }}
-        onPointerUp={() => setDragging(false)}
-        onPointerCancel={() => setDragging(false)}
-      >
-        {rows.map(({ city, index }) => (
-          <PlannerRow
-            key={`${city.id}-${index}`}
-            city={city}
-            locale={locale}
-            dayStart={dayStart}
-            dayEnd={dayEnd}
-            slotStart={slotStart}
-            slotEnd={slotEnd}
-            durationMinutes={state.duration}
-            hour12={hour12}
-            highlight={worksForEveryone ? "success" : "default"}
-            dragging={dragging}
-            labels={labels}
-            onRemove={
-              rows.length > 1
-                ? () => setState((s) => removeCity(s, index))
-                : undefined
-            }
-          />
-        ))}
 
         <div
-          role="slider"
-          tabIndex={0}
-          aria-label={labels.selectTime}
-          aria-valuemin={0}
-          aria-valuemax={maxStart}
-          aria-valuenow={state.startMinute}
-          aria-valuetext={
-            anchorCity
-              ? `${time(anchorCity.timeZone).format(slotStart)} ${labels.to} ${time(anchorCity.timeZone).format(slotEnd)}`
-              : undefined
-          }
-          onKeyDown={onKeyDown}
-          className={cn(
-            "relative h-4 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-            dragging ? "cursor-grabbing" : "cursor-pointer",
-          )}
+          ref={tracksRef}
+          className="relative touch-pan-y select-none space-y-5"
+          onPointerDown={(e) => {
+            const target = e.target as HTMLElement;
+            // Only the hour strips and the scrubber start a drag
+            if (!target.closest("[data-track], [role=slider]")) {
+              return;
+            }
+            e.currentTarget.setPointerCapture(e.pointerId);
+            setDragging(true);
+            setStart(minuteFromPointer(e.clientX));
+          }}
+          onPointerMove={(e) => {
+            if (dragging) {
+              setStart(minuteFromPointer(e.clientX));
+            }
+          }}
+          onPointerUp={() => setDragging(false)}
+          onPointerCancel={() => setDragging(false)}
         >
-          {Array.from({ length: Math.floor(dayLength / STEP_MINUTES) + 1 }).map(
-            (_, i) => {
+          {rows.map(({ city, index }) => (
+            <PlannerRow
+              key={`${city.id}-${index}`}
+              city={city}
+              locale={locale}
+              dayStart={dayStart}
+              dayEnd={dayEnd}
+              slotStart={slotStart}
+              slotEnd={slotEnd}
+              durationMinutes={state.duration}
+              hour12={hour12}
+              highlight={worksForEveryone ? "success" : "default"}
+              dragging={dragging}
+              labels={labels}
+              onRemove={
+                rows.length > 1
+                  ? () => setState((s) => removeCity(s, index))
+                  : undefined
+              }
+            />
+          ))}
+
+          <div
+            role="slider"
+            tabIndex={0}
+            aria-label={labels.selectTime}
+            aria-valuemin={0}
+            aria-valuemax={maxStart}
+            aria-valuenow={state.startMinute}
+            aria-valuetext={
+              anchorCity
+                ? `${time(anchorCity.timeZone).format(slotStart)} ${labels.to} ${time(anchorCity.timeZone).format(slotEnd)}`
+                : undefined
+            }
+            onKeyDown={onKeyDown}
+            className={cn(
+              "relative h-4 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+              dragging ? "cursor-grabbing" : "cursor-pointer",
+            )}
+          >
+            {Array.from({
+              length: Math.floor(dayLength / STEP_MINUTES) + 1,
+            }).map((_, i) => {
               const minute = i * STEP_MINUTES;
               const selectedFrom =
                 (slotStart.getTime() - dayStart.getTime()) / MINUTE;
@@ -501,12 +512,11 @@ export function TimeZonePlanner({
                   style={{ left: `${(minute / dayLength) * 100}%` }}
                 />
               );
-            },
-          )}
+            })}
+          </div>
         </div>
-      </div>
-
-      <div className="mt-6 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      </CardContent>
+      <CardFooter className="flex-col items-stretch gap-3 border-t bg-gray-50 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-8 sm:py-4">
         <p
           className="flex items-center gap-2 text-gray-700 text-sm"
           aria-live="polite"
@@ -553,7 +563,7 @@ export function TimeZonePlanner({
             {labels.downloadIcs}
           </Button>
         </div>
-      </div>
-    </div>
+      </CardFooter>
+    </Card>
   );
 }

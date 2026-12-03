@@ -146,7 +146,7 @@ function CustomDuration({
       <fieldset
         aria-label={labels.customDurationGroup}
         className={cn(
-          "m-0 inline-flex h-9 min-w-0 items-stretch rounded-control border-0 bg-foreground/5 p-0 text-foreground text-sm ring-1 ring-button-outline ring-inset has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+          "m-0 inline-flex h-9 min-w-0 items-stretch rounded-control border-0 bg-white p-0 text-foreground text-sm ring-1 ring-button-outline ring-inset has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
           !valid && "ring-2 ring-amber-700",
         )}
       >

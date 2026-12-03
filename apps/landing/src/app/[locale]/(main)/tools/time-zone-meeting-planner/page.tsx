@@ -244,9 +244,11 @@ export default async function Page(props: {
             defaults="A world clock built for meetings: compare working hours across cities and find a time that works for everyone. Drag the highlighted slot to see each person's local time, then copy the times into your invite."
           />
         </p>
-        <div className="-mx-4 mt-8 border-y bg-white p-4 sm:mx-0 sm:mt-12 sm:rounded-2xl sm:border sm:p-8 sm:shadow-sm">
-          <TimeZonePlanner locale={locale} labels={labels} />
-        </div>
+        <TimeZonePlanner
+          locale={locale}
+          labels={labels}
+          className="-mx-4 mt-8 sm:mx-0 sm:mt-12 sm:shadow-sm"
+        />
       </Section>
 
       <Section>
