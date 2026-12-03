@@ -38,7 +38,6 @@ export function CityPicker({
   return (
     <Command shouldFilter={false}>
       <CommandInput
-        autoFocus
         value={query}
         onValueChange={setQuery}
         placeholder={labels.searchCities}

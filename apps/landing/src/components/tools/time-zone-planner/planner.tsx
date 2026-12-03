@@ -328,7 +328,11 @@ export function TimeZonePlanner({
                 <PlusIcon />
                 {labels.addCity}
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-72 gap-0 p-0">
+              <PopoverContent
+                align="end"
+                positionMethod="fixed"
+                className="w-72 gap-0 p-0"
+              >
                 <CityPicker labels={labels} onSelect={addCity} />
               </PopoverContent>
             </Popover>

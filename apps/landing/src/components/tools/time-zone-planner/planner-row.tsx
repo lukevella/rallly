@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@rallly/ui";
+import { Badge } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
 import { XIcon } from "lucide-react";
 import type { City } from "./cities";
@@ -85,16 +86,13 @@ export function PlannerRow({
               </Button>
             ) : null}
           </div>
-          <div className="text-gray-500 text-sm tabular-nums">
-            {isYou ? (
-              <>
-                {labels.you}
-                <span aria-hidden="true" className="px-1.5">
-                  ·
-                </span>
-              </>
-            ) : null}
+          <div className="flex items-center gap-2 text-gray-500 text-sm tabular-nums">
             {offset}
+            {isYou ? (
+              <Badge variant="secondary" size="sm">
+                {labels.you}
+              </Badge>
+            ) : null}
           </div>
         </div>
         <div className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap">
