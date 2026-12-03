@@ -15,6 +15,7 @@ const seoPages = [
   "/scheduling-for/legal",
   "/free-scheduling-poll",
   "/when2meet-alternative",
+  "/tools/time-zone-meeting-planner",
 ];
 
 export default async function Sitemap(): Promise<MetadataRoute.Sitemap> {

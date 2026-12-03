@@ -19,6 +19,7 @@
   "footerLinkedinLabel": "Follow us on LinkedIn",
   "footerTagline": "Rallly is an open-source meeting scheduling tool that helps you find the best time to meet, without the back and forth.",
   "footerXLabel": "Follow us on X",
+  "freeTools": "Free tools",
   "getStarted": "Get started",
   "goToHome": "Go to home",
   "language": "Language",
@@ -47,6 +48,7 @@
   "support": "Support",
   "termsOfUse": "Terms of use",
   "thesisDefense": "Thesis defenses",
+  "timeZoneMeetingPlanner": "Time zone meeting planner",
   "useCases": "Use cases",
   "when2MeetAlternative": "When2meet alternative"
 }
