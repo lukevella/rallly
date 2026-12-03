@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
 import { CalendarIcon, CheckIcon, CopyIcon, PlusIcon } from "lucide-react";
 import * as React from "react";
 import type { City } from "./cities";
-import { canonicalTimeZone, findCityForTimeZone, getCity } from "./cities";
+import { findCityForTimeZone, getCity } from "./cities";
 import { CityPicker } from "./city-picker";
 import type { DurationLabels } from "./duration-picker";
 import { DurationPicker } from "./duration-picker";
@@ -38,7 +38,6 @@ export type TimeZonePlannerLabels = DurationLabels & {
   searchCities: string;
   noCities: string;
   removeCity: string;
-  you: string;
   selectTime: string;
   worksForEveryone: string;
   /** Contains "{time}" and "{city}" */
@@ -99,7 +98,6 @@ export function TimeZonePlanner({
 }) {
   const [state, setState] = React.useState<PlannerState>(defaultState);
   const [ready, setReady] = React.useState(false);
-  const [visitorZone, setVisitorZone] = React.useState<string>();
   const [picking, setPicking] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
   const [dragging, setDragging] = React.useState(false);
@@ -125,7 +123,6 @@ export function TimeZonePlanner({
         };
       }
     }
-    setVisitorZone(canonicalTimeZone(zone));
     setState(next);
     setReady(true);
   }, []);
@@ -166,10 +163,6 @@ export function TimeZonePlanner({
     const city = getCity(participant.cityId);
     return city ? [{ city, index }] : [];
   });
-  const youIndex = visitorZone
-    ? rows.find(({ city }) => canonicalTimeZone(city.timeZone) === visitorZone)
-        ?.index
-    : undefined;
 
   const setStart = (minute: number) => {
     setState((s) => {
@@ -365,7 +358,6 @@ export function TimeZonePlanner({
           <PlannerRow
             key={`${city.id}-${index}`}
             city={city}
-            isYou={index === youIndex}
             locale={locale}
             dayStart={dayStart}
             dayEnd={dayEnd}

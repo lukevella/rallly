@@ -320,7 +320,6 @@
   "timeZonePlannerWorldClock2": "Daylight saving time is where most scheduling mistakes happen. The United States and Europe change their clocks on different weekends, so for a few weeks each spring and autumn the usual gap shrinks or grows by an hour. Most of Asia and Africa never change their clocks, the southern hemisphere changes in the opposite direction, and London is only on UTC+0 in winter.",
   "timeZonePlannerWorldClock3": "This planner uses the time zone rules for the date you pick, so the offsets you see are the ones that will apply on the day.",
   "timeZonePlannerWorldClockTitle": "World clock vs meeting planner",
-  "timeZonePlannerYou": "You",
   "when2meetAlternative": "A modern When2meet alternative",
   "when2meetAlternativeDescription": "Rallly does everything you use When2meet for, without the clunky parts. Participants vote with a tap instead of dragging over a grid, you get notified when responses come in, and all your polls live in one place. Free, no ads, and no account needed to vote.",
   "when2meetAlternativeFaqAvailability": "Can I use Rallly to see when everyone is available?",

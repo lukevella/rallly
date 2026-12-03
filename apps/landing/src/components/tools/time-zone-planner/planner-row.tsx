@@ -1,7 +1,6 @@
 "use client";
 
 import { cn } from "@rallly/ui";
-import { Badge } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
 import { XIcon } from "lucide-react";
 import type { City } from "./cities";
@@ -24,7 +23,6 @@ function cellTone(hour: number) {
 
 export function PlannerRow({
   city,
-  isYou,
   locale,
   dayStart,
   dayEnd,
@@ -37,7 +35,6 @@ export function PlannerRow({
   onRemove,
 }: {
   city: City;
-  isYou: boolean;
   locale: string;
   dayStart: Date;
   dayEnd: Date;
@@ -46,7 +43,7 @@ export function PlannerRow({
   durationMinutes: number;
   highlight: "default" | "success";
   dragging: boolean;
-  labels: { you: string; removeCity: string; to: string };
+  labels: { removeCity: string; to: string };
   onRemove?: () => void;
 }) {
   const dayLength = (dayEnd.getTime() - dayStart.getTime()) / 60_000;
@@ -88,11 +85,6 @@ export function PlannerRow({
           </div>
           <div className="flex items-center gap-2 text-gray-500 text-sm tabular-nums">
             {offset}
-            {isYou ? (
-              <Badge variant="secondary" size="sm">
-                {labels.you}
-              </Badge>
-            ) : null}
           </div>
         </div>
         <div className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap">

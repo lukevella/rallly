@@ -89,7 +89,6 @@ export default async function Page(props: {
       ns: "home",
       defaultValue: "Remove city",
     }),
-    you: t("timeZonePlannerYou", { ns: "home", defaultValue: "You" }),
     customDuration: t("timeZonePlannerCustomDuration", {
       ns: "home",
       defaultValue: "Custom",
