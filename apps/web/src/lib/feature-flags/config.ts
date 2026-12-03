@@ -60,4 +60,7 @@ export const featureFlagConfig: FeatureFlagConfig = {
   // Links to the hosted product's terms and privacy policy. They don't cover
   // a self-hosted instance, whose operator sets their own.
   hostedLegalLinks: !isSelfHosted,
+  // The space's shared address book is built in pieces behind this switch;
+  // it launches once polls can send email invites to contacts.
+  contacts: process.env.CONTACTS_ENABLED === "true",
 };

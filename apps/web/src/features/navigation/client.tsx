@@ -1,12 +1,18 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import { BarChart2Icon, HomeIcon, UsersIcon } from "lucide-react";
+import {
+  BarChart2Icon,
+  ContactRoundIcon,
+  HomeIcon,
+  UsersIcon,
+} from "lucide-react";
 import { usePathname } from "next/navigation";
 import React from "react";
 import { SEARCH_INDEX_STALE_TIME } from "@/features/navigation/constants";
 import { useSpace } from "@/features/space/client";
 import { useTranslation } from "@/i18n/client";
+import { useFeatureFlag } from "@/lib/feature-flags/client";
 import { trpc } from "@/trpc/client";
 
 export interface NavigationItem {
@@ -38,6 +44,7 @@ export const useSpaceMenu = () => {
   // collaboration setting); members meet the roster through in-context
   // pickers instead.
   const isAdmin = space.role === "admin";
+  const isContactsEnabled = useFeatureFlag("contacts");
   const config = React.useMemo<NavigationConfig>(
     () => ({
       sections: [
@@ -58,6 +65,17 @@ export const useSpaceMenu = () => {
               icon: BarChart2Icon,
               isActive: pathname === "/polls",
             },
+            ...(isContactsEnabled
+              ? [
+                  {
+                    id: "contacts",
+                    label: t("contacts", { defaultValue: "Contacts" }),
+                    href: "/contacts",
+                    icon: ContactRoundIcon,
+                    isActive: pathname === "/contacts",
+                  },
+                ]
+              : []),
             ...(isAdmin
               ? [
                   {
@@ -73,7 +91,7 @@ export const useSpaceMenu = () => {
         },
       ],
     }),
-    [pathname, t, isAdmin],
+    [pathname, t, isAdmin, isContactsEnabled],
   );
 
   return React.useMemo(
