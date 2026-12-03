@@ -387,7 +387,7 @@ const data: [string, string, string][] = [
 function toId(name: string, country: string, taken: Set<string>) {
   const base = name
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
