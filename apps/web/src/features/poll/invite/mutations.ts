@@ -161,8 +161,9 @@ export async function sendPollInvite({
 
   // Counted against the sender, not the poll owner, so a co-member on a
   // shared space poll spends their own quota. The activity log records who
-  // sent what; a failed send deletes its event, so it does not count, and
-  // invites in spaces that send their own emails were never emailed.
+  // sent what; a failed send deletes its event, so it does not count. Each
+  // event records whether it was emailed, so a space switching to sending
+  // its own emails does not hand back quota already spent.
   if (sendsEmail) {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const sentToday = await prisma.pollActivity.count({
@@ -170,7 +171,10 @@ export async function sendPollInvite({
         type: "invite_sent",
         userId,
         createdAt: { gte: since },
-        NOT: { poll: { space: { selfManagedParticipantEmails: true } } },
+        OR: [
+          { payload: { path: ["emailed"], equals: true } },
+          { payload: { path: ["emailed"], equals: Prisma.AnyNull } },
+        ],
       },
     });
 
@@ -276,7 +280,12 @@ export async function sendPollInvite({
           type: "invite_sent",
           userId,
           inviteId: row.id,
-          payload: { email: row.email, name: row.name, inviteUrl },
+          payload: {
+            email: row.email,
+            name: row.name,
+            inviteUrl,
+            emailed: sendsEmail,
+          },
         },
       ]);
 

@@ -149,6 +149,9 @@ export const pollActivitySchema = z.discriminatedUnion("type", [
       inviteUrl: z.string().optional(),
       // Missing on activity recorded before invites could carry a name.
       name: z.string().nullable().optional(),
+      // False when the space sends its own emails. Missing on activity
+      // recorded before it was kept, which counts as emailed.
+      emailed: z.boolean().optional(),
     }),
   }),
   z.object({
