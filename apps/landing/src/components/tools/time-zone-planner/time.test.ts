@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import {
+  formatUtcOffset,
+  getLocalParts,
+  getOffsetMinutes,
+  getRowCells,
+  isWithinWorkingHours,
+  zonedMidnight,
+} from "./time";
+
+describe("getOffsetMinutes", () => {
+  it("reads whole, negative and fractional offsets", () => {
+    expect(
+      getOffsetMinutes("Asia/Dubai", new Date("2026-12-02T12:00:00Z")),
+    ).toBe(240);
+    expect(
+      getOffsetMinutes("America/New_York", new Date("2026-07-01T12:00:00Z")),
+    ).toBe(-240);
+    expect(
+      getOffsetMinutes("Asia/Kathmandu", new Date("2026-12-02T12:00:00Z")),
+    ).toBe(345);
+    expect(getOffsetMinutes("UTC", new Date("2026-12-02T12:00:00Z"))).toBe(0);
+  });
+});
+
+describe("formatUtcOffset", () => {
+  it("formats offsets", () => {
+    expect(formatUtcOffset(-300)).toBe("UTC−5");
+    expect(formatUtcOffset(330)).toBe("UTC+5:30");
+    expect(formatUtcOffset(0)).toBe("UTC+0");
+    expect(formatUtcOffset(-210)).toBe("UTC−3:30");
+  });
+});
+
+describe("zonedMidnight", () => {
+  it("finds local midnight", () => {
+    expect(zonedMidnight("2026-12-02", "Asia/Dubai").toISOString()).toBe(
+      "2026-12-01T20:00:00.000Z",
+    );
+    expect(zonedMidnight("2026-12-02", "America/New_York").toISOString()).toBe(
+      "2026-12-02T05:00:00.000Z",
+    );
+  });
+
+  it("handles a daylight saving day with 23 hours", () => {
+    const s = zonedMidnight("2026-03-08", "America/New_York");
+    const e = zonedMidnight("2026-03-09", "America/New_York");
+    expect((e.getTime() - s.getTime()) / 3_600_000).toBe(23);
+    const cells = getRowCells("America/New_York", s, e);
+    expect(cells).toHaveLength(23);
+    expect(cells.map((c) => c.hour)).not.toContain(2);
+  });
+});
+
+describe("getRowCells", () => {
+  it("lines up whole hour zones", () => {
+    const s = zonedMidnight("2026-12-02", "Asia/Dubai");
+    const e = zonedMidnight("2026-12-03", "Asia/Dubai");
+    const cells = getRowCells("Europe/London", s, e);
+    expect(cells).toHaveLength(24);
+    expect(cells[0]).toEqual({ offsetMinutes: 0, hour: 20 });
+  });
+
+  it("shifts fractional zones by part of a cell", () => {
+    const s = zonedMidnight("2026-12-02", "Europe/London");
+    const e = zonedMidnight("2026-12-03", "Europe/London");
+    const cells = getRowCells("Asia/Kolkata", s, e);
+    expect(cells[0]?.offsetMinutes).toBe(-30);
+    expect(cells).toHaveLength(25);
+  });
+});
+
+describe("isWithinWorkingHours", () => {
+  it("checks the slot against 9 to 17 local", () => {
+    expect(
+      isWithinWorkingHours(
+        "Europe/London",
+        new Date("2026-12-02T13:00:00Z"),
+        60,
+      ),
+    ).toBe(true);
+    expect(
+      isWithinWorkingHours(
+        "Europe/London",
+        new Date("2026-12-02T16:00:00Z"),
+        60,
+      ),
+    ).toBe(true);
+    expect(
+      isWithinWorkingHours(
+        "Europe/London",
+        new Date("2026-12-02T16:30:00Z"),
+        60,
+      ),
+    ).toBe(false);
+    expect(
+      isWithinWorkingHours(
+        "Europe/London",
+        new Date("2026-12-02T23:30:00Z"),
+        60,
+      ),
+    ).toBe(false);
+    expect(
+      isWithinWorkingHours(
+        "Asia/Kolkata",
+        new Date("2026-12-02T03:30:00Z"),
+        60,
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("getLocalParts", () => {
+  it("reports minutes and day difference from the anchor date", () => {
+    expect(
+      getLocalParts(
+        "America/New_York",
+        new Date("2026-12-02T03:00:00Z"),
+        "2026-12-02",
+      ),
+    ).toEqual({ minutes: 22 * 60, dayDelta: -1 });
+    expect(
+      getLocalParts(
+        "Asia/Tokyo",
+        new Date("2026-12-02T16:00:00Z"),
+        "2026-12-02",
+      ),
+    ).toEqual({ minutes: 60, dayDelta: 1 });
+  });
+});
