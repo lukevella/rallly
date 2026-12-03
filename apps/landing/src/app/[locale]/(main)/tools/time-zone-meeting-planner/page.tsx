@@ -379,7 +379,10 @@ export default async function Page(props: {
             </Prose>
           </SectionContent>
         </div>
-        <GlobeGraphic className="mx-auto mt-10 max-w-xs lg:mt-0 lg:max-w-sm" />
+        <GlobeGraphic
+          locale={locale}
+          className="mx-auto mt-10 max-w-xs lg:mt-0 lg:max-w-md"
+        />
       </Section>
 
       <SectionSplit>
