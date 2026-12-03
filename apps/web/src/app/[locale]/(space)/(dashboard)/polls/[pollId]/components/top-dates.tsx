@@ -68,7 +68,12 @@ export function TopDates({
   const tied = bestIds.size > 1;
 
   const finalizeDialogElement = pickedOptionId ? (
-    <FinalizeDialog {...finalizeDialog.dialogProps} optionId={pickedOptionId} />
+    // Keyed so a late success from one pick can never mark another as done.
+    <FinalizeDialog
+      key={pickedOptionId}
+      {...finalizeDialog.dialogProps}
+      optionId={pickedOptionId}
+    />
   ) : null;
 
   const onPick = (option: TableOption, source: string) => {
@@ -121,14 +126,29 @@ export function TopDates({
           />
           <Card className="gap-0 py-0">
             {tied ? (
-              // No date leads a tie, so the tied dates read as equals.
-              <DateRows
-                options={top}
-                participants={participants}
-                participantsById={participantsById}
-                timeZone={timeZone}
-                onPick={onPick}
-              />
+              // No date leads a tie, so the tied dates read as equals, with
+              // any lower ranked date set apart below them.
+              <>
+                <DateRows
+                  options={top.filter((option) => bestIds.has(option.id))}
+                  participants={participants}
+                  participantsById={participantsById}
+                  timeZone={timeZone}
+                  highlight
+                  onPick={onPick}
+                />
+                {top.some((option) => !bestIds.has(option.id)) ? (
+                  <div className="border-button-outline border-t">
+                    <DateRows
+                      options={top.filter((option) => !bestIds.has(option.id))}
+                      participants={participants}
+                      participantsById={participantsById}
+                      timeZone={timeZone}
+                      onPick={onPick}
+                    />
+                  </div>
+                ) : null}
+              </>
             ) : (
               <>
                 {/* Chip, date and action on one grid, the bar under the date, so
@@ -205,12 +225,14 @@ function DateRows({
   participants,
   participantsById,
   timeZone,
+  highlight = false,
   onPick,
 }: {
   options: TableOption[];
   participants: Participant[];
   participantsById: Map<string, { name: string; image: string | null }>;
   timeZone: string | null;
+  highlight?: boolean;
   onPick: (option: TableOption, source: string) => void;
 }) {
   return (
@@ -236,7 +258,7 @@ function DateRows({
               option={option}
               participants={participants}
               floating={timeZone === null}
-              highlight={false}
+              highlight={highlight}
               view="overview_top_dates"
               onFinalize={() => onPick(option, "overview_top_dates_breakdown")}
             />
