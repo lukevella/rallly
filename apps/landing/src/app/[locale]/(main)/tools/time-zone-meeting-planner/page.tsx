@@ -144,6 +144,16 @@ export default async function Page(props: {
       ns: "home",
       defaultValue: "Meeting",
     }),
+    meetingTime: t("timeZonePlannerMeetingTime", {
+      ns: "home",
+      defaultValue: "Meeting time: {time}",
+      time: "{time}",
+    }),
+    durationLine: t("timeZonePlannerDurationLine", {
+      ns: "home",
+      defaultValue: "Duration: {duration}",
+      duration: "{duration}",
+    }),
     copied: t("timeZonePlannerCopied", { ns: "home", defaultValue: "Copied" }),
     to: t("timeZonePlannerTo", { ns: "home", defaultValue: "to" }),
     duration30: t("timeZonePlannerDuration30", {

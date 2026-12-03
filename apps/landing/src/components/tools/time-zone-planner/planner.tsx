@@ -12,7 +12,11 @@ import {
   PlusIcon,
 } from "lucide-react";
 import * as React from "react";
-import { createGoogleCalendarUrl, createIcsFile } from "./calendar";
+import {
+  createGoogleCalendarUrl,
+  createIcsFile,
+  formatMeetingText,
+} from "./calendar";
 import type { City } from "./cities";
 import { findCityForTimeZone, getCity } from "./cities";
 import { CityPicker } from "./city-picker";
@@ -32,9 +36,7 @@ import {
   serializeState,
 } from "./state";
 import {
-  formatUtcOffset,
   getLocalParts,
-  getOffsetMinutes,
   isWithinWorkingHours,
   zonedMidnight,
   zonedWallTime,
@@ -55,6 +57,8 @@ export type TimeZonePlannerLabels = DurationLabels & {
   outsideHours: string;
   copySummary: string;
   copyLink: string;
+  meetingTime: string;
+  durationLine: string;
   addToGoogleCalendar: string;
   downloadIcs: string;
   eventTitle: string;
@@ -242,18 +246,17 @@ export function TimeZonePlanner({
     timeZone: "UTC",
   }).format(new Date(`${state.date}T12:00:00Z`));
 
-  const summaryLines = () =>
-    rows.map(({ city }) => {
-      const date = new Intl.DateTimeFormat(locale, {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        timeZone: city.timeZone,
-      }).format(slotStart);
-      const offset = formatUtcOffset(
-        getOffsetMinutes(city.timeZone, slotStart),
-      );
-      return `${city.name}: ${date}, ${time(city.timeZone).format(slotStart)} ${labels.to} ${time(city.timeZone).format(slotEnd)} (${offset})`;
+  const meetingText = () =>
+    formatMeetingText({
+      locale,
+      cities: rows.map(({ city }) => city),
+      start: slotStart,
+      end: slotEnd,
+      durationMinutes: state.duration,
+      labels: {
+        meetingTime: labels.meetingTime,
+        duration: labels.durationLine,
+      },
     });
 
   const shareUrl = () => {
@@ -265,13 +268,13 @@ export function TimeZonePlanner({
 
   const calendarEvent = () => ({
     title: labels.eventTitle,
-    description: summaryLines().join("\n"),
+    description: meetingText(),
     url: shareUrl(),
     start: slotStart,
     end: slotEnd,
   });
 
-  const copySummary = () => copy(summaryLines().join("\n"), "times");
+  const copySummary = () => copy(meetingText(), "times");
 
   const copyLink = () => copy(shareUrl(), "link");
 

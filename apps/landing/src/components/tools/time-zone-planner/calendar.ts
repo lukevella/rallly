@@ -1,3 +1,5 @@
+import { formatUtcOffset, getOffsetMinutes } from "./time";
+
 type CalendarEvent = {
   title: string;
   description: string;
@@ -73,4 +75,65 @@ export function createIcsFile(
     "END:VCALENDAR",
   ];
   return `${lines.map(foldLine).join("\r\n")}\r\n`;
+}
+
+function formatDuration(locale: string, minutes: number) {
+  const hours = minutes % 60 === 0;
+  return new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit: hours ? "hour" : "minute",
+    unitDisplay: "long",
+  }).format(hours ? minutes / 60 : minutes);
+}
+
+/** Plain text summary: the start in the first city, the duration, then every city's range */
+export function formatMeetingText({
+  locale,
+  cities,
+  start,
+  end,
+  durationMinutes,
+  labels,
+}: {
+  locale: string;
+  cities: { name: string; timeZone: string }[];
+  start: Date;
+  end: Date;
+  durationMinutes: number;
+  labels: { meetingTime: string; duration: string };
+}) {
+  const [main] = cities;
+  const lines: string[] = [];
+  if (main) {
+    const headline = new Intl.DateTimeFormat(locale, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: main.timeZone,
+    }).format(start);
+    lines.push(
+      labels.meetingTime.replace("{time}", `${headline} (${main.name})`),
+    );
+  }
+  lines.push(
+    labels.duration.replace(
+      "{duration}",
+      formatDuration(locale, durationMinutes),
+    ),
+  );
+  for (const city of cities) {
+    const range = new Intl.DateTimeFormat(locale, {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: city.timeZone,
+    }).formatRange(start, end);
+    const offset = formatUtcOffset(getOffsetMinutes(city.timeZone, start));
+    lines.push(`${city.name}: ${range} (${offset}, ${city.timeZone})`);
+  }
+  return lines.join("\n");
 }
