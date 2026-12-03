@@ -14,6 +14,7 @@ import {
   SectionSplit,
   SectionTitle,
 } from "@/components/section";
+import { GlobeGraphic } from "@/components/tools/time-zone-planner/globe-graphic";
 import type { TimeZonePlannerLabels } from "@/components/tools/time-zone-planner/planner";
 import { TimeZonePlanner } from "@/components/tools/time-zone-planner/planner";
 import { getTranslation } from "@/i18n/server";
@@ -327,56 +328,59 @@ export default async function Page(props: {
         </SectionContent>
       </Section>
 
-      <SectionSplit>
-        <SectionHeading>
-          <SectionTitle>
-            <Trans
-              t={t}
-              i18n={i18n}
-              ns="home"
-              i18nKey="timeZonePlannerWorldClockTitle"
-              defaults="World clock vs meeting planner"
-            />
-          </SectionTitle>
-        </SectionHeading>
-        <SectionContent>
-          <Prose>
-            <p>
-              {
-                <Trans
-                  t={t}
-                  i18n={i18n}
-                  ns="home"
-                  i18nKey="timeZonePlannerWorldClock1"
-                  defaults="A world clock tells you what time it is somewhere else right now. A meeting planner answers a different question: when is everyone awake and at work at the same time? Lining up each city's working hours on one timeline makes the overlap visible at a glance."
-                />
-              }
-            </p>
-            <p>
-              {
-                <Trans
-                  t={t}
-                  i18n={i18n}
-                  ns="home"
-                  i18nKey="timeZonePlannerWorldClock2"
-                  defaults="Daylight saving time is where most scheduling mistakes happen. The United States and Europe change their clocks on different weekends, so for a few weeks each spring and autumn the usual gap shrinks or grows by an hour. Most of Asia and Africa never change their clocks, the southern hemisphere changes in the opposite direction, and London is only on UTC+0 in winter."
-                />
-              }
-            </p>
-            <p>
-              {
-                <Trans
-                  t={t}
-                  i18n={i18n}
-                  ns="home"
-                  i18nKey="timeZonePlannerWorldClock3"
-                  defaults="This planner uses the time zone rules for the date you pick, so the offsets you see are the ones that will apply on the day."
-                />
-              }
-            </p>
-          </Prose>
-        </SectionContent>
-      </SectionSplit>
+      <Section className="lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-center lg:gap-x-16">
+        <div>
+          <SectionHeading>
+            <SectionTitle>
+              <Trans
+                t={t}
+                i18n={i18n}
+                ns="home"
+                i18nKey="timeZonePlannerWorldClockTitle"
+                defaults="World clock vs meeting planner"
+              />
+            </SectionTitle>
+          </SectionHeading>
+          <SectionContent>
+            <Prose>
+              <p>
+                {
+                  <Trans
+                    t={t}
+                    i18n={i18n}
+                    ns="home"
+                    i18nKey="timeZonePlannerWorldClock1"
+                    defaults="A world clock tells you what time it is somewhere else right now. A meeting planner answers a different question: when is everyone awake and at work at the same time? Lining up each city's working hours on one timeline makes the overlap visible at a glance."
+                  />
+                }
+              </p>
+              <p>
+                {
+                  <Trans
+                    t={t}
+                    i18n={i18n}
+                    ns="home"
+                    i18nKey="timeZonePlannerWorldClock2"
+                    defaults="Daylight saving time is where most scheduling mistakes happen. The United States and Europe change their clocks on different weekends, so for a few weeks each spring and autumn the usual gap shrinks or grows by an hour. Most of Asia and Africa never change their clocks, the southern hemisphere changes in the opposite direction, and London is only on UTC+0 in winter."
+                  />
+                }
+              </p>
+              <p>
+                {
+                  <Trans
+                    t={t}
+                    i18n={i18n}
+                    ns="home"
+                    i18nKey="timeZonePlannerWorldClock3"
+                    defaults="This planner uses the time zone rules for the date you pick, so the offsets you see are the ones that will apply on the day."
+                  />
+                }
+              </p>
+            </Prose>
+          </SectionContent>
+        </div>
+        <GlobeGraphic className="mx-auto mt-10 max-w-xs lg:mt-0 lg:max-w-sm" />
+      </Section>
 
       <SectionSplit>
         <SectionHeading>
