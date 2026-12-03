@@ -167,7 +167,9 @@ function CustomDuration({
               onChange(minutes);
             }
           }}
-          className="h-full w-14 rounded-l-full bg-transparent px-3 text-center tabular-nums outline-none"
+          // Sized to its digits so the unit reads straight after the number
+          style={{ width: `calc(${Math.max(draft.length, 1)}ch + 0.75rem)` }}
+          className="h-full rounded-l-full bg-transparent pl-3 text-right tabular-nums outline-none"
         />
         <div className="relative h-full">
           <select
@@ -183,7 +185,7 @@ function CustomDuration({
               setUnit(nextUnit);
               setDraft(String(amount));
             }}
-            className="h-full cursor-pointer appearance-none rounded-r-full bg-transparent pr-8 pl-3 outline-none"
+            className="h-full cursor-pointer appearance-none rounded-r-full bg-transparent pr-8 pl-1 outline-none"
           >
             <option value="minutes">{labels.customDurationMinutes}</option>
             <option value="hours">{labels.customDurationHours}</option>
