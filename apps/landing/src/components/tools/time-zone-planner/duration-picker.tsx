@@ -1,7 +1,7 @@
 "use client";
 
 import { cn, passwordManagerIgnoreProps } from "@rallly/ui";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronsUpDownIcon } from "lucide-react";
 import * as React from "react";
 import type { DurationUnit } from "./state";
 import {
@@ -82,7 +82,7 @@ export function DurationPicker({
           }}
           className={cn(
             className,
-            "cursor-pointer appearance-none pr-8 outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+            "cursor-pointer appearance-none pr-8 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
           )}
         >
           {durations.map((minutes) => (
@@ -92,9 +92,9 @@ export function DurationPicker({
           ))}
           <option value={CUSTOM}>{labels.customDuration}</option>
         </select>
-        <ChevronDownIcon
+        <ChevronsUpDownIcon
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-gray-500"
+          className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 opacity-50"
         />
       </div>
       {isCustom ? (
@@ -146,7 +146,7 @@ function CustomDuration({
       <fieldset
         aria-label={labels.customDurationGroup}
         className={cn(
-          "m-0 inline-flex h-8 min-w-0 items-stretch rounded-full border-0 bg-gray-100 p-0 text-gray-700 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40",
+          "m-0 inline-flex h-9 min-w-0 items-stretch rounded-control border-0 bg-foreground/5 p-0 text-foreground text-sm ring-1 ring-button-outline ring-inset has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
           !valid && "ring-2 ring-amber-700",
         )}
       >
@@ -168,8 +168,8 @@ function CustomDuration({
             }
           }}
           // Sized to its digits so the unit reads straight after the number
-          style={{ width: `calc(${Math.max(draft.length, 1)}ch + 0.75rem)` }}
-          className="h-full rounded-l-full bg-transparent pl-3 text-right tabular-nums outline-none"
+          style={{ width: `calc(${Math.max(draft.length, 1)}ch + 0.625rem)` }}
+          className="h-full rounded-l-control bg-transparent pl-2.5 text-right tabular-nums outline-none"
         />
         <div className="relative h-full">
           <select
@@ -185,14 +185,14 @@ function CustomDuration({
               setUnit(nextUnit);
               setDraft(String(amount));
             }}
-            className="h-full cursor-pointer appearance-none rounded-r-full bg-transparent pr-8 pl-1 outline-none"
+            className="h-full cursor-pointer appearance-none rounded-r-control bg-transparent pr-8 pl-1 outline-none"
           >
             <option value="minutes">{labels.customDurationMinutes}</option>
             <option value="hours">{labels.customDurationHours}</option>
           </select>
-          <ChevronDownIcon
+          <ChevronsUpDownIcon
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-gray-500"
+            className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 opacity-50"
           />
         </div>
       </fieldset>

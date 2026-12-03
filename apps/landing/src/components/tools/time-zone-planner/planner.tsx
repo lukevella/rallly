@@ -340,8 +340,9 @@ export function TimeZonePlanner({
     setPicking(false);
   };
 
-  const chip =
-    "h-8 rounded-full bg-gray-100 px-3 text-gray-700 text-sm ring-0 hover:bg-gray-200";
+  // The shared select trigger's look, on native controls
+  const control =
+    "h-9 rounded-control bg-foreground/5 px-2.5 text-foreground text-sm ring-1 ring-button-outline ring-inset transition-[background-color,box-shadow] hover:bg-foreground/10";
 
   return (
     <div>
@@ -350,11 +351,11 @@ export function TimeZonePlanner({
         <div className="flex flex-wrap items-center gap-2">
           <label
             className={cn(
-              chip,
-              "relative inline-flex items-center gap-1.5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40",
+              control,
+              "relative inline-flex items-center gap-2 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
             )}
           >
-            <CalendarIcon className="size-3.5 text-gray-500" />
+            <CalendarIcon className="size-4 opacity-50" />
             <span>{dateLabel}</span>
             <input
               ref={dateInputRef}
@@ -377,7 +378,7 @@ export function TimeZonePlanner({
           <DurationPicker
             value={state.duration}
             labels={labels}
-            className={chip}
+            className={control}
             onChange={(duration) =>
               setState((s) =>
                 s.duration === duration
@@ -393,14 +394,12 @@ export function TimeZonePlanner({
           <TimeFormatSelect
             value={hour12 ? "12h" : "24h"}
             labels={labels}
-            className={chip}
+            className={control}
             onChange={(timeFormat) => setState((s) => ({ ...s, timeFormat }))}
           />
           {state.participants.length < MAX_PARTICIPANTS ? (
             <Popover open={picking} onOpenChange={setPicking}>
-              <PopoverTrigger
-                render={<Button variant="ghost" className={chip} />}
-              >
+              <PopoverTrigger render={<Button />}>
                 <PlusIcon />
                 {labels.addCity}
               </PopoverTrigger>

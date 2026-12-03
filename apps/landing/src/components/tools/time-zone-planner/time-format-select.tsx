@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@rallly/ui";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronsUpDownIcon } from "lucide-react";
 import type { TimeFormat } from "./state";
 
 export type TimeFormatLabels = {
@@ -29,15 +29,15 @@ export function TimeFormatSelect({
         onChange={(e) => onChange(e.target.value === "24h" ? "24h" : "12h")}
         className={cn(
           className,
-          "cursor-pointer appearance-none pr-8 outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+          "cursor-pointer appearance-none pr-8 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
         )}
       >
         <option value="12h">{labels.timeFormat12h}</option>
         <option value="24h">{labels.timeFormat24h}</option>
       </select>
-      <ChevronDownIcon
+      <ChevronsUpDownIcon
         aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-gray-500"
+        className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 opacity-50"
       />
     </div>
   );
