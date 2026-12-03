@@ -21,17 +21,18 @@ export function PollPageShellSkeleton() {
           <div aria-hidden className="mt-1 flex h-5 items-center px-4">
             <Skeleton className="h-4 w-48" />
           </div>
-          {/* As tall as the real tabs, so nothing shifts when they load. */}
-          <div
-            aria-hidden
-            className="mx-4 mt-5 flex h-11 items-center gap-6 border-border border-b"
-          >
+        </PageColumn>
+      </PageHeader>
+      {/* As tall as the real tabs, so nothing shifts when they load. */}
+      <div aria-hidden className="mt-5 border-border border-b">
+        <PageColumn>
+          <div className="mx-4 -mb-px flex h-11 items-center gap-6">
             <Skeleton className="h-4 w-16" />
             <Skeleton className="h-4 w-16" />
             <Skeleton className="h-4 w-16" />
           </div>
         </PageColumn>
-      </PageHeader>
+      </div>
       <PageContent />
     </PageShell>
   );
