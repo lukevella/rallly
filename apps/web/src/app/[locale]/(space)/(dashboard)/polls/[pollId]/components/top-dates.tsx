@@ -8,13 +8,15 @@ import { ArrowRightIcon, CalendarCheckIcon, StarIcon } from "lucide-react";
 import React from "react";
 import { Link } from "@/components/link";
 import { usePoll } from "@/features/poll/client";
-import { optionZone } from "@/features/poll/components/option-date";
+import {
+  OptionDateTile,
+  optionZone,
+} from "@/features/poll/components/option-date";
 import {
   bestOptionIds,
   pollEventProperties,
   rankOptionsByPopularity,
 } from "@/features/poll/utils";
-import { EventCalendarCard } from "@/features/scheduled-event/components/event-date-time";
 import { Trans } from "@/i18n/client";
 import { useDateTime } from "@/lib/datetime/client";
 import { AvailabilityPopover } from "./availability-popover";
@@ -154,7 +156,7 @@ export function TopDates({
                 {/* Chip, date and action on one grid, the bar under the date, so
                 dates line up with the runners up below. */}
                 <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 p-5">
-                  <OptionCalendarCard option={leader} timeZone={timeZone} />
+                  <OptionDateTile option={leader} floating={floating} />
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <p className="flex items-center gap-1 font-medium text-amber-600 text-xs leading-4 dark:text-amber-400">
                       <StarIcon
@@ -239,7 +241,7 @@ function DateRows({
     <ul className="divide-y divide-button-outline">
       {options.map((option) => (
         <li key={option.id} className="flex items-center gap-4 px-5 py-3">
-          <OptionCalendarCard option={option} timeZone={timeZone} />
+          <OptionDateTile option={option} floating={timeZone === null} />
           <div className="min-w-0 flex-1">
             <OptionLabel option={option} floating={timeZone === null} />
           </div>
@@ -306,24 +308,6 @@ function AvailabilityRow({
         />
       </div>
     </div>
-  );
-}
-
-/** The month and day chip used for scheduled events. */
-function OptionCalendarCard({
-  option,
-  timeZone,
-}: {
-  option: Option;
-  timeZone: string | null;
-}) {
-  return (
-    <EventCalendarCard
-      start={option.startTime}
-      allDay={option.duration === 0}
-      timeZone={timeZone}
-      className="size-10 rounded-lg"
-    />
   );
 }
 
