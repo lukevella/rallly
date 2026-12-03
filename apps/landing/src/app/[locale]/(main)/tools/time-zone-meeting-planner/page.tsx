@@ -91,7 +91,7 @@ export default async function Page(props: {
   const labels: TimeZonePlannerLabels = {
     title: t("timeZonePlannerTitle", {
       ns: "home",
-      defaultValue: "Find a time",
+      defaultValue: "Meeting planner",
     }),
     date: t("timeZonePlannerDate", { ns: "home", defaultValue: "Date" }),
     duration: t("timeZonePlannerDuration", {
