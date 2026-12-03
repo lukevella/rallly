@@ -324,7 +324,7 @@ export function TimeZonePlanner({
               <PopoverContent
                 align="end"
                 positionMethod="fixed"
-                className="w-72 gap-0 p-0"
+                className="w-72 gap-0 overflow-hidden p-0"
               >
                 <CityPicker labels={labels} onSelect={addCity} />
               </PopoverContent>
