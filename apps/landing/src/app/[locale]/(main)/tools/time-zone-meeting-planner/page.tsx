@@ -28,9 +28,7 @@ import { getAlternates } from "@/lib/alternates";
 const path = "/tools/time-zone-meeting-planner";
 
 function Steps({ children }: { children: React.ReactNode }) {
-  return (
-    <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{children}</ol>
-  );
+  return <ol className="grid gap-4 sm:grid-cols-2">{children}</ol>;
 }
 
 function Step({
@@ -55,9 +53,11 @@ function Step({
         </div>
         <div
           aria-hidden="true"
-          className="flex h-44 items-center justify-center"
+          className="flex h-56 items-center justify-center"
         >
-          <div className="w-full max-w-56">{illustration}</div>
+          <div className="flex w-full max-w-72 justify-center">
+            {illustration}
+          </div>
         </div>
       </div>
       <div className="p-3">
