@@ -79,11 +79,21 @@ export function formatUtcOffset(minutes: number) {
 export function zonedWallTime(date: string, minutes: number, timeZone: string) {
   const { year, month, day } = parseDate(date);
   const utcWall = Date.UTC(year, month - 1, day, 0, minutes);
-  // Guess with the offset at the UTC reading, then correct with the offset at the guess
-  const guess =
-    utcWall - getOffsetMinutes(timeZone, new Date(utcWall)) * MINUTE;
+  // A transition near this wall time sits between the offsets a day either
+  // side of it, so the instant uses one of those two
+  const before = getOffsetMinutes(timeZone, new Date(utcWall - DAY));
+  const after = getOffsetMinutes(timeZone, new Date(utcWall + DAY));
+  const matches = [before, after]
+    .map((offset) => utcWall - offset * MINUTE)
+    .filter(
+      (instant) =>
+        getOffsetMinutes(timeZone, new Date(instant)) ===
+        (utcWall - instant) / MINUTE,
+    );
+  // A repeated time takes its first occurrence; a time in a gap matches
+  // neither and is read with the offset before the gap (RFC 5545)
   return new Date(
-    utcWall - getOffsetMinutes(timeZone, new Date(guess)) * MINUTE,
+    matches.length ? Math.min(...matches) : utcWall - before * MINUTE,
   );
 }
 

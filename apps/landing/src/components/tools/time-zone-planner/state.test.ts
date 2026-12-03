@@ -6,6 +6,7 @@ import {
   isValidDuration,
   parseAmount,
   parseState,
+  reanchor,
   removeCity,
   STATE_PARAMS,
   serializeState,
@@ -77,25 +78,54 @@ describe("removeCity", () => {
       ...state,
       participants: [{ cityId: "london" }],
     };
-    expect(removeCity(one, 0, () => 0).participants).toHaveLength(1);
+    expect(removeCity(one, 0).participants).toHaveLength(1);
   });
 
   it("re-anchors the selection when the first city goes", () => {
-    const next = removeCity({ ...state, startMinute: 1020 }, 0, () => -240);
+    // 17:00 in Dubai is 13:00 in London
+    const next = removeCity({ ...state, startMinute: 1020 }, 0);
     expect(next.participants).toEqual([{ cityId: "london" }]);
+    expect(next.date).toBe(state.date);
     expect(next.startMinute).toBe(780);
   });
 
   it("leaves the selection alone for other rows", () => {
-    const next = removeCity({ ...state, startMinute: 1020 }, 1, () => -240);
+    const next = removeCity({ ...state, startMinute: 1020 }, 1);
     expect(next.participants).toEqual([{ cityId: "dubai" }]);
     expect(next.startMinute).toBe(1020);
   });
 
-  it("clamps a shifted selection into the day", () => {
+  it("moves the date when the new anchor is on another day", () => {
+    // 14:00 in London on 2 December is 03:00 on 3 December in Auckland
+    const next = removeCity(
+      {
+        ...state,
+        participants: [{ cityId: "london" }, { cityId: "auckland" }],
+        date: "2026-12-02",
+        startMinute: 840,
+      },
+      0,
+    );
+    expect(next.date).toBe("2026-12-03");
+    expect(next.startMinute).toBe(180);
+  });
+
+  it("moves the date back for an anchor behind the old one", () => {
+    // 01:00 in Dubai is 21:00 the evening before in London
+    const next = removeCity({ ...state, startMinute: 60 }, 0);
+    expect(next.date).toBe("2026-12-01");
+    expect(next.startMinute).toBe(1260);
+  });
+});
+
+describe("reanchor", () => {
+  it("keeps the same instant on another city's clock", () => {
     expect(
-      removeCity({ ...state, startMinute: 60 }, 0, () => -240).startMinute,
-    ).toBe(0);
+      reanchor(
+        { ...defaultState, date: "2026-12-02", startMinute: 840 },
+        "Pacific/Auckland",
+      ),
+    ).toEqual({ date: "2026-12-03", startMinute: 180 });
   });
 });
 

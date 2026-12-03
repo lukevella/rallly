@@ -1,4 +1,5 @@
 import { getCity } from "./cities";
+import { getLocalParts, zonedWallTime } from "./time";
 
 export const durations = [30, 45, 60, 90, 120] as const;
 export const MIN_DURATION = 5;
@@ -148,17 +149,38 @@ export function serializeState(state: PlannerState) {
   return `?${params.toString()}`;
 }
 
+export function addDays(date: string, days: number) {
+  const [y = 0, m = 1, d = 1] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+export function anchorTimeZone(state: PlannerState) {
+  return getCity(state.participants[0]?.cityId ?? "")?.timeZone ?? "UTC";
+}
+
+/**
+ * The selection's date and start minute on another city's clock, at the
+ * same instant. The date moves with it when that city is already on the
+ * next day or still on the previous one.
+ */
+export function reanchor(state: PlannerState, timeZone: string) {
+  const instant = zonedWallTime(
+    state.date,
+    state.startMinute,
+    anchorTimeZone(state),
+  );
+  const { minutes, dayDelta } = getLocalParts(timeZone, instant, state.date);
+  return {
+    date: addDays(state.date, dayDelta),
+    startMinute: clampStartMinute(minutes, state.duration),
+  };
+}
+
 /**
  * Remove a participant. The first participant anchors the timeline, so
- * removing it re-expresses the selection against the next participant's
- * midnight; `getShiftMinutes` returns old anchor midnight minus new anchor
- * midnight, in minutes.
+ * removing it re-expresses the selection on the next participant's clock.
  */
-export function removeCity(
-  state: PlannerState,
-  index: number,
-  getShiftMinutes: (newAnchorCityId: string) => number,
-): PlannerState {
+export function removeCity(state: PlannerState, index: number): PlannerState {
   if (state.participants.length <= 1) {
     return state;
   }
@@ -167,12 +189,6 @@ export function removeCity(
   if (index !== 0 || !newAnchor) {
     return { ...state, participants };
   }
-  return {
-    ...state,
-    participants,
-    startMinute: clampStartMinute(
-      state.startMinute + getShiftMinutes(newAnchor.cityId),
-      state.duration,
-    ),
-  };
+  const timeZone = getCity(newAnchor.cityId)?.timeZone ?? "UTC";
+  return { ...state, participants, ...reanchor(state, timeZone) };
 }

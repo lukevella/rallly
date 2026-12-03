@@ -146,6 +146,24 @@ describe("zonedWallTime", () => {
       zonedWallTime("2026-11-01", 1380, "America/New_York").toISOString(),
     ).toBe("2026-11-02T04:00:00.000Z");
   });
+
+  it("moves a time in the spring forward gap later, as RFC 5545 does", () => {
+    // 02:30 does not exist in New York on 2026-03-08; read it with the
+    // offset before the gap, which lands on 03:30 EDT
+    expect(
+      zonedWallTime("2026-03-08", 150, "America/New_York").toISOString(),
+    ).toBe("2026-03-08T07:30:00.000Z");
+    expect(zonedWallTime("2026-03-29", 90, "Europe/London").toISOString()).toBe(
+      "2026-03-29T01:30:00.000Z",
+    );
+  });
+
+  it("takes the first of a repeated time", () => {
+    // 01:30 happens twice in New York on 2026-11-01; EDT comes first
+    expect(
+      zonedWallTime("2026-11-01", 90, "America/New_York").toISOString(),
+    ).toBe("2026-11-01T05:30:00.000Z");
+  });
 });
 
 describe("prefers12Hour", () => {

@@ -26,11 +26,14 @@ import GoogleCalendarIcon from "./google-calendar.svg";
 import { PlannerRow } from "./planner-row";
 import type { PlannerState } from "./state";
 import {
+  addDays,
+  anchorTimeZone,
   clampStartMinute,
   defaultState,
   isValidDate,
   MAX_PARTICIPANTS,
   parseState,
+  reanchor,
   removeCity,
   STATE_PARAMS,
   STEP_MINUTES,
@@ -75,11 +78,6 @@ const MINUTE = 60_000;
 const DAY_MINUTES = 24 * 60;
 const URL_WRITE_DELAY = 300;
 
-function nextDay(date: string) {
-  const [y = 0, m = 1, d = 1] = date.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
-}
-
 function todayIn(timeZone: string) {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone,
@@ -89,10 +87,6 @@ function todayIn(timeZone: string) {
   }).format(new Date());
 }
 
-function anchorZone(state: PlannerState) {
-  return getCity(state.participants[0]?.cityId ?? "")?.timeZone ?? "UTC";
-}
-
 /** Minutes after the anchor date's midnight on `timeZone`'s wall clock */
 function wallMinute(timeZone: string, instant: Date, date: string) {
   const { minutes, dayDelta } = getLocalParts(timeZone, instant, date);
@@ -100,15 +94,7 @@ function wallMinute(timeZone: string, instant: Date, date: string) {
 }
 
 function slotStartOf(state: PlannerState) {
-  return zonedWallTime(state.date, state.startMinute, anchorZone(state));
-}
-
-/** Startminute re-expressed on another anchor's wall clock, same instant */
-function reanchoredStart(state: PlannerState, timeZone: string) {
-  return clampStartMinute(
-    wallMinute(timeZone, slotStartOf(state), state.date),
-    state.duration,
-  );
+  return zonedWallTime(state.date, state.startMinute, anchorTimeZone(state));
 }
 
 export function TimeZonePlanner({
@@ -128,11 +114,12 @@ export function TimeZonePlanner({
 
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    let next = parseState(window.location.search, defaultState);
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (!params.has("d")) {
-      next = { ...next, date: todayIn(zone) };
-    }
+    // A missing or invalid date both mean today, on the visitor's calendar
+    let next = parseState(window.location.search, {
+      ...defaultState,
+      date: todayIn(zone),
+    });
     if (!params.has("p")) {
       // Swap the first default city for the visitor's own, so the row count
       // and page height stay as rendered
@@ -141,7 +128,9 @@ export function TimeZonePlanner({
         next = {
           ...next,
           participants: [{ cityId: city.id }, ...next.participants.slice(1)],
-          startMinute: reanchoredStart(next, city.timeZone),
+          // A shared time keeps its instant; the default time is a wall
+          // time, so the visitor gets it on their own clock
+          ...(params.has("t") ? reanchor(next, city.timeZone) : {}),
         };
       }
     }
@@ -173,9 +162,9 @@ export function TimeZonePlanner({
     return () => window.clearTimeout(timeout);
   }, [ready, state]);
 
-  const zone = anchorZone(state);
+  const zone = anchorTimeZone(state);
   const dayStart = zonedMidnight(state.date, zone);
-  const dayEnd = zonedMidnight(nextDay(state.date), zone);
+  const dayEnd = zonedMidnight(addDays(state.date, 1), zone);
   const dayLength = (dayEnd.getTime() - dayStart.getTime()) / MINUTE;
   const maxStart = DAY_MINUTES - state.duration;
   const slotStart = slotStartOf(state);
@@ -212,13 +201,27 @@ export function TimeZonePlanner({
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const step = e.shiftKey ? 60 : STEP_MINUTES;
+    // Steps move by elapsed time, so the slot skips a spring forward gap
+    // instead of landing on wall times that don't exist. A repeated autumn
+    // hour can't be held as a wall time, so a step that would read back
+    // earlier falls back to stepping the wall clock.
+    const by = (minutes: number) => {
+      const target = wallMinute(
+        zone,
+        new Date(slotStart.getTime() + minutes * MINUTE),
+        state.date,
+      );
+      return Math.sign(target - state.startMinute) === Math.sign(minutes)
+        ? target
+        : state.startMinute + minutes;
+    };
     const moves: Record<string, number> = {
-      ArrowLeft: state.startMinute - step,
-      ArrowDown: state.startMinute - step,
-      ArrowRight: state.startMinute + step,
-      ArrowUp: state.startMinute + step,
-      PageDown: state.startMinute - 60,
-      PageUp: state.startMinute + 60,
+      ArrowLeft: by(-step),
+      ArrowDown: by(-step),
+      ArrowRight: by(step),
+      ArrowUp: by(step),
+      PageDown: by(-60),
+      PageUp: by(60),
       Home: 0,
       End: maxStart,
     };
@@ -450,13 +453,7 @@ export function TimeZonePlanner({
             labels={labels}
             onRemove={
               rows.length > 1
-                ? () =>
-                    setState((s) =>
-                      removeCity(s, index, (cityId) => {
-                        const next = getCity(cityId)?.timeZone ?? "UTC";
-                        return reanchoredStart(s, next) - s.startMinute;
-                      }),
-                    )
+                ? () => setState((s) => removeCity(s, index))
                 : undefined
             }
           />

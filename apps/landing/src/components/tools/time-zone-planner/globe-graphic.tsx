@@ -65,19 +65,23 @@ export function GlobeGraphic({
     if (!canvas) {
       return;
     }
-    const reduceMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reduceMotion = motionQuery.matches;
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      reduceMotion = e.matches;
+    };
+    motionQuery.addEventListener("change", onMotionChange);
     const dpr = Math.min(window.devicePixelRatio, 2);
     let size = canvas.offsetWidth;
     // Start with London facing the viewer
     let phi = 4.7;
     let visible = true;
 
+    // cobe scales the drawing buffer by devicePixelRatio itself
     const globe = createGlobe(canvas, {
       devicePixelRatio: dpr,
-      width: size * dpr,
-      height: size * dpr,
+      width: size,
+      height: size,
       phi,
       theta: 0.25,
       dark: 0,
@@ -115,7 +119,7 @@ export function GlobeGraphic({
 
     const resize = new ResizeObserver(() => {
       size = canvas.offsetWidth;
-      globe.update({ width: size * dpr, height: size * dpr });
+      globe.update({ width: size, height: size });
     });
     resize.observe(canvas);
 
@@ -128,6 +132,7 @@ export function GlobeGraphic({
 
     return () => {
       window.cancelAnimationFrame(frame);
+      motionQuery.removeEventListener("change", onMotionChange);
       resize.disconnect();
       intersection.disconnect();
       globe.destroy();
