@@ -241,7 +241,7 @@ export default async function Page(props: {
             i18n={i18n}
             ns="home"
             i18nKey="timeZonePlannerIntro"
-            defaults="Compare working hours across cities and find a meeting time that works for everyone. Drag the highlighted slot to see each person's local time, then copy the times into your invite."
+            defaults="A world clock built for meetings: compare working hours across cities and find a time that works for everyone. Drag the highlighted slot to see each person's local time, then copy the times into your invite."
           />
         </p>
         <div className="-mx-4 mt-8 border-y bg-white p-4 sm:mx-0 sm:mt-12 sm:rounded-2xl sm:border sm:p-8 sm:shadow-sm">
@@ -606,7 +606,7 @@ export async function generateMetadata(props: {
     description: t("timeZonePlannerMetaDescription", {
       ns: "home",
       defaultValue:
-        "Free time zone meeting planner. Line up working hours across cities, drag to find a time that suits everyone, and share it with one link.",
+        "Free time zone meeting planner and world clock. Line up working hours across cities, drag to find a time that suits everyone, and share it with one link.",
     }),
   };
 }
