@@ -14,6 +14,12 @@ import {
   SectionTitle,
 } from "@/components/section";
 import { GlobeGraphic } from "@/components/tools/time-zone-planner/globe-graphic";
+import {
+  AddCitiesIllustration,
+  FindOverlapIllustration,
+  PickDateIllustration,
+  ShareTimesIllustration,
+} from "@/components/tools/time-zone-planner/how-to-illustrations";
 import type { TimeZonePlannerLabels } from "@/components/tools/time-zone-planner/planner";
 import { TimeZonePlanner } from "@/components/tools/time-zone-planner/planner";
 import { getTranslation } from "@/i18n/server";
@@ -22,28 +28,44 @@ import { getAlternates } from "@/lib/alternates";
 const path = "/tools/time-zone-meeting-planner";
 
 function Steps({ children }: { children: React.ReactNode }) {
-  return <ol className="grid gap-x-12 gap-y-8 sm:grid-cols-2">{children}</ol>;
+  return (
+    <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{children}</ol>
+  );
 }
 
 function Step({
   number,
   title,
+  illustration,
   children,
 }: {
   number: number;
   title: React.ReactNode;
+  illustration: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <li>
-      <span
-        aria-hidden="true"
-        className="mb-3 flex size-7 items-center justify-center rounded-full bg-gray-200 font-medium text-gray-700 text-sm tabular-nums"
-      >
-        {number}
-      </span>
-      <h3 className="font-medium text-gray-800">{title}</h3>
-      <p className="mt-1 text-gray-500 leading-relaxed">{children}</p>
+    <li className="rounded-2xl border bg-white p-1">
+      <div className="space-y-4 rounded-xl border bg-gray-100 p-4">
+        <div
+          aria-hidden="true"
+          className="font-mono text-gray-400 text-xs uppercase tabular-nums tracking-wide"
+        >
+          {`0${number}`}
+        </div>
+        <div
+          aria-hidden="true"
+          className="flex h-44 items-center justify-center"
+        >
+          <div className="w-full max-w-56">{illustration}</div>
+        </div>
+      </div>
+      <div className="p-3">
+        <h3 className="font-medium text-gray-900">{title}</h3>
+        <p className="mt-2 text-pretty text-base/6 text-gray-500 sm:text-sm/5">
+          {children}
+        </p>
+      </div>
     </li>
   );
 }
@@ -237,6 +259,7 @@ export default async function Page(props: {
           <Steps>
             <Step
               number={1}
+              illustration={<AddCitiesIllustration />}
               title={
                 <Trans
                   t={t}
@@ -259,6 +282,7 @@ export default async function Page(props: {
             </Step>
             <Step
               number={2}
+              illustration={<PickDateIllustration />}
               title={
                 <Trans
                   t={t}
@@ -281,6 +305,7 @@ export default async function Page(props: {
             </Step>
             <Step
               number={3}
+              illustration={<FindOverlapIllustration />}
               title={
                 <Trans
                   t={t}
@@ -303,6 +328,7 @@ export default async function Page(props: {
             </Step>
             <Step
               number={4}
+              illustration={<ShareTimesIllustration />}
               title={
                 <Trans
                   t={t}
