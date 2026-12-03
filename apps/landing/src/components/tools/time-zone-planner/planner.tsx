@@ -185,7 +185,7 @@ export function TimeZonePlanner({
 
   const time = (timeZone: string) =>
     new Intl.DateTimeFormat(locale, {
-      hour: "2-digit",
+      hour: "numeric",
       minute: "2-digit",
       timeZone,
     });

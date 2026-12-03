@@ -18,12 +18,12 @@ export type PlannerState = {
 
 export const defaultState: PlannerState = {
   participants: [
-    { cityId: "dubai" },
     { cityId: "london" },
     { cityId: "new-york" },
+    { cityId: "berlin" },
   ],
   date: "2026-12-02",
-  startMinute: 17 * 60,
+  startMinute: 14 * 60,
   duration: 60,
 };
 

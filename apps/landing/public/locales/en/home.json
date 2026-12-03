@@ -302,7 +302,7 @@
   "timeZonePlannerStep1Title": "Add everyone's city",
   "timeZonePlannerStep2": "Choose the day of the meeting. Offsets change when clocks go forward or back, so the gap between two cities in March can differ from the gap in December.",
   "timeZonePlannerStep2Title": "Pick the date",
-  "timeZonePlannerStep3": "Darker cells are working hours, lighter ones are early mornings, evenings and nights. Drag the highlighted slot until every row shows a blue dot.",
+  "timeZonePlannerStep3": "Darker cells are working hours, lighter ones are early mornings, evenings and nights. Drag the highlighted slot until the summary says it works for everyone.",
   "timeZonePlannerStep3Title": "Find the overlap",
   "timeZonePlannerStep4": "Copy the times and paste them into your invite or chat, so everyone sees the meeting in their own local time. The page link also keeps your cities, date and time.",
   "timeZonePlannerStep4Title": "Share the times",

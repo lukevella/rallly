@@ -22,22 +22,26 @@ import { getAlternates } from "@/lib/alternates";
 const path = "/tools/time-zone-meeting-planner";
 
 function Steps({ children }: { children: React.ReactNode }) {
-  return (
-    <ol className="grid list-none gap-6 [counter-reset:step] sm:grid-cols-2">
-      {children}
-    </ol>
-  );
+  return <ol className="grid gap-x-12 gap-y-8 sm:grid-cols-2">{children}</ol>;
 }
 
 function Step({
+  number,
   title,
   children,
 }: {
+  number: number;
   title: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <li className="[counter-increment:step] before:mb-3 before:flex before:size-7 before:items-center before:justify-center before:rounded-full before:bg-gray-100 before:font-medium before:text-gray-700 before:text-sm before:content-[counter(step)]">
+    <li>
+      <span
+        aria-hidden="true"
+        className="mb-3 flex size-7 items-center justify-center rounded-full bg-gray-200 font-medium text-gray-700 text-sm tabular-nums"
+      >
+        {number}
+      </span>
       <h3 className="font-medium text-gray-800">{title}</h3>
       <p className="mt-1 text-gray-500 leading-relaxed">{children}</p>
     </li>
@@ -186,6 +190,7 @@ export default async function Page(props: {
         <SectionContent>
           <Steps>
             <Step
+              number={1}
               title={
                 <Trans
                   t={t}
@@ -207,6 +212,7 @@ export default async function Page(props: {
               }
             </Step>
             <Step
+              number={2}
               title={
                 <Trans
                   t={t}
@@ -228,6 +234,7 @@ export default async function Page(props: {
               }
             </Step>
             <Step
+              number={3}
               title={
                 <Trans
                   t={t}
@@ -244,11 +251,12 @@ export default async function Page(props: {
                   i18n={i18n}
                   ns="home"
                   i18nKey="timeZonePlannerStep3"
-                  defaults="Darker cells are working hours, lighter ones are early mornings, evenings and nights. Drag the highlighted slot until every row shows a blue dot."
+                  defaults="Darker cells are working hours, lighter ones are early mornings, evenings and nights. Drag the highlighted slot until the summary says it works for everyone."
                 />
               }
             </Step>
             <Step
+              number={4}
               title={
                 <Trans
                   t={t}

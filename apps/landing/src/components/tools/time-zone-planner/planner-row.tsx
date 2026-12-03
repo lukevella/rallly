@@ -51,7 +51,7 @@ export function PlannerRow({
   const offset = formatUtcOffset(getOffsetMinutes(city.timeZone, slotStart));
   const works = isWithinWorkingHours(city.timeZone, slotStart, durationMinutes);
   const time = new Intl.DateTimeFormat(locale, {
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
     timeZone: city.timeZone,
   });
@@ -65,8 +65,8 @@ export function PlannerRow({
 
   return (
     <div className="group/row">
-      <div className="mb-2 flex items-end justify-between gap-4">
-        <div className="min-w-0">
+      <div className="mb-2 flex items-end justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1">
             <span className="truncate font-medium text-gray-800">
               {city.name}
@@ -92,7 +92,7 @@ export function PlannerRow({
               onChange={(e) => onNameChange(e.target.value)}
               placeholder={labels.personName}
               aria-label={`${labels.personName} (${city.name})`}
-              className="field-sizing-content min-w-12 max-w-40 rounded-sm bg-transparent outline-none placeholder:text-gray-400 focus-visible:ring-2 focus-visible:ring-primary/30"
+              className="field-sizing-content min-w-[2ch] max-w-40 rounded-sm bg-transparent outline-none placeholder:text-gray-400 focus-visible:ring-2 focus-visible:ring-primary/30"
             />
             <span aria-hidden="true" className="px-1.5">
               ·
@@ -108,10 +108,10 @@ export function PlannerRow({
               works ? "bg-primary" : "bg-amber-400",
             )}
           />
-          <span className="font-medium text-2xl text-gray-800 tabular-nums tracking-tight sm:text-3xl">
+          <span className="font-medium text-gray-800 text-xl tabular-nums tracking-tight sm:text-3xl">
             {time.format(slotStart)}
           </span>
-          <span className="text-gray-500 text-sm tabular-nums">
+          <span className="text-gray-500 text-xs tabular-nums sm:text-sm">
             {labels.to} {time.format(slotEnd)}{" "}
             <span className="hidden sm:inline">
               {weekday.format(slotStart)}
