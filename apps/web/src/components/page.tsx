@@ -17,9 +17,10 @@ function MobileMenuButton() {
   );
 }
 
-// Fills the dashboard shell's bounded main area. `nav` goes in the full width
-// bar above the title (a back link); the bar is there on every page, empty or
-// not, and stays put. Everything below it, title included, scrolls together.
+// Fills the dashboard shell's main area. `nav` goes in the full width bar
+// above the title (a back link); the bar is there on every page, empty or
+// not, and sticks to the top of the viewport. Everything below it, title
+// included, scrolls with the document.
 export function PageShell({
   children,
   nav,
@@ -38,7 +39,7 @@ export function PageShell({
   className?: string;
 }>) {
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col", className)}>
+    <div className={cn("flex flex-1 flex-col", className)}>
       <PageScrollFrame
         nav={nav}
         navActions={
@@ -62,7 +63,7 @@ export function PageHeader({
   children,
   className,
 }: React.PropsWithChildren<{ className?: string }>) {
-  return <div className={cn("shrink-0", className)}>{children}</div>;
+  return <div className={cn("shrink-0 pt-2", className)}>{children}</div>;
 }
 
 // The page title, at the top of a centred column (PageColumn) with the
@@ -156,10 +157,8 @@ export function PageToolbarSkeleton({
   );
 }
 
-// Centres a page's header and content in a max-w-4xl column. The scroll
-// area stays full width so the scrollbar sits at the edge of the main area.
-// Children bring their own px-4, so the gutter is 16px on small screens and
-// 32px from md.
+// Centres a page's header and content in a max-w-4xl column. Children bring
+// their own px-4, so the gutter is 16px on small screens and 32px from md.
 export function PageColumn({
   children,
   className,

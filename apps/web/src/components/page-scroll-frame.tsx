@@ -4,10 +4,11 @@ import { cn } from "@rallly/ui";
 import React from "react";
 
 /**
- * PageShell's scroll area, the whole page height, with the top bar stuck to
- * its top. The bar gains a bottom border once the content has scrolled,
- * marking where the content slides under it. The scrollbar's space is always
- * kept, so a page that scrolls and one that doesn't line up the same.
+ * PageShell's frame: the whole page height, with the top bar stuck to the
+ * top of the viewport while the document scrolls. The bar gains a bottom
+ * border once it is stuck, marking where the content slides under it. The
+ * scrollbar's space is always kept, so a page that scrolls and one that
+ * doesn't line up the same.
  */
 export function PageScrollFrame({
   nav,
@@ -17,18 +18,34 @@ export function PageScrollFrame({
   nav?: React.ReactNode;
   navActions?: React.ReactNode;
 }>) {
+  const sentinelRef = React.useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = React.useState(false);
+
+  React.useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+    // The sentinel sits where the bar starts, so it leaves the viewport the
+    // moment the bar sticks.
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry) setScrolled(!entry.isIntersecting);
+    });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <div
-      data-slot="page-scroll"
       className={cn(
-        "relative flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]",
+        "relative flex flex-1 flex-col [html:has(&)]:[scrollbar-gutter:stable]",
         // Breathing room where the hidden empty bar would be.
-        !nav && !navActions && "max-md:pt-4",
+        !nav && !navActions && "max-md:pt-2",
       )}
-      onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
     >
+      <div
+        ref={sentinelRef}
+        aria-hidden
+        className="pointer-events-none absolute top-0 h-px w-px"
+      />
       <div
         className={cn(
           // Always a border, transparent at the top, so the bar never resizes.

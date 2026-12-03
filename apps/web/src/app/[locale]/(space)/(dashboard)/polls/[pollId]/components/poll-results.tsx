@@ -65,7 +65,7 @@ import { RelativeTime } from "@/lib/datetime/relative-time";
 import { AvailabilityPopover } from "./availability-popover";
 import { ChatBubble } from "./chat-bubble";
 import { FinalizeDialog } from "./finalize-dialog";
-import { PollSectionEmpty } from "./poll-section";
+import { PollPanel, PollSectionEmpty } from "./poll-section";
 import type { ResultsView } from "./results-view-cookie";
 import { parseResultsView, RESULTS_VIEW_COOKIE } from "./results-view-cookie";
 
@@ -190,9 +190,11 @@ export function PollResults({
   return (
     // The tab names the section; the card's header carries the count and controls.
     <section aria-label={t("pollResultsLabel", { defaultValue: "Results" })}>
-      <div className="overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]">
+      {/* Clips rather than hides its overflow: a hidden overflow is a scroll
+          container, and the list's month rows stick to the page, not to it. */}
+      <PollPanel className="overflow-clip">
         {/* The card's own header: how many responded, and how to view them. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-button-outline border-b px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-button-outline border-b px-(--panel-inset) py-3">
           <h2 className="font-medium text-sm">
             <Trans
               i18nKey="pollResultsResponseCount"
@@ -271,7 +273,7 @@ export function PollResults({
           ) : null}
         </div>
         {rows.length === 0 ? (
-          <div className="p-5">
+          <div className="p-(--panel-inset)">
             <PollSectionEmpty>
               <Trans
                 i18nKey="pollResultsEmpty"
@@ -307,7 +309,7 @@ export function PollResults({
             optionId={pickedOptionId}
           />
         ) : null}
-      </div>
+      </PollPanel>
     </section>
   );
 }
@@ -511,9 +513,10 @@ function OptionDay({
     locale,
     timeZone: optionZone(option, floating).timeZone ?? timeZone ?? "UTC",
   });
-  // Right aligned in its column, so the day numbers line up.
+  // Right aligned in its column, so the day numbers line up; phones read it
+  // left aligned, like the rest of their two line rows.
   return (
-    <span className="justify-self-end">
+    <span className="justify-self-end max-sm:justify-self-start">
       <DayLabel weekday={weekday} day={day} />
     </span>
   );
@@ -536,7 +539,7 @@ function OptionTime({
   const zone = optionZone(option, floating);
   if (!showEnd) {
     return (
-      <span className="whitespace-nowrap text-end tabular-nums">
+      <span className="whitespace-nowrap text-end tabular-nums max-sm:text-start">
         {option.duration > 0
           ? formatDateTime(option.startTime, "time", zone)
           : null}
@@ -554,8 +557,8 @@ function OptionTime({
   }
   const end = new Date(option.startTime.getTime() + option.duration * 60_000);
   return (
-    <span className="col-span-3 grid grid-cols-subgrid gap-x-2 whitespace-nowrap text-muted-foreground tabular-nums">
-      <span className="text-end text-foreground">
+    <span className="col-span-3 grid grid-cols-subgrid gap-x-2 whitespace-nowrap text-muted-foreground tabular-nums max-sm:flex max-sm:gap-x-1.5">
+      <span className="text-end text-foreground max-sm:text-start">
         {formatDateTime(option.startTime, "time", zone)}
       </span>
       <span>–</span>
@@ -665,23 +668,34 @@ function ResultsList({
     return (
       <li
         key={option.id}
-        className="col-span-full grid min-h-14 grid-cols-subgrid items-center gap-x-6 border-button-outline border-b py-3 pr-5 pl-4 last:border-b-0 hover:bg-foreground/[0.04] dark:hover:bg-foreground/[0.02]"
+        className="col-span-full grid min-h-14 grid-cols-subgrid items-center gap-x-6 border-button-outline border-b py-3 pr-5 pl-4 last:border-b-0 hover:bg-foreground/[0.04] max-sm:gap-x-3 max-sm:gap-y-2.5 max-sm:py-3.5 max-sm:pr-2 max-sm:pl-(--panel-inset) dark:hover:bg-foreground/[0.02]"
       >
+        {/* On phones a row is two lines with a grid of its own (see
+            `columns`): the date and time across the first, then the bar with
+            the count and pick button after it. */}
         <OptionDay option={option} floating={floating} />
         {hasTimes ? (
-          <OptionTime
-            option={option}
-            floating={floating}
-            showEnd={showEndTime}
-          />
+          // Its cells join the row's grid on wider screens; on phones they
+          // run inline, left aligned, across the rest of the first line.
+          <span className="contents max-sm:col-[2/-1] max-sm:flex">
+            <OptionTime
+              option={option}
+              floating={floating}
+              showEnd={showEndTime}
+            />
+          </span>
         ) : null}
-        <AvailabilityBar
-          yes={option.votes.yes}
-          ifNeedBe={option.votes.ifNeedBe}
-          total={total}
-          participantsById={participantsById}
-        />
-        <span className="flex items-center justify-end gap-2">
+        <div className="max-sm:col-[1/3] max-sm:row-start-2">
+          <AvailabilityBar
+            yes={option.votes.yes}
+            ifNeedBe={option.votes.ifNeedBe}
+            total={total}
+            participantsById={participantsById}
+          />
+        </div>
+        {/* On phones the count and pick button hang into the row's padding,
+            so their full size targets don't make the second line tall. */}
+        <span className="flex items-center justify-end gap-2 max-sm:col-3 max-sm:row-start-2 max-sm:-my-1.5">
           {/* A slot either way, so counts stay aligned down the list. */}
           <span className="flex size-4">{isBest ? <BestMarker /> : null}</span>
           <AvailabilityPopover
@@ -694,7 +708,7 @@ function ResultsList({
           />
         </span>
         {onPick && label ? (
-          <span>
+          <span className="max-sm:col-4 max-sm:row-start-2 max-sm:-my-1.5">
             <PickButton
               label={label}
               onClick={() => onPick(option, "results_star")}
@@ -705,25 +719,43 @@ function ResultsList({
     );
   };
 
+  const columns = ({ phone }: { phone: boolean }) =>
+    (phone
+      ? [
+          // The month is a row of its own. The day, then the time running
+          // to the edge; under them the bar, the count and the pick button.
+          "auto",
+          "minmax(0,1fr)",
+          "auto",
+          ...(onPick ? ["auto"] : []),
+        ]
+      : [
+          // Month, then the day.
+          "auto",
+          "auto",
+          ...(showEndTime
+            ? ["auto", "auto", "auto"]
+            : hasTimes
+              ? ["auto"]
+              : []),
+          "minmax(3rem,1fr)",
+          "auto",
+          ...(onPick ? ["auto"] : []),
+        ]
+    ).join(" ");
+
   return (
-    <div className="overflow-x-auto overscroll-x-none">
+    // Phones get no side scroll, which would trap the sticky month rows; the
+    // two line rows fit instead.
+    <div className="sm:overflow-x-auto sm:overscroll-x-none">
       <ol
-        className="grid text-sm"
-        style={{
-          gridTemplateColumns: [
-            // Month, then the day.
-            "auto",
-            "auto",
-            ...(showEndTime
-              ? ["auto", "auto", "auto"]
-              : hasTimes
-                ? ["auto"]
-                : []),
-            "minmax(3rem,1fr)",
-            "auto",
-            ...(onPick ? ["auto"] : []),
-          ].join(" "),
-        }}
+        className="grid grid-cols-(--list-cols) text-sm max-sm:grid-cols-(--list-cols-phone)"
+        style={
+          {
+            "--list-cols": columns({ phone: false }),
+            "--list-cols-phone": columns({ phone: true }),
+          } as React.CSSProperties
+        }
       >
         {months.map((month) => (
           <li
@@ -731,16 +763,18 @@ function ResultsList({
             className="col-span-full grid grid-cols-subgrid border-button-outline border-b last:border-b-0"
           >
             {/* Runs the group's height; the label sits level with its first
-                option. */}
-            <div className="border-button-outline border-r px-5">
-              <div className="flex h-16 items-center">
+                option. On phones it is its own row instead, stuck under the
+                page's top bar (h-12) while the month scrolls by, so every row
+                under it reads as part of it. */}
+            <div className="border-button-outline border-r px-5 max-sm:sticky max-sm:top-12 max-sm:z-10 max-sm:col-span-full max-sm:border-r-0 max-sm:border-b max-sm:bg-gray-50 max-sm:px-(--panel-inset) max-sm:dark:bg-[color-mix(in_oklab,var(--color-foreground)_3%,var(--color-background))]">
+              <div className="flex h-16 items-center max-sm:h-8">
                 <MonthLabel
                   month={month.parts.month}
                   year={showYear ? month.parts.year : undefined}
                 />
               </div>
             </div>
-            <ol className="col-[2/-1] grid grid-cols-subgrid">
+            <ol className="col-[2/-1] grid grid-cols-subgrid max-sm:col-span-full">
               {month.options.map(row)}
             </ol>
           </li>

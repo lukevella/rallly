@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
@@ -25,7 +26,7 @@ import {
 import { Trans, useTranslation } from "@/i18n/client";
 import { RelativeTime } from "@/lib/datetime/relative-time";
 import { ChatBubble } from "./chat-bubble";
-import { PollSectionHeader } from "./poll-section";
+import { PollPanel, PollSection, panelClassName } from "./poll-section";
 
 type Participant = {
   id: string;
@@ -36,9 +37,6 @@ type Participant = {
   respondedAt: Date;
   editUrl: string;
 };
-
-const cardClassName =
-  "overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]";
 
 /**
  * Everyone who responded, with when, their note and their actions. Always
@@ -52,13 +50,9 @@ export function PollParticipants({
   participants: Participant[];
 }) {
   return (
-    <section
-      aria-labelledby="poll-participants"
-      className="flex flex-col gap-4"
-    >
-      <PollSectionHeader id="poll-participants" title={title} />
+    <PollSection id="poll-participants" title={title}>
       {participants.length === 0 ? (
-        <div className={cardClassName}>
+        <PollPanel>
           <EmptyState>
             <EmptyStateIcon>
               <UsersIcon />
@@ -76,31 +70,40 @@ export function PollParticipants({
               />
             </EmptyStateDescription>
           </EmptyState>
-        </div>
+        </PollPanel>
       ) : (
-        // One grid for every row, so names, emails and times line up. Phones
-        // drop the email column.
-        <ul className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-button-outline overflow-hidden rounded-xl border border-button-outline bg-card text-card-foreground sm:grid-cols-[auto_minmax(0,max-content)_minmax(0,1fr)_auto_auto] dark:bg-foreground/[0.03]">
+        // One grid for every row, so times and actions line up.
+        <ul
+          className={cn(
+            panelClassName,
+            "grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-button-outline overflow-hidden",
+          )}
+        >
           {participants.map((participant) => (
             <ParticipantRow key={participant.id} participant={participant} />
           ))}
         </ul>
       )}
-    </section>
+    </PollSection>
   );
 }
 
 function ParticipantRow({ participant }: { participant: Participant }) {
   return (
-    <li className="col-span-full grid grid-cols-subgrid items-center gap-y-1 py-3 pr-3 pl-5">
+    <li className="col-span-full grid grid-cols-subgrid items-center gap-y-1 py-3 pr-3 pl-(--panel-inset) max-sm:pr-2">
       <OptimizedAvatarImage
         size="sm"
         name={participant.name}
         src={participant.image ?? undefined}
       />
-      <span className="truncate text-sm">{participant.name}</span>
-      <span className="truncate text-muted-foreground text-sm max-sm:hidden">
-        {participant.email}
+      {/* The email gives way before the name does. Phones drop it. */}
+      <span className="flex min-w-0 items-baseline gap-2 text-sm">
+        <span className="max-w-full shrink-0 truncate">{participant.name}</span>
+        {participant.email ? (
+          <span className="min-w-0 truncate text-muted-foreground max-sm:hidden">
+            {participant.email}
+          </span>
+        ) : null}
       </span>
       <span className="whitespace-nowrap text-end text-muted-foreground text-sm">
         <RelativeTime value={participant.respondedAt} />

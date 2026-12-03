@@ -149,6 +149,7 @@ export function AccessibleBallot({
   ballot,
   description,
   lockup,
+  sidebarFooter,
   showCreatePollPrompt,
   defaultName,
   defaultEmail,
@@ -157,6 +158,8 @@ export function AccessibleBallot({
   ballot: Ballot;
   /** The space and title, in place of the title on its own. */
   lockup: React.ReactNode;
+  /** Pinned to the foot of the sidebar from lg. */
+  sidebarFooter?: React.ReactNode;
   /** An invitation to make a poll, where the page still credits Rallly. */
   showCreatePollPrompt: boolean;
   /** A signed-in viewer's own details, which a new response starts with. */
@@ -1173,8 +1176,8 @@ export function AccessibleBallot({
         // card's border.
         "lg:flex-none",
         compactCard
-          ? "lg:h-[min(31rem,calc(100dvh-8rem-2px))] lg:w-auto lg:grid-cols-[20rem_28rem] xl:grid-cols-[24rem_28rem]"
-          : "lg:h-[min(calc(100dvh-8rem-2px),min(100vw-2rem,64rem))] lg:w-[calc(100vw-2rem)] lg:max-w-5xl lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]",
+          ? "lg:h-[min(31rem,calc(100dvh-9rem-2px))] lg:w-auto lg:grid-cols-[20rem_28rem] xl:grid-cols-[24rem_28rem]"
+          : "lg:h-[min(calc(100dvh-9rem-2px),min(100vw-2rem,64rem))] lg:w-[calc(100vw-2rem)] lg:max-w-5xl lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]",
         compactOnPhone ? "max-lg:gap-y-4" : "max-lg:gap-y-6",
         // Below lg the title sits in the header, so the description that
         // follows it keeps the same gap it has under the title from lg.
@@ -1262,6 +1265,11 @@ export function AccessibleBallot({
               </span>
               <span className="min-w-0 truncate">{poll.user.name}</span>
             </div>
+          </div>
+        ) : null}
+        {sidebarFooter ? (
+          <div className="-mx-6 mt-auto -mb-6 flex justify-center px-6 py-4 max-lg:hidden">
+            {sidebarFooter}
           </div>
         ) : null}
       </div>
@@ -2072,7 +2080,7 @@ export function AccessibleBallot({
                     "flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4",
                     onDetailsStep
                       ? "pt-6 lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:pt-6 lg:pb-6"
-                      : "bg-linear-to-t from-70% from-card to-transparent pt-6 pb-3 max-lg:px-4 lg:from-0% lg:px-8 lg:pt-0 lg:pb-6",
+                      : "pt-6 pb-3 max-lg:px-4 lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:px-8 lg:pt-0 lg:pb-6",
                     // For a saved response it arrives with the first change, so it
                     // rises into place rather than popping in.
                     !isNew &&
@@ -2130,7 +2138,7 @@ export function AccessibleBallot({
                         className={cn(
                           onDetailsStep
                             ? undefined
-                            : `${ballotBarButtonClassName} flex-1 lg:h-9 lg:flex-none lg:rounded-control`,
+                            : `${ballotBarButtonClassName} flex-1 max-lg:shadow-[0_4px_24px_rgb(0_0_0/0.3)] lg:h-9 lg:flex-none lg:rounded-control max-lg:dark:shadow-[0_4px_24px_rgb(0_0_0/0.8)]`,
                         )}
                         aria-disabled={pending || undefined}
                       >

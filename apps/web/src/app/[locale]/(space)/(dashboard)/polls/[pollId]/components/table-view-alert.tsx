@@ -15,6 +15,7 @@ import React from "react";
 import { Link } from "@/components/link";
 import { pollEventProperties } from "@/features/poll/utils";
 import { Trans } from "@/i18n/client";
+import { alertBleedClassName } from "./poll-section";
 import { TABLE_VIEW_ALERT_DISMISSED_COOKIE } from "./table-view-alert-cookie";
 
 /** Points hosts used to the old responses table at its new home in Results. */
@@ -32,7 +33,7 @@ export function TableViewAlert({
   }
 
   return (
-    <Alert variant="note">
+    <Alert variant="note" className={alertBleedClassName}>
       <Table2Icon aria-hidden="true" />
       <AlertTitle>
         <Trans

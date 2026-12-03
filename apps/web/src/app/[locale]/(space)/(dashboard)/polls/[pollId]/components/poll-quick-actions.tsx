@@ -29,7 +29,8 @@ export function PollQuickActions({
   const share = useSharePollDialog(pollId);
   const isFree = useIsFree();
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
+    // One bleeding panel of rows on a phone, three cards from sm.
+    <div className="grid max-sm:-mx-(--page-gutter) max-sm:divide-y max-sm:divide-button-outline max-sm:border-button-outline max-sm:border-y max-sm:bg-card sm:grid-cols-3 sm:gap-3 max-sm:dark:bg-foreground/[0.03]">
       <CopyInviteLinkTile inviteLink={inviteLink} />
       <button
         type="button"
@@ -60,7 +61,7 @@ export function PollQuickActions({
 }
 
 const tileClassName =
-  "flex h-14 items-center gap-3 rounded-xl border border-button-outline bg-card px-3 text-start font-medium text-card-foreground text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 dark:bg-foreground/[0.03] dark:hover:bg-foreground/[0.06]";
+  "flex h-14 items-center gap-3 px-(--page-gutter) text-start font-medium text-card-foreground text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary focus-visible:-outline-offset-2 sm:rounded-xl sm:border sm:border-button-outline sm:bg-card sm:px-3 sm:focus-visible:outline-offset-2 dark:hover:bg-foreground/[0.06] sm:dark:bg-foreground/[0.03]";
 
 const toneClassName = {
   blue: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
