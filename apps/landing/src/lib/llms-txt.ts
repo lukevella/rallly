@@ -62,6 +62,10 @@ Rallly is mostly used by people who schedule meetings for groups that don't shar
 - Doodle: Doodle's free plan is limited to one group poll and shows ads. Rallly's free plan has unlimited polls and no ads. https://rallly.co/best-doodle-alternative
 - When2meet: When2meet uses a drag-to-paint availability grid. Rallly uses tap-to-vote on a short list of proposed times, works well on phones, and notifies the organizer of new responses. https://rallly.co/when2meet-alternative
 
+## Tools
+
+- Time zone meeting planner: line up working hours across cities, drag to find a meeting time that suits everyone, and share it with one link. https://rallly.co/tools/time-zone-meeting-planner
+
 ## Privacy and security
 
 - No ads, no advertising trackers, data is never sold

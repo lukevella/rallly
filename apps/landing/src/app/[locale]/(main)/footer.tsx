@@ -254,48 +254,80 @@ export const Footer = async ({ locale }: { locale: string }) => {
             </li>
           </ul>
         </div>
-        <div>
-          <div className="mb-6 font-medium text-gray-800 text-sm uppercase tracking-wide">
-            <Trans t={t} ns="common" i18nKey="resources" defaults="Resources" />
+        <div className="space-y-8">
+          <div>
+            <div className="mb-6 font-medium text-gray-800 text-sm uppercase tracking-wide">
+              <Trans
+                t={t}
+                ns="common"
+                i18nKey="resources"
+                defaults="Resources"
+              />
+            </div>
+            <ul className="grid gap-3 text-sm">
+              <li>
+                <LinkBase
+                  href="/blog"
+                  className="inline-block font-normal text-gray-600 hover:text-gray-800 hover:no-underline"
+                >
+                  <Trans t={t} ns="common" i18nKey="blog" defaults="Blog" />
+                </LinkBase>
+              </li>
+              <li>
+                <FooterExternalLink href="https://github.com/lukevella/rallly/discussions">
+                  <Trans
+                    t={t}
+                    ns="common"
+                    i18nKey="discussions"
+                    defaults="Discussions"
+                  />
+                </FooterExternalLink>
+              </li>
+              <li>
+                <FooterExternalLink href="https://support.rallly.co">
+                  <Trans
+                    t={t}
+                    ns="common"
+                    i18nKey="support"
+                    defaults="Support"
+                  />
+                </FooterExternalLink>
+              </li>
+              <li>
+                <LinkBase
+                  href="/press-kit"
+                  className="inline-block font-normal text-gray-600 hover:text-gray-800 hover:no-underline"
+                >
+                  <Trans
+                    t={t}
+                    ns="common"
+                    i18nKey="pressKit"
+                    defaults="Press kit"
+                  />
+                </LinkBase>
+              </li>
+            </ul>
           </div>
-          <ul className="grid gap-3 text-sm">
-            <li>
-              <LinkBase
-                href="/blog"
-                className="inline-block font-normal text-gray-600 hover:text-gray-800 hover:no-underline"
-              >
-                <Trans t={t} ns="common" i18nKey="blog" defaults="Blog" />
-              </LinkBase>
-            </li>
-            <li>
-              <FooterExternalLink href="https://github.com/lukevella/rallly/discussions">
-                <Trans
-                  t={t}
-                  ns="common"
-                  i18nKey="discussions"
-                  defaults="Discussions"
-                />
-              </FooterExternalLink>
-            </li>
-            <li>
-              <FooterExternalLink href="https://support.rallly.co">
-                <Trans t={t} ns="common" i18nKey="support" defaults="Support" />
-              </FooterExternalLink>
-            </li>
-            <li>
-              <LinkBase
-                href="/press-kit"
-                className="inline-block font-normal text-gray-600 hover:text-gray-800 hover:no-underline"
-              >
-                <Trans
-                  t={t}
-                  ns="common"
-                  i18nKey="pressKit"
-                  defaults="Press kit"
-                />
-              </LinkBase>
-            </li>
-          </ul>
+          <div>
+            <div className="mb-6 font-medium text-gray-800 text-sm uppercase tracking-wide">
+              <Trans t={t} ns="common" i18nKey="tools" defaults="Tools" />
+            </div>
+            <ul className="grid gap-3 text-sm">
+              <li>
+                <LinkBase
+                  className="inline-block font-normal text-gray-600 hover:text-gray-800 hover:no-underline"
+                  href="/tools/time-zone-meeting-planner"
+                >
+                  <Trans
+                    t={t}
+                    ns="common"
+                    i18nKey="timeZoneMeetingPlanner"
+                    defaults="Time zone meeting planner"
+                  />
+                </LinkBase>
+              </li>
+            </ul>
+          </div>
         </div>
         <div>
           <div className="mb-6 font-medium text-gray-800 text-sm uppercase tracking-wide">
