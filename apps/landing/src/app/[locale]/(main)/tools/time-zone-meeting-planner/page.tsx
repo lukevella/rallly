@@ -237,7 +237,7 @@ export default async function Page(props: {
             i18n={i18n}
             ns="home"
             i18nKey="timeZonePlannerIntro"
-            defaults="A world clock built for meetings: compare working hours across cities and find a time that works for everyone. Drag the highlighted slot to see each person's local time, then copy the times into your invite."
+            defaults="A world clock and meeting scheduler for time zones: compare working hours across cities and find a time that works for everyone. Drag the highlighted slot to see each person's local time, then copy the times into your invite."
           />
         </p>
         <TimeZonePlanner
@@ -440,6 +440,27 @@ export default async function Page(props: {
                 t={t}
                 i18n={i18n}
                 ns="home"
+                i18nKey="timeZonePlannerFaqConverter"
+                defaults="How is this different from a time zone converter?"
+              />
+            }
+          >
+            {
+              <Trans
+                t={t}
+                i18n={i18n}
+                ns="home"
+                i18nKey="timeZonePlannerFaqConverterAnswer"
+                defaults="A converter translates one time between two zones. The planner works like a time zone calculator for meetings: it converts every slot for everyone at once and shows whose working hours each one falls in, so you can see the overlap instead of checking cities one by one."
+              />
+            }
+          </FaqItem>
+          <FaqItem
+            question={
+              <Trans
+                t={t}
+                i18n={i18n}
+                ns="home"
                 i18nKey="timeZonePlannerFaq2"
                 defaults="Does the planner handle daylight saving time?"
               />
@@ -604,7 +625,7 @@ export async function generateMetadata(props: {
     description: t("timeZonePlannerMetaDescription", {
       ns: "home",
       defaultValue:
-        "Free time zone meeting planner and world clock. Line up working hours across cities, drag to find a time that suits everyone, and share it with one link.",
+        "Free time zone meeting planner, calculator and world clock. Line up working hours across cities, drag to find a time that suits everyone, and share it with one link.",
     }),
   };
 }

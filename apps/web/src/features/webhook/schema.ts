@@ -193,11 +193,42 @@ const participantEventData = z.object({
   participant: webhookParticipantRefSchema,
 });
 
+/**
+ * The invite a response came through, as it was when the response was
+ * recorded: revoking or re-inviting later does not change what a retried
+ * delivery carries.
+ */
+export const webhookParticipantInviteSchema = z
+  .object({
+    id: z.string().meta({
+      description:
+        "The invite's id, as returned by `POST /polls/{pollId}/invites` and sent in `poll.invite.created`.",
+      example: "cm5h8x2k40002q9l4e5f6a7b8",
+    }),
+    email: z.string().meta({
+      description: "The address the organizer invited.",
+      example: "alex@example.com",
+    }),
+  })
+  .meta({ id: "WebhookParticipantInvite" });
+
+const participantResponseEventData = z.object({
+  poll: webhookPollRefSchema,
+  participant: webhookParticipantRefSchema
+    .extend({
+      invite: webhookParticipantInviteSchema.nullable().meta({
+        description:
+          "The invite this response came through, when the invitee responded with their personal link. Null when the response came through the poll's shared link. Use it to match the response to the invitee you created.",
+      }),
+    })
+    .meta({ id: "WebhookParticipantWithInvite" }),
+});
+
 export const pollParticipantCreatedEventSchema = z
   .object({
     ...envelope,
     type: z.literal("poll.participant.created"),
-    data: participantEventData,
+    data: participantResponseEventData,
   })
   .meta({
     id: "PollParticipantCreatedEvent",
@@ -208,7 +239,7 @@ export const pollParticipantUpdatedEventSchema = z
   .object({
     ...envelope,
     type: z.literal("poll.participant.updated"),
-    data: participantEventData,
+    data: participantResponseEventData,
   })
   .meta({
     id: "PollParticipantUpdatedEvent",

@@ -7,6 +7,7 @@ description: "Changes to the API, newest first."
 <Update label="2026-12-03">
 - `POST /polls/{pollId}/invites` invites someone to an open poll by email. Pass an optional `name` and it fills in the name on their response when they open their personal `inviteUrl`. New error codes: `POLL_NOT_OPEN`, `ALREADY_INVITED`, `ALREADY_RESPONDED`, `INVITE_LIMIT_EXCEEDED` and `INVITE_EMAIL_FAILED`. When the space sends participant emails itself, Rallly emails nothing and the invite limits do not apply.
 - The `poll.invite.created` webhook carries the invitee's `name`, or `null` when none was given.
+- The `poll.participant.created` and `poll.participant.updated` webhooks carry `participant.invite`, `{ id, email }`, when the response came through an invitee's personal link, and `null` otherwise, so a response can be matched to the invite that asked for it.
 </Update>
 
 <Update label="2026-11-19">
