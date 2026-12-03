@@ -506,7 +506,7 @@
   "invalidSessionTitle": "Your session is no longer valid",
   "inviteCanceledSuccess": "Invite canceled successfully",
   "inviteEmailUsageDetail": "{remaining, number} of {limit, number} invites left this month",
-  "inviteEmailUsageLeft": "{remaining, number} left",
+  "inviteEmailUsageLeft": "{remaining, plural, one {# invite left} other {# invites left}}",
   "inviteEmailUsageResets": "Resets {date}",
   "inviteeRowOptions": "Options for {email}",
   "inviteFailed": "Failed to send invitation",

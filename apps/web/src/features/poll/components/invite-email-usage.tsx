@@ -23,7 +23,7 @@ export function InviteEmailUsage({ usage }: { usage: EmailInviteUsage }) {
         render={
           <button
             type="button"
-            className="flex items-center gap-1.5 rounded-md px-1.5 py-1 font-medium text-muted-foreground text-sm tabular-nums hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+            className="flex items-center gap-1.5 rounded-md px-1.5 py-1 font-normal text-muted-foreground text-sm tabular-nums hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
           />
         }
       >
@@ -34,7 +34,7 @@ export function InviteEmailUsage({ usage }: { usage: EmailInviteUsage }) {
         />
         <Trans
           i18nKey="inviteEmailUsageLeft"
-          defaults="{remaining, number} left"
+          defaults="{remaining, plural, one {# invite left} other {# invites left}}"
           values={{ remaining }}
         />
       </TooltipTrigger>
