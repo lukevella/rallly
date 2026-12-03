@@ -26,7 +26,7 @@ export function PollTabs({ pollId }: { pollId: string }) {
   return (
     <nav
       aria-label={t("pollTabsLabel", { defaultValue: "Poll" })}
-      className="mx-4 mt-5 flex gap-6 border-border border-b"
+      className="mx-4 flex gap-6"
     >
       <PollTab
         href={`/polls/${pollId}`}
