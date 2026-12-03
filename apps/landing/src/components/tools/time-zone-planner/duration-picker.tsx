@@ -151,7 +151,7 @@ function CustomDuration({
   return (
     <div
       className={cn(
-        "inline-flex h-8 items-center rounded-full bg-gray-100 text-gray-700 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40",
+        "inline-flex h-8 items-stretch rounded-full bg-gray-100 text-gray-700 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40",
         !valid && "ring-1 ring-amber-400",
       )}
     >
@@ -173,25 +173,32 @@ function CustomDuration({
             onChange(minutes);
           }
         }}
-        className="h-full w-11 rounded-l-full bg-transparent pr-1.5 pl-3 text-right tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        className="h-full w-14 rounded-l-full bg-transparent px-3 text-center tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
       />
-      <span aria-hidden="true" className="h-4 w-px bg-gray-300" />
-      <select
-        aria-label={labels.customDurationUnit}
-        value={unit}
-        onChange={(e) => {
-          const nextUnit = e.target.value as DurationUnit;
-          // Keep the duration and show it in the new unit
-          const amount =
-            nextUnit === "hours" ? Math.round((value / 60) * 100) / 100 : value;
-          setUnit(nextUnit);
-          setDraft(String(amount));
-        }}
-        className="h-full cursor-pointer rounded-r-full bg-transparent pr-3 pl-2 outline-none"
-      >
-        <option value="minutes">{labels.customDurationMinutes}</option>
-        <option value="hours">{labels.customDurationHours}</option>
-      </select>
+      <div className="relative h-full">
+        <select
+          aria-label={labels.customDurationUnit}
+          value={unit}
+          onChange={(e) => {
+            const nextUnit = e.target.value as DurationUnit;
+            // Keep the duration and show it in the new unit
+            const amount =
+              nextUnit === "hours"
+                ? Math.round((value / 60) * 100) / 100
+                : value;
+            setUnit(nextUnit);
+            setDraft(String(amount));
+          }}
+          className="h-full cursor-pointer appearance-none rounded-r-full bg-transparent pr-8 pl-3 outline-none"
+        >
+          <option value="minutes">{labels.customDurationMinutes}</option>
+          <option value="hours">{labels.customDurationHours}</option>
+        </select>
+        <ChevronDownIcon
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-gray-500"
+        />
+      </div>
     </div>
   );
 }
