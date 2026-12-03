@@ -15,7 +15,6 @@ import type {
   PollDetails,
   PollUnavailableReason,
 } from "@/features/poll/types";
-import { isLegacyEditToken } from "@/features/poll/utils";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type {
   AuthorizedSpaceId,
@@ -25,7 +24,6 @@ import {
   isSpaceAttributionHidden,
   isSpaceBrandingActive,
 } from "@/features/space/utils";
-import { decryptToken } from "@/lib/session";
 
 export async function getPoll({
   pollId,
@@ -615,12 +613,7 @@ export async function getResponsesByEmail({
   });
 }
 
-/**
- * The responses an emailed link may edit. A response token names exactly one
- * row. A legacy seal names a guest user instead, so it resolves to that
- * user's responses in the poll that carry an email, the only rows such a
- * link was ever sent for.
- */
+/** The response an emailed link may edit: a token names exactly one row. */
 export async function listParticipantIdsByToken({
   pollId,
   token,
@@ -628,24 +621,6 @@ export async function listParticipantIdsByToken({
   pollId: string;
   token: string;
 }) {
-  if (isLegacyEditToken(token)) {
-    const payload = await decryptToken<{ userId: string }>(token).catch(
-      () => null,
-    );
-    if (!payload?.userId) {
-      return [];
-    }
-    const participants = await prisma.participant.findMany({
-      where: {
-        pollId,
-        userId: payload.userId,
-        email: { not: null },
-      },
-      select: { id: true },
-    });
-    return participants.map((participant) => participant.id);
-  }
-
   const participant = await prisma.participant.findFirst({
     where: { pollId, token },
     select: { id: true },

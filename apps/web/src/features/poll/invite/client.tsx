@@ -178,8 +178,8 @@ export function useTimesChangedAt(displayKey: string) {
 }
 
 /**
- * The token from an emailed link: a response's edit token, an invite token,
- * or a legacy seal. `invite` is the param older invite emails carry.
+ * The token from an emailed link: a response's edit token or an invite
+ * token. `invite` is the param older invite emails carry.
  */
 export function useLinkToken() {
   const searchParams = useSearchParams();
