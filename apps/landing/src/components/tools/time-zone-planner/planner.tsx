@@ -169,7 +169,7 @@ export function TimeZonePlanner({
   const dayStart = zonedMidnight(state.date, zone);
   const dayEnd = zonedMidnight(addDays(state.date, 1), zone);
   const dayLength = (dayEnd.getTime() - dayStart.getTime()) / MINUTE;
-  const maxStart = DAY_MINUTES - state.duration;
+  const maxStart = clampStartMinute(DAY_MINUTES, state.duration);
   const slotStart = slotStartOf(state);
   const slotEnd = new Date(slotStart.getTime() + state.duration * MINUTE);
 

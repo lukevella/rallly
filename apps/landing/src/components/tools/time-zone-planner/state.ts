@@ -66,8 +66,10 @@ export const defaultState: PlannerState = {
 };
 
 export function clampStartMinute(minute: number, duration: number) {
-  const snapped = Math.floor(minute / STEP_MINUTES) * STEP_MINUTES;
-  return Math.min(Math.max(snapped, 0), 24 * 60 - duration);
+  const snap = (value: number) =>
+    Math.floor(value / STEP_MINUTES) * STEP_MINUTES;
+  // The cap snaps too, so a capped start stays on the grid
+  return Math.min(Math.max(snap(minute), 0), snap(24 * 60 - duration));
 }
 
 export function isValidDate(value: string) {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlannerState } from "./state";
 import {
+  clampStartMinute,
   defaultState,
   isValidDate,
   isValidDuration,
@@ -69,6 +70,13 @@ describe("parseState", () => {
   it("caps participants", () => {
     const many = Array.from({ length: 30 }, () => "p=london").join("&");
     expect(parseState(`?${many}`, defaultState).participants).toHaveLength(12);
+  });
+});
+
+describe("clampStartMinute", () => {
+  it("keeps a capped start on the 15 minute grid", () => {
+    expect(clampStartMinute(1440, 55)).toBe(1380);
+    expect(clampStartMinute(1400, 60)).toBe(1380);
   });
 });
 
