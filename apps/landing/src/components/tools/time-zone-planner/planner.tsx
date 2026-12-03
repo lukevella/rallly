@@ -3,7 +3,13 @@
 import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
-import { CalendarIcon, CheckIcon, CopyIcon, PlusIcon } from "lucide-react";
+import {
+  CalendarIcon,
+  CheckIcon,
+  CopyIcon,
+  LinkIcon,
+  PlusIcon,
+} from "lucide-react";
 import * as React from "react";
 import type { City } from "./cities";
 import { findCityForTimeZone, getCity } from "./cities";
@@ -45,6 +51,7 @@ export type TimeZonePlannerLabels = DurationLabels & {
   /** Contains "{names}" */
   outsideHours: string;
   copySummary: string;
+  copyLink: string;
   copied: string;
   to: string;
 };
@@ -99,7 +106,7 @@ export function TimeZonePlanner({
   const [state, setState] = React.useState<PlannerState>(defaultState);
   const [ready, setReady] = React.useState(false);
   const [picking, setPicking] = React.useState(false);
-  const [copied, setCopied] = React.useState(false);
+  const [copied, setCopied] = React.useState<"times" | "link" | null>(null);
   const [dragging, setDragging] = React.useState(false);
   const tracksRef = React.useRef<HTMLDivElement>(null);
   const dateInputRef = React.useRef<HTMLInputElement>(null);
@@ -242,12 +249,26 @@ export function TimeZonePlanner({
       );
       return `${city.name}: ${date}, ${time(city.timeZone).format(slotStart)} ${labels.to} ${time(city.timeZone).format(slotEnd)} (${offset})`;
     });
+    await copy(lines.join("\n"), "times");
+  };
+
+  const copyLink = async () => {
+    const url = new URL(window.location.href);
+    url.search = serializeState(state);
+    url.hash = "";
+    await copy(url.toString(), "link");
+  };
+
+  const copy = async (text: string, kind: "times" | "link") => {
     try {
-      await navigator.clipboard.writeText(lines.join("\n"));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(text);
+      setCopied(kind);
+      window.setTimeout(
+        () => setCopied((current) => (current === kind ? null : current)),
+        2000,
+      );
     } catch {
-      // Clipboard access can be denied; the times stay visible on the page
+      // Clipboard access can be denied; the page itself still shows everything
     }
   };
 
@@ -458,10 +479,16 @@ export function TimeZonePlanner({
             </span>
           )}
         </p>
-        <Button size="sm" onClick={copySummary}>
-          {copied ? <CheckIcon /> : <CopyIcon />}
-          {copied ? labels.copied : labels.copySummary}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={copyLink}>
+            {copied === "link" ? <CheckIcon /> : <LinkIcon />}
+            {copied === "link" ? labels.copied : labels.copyLink}
+          </Button>
+          <Button size="sm" onClick={copySummary}>
+            {copied === "times" ? <CheckIcon /> : <CopyIcon />}
+            {copied === "times" ? labels.copied : labels.copySummary}
+          </Button>
+        </div>
       </div>
     </div>
   );

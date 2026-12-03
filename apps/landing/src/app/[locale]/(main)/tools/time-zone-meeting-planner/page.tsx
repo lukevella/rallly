@@ -120,6 +120,10 @@ export default async function Page(props: {
       ns: "home",
       defaultValue: "Copy times",
     }),
+    copyLink: t("timeZonePlannerCopyLink", {
+      ns: "home",
+      defaultValue: "Copy link",
+    }),
     copied: t("timeZonePlannerCopied", { ns: "home", defaultValue: "Copied" }),
     to: t("timeZonePlannerTo", { ns: "home", defaultValue: "to" }),
     duration30: t("timeZonePlannerDuration30", {
