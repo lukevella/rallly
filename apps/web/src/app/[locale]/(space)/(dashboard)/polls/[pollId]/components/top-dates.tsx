@@ -67,6 +67,16 @@ export function TopDates({
   const [leader, ...runnersUp] = top;
   const tied = bestIds.size > 1;
 
+  const finalizeDialogElement = pickedOptionId ? (
+    <FinalizeDialog {...finalizeDialog.dialogProps} optionId={pickedOptionId} />
+  ) : null;
+
+  // Once scheduled, the status card's alert names the date. The dialog stays
+  // mounted so its success state survives the refresh that schedules the poll.
+  if (poll.status === "scheduled") {
+    return finalizeDialogElement;
+  }
+
   if (!leader || bestIds.size === 0) {
     return null;
   }
@@ -160,12 +170,7 @@ export function TopDates({
           </>
         )}
       </Card>
-      {pickedOptionId ? (
-        <FinalizeDialog
-          {...finalizeDialog.dialogProps}
-          optionId={pickedOptionId}
-        />
-      ) : null}
+      {finalizeDialogElement}
     </section>
   );
 }

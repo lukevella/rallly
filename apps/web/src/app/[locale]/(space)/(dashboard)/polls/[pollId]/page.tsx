@@ -78,8 +78,7 @@ export default async function Page({
           preview={<InvitePagePreview inviteLink={poll.inviteLink} />}
         />
       </div>
-      {/* Once scheduled, the status card's alert names the date. */}
-      {respondents.length > 0 && poll.status !== "scheduled" ? (
+      {respondents.length > 0 ? (
         <TopDates
           options={poll.options}
           participants={respondents}
