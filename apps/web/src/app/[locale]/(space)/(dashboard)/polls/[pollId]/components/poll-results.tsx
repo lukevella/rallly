@@ -65,7 +65,7 @@ import { RelativeTime } from "@/lib/datetime/relative-time";
 import { AvailabilityPopover } from "./availability-popover";
 import { ChatBubble } from "./chat-bubble";
 import { FinalizeDialog } from "./finalize-dialog";
-import { PollSectionEmpty } from "./poll-section";
+import { PollPanel, PollSectionEmpty } from "./poll-section";
 import type { ResultsView } from "./results-view-cookie";
 import { parseResultsView, RESULTS_VIEW_COOKIE } from "./results-view-cookie";
 
@@ -192,9 +192,9 @@ export function PollResults({
     <section aria-label={t("pollResultsLabel", { defaultValue: "Results" })}>
       {/* Clips rather than hides its overflow: a hidden overflow is a scroll
           container, and the list's month rows stick to the page, not to it. */}
-      <div className="overflow-clip rounded-xl border border-button-outline bg-card text-card-foreground dark:bg-foreground/[0.03]">
+      <PollPanel className="overflow-clip">
         {/* The card's own header: how many responded, and how to view them. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-button-outline border-b px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-button-outline border-b px-(--panel-inset) py-3">
           <h2 className="font-medium text-sm">
             <Trans
               i18nKey="pollResultsResponseCount"
@@ -273,7 +273,7 @@ export function PollResults({
           ) : null}
         </div>
         {rows.length === 0 ? (
-          <div className="p-5">
+          <div className="p-(--panel-inset)">
             <PollSectionEmpty>
               <Trans
                 i18nKey="pollResultsEmpty"
@@ -309,7 +309,7 @@ export function PollResults({
             optionId={pickedOptionId}
           />
         ) : null}
-      </div>
+      </PollPanel>
     </section>
   );
 }
@@ -668,7 +668,7 @@ function ResultsList({
     return (
       <li
         key={option.id}
-        className="col-span-full grid min-h-14 grid-cols-subgrid items-center gap-x-6 border-button-outline border-b py-3 pr-5 pl-4 last:border-b-0 hover:bg-foreground/[0.04] max-sm:gap-x-3 max-sm:gap-y-2.5 max-sm:py-3.5 max-sm:pr-2 max-sm:pl-4 dark:hover:bg-foreground/[0.02]"
+        className="col-span-full grid min-h-14 grid-cols-subgrid items-center gap-x-6 border-button-outline border-b py-3 pr-5 pl-4 last:border-b-0 hover:bg-foreground/[0.04] max-sm:gap-x-3 max-sm:gap-y-2.5 max-sm:py-3.5 max-sm:pr-2 max-sm:pl-(--panel-inset) dark:hover:bg-foreground/[0.02]"
       >
         {/* On phones a row is two lines with a grid of its own (see
             `columns`): the date and time across the first, then the bar with
@@ -766,7 +766,7 @@ function ResultsList({
                 option. On phones it is its own row instead, stuck under the
                 page's top bar (h-12) while the month scrolls by, so every row
                 under it reads as part of it. */}
-            <div className="border-button-outline border-r px-5 max-sm:sticky max-sm:top-12 max-sm:z-10 max-sm:col-span-full max-sm:border-r-0 max-sm:border-b max-sm:bg-gray-50 max-sm:px-4 max-sm:dark:bg-[color-mix(in_oklab,var(--color-foreground)_3%,var(--color-background))]">
+            <div className="border-button-outline border-r px-5 max-sm:sticky max-sm:top-12 max-sm:z-10 max-sm:col-span-full max-sm:border-r-0 max-sm:border-b max-sm:bg-gray-50 max-sm:px-(--panel-inset) max-sm:dark:bg-[color-mix(in_oklab,var(--color-foreground)_3%,var(--color-background))]">
               <div className="flex h-16 items-center max-sm:h-8">
                 <MonthLabel
                   month={month.parts.month}
