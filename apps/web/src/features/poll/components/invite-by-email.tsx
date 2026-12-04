@@ -31,11 +31,14 @@ import {
   InviteeRow,
 } from "@/features/poll/components/invitee-list";
 import { sendPollInviteAction } from "@/features/poll/invite/actions";
+import type { SendPollInviteResult } from "@/features/poll/invite/mutations";
 import { sendPollInviteSchema } from "@/features/poll/invite/schema";
 import type { PollStatus } from "@/features/poll/schema";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { trpc } from "@/trpc/client";
+
+export const INVITE_EMAIL_INPUT_ID = "share-dialog-email";
 
 type Row = {
   id: string;
@@ -56,10 +59,13 @@ type InviteFormValues = { email: string };
 export function InviteByEmail({
   pollId,
   pollStatus,
+  onSendResult,
   scrollList = true,
 }: {
   pollId: string;
   pollStatus: PollStatus;
+  /** Every send's outcome, so a container can show what it spent. */
+  onSendResult?: (result: SendPollInviteResult) => void;
   /** Off where the container scrolls, as in a sheet, so there's one scroll area. */
   scrollList?: boolean;
 }) {
@@ -127,6 +133,7 @@ export function InviteByEmail({
   const sendInvite = useMutation(
     mutationOptions(sendPollInviteAction, {
       onSuccess: async (data, input) => {
+        onSendResult?.(data);
         if (data.ok) {
           announce(
             t("shareDialogInviteSent", {
@@ -223,7 +230,7 @@ export function InviteByEmail({
         className="flex min-w-0 gap-2"
         noValidate
       >
-        <label htmlFor="share-dialog-email" className="sr-only">
+        <label htmlFor={INVITE_EMAIL_INPUT_ID} className="sr-only">
           <Trans i18nKey="emailAddress" defaults="Email address" />
         </label>
         <InputGroup className="min-w-0 flex-1">
@@ -232,7 +239,7 @@ export function InviteByEmail({
           </InputGroupAddon>
           <InputGroupInput
             {...form.register("email")}
-            id="share-dialog-email"
+            id={INVITE_EMAIL_INPUT_ID}
             type="email"
             inputMode="email"
             autoComplete="off"

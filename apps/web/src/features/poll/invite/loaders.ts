@@ -1,15 +1,23 @@
 import "server-only";
 
 import { cache } from "react";
+import { startOfUtcMonth } from "@/features/api-keys/quota/utils";
 import { listParticipantIdsByToken } from "@/features/poll/data";
+import { isEmailInviteQuotaEnabled } from "@/features/poll/invite/constants";
 import { loadManagedPoll } from "@/features/poll/loaders";
+import { loadActiveSpace } from "@/features/space/loaders";
 import { getSession } from "@/lib/auth";
 import {
   getBallotSource,
+  getEmailInviteUsageCount,
   getPendingPollInvitee,
   listPollInvites,
 } from "./data";
-import { projectBallot } from "./utils";
+import {
+  getMonthlyEmailInviteLimit,
+  projectBallot,
+  toEmailInviteUsage,
+} from "./utils";
 
 /**
  * The invite ballot as the current viewer may see it. The shared read is
@@ -46,3 +54,22 @@ export const loadOptionalInvitee = cache(
   async (pollId: string, token?: string) =>
     token ? getPendingPollInvitee({ pollId, token }) : null,
 );
+
+/**
+ * The active space's email invites this month against its allowance. Null
+ * when there is no monthly limit (Pro, self-hosted, unenforced), which skips
+ * the read.
+ */
+export const loadEmailInviteUsage = cache(async () => {
+  const space = await loadActiveSpace();
+  const limit = getMonthlyEmailInviteLimit({
+    enforced: isEmailInviteQuotaEnabled,
+    tier: space.tier,
+  });
+  if (!limit) {
+    return null;
+  }
+  const period = startOfUtcMonth(new Date());
+  const used = await getEmailInviteUsageCount({ spaceId: space.id, period });
+  return toEmailInviteUsage({ used, limit, period });
+});
