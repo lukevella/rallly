@@ -13,18 +13,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@rallly/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@rallly/ui/form";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@rallly/ui/field";
 import { Input } from "@rallly/ui/input";
 import { toast } from "@rallly/ui/sonner";
 import { useMutation } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import React from "react";
+import { Controller, useForm } from "react-hook-form";
 import { Trans, useTranslation } from "@/i18n/client";
 import { createContactAction, updateContactAction } from "../actions";
 import { createContactSchema } from "../schema";
@@ -71,6 +65,7 @@ function ContactForm({
   const updateContact = useMutation(mutationOptions(updateContactAction));
   const isPending = createContact.isPending || updateContact.isPending;
 
+  const id = React.useId();
   const form = useForm({
     resolver: zodResolver(createContactSchema),
     defaultValues: {
@@ -80,101 +75,115 @@ function ContactForm({
   });
 
   return (
-    <Form {...form}>
-      <form
-        className="grid gap-4"
-        onSubmit={form.handleSubmit(async (values) => {
-          try {
-            const result = contact
-              ? await updateContact.mutateAsync({
-                  id: contact.id,
-                  ...values,
-                })
-              : await createContact.mutateAsync(values);
+    <form
+      className="grid gap-4"
+      onSubmit={form.handleSubmit(async (values) => {
+        try {
+          const result = contact
+            ? await updateContact.mutateAsync({
+                id: contact.id,
+                ...values,
+              })
+            : await createContact.mutateAsync(values);
 
-            if (result.ok) {
-              onDone();
-              return;
-            }
-
-            if (result.reason === "email_taken") {
-              form.setError("email", {
-                message: t("contactEmailTaken", {
-                  defaultValue: "A contact with this email already exists",
-                }),
-              });
-              return;
-            }
-
-            // Someone else deleted the contact while it was open.
-            toast.error(
-              t("contactNotFound", {
-                defaultValue: "This contact no longer exists",
-              }),
-            );
+          if (result.ok) {
             onDone();
-          } catch {
-            // The mutation cache toasts the error
+            return;
           }
-        })}
-      >
-        <div className="space-y-4">
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  <Trans i18nKey="contactName" defaults="Name" />
-                </FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    value={field.value ?? ""}
-                    autoFocus
-                    autoComplete="off"
-                    {...passwordManagerIgnoreProps}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="email"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  <Trans i18nKey="email" defaults="Email" />
-                </FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    type="email"
-                    inputMode="email"
-                    autoComplete="off"
-                    {...passwordManagerIgnoreProps}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-        <DialogFooter>
-          <DialogClose render={<Button />}>
-            <Trans i18nKey="cancel" defaults="Cancel" />
-          </DialogClose>
-          <Button variant="primary" type="submit" loading={isPending}>
-            {contact ? (
-              <Trans i18nKey="save" defaults="Save" />
-            ) : (
-              <Trans i18nKey="addContact" defaults="Add contact" />
-            )}
-          </Button>
-        </DialogFooter>
-      </form>
-    </Form>
+
+          if (result.reason === "email_taken") {
+            form.setError("email", {
+              message: t("contactEmailTaken", {
+                defaultValue: "A contact with this email already exists",
+              }),
+            });
+            return;
+          }
+
+          // Someone else deleted the contact while it was open.
+          toast.error(
+            t("contactNotFound", {
+              defaultValue: "This contact no longer exists",
+            }),
+          );
+          onDone();
+        } catch {
+          // The mutation cache toasts the error
+        }
+      })}
+    >
+      <FieldGroup>
+        <Controller
+          control={form.control}
+          name="name"
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={`${id}-name`}>
+                <Trans i18nKey="contactName" defaults="Name" />
+              </FieldLabel>
+              <Input
+                {...field}
+                id={`${id}-name`}
+                value={field.value ?? ""}
+                autoFocus
+                autoComplete="off"
+                aria-invalid={fieldState.invalid}
+                aria-describedby={
+                  fieldState.invalid ? `${id}-name-error` : undefined
+                }
+                {...passwordManagerIgnoreProps}
+              />
+              {fieldState.invalid ? (
+                <FieldError
+                  id={`${id}-name-error`}
+                  errors={[fieldState.error]}
+                />
+              ) : null}
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="email"
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={`${id}-email`}>
+                <Trans i18nKey="email" defaults="Email" />
+              </FieldLabel>
+              <Input
+                {...field}
+                id={`${id}-email`}
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                aria-invalid={fieldState.invalid}
+                aria-describedby={
+                  fieldState.invalid ? `${id}-email-error` : undefined
+                }
+                {...passwordManagerIgnoreProps}
+              />
+              {fieldState.invalid ? (
+                <FieldError
+                  id={`${id}-email-error`}
+                  errors={[fieldState.error]}
+                />
+              ) : null}
+            </Field>
+          )}
+        />
+      </FieldGroup>
+      <DialogFooter>
+        <DialogClose render={<Button />}>
+          <Trans i18nKey="cancel" defaults="Cancel" />
+        </DialogClose>
+        <Button variant="primary" type="submit" loading={isPending}>
+          {contact ? (
+            <Trans i18nKey="save" defaults="Save" />
+          ) : (
+            <Trans i18nKey="addContact" defaults="Add contact" />
+          )}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }

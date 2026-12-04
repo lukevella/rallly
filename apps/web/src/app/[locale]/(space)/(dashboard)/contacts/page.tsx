@@ -18,9 +18,10 @@ import {
   PageTitle,
   PageToolbar,
 } from "@/components/page";
-import { PagePagination } from "@/components/page-pagination";
+import { ContactsNavigationProvider } from "@/features/contact/client";
 import { AddContactButton } from "@/features/contact/components/add-contact-button";
 import { ContactsList } from "@/features/contact/components/contacts-list";
+import { ContactsResults } from "@/features/contact/components/contacts-results";
 import { ContactsSearch } from "@/features/contact/components/contacts-search";
 import { loadContacts } from "@/features/contact/loaders";
 import { Trans } from "@/i18n/client";
@@ -30,9 +31,9 @@ import { isFeatureEnabled } from "@/lib/feature-flags/server";
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
 const searchParamsSchema = z.object({
+  // A repeated param arrives as an array; the first value wins
   q: z
-    .string()
-    .optional()
+    .preprocess((q) => (Array.isArray(q) ? q[0] : q), z.string().optional())
     .transform((q) => q?.trim() || undefined),
   page: z.coerce.number().int().min(1).catch(1),
 });
@@ -45,26 +46,28 @@ export default function Page({ searchParams }: { searchParams: SearchParams }) {
   }
 
   return (
-    <PageShell>
-      <PageHeader>
-        <PageColumn>
-          <PageTitle>
-            <Trans i18nKey="contacts" defaults="Contacts" />
-          </PageTitle>
-          <PageToolbar className="pt-6">
-            <ContactsSearch />
-            <PageActions>
-              <AddContactButton />
-            </PageActions>
-          </PageToolbar>
-        </PageColumn>
-      </PageHeader>
-      <PageContent className="pt-2">
-        <PageColumn className="pb-8">
-          <ContactsPageContent searchParams={searchParams} />
-        </PageColumn>
-      </PageContent>
-    </PageShell>
+    <ContactsNavigationProvider>
+      <PageShell>
+        <PageHeader>
+          <PageColumn>
+            <PageTitle>
+              <Trans i18nKey="contacts" defaults="Contacts" />
+            </PageTitle>
+            <PageToolbar className="pt-6">
+              <ContactsSearch />
+              <PageActions>
+                <AddContactButton />
+              </PageActions>
+            </PageToolbar>
+          </PageColumn>
+        </PageHeader>
+        <PageContent className="pt-2">
+          <PageColumn className="pb-8">
+            <ContactsPageContent searchParams={searchParams} />
+          </PageColumn>
+        </PageContent>
+      </PageShell>
+    </ContactsNavigationProvider>
   );
 }
 
@@ -78,10 +81,9 @@ async function ContactsPageContent({
 
   if (contacts.length > 0) {
     return (
-      <>
+      <ContactsResults page={page} hasNextPage={hasNextPage}>
         <ContactsList contacts={contacts} />
-        <PagePagination page={page} hasNextPage={hasNextPage} />
-      </>
+      </ContactsResults>
     );
   }
 
