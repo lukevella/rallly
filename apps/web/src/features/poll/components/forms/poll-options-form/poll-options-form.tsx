@@ -48,14 +48,16 @@ function EntryTimeZone({
   const changeButtonRef = React.useRef<HTMLButtonElement>(null);
   const restoreFocus = React.useRef(false);
 
+  // Runs when floating ends too: "Set a time zone" unmounts with focus on it,
+  // and the Change button that replaces it takes focus.
   React.useEffect(() => {
     if (isChanging) {
       document.getElementById(selectId)?.focus();
-    } else if (restoreFocus.current) {
+    } else if (restoreFocus.current && !floating) {
       restoreFocus.current = false;
       changeButtonRef.current?.focus();
     }
-  }, [isChanging, selectId]);
+  }, [isChanging, selectId, floating]);
 
   const close = ({ returnFocus }: { returnFocus: boolean }) => {
     restoreFocus.current = returnFocus;

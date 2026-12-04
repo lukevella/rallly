@@ -39,7 +39,7 @@ export const useCsvExporter = () => {
       // instants, shown in the poll's zone, or the viewer's when the poll's
       // times float and so have none.
       const timeZone =
-        (floating ? viewerTimeZone : pollTimeZone) ?? getBrowserTimeZone();
+        (floating ? viewerTimeZone : pollTimeZone) || getBrowserTimeZone();
       const header = [
         t("name"),
         t("email"),
