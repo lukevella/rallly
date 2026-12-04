@@ -466,6 +466,11 @@ export async function schedulePoll({
         // minted for a refused booking stays with the provider: there is no API
         // here to delete it.
 
+        // Waiting on a lock is the one unbounded step. Capping each wait
+        // keeps both locks inside 8 of the transaction's 15 seconds, so the
+        // reads and the budget's 2 second fallback always have room.
+        await tx.$executeRaw`SET LOCAL lock_timeout = '4s'`;
+
         // The space is locked before the poll, the order a space deletion
         // takes them in, so the two cannot deadlock. Its email setting is
         // read here too, so recipients follow the committed value.
@@ -636,8 +641,8 @@ export async function schedulePoll({
 
         return { event, participants, options, notifyParticipantIds, budget };
       },
-      // Past Prisma's 5 second default, so waiting on the lock and the
-      // queries before the budget leaves its 2 second fallback room to run.
+      // Past Prisma's 5 second default: room for both capped lock waits,
+      // the reads and the budget's 2 second fallback.
       { timeout: 15_000 },
     )
     .then(
