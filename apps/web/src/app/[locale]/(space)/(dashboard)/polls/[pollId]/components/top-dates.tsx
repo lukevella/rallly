@@ -11,7 +11,6 @@ import {
   OptionDateTile,
   optionZone,
 } from "@/features/poll/components/option-date";
-import { PollTimeZoneNote } from "@/features/poll/components/poll-time-zone-note";
 import {
   bestOptionIds,
   pollEventProperties,
@@ -67,7 +66,6 @@ export function TopDates({
     .slice(0, TOP_COUNT);
   const [leader, ...runnersUp] = top;
   const tied = bestIds.size > 1;
-  const hasTimes = options.some((option) => option.duration > 0);
 
   const finalizeDialogElement = pickedOptionId ? (
     // Keyed so a late success from one pick can never mark another as done.
@@ -100,7 +98,6 @@ export function TopDates({
         <PollSection
           id="poll-top-dates"
           title={<Trans i18nKey="pollTopDatesHeading" defaults="Top dates" />}
-          description={hasTimes ? <PollTimeZoneNote /> : undefined}
           action={
             <Button
               variant="ghost"

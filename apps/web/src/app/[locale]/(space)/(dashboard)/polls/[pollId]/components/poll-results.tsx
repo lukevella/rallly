@@ -50,7 +50,6 @@ import {
   DeleteParticipantModal,
   EditResponseMenuItem,
 } from "@/features/poll/components/participant-dropdown";
-import { PollTimeZoneNote } from "@/features/poll/components/poll-time-zone-note";
 import { VoteBreakdownList } from "@/features/poll/components/vote-breakdown";
 import VoteIcon from "@/features/poll/components/vote-icon";
 import type { VoteType } from "@/features/poll/constants";
@@ -209,16 +208,13 @@ function PollResultsContent({
       <PollPanel className="overflow-clip *:[--card:inherit]">
         {/* The card's own header: how many responded, and how to view them. */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-button-outline border-b px-(--panel-inset) py-3">
-          <div className="flex flex-col gap-0.5">
-            <h2 className="font-medium text-sm">
-              <Trans
-                i18nKey="pollResultsResponseCount"
-                defaults="{count, plural, =0 {No responses} one {1 response} other {# responses}}"
-                values={{ count: participants.length }}
-              />
-            </h2>
-            {hasTimes ? <PollTimeZoneNote /> : null}
-          </div>
+          <h2 className="font-medium text-sm">
+            <Trans
+              i18nKey="pollResultsResponseCount"
+              defaults="{count, plural, =0 {No responses} one {1 response} other {# responses}}"
+              values={{ count: participants.length }}
+            />
+          </h2>
           {rows.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
               <SegmentedControl

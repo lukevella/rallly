@@ -594,22 +594,25 @@ test.describe("cross-timezone poll admin pages", () => {
     await cleanupAdmin();
   });
 
-  test("pinned poll overview shows the pinned zone in the picker", async () => {
+  test("pinned poll overview shows its top date in the pinned zone", async () => {
     await page.goto(`/polls/${ADMIN_PINNED_POLL_ID}`);
-    await expect(
-      page.getByRole("button", { name: "Kathmandu time. Change time zone" }),
-    ).toBeVisible();
+    const pinnedTime = await formatTimeInPage(
+      page,
+      ZONED_POLL_START.toISOString(),
+      ZONE_A,
+    ); // 9:45 PM
+    await expect(page.locator("#poll-top-dates")).toContainText(pinnedTime);
   });
 
-  test("floating poll admin shows the not-converted label and no picker", async () => {
-    for (const path of ["", "/results"]) {
-      await page.goto(`/polls/${ADMIN_FLOATING_POLL_ID}${path}`);
-      await expect(
-        page.getByText("Times aren't converted to your time zone"),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: /Change time zone$/ }),
-      ).toHaveCount(0);
+  test("poll admin pages have no time zone picker", async () => {
+    for (const id of [ADMIN_PINNED_POLL_ID, ADMIN_FLOATING_POLL_ID]) {
+      for (const path of ["", "/results"]) {
+        await page.goto(`/polls/${id}${path}`);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await expect(
+          page.getByRole("button", { name: /Change time zone$/ }),
+        ).toHaveCount(0);
+      }
     }
   });
 
