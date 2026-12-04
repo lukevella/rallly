@@ -42,7 +42,7 @@ model Poll {
   /// themselves.
   conferencing            Json?
   userId                  String?           @map("user_id")
-  /// Entry zone, kept for rollback; dropped in a follow-up.
+  /// Zone the times were entered in. Null for date polls and legacy floating polls.
   timeZone                String?           @map("time_zone")
   /// set: every viewer starts in this zone; null: each viewer's own zone.
   displayTimeZone         String?           @map("display_time_zone")
