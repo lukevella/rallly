@@ -6,11 +6,12 @@ import { useDialog } from "@rallly/ui/dialog";
 import { ArrowRightIcon, CalendarCheckIcon } from "lucide-react";
 import React from "react";
 import { Link } from "@/components/link";
-import { usePoll } from "@/features/poll/client";
+import { PollTimesScope, usePoll } from "@/features/poll/client";
 import {
   OptionDateTile,
   optionZone,
 } from "@/features/poll/components/option-date";
+import { PollTimeZoneNote } from "@/features/poll/components/poll-time-zone-note";
 import {
   bestOptionIds,
   pollEventProperties,
@@ -66,6 +67,7 @@ export function TopDates({
     .slice(0, TOP_COUNT);
   const [leader, ...runnersUp] = top;
   const tied = bestIds.size > 1;
+  const hasTimes = options.some((option) => option.duration > 0);
 
   const finalizeDialogElement = pickedOptionId ? (
     // Keyed so a late success from one pick can never mark another as done.
@@ -92,11 +94,13 @@ export function TopDates({
   const showCard = poll.status !== "scheduled" && bestIds.size > 0;
 
   return (
-    <>
+    // Every date here is a poll time.
+    <PollTimesScope>
       {leader && showCard ? (
         <PollSection
           id="poll-top-dates"
           title={<Trans i18nKey="pollTopDatesHeading" defaults="Top dates" />}
+          description={hasTimes ? <PollTimeZoneNote /> : undefined}
           action={
             <Button
               variant="ghost"
@@ -145,7 +149,7 @@ export function TopDates({
             ) : (
               <>
                 {/* Chip, date and action on one grid, the bar under the date, so
-                dates line up with the runners up below. */}
+                  dates line up with the runners up below. */}
                 <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-(--panel-inset) py-5">
                   <OptionDateTile option={leader} floating={floating} />
                   <OptionLabel
@@ -197,7 +201,7 @@ export function TopDates({
         </PollSection>
       ) : null}
       {finalizeDialogElement}
-    </>
+    </PollTimesScope>
   );
 }
 

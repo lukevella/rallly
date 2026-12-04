@@ -43,13 +43,14 @@ import {
   EmptyStateTitle,
 } from "@/components/empty-state";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
-import { usePoll } from "@/features/poll/client";
+import { PollTimesScope, usePoll } from "@/features/poll/client";
 import { optionZone } from "@/features/poll/components/option-date";
 import {
   CopyEditLinkMenuItem,
   DeleteParticipantModal,
   EditResponseMenuItem,
 } from "@/features/poll/components/participant-dropdown";
+import { PollTimeZoneNote } from "@/features/poll/components/poll-time-zone-note";
 import { VoteBreakdownList } from "@/features/poll/components/vote-breakdown";
 import VoteIcon from "@/features/poll/components/vote-icon";
 import type { VoteType } from "@/features/poll/constants";
@@ -84,8 +85,21 @@ type Participant = {
 type View = ResultsView;
 type Sort = "popularity" | "date";
 
-/** Every option with its availability, sortable by popularity or date. */
-export function PollResults({
+type PollResultsProps = React.ComponentProps<typeof PollResultsContent>;
+
+/**
+ * Every option with its availability, sortable by popularity or date, in
+ * the poll's zone.
+ */
+export function PollResults(props: PollResultsProps) {
+  return (
+    <PollTimesScope>
+      <PollResultsContent {...props} />
+    </PollTimesScope>
+  );
+}
+
+function PollResultsContent({
   options,
   participants,
   floating,
@@ -195,13 +209,16 @@ export function PollResults({
       <PollPanel className="overflow-clip *:[--card:inherit]">
         {/* The card's own header: how many responded, and how to view them. */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-button-outline border-b px-(--panel-inset) py-3">
-          <h2 className="font-medium text-sm">
-            <Trans
-              i18nKey="pollResultsResponseCount"
-              defaults="{count, plural, =0 {No responses} one {1 response} other {# responses}}"
-              values={{ count: participants.length }}
-            />
-          </h2>
+          <div className="flex flex-col gap-0.5">
+            <h2 className="font-medium text-sm">
+              <Trans
+                i18nKey="pollResultsResponseCount"
+                defaults="{count, plural, =0 {No responses} one {1 response} other {# responses}}"
+                values={{ count: participants.length }}
+              />
+            </h2>
+            {hasTimes ? <PollTimeZoneNote /> : null}
+          </div>
           {rows.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
               <SegmentedControl

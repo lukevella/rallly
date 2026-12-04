@@ -2,6 +2,7 @@
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import { PencilIcon } from "lucide-react";
+import { PollTimesScope } from "@/features/poll/client";
 import { VoteBreakdown } from "@/features/poll/components/vote-breakdown";
 import { Trans, useTranslation } from "@/i18n/client";
 import type {
@@ -60,26 +61,29 @@ export function BallotBreakdown({
   entries: BallotBreakdownEntry[];
 }) {
   return (
-    <VoteBreakdown
-      option={{
-        startTime: new Date(option.startTime),
-        duration: option.duration,
-      }}
-      floating={floating}
-      entries={entries.flatMap((entry) =>
-        // Names are only withheld where the breakdown isn't offered.
-        entry.name === null
-          ? []
-          : [
-              {
-                id: entry.responseId,
-                name: entry.name,
-                vote: entry.vote ?? undefined,
-                badge: entry.viewer?.unsaved ? <UnsavedBadge /> : undefined,
-              },
-            ],
-      )}
-    />
+    // The option heading is a poll time.
+    <PollTimesScope>
+      <VoteBreakdown
+        option={{
+          startTime: new Date(option.startTime),
+          duration: option.duration,
+        }}
+        floating={floating}
+        entries={entries.flatMap((entry) =>
+          // Names are only withheld where the breakdown isn't offered.
+          entry.name === null
+            ? []
+            : [
+                {
+                  id: entry.responseId,
+                  name: entry.name,
+                  vote: entry.vote ?? undefined,
+                  badge: entry.viewer?.unsaved ? <UnsavedBadge /> : undefined,
+                },
+              ],
+        )}
+      />
+    </PollTimesScope>
   );
 }
 

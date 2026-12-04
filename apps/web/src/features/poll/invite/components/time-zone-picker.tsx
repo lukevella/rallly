@@ -15,7 +15,6 @@ import { Spinner } from "@/components/spinner";
 import { getCityFromTimezoneId } from "@/components/time-zone-picker/timezone-data";
 import { usePollTimeZone } from "@/features/poll/client";
 import { Trans, useTranslation } from "@/i18n/client";
-import { useDateTimeConfig } from "@/lib/datetime/client";
 import { normalizeLegacyIanaId } from "@/lib/utils/timezone-schema";
 
 const loadTimeZoneList = () =>
@@ -49,10 +48,9 @@ export function TimeZonePicker({
   onChange?: (timeZone: string) => void;
 }) {
   const { t } = useTranslation();
-  const { timeZone } = useDateTimeConfig();
   // On a pinned poll the pick stays with this poll; otherwise it becomes the
   // device's zone.
-  const { setTimeZone } = usePollTimeZone();
+  const { timeZone, setTimeZone } = usePollTimeZone();
   const dialog = useDialog();
   const triggerRef = React.useRef<HTMLButtonElement>(null);
 

@@ -35,7 +35,7 @@ import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import type { PollChange, PollFeedEvent } from "@/features/activity/schema";
 import type { PollConferencing } from "@/features/conferencing/schema";
 import { conferencingProviderLabels } from "@/features/conferencing/utils";
-import { usePollEventTimeZone } from "@/features/poll/client";
+import { PollTimesScope, usePollEventTimeZone } from "@/features/poll/client";
 import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
 import type { PollComment } from "@/features/poll/types";
 import {
@@ -141,23 +141,26 @@ function OptionChip({
   const allDay = duration === 0;
   const startDate = new Date(start);
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-1.5 py-0.5 font-medium">
-      <EventDate
-        value={startDate}
-        allDay={allDay}
-        timeZone={timeZone}
-        preset="date"
-      />
-      {allDay ? null : (
-        <EventTimeRange
-          start={startDate}
-          end={new Date(startDate.getTime() + duration * 60_000)}
-          allDay={false}
+    // A poll time, unlike the event's own timestamp.
+    <PollTimesScope>
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-1.5 py-0.5 font-medium">
+        <EventDate
+          value={startDate}
+          allDay={allDay}
           timeZone={timeZone}
-          className="text-muted-foreground"
+          preset="date"
         />
-      )}
-    </span>
+        {allDay ? null : (
+          <EventTimeRange
+            start={startDate}
+            end={new Date(startDate.getTime() + duration * 60_000)}
+            allDay={false}
+            timeZone={timeZone}
+            className="text-muted-foreground"
+          />
+        )}
+      </span>
+    </PollTimesScope>
   );
 }
 

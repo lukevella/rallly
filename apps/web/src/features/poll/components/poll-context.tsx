@@ -2,7 +2,7 @@
 import type { TimeFormat, VoteType } from "@rallly/database";
 import React from "react";
 import { useRequiredContext } from "@/components/use-required-context";
-import { useParticipants } from "@/features/poll/client";
+import { useParticipants, usePollTimeZone } from "@/features/poll/client";
 import type { PollDetails } from "@/features/poll/types";
 import { useDateTimeConfig } from "@/lib/datetime/client";
 import {
@@ -205,12 +205,13 @@ export function createOptionsContextValue({
 
 export const OptionsProvider = (props: React.PropsWithChildren) => {
   const { poll } = usePoll();
-  const { locale, timeZone, timeFormat } = useDateTimeConfig();
+  const { locale, timeFormat } = useDateTimeConfig();
+  const { timeZone } = usePollTimeZone();
 
   const options = React.useMemo(() => {
     return createOptionsContextValue({
       pollOptions: poll.options,
-      // Any zone marks fixed instants, shown in the context's zone.
+      // Any zone marks fixed instants, shown in the poll's zone.
       pollTimeZone: poll.floating ? null : (timeZone ?? "UTC"),
       locale,
       timeZone,

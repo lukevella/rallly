@@ -122,11 +122,17 @@ export const usePermissions = () => {
 };
 
 type PollTimeZoneValue = {
+  /**
+   * The zone the poll's times show in: UTC for floating wall times, the
+   * pinned zone or the viewer's pick, otherwise the viewer's own. Undefined
+   * until the viewer's zone is known.
+   */
+  timeZone: string | undefined;
   /** The organizer chose the zone every viewer starts in. */
   pinned: boolean;
   /** Stored wall times, shown as they are: no zone to pick. */
   floating: boolean;
-  /** The viewer's own zone, whatever zone the poll's times show in. */
+  /** The viewer's own zone, which real instants are shown in. */
   viewerTimeZone: string | undefined;
   setTimeZone: (timeZone: string) => void;
 };
@@ -136,11 +142,14 @@ const PollTimeZoneContext = React.createContext<PollTimeZoneValue | null>(null);
 PollTimeZoneContext.displayName = "PollTimeZoneProvider";
 
 /**
- * Shows the poll's times in the zone it resolves to: UTC for floating wall
- * times, the pinned zone when the organizer set one, otherwise the viewer's.
+ * Resolves the zone the poll's times show in, without changing the zone
+ * anything else renders in: timestamps such as when a response or comment
+ * was made stay in the viewer's zone. Poll times opt in, through
+ * `usePollTimeZone().timeZone` or by rendering inside `PollTimesScope`.
+ *
  * A zone picked on a pinned poll stays with this view and never reaches the
- * device's override cookie, so it can't leak into other polls. Pickers
- * inside, the device's own included, change the zone through it.
+ * device's override cookie, so it can't leak into other polls; on any other
+ * poll it becomes the device's zone, as before.
  */
 export function PollTimeZoneProvider({
   floating,
@@ -151,38 +160,34 @@ export function PollTimeZoneProvider({
   displayTimeZone: string | null;
   children: React.ReactNode;
 }) {
-  const { locale, timeZone: viewerTimeZone } = useDateTimeConfig();
+  const { timeZone: viewerTimeZone } = useDateTimeConfig();
   const device = useOptionalDeviceDateTime();
   const [pick, setPick] = React.useState<string>();
 
   const view = resolvePollViewTimeZone({
     floating,
     displayTimeZone,
-    // Empty until the browser zone is known; the nested provider then
-    // falls back to its parent's zone.
     viewerTimeZone: viewerTimeZone ?? "",
   });
   const keepsOwnZone = view.pinned || !device;
   const setTimeZone = keepsOwnZone ? setPick : device.setTimeZone;
-  const timeZone = view.floating ? view.timeZone : (pick ?? view.timeZone);
+  const timeZone =
+    (view.floating ? view.timeZone : (pick ?? view.timeZone)) || undefined;
 
   const value = React.useMemo(
     () => ({
+      timeZone,
       pinned: view.pinned,
       floating: view.floating,
       viewerTimeZone,
       setTimeZone,
     }),
-    [view.pinned, view.floating, viewerTimeZone, setTimeZone],
+    [timeZone, view.pinned, view.floating, viewerTimeZone, setTimeZone],
   );
 
   return (
     <PollTimeZoneContext.Provider value={value}>
-      <DeviceTimeZoneSetter setTimeZone={setTimeZone}>
-        <DateTimeProvider locale={locale} timeZone={timeZone}>
-          {children}
-        </DateTimeProvider>
-      </DeviceTimeZoneSetter>
+      {children}
     </PollTimeZoneContext.Provider>
   );
 }
@@ -190,11 +195,29 @@ export function PollTimeZoneProvider({
 export const usePollTimeZone = () => useRequiredContext(PollTimeZoneContext);
 
 /**
+ * Shows the poll's times in the poll's zone: wrap only what renders poll
+ * options or the scheduled date, never timestamps of when something
+ * happened. Pickers inside, the device's own included, change the poll's
+ * zone.
+ */
+export function PollTimesScope({ children }: { children: React.ReactNode }) {
+  const { locale } = useDateTimeConfig();
+  const { timeZone, setTimeZone } = usePollTimeZone();
+  return (
+    <DeviceTimeZoneSetter setTimeZone={setTimeZone}>
+      <DateTimeProvider locale={locale} timeZone={timeZone}>
+        {children}
+      </DateTimeProvider>
+    </DeviceTimeZoneSetter>
+  );
+}
+
+/**
  * The zone EventDate and its kin take for this poll's times: null when they
- * float, otherwise the zone they show in.
+ * float, otherwise the poll's zone. Only meaningful inside `PollTimesScope`,
+ * where those components read that zone.
  */
 export function usePollEventTimeZone() {
-  const poll = usePoll();
-  const { timeZone } = useDateTimeConfig();
-  return poll.floating ? null : (timeZone ?? "UTC");
+  const { floating, timeZone } = usePollTimeZone();
+  return floating ? null : (timeZone ?? "UTC");
 }
