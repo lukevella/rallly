@@ -1,5 +1,6 @@
 import { cn } from "@rallly/ui";
 import { ClockIcon, MapPinIcon } from "lucide-react";
+import type React from "react";
 import { Trans } from "react-i18next/TransWithoutContext";
 import { PollConferencingSummary } from "@/features/conferencing/components/poll-conferencing-summary";
 import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
@@ -10,8 +11,17 @@ import { PollStatusLabel } from "./poll-status-label";
 
 const iconClassName = "size-4 shrink-0";
 
-/** Under the poll's title: its status, duration, location and video call. */
-export async function PollMetadata({ poll }: { poll: Poll }) {
+/**
+ * Under the poll's title: its status, duration, location and video call.
+ * `notifications` is the muted entry, which renders its own `dt`/`dd`.
+ */
+export async function PollMetadata({
+  poll,
+  notifications,
+}: {
+  poll: Poll;
+  notifications?: React.ReactNode;
+}) {
   const { t, i18n } = await getTranslation();
   const firstOption = poll.options[0];
   const sharedDuration =
@@ -113,6 +123,7 @@ export async function PollMetadata({ poll }: { poll: Poll }) {
           </dd>
         </div>
       ) : null}
+      {notifications}
     </dl>
   );
 }

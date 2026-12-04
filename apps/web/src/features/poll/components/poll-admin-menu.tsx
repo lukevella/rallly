@@ -25,7 +25,7 @@ import { usePoll } from "@/features/poll/client";
 import { ClosePollDialog } from "@/features/poll/components/close-poll-dialog";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
 import { DeletePollDialog } from "@/features/poll/components/manage-poll/delete-poll-dialog";
-import { NotificationMenuItem } from "@/features/poll/components/notification-menu-item";
+import { NotificationMenuItem } from "@/features/poll/components/poll-notifications";
 import {
   getOpenPollLimitRefusal,
   showOpenPollLimit,

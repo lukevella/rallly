@@ -8,6 +8,7 @@ import {
 } from "@/components/page";
 import { PollProvider } from "@/features/poll/client";
 import { PollAdminMenu } from "@/features/poll/components/poll-admin-menu";
+import { MutedPollMetadata } from "@/features/poll/components/poll-notifications";
 import type { loadManagedPoll } from "@/features/poll/loaders";
 import { PollBreadcrumb } from "./poll-breadcrumb";
 import { PollMetadata } from "./poll-metadata";
@@ -52,7 +53,14 @@ export function PollPageShell({
           <PageTitle id="poll-title" showMenuButton={false}>
             {poll.title}
           </PageTitle>
-          <PollMetadata poll={poll} />
+          <PollMetadata
+            poll={poll}
+            notifications={
+              <PollAdminProvider data={data}>
+                <MutedPollMetadata />
+              </PollAdminProvider>
+            }
+          />
         </PageColumn>
       </PageHeader>
       {/* Outside PageHeader so it sticks for the whole page, under the top
