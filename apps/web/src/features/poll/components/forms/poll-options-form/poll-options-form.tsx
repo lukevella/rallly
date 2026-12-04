@@ -1,7 +1,13 @@
 "use client";
 
 import { Button } from "@rallly/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@rallly/ui/card";
+import {
+  Card,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@rallly/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -54,7 +60,7 @@ function EntryTimeZone({
 
   if (floating) {
     return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b p-3 text-sm">
+      <CardFooter className="flex-wrap gap-x-3 gap-y-2 text-sm">
         <span>
           <Trans
             i18nKey="pollOptionsFormFloating"
@@ -83,14 +89,14 @@ function EntryTimeZone({
             />
           </span>
         ) : null}
-      </div>
+      </CardFooter>
     );
   }
 
   const city = getCityFromTimezoneId(entryZone);
 
   return (
-    <div className="flex items-center gap-1.5 border-b p-3 text-sm">
+    <CardFooter className="gap-x-1.5 text-sm">
       <GlobeIcon
         aria-hidden="true"
         className="size-4 shrink-0 text-muted-foreground"
@@ -115,7 +121,7 @@ function EntryTimeZone({
           }}
         />
       </span>
-    </div>
+    </CardFooter>
   );
 }
 
@@ -292,14 +298,6 @@ const PollOptionsForm = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {allDay ? null : (
-        <EntryTimeZone
-          floating={isFloating}
-          hasVotes={hasVotes}
-          entryZone={entryZone}
-          onChange={changeEntryZone}
-        />
-      )}
       <div>
         <FormField
           control={form.control}
@@ -354,6 +352,14 @@ const PollOptionsForm = ({
           )}
         />
       </div>
+      {allDay ? null : (
+        <EntryTimeZone
+          floating={isFloating}
+          hasVotes={hasVotes}
+          entryZone={entryZone}
+          onChange={changeEntryZone}
+        />
+      )}
       {children}
     </Card>
   );
