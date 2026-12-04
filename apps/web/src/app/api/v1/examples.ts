@@ -22,12 +22,13 @@ export const createPollRequestExamples = {
   "Time poll with explicit slots": {
     summary: "Time poll (explicit slots)",
     description:
-      "Offer specific time slots. Datetimes without an offset are wall clock times in `timeZone`; this example offers 09:00 and 14:00 in London. Append `Z` or an offset for an absolute instant instead. A slot may override the poll's `duration`.",
+      "Offer specific time slots. Datetimes without an offset are wall clock times in `timeZone`; this example offers 09:00 and 14:00 in London, and `displayTimeZone` shows them in London time to every participant. Append `Z` or an offset for an absolute instant instead. A slot may override the poll's `duration`.",
     value: {
       title: "Project kickoff",
       kind: "time",
       location: "Zoom",
       timeZone: "Europe/London",
+      displayTimeZone: "Europe/London",
       duration: 60,
       options: [
         { startTime: "2027-03-01T09:00:00" },

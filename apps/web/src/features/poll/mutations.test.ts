@@ -391,7 +391,7 @@ describe("createPoll", () => {
     });
   });
 
-  it("marks a time poll with no zone as floating", async () => {
+  it("never marks a time poll with no entry zone as floating", async () => {
     await createPoll({
       userId: "u1",
       title: "Planning",
@@ -400,8 +400,25 @@ describe("createPoll", () => {
     });
 
     expect(createdData()).toMatchObject({
-      floating: true,
+      timeZone: "UTC",
+      floating: false,
       displayTimeZone: null,
+      options: { createMany: { data: [timedOption] } },
+    });
+  });
+
+  it("keeps a pinned display zone when the times came with offsets", async () => {
+    await createPoll({
+      userId: "u1",
+      title: "Planning",
+      spaceId,
+      displayTimeZone: "Europe/Paris",
+      options: [timedOption],
+    });
+
+    expect(createdData()).toMatchObject({
+      floating: false,
+      displayTimeZone: "Europe/Paris",
     });
   });
 });
