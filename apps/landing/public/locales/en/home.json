@@ -275,6 +275,7 @@
   "timeZonePlannerCustomDurationMinutes": "minutes",
   "timeZonePlannerCustomDurationUnit": "Unit",
   "timeZonePlannerDate": "Date",
+  "timeZonePlannerDesignCredit": "Designed by <a>{name}</a>",
   "timeZonePlannerDownloadIcs": "Download ICS file",
   "timeZonePlannerDuration": "Duration",
   "timeZonePlannerDuration120": "2 hours",
