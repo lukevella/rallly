@@ -29,11 +29,17 @@ function createContactDTO(contact: {
 export async function listContacts({
   spaceId,
   query,
+  page,
+  pageSize,
 }: {
   spaceId: AuthorizedSpaceId;
   /** Matches any part of the name or the address, ignoring case. */
   query?: string;
+  /** Counted from 1. */
+  page: number;
+  pageSize: number;
 }) {
+  // One extra row says whether there is a next page without a count.
   const contacts = await prisma.contact.findMany({
     where: {
       spaceId,
@@ -47,11 +53,17 @@ export async function listContacts({
         : {}),
     },
     select: contactSelect,
-    // Unnamed contacts sort after named ones, by address.
+    // Unnamed contacts sort after named ones. The address is unique within
+    // the space, so the order is total and pages never overlap.
     orderBy: [{ name: { sort: "asc", nulls: "last" } }, { email: "asc" }],
+    skip: (page - 1) * pageSize,
+    take: pageSize + 1,
   });
 
-  return contacts.map(createContactDTO);
+  return {
+    contacts: contacts.slice(0, pageSize).map(createContactDTO),
+    hasNextPage: contacts.length > pageSize,
+  };
 }
 
 export async function getContact({
