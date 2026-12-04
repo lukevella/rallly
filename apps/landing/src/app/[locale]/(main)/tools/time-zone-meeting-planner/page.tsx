@@ -245,7 +245,7 @@ export default async function Page(props: {
           labels={labels}
           className="-mx-4 mt-8 sm:mx-0 sm:mt-12 sm:shadow-sm"
         />
-        <p className="mt-3 text-right text-gray-500 text-sm">
+        <p className="mt-3 text-center text-gray-500 text-sm">
           <Trans
             t={t}
             i18n={i18n}
