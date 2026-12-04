@@ -1646,7 +1646,7 @@ export function AccessibleBallot({
               })}
             </div>
             {poll.status === "scheduled" && poll.event ? (
-              <div className="sticky bottom-0 z-20 mt-3 max-lg:-mx-4 lg:-mx-8 lg:mt-auto">
+              <div className="pointer-events-none sticky bottom-0 z-20 mt-3 max-lg:-mx-4 lg:-mx-8 lg:mt-auto [&_button]:pointer-events-auto">
                 <div className="flex justify-end pt-6 pb-3 max-lg:px-4 lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:px-8 lg:pt-9 lg:pb-6">
                   <AddToCalendarButton
                     eventId={poll.event.id}
