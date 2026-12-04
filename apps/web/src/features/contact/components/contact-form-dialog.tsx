@@ -78,6 +78,10 @@ function ContactForm({
     <form
       className="grid gap-4"
       onSubmit={form.handleSubmit(async (values) => {
+        // Enter still submits while the button shows its spinner
+        if (isPending) {
+          return;
+        }
         try {
           const result = contact
             ? await updateContact.mutateAsync({
