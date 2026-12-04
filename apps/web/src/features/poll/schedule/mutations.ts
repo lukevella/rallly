@@ -111,6 +111,12 @@ async function mintConferencing({
   return { ok: false, provider: conferencing.provider, reason: result.reason };
 }
 
+class ScheduleRefused extends Error {
+  constructor(readonly reason: "alreadyScheduled" | "optionNotFound") {
+    super(reason);
+  }
+}
+
 export type SchedulePollResult =
   | {
       ok: true;
@@ -436,69 +442,109 @@ export async function schedulePoll({
   );
   const notifyInviteUids = selectedInviteUids.slice(0, budget.allowed);
 
-  const scheduledEvent = await prisma.$transaction(async (tx) => {
-    const event = await tx.scheduledEvent.create({
-      data: {
-        id: eventId,
-        uid,
-        start: eventTimes.start,
-        end: eventTimes.end,
-        title: poll.title,
-        description: poll.description,
-        location: poll.location
-          ? { provider: "custom", address: poll.location }
-          : undefined,
-        conferencing: conferencing ?? undefined,
-        timeZone: eventTimes.timeZone,
-        userId,
-        spaceId,
-        allDay: eventTimes.allDay,
-        status: "confirmed",
-        hideAttendees: poll.hideParticipants,
-        invites: {
-          createMany: {
-            data: inviteData,
+  const committed = await prisma
+    .$transaction(async (tx) => {
+      // The checks above ran before the meeting was minted. Under the row lock
+      // option edits take, a competing booking or an edit that removed the
+      // option in the meantime is refused instead of booked twice or on a
+      // time that is gone. A meeting minted for a refused booking stays with
+      // the provider: there is no API here to delete it.
+      const [locked] = await tx.$queryRaw<{ status: string }[]>`
+      SELECT status FROM polls WHERE id = ${poll.id} FOR UPDATE
+    `;
+      if (locked?.status === "scheduled") {
+        throw new ScheduleRefused("alreadyScheduled");
+      }
+      const unchangedOption = await tx.option.findFirst({
+        where: {
+          id: optionId,
+          pollId: poll.id,
+          startTime: option.startTime,
+          duration: option.duration,
+        },
+        select: { id: true },
+      });
+      if (!unchangedOption) {
+        throw new ScheduleRefused("optionNotFound");
+      }
+
+      const event = await tx.scheduledEvent.create({
+        data: {
+          id: eventId,
+          uid,
+          start: eventTimes.start,
+          end: eventTimes.end,
+          title: poll.title,
+          description: poll.description,
+          location: poll.location
+            ? { provider: "custom", address: poll.location }
+            : undefined,
+          conferencing: conferencing ?? undefined,
+          timeZone: eventTimes.timeZone,
+          userId,
+          spaceId,
+          allDay: eventTimes.allDay,
+          status: "confirmed",
+          hideAttendees: poll.hideParticipants,
+          invites: {
+            createMany: {
+              data: inviteData,
+            },
           },
         },
-      },
-    });
+      });
 
-    await tx.poll.update({
-      where: {
-        id: poll.id,
-      },
-      data: {
-        status: "scheduled",
-        closedReason: null,
-        scheduledEventId: event.id,
-      },
-    });
-
-    await recordPollActivities(tx, [
-      {
-        pollId: poll.id,
-        type: "poll_scheduled",
-        userId,
-        optionId,
-        payload: {
-          start: option.startTime.toISOString(),
-          duration: option.duration,
-          notifyParticipantIds,
+      await tx.poll.update({
+        where: {
+          id: poll.id,
         },
-      },
-    ]);
-    // Queued with the event so the selection is kept even if the
-    // request dies before anything is sent.
-    await queueEmails(tx, {
-      kind: "scheduled_event_invite",
-      userId,
-      batchId: event.id,
-      subjectIds: notifyInviteUids,
-    });
-    scheduleWebhookDispatch({ pollId: poll.id });
+        data: {
+          status: "scheduled",
+          closedReason: null,
+          scheduledEventId: event.id,
+        },
+      });
 
-    return event;
-  });
+      await recordPollActivities(tx, [
+        {
+          pollId: poll.id,
+          type: "poll_scheduled",
+          userId,
+          optionId,
+          payload: {
+            start: option.startTime.toISOString(),
+            duration: option.duration,
+            notifyParticipantIds,
+          },
+        },
+      ]);
+      // Queued with the event so the selection is kept even if the
+      // request dies before anything is sent.
+      await queueEmails(tx, {
+        kind: "scheduled_event_invite",
+        userId,
+        batchId: event.id,
+        subjectIds: notifyInviteUids,
+      });
+      scheduleWebhookDispatch({ pollId: poll.id });
+
+      return event;
+    })
+    .then(
+      (event) => ({ ok: true as const, event }),
+      (error: unknown) => {
+        if (error instanceof ScheduleRefused) {
+          return { ok: false as const, reason: error.reason };
+        }
+        throw error;
+      },
+    );
+
+  if (!committed.ok) {
+    return committed;
+  }
+
+  const scheduledEvent = committed.event;
 
   const hostLocale = host.locale ?? undefined;
 

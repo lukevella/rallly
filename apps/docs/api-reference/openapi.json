@@ -134,7 +134,7 @@
                 "type": "null"
               }
             ],
-            "description": "The video call for the event, or `null`. A `meet`, `zoom`, `teams` or `webex` entry has no link until the poll is scheduled; a `custom` entry carries the organizer's label and, when given, the link.",
+            "description": "The video call set on the poll, or `null`. A `meet`, `zoom`, `teams` or `webex` entry names the provider only and never carries a link here, even after the poll is scheduled: scheduling creates the meeting on the scheduled event, and Rallly emails the link to the organizer and the participants it notifies. A `custom` entry carries the organizer's label and, when given, the link.",
             "example": {
               "provider": "zoom"
             }
@@ -1283,21 +1283,13 @@
                 "example": [
                   "cm5h8x2k40001q9l4a1b2c3d4"
                 ]
-              },
-              "skippedNotificationCount": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991,
-                "description": "How many of the chosen participants Rallly did not email because the poll organizer's daily email allowance was used up. Always `0` when the space sends its own participant emails.",
-                "example": 0
               }
             },
             "required": [
               "pollId",
               "optionId",
               "status",
-              "notifyParticipantIds",
-              "skippedNotificationCount"
+              "notifyParticipantIds"
             ]
           }
         },
@@ -1306,6 +1298,17 @@
         ]
       },
       "SchedulePollInput": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/SchedulePollNotifyAllOrNoneInput"
+          },
+          {
+            "$ref": "#/components/schemas/SchedulePollNotifySelectedInput"
+          }
+        ],
+        "description": "`notify` chooses who Rallly emails the chosen time to. `notifyParticipantIds` is required with `notify: \"selected\"` and not allowed otherwise."
+      },
+      "SchedulePollNotifyAllOrNoneInput": {
         "type": "object",
         "properties": {
           "optionId": {
@@ -1316,32 +1319,56 @@
           },
           "notify": {
             "default": "none",
-            "description": "Who Rallly emails the chosen time to. `none` (the default) emails nobody. `all` emails every participant with an email address at the moment the poll is scheduled, including anyone who responded after you last fetched the participants. `selected` emails only the participants in `notifyParticipantIds`.",
-            "example": "selected",
+            "description": "`none` (the default) emails nobody. `all` emails every participant with an email address at the moment the poll is scheduled, including anyone who responded after you last fetched the participants.",
+            "example": "all",
             "type": "string",
             "enum": [
               "none",
-              "all",
-              "selected"
+              "all"
             ]
-          },
-          "notifyParticipantIds": {
-            "description": "The participants to email. Required when `notify` is `selected` and not allowed otherwise. Every id must be a participant of the poll; participants without an email address are skipped.",
-            "example": [
-              "cm5h8x2k40001q9l4a1b2c3d4"
-            ],
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            }
           }
         },
         "required": [
           "optionId"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "title": "Notify everyone or no one"
+      },
+      "SchedulePollNotifySelectedInput": {
+        "type": "object",
+        "properties": {
+          "optionId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The option to schedule the poll on. Must be one of the poll's `options`.",
+            "example": "cm5h8x2k40000q9l4f7e2d3an"
+          },
+          "notify": {
+            "type": "string",
+            "const": "selected",
+            "description": "Emails only the participants in `notifyParticipantIds`.",
+            "example": "selected"
+          },
+          "notifyParticipantIds": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "The participants to email. Every id must be a participant of the poll; participants without an email address are skipped.",
+            "example": [
+              "cm5h8x2k40001q9l4a1b2c3d4"
+            ]
+          }
+        },
+        "required": [
+          "optionId",
+          "notify",
+          "notifyParticipantIds"
+        ],
+        "additionalProperties": false,
+        "title": "Notify selected participants"
       },
       "DeletePollResponse": {
         "type": "object",
@@ -1613,7 +1640,8 @@
                 }
               }
             }
-          }
+          },
+          "required": true
         }
       },
       "get": {
@@ -2437,7 +2465,8 @@
                 "$ref": "#/components/schemas/CreatePollInviteInput"
               }
             }
-          }
+          },
+          "required": true
         },
         "parameters": [
           {
@@ -2458,7 +2487,7 @@
           "Polls"
         ],
         "summary": "Schedule a poll",
-        "description": "Schedules a poll on one of its options: the poll stops taking responses, its status becomes `scheduled` and the calendar event is created, as when the organizer finalizes it in the app. The poll must belong to the space associated with the API key. A poll is scheduled once; scheduling it again fails with `POLL_ALREADY_SCHEDULED`.\n\n`notify` chooses who Rallly emails the time to: nobody (`none`, the default), every participant with an email address (`all`), or the participants you list in `notifyParticipantIds` (`selected`). The poll organizer always gets their own email with the calendar file.\n\nWhen the poll has a video call, the meeting is created first. If the provider fails, nothing is scheduled and the request can be retried.\n\nParticipant emails count against the poll organizer's daily email allowance; `skippedNotificationCount` says how many of the chosen participants were not emailed because it ran out. When the space sends participant emails itself, Rallly emails no participants and the choice is only recorded. Either way the `poll.scheduled` webhook carries the chosen `notifyParticipantIds`.",
+        "description": "Schedules a poll on one of its options: the poll stops taking responses, its status becomes `scheduled` and the calendar event is created, as when the organizer finalizes it in the app. The poll must belong to the space associated with the API key. A poll is scheduled once; scheduling it again fails with `POLL_ALREADY_SCHEDULED`.\n\n`notify` chooses who Rallly emails the time to: nobody (`none`, the default), every participant with an email address (`all`), or the participants you list in `notifyParticipantIds` (`selected`). The poll organizer always gets their own email with the calendar file.\n\nWhen the poll has a video call, the meeting is created first. If the provider fails, nothing is scheduled and the request can be retried.\n\nParticipants who share an email address get one email. When the space sends participant emails itself, Rallly emails no participants and the choice is only recorded. Either way the `poll.scheduled` webhook carries the chosen `notifyParticipantIds`.",
         "security": [
           {
             "bearerAuth": []
@@ -2587,7 +2616,8 @@
                 "$ref": "#/components/schemas/SchedulePollInput"
               }
             }
-          }
+          },
+          "required": true
         },
         "parameters": [
           {

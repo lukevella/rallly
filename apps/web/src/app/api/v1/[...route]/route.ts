@@ -412,6 +412,15 @@ async function buildOpenApiSpec() {
   // hono-openapi's validator middleware owns the request body schema and
   // overwrites any content set via describeRoute, so named examples have to
   // be attached to the generated spec instead.
+  // The validator emits request bodies without `required`, which OpenAPI
+  // reads as optional, though every POST rejects a missing body.
+  for (const path of Object.values(spec.paths)) {
+    const requestBody = path?.post?.requestBody;
+    if (requestBody && "content" in requestBody) {
+      requestBody.required = true;
+    }
+  }
+
   const createPollRequestBody = spec.paths["/v1/polls"]?.post?.requestBody;
   if (createPollRequestBody && "content" in createPollRequestBody) {
     const media = createPollRequestBody.content?.["application/json"];
@@ -1417,7 +1426,7 @@ app.post(
       "",
       "When the poll has a video call, the meeting is created first. If the provider fails, nothing is scheduled and the request can be retried.",
       "",
-      "Participant emails count against the poll organizer's daily email allowance; `skippedNotificationCount` says how many of the chosen participants were not emailed because it ran out. When the space sends participant emails itself, Rallly emails no participants and the choice is only recorded. Either way the `poll.scheduled` webhook carries the chosen `notifyParticipantIds`.",
+      "Participants who share an email address get one email. When the space sends participant emails itself, Rallly emails no participants and the choice is only recorded. Either way the `poll.scheduled` webhook carries the chosen `notifyParticipantIds`.",
     ].join("\n"),
     security: [{ bearerAuth: [] }],
     responses: {
@@ -1483,10 +1492,7 @@ app.post(
       spaceId,
       notify:
         input.notify === "selected"
-          ? {
-              mode: "selected",
-              participantIds: input.notifyParticipantIds ?? [],
-            }
+          ? { mode: "selected", participantIds: input.notifyParticipantIds }
           : { mode: input.notify },
       source: "api",
     });
@@ -1511,7 +1517,6 @@ app.post(
           optionId: input.optionId,
           status: "scheduled",
           notifyParticipantIds: result.notifyParticipantIds,
-          skippedNotificationCount: result.skippedNotifications,
         },
       }),
     );

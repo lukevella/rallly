@@ -3649,7 +3649,6 @@ describe("API v1 - /polls", () => {
         optionId: "option-1",
         status: "scheduled",
         notifyParticipantIds: [],
-        skippedNotificationCount: 0,
       });
       expect(mockSchedulePoll).toHaveBeenCalledWith({
         pollId: "test-poll-id",
@@ -3679,10 +3678,10 @@ describe("API v1 - /polls", () => {
       const res = await schedule({ optionId: "option-1", notify: "all" });
 
       expect(res.status).toBe(200);
-      expect((await res.json()).data).toMatchObject({
-        notifyParticipantIds: ["p1", "p2"],
-        skippedNotificationCount: 1,
-      });
+      expect((await res.json()).data.notifyParticipantIds).toEqual([
+        "p1",
+        "p2",
+      ]);
       expect(mockSchedulePoll.mock.calls[0]?.[0].notify).toEqual({
         mode: "all",
       });
@@ -3722,6 +3721,15 @@ describe("API v1 - /polls", () => {
       const res = await schedule(body);
       await expectErrorEnvelope(res, { status: 400, code: "VALIDATION_ERROR" });
       expect(mockSchedulePoll).not.toHaveBeenCalled();
+    });
+
+    it("should name the missing field when selected has no ids", async () => {
+      const res = await schedule({ optionId: "o", notify: "selected" });
+      const json = await expectErrorEnvelope(res, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+      });
+      expect(json.error.message).toContain("notifyParticipantIds");
     });
 
     it.each([

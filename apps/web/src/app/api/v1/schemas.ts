@@ -446,7 +446,7 @@ const pollSchema = z
     location: z.string().nullable().meta({ example: "Conference Room A" }),
     conferencing: pollConferencingSchema.nullable().meta({
       description:
-        "The video call for the event, or `null`. A `meet`, `zoom`, `teams` or `webex` entry has no link until the poll is scheduled; a `custom` entry carries the organizer's label and, when given, the link.",
+        "The video call set on the poll, or `null`. A `meet`, `zoom`, `teams` or `webex` entry names the provider only and never carries a link here, even after the poll is scheduled: scheduling creates the meeting on the scheduled event, and Rallly emails the link to the organizer and the participants it notifies. A `custom` entry carries the organizer's label and, when given, the link.",
       example: { provider: "zoom" },
     }),
     timeZone: z.string().nullable().meta({ example: "Europe/London" }),
@@ -712,45 +712,77 @@ export const createPollInviteSuccessResponseSchema = z
   })
   .meta({ id: "CreatePollInviteResponse" });
 
+const optionIdField = z.string().min(1).meta({
+  description:
+    "The option to schedule the poll on. Must be one of the poll's `options`.",
+  example: "cm5h8x2k40000q9l4f7e2d3an",
+});
+
 export const schedulePollInputSchema = z
-  .strictObject({
-    optionId: z.string().min(1).meta({
-      description:
-        "The option to schedule the poll on. Must be one of the poll's `options`.",
-      example: "cm5h8x2k40000q9l4f7e2d3an",
-    }),
-    notify: z.enum(["none", "all", "selected"]).default("none").meta({
-      description:
-        "Who Rallly emails the chosen time to. `none` (the default) emails nobody. `all` emails every participant with an email address at the moment the poll is scheduled, including anyone who responded after you last fetched the participants. `selected` emails only the participants in `notifyParticipantIds`.",
-      example: "selected",
-    }),
-    notifyParticipantIds: z
-      .array(z.string().min(1))
-      .min(1)
-      .optional()
-      .meta({
-        description:
-          "The participants to email. Required when `notify` is `selected` and not allowed otherwise. Every id must be a participant of the poll; participants without an email address are skipped.",
-        example: ["cm5h8x2k40001q9l4a1b2c3d4"],
-      }),
-  })
-  .superRefine((input, ctx) => {
-    if (input.notify === "selected" && !input.notifyParticipantIds) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["notifyParticipantIds"],
-        message: 'Required when notify is "selected"',
-      });
-    }
-    if (input.notify !== "selected" && input.notifyParticipantIds) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["notifyParticipantIds"],
-        message: 'Only allowed when notify is "selected"',
-      });
-    }
-  })
-  .meta({ id: "SchedulePollInput" });
+  .union(
+    [
+      z
+        .strictObject({
+          optionId: optionIdField,
+          notify: z.enum(["none", "all"]).default("none").meta({
+            description:
+              "`none` (the default) emails nobody. `all` emails every participant with an email address at the moment the poll is scheduled, including anyone who responded after you last fetched the participants.",
+            example: "all",
+          }),
+        })
+        .meta({
+          id: "SchedulePollNotifyAllOrNoneInput",
+          title: "Notify everyone or no one",
+        }),
+      z
+        .strictObject({
+          optionId: optionIdField,
+          notify: z.literal("selected").meta({
+            description:
+              "Emails only the participants in `notifyParticipantIds`.",
+            example: "selected",
+          }),
+          notifyParticipantIds: z
+            .array(z.string().min(1))
+            .min(1)
+            .meta({
+              description:
+                "The participants to email. Every id must be a participant of the poll; participants without an email address are skipped.",
+              example: ["cm5h8x2k40001q9l4a1b2c3d4"],
+            }),
+        })
+        .meta({
+          id: "SchedulePollNotifySelectedInput",
+          title: "Notify selected participants",
+        }),
+    ],
+    {
+      // A union failure says only "Invalid input". Report the issues of the
+      // shape the request was aiming for, so the message names the field.
+      error: (issue) => {
+        if (issue.code !== "invalid_union") {
+          return undefined;
+        }
+        const input = issue.input as { notify?: unknown } | null | undefined;
+        const branch =
+          issue.errors[
+            input && typeof input === "object" && input.notify === "selected"
+              ? 1
+              : 0
+          ];
+        return branch
+          ?.map((i) =>
+            i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message,
+          )
+          .join("; ");
+      },
+    },
+  )
+  .meta({
+    id: "SchedulePollInput",
+    description:
+      '`notify` chooses who Rallly emails the chosen time to. `notifyParticipantIds` is required with `notify: "selected"` and not allowed otherwise.',
+  });
 
 export const schedulePollSuccessResponseSchema = z
   .object({
@@ -762,11 +794,6 @@ export const schedulePollSuccessResponseSchema = z
         description:
           "The participants the request chose to tell, resolved to ids. The `poll.scheduled` webhook carries the same list.",
         example: ["cm5h8x2k40001q9l4a1b2c3d4"],
-      }),
-      skippedNotificationCount: z.int().nonnegative().meta({
-        description:
-          "How many of the chosen participants Rallly did not email because the poll organizer's daily email allowance was used up. Always `0` when the space sends its own participant emails.",
-        example: 0,
       }),
     }),
   })
