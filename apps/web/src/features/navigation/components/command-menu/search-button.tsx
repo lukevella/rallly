@@ -25,9 +25,17 @@ function ShortcutHint() {
   return <kbd className="ml-2 font-sans opacity-75">{modifier}K</kbd>;
 }
 
-export function SearchButton() {
-  const { open } = useCommandMenu();
-  const prefetchSearchIndex = useSearchIndexPrefetch();
+/**
+ * The round search icon that opens a search dialog, with its shortcut in the
+ * tooltip. Shared by the dashboard and settings so both look the same.
+ */
+export function SearchIconButton({
+  onClick,
+  onPrefetch,
+}: {
+  onClick: () => void;
+  onPrefetch?: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <Tooltip>
@@ -39,9 +47,9 @@ export function SearchButton() {
             className="rounded-full"
             aria-label={t("search", { defaultValue: "Search" })}
             aria-keyshortcuts="Meta+K Control+K"
-            onClick={open}
-            onPointerEnter={prefetchSearchIndex}
-            onFocus={prefetchSearchIndex}
+            onClick={onClick}
+            onPointerEnter={onPrefetch}
+            onFocus={onPrefetch}
           />
         }
       >
@@ -53,4 +61,10 @@ export function SearchButton() {
       </TooltipContent>
     </Tooltip>
   );
+}
+
+export function SearchButton() {
+  const { open } = useCommandMenu();
+  const prefetchSearchIndex = useSearchIndexPrefetch();
+  return <SearchIconButton onClick={open} onPrefetch={prefetchSearchIndex} />;
 }
