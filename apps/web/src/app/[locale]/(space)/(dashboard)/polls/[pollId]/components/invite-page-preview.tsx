@@ -38,12 +38,13 @@ export function InvitePagePreview({ inviteLink }: { inviteLink: string }) {
       aria-label={t("invitePagePreviewOpen", {
         defaultValue: "Open the invite page",
       })}
-      // The outline sits above the card, which runs off the bottom edge.
-      className="relative block aspect-4/3 w-72 shrink-0 select-none overflow-hidden rounded-lg bg-gray-100 px-4 pt-4 after:pointer-events-none after:absolute after:inset-0 after:rounded-lg after:ring-1 after:ring-button-outline after:ring-inset focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 max-lg:hidden dark:bg-gray-900"
+      // As tall as the details beside it; the sketch runs off the bottom edge,
+      // so any height crops it cleanly. The outline sits above the sketch.
+      className="relative block min-h-28 w-72 shrink-0 select-none overflow-hidden rounded-lg bg-gray-100 after:pointer-events-none after:absolute after:inset-0 after:rounded-lg after:ring-1 after:ring-button-outline after:ring-inset focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2 max-lg:hidden dark:bg-gray-900"
     >
       <div
         aria-hidden="true"
-        className="relative flex h-[calc(100%+0.5rem)] overflow-hidden rounded-lg border bg-card shadow-xs"
+        className="absolute inset-x-4 top-4 -bottom-2 flex overflow-hidden rounded-lg border bg-card shadow-xs"
       >
         <div className="flex w-[38%] flex-col gap-3 p-3">
           <div className="flex flex-col gap-1.5">
