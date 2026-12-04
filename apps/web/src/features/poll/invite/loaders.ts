@@ -3,7 +3,6 @@ import "server-only";
 import { cache } from "react";
 import { startOfUtcMonth } from "@/features/api-keys/quota/utils";
 import { listParticipantIdsByToken } from "@/features/poll/data";
-import { isEmailInviteQuotaEnabled } from "@/features/poll/invite/constants";
 import { loadManagedPoll } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { getSession } from "@/lib/auth";
@@ -57,15 +56,12 @@ export const loadOptionalInvitee = cache(
 
 /**
  * The active space's email invites this month against its allowance. Null
- * when there is no monthly limit (Pro, self-hosted, unenforced), which skips
+ * when there is no monthly limit (Pro, self-hosted), which skips
  * the read.
  */
 export const loadEmailInviteUsage = cache(async () => {
   const space = await loadActiveSpace();
-  const limit = getMonthlyEmailInviteLimit({
-    enforced: isEmailInviteQuotaEnabled,
-    tier: space.tier,
-  });
+  const limit = getMonthlyEmailInviteLimit({ tier: space.tier });
   if (!limit) {
     return null;
   }

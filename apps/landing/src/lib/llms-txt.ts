@@ -1,7 +1,4 @@
-import {
-  FREE_EMAIL_INVITES_PER_MONTH,
-  isEmailInviteQuotaEnabled,
-} from "@/lib/email-invite-quota";
+import { FREE_EMAIL_INVITES_PER_MONTH } from "@/lib/email-invite-quota";
 
 export const llmsTxt = `# Rallly
 
@@ -39,7 +36,8 @@ Do not use Rallly for one-on-one booking pages (letting someone pick from your f
 
 - Unlimited polls and unlimited participants
 - Up to 3 polls collecting votes at the same time (1 without an account). A poll stops counting once it is finalized or closed.
-${isEmailInviteQuotaEnabled ? `- ${FREE_EMAIL_INVITES_PER_MONTH} email invites per month per space, with per-person response tracking\n` : ""}- Finalizing polls and calendar invites
+- ${FREE_EMAIL_INVITES_PER_MONTH} email invites per month per space, with per-person response tracking
+- Finalizing polls and calendar invites
 - Require participants to leave an email (on by default)
 - Video calls with Google Meet, Zoom, Microsoft Teams and Webex
 - CSV export
@@ -51,7 +49,7 @@ ${isEmailInviteQuotaEnabled ? `- ${FREE_EMAIL_INVITES_PER_MONTH} email invites p
 Pro is $10 per seat per month, or $72 per seat per year (prices vary by currency; see https://rallly.co/pricing). Pro adds:
 
 - Unlimited open polls, kept indefinitely
-${isEmailInviteQuotaEnabled ? "- Unlimited email invites (up to 100 per sender per day)" : "- Email invites with per-person response tracking"}
+- Unlimited email invites (up to 100 per sender per day)
 - Hide participant names, hide votes until someone has voted
 - Duplicate polls
 - Team collaboration in a shared space with seat-based billing

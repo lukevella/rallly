@@ -23,8 +23,7 @@ import {
   EmptyStateTitle,
 } from "@/components/empty-state";
 import { Spinner } from "@/components/spinner";
-import { showPayWall, useIsFree } from "@/features/billing/client";
-import { ProBadge } from "@/features/billing/components/pro-badge";
+import { showPayWall } from "@/features/billing/client";
 import type { InviteeRowStatus } from "@/features/poll/components/invitee-list";
 import {
   InviteeListPreview,
@@ -34,13 +33,11 @@ import { sendPollInviteAction } from "@/features/poll/invite/actions";
 import type { SendPollInviteResult } from "@/features/poll/invite/mutations";
 import { sendPollInviteSchema } from "@/features/poll/invite/schema";
 import type { EmailInviteUsage } from "@/features/poll/invite/types";
-import { requiresProForEmailInvites } from "@/features/poll/invite/utils";
 import type { PollStatus } from "@/features/poll/schema";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTimeConfig } from "@/lib/datetime/client";
 import { formatDate } from "@/lib/datetime/format";
-import { useFeatureFlag } from "@/lib/feature-flags/client";
 import { trpc } from "@/trpc/client";
 
 export const INVITE_EMAIL_INPUT_ID = "share-dialog-email";
@@ -78,12 +75,6 @@ export function InviteByEmail({
   scrollList?: boolean;
 }) {
   const { user } = useUser();
-  const isFree = useIsFree();
-  const isQuotaEnforced = useFeatureFlag("emailInviteQuota");
-  const requiresPro = requiresProForEmailInvites({
-    enforced: isQuotaEnforced,
-    tier: isFree ? "hobby" : "pro",
-  });
   const { t } = useTranslation();
   // Set by a refusal, for containers that don't know the allowance up front.
   const [exhaustedUsage, setExhaustedUsage] =
@@ -227,10 +218,6 @@ export function InviteByEmail({
   };
 
   const onValid = ({ email: address }: InviteFormValues) => {
-    if (requiresPro) {
-      showPayWall({ from: "invite-dialog", pollId: pollId });
-      return;
-    }
     if (rows.some((row) => row.email.toLowerCase() === address)) {
       const message = t("shareDialogAlreadyInvited", {
         defaultValue: "{email} is already invited",
@@ -281,14 +268,11 @@ export function InviteByEmail({
           </InputGroup>
           <Button
             type="submit"
-            // A space without an allowance gets the pay wall, not a send, so
-            // the button stays quiet
-            variant={requiresPro ? "default" : "primary"}
+            variant="primary"
             disabled={!isOpen}
             aria-describedby={isOpen ? undefined : "share-dialog-closed-reason"}
           >
             <Trans i18nKey="shareDialogSendInvite" defaults="Send invite" />
-            {requiresPro ? <ProBadge /> : null}
           </Button>
         </form>
       )}

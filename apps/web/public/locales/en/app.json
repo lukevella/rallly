@@ -378,7 +378,6 @@
   "emailChangeVerifyDescription": "Enter the 6 digit verification code we sent to {email}.",
   "emailChangeVerifyError": "Verification failed. Please try again.",
   "emailDoesNotMatch": "The email address does not match.",
-  "emailInvites": "Email invites",
   "emailInvitesDescription": "Track who opened and responded with personal invite links",
   "emailMismatch": "Email does not match the account email",
   "emailPlaceholder": "jessie.smith@example.com",

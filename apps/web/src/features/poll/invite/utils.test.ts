@@ -11,7 +11,6 @@ import {
   nextVote,
   optionBreakdown,
   projectBallot,
-  requiresProForEmailInvites,
   toEmailInviteUsage,
 } from "./utils";
 
@@ -416,45 +415,11 @@ describe("nextVote", () => {
 
 describe("getMonthlyEmailInviteLimit", () => {
   it("has no monthly limit on Pro", () => {
-    expect(
-      getMonthlyEmailInviteLimit({ enforced: true, tier: "pro" }),
-    ).toBeNull();
+    expect(getMonthlyEmailInviteLimit({ tier: "pro" })).toBeNull();
   });
 
-  it("gives free spaces the flat allowance", () => {
-    expect(getMonthlyEmailInviteLimit({ enforced: true, tier: "hobby" })).toBe(
-      FREE_EMAIL_INVITES_PER_MONTH,
-    );
-  });
-
-  it("has no limit when not enforced", () => {
-    expect(
-      getMonthlyEmailInviteLimit({ enforced: false, tier: "hobby" }),
-    ).toBeNull();
-  });
-});
-
-describe("requiresProForEmailInvites", () => {
-  it("lets free spaces send from their allowance once it is enforced", () => {
-    expect(FREE_EMAIL_INVITES_PER_MONTH).toBe(10);
-    expect(requiresProForEmailInvites({ enforced: true, tier: "hobby" })).toBe(
-      false,
-    );
-  });
-
-  it("keeps email invites Pro only while the allowance is not enforced", () => {
-    expect(requiresProForEmailInvites({ enforced: false, tier: "hobby" })).toBe(
-      true,
-    );
-  });
-
-  it("never gates Pro", () => {
-    expect(requiresProForEmailInvites({ enforced: true, tier: "pro" })).toBe(
-      false,
-    );
-    expect(requiresProForEmailInvites({ enforced: false, tier: "pro" })).toBe(
-      false,
-    );
+  it("gives free spaces 10 invites a month", () => {
+    expect(getMonthlyEmailInviteLimit({ tier: "hobby" })).toBe(10);
   });
 });
 

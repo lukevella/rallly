@@ -16,7 +16,6 @@ export interface FeatureFlagConfig {
   reviewRequests: boolean;
   openPollLimit: boolean;
   apiPollQuota: boolean;
-  emailInviteQuota: boolean;
   createPollPrompt: boolean;
   hostedLegalLinks: boolean;
   contacts: boolean;
