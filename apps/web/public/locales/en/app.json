@@ -899,8 +899,6 @@
   "pollDeletedDescription": "It may have been deleted by its creator or removed after a period of inactivity.",
   "pollDeletedTitle": "This poll has been deleted",
   "pollDeleteError": "Failed to delete poll",
-  "pollDetailsSettingOff": "Off",
-  "pollDetailsSettingOn": "On",
   "pollDetailsSettings": "Settings",
   "pollExportDescription": "Download every response as a CSV file to open in a spreadsheet.",
   "pollExportHeading": "Export",
