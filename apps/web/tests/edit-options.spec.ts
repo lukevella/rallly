@@ -60,7 +60,7 @@ test.describe("edit time zone", () => {
     await newPollPage.goto();
     const pollPage = await newPollPage.create({
       name: title,
-      pinTimeZone: "London time",
+      disableTimeZoneConversion: true,
     });
     await pollPage.addParticipant("Mark");
 
@@ -102,8 +102,8 @@ test.describe("edit time zone", () => {
       }),
     ).toBeFocused();
     await expect(
-      page.getByRole("combobox", { name: "Show participants times in" }),
-    ).toContainText("Madrid time");
+      page.getByRole("switch", { name: "Automatic time zone conversion" }),
+    ).not.toBeChecked();
 
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Are you sure?")).toBeHidden();

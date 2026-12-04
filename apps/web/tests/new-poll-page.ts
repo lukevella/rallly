@@ -14,7 +14,7 @@ export class NewPollPage {
     enableComments,
     allDay,
     requireEmail = false,
-    pinTimeZone,
+    disableTimeZoneConversion,
   }: {
     name: string;
     enableComments?: boolean;
@@ -25,8 +25,8 @@ export class NewPollPage {
      * for, so specs can respond with just a name.
      */
     requireEmail?: boolean;
-    /** The display choice to pick, e.g. "London time", so everyone sees it. */
-    pinTimeZone?: string;
+    /** Turns off automatic time zone conversion, so everyone starts in the poll's zone. */
+    disableTimeZoneConversion?: boolean;
   }): Promise<PollPage> {
     const page = this.page;
 
@@ -70,13 +70,13 @@ export class NewPollPage {
       await page.getByTestId("all-day-option").click();
     }
 
-    if (pinTimeZone) {
-      const select = page.getByRole("combobox", {
-        name: "Show participants times in",
+    if (disableTimeZoneConversion) {
+      const conversion = page.getByRole("switch", {
+        name: "Automatic time zone conversion",
       });
-      await select.click();
-      await page.getByRole("option", { name: pinTimeZone }).click();
-      await expect(select).toContainText(pinTimeZone);
+      await expect(conversion).toBeChecked();
+      await conversion.click();
+      await expect(conversion).not.toBeChecked();
     }
 
     const requireEmailSwitch = page.getByRole("switch", {
