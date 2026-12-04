@@ -25,6 +25,42 @@ function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
   return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
 }
 
+// Points the way the sheet slides out when it closes.
+const closeIcons = {
+  top: ChevronsUpIcon,
+  bottom: ChevronsDownIcon,
+  left: ChevronsLeftIcon,
+  right: ChevronsRightIcon,
+};
+
+/** The sheet's close control, for a sheet that places its own. */
+function SheetCloseButton({
+  side = "right",
+  label = "Close",
+  className,
+}: {
+  side?: keyof typeof closeIcons | null;
+  label?: string;
+  className?: string;
+}) {
+  const CloseIcon = closeIcons[side ?? "right"];
+  return (
+    <SheetPrimitive.Close
+      data-slot="sheet-close-button"
+      render={
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={label}
+          className={className}
+        />
+      }
+    >
+      <CloseIcon />
+    </SheetPrimitive.Close>
+  );
+}
+
 function SheetPortal({ ...props }: SheetPrimitive.Portal.Props) {
   return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />;
 }
@@ -41,14 +77,6 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
     />
   );
 }
-
-// Points the way the sheet slides out when it closes.
-const closeIcons = {
-  top: ChevronsUpIcon,
-  bottom: ChevronsDownIcon,
-  left: ChevronsLeftIcon,
-  right: ChevronsRightIcon,
-};
 
 const sheetVariants = cva(
   "fixed z-50 gap-4 rounded-xl bg-popover p-6 text-popover-foreground shadow-lg ring-1 ring-foreground/10 transition ease-in-out data-closed:animate-out data-open:animate-in data-closed:duration-200 data-open:duration-200",
@@ -80,7 +108,6 @@ function SheetContent({
     /** Off when the sheet brings its own close control. */
     showCloseButton?: boolean;
   }) {
-  const CloseIcon = closeIcons[side ?? "right"];
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -91,18 +118,7 @@ function SheetContent({
       >
         {children}
         {showCloseButton ? (
-          <SheetPrimitive.Close
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Close"
-                className="absolute top-3 right-3"
-              />
-            }
-          >
-            <CloseIcon />
-          </SheetPrimitive.Close>
+          <SheetCloseButton side={side} className="absolute top-3 right-3" />
         ) : null}
       </SheetPrimitive.Popup>
     </SheetPortal>
@@ -139,7 +155,7 @@ function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
   return (
     <SheetPrimitive.Title
       data-slot="sheet-title"
-      className={cn("font-semibold text-foreground text-lg", className)}
+      className={cn("font-medium text-foreground text-lg", className)}
       {...props}
     />
   );
@@ -161,6 +177,7 @@ function SheetDescription({
 export {
   Sheet,
   SheetClose,
+  SheetCloseButton,
   SheetContent,
   SheetDescription,
   SheetFooter,

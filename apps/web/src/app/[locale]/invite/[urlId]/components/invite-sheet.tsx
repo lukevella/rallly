@@ -5,13 +5,12 @@ import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
   Sheet,
-  SheetClose,
+  SheetCloseButton,
   SheetContent,
   SheetHeader,
   SheetTitle,
 } from "@rallly/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
-import { XIcon } from "lucide-react";
 import { ballotBarButtonClassName } from "@/features/poll/invite/components/ballot-pill";
 import { useTranslation } from "@/i18n/client";
 
@@ -108,18 +107,7 @@ function InviteSheetPanel({
         <SheetTitle className="min-w-0 truncate tracking-tight">
           {title}
         </SheetTitle>
-        <SheetClose
-          render={
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={closeLabel}
-              className="shrink-0"
-            />
-          }
-        >
-          <XIcon />
-        </SheetClose>
+        <SheetCloseButton label={closeLabel} className="shrink-0" />
       </SheetHeader>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {children}
