@@ -60,7 +60,7 @@ function EntryTimeZone({
 
   if (floating) {
     return (
-      <CardFooter className="flex-wrap gap-x-3 gap-y-2 text-sm">
+      <CardFooter className="min-h-14 flex-wrap gap-x-3 gap-y-2 text-sm">
         <span>
           <Trans
             i18nKey="pollOptionsFormFloating"
@@ -96,7 +96,7 @@ function EntryTimeZone({
   const city = getCityFromTimezoneId(entryZone);
 
   return (
-    <CardFooter className="gap-x-1.5 text-sm">
+    <CardFooter className="min-h-14 justify-end gap-x-1.5 text-sm">
       <GlobeIcon
         aria-hidden="true"
         className="size-4 shrink-0 text-muted-foreground"
