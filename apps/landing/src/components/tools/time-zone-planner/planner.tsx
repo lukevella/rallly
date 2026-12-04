@@ -94,6 +94,28 @@ function wallMinute(timeZone: string, instant: Date, date: string) {
   return minutes + dayDelta * DAY_MINUTES;
 }
 
+function dateFormat(locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
+/** Every weekday and month pairing, stacked to size the date button to the widest */
+function widestDateLabels(locale: string) {
+  const format = dateFormat(locale);
+  const labels = new Set<string>();
+  for (let month = 0; month < 12; month++) {
+    // The 22nd to the 28th covers every weekday with a two digit day
+    for (let day = 22; day <= 28; day++) {
+      labels.add(format.format(new Date(Date.UTC(2026, month, day, 12))));
+    }
+  }
+  return [...labels];
+}
+
 function slotStartOf(state: PlannerState) {
   return zonedWallTime(state.date, state.startMinute, anchorTimeZone(state));
 }
@@ -255,12 +277,10 @@ export function TimeZonePlanner({
   const worksForEveryone = outside.length === 0;
   const list = new Intl.ListFormat(locale, { type: "conjunction" });
 
-  const dateLabel = new Intl.DateTimeFormat(locale, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(`${state.date}T12:00:00Z`));
+  const dateLabel = dateFormat(locale).format(
+    new Date(`${state.date}T12:00:00Z`),
+  );
+  const dateSizers = React.useMemo(() => widestDateLabels(locale), [locale]);
 
   const meetingText = () =>
     formatMeetingText({
@@ -363,7 +383,19 @@ export function TimeZonePlanner({
                 data-icon="inline-start"
                 className="size-4 opacity-50"
               />
-              <PendingText ready={ready}>{dateLabel}</PendingText>
+              <span className="grid tabular-nums">
+                {dateSizers.map((label) => (
+                  <span
+                    key={label}
+                    className="invisible col-start-1 row-start-1"
+                  >
+                    {label}
+                  </span>
+                ))}
+                <PendingText ready={ready} className="col-start-1 row-start-1">
+                  {dateLabel}
+                </PendingText>
+              </span>
               <ChevronsUpDownIcon
                 data-icon="inline-end"
                 className="size-4 opacity-50"
