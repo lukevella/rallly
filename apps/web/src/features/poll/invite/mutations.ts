@@ -4,6 +4,7 @@ import { Prisma, prisma } from "@rallly/database";
 import { sendPollInviteEmail } from "@rallly/emails/templates/poll-invite";
 import { createLogger } from "@rallly/logger";
 import { shortUrl } from "@rallly/utils/absolute-url";
+import { after } from "next/server";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
 import { sendsParticipantEmails } from "@/emails/participants";
 import { recordPollActivities } from "@/features/activity/mutations";
@@ -317,23 +318,33 @@ export async function sendPollInvite({
     throw error;
   }
 
-  // Best effort: a contact that fails to save must never fail the invite.
-  const saveInviteeAsContact = async () => {
-    if (!poll.spaceId) {
+  // Saved once the response is sent, so the host never waits on it. Best
+  // effort: a contact that fails to save must never fail the invite.
+  const saveInviteeAsContact = () => {
+    const spaceId = poll.spaceId;
+    if (!spaceId) {
       return;
     }
+    const save = async () => {
+      try {
+        await addContactFromInvite({
+          spaceId,
+          email: invite.email,
+          name: invite.name,
+          createdById: userId,
+        });
+      } catch (error) {
+        logger.error(
+          { error, pollId, inviteId: invite.id },
+          "Failed to save invitee as a contact",
+        );
+      }
+    };
     try {
-      await addContactFromInvite({
-        spaceId: poll.spaceId,
-        email: invite.email,
-        name: invite.name,
-        createdById: userId,
-      });
-    } catch (error) {
-      logger.error(
-        { error, pollId, inviteId: invite.id },
-        "Failed to save invitee as a contact",
-      );
+      after(save);
+    } catch {
+      // No request scope, and nothing catches up later, so save now.
+      return save();
     }
   };
 
