@@ -313,3 +313,21 @@ export function pollEventProperties({
     $groups: { poll: pollId, ...(spaceId ? { space: spaceId } : {}) },
   };
 }
+
+export function resolvePollViewTimeZone({
+  floating,
+  displayTimeZone,
+  viewerTimeZone,
+}: {
+  floating: boolean;
+  displayTimeZone: string | null;
+  viewerTimeZone: string;
+}) {
+  if (floating) {
+    return { timeZone: "UTC", pinned: false, floating: true };
+  }
+  if (displayTimeZone) {
+    return { timeZone: displayTimeZone, pinned: true, floating: false };
+  }
+  return { timeZone: viewerTimeZone, pinned: false, floating: false };
+}

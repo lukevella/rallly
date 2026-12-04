@@ -7,6 +7,7 @@ import {
   getFinalizeTiming,
   pollEventProperties,
   rankOptionsByPopularity,
+  resolvePollViewTimeZone,
   summarizeNotifySelection,
   toAvailabilitySpans,
 } from "./utils";
@@ -431,5 +432,37 @@ describe("bestOptionIds", () => {
   it("is empty when no one is available", () => {
     expect(bestOptionIds([option("a", 0, 0)]).size).toBe(0);
     expect(bestOptionIds([]).size).toBe(0);
+  });
+});
+
+describe("resolvePollViewTimeZone", () => {
+  it("returns UTC for floating polls regardless of zones", () => {
+    expect(
+      resolvePollViewTimeZone({
+        floating: true,
+        displayTimeZone: "Europe/London",
+        viewerTimeZone: "Asia/Tokyo",
+      }),
+    ).toEqual({ timeZone: "UTC", pinned: false, floating: true });
+  });
+
+  it("returns the display zone when pinned", () => {
+    expect(
+      resolvePollViewTimeZone({
+        floating: false,
+        displayTimeZone: "Europe/London",
+        viewerTimeZone: "Asia/Tokyo",
+      }),
+    ).toEqual({ timeZone: "Europe/London", pinned: true, floating: false });
+  });
+
+  it("returns the viewer zone when not pinned", () => {
+    expect(
+      resolvePollViewTimeZone({
+        floating: false,
+        displayTimeZone: null,
+        viewerTimeZone: "Asia/Tokyo",
+      }),
+    ).toEqual({ timeZone: "Asia/Tokyo", pinned: false, floating: false });
   });
 });
