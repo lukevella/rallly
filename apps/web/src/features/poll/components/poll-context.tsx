@@ -210,12 +210,13 @@ export const OptionsProvider = (props: React.PropsWithChildren) => {
   const options = React.useMemo(() => {
     return createOptionsContextValue({
       pollOptions: poll.options,
-      pollTimeZone: poll.timeZone,
+      // Any zone marks fixed instants, shown in the context's zone.
+      pollTimeZone: poll.floating ? null : (timeZone ?? "UTC"),
       locale,
       timeZone,
       timeFormat,
     });
-  }, [poll.options, poll.timeZone, locale, timeZone, timeFormat]);
+  }, [poll.options, poll.floating, locale, timeZone, timeFormat]);
 
   return (
     <OptionsContext.Provider value={options}>

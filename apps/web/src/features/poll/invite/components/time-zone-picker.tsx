@@ -13,9 +13,9 @@ import dynamic from "next/dynamic";
 import * as React from "react";
 import { Spinner } from "@/components/spinner";
 import { getCityFromTimezoneId } from "@/components/time-zone-picker/timezone-data";
+import { usePollTimeZone } from "@/features/poll/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTimeConfig } from "@/lib/datetime/client";
-import { useDeviceDateTime } from "@/lib/datetime/device";
 import { normalizeLegacyIanaId } from "@/lib/utils/timezone-schema";
 
 const loadTimeZoneList = () =>
@@ -31,7 +31,7 @@ const TimeZoneList = dynamic(loadTimeZoneList, {
 });
 
 /**
- * The viewer's time zone as its city; tapping it opens a
+ * The zone the poll's times show in, as its city; tapping it opens a
  * searchable list (the curated shortlist until the viewer types, then every
  * zone matching the query by any spelling of its city).
  */
@@ -50,7 +50,9 @@ export function TimeZonePicker({
 }) {
   const { t } = useTranslation();
   const { timeZone } = useDateTimeConfig();
-  const { setTimeZone } = useDeviceDateTime();
+  // On a pinned poll the pick stays with this poll; otherwise it becomes the
+  // device's zone.
+  const { setTimeZone } = usePollTimeZone();
   const dialog = useDialog();
   const triggerRef = React.useRef<HTMLButtonElement>(null);
 

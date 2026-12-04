@@ -18,14 +18,15 @@ import { optionBreakdown } from "../utils";
  */
 export function BallotOptionBreakdown({
   option,
-  timeZone,
+  floating,
   tallies,
   votes,
   activeResponseId,
   liveVote,
 }: {
   option: Ballot["options"][number];
-  timeZone: string | null;
+  /** Stored wall times, shown unconverted. */
+  floating: boolean;
   tallies: BallotTallies;
   votes: (BallotVote | null)[];
   activeResponseId: string | null;
@@ -35,7 +36,7 @@ export function BallotOptionBreakdown({
   return (
     <BallotBreakdown
       option={option}
-      timeZone={timeZone}
+      floating={floating}
       entries={optionBreakdown({
         tallies,
         votes,
@@ -50,11 +51,11 @@ export function BallotOptionBreakdown({
 /** Who answered what on one option, as the body of the count's popover. */
 export function BallotBreakdown({
   option,
-  timeZone,
+  floating,
   entries,
 }: {
   option: Ballot["options"][number];
-  timeZone: string | null;
+  floating: boolean;
   /** Ordered as they should be listed. */
   entries: BallotBreakdownEntry[];
 }) {
@@ -64,7 +65,7 @@ export function BallotBreakdown({
         startTime: new Date(option.startTime),
         duration: option.duration,
       }}
-      floating={timeZone === null}
+      floating={floating}
       entries={entries.flatMap((entry) =>
         // Names are only withheld where the breakdown isn't offered.
         entry.name === null

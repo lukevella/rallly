@@ -35,6 +35,7 @@ import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import type { PollChange, PollFeedEvent } from "@/features/activity/schema";
 import type { PollConferencing } from "@/features/conferencing/schema";
 import { conferencingProviderLabels } from "@/features/conferencing/utils";
+import { usePollEventTimeZone } from "@/features/poll/client";
 import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
 import type { PollComment } from "@/features/poll/types";
 import {
@@ -542,15 +543,14 @@ export function PollActivitySection({
   activity,
   comments,
   participants,
-  timeZone,
 }: {
   activity: ActivityRow[];
   comments: PollComment[];
   /** Responses still on the poll, for their avatars. */
   participants: Participant[];
-  timeZone: string | null;
 }) {
   const { t } = useTranslation();
+  const timeZone = usePollEventTimeZone();
   return (
     <section aria-label={t("pollActivityLabel", { defaultValue: "Activity" })}>
       <PollActivityList

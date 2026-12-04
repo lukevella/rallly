@@ -56,7 +56,8 @@ function ballotSource(overrides: Partial<BallotSource> = {}): BallotSource {
   return {
     pollId: "p1",
     status: "open",
-    timeZone: "Europe/London",
+    displayTimeZone: null,
+    floating: false,
     hideParticipants: false,
     hideScores: false,
     allowTentativeVotes: true,

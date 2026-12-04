@@ -6,7 +6,7 @@ import {
   PageShell,
   PageTitle,
 } from "@/components/page";
-import { PollProvider } from "@/features/poll/client";
+import { PollProvider, PollTimeZoneProvider } from "@/features/poll/client";
 import { PollAdminMenu } from "@/features/poll/components/poll-admin-menu";
 import type { loadManagedPoll } from "@/features/poll/loaders";
 import { PollBreadcrumb } from "./poll-breadcrumb";
@@ -78,8 +78,9 @@ export function PollPageShell({
 }
 
 /**
- * The poll as the host sees it, for a tab's content. Each tab provides its
- * own read so the content never runs on the layout's older copy.
+ * The poll as the host sees it, for a tab's content, its times in the zone
+ * the poll resolves to. Each tab provides its own read so the content never
+ * runs on the layout's older copy.
  */
 export function PollAdminProvider({
   data: { poll, participants, comments },
@@ -95,7 +96,12 @@ export function PollAdminProvider({
       comments={comments}
       viewerRole="admin"
     >
-      {children}
+      <PollTimeZoneProvider
+        floating={poll.floating}
+        displayTimeZone={poll.displayTimeZone}
+      >
+        {children}
+      </PollTimeZoneProvider>
     </PollProvider>
   );
 }

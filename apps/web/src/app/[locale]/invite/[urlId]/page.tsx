@@ -10,6 +10,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { loadInstanceBranding } from "@/features/branding/loaders";
 import { loadInstancePolicy } from "@/features/instance-policy/loaders";
 import { loadFooterLinks } from "@/features/instance-settings/loaders";
+import { PollTimeZoneProvider } from "@/features/poll/client";
 import { EventMetaDescription } from "@/features/poll/components/event-meta-description";
 import { AccessibleBallot } from "@/features/poll/invite/components/accessible-ballot";
 import { InviteOpenRecorder } from "@/features/poll/invite/components/invite-open-recorder";
@@ -205,44 +206,49 @@ async function PageContent({ params, searchParams }: PageProps) {
         data-invite-card
         className="flex flex-col lg:mx-auto lg:my-auto lg:max-h-[calc(100dvh-9rem)] lg:w-fit lg:max-w-[calc(100%-2rem)] lg:flex-none lg:shrink lg:overflow-hidden lg:rounded-2xl lg:border lg:bg-card lg:shadow-xs"
       >
-        <AccessibleBallot
-          poll={poll}
-          ballot={ballot}
-          // The link names its invitee, who may not be the signed in user.
-          defaultName={invitee?.name ?? responder?.name}
-          defaultEmail={invitee?.email ?? responder?.email}
-          showCreatePollPrompt={
-            !hideAttribution && isFeatureEnabled("createPollPrompt")
-          }
-          sidebarFooter={
-            hideAttribution ? null : (
-              <PoweredByLink
-                pollId={poll.id}
-                spaceId={poll.spaceId}
-                placement="sidebar"
-              />
-            )
-          }
-          lockup={
-            brand ? (
-              <EventLockup
-                name={brand.name}
-                image={brand.image}
-                title={poll.title}
-              />
-            ) : null
-          }
-          description={
-            poll.description ? (
-              <CollapsibleDescription pollId={poll.id}>
-                <EventMetaDescription
-                  className="mt-2 text-base/7 text-muted-foreground lg:text-sm/6"
-                  content={poll.description}
+        <PollTimeZoneProvider
+          floating={ballot.floating}
+          displayTimeZone={ballot.displayTimeZone}
+        >
+          <AccessibleBallot
+            poll={poll}
+            ballot={ballot}
+            // The link names its invitee, who may not be the signed in user.
+            defaultName={invitee?.name ?? responder?.name}
+            defaultEmail={invitee?.email ?? responder?.email}
+            showCreatePollPrompt={
+              !hideAttribution && isFeatureEnabled("createPollPrompt")
+            }
+            sidebarFooter={
+              hideAttribution ? null : (
+                <PoweredByLink
+                  pollId={poll.id}
+                  spaceId={poll.spaceId}
+                  placement="sidebar"
                 />
-              </CollapsibleDescription>
-            ) : null
-          }
-        />
+              )
+            }
+            lockup={
+              brand ? (
+                <EventLockup
+                  name={brand.name}
+                  image={brand.image}
+                  title={poll.title}
+                />
+              ) : null
+            }
+            description={
+              poll.description ? (
+                <CollapsibleDescription pollId={poll.id}>
+                  <EventMetaDescription
+                    className="mt-2 text-base/7 text-muted-foreground lg:text-sm/6"
+                    content={poll.description}
+                  />
+                </CollapsibleDescription>
+              ) : null
+            }
+          />
+        </PollTimeZoneProvider>
       </div>
       {/* Last in the reading order, and outside the card from lg. On a phone the
           attribution comes first; from lg it moves to the foot of the sidebar. */}

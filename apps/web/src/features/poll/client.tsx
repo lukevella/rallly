@@ -6,8 +6,14 @@ import type {
   PollDetails,
   PollParticipant,
 } from "@/features/poll/types";
+import { resolvePollViewTimeZone } from "@/features/poll/utils";
 import { useUser } from "@/features/user/client";
 import { useTranslation } from "@/i18n/client";
+import { DateTimeProvider, useDateTimeConfig } from "@/lib/datetime/client";
+import {
+  DeviceTimeZoneSetter,
+  useOptionalDeviceDateTime,
+} from "@/lib/datetime/device";
 
 type PollContextValue = {
   poll: PollDetails;
@@ -114,3 +120,81 @@ export const usePermissions = () => {
     },
   };
 };
+
+type PollTimeZoneValue = {
+  /** The organizer chose the zone every viewer starts in. */
+  pinned: boolean;
+  /** Stored wall times, shown as they are: no zone to pick. */
+  floating: boolean;
+  /** The viewer's own zone, whatever zone the poll's times show in. */
+  viewerTimeZone: string | undefined;
+  setTimeZone: (timeZone: string) => void;
+};
+
+const PollTimeZoneContext = React.createContext<PollTimeZoneValue | null>(null);
+
+PollTimeZoneContext.displayName = "PollTimeZoneProvider";
+
+/**
+ * Shows the poll's times in the zone it resolves to: UTC for floating wall
+ * times, the pinned zone when the organizer set one, otherwise the viewer's.
+ * A zone picked on a pinned poll stays with this view and never reaches the
+ * device's override cookie, so it can't leak into other polls. Pickers
+ * inside, the device's own included, change the zone through it.
+ */
+export function PollTimeZoneProvider({
+  floating,
+  displayTimeZone,
+  children,
+}: {
+  floating: boolean;
+  displayTimeZone: string | null;
+  children: React.ReactNode;
+}) {
+  const { locale, timeZone: viewerTimeZone } = useDateTimeConfig();
+  const device = useOptionalDeviceDateTime();
+  const [pick, setPick] = React.useState<string>();
+
+  const view = resolvePollViewTimeZone({
+    floating,
+    displayTimeZone,
+    // Empty until the browser zone is known; the nested provider then
+    // falls back to its parent's zone.
+    viewerTimeZone: viewerTimeZone ?? "",
+  });
+  const keepsOwnZone = view.pinned || !device;
+  const setTimeZone = keepsOwnZone ? setPick : device.setTimeZone;
+  const timeZone = view.floating ? view.timeZone : (pick ?? view.timeZone);
+
+  const value = React.useMemo(
+    () => ({
+      pinned: view.pinned,
+      floating: view.floating,
+      viewerTimeZone,
+      setTimeZone,
+    }),
+    [view.pinned, view.floating, viewerTimeZone, setTimeZone],
+  );
+
+  return (
+    <PollTimeZoneContext.Provider value={value}>
+      <DeviceTimeZoneSetter setTimeZone={setTimeZone}>
+        <DateTimeProvider locale={locale} timeZone={timeZone}>
+          {children}
+        </DateTimeProvider>
+      </DeviceTimeZoneSetter>
+    </PollTimeZoneContext.Provider>
+  );
+}
+
+export const usePollTimeZone = () => useRequiredContext(PollTimeZoneContext);
+
+/**
+ * The zone EventDate and its kin take for this poll's times: null when they
+ * float, otherwise the zone they show in.
+ */
+export function usePollEventTimeZone() {
+  const poll = usePoll();
+  const { timeZone } = useDateTimeConfig();
+  return poll.floating ? null : (timeZone ?? "UTC");
+}

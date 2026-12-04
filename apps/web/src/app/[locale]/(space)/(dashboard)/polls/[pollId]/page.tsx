@@ -73,7 +73,7 @@ export default async function Page({
           status={poll.status}
           inviteLink={poll.inviteLink}
           event={poll.event}
-          floating={poll.timeZone === null}
+          floating={poll.floating}
           details={<PollDetails poll={poll} />}
           preview={<InvitePagePreview inviteLink={poll.inviteLink} />}
         />
@@ -82,7 +82,7 @@ export default async function Page({
         <TopDates
           options={poll.options}
           participants={respondents}
-          timeZone={poll.timeZone}
+          floating={poll.floating}
         />
       ) : null}
       <PollInvitees

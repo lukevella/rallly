@@ -377,9 +377,7 @@ const DesktopPoll: React.FunctionComponent = () => {
               </div>
               <TableControls
                 optionCount={poll.options.length}
-                showTimeZone={
-                  poll.options[0]?.duration !== 0 && !!poll.timeZone
-                }
+                showTimeZone={poll.options[0]?.duration !== 0 && !poll.floating}
                 showScrollControls={isOverflowing}
                 canScrollPrev={x > 0}
                 canScrollNext={

@@ -49,6 +49,7 @@ import { Spinner } from "@/components/spinner";
 import { getCityFromTimezoneId } from "@/components/time-zone-picker/timezone-data";
 import { AddToCalendarButton } from "@/features/calendars/components/add-to-calendar-button";
 import { PollConferencingSummary } from "@/features/conferencing/components/poll-conferencing-summary";
+import { usePollTimeZone } from "@/features/poll/client";
 import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
 import type { FailureDetail } from "@/features/poll/invite/client";
 import {
@@ -172,7 +173,10 @@ export function AccessibleBallot({
   const errorMessage = useBallotErrorMessage();
   const state = useBallotState({ ballot });
   const past = usePastOptions({ ballot });
-  const { locale, timeZone: viewerTimeZone, timeFormat } = useDateTimeConfig();
+  const { locale, timeZone: shownTimeZone, timeFormat } = useDateTimeConfig();
+  // The viewer's own zone, which a response is saved with, whatever zone the
+  // poll's times show in.
+  const { viewerTimeZone } = usePollTimeZone();
 
   const [errors, setErrors] = React.useState<FieldError[]>([]);
   const [saveError, setSaveError] = React.useState<string | null>(null);
@@ -341,11 +345,13 @@ export function AccessibleBallot({
     setStepExit("back");
   };
 
-  const hasZone = Boolean(ballot.timeZone) && !ballot.isDatePoll;
+  const hasZone = !ballot.floating && !ballot.isDatePoll;
   const displayTimeZone =
-    ballot.isDatePoll || !ballot.timeZone
+    ballot.isDatePoll || ballot.floating
       ? "UTC"
-      : (viewerTimeZone ?? getBrowserTimeZone());
+      : (shownTimeZone ?? getBrowserTimeZone());
+  // EventDate and its kin read null as wall times shown unconverted.
+  const eventTimeZone = ballot.floating ? null : displayTimeZone;
 
   const timesChangedAt = useTimesChangedAt(`${displayTimeZone}|${timeFormat}`);
 
@@ -882,11 +888,9 @@ export function AccessibleBallot({
   // Who answered what, for options whose count opens it. Not when the poll
   // withholds other people's names: there would be no one to list.
   // The breakdown itself is worked out inside the popover, only while it is open.
-  const breakdownTimeZone =
+  const breakdownFloating =
     ballot.tallies && !ballot.hideParticipants
-      ? ballot.isDatePoll
-        ? null
-        : ballot.timeZone
+      ? ballot.isDatePoll || ballot.floating
       : undefined;
 
   // Outside the voting form: React events cross portals, so the form in here
@@ -1106,14 +1110,14 @@ export function AccessibleBallot({
   );
 
   const timeZoneNote =
-    hasZone && viewerTimeZone ? (
+    hasZone && shownTimeZone ? (
       <p className="flex items-center gap-1.5 text-muted-foreground text-sm">
         <GlobeIcon aria-hidden="true" className="size-4 shrink-0" />
         <Trans
           i18nKey="screenReaderTimesShownIn"
           defaults="<prefix>Times shown in</prefix> <picker>{city} time</picker>"
           values={{
-            city: getCityFromTimezoneId(viewerTimeZone),
+            city: getCityFromTimezoneId(shownTimeZone),
           }}
           components={{
             prefix: <span className="max-sm:sr-only" />,
@@ -1122,7 +1126,7 @@ export function AccessibleBallot({
                 className="text-foreground"
                 triggerLabel={t("screenReaderChangeTimeZone", {
                   defaultValue: "{city} time. Change time zone",
-                  city: getCityFromTimezoneId(viewerTimeZone),
+                  city: getCityFromTimezoneId(shownTimeZone),
                 })}
                 onChange={(id) => {
                   capture("poll_vote:time_zone_change", { time_zone: id });
@@ -1136,6 +1140,14 @@ export function AccessibleBallot({
               />
             ),
           }}
+        />
+      </p>
+    ) : ballot.floating && !ballot.isDatePoll ? (
+      <p className="flex items-center gap-1.5 text-muted-foreground text-sm">
+        <GlobeIcon aria-hidden="true" className="size-4 shrink-0" />
+        <Trans
+          i18nKey="ballotTimesNotConverted"
+          defaults="Times aren't converted to your time zone"
         />
       </p>
     ) : null;
@@ -1386,7 +1398,7 @@ export function AccessibleBallot({
                             <EventDate
                               value={poll.event.start}
                               allDay={poll.event.duration === 0}
-                              timeZone={poll.timeZone}
+                              timeZone={eventTimeZone}
                               preset="weekdayMonthDay"
                             />
                           ),
@@ -1558,7 +1570,7 @@ export function AccessibleBallot({
                     <EventDate
                       value={poll.event.start}
                       allDay={poll.event.duration === 0}
-                      timeZone={poll.timeZone}
+                      timeZone={eventTimeZone}
                       preset="dateFull"
                     />
                     <EventTimeRange
@@ -1570,7 +1582,7 @@ export function AccessibleBallot({
                         )
                       }
                       allDay={poll.event.duration === 0}
-                      timeZone={poll.timeZone}
+                      timeZone={eventTimeZone}
                       showTimeZone
                     />
                   </p>
@@ -1626,10 +1638,10 @@ export function AccessibleBallot({
                             total={total}
                             breakdown={
                               ballot.tallies &&
-                              breakdownTimeZone !== undefined ? (
+                              breakdownFloating !== undefined ? (
                                 <BallotOptionBreakdown
                                   option={option}
-                                  timeZone={breakdownTimeZone}
+                                  floating={breakdownFloating}
                                   tallies={ballot.tallies}
                                   votes={ballot.tallies.votes[optionId] ?? []}
                                   activeResponseId={state.activeResponseId}
@@ -1816,7 +1828,7 @@ export function AccessibleBallot({
                             total={total}
                             tallies={ballot.tallies}
                             activeResponseId={state.activeResponseId}
-                            breakdownTimeZone={breakdownTimeZone}
+                            breakdownFloating={breakdownFloating}
                             onBreakdownOpen={captureBreakdownOpen}
                             onVote={onVote}
                           />
