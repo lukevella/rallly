@@ -38,6 +38,8 @@ import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { trpc } from "@/trpc/client";
 
+export const INVITE_EMAIL_INPUT_ID = "share-dialog-email";
+
 type Row = {
   id: string;
   email: string;
@@ -228,7 +230,7 @@ export function InviteByEmail({
         className="flex min-w-0 gap-2"
         noValidate
       >
-        <label htmlFor="share-dialog-email" className="sr-only">
+        <label htmlFor={INVITE_EMAIL_INPUT_ID} className="sr-only">
           <Trans i18nKey="emailAddress" defaults="Email address" />
         </label>
         <InputGroup className="min-w-0 flex-1">
@@ -237,7 +239,7 @@ export function InviteByEmail({
           </InputGroupAddon>
           <InputGroupInput
             {...form.register("email")}
-            id="share-dialog-email"
+            id={INVITE_EMAIL_INPUT_ID}
             type="email"
             inputMode="email"
             autoComplete="off"

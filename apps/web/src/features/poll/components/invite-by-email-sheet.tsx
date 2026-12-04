@@ -2,7 +2,10 @@
 
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@rallly/ui/sheet";
 import React from "react";
-import { InviteByEmail } from "@/features/poll/components/invite-by-email";
+import {
+  INVITE_EMAIL_INPUT_ID,
+  InviteByEmail,
+} from "@/features/poll/components/invite-by-email";
 import { InviteEmailUsage } from "@/features/poll/components/invite-email-usage";
 import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import type { PollStatus } from "@/features/poll/schema";
@@ -29,6 +32,14 @@ export function InviteByEmailSheet({
       <SheetContent
         className="flex flex-col gap-0 p-0 sm:max-w-lg"
         data-testid="invite-participant-dialog"
+        // Start in the email field, not on the usage tooltip in the header.
+        // A closed poll disables the field, so focus falls back to the default.
+        initialFocus={() => {
+          const input = document.getElementById(INVITE_EMAIL_INPUT_ID);
+          return input instanceof HTMLInputElement && !input.disabled
+            ? input
+            : true;
+        }}
       >
         {/* A header bar of its own, so the title reads apart from the form;
             pe-12 keeps the usage clear of the close button in the corner. */}
