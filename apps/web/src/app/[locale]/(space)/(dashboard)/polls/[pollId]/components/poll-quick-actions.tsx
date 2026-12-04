@@ -12,6 +12,7 @@ import { ProBadge } from "@/features/billing/components/pro-badge";
 import { usePoll } from "@/features/poll/client";
 import { InviteByEmailSheet } from "@/features/poll/components/invite-by-email-sheet";
 import { useSharePollDialog } from "@/features/poll/components/share-dialog";
+import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import type { PollStatus } from "@/features/poll/schema";
 import { pollEventProperties } from "@/features/poll/utils";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -21,10 +22,12 @@ export function PollQuickActions({
   pollId,
   pollStatus,
   inviteLink,
+  inviteUsage,
 }: {
   pollId: string;
   pollStatus: PollStatus;
   inviteLink: string;
+  inviteUsage: EmailInviteUsage | null;
 }) {
   const share = useSharePollDialog(pollId);
   const isFree = useIsFree();
@@ -51,6 +54,7 @@ export function PollQuickActions({
         {...share.dialog.dialogProps}
         pollId={pollId}
         pollStatus={pollStatus}
+        inviteUsage={inviteUsage}
       />
       <Link href={`/polls/${pollId}/results`} className={tileClassName}>
         <TileIcon Icon={BarChart3Icon} tone="pink" />

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FREE_EMAIL_INVITES_PER_MONTH } from "./constants";
 import type { BallotSource } from "./types";
 import {
   availableCount,
@@ -10,6 +11,7 @@ import {
   nextVote,
   optionBreakdown,
   projectBallot,
+  toEmailInviteUsage,
 } from "./utils";
 
 describe("derivePollInviteStatus", () => {
@@ -412,20 +414,44 @@ describe("nextVote", () => {
 });
 
 describe("getMonthlyEmailInviteLimit", () => {
-  it("scales with paid seats", () => {
-    expect(getMonthlyEmailInviteLimit({ enforced: true, seats: 5 })).toBe(1000);
+  it("has no monthly limit on Pro", () => {
+    expect(
+      getMonthlyEmailInviteLimit({ enforced: true, tier: "pro" }),
+    ).toBeNull();
   });
 
-  it("gives at least one seat's worth without a subscription", () => {
-    expect(getMonthlyEmailInviteLimit({ enforced: true, seats: null })).toBe(
-      200,
+  it("gives free spaces the flat allowance", () => {
+    expect(getMonthlyEmailInviteLimit({ enforced: true, tier: "hobby" })).toBe(
+      FREE_EMAIL_INVITES_PER_MONTH,
     );
-    expect(getMonthlyEmailInviteLimit({ enforced: true, seats: 0 })).toBe(200);
   });
 
   it("has no limit when not enforced", () => {
     expect(
-      getMonthlyEmailInviteLimit({ enforced: false, seats: 3 }),
+      getMonthlyEmailInviteLimit({ enforced: false, tier: "hobby" }),
     ).toBeNull();
+  });
+});
+
+describe("toEmailInviteUsage", () => {
+  const period = new Date("2026-12-01T00:00:00Z");
+
+  it("resets at midnight UTC on the first of next month", () => {
+    expect(toEmailInviteUsage({ used: 12, limit: 500, period })).toEqual({
+      used: 12,
+      limit: 500,
+      resetsAt: new Date("2027-01-01T00:00:00Z"),
+    });
+  });
+
+  it("never reports more used than the limit", () => {
+    expect(toEmailInviteUsage({ used: 510, limit: 500, period })?.used).toBe(
+      500,
+    );
+  });
+
+  it("has nothing to show without a positive limit", () => {
+    expect(toEmailInviteUsage({ used: 3, limit: null, period })).toBeNull();
+    expect(toEmailInviteUsage({ used: 0, limit: 0, period })).toBeNull();
   });
 });

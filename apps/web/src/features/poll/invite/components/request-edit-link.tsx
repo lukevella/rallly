@@ -84,9 +84,9 @@ export function RequestEditLink({ pollId }: { pollId: string }) {
         <Trans i18nKey="alreadyVoted" defaults="Already voted?" />
       </Button>
       <Sheet {...dialog.dialogProps}>
-        <SheetContent className="flex flex-col gap-0 p-0 sm:max-w-md">
-          <SheetHeader className="border-b px-6 py-4">
-            <SheetTitle className="text-base">
+        <SheetContent className="sm:max-w-md">
+          <SheetHeader>
+            <SheetTitle>
               <Trans i18nKey="alreadyVoted" defaults="Already voted?" />
             </SheetTitle>
           </SheetHeader>
