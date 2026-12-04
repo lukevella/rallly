@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import { deleteAllMessages, loginWithEmail } from "@rallly/test-helpers";
@@ -17,7 +18,8 @@ dayjs.extend(timezone);
  */
 
 const timeZone = "America/New_York";
-const pollId = "screenshot-press-kit";
+// Shows in the invite link on the poll page.
+const pollId = "monthly-meetup";
 const organizer = {
   id: "screenshot-press-kit-user",
   email: "press-kit@rallly.co",
@@ -137,6 +139,38 @@ test.beforeAll(async () => {
   });
 });
 
+// Waits for every finite animation and transition on the page to end, so a
+// capture never lands mid slide or mid fade.
+async function settle(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.effect?.getComputedTiming().endTime !==
+            Number.POSITIVE_INFINITY,
+        )
+        .map((animation) => animation.finished.catch(() => {})),
+    ),
+  );
+}
+
+// The invite link renders the dev server's host; show the one readers know.
+async function showProductionHost(page: Page) {
+  await page.evaluate((host) => {
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+    );
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.nodeValue?.includes(host)) {
+        node.nodeValue = node.nodeValue.replace(host, "app.rallly.co");
+      }
+    }
+  }, new URL(page.url()).host);
+}
+
 test.afterAll(async () => {
   // Cascades through the space and the poll.
   await prisma.user.delete({ where: { id: organizer.id } }).catch(() => {});
@@ -150,33 +184,45 @@ for (const theme of ["light", "dark"] as const) {
 
     test("voting", async ({ page }) => {
       await page.goto(`/invite/${pollId}`);
-      await page.getByRole("heading", { name: "Monthly Meetup" }).waitFor();
-
-      const selectors = page.getByTestId("vote-selector");
-      await selectors.first().waitFor();
-      // Clicks cycle yes, if need be, no.
-      await selectors.nth(0).click();
-      await selectors.nth(1).click();
-      await selectors.nth(1).click();
-      await selectors.nth(1).click();
-      await selectors.nth(2).click();
-      await selectors.nth(3).click();
+      await page.locator("fieldset").first().waitFor();
       await page.waitForLoadState("networkidle");
+
+      // Each row cycles yes, if need be, no when selected.
+      const rows = page.locator("fieldset:not([disabled])");
+      const answers = ["yes", "no", "ifNeedBe", "yes"] as const;
+      const clicks = { yes: 1, ifNeedBe: 2, no: 3 };
+      for (const [i, answer] of answers.entries()) {
+        for (let n = 0; n < clicks[answer]; n++) {
+          await rows.nth(i).getByTestId("option-time").click();
+        }
+      }
+      await page.mouse.move(0, 0);
+      await settle(page);
       await page.screenshot({ path: image("voting") });
     });
 
-    test("results and schedule", async ({ page }) => {
+    test("poll overview and finalize", async ({ page, context, baseURL }) => {
+      // The alert pointing hosts at the table view is a migration notice.
+      await context.addCookies([
+        { name: "table-view-alert-dismissed", value: "1", url: baseURL },
+      ]);
       await loginWithEmail(page, { email: organizer.email });
-      await page.goto(`/poll/${pollId}`);
+      await page.goto(`/polls/${pollId}`);
       await page.getByRole("heading", { name: "Monthly Meetup" }).waitFor();
-      await page.getByText("Olivia Brown").waitFor();
+      await page.getByText("Olivia Brown").first().waitFor();
       await page.waitForLoadState("networkidle");
+      await showProductionHost(page);
+      await settle(page);
       await page.screenshot({ path: image("review-results") });
 
-      await page.getByRole("button", { name: "Finalize" }).click();
+      await page
+        .getByRole("button", { name: "Pick this date" })
+        .first()
+        .click();
       const dialog = page.getByRole("dialog", { name: "Finalize poll" });
       await expect(dialog).toBeVisible();
-      await page.waitForTimeout(1500);
+      await page.waitForLoadState("networkidle");
+      await settle(page);
       await page.screenshot({ path: image("finalize") });
     });
 
