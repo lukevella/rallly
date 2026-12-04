@@ -348,16 +348,18 @@ export function resolvePollViewTimeZone({
 export function getEventTimeZone({
   floating,
   displayTimeZone,
+  timeZone,
   ownerTimeZone,
 }: {
   floating: boolean;
   displayTimeZone: string | null;
+  timeZone: string | null;
   ownerTimeZone: string | null;
 }) {
   if (floating) {
     return null;
   }
-  return displayTimeZone ?? ownerTimeZone ?? "UTC";
+  return displayTimeZone ?? (timeZone || null) ?? ownerTimeZone ?? "UTC";
 }
 
 /**

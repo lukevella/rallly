@@ -1263,6 +1263,7 @@ export const polls = router({
       const eventTimeZone = getEventTimeZone({
         floating: poll.floating,
         displayTimeZone: poll.displayTimeZone,
+        timeZone: poll.timeZone,
         ownerTimeZone: poll.user.timeZone,
       });
       const eventTimes = getScheduledEventTimes({

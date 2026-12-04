@@ -141,7 +141,7 @@ test.describe("poll admin page", () => {
       false,
     );
   });
-  test("gives an unpinned poll's event the owner's time zone", async ({
+  test("gives an unpinned poll's event its entry time zone", async ({
     page,
   }) => {
     const user = await createUserInDb({ email: HOST_EMAIL, name: "Page Host" });
@@ -155,7 +155,7 @@ test.describe("poll admin page", () => {
         userId: user.id,
         spaceId: space.id,
         // The entry zone differs from the owner's, so the event zone can only
-        // come from the owner.
+        // come from the entry zone.
         timeZone: "America/St_Johns",
         displayTimeZone: null,
         floating: false,
@@ -209,10 +209,10 @@ test.describe("poll admin page", () => {
         },
       },
     });
-    expect(scheduledEvent?.timeZone).toBe("Asia/Kathmandu");
-    // Alice has no zone of her own, so her email falls back to the owner's.
+    expect(scheduledEvent?.timeZone).toBe("America/St_Johns");
+    // Alice has no zone of her own, so her email falls back to the event's.
     expect(scheduledEvent?.invites).toEqual([
-      { inviteeTimeZone: "Asia/Kathmandu" },
+      { inviteeTimeZone: "America/St_Johns" },
     ]);
   });
 });

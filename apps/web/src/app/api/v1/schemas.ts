@@ -479,7 +479,7 @@ const pollSchema = z
     }),
     timeZone: z.string().nullable().meta({
       description:
-        "The time zone the poll's times were entered in. Null for legacy polls with floating times.",
+        'The time zone the poll\'s times were entered in. "UTC" for polls created from start times with an offset and no time zone. Null for date polls and legacy polls with floating times.',
       example: "Europe/London",
     }),
     displayTimeZone: z.string().nullable().meta({

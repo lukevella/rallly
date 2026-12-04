@@ -801,16 +801,18 @@ describe("getEventTimeZone", () => {
       getEventTimeZone({
         floating: true,
         displayTimeZone: null,
+        timeZone: null,
         ownerTimeZone: "Asia/Tokyo",
       }),
     ).toBeNull();
   });
 
-  it("returns the pinned zone over the owner's zone", () => {
+  it("returns the pinned zone over the entry and owner zones", () => {
     expect(
       getEventTimeZone({
         floating: false,
         displayTimeZone: "Europe/London",
+        timeZone: "America/New_York",
         ownerTimeZone: "Asia/Tokyo",
       }),
     ).toBe("Europe/London");
@@ -821,6 +823,7 @@ describe("getEventTimeZone", () => {
       getEventTimeZone({
         floating: false,
         displayTimeZone: null,
+        timeZone: null,
         ownerTimeZone: "Asia/Tokyo",
       }),
     ).toBe("Asia/Tokyo");
@@ -831,8 +834,31 @@ describe("getEventTimeZone", () => {
       getEventTimeZone({
         floating: false,
         displayTimeZone: null,
+        timeZone: null,
         ownerTimeZone: null,
       }),
     ).toBe("UTC");
+  });
+
+  it("returns the entry zone when the poll is not pinned", () => {
+    expect(
+      getEventTimeZone({
+        floating: false,
+        displayTimeZone: null,
+        timeZone: "America/St_Johns",
+        ownerTimeZone: "Asia/Kathmandu",
+      }),
+    ).toBe("America/St_Johns");
+  });
+
+  it("treats an empty entry zone as absent", () => {
+    expect(
+      getEventTimeZone({
+        floating: false,
+        displayTimeZone: null,
+        timeZone: "",
+        ownerTimeZone: "Asia/Kathmandu",
+      }),
+    ).toBe("Asia/Kathmandu");
   });
 });
