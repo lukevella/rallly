@@ -43,13 +43,24 @@ function EntryTimeZone({
 }) {
   const [isChanging, setIsChanging] = React.useState(false);
   const selectId = React.useId();
-  const labelId = React.useId();
+  const selectLabelId = React.useId();
+  const sentenceId = React.useId();
+  const changeButtonRef = React.useRef<HTMLButtonElement>(null);
+  const restoreFocus = React.useRef(false);
 
   React.useEffect(() => {
     if (isChanging) {
       document.getElementById(selectId)?.focus();
+    } else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      changeButtonRef.current?.focus();
     }
   }, [isChanging, selectId]);
+
+  const close = ({ returnFocus }: { returnFocus: boolean }) => {
+    restoreFocus.current = returnFocus;
+    setIsChanging(false);
+  };
 
   if (floating) {
     return (
@@ -64,7 +75,10 @@ function EntryTimeZone({
           type="button"
           size="sm"
           disabled={hasVotes}
-          onClick={() => onChange(entryZone)}
+          onClick={() => {
+            restoreFocus.current = true;
+            onChange(entryZone);
+          }}
         >
           <Trans
             i18nKey="pollOptionsFormSetTimeZone"
@@ -83,30 +97,67 @@ function EntryTimeZone({
     );
   }
 
+  if (isChanging) {
+    return (
+      // biome-ignore lint/a11y/noStaticElementInteractions: catches Escape and focus leaving the select inside
+      <div
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b p-3 text-sm"
+        // Captured because the combobox swallows Escape. An open list closes
+        // first; Escape on the closed select dismisses it.
+        onKeyDownCapture={(event) => {
+          if (
+            event.key === "Escape" &&
+            event.target instanceof Element &&
+            event.target.getAttribute("aria-expanded") !== "true"
+          ) {
+            close({ returnFocus: true });
+          }
+        }}
+        onBlur={(event) => {
+          const next = event.relatedTarget;
+          if (
+            next instanceof Element &&
+            !event.currentTarget.contains(next) &&
+            !next.closest("[data-slot=combobox-content]")
+          ) {
+            close({ returnFocus: false });
+          }
+        }}
+      >
+        <span id={selectLabelId} className="sr-only">
+          <Trans i18nKey="timeZone" defaults="Time zone" />
+        </span>
+        <TimeZoneSelect
+          id={selectId}
+          aria-labelledby={selectLabelId}
+          value={entryZone}
+          onValueChange={(value) => {
+            close({ returnFocus: true });
+            onChange(value);
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b p-3 text-sm">
-      <span id={labelId}>
+      <span id={sentenceId}>
         <Trans
           i18nKey="pollOptionsFormTimesAreIn"
           defaults="Times are in {city} time"
           values={{ city: getCityFromTimezoneId(entryZone) }}
         />
       </span>
-      {isChanging ? (
-        <TimeZoneSelect
-          id={selectId}
-          aria-labelledby={labelId}
-          value={entryZone}
-          onValueChange={(value) => {
-            setIsChanging(false);
-            onChange(value);
-          }}
-        />
-      ) : (
-        <Button type="button" size="sm" onClick={() => setIsChanging(true)}>
-          <Trans i18nKey="pollOptionsFormChangeTimeZone" defaults="Change" />
-        </Button>
-      )}
+      <Button
+        ref={changeButtonRef}
+        type="button"
+        size="sm"
+        aria-describedby={sentenceId}
+        onClick={() => setIsChanging(true)}
+      >
+        <Trans i18nKey="pollOptionsFormChangeTimeZone" defaults="Change" />
+      </Button>
     </div>
   );
 }
@@ -143,6 +194,7 @@ function DisplayTimeZone({
       >
         <Field orientation="horizontal" className="w-auto">
           <RadioGroupItem
+            className="scroll-mb-28"
             value="viewer"
             id={viewerId}
             aria-labelledby={viewerLabelId}
@@ -160,6 +212,7 @@ function DisplayTimeZone({
         </Field>
         <Field orientation="horizontal" className="w-auto">
           <RadioGroupItem
+            className="scroll-mb-28"
             value="pinned"
             id={pinnedId}
             aria-labelledby={pinnedLabelId}

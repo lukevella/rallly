@@ -69,10 +69,20 @@ test.describe("edit time zone", () => {
 
     await pollPage.editOptions();
     await expect(page.getByText("Times are in London time")).toBeVisible();
-    await page.getByRole("button", { name: "Change", exact: true }).click();
-    await page.getByPlaceholder("Search time zone…").fill("Madrid");
+    const change = page.getByRole("button", { name: "Change", exact: true });
+    const search = page.getByPlaceholder("Search time zone…");
+
+    await change.click();
+    await expect(page.getByText("Times are in London time")).toBeHidden();
+    await expect(search).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(change).toBeFocused();
+
+    await change.click();
+    await search.fill("Madrid");
     await page.getByRole("option", { name: /Madrid/ }).click();
     await expect(page.getByText("Times are in Madrid time")).toBeVisible();
+    await expect(change).toBeFocused();
     await expect(
       page.getByRole("radio", { name: "Madrid time" }),
     ).toBeChecked();

@@ -761,6 +761,28 @@ describe("convertWallTimes", () => {
     ]);
   });
 
+  it("keeps the wall duration of a slot spanning a clock change", () => {
+    expect(
+      convertWallTimes({
+        options: [
+          {
+            type: "timeSlot",
+            start: "2027-03-28T00:30:00",
+            end: "2027-03-28T03:00:00",
+          },
+        ],
+        fromZone: "Europe/London",
+        toZone: "America/New_York",
+      }),
+    ).toEqual([
+      {
+        type: "timeSlot",
+        start: "2027-03-27T20:30:00",
+        end: "2027-03-27T23:00:00",
+      },
+    ]);
+  });
+
   it("leaves date options alone", () => {
     expect(
       convertWallTimes({

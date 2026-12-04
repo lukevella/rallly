@@ -172,13 +172,24 @@ export const CreatePoll = ({
   // how the calendar classified the list. Must be stable: the persist hook
   // restores the draft again whenever this callback changes.
   const { setValue } = form;
+  const defaultTimeZone = user?.timeZone || getBrowserTimeZone();
+  const defaultTimeZoneRef = React.useRef(defaultTimeZone);
+  React.useEffect(() => {
+    defaultTimeZoneRef.current = defaultTimeZone;
+  }, [defaultTimeZone]);
   const handleDataRestored = React.useCallback(
-    (data: Partial<NewEventData>) => {
+    (data: Partial<NewEventData> & { lockTimeZone?: boolean }) => {
       if (data.options && hasMixedOptionTypes(data.options)) {
         setValue(
           "options",
           data.options.filter((option) => option.type === "timeSlot"),
         );
+      }
+      // Drafts saved before the display choice locked the time zone instead.
+      if (data.lockTimeZone && data.displayTimeZone === undefined) {
+        const timeZone = data.timeZone || defaultTimeZoneRef.current;
+        setValue("timeZone", timeZone);
+        setValue("displayTimeZone", timeZone);
       }
     },
     [setValue],

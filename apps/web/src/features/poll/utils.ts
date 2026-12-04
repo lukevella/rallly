@@ -502,7 +502,10 @@ export function getOptionChanges({
   };
 }
 
-/** The form's time slots at the same instants, as wall times in `toZone`. */
+/**
+ * The form's time slots starting at the same instants, as wall times in
+ * `toZone`. Each keeps its wall duration, the length options are stored with.
+ */
 export function convertWallTimes({
   options,
   fromZone,
@@ -514,9 +517,18 @@ export function convertWallTimes({
 }): DateTimeOption[] {
   const convert = (wallTime: string) =>
     instantToWallTime(wallTimeToInstant(wallTime, fromZone), toZone);
-  return options.map((option) =>
-    option.type === "timeSlot"
-      ? { ...option, start: convert(option.start), end: convert(option.end) }
-      : option,
-  );
+  return options.map((option) => {
+    if (option.type !== "timeSlot") {
+      return option;
+    }
+    const start = convert(option.start);
+    return {
+      ...option,
+      start,
+      end: addMinutesToWallTime(
+        start,
+        wallTimeDiffInMinutes(option.start, option.end),
+      ),
+    };
+  });
 }

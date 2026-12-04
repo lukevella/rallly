@@ -186,7 +186,10 @@ export function EditPoll({
     (participant) => participant.votes.length > 0,
   );
 
-  const organizerTimeZone = user?.timeZone || getBrowserTimeZone();
+  // The stored entry zone comes before the device's, so the server and the
+  // browser start from the same zone.
+  const organizerTimeZone =
+    user?.timeZone || poll.timeZone || getBrowserTimeZone();
   const [defaultValues] = React.useState(() =>
     getDefaultValues({ poll, organizerTimeZone }),
   );
