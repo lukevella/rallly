@@ -319,7 +319,7 @@
   "timeZonePlannerTimeFormat": "Формат времени",
   "timeZonePlannerTimeFormat12h": "12 ч",
   "timeZonePlannerTimeFormat24h": "24 ч",
-  "timeZonePlannerTitle": "Планировщик встреч",
+  "timeZonePlannerTitle": "Планировщик встреч в разных часовых поясах",
   "timeZonePlannerTo": "до",
   "timeZonePlannerWorksForEveryone": "Подходит всем",
   "timeZonePlannerWorksForEveryoneAt": "{time} в городе {city}",
