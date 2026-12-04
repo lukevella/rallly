@@ -1,6 +1,6 @@
 "use client";
 
-import { Command as CommandPrimitive } from "cmdk";
+import { Command as CommandPrimitive, defaultFilter } from "cmdk";
 import { SearchIcon } from "lucide-react";
 import * as React from "react";
 
@@ -29,7 +29,24 @@ const Command = React.forwardRef<
 ));
 Command.displayName = CommandPrimitive.displayName;
 
+type CommandFilter = NonNullable<
+  React.ComponentPropsWithoutRef<typeof CommandPrimitive>["filter"]
+>;
+
+/**
+ * Scores only an item's keywords against the trimmed query, so an item's
+ * internal `value` id never matches and a trailing space hides nothing.
+ * For menus whose items all carry their searchable text in `keywords`.
+ */
+const commandKeywordFilter: CommandFilter = (_value, search, keywords) =>
+  defaultFilter("", search.trim(), keywords);
+
+/** cmdk's default scoring, against the trimmed query. */
+const commandTrimmedFilter: CommandFilter = (value, search, keywords) =>
+  defaultFilter(value, search.trim(), keywords);
+
 type CommandDialogProps = DialogProps & {
+  filter?: CommandFilter;
   /** Accessible name for the dialog. Rendered visually hidden by default so the
    *  dialog always has a name; pass `null` to supply your own `DialogTitle`. */
   title?: React.ReactNode;
@@ -40,6 +57,7 @@ const CommandDialog = ({
   children,
   title = "Command menu",
   description,
+  filter,
   ...props
 }: CommandDialogProps) => {
   return (
@@ -57,7 +75,10 @@ const CommandDialog = ({
             {description}
           </DialogDescription>
         )}
-        <Command className="[&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:size-4 [&_[cmdk-item]_svg]:size-4 [[cmdk-group-heading]]:**:px-2 [[cmdk-group-heading]]:**:font-medium [[cmdk-group-heading]]:**:text-muted-foreground [[cmdk-group]]:**:px-2 [[cmdk-input]]:**:h-12 [[cmdk-item]]:**:p-2">
+        <Command
+          filter={filter}
+          className="[&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:size-4 [&_[cmdk-item]_svg]:size-4 [[cmdk-group-heading]]:**:px-2 [[cmdk-group-heading]]:**:font-medium [[cmdk-group-heading]]:**:text-muted-foreground [[cmdk-group]]:**:px-2 [[cmdk-input]]:**:h-12 [[cmdk-item]]:**:p-2"
+        >
           {children}
         </Command>
       </DialogContent>
@@ -203,6 +224,9 @@ CommandShortcutSymbol.displayName = "CommandShortcutSymbol";
 export {
   Command,
   CommandDialog,
+  commandKeywordFilter,
+  commandTrimmedFilter,
+  type CommandFilter,
   CommandEmpty,
   CommandGroup,
   CommandInput,
