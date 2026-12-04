@@ -41,6 +41,10 @@ type CommandFilter = NonNullable<
 const commandKeywordFilter: CommandFilter = (_value, search, keywords) =>
   defaultFilter("", search.trim(), keywords);
 
+/** cmdk's default scoring, against the trimmed query. */
+const commandTrimmedFilter: CommandFilter = (value, search, keywords) =>
+  defaultFilter(value, search.trim(), keywords);
+
 type CommandDialogProps = DialogProps & {
   filter?: CommandFilter;
   /** Accessible name for the dialog. Rendered visually hidden by default so the
@@ -221,6 +225,8 @@ export {
   Command,
   CommandDialog,
   commandKeywordFilter,
+  commandTrimmedFilter,
+  type CommandFilter,
   CommandEmpty,
   CommandGroup,
   CommandInput,

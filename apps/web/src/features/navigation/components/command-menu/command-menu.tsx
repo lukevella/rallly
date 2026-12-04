@@ -2,6 +2,7 @@
 
 import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
+import type { CommandFilter } from "@rallly/ui/command";
 import {
   CommandDialog,
   CommandEmpty,
@@ -10,6 +11,8 @@ import {
   CommandItem,
   CommandList,
   CommandShortcut,
+  commandKeywordFilter,
+  commandTrimmedFilter,
 } from "@rallly/ui/command";
 import { useDialog } from "@rallly/ui/dialog";
 import { keepPreviousData, useMutation } from "@tanstack/react-query";
@@ -86,6 +89,14 @@ function SwitchSpaceCommandLabel({ name }: { name: string }) {
     </div>
   );
 }
+
+// Settings rows carry their label in keywords and an internal id in value, so
+// they score on the label alone. Everything else keeps the default scoring:
+// search results carry the query in their value (see resultValue).
+const commandMenuFilter: CommandFilter = (value, search, keywords) =>
+  value.startsWith("setting")
+    ? commandKeywordFilter(value, search, keywords)
+    : commandTrimmedFilter(value, search, keywords);
 
 // Results already matched on the server, so the query rides in the value to
 // survive cmdk's client side filter.
@@ -364,6 +375,7 @@ function CommandMenu({
   return (
     <CommandDialog
       {...dialogProps}
+      filter={commandMenuFilter}
       title={<Trans i18nKey="commandMenu" defaults="Command menu" />}
       description={
         <Trans i18nKey="commandMenuDescription" defaults="Select a command" />
