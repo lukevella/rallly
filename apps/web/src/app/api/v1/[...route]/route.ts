@@ -979,7 +979,7 @@ app.get(
   rateLimit,
   describeRoute({
     tags: ["Polls"],
-    summary: "Get results",
+    summary: "Get poll results",
     description: [
       "Retrieves aggregated voting results for a poll: vote counts per option without individual participant data. Use `GET /polls/:pollId/participants` to list who responded.",
       "",
