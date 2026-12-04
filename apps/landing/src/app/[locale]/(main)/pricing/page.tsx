@@ -41,6 +41,10 @@ import {
 import { getTranslation } from "@/i18n/server";
 import { getAlternates } from "@/lib/alternates";
 import { getPricing } from "@/lib/data";
+import {
+  FREE_EMAIL_INVITES_PER_MONTH,
+  isEmailInviteQuotaEnabled,
+} from "@/lib/email-invite-quota";
 import { linkToApp } from "@/lib/linkToApp";
 import {
   FREE_OPEN_POLL_LIMIT,
@@ -226,14 +230,28 @@ export default async function Page(props: {
                     />
                   </PlanBenefitName>
                 </PlanBenefit>
-                <PlanBenefitUnavailable srLabel={notIncluded}>
-                  <Trans
-                    t={t}
-                    ns="pricing"
-                    i18nKey="emailInvites"
-                    defaults="Email invites"
-                  />
-                </PlanBenefitUnavailable>
+                {isEmailInviteQuotaEnabled ? (
+                  <PlanBenefit icon={<MailPlusIcon />}>
+                    <PlanBenefitName>
+                      <Trans
+                        t={t}
+                        ns="pricing"
+                        i18nKey="freeEmailInvites"
+                        defaults="{count, number} email invites per month"
+                        values={{ count: FREE_EMAIL_INVITES_PER_MONTH }}
+                      />
+                    </PlanBenefitName>
+                  </PlanBenefit>
+                ) : (
+                  <PlanBenefitUnavailable srLabel={notIncluded}>
+                    <Trans
+                      t={t}
+                      ns="pricing"
+                      i18nKey="emailInvites"
+                      defaults="Email invites"
+                    />
+                  </PlanBenefitUnavailable>
+                )}
                 <PlanBenefitUnavailable srLabel={notIncluded}>
                   <Trans
                     t={t}
@@ -351,12 +369,21 @@ export default async function Page(props: {
                 </PlanBenefit>
                 <PlanBenefit icon={<MailPlusIcon />}>
                   <PlanBenefitName>
-                    <Trans
-                      t={t}
-                      ns="pricing"
-                      i18nKey="emailInvites"
-                      defaults="Email invites"
-                    />
+                    {isEmailInviteQuotaEnabled ? (
+                      <Trans
+                        t={t}
+                        ns="pricing"
+                        i18nKey="unlimitedEmailInvites"
+                        defaults="Unlimited email invites"
+                      />
+                    ) : (
+                      <Trans
+                        t={t}
+                        ns="pricing"
+                        i18nKey="emailInvites"
+                        defaults="Email invites"
+                      />
+                    )}
                   </PlanBenefitName>
                 </PlanBenefit>
                 <PlanBenefit icon={<UserPlusIcon />}>
@@ -653,12 +680,36 @@ export default async function Page(props: {
                     />
                   </CompareTableFeatureDescription>
                 </CompareTableFeature>
-                <CompareTableCell>
-                  <CompareTableDash label={notIncluded} />
-                </CompareTableCell>
-                <CompareTableCell>
-                  <CompareTableCheck label={included} />
-                </CompareTableCell>
+                {isEmailInviteQuotaEnabled ? (
+                  <>
+                    <CompareTableCell>
+                      <Trans
+                        t={t}
+                        ns="pricing"
+                        i18nKey="compareEmailInvitesPerMonth"
+                        defaults="{count, number} per month"
+                        values={{ count: FREE_EMAIL_INVITES_PER_MONTH }}
+                      />
+                    </CompareTableCell>
+                    <CompareTableCell>
+                      <Trans
+                        t={t}
+                        ns="pricing"
+                        i18nKey="compareUnlimited"
+                        defaults="Unlimited"
+                      />
+                    </CompareTableCell>
+                  </>
+                ) : (
+                  <>
+                    <CompareTableCell>
+                      <CompareTableDash label={notIncluded} />
+                    </CompareTableCell>
+                    <CompareTableCell>
+                      <CompareTableCheck label={included} />
+                    </CompareTableCell>
+                  </>
+                )}
               </tr>
             </tbody>
             <tbody className="divide-y">
