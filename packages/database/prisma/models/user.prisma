@@ -75,6 +75,7 @@ model User {
   participants            Participant[]
   paymentMethods          PaymentMethod[]
   spaceMemberInvites      SpaceMemberInvite[]
+  createdContacts         Contact[]
   nonprofitApplications   NonprofitApplication[]
 
   subscriptions Subscription[] @relation("UserToSubscription")

@@ -55,6 +55,9 @@ model Space {
 
   usage SpaceUsage[]
 
+  contacts      Contact[]
+  contactGroups ContactGroup[]
+
   @@index([ownerId])
   @@map("spaces")
 }

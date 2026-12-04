@@ -1,0 +1,52 @@
+/// A person outside the space that its members invite to polls. One row per
+/// address per space: the address book belongs to the space, not to the
+/// member who added the contact.
+model Contact {
+  id          String  @id @default(cuid())
+  spaceId     String  @map("space_id")
+  email       String  @db.Citext
+  name        String?
+  /// How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations
+  source      String
+  /// The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them
+  createdById String? @map("created_by_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  space     Space                @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  createdBy User?                @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  groups    ContactGroupMember[]
+
+  @@unique([spaceId, email])
+  @@index([createdById])
+  @@map("contacts")
+}
+
+model ContactGroup {
+  id      String @id @default(cuid())
+  spaceId String @map("space_id")
+  name    String @db.Citext
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  space   Space                @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  members ContactGroupMember[]
+
+  @@unique([spaceId, name])
+  @@map("contact_groups")
+}
+
+model ContactGroupMember {
+  groupId   String   @map("group_id")
+  contactId String   @map("contact_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  group   ContactGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  contact Contact      @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, contactId])
+  @@index([contactId])
+  @@map("contact_group_members")
+}
