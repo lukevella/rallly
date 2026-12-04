@@ -23,6 +23,7 @@ import {
 } from "@/features/poll/invite/utils";
 import { generateAccessToken } from "@/features/poll/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
+import { runtime } from "@/lib/effect/runtime";
 
 const logger = createLogger("poll/invite/mutations");
 
@@ -318,28 +319,22 @@ export async function sendPollInvite({
     throw error;
   }
 
-  // Saved once the response is sent, so the host never waits on it. Best
-  // effort: a contact that fails to save must never fail the invite.
+  // Saved once the response is sent, so the host never waits on it. The
+  // effect cannot fail, so the invite never depends on it.
   const saveInviteeAsContact = () => {
     const spaceId = poll.spaceId;
     if (!spaceId) {
       return;
     }
-    const save = async () => {
-      try {
-        await addContactFromInvite({
+    const save = () =>
+      runtime.runPromise(
+        addContactFromInvite({
           spaceId,
           email: invite.email,
           name: invite.name,
           createdById: userId,
-        });
-      } catch (error) {
-        logger.error(
-          { error, pollId, inviteId: invite.id },
-          "Failed to save invitee as a contact",
-        );
-      }
-    };
+        }),
+      );
     try {
       after(save);
     } catch {
