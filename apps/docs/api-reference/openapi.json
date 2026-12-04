@@ -1886,7 +1886,7 @@
         "tags": [
           "Polls"
         ],
-        "summary": "Get poll results",
+        "summary": "Get results",
         "description": "Retrieves aggregated voting results for a poll: vote counts per option without individual participant data. Use `GET /polls/:pollId/participants` to list who responded.\n\n`votes` lists every vote type the poll offers with its count, zero included. `score` is an opaque ranking value: sort by it to order options from best to worst, and use `isTopChoice` or `highScore` to find the leading options. Its formula is not part of the contract, so do not decode it, compare it across polls or threshold on it.",
         "security": [
           {
@@ -1997,7 +1997,7 @@
         "tags": [
           "Polls"
         ],
-        "summary": "List poll participants",
+        "summary": "List participants",
         "description": "Lists every participant of a poll in one response, oldest response first, each with their availability. The poll must belong to the space associated with the API key.\n\nFor aggregate counts per option use the results endpoint.",
         "security": [
           {
@@ -2108,7 +2108,7 @@
         "tags": [
           "Polls"
         ],
-        "summary": "Get a poll participant",
+        "summary": "Get a participant",
         "description": "Returns one participant of a poll with their availability. The poll must belong to the space associated with the API key. This is the endpoint to call from a `poll.participant.*` webhook.",
         "security": [
           {

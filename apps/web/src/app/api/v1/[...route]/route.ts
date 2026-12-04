@@ -979,7 +979,7 @@ app.get(
   rateLimit,
   describeRoute({
     tags: ["Polls"],
-    summary: "Get poll results",
+    summary: "Get results",
     description: [
       "Retrieves aggregated voting results for a poll: vote counts per option without individual participant data. Use `GET /polls/:pollId/participants` to list who responded.",
       "",
@@ -1075,7 +1075,7 @@ app.get(
   rateLimit,
   describeRoute({
     tags: ["Polls"],
-    summary: "List poll participants",
+    summary: "List participants",
     description: [
       "Lists every participant of a poll in one response, oldest response first, each with their availability. The poll must belong to the space associated with the API key.",
       "",
@@ -1141,7 +1141,7 @@ app.get(
   rateLimit,
   describeRoute({
     tags: ["Polls"],
-    summary: "Get a poll participant",
+    summary: "Get a participant",
     description:
       "Returns one participant of a poll with their availability. The poll must belong to the space associated with the API key. This is the endpoint to call from a `poll.participant.*` webhook.",
     security: [{ bearerAuth: [] }],
