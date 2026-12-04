@@ -275,6 +275,7 @@
   "timeZonePlannerCustomDurationMinutes": "λεπτά",
   "timeZonePlannerCustomDurationUnit": "Μονάδα",
   "timeZonePlannerDate": "Ημερομηνία",
+  "timeZonePlannerDesignCredit": "Σχεδιάστηκε από τον/την <a>{name}</a>",
   "timeZonePlannerDownloadIcs": "Λήψη αρχείου ICS",
   "timeZonePlannerDuration": "Διάρκεια",
   "timeZonePlannerDuration120": "2 ώρες",

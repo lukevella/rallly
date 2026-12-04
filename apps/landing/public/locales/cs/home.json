@@ -275,6 +275,7 @@
   "timeZonePlannerCustomDurationMinutes": "minuty",
   "timeZonePlannerCustomDurationUnit": "Jednotka",
   "timeZonePlannerDate": "Datum",
+  "timeZonePlannerDesignCredit": "Navrhl/a <a>{name}</a>",
   "timeZonePlannerDownloadIcs": "Stáhnout soubor ICS",
   "timeZonePlannerDuration": "Délka",
   "timeZonePlannerDuration120": "2 hodiny",

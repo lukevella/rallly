@@ -275,6 +275,7 @@
   "timeZonePlannerCustomDurationMinutes": "минут",
   "timeZonePlannerCustomDurationUnit": "Единица измерения",
   "timeZonePlannerDate": "Дата",
+  "timeZonePlannerDesignCredit": "Разработано <a>{name}</a>",
   "timeZonePlannerDownloadIcs": "Скачать файл ICS",
   "timeZonePlannerDuration": "Продолжительность",
   "timeZonePlannerDuration120": "2 часа",

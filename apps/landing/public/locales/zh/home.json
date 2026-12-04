@@ -275,6 +275,7 @@
   "timeZonePlannerCustomDurationMinutes": "分钟",
   "timeZonePlannerCustomDurationUnit": "单位",
   "timeZonePlannerDate": "日期",
+  "timeZonePlannerDesignCredit": "由 <a>{name}</a> 设计",
   "timeZonePlannerDownloadIcs": "下载 ICS 文件",
   "timeZonePlannerDuration": "时长",
   "timeZonePlannerDuration120": "2 小时",

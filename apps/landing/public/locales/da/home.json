@@ -275,6 +275,7 @@
   "timeZonePlannerCustomDurationMinutes": "minutter",
   "timeZonePlannerCustomDurationUnit": "Enhed",
   "timeZonePlannerDate": "Dato",
+  "timeZonePlannerDesignCredit": "Designet af <a>{name}</a>",
   "timeZonePlannerDownloadIcs": "Download ICS-fil",
   "timeZonePlannerDuration": "Varighed",
   "timeZonePlannerDuration120": "2 timer",

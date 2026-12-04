@@ -275,6 +275,7 @@
   "timeZonePlannerCustomDurationMinutes": "minuuttia",
   "timeZonePlannerCustomDurationUnit": "Yksikkö",
   "timeZonePlannerDate": "Päivämäärä",
+  "timeZonePlannerDesignCredit": "Suunnittelija: <a>{name}</a>",
   "timeZonePlannerDownloadIcs": "Lataa ICS-tiedosto",
   "timeZonePlannerDuration": "Kesto",
   "timeZonePlannerDuration120": "2 tuntia",
