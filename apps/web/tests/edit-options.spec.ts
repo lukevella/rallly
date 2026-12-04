@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import type { EditOptionsPage } from "./edit-options-page";
 import { NewPollPage } from "./new-poll-page";
+import { createUserInDb, fromNow, loginWithEmail } from "./test-utils";
 
 test.describe("edit options", () => {
   let page: Page;
@@ -99,5 +100,113 @@ test.describe("edit time zone", () => {
     }).toPass();
 
     await context.close();
+  });
+});
+
+test.describe("floating poll time zone", () => {
+  const hostEmail = "floating-zone-host@rallly.co";
+  const votedPollId = "floating-zone-voted-poll";
+  const unvotedPollId = "floating-zone-unvoted-poll";
+  let page: Page;
+
+  const cleanup = async () => {
+    await prisma.poll.deleteMany({
+      where: { id: { in: [votedPollId, unvotedPollId] } },
+    });
+    await prisma.user.deleteMany({ where: { email: hostEmail } });
+  };
+
+  const loadPoll = (id: string) =>
+    prisma.poll.findUniqueOrThrow({
+      where: { id },
+      select: {
+        timeZone: true,
+        floating: true,
+        options: {
+          select: { id: true, startTime: true, duration: true },
+          orderBy: { startTime: "asc" },
+        },
+        votes: { select: { id: true, optionId: true, type: true } },
+      },
+    });
+
+  test.beforeAll(async ({ browser }) => {
+    await cleanup();
+    const user = await createUserInDb({
+      email: hostEmail,
+      name: "Floating Zone Host",
+    });
+    const space = await prisma.space.findFirstOrThrow({
+      where: { ownerId: user.id },
+    });
+    const startTime = fromNow({ days: 10, startOfHour: true });
+    for (const id of [votedPollId, unvotedPollId]) {
+      await prisma.poll.create({
+        data: {
+          id,
+          title: `Floating zone ${id}`,
+          kind: "time",
+          userId: user.id,
+          spaceId: space.id,
+          timeZone: null,
+          displayTimeZone: null,
+          floating: true,
+          options: { create: { startTime, duration: 60 } },
+        },
+      });
+    }
+    const voted = await loadPoll(votedPollId);
+    await prisma.participant.create({
+      data: {
+        name: "Alice",
+        locale: "en",
+        token: `${votedPollId}-token-${Date.now()}`,
+        pollId: votedPollId,
+        votes: {
+          create: {
+            optionId: voted.options[0].id,
+            pollId: votedPollId,
+            type: "yes",
+          },
+        },
+      },
+    });
+
+    const context = await browser.newContext({ timezoneId: "Europe/London" });
+    page = await context.newPage();
+    await loginWithEmail(page, { email: hostEmail });
+  });
+
+  test.afterAll(async () => {
+    await page?.context().close();
+    await cleanup();
+  });
+
+  test("the server refuses a zone for a floating poll with votes", async () => {
+    const before = await loadPoll(votedPollId);
+    expect(before.votes).toHaveLength(1);
+
+    // The body shape is the superjson transformer's.
+    const res = await page.request.post("/api/trpc/polls.modify", {
+      data: {
+        json: { pollId: votedPollId, timeZone: "Europe/London" },
+      },
+    });
+    expect(res.status()).toBe(400);
+
+    const after = await loadPoll(votedPollId);
+    expect(after).toEqual(before);
+    expect(after.floating).toBe(true);
+    expect(after.timeZone).toBeNull();
+  });
+
+  test("setting a zone moves focus to the Change button", async () => {
+    await page.goto(`/poll/${unvotedPollId}/edit`);
+    const setZone = page.getByRole("button", { name: "Set a time zone" });
+    await setZone.click();
+    await expect(page.getByText("Times are in London time")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Change", exact: true }),
+    ).toBeFocused();
   });
 });

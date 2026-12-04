@@ -341,9 +341,10 @@ export function resolvePollViewTimeZone({
 }
 
 /**
- * The zone a poll's finalized event carries: null keeps a legacy floating
- * poll's event floating. Otherwise the pinned zone, else the poll owner's
- * zone (not the member who finalizes), so calendar invites name a real zone.
+ * The zone a poll's finalized event carries: null if the poll is floating,
+ * else the pinned zone, else the zone its times were entered in, else the
+ * poll owner's zone (not the member who finalizes), else UTC, so calendar
+ * invites name a real zone.
  */
 export function getEventTimeZone({
   floating,
@@ -417,8 +418,10 @@ export function resolveEditEntryTimeZone({
  * The zones an edited poll is stored with, or null when a poll that isn't
  * floating would be left a time poll with no zone. Only a legacy floating
  * poll may stay without one; giving it a zone reinterprets its wall times in
- * that zone and ends floating. `activity` is the pair "Time zone changed"
- * compares: the display zone, or for a floating poll the entry zone.
+ * that zone and ends floating. `endsFloating` flags that edit, which is only
+ * allowed before votes exist: a vote cast on a floating wall time would move
+ * to another instant. `activity` is the pair "Time zone changed" compares:
+ * the display zone, or for a floating poll the entry zone.
  */
 export function resolveEditedPollZones({
   kind,
@@ -460,6 +463,7 @@ export function resolveEditedPollZones({
     timeZone,
     displayTimeZone,
     floating,
+    endsFloating: kind === "time" && prior.floating && !floating,
     activity: prior.floating
       ? { from: prior.timeZone, to: timeZone }
       : { from: prior.displayTimeZone, to: displayTimeZone },

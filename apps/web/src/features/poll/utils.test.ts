@@ -591,6 +591,43 @@ describe("resolveEditedPollZones", () => {
     });
   });
 
+  it("flags the edit that gives a floating poll a zone", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: floatingPoll,
+        input: { timeZone: "Europe/London", displayTimeZone: null },
+      })?.endsFloating,
+    ).toBe(true);
+  });
+
+  it("doesn't flag edits that leave floating unchanged", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: floatingPoll,
+        input: { timeZone: null, displayTimeZone: null },
+      })?.endsFloating,
+    ).toBe(false);
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: zoned,
+        input: { timeZone: "Asia/Tokyo", displayTimeZone: null },
+      })?.endsFloating,
+    ).toBe(false);
+  });
+
+  it("doesn't flag a floating poll turned into a date poll", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "date",
+        prior: floatingPoll,
+        input: { timeZone: "Europe/London", displayTimeZone: null },
+      })?.endsFloating,
+    ).toBe(false);
+  });
+
   it("clears both zones for a date-only poll", () => {
     expect(
       resolveEditedPollZones({

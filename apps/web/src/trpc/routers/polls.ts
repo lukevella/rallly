@@ -731,6 +731,18 @@ export const polls = router({
             message: "A time poll needs a time zone",
           });
         }
+        if (zones.endsFloating) {
+          // Counted after the option edits above, so only votes that would
+          // move to another instant block it. The row lock keeps a vote from
+          // committing in between.
+          const voteCount = await tx.vote.count({ where: { pollId } });
+          if (voteCount > 0) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: "A time zone can't be set after votes have been cast",
+            });
+          }
+        }
         const nextTimeZone = zones.timeZone;
 
         // Conditional on status so a booking that lands after the check above
