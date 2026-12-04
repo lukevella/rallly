@@ -24,6 +24,7 @@ import { CityPicker } from "./city-picker";
 import type { DurationLabels } from "./duration-picker";
 import { DurationPicker } from "./duration-picker";
 import GoogleCalendarIcon from "./google-calendar.svg";
+import { PendingText } from "./pending-text";
 import { PlannerRow } from "./planner-row";
 import type { PlannerState } from "./state";
 import {
@@ -362,7 +363,7 @@ export function TimeZonePlanner({
                 data-icon="inline-start"
                 className="size-4 opacity-50"
               />
-              <span>{dateLabel}</span>
+              <PendingText ready={ready}>{dateLabel}</PendingText>
               <ChevronsUpDownIcon
                 data-icon="inline-end"
                 className="size-4 opacity-50"
@@ -459,6 +460,7 @@ export function TimeZonePlanner({
               hour12={hour12}
               highlight={worksForEveryone ? "success" : "default"}
               dragging={dragging}
+              ready={ready}
               labels={labels}
               onRemove={
                 rows.length > 1
@@ -526,24 +528,30 @@ export function TimeZonePlanner({
             className={cn(
               "size-2 rounded-full",
               worksForEveryone ? "bg-green-600" : "bg-amber-400",
+              !ready && "invisible",
             )}
           />
-          {worksForEveryone && anchorCity ? (
-            <span>
-              {labels.worksForEveryone}
-              <span aria-hidden="true"> · </span>
-              {labels.worksForEveryoneAt
-                .replace("{time}", time(anchorCity.timeZone).format(slotStart))
-                .replace("{city}", anchorCity.name)}
-            </span>
-          ) : (
-            <span>
-              {labels.outsideHours.replace(
-                "{names}",
-                list.format(outside.map(({ city }) => city.name)),
-              )}
-            </span>
-          )}
+          <PendingText ready={ready}>
+            {worksForEveryone && anchorCity ? (
+              <span>
+                {labels.worksForEveryone}
+                <span aria-hidden="true"> · </span>
+                {labels.worksForEveryoneAt
+                  .replace(
+                    "{time}",
+                    time(anchorCity.timeZone).format(slotStart),
+                  )
+                  .replace("{city}", anchorCity.name)}
+              </span>
+            ) : (
+              <span>
+                {labels.outsideHours.replace(
+                  "{names}",
+                  list.format(outside.map(({ city }) => city.name)),
+                )}
+              </span>
+            )}
+          </PendingText>
         </p>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <Button onClick={copySummary}>
