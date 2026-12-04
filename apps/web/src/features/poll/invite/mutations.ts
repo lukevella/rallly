@@ -9,6 +9,7 @@ import { sendsParticipantEmails } from "@/emails/participants";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { startOfUtcMonth } from "@/features/api-keys/quota/utils";
 import { resolveSpaceTier } from "@/features/billing/utils";
+import { addContactFromInvite } from "@/features/contact/mutations";
 import {
   isEmailInviteQuotaEnabled,
   MAX_EMAIL_INVITES_PER_DAY,
@@ -316,9 +317,30 @@ export async function sendPollInvite({
     throw error;
   }
 
+  // Best effort: a contact that fails to save must never fail the invite.
+  const saveInviteeAsContact = async () => {
+    if (!poll.spaceId) {
+      return;
+    }
+    try {
+      await addContactFromInvite({
+        spaceId: poll.spaceId,
+        email: invite.email,
+        name: invite.name,
+        createdById: userId,
+      });
+    } catch (error) {
+      logger.error(
+        { error, pollId, inviteId: invite.id },
+        "Failed to save invitee as a contact",
+      );
+    }
+  };
+
   // The space sends its own invites: the poll.invite.created webhook
   // carries the link.
   if (!sendsEmail) {
+    await saveInviteeAsContact();
     return { ok: true, invite, usage };
   }
 
@@ -379,6 +401,7 @@ export async function sendPollInvite({
     return { ok: false, reason: "sendFailed" };
   }
 
+  await saveInviteeAsContact();
   return { ok: true, invite, usage };
 }
 

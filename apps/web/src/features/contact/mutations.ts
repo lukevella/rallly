@@ -83,3 +83,35 @@ export async function deleteContact({
   }
   return { ok: true } as const;
 }
+
+/**
+ * Saves an invitee as a contact. An existing contact keeps its source and
+ * creator, and gains the name only if it had none, so an automatic add never
+ * overwrites what someone typed. Writes are not gated by `canUseContacts`:
+ * that gate only hides contacts, so invitees are never lost while it applies.
+ */
+export async function addContactFromInvite({
+  spaceId,
+  email,
+  name,
+  createdById,
+}: {
+  spaceId: string;
+  email: string;
+  name: string | null;
+  createdById: string;
+}) {
+  const trimmedName = name?.trim() || null;
+  await prisma.contact.createMany({
+    data: [
+      { spaceId, email, name: trimmedName, source: "invite", createdById },
+    ],
+    skipDuplicates: true,
+  });
+  if (trimmedName) {
+    await prisma.contact.updateMany({
+      where: { spaceId, email, name: null },
+      data: { name: trimmedName },
+    });
+  }
+}
