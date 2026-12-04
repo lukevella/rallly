@@ -5,6 +5,7 @@ import {
   filterCommentsForViewer,
   filterParticipantsByVote,
   getChosenOptionRank,
+  getEventTimeZone,
   getFinalizeTiming,
   getOptionChanges,
   pollEventProperties,
@@ -791,5 +792,47 @@ describe("convertWallTimes", () => {
         toZone: "Pacific/Auckland",
       }),
     ).toEqual([{ type: "date", date: "2027-03-01" }]);
+  });
+});
+
+describe("getEventTimeZone", () => {
+  it("returns null for a floating poll", () => {
+    expect(
+      getEventTimeZone({
+        floating: true,
+        displayTimeZone: null,
+        ownerTimeZone: "Asia/Tokyo",
+      }),
+    ).toBeNull();
+  });
+
+  it("returns the pinned zone over the owner's zone", () => {
+    expect(
+      getEventTimeZone({
+        floating: false,
+        displayTimeZone: "Europe/London",
+        ownerTimeZone: "Asia/Tokyo",
+      }),
+    ).toBe("Europe/London");
+  });
+
+  it("returns the owner's zone when the poll is not pinned", () => {
+    expect(
+      getEventTimeZone({
+        floating: false,
+        displayTimeZone: null,
+        ownerTimeZone: "Asia/Tokyo",
+      }),
+    ).toBe("Asia/Tokyo");
+  });
+
+  it("returns UTC when the poll is not pinned and the owner has no zone", () => {
+    expect(
+      getEventTimeZone({
+        floating: false,
+        displayTimeZone: null,
+        ownerTimeZone: null,
+      }),
+    ).toBe("UTC");
   });
 });

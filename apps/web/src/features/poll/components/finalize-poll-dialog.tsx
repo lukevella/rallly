@@ -43,6 +43,7 @@ import {
   useParticipants,
   usePoll,
   usePollEventTimeZone,
+  usePollTimeZone,
 } from "@/features/poll/client";
 import { ConnectedScoreSummary } from "@/features/poll/components/score-summary";
 import VoteIcon from "@/features/poll/components/vote-icon";
@@ -60,7 +61,6 @@ import {
   EventTimeRange,
 } from "@/features/scheduled-event/components/event-date-time";
 import { Trans, useTranslation } from "@/i18n/client";
-import { useDateTimeConfig } from "@/lib/datetime/client";
 import { trpc } from "@/trpc/client";
 
 export type RankedOption = {
@@ -222,9 +222,8 @@ function PickedDate({
   /** Off where the date is already said, leaving just the time. */
   showDate?: boolean;
 }) {
-  const poll = usePoll();
   const eventTimeZone = usePollEventTimeZone();
-  const { timeZone: displayTimeZone } = useDateTimeConfig();
+  const { timeZone: pollTimeZone, floating } = usePollTimeZone();
   const allDay = option.duration === 0;
   // With the date said elsewhere, an all-day date still says so here, where
   // a timed one shows its hours.
@@ -239,7 +238,7 @@ function PickedDate({
     );
   }
   // Fixed instants render in the zone shown; floating times have none.
-  const cityTimeZone = !allDay && !poll.floating ? displayTimeZone : undefined;
+  const cityTimeZone = !allDay && !floating ? pollTimeZone : undefined;
   return (
     <div className="flex items-start gap-3">
       {/* The icon centers on the first line, not the block. */}

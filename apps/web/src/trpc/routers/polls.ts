@@ -43,6 +43,7 @@ import {
 import { MAX_POLL_DESCRIPTION_LENGTH } from "@/features/poll/schema";
 import {
   getChosenOptionRank,
+  getEventTimeZone,
   getFinalizeTiming,
   resolveEditEntryTimeZone,
   resolveEditedPollZones,
@@ -1177,6 +1178,8 @@ export const polls = router({
           id: true,
           createdAt: true,
           timeZone: true,
+          displayTimeZone: true,
+          floating: true,
           title: true,
           location: true,
           conferencing: true,
@@ -1257,10 +1260,17 @@ export const polls = router({
         });
       }
 
+      const eventTimeZone = getEventTimeZone({
+        floating: poll.floating,
+        displayTimeZone: poll.displayTimeZone,
+        ownerTimeZone: poll.user.timeZone,
+      });
       const eventTimes = getScheduledEventTimes({
         startTime: option.startTime,
         duration: option.duration,
-        timeZone: poll.timeZone,
+        // A legacy mixed poll stored its date-only options at midnight in the
+        // zone they were entered in, so all-day dates are decoded with it.
+        timeZone: option.duration > 0 ? eventTimeZone : poll.timeZone,
       });
 
       const { spaceId } = poll;
@@ -1292,7 +1302,7 @@ export const polls = router({
       // host's calendar copy must name the same instant, so both are anchored
       // in the host's zone. The stored event stays floating.
       const hostAnchoredTimes =
-        !eventTimes.timeZone && !eventTimes.allDay && poll.user.timeZone
+        poll.floating && !eventTimes.allDay && poll.user.timeZone
           ? anchorFloatingTime({
               start: eventTimes.start,
               end: eventTimes.end,
@@ -1404,7 +1414,14 @@ export const polls = router({
           uid: nanoid(),
           inviteeName: p.name,
           inviteeEmail: p.email,
-          inviteeTimeZone: p.user?.timeZone ?? p.timeZone ?? poll.timeZone,
+          // A pinned zone is the point of pinning, so it wins. Otherwise the
+          // invitee's own zone, then the event's.
+          inviteeTimeZone: poll.floating
+            ? (p.user?.timeZone ?? p.timeZone)
+            : (poll.displayTimeZone ??
+              p.user?.timeZone ??
+              p.timeZone ??
+              eventTimeZone),
           inviteeLocale: p.locale,
           status,
         });

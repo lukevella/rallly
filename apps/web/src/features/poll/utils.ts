@@ -341,6 +341,26 @@ export function resolvePollViewTimeZone({
 }
 
 /**
+ * The zone a poll's finalized event carries: null keeps a legacy floating
+ * poll's event floating. Otherwise the pinned zone, else the poll owner's
+ * zone (not the member who finalizes), so calendar invites name a real zone.
+ */
+export function getEventTimeZone({
+  floating,
+  displayTimeZone,
+  ownerTimeZone,
+}: {
+  floating: boolean;
+  displayTimeZone: string | null;
+  ownerTimeZone: string | null;
+}) {
+  if (floating) {
+    return null;
+  }
+  return displayTimeZone ?? ownerTimeZone ?? "UTC";
+}
+
+/**
  * The zones and options a new poll is stored with. Timed options are instants
  * converted from the entry zone, so a time poll needs one; null when it has
  * none. Date-only options stay at UTC midnight so they never shift.
