@@ -458,23 +458,48 @@ export async function schedulePoll({
     .$transaction(
       async (tx) => {
         // Everything read before the meeting was minted may have changed while
-        // the provider call ran. Under the row lock that option edits, votes
-        // and responses take, the booking is checked and built from what is
-        // committed now: a deletion, a competing booking or a removed option or selected
-        // participant is refused, and the invites, recipients and RSVP
-        // statuses use the current responses. A meeting minted for a refused
-        // booking stays with the provider: there is no API here to delete it.
-        const [locked] = await tx.$queryRaw<
-          { status: string; deleted: boolean; hide_participants: boolean }[]
+        // the provider call ran. Under the row lock that option edits, votes and
+        // responses take, the booking is checked and built from what is
+        // committed now: a deletion, a competing booking, a removed or retimed
+        // option or a removed selected participant is refused, and the invites,
+        // recipients and RSVP statuses use the current responses. A meeting
+        // minted for a refused booking stays with the provider: there is no API
+        // here to delete it.
+
+        // The space is locked before the poll, the order a space deletion
+        // takes them in, so the two cannot deadlock. Its email setting is
+        // read here too, so recipients follow the committed value.
+        const [lockedSpace] = await tx.$queryRaw<
+          { self_managed_participant_emails: boolean }[]
         >`
-        SELECT status, deleted, hide_participants
+        SELECT self_managed_participant_emails
+        FROM spaces WHERE id = ${spaceId} FOR KEY SHARE
+      `;
+        if (!lockedSpace) {
+          throw new ScheduleRefused("notFound");
+        }
+        const [locked] = await tx.$queryRaw<
+          {
+            status: string;
+            deleted: boolean;
+            hide_participants: boolean;
+            time_zone: string | null;
+            space_id: string | null;
+          }[]
+        >`
+        SELECT status, deleted, hide_participants, time_zone, space_id
         FROM polls WHERE id = ${poll.id} FOR UPDATE
       `;
-        if (!locked || locked.deleted) {
+        if (!locked || locked.deleted || locked.space_id !== spaceId) {
           throw new ScheduleRefused("notFound");
         }
         if (locked.status === "scheduled") {
           throw new ScheduleRefused("alreadyScheduled");
+        }
+        // The meeting and the host's calendar copy were timed in the zone
+        // read before minting. A zone edit since then moves the option.
+        if ((locked.time_zone ?? null) !== (poll.timeZone ?? null)) {
+          throw new ScheduleRefused("optionNotFound");
         }
         const unchangedOption = await tx.option.findFirst({
           where: {
@@ -516,7 +541,10 @@ export async function schedulePoll({
           notifyParticipantIds,
           pollTimeZone: poll.timeZone,
         });
-        const selectedInviteUids = sendsParticipantEmails(space)
+        const selectedInviteUids = sendsParticipantEmails({
+          selfManagedParticipantEmails:
+            lockedSpace.self_managed_participant_emails,
+        })
           ? notifyInviteUids
           : [];
 
