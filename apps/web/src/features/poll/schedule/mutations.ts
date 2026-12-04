@@ -298,7 +298,6 @@ export async function schedulePoll({
       status: true,
       description: true,
       spaceId: true,
-      hideParticipants: true,
       space: { select: { tier: true, selfManagedParticipantEmails: true } },
       user: {
         select: {
@@ -310,7 +309,6 @@ export async function schedulePoll({
           timeZone: true,
         },
       },
-      options: { select: { id: true } },
       participants: { select: participantSelect },
     },
   });
@@ -466,9 +464,10 @@ export async function schedulePoll({
       // statuses use the current responses. A meeting minted for a refused
       // booking stays with the provider: there is no API here to delete it.
       const [locked] = await tx.$queryRaw<
-        { status: string; deleted: boolean }[]
+        { status: string; deleted: boolean; hide_participants: boolean }[]
       >`
-        SELECT status, deleted FROM polls WHERE id = ${poll.id} FOR UPDATE
+        SELECT status, deleted, hide_participants
+        FROM polls WHERE id = ${poll.id} FOR UPDATE
       `;
       if (!locked || locked.deleted) {
         throw new ScheduleRefused("notFound");
@@ -489,10 +488,16 @@ export async function schedulePoll({
         throw new ScheduleRefused("optionNotFound");
       }
 
-      const participants = await tx.participant.findMany({
-        where: { pollId: poll.id },
-        select: participantSelect,
-      });
+      const [participants, options] = await Promise.all([
+        tx.participant.findMany({
+          where: { pollId: poll.id },
+          select: participantSelect,
+        }),
+        tx.option.findMany({
+          where: { pollId: poll.id },
+          select: { id: true },
+        }),
+      ]);
 
       // Who the caller chose to tell, recorded and sent on in the webhook
       // whether Rallly emails them or the space sends its own.
@@ -517,7 +522,9 @@ export async function schedulePoll({
       // Spent once nothing can refuse the booking, so a refused attempt
       // costs no allowance, and before the queue is written, so it only
       // ever holds emails the budget allowed. The schedule goes ahead
-      // either way; the host is told who was not emailed.
+      // either way; the host is told who was not emailed. A slow store
+      // fails open, as a failing one does, so it cannot outlast the
+      // transaction and cost the booking.
       const budget = await runtime.runPromise(
         chargeEmailBudget({
           ownerId: host.id,
@@ -525,7 +532,17 @@ export async function schedulePoll({
           pollId: poll.id,
           kind: "scheduled_event_invite",
           recipients: selectedInviteUids.length,
-        }).pipe(Effect.provide(EmailBudgetStore.layer)),
+        }).pipe(
+          Effect.provide(EmailBudgetStore.layer),
+          Effect.timeoutOrElse({
+            duration: "2 seconds",
+            orElse: () =>
+              Effect.succeed({
+                allowed: selectedInviteUids.length,
+                skipped: 0,
+              }),
+          }),
+        ),
       );
 
       const event = await tx.scheduledEvent.create({
@@ -545,7 +562,7 @@ export async function schedulePoll({
           spaceId,
           allDay: eventTimes.allDay,
           status: "confirmed",
-          hideAttendees: poll.hideParticipants,
+          hideAttendees: locked.hide_participants,
           invites: {
             createMany: {
               data: invites,
@@ -588,7 +605,7 @@ export async function schedulePoll({
       });
       scheduleWebhookDispatch({ pollId: poll.id });
 
-      return { event, participants, notifyParticipantIds, budget };
+      return { event, participants, options, notifyParticipantIds, budget };
     })
     .then(
       (booking) => ({ ok: true as const, ...booking }),
@@ -607,6 +624,7 @@ export async function schedulePoll({
   const {
     event: scheduledEvent,
     participants,
+    options,
     notifyParticipantIds,
     budget,
   } = committed;
@@ -671,7 +689,7 @@ export async function schedulePoll({
           notifyParticipantIds,
         }),
         ...getChosenOptionRank({
-          options: poll.options,
+          options,
           participants,
           optionId,
         }),
