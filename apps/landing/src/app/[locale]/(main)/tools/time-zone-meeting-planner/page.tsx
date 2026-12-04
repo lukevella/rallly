@@ -237,7 +237,7 @@ export default async function Page(props: {
             i18n={i18n}
             ns="home"
             i18nKey="timeZonePlannerIntro"
-            defaults="A world clock and meeting scheduler for time zones: compare working hours across cities and find a time that works for everyone. Drag the highlighted slot to see each person's local time, then copy the times into your invite."
+            defaults="Plan international meetings with people in other countries and across different time zones. Add a city for each person to find a suitable time that works for everyone. Copy and share a summary of the times in each location."
           />
         </p>
         <TimeZonePlanner
