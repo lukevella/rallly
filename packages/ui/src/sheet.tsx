@@ -33,7 +33,6 @@ const closeIcons = {
   right: ChevronsRightIcon,
 };
 
-/** The sheet's close control, for a sheet that places its own. */
 function SheetCloseButton({
   side = "right",
   label = "Close",
@@ -79,7 +78,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
 }
 
 const sheetVariants = cva(
-  "fixed z-50 gap-4 rounded-xl bg-popover p-6 text-popover-foreground shadow-lg ring-1 ring-foreground/10 transition ease-in-out data-closed:animate-out data-open:animate-in data-closed:duration-200 data-open:duration-200",
+  "fixed z-50 flex flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 transition ease-in-out data-closed:animate-out data-open:animate-in data-closed:duration-200 data-open:duration-200",
   {
     variants: {
       side: {
@@ -102,11 +101,14 @@ function SheetContent({
   className,
   children,
   showCloseButton = true,
+  closeLabel,
   ...props
 }: SheetPrimitive.Popup.Props &
   VariantProps<typeof sheetVariants> & {
-    /** Off when the sheet brings its own close control. */
+    /** Off when the sheet has no header, such as the mobile sidebar. */
     showCloseButton?: boolean;
+    /** Translated name for the close button. */
+    closeLabel?: string;
   }) {
   return (
     <SheetPortal>
@@ -118,7 +120,12 @@ function SheetContent({
       >
         {children}
         {showCloseButton ? (
-          <SheetCloseButton side={side} className="absolute top-3 right-3" />
+          // Centred in the header bar, whose end padding leaves room for it.
+          <SheetCloseButton
+            side={side}
+            label={closeLabel}
+            className="absolute top-3.5 right-3.5"
+          />
         ) : null}
       </SheetPrimitive.Popup>
     </SheetPortal>
@@ -130,7 +137,7 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="sheet-header"
       className={cn(
-        "flex flex-col space-y-2 text-center sm:text-left",
+        "flex h-14 shrink-0 items-center justify-between gap-3 border-b ps-6 pe-14 text-left",
         className,
       )}
       {...props}
@@ -155,7 +162,10 @@ function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
   return (
     <SheetPrimitive.Title
       data-slot="sheet-title"
-      className={cn("font-medium text-foreground text-lg", className)}
+      className={cn(
+        "min-w-0 truncate font-medium text-base text-foreground",
+        className,
+      )}
       {...props}
     />
   );
@@ -177,7 +187,6 @@ function SheetDescription({
 export {
   Sheet,
   SheetClose,
-  SheetCloseButton,
   SheetContent,
   SheetDescription,
   SheetFooter,

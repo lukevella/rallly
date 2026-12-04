@@ -30,7 +30,7 @@ export function InviteByEmailSheet({
   return (
     <Sheet {...sheetProps}>
       <SheetContent
-        className="flex flex-col gap-0 p-0 sm:max-w-lg"
+        className="sm:max-w-lg"
         data-testid="invite-participant-dialog"
         // Start in the email field, not on the usage tooltip in the header.
         // A closed poll disables the field, so focus falls back to the default.
@@ -41,10 +41,8 @@ export function InviteByEmailSheet({
             : true;
         }}
       >
-        {/* A header bar of its own, so the title reads apart from the form;
-            pe-12 keeps the usage clear of the close button in the corner. */}
-        <SheetHeader className="flex-row items-center justify-between gap-3 space-y-0 border-b py-3 ps-6 pe-12">
-          <SheetTitle className="text-base">
+        <SheetHeader>
+          <SheetTitle>
             <Trans
               i18nKey="shareDialogInviteByEmail"
               defaults="Invite by email"
