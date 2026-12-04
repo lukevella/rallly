@@ -16,8 +16,10 @@ export function AddToCalendarButton({
   eventId,
   size,
   className,
+  align = "start",
 }: {
   eventId: string;
+  align?: "start" | "end";
   size?: React.ComponentProps<typeof Button>["size"];
   className?: string;
 }) {
@@ -29,7 +31,7 @@ export function AddToCalendarButton({
         <Trans i18nKey="addToCalendar" defaults="Add to calendar" />
         <ChevronDownIcon data-icon="inline-end" aria-hidden="true" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align={align} className="min-w-(--anchor-width)">
         <AddToCalendarMenuItems eventId={eventId} />
       </DropdownMenuContent>
     </DropdownMenu>

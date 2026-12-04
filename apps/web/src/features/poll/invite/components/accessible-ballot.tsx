@@ -1545,38 +1545,37 @@ export function AccessibleBallot({
         ) : !state.canChange ? (
           <section
             aria-labelledby="result-heading"
-            className="flex flex-col pb-6"
+            className={cn(
+              "flex flex-col lg:flex-1",
+              // The footer leaves room after the options; without it they
+              // need their own.
+              !(poll.status === "scheduled" && poll.event) && "pb-6",
+            )}
           >
             {/* The status bar says where the poll stands; this names the section. */}
             <h2 id="result-heading" tabIndex={-1} className="sr-only">
               <Trans i18nKey="voteResultsPanelLabel" defaults="Results" />
             </h2>
-            {poll.status === "scheduled" && poll.event ? (
-              <div className="mb-5 flex flex-col items-start gap-3">
-                {chosenOptionId ? null : (
-                  <p className="flex flex-wrap gap-x-2 font-medium text-sm">
-                    <EventDate
-                      value={poll.event.start}
-                      allDay={poll.event.duration === 0}
-                      timeZone={poll.timeZone}
-                      preset="dateFull"
-                    />
-                    <EventTimeRange
-                      start={poll.event.start}
-                      end={
-                        new Date(
-                          poll.event.start.getTime() +
-                            poll.event.duration * 60_000,
-                        )
-                      }
-                      allDay={poll.event.duration === 0}
-                      timeZone={poll.timeZone}
-                      showTimeZone
-                    />
-                  </p>
-                )}
-                <AddToCalendarButton eventId={poll.event.id} />
-              </div>
+            {poll.status === "scheduled" && poll.event && !chosenOptionId ? (
+              <p className="mb-5 flex flex-wrap gap-x-2 font-medium text-sm">
+                <EventDate
+                  value={poll.event.start}
+                  allDay={poll.event.duration === 0}
+                  timeZone={poll.timeZone}
+                  preset="dateFull"
+                />
+                <EventTimeRange
+                  start={poll.event.start}
+                  end={
+                    new Date(
+                      poll.event.start.getTime() + poll.event.duration * 60_000,
+                    )
+                  }
+                  allDay={poll.event.duration === 0}
+                  timeZone={poll.timeZone}
+                  showTimeZone
+                />
+              </p>
             ) : null}
             {timeControls}
             {past.ids.size > 0 && votable.length > 0 ? (
@@ -1646,6 +1645,17 @@ export function AccessibleBallot({
                 );
               })}
             </div>
+            {poll.status === "scheduled" && poll.event ? (
+              <div className="pointer-events-none sticky bottom-0 z-20 mt-3 max-lg:-mx-4 lg:-mx-8 lg:mt-auto [&_button]:pointer-events-auto">
+                <div className="flex justify-end pt-6 pb-3 max-lg:px-4 lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:px-8 lg:pt-9 lg:pb-6">
+                  <AddToCalendarButton
+                    eventId={poll.event.id}
+                    align="end"
+                    className="max-lg:flex-1"
+                  />
+                </div>
+              </div>
+            ) : null}
           </section>
         ) : (
           <form
