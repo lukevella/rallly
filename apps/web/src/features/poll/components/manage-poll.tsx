@@ -31,7 +31,7 @@ import { Trans, useTranslation } from "@/i18n/client";
 import { trpc } from "@/trpc/client";
 import { DeletePollDialog } from "./manage-poll/delete-poll-dialog";
 import { useCsvExporter } from "./manage-poll/use-csv-exporter";
-import { NotificationMenuItem } from "./notification-menu-item";
+import { NotificationMenuItem } from "./poll-notifications";
 
 function OpenCloseToggle() {
   const poll = usePoll();
