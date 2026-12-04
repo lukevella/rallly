@@ -1,5 +1,13 @@
 import { buttonVariants } from "@rallly/ui";
 import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@rallly/ui/breadcrumb";
+import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
@@ -64,21 +72,25 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
         <div className="flex flex-1 flex-col">
           <header className="sticky top-0 z-10 border-b bg-sidebar/90 p-3 backdrop-blur-xs md:hidden">
             <div className="flex items-center gap-3">
-              <HoverPrefetchLink
-                href="/"
-                className={buttonVariants({
-                  variant: "ghost",
-                  size: "icon",
-                })}
-              >
-                <ArrowLeftIcon className="text-muted-foreground" />
-                <span className="sr-only">
-                  <Trans i18nKey="back" defaults="Back" />
-                </span>
-              </HoverPrefetchLink>
-              <span className="font-medium text-sm">
-                <Trans i18nKey="settings" defaults="Settings" />
-              </span>
+              <Breadcrumb className="min-w-0">
+                <BreadcrumbList className="flex-nowrap">
+                  <BreadcrumbItem className="shrink-0">
+                    <BreadcrumbLink
+                      className="flex items-center gap-x-2"
+                      render={<HoverPrefetchLink href="/" />}
+                    >
+                      <ArrowLeftIcon aria-hidden="true" className="size-4" />
+                      <Trans i18nKey="home" defaults="Home" />
+                    </BreadcrumbLink>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator className="shrink-0" />
+                  <BreadcrumbItem className="min-w-0">
+                    <BreadcrumbPage className="truncate">
+                      <Trans i18nKey="settings" defaults="Settings" />
+                    </BreadcrumbPage>
+                  </BreadcrumbItem>
+                </BreadcrumbList>
+              </Breadcrumb>
               <SidebarTrigger className="ml-auto size-9 shrink-0">
                 <MenuIcon className="size-5" />
               </SidebarTrigger>
