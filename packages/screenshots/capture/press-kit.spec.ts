@@ -234,7 +234,7 @@ for (const theme of ["light", "dark"] as const) {
       // would float over it.
       const card = page
         .locator("#edit-poll > div")
-        .filter({ hasText: "Show participants times in" });
+        .filter({ hasText: "Times are in" });
       await card.waitFor();
       await page.getByText("Add time option").first().waitFor();
       await page.addStyleTag({

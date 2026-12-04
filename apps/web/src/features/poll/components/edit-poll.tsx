@@ -21,6 +21,7 @@ import {
   toPollConferencing,
 } from "@/features/conferencing/components/conferencing-field";
 import { useParticipants, usePoll } from "@/features/poll/client";
+import { DisplayTimeZoneSetting } from "@/features/poll/components/forms/display-time-zone-setting";
 import { PollDetailsForm } from "@/features/poll/components/forms/poll-details-form";
 import PollOptionsForm from "@/features/poll/components/forms/poll-options-form/poll-options-form";
 import { toPollTimeZones } from "@/features/poll/components/forms/poll-options-form/utils";
@@ -293,7 +294,10 @@ export function EditPoll({
           </CardContent>
         </Card>
         <PollOptionsForm floating={poll.floating} hasVotes={hasVotes} />
-        <PollSettingsForm hasTentativeVotes={hasTentativeVotes} />
+        <PollSettingsForm
+          hasTentativeVotes={hasTentativeVotes}
+          timeZoneSetting={<DisplayTimeZoneSetting floating={poll.floating} />}
+        />
         <div className="sticky bottom-0 z-20 flex justify-center pt-2 pb-6">
           <div className="flex w-full max-w-md items-center justify-between gap-x-4 rounded-dock border border-popover-border bg-popover py-2 pr-2 pl-5 shadow-2xl shadow-black/40">
             <p className="min-w-0 truncate text-muted-foreground text-sm">

@@ -10,15 +10,13 @@ import {
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
-import { Field, FieldLabel } from "@rallly/ui/field";
 import { FormField, FormMessage } from "@rallly/ui/form";
-import { RadioGroup, RadioGroupItem } from "@rallly/ui/radio-group";
 import { Tabs, TabsList, TabsTrigger } from "@rallly/ui/tabs";
-import { CalendarIcon, TableIcon } from "lucide-react";
+import { CalendarIcon, GlobeIcon, TableIcon } from "lucide-react";
 import * as React from "react";
 import { useFormContext } from "react-hook-form";
-import { TimeZoneSelect } from "@/components/time-zone-picker/time-zone-select";
 import { getCityFromTimezoneId } from "@/components/time-zone-picker/timezone-data";
+import { TimeZonePickerButton } from "@/features/poll/invite/components/time-zone-picker";
 import { convertWallTimes } from "@/features/poll/utils";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -41,28 +39,18 @@ function EntryTimeZone({
   entryZone: string;
   onChange: (timeZone: string) => void;
 }) {
-  const [isChanging, setIsChanging] = React.useState(false);
-  const selectId = React.useId();
-  const selectLabelId = React.useId();
-  const sentenceId = React.useId();
-  const changeButtonRef = React.useRef<HTMLButtonElement>(null);
-  const restoreFocus = React.useRef(false);
+  const { t } = useTranslation();
+  const pickerRef = React.useRef<HTMLButtonElement>(null);
+  const focusPicker = React.useRef(false);
 
-  // Runs when floating ends too: "Set a time zone" unmounts with focus on it,
-  // and the Change button that replaces it takes focus.
+  // "Set a time zone" unmounts with focus on it; the picker that replaces it
+  // takes focus.
   React.useEffect(() => {
-    if (isChanging) {
-      document.getElementById(selectId)?.focus();
-    } else if (restoreFocus.current && !floating) {
-      restoreFocus.current = false;
-      changeButtonRef.current?.focus();
+    if (!floating && focusPicker.current) {
+      focusPicker.current = false;
+      pickerRef.current?.focus();
     }
-  }, [isChanging, selectId, floating]);
-
-  const close = ({ returnFocus }: { returnFocus: boolean }) => {
-    restoreFocus.current = returnFocus;
-    setIsChanging(false);
-  };
+  }, [floating]);
 
   if (floating) {
     return (
@@ -78,7 +66,7 @@ function EntryTimeZone({
           size="sm"
           disabled={hasVotes}
           onClick={() => {
-            restoreFocus.current = true;
+            focusPicker.current = true;
             onChange(entryZone);
           }}
         >
@@ -99,139 +87,34 @@ function EntryTimeZone({
     );
   }
 
-  if (isChanging) {
-    return (
-      // biome-ignore lint/a11y/noStaticElementInteractions: catches Escape and focus leaving the select inside
-      <div
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b p-3 text-sm"
-        // Captured because the combobox swallows Escape. An open list closes
-        // first; Escape on the closed select dismisses it.
-        onKeyDownCapture={(event) => {
-          if (
-            event.key === "Escape" &&
-            event.target instanceof Element &&
-            event.target.getAttribute("aria-expanded") !== "true"
-          ) {
-            close({ returnFocus: true });
-          }
-        }}
-        onBlur={(event) => {
-          const next = event.relatedTarget;
-          if (
-            next instanceof Element &&
-            !event.currentTarget.contains(next) &&
-            !next.closest("[data-slot=combobox-content]")
-          ) {
-            close({ returnFocus: false });
-          }
-        }}
-      >
-        <span id={selectLabelId} className="sr-only">
-          <Trans i18nKey="timeZone" defaults="Time zone" />
-        </span>
-        <TimeZoneSelect
-          id={selectId}
-          aria-labelledby={selectLabelId}
-          value={entryZone}
-          onValueChange={(value) => {
-            close({ returnFocus: true });
-            onChange(value);
+  const city = getCityFromTimezoneId(entryZone);
+
+  return (
+    <div className="flex items-center gap-1.5 border-b p-3 text-sm">
+      <GlobeIcon
+        aria-hidden="true"
+        className="size-4 shrink-0 text-muted-foreground"
+      />
+      <span>
+        <Trans
+          i18nKey="pollOptionsFormTimesAreInPicker"
+          defaults="Times are in <picker>{city} time</picker>"
+          values={{ city }}
+          components={{
+            picker: (
+              <TimeZonePickerButton
+                ref={pickerRef}
+                timeZone={entryZone}
+                onSelect={onChange}
+                triggerLabel={t("pollOptionsFormChangeEntryTimeZone", {
+                  defaultValue: "Times are in {city} time. Change time zone",
+                  city,
+                })}
+              />
+            ),
           }}
         />
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b p-3 text-sm">
-      <span id={sentenceId}>
-        <Trans
-          i18nKey="pollOptionsFormTimesAreIn"
-          defaults="Times are in {city} time"
-          values={{ city: getCityFromTimezoneId(entryZone) }}
-        />
       </span>
-      <Button
-        ref={changeButtonRef}
-        type="button"
-        size="sm"
-        aria-describedby={sentenceId}
-        onClick={() => setIsChanging(true)}
-      >
-        <Trans i18nKey="pollOptionsFormChangeTimeZone" defaults="Change" />
-      </Button>
-    </div>
-  );
-}
-
-function DisplayTimeZone({
-  entryZone,
-  pinned,
-  onChange,
-}: {
-  entryZone: string;
-  pinned: boolean;
-  onChange: (pinned: boolean) => void;
-}) {
-  const labelId = React.useId();
-  const viewerId = React.useId();
-  const pinnedId = React.useId();
-  // Base UI gives `id` to the hidden input, so the radio itself is named by
-  // its label's id.
-  const viewerLabelId = React.useId();
-  const pinnedLabelId = React.useId();
-  return (
-    <div className="flex flex-col gap-2.5 border-t p-3 text-sm sm:flex-row sm:items-center sm:gap-4">
-      <span id={labelId}>
-        <Trans
-          i18nKey="pollOptionsFormShowTimesIn"
-          defaults="Show participants times in"
-        />
-      </span>
-      <RadioGroup
-        aria-labelledby={labelId}
-        value={pinned ? "pinned" : "viewer"}
-        onValueChange={(value) => onChange(value === "pinned")}
-        className="flex flex-wrap gap-x-4 gap-y-2"
-      >
-        <Field orientation="horizontal" className="w-auto">
-          <RadioGroupItem
-            className="scroll-mb-28"
-            value="viewer"
-            id={viewerId}
-            aria-labelledby={viewerLabelId}
-          />
-          <FieldLabel
-            id={viewerLabelId}
-            htmlFor={viewerId}
-            className="font-normal"
-          >
-            <Trans
-              i18nKey="pollOptionsFormTheirOwnTimeZone"
-              defaults="Their own time zone"
-            />
-          </FieldLabel>
-        </Field>
-        <Field orientation="horizontal" className="w-auto">
-          <RadioGroupItem
-            className="scroll-mb-28"
-            value="pinned"
-            id={pinnedId}
-            aria-labelledby={pinnedLabelId}
-          />
-          <FieldLabel
-            id={pinnedLabelId}
-            htmlFor={pinnedId}
-            className="font-normal"
-          >
-            <Trans
-              i18nKey="cityTime"
-              defaults="{city} time"
-              values={{ city: getCityFromTimezoneId(entryZone) }}
-            />
-          </FieldLabel>
-        </Field>
-      </RadioGroup>
     </div>
   );
 }
@@ -471,18 +354,6 @@ const PollOptionsForm = ({
           )}
         />
       </div>
-      {allDay || isFloating ? null : (
-        <DisplayTimeZone
-          entryZone={entryZone}
-          pinned={!!watchDisplayTimeZone}
-          onChange={(pinned) => {
-            if (pinned) {
-              setValue("timeZone", entryZone);
-            }
-            setValue("displayTimeZone", pinned ? entryZone : null);
-          }}
-        />
-      )}
       {children}
     </Card>
   );

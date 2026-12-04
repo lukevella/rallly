@@ -71,9 +71,12 @@ export class NewPollPage {
     }
 
     if (pinTimeZone) {
-      const radio = page.getByRole("radio", { name: pinTimeZone });
-      await radio.click();
-      await expect(radio).toBeChecked();
+      const select = page.getByRole("combobox", {
+        name: "Show participants times in",
+      });
+      await select.click();
+      await page.getByRole("option", { name: pinTimeZone }).click();
+      await expect(select).toContainText(pinTimeZone);
     }
 
     const requireEmailSwitch = page.getByRole("switch", {

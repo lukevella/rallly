@@ -30,40 +30,43 @@ const TimeZoneList = dynamic(loadTimeZoneList, {
 });
 
 /**
- * The zone the poll's times show in, as its city; tapping it opens a
- * searchable list (the curated shortlist until the viewer types, then every
- * zone matching the query by any spelling of its city).
+ * A zone as its city; tapping it opens a searchable list (the curated
+ * shortlist until the viewer types, then every zone matching the query by any
+ * spelling of its city). `onSelect` gets the zone's canonical id.
  */
-export function TimeZonePicker({
+export function TimeZonePickerButton({
+  ref,
+  timeZone,
+  onSelect,
   className,
   children,
   triggerLabel,
-  onChange,
 }: {
+  ref?: React.Ref<HTMLButtonElement>;
+  timeZone: string;
+  onSelect: (timeZone: string) => void;
   className?: string;
   /** The trigger's text, in place of the city. */
   children?: React.ReactNode;
   /** The trigger's accessible name, when `children` changes what it shows. */
   triggerLabel?: string;
-  onChange?: (timeZone: string) => void;
 }) {
   const { t } = useTranslation();
-  // On a pinned poll the pick stays with this poll; otherwise it becomes the
-  // device's zone.
-  const { timeZone, setTimeZone } = usePollTimeZone();
   const dialog = useDialog();
   const triggerRef = React.useRef<HTMLButtonElement>(null);
-
-  if (!timeZone) {
-    return null;
-  }
-
   const city = getCityFromTimezoneId(timeZone);
 
   return (
     <>
       <button
-        ref={triggerRef}
+        ref={(node) => {
+          triggerRef.current = node;
+          if (typeof ref === "function") {
+            ref(node);
+          } else if (ref) {
+            ref.current = node;
+          }
+        }}
         type="button"
         className={cn(
           "inline-flex items-center gap-1 text-left underline decoration-muted-foreground/60 decoration-dotted underline-offset-4 hover:decoration-foreground",
@@ -105,13 +108,49 @@ export function TimeZonePicker({
           <TimeZoneList
             timeZone={timeZone}
             onSelect={(id) => {
-              setTimeZone(normalizeLegacyIanaId(id));
-              onChange?.(id);
+              onSelect(normalizeLegacyIanaId(id));
               dialog.dismiss();
             }}
           />
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** The poll's viewing zone with the picker to change it. */
+export function TimeZonePicker({
+  className,
+  children,
+  triggerLabel,
+  onChange,
+}: {
+  className?: string;
+  /** The trigger's text, in place of the city. */
+  children?: React.ReactNode;
+  /** The trigger's accessible name, when `children` changes what it shows. */
+  triggerLabel?: string;
+  onChange?: (timeZone: string) => void;
+}) {
+  // On a pinned poll the pick stays with this poll; otherwise it becomes the
+  // device's zone.
+  const { timeZone, setTimeZone } = usePollTimeZone();
+
+  if (!timeZone) {
+    return null;
+  }
+
+  return (
+    <TimeZonePickerButton
+      timeZone={timeZone}
+      className={className}
+      triggerLabel={triggerLabel}
+      onSelect={(id) => {
+        setTimeZone(id);
+        onChange?.(id);
+      }}
+    >
+      {children}
+    </TimeZonePickerButton>
   );
 }

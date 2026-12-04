@@ -20,6 +20,7 @@ import useFormPersist from "react-hook-form-persist";
 import { Link } from "@/components/link";
 import type { ConferencingOptions } from "@/features/conferencing/components/conferencing-field";
 import { toPollConferencing } from "@/features/conferencing/components/conferencing-field";
+import { DisplayTimeZoneSetting } from "@/features/poll/components/forms/display-time-zone-setting";
 import { PollDetailsForm } from "@/features/poll/components/forms/poll-details-form";
 import PollOptionsForm from "@/features/poll/components/forms/poll-options-form/poll-options-form";
 import {
@@ -360,7 +361,7 @@ export const CreatePoll = ({
 
             <PollOptionsForm />
 
-            <PollSettingsForm />
+            <PollSettingsForm timeZoneSetting={<DisplayTimeZoneSetting />} />
           </div>
         </form>
         <div className="pointer-events-none sticky bottom-0 z-20 flex justify-center pt-4 pb-6 lg:pb-16">
