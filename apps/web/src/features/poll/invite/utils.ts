@@ -321,6 +321,23 @@ export function getMonthlyEmailInviteLimit({
 }
 
 /**
+ * Whether a space must upgrade before sending any email invite. Free spaces
+ * send from their allowance once the quota is enforced; until then there is
+ * no allowance to send from.
+ */
+export function requiresProForEmailInvites({
+  enforced,
+  tier,
+}: {
+  enforced: boolean;
+  tier: "hobby" | "pro";
+}) {
+  return (
+    tier !== "pro" && getMonthlyEmailInviteLimit({ enforced, tier }) === null
+  );
+}
+
+/**
  * What a space has spent of its monthly allowance, for display. Null when
  * there is nothing to show: no limit is enforced, or the allowance is zero.
  */

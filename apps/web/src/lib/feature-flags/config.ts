@@ -6,6 +6,7 @@ import { isCalendarsEnabled } from "@/features/calendars/constants";
 import { isConferencingEnabled } from "@/features/conferencing/constants";
 import { isEventTypesEnabled } from "@/features/event-types/constants";
 import { isFeedbackEnabled } from "@/features/feedback/constants";
+import { isEmailInviteQuotaEnabled } from "@/features/poll/invite/constants";
 import { isOpenPollLimitEnabled } from "@/features/poll/limit/constants";
 import { isQuickCreateEnabled } from "@/features/quick-create/constants";
 import { isReviewRequestEnabled } from "@/features/review-request/constants";
@@ -54,6 +55,9 @@ export const featureFlagConfig: FeatureFlagConfig = {
   // Caps API-created polls per space per month. Billing only: the add-on is
   // something to buy, and without billing there is nothing to meter against.
   apiPollQuota: isApiPollQuotaEnabled,
+  // Gives free spaces a monthly allowance of email invites instead of a pay
+  // wall. Billing only: upgrading is the way past the limit.
+  emailInviteQuota: isEmailInviteQuotaEnabled,
   // Asks participants to try the cloud product. On a self-hosted instance a
   // participant usually has no account to create a poll with.
   createPollPrompt: !isSelfHosted,

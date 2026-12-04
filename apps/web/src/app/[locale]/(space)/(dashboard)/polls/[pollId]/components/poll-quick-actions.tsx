@@ -13,9 +13,11 @@ import { usePoll } from "@/features/poll/client";
 import { InviteByEmailSheet } from "@/features/poll/components/invite-by-email-sheet";
 import { useSharePollDialog } from "@/features/poll/components/share-dialog";
 import type { EmailInviteUsage } from "@/features/poll/invite/types";
+import { requiresProForEmailInvites } from "@/features/poll/invite/utils";
 import type { PollStatus } from "@/features/poll/schema";
 import { pollEventProperties } from "@/features/poll/utils";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useFeatureFlag } from "@/lib/feature-flags/client";
 
 /** What a host does most here: share the poll, then see results. */
 export function PollQuickActions({
@@ -31,6 +33,12 @@ export function PollQuickActions({
 }) {
   const share = useSharePollDialog(pollId);
   const isFree = useIsFree();
+  // A free space with an allowance opens the sheet, which shows what is
+  // left and, once it is spent, the way to upgrade.
+  const requiresPro = requiresProForEmailInvites({
+    enforced: useFeatureFlag("emailInviteQuota"),
+    tier: isFree ? "hobby" : "pro",
+  });
   return (
     // One bleeding panel of rows on a phone, three cards from sm.
     <div className="grid max-sm:-mx-(--page-gutter) max-sm:divide-y max-sm:divide-button-outline max-sm:border-button-outline max-sm:border-y max-sm:bg-card sm:grid-cols-3 sm:gap-3 max-sm:dark:bg-foreground/[0.03]">
@@ -39,7 +47,7 @@ export function PollQuickActions({
         type="button"
         className={tileClassName}
         onClick={() => {
-          if (isFree) {
+          if (requiresPro) {
             showPayWall({ from: "poll-quick-actions", pollId });
             return;
           }
@@ -48,7 +56,7 @@ export function PollQuickActions({
       >
         <TileIcon Icon={MailIcon} tone="violet" />
         <Trans i18nKey="pollStatsInviteByEmail" defaults="Invite by email" />
-        {isFree ? <ProBadge className="ms-auto" /> : null}
+        {requiresPro ? <ProBadge className="ms-auto" /> : null}
       </button>
       <InviteByEmailSheet
         {...share.dialog.dialogProps}

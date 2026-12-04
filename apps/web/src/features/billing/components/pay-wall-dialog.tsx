@@ -218,13 +218,32 @@ const leadingBenefitByTrigger: Partial<Record<PayWallTrigger["from"], string>> =
 function getProBenefits({
   from,
   isOpenPollLimitEnabled,
+  isEmailInviteQuotaEnabled,
 }: {
   from: PayWallTrigger["from"] | undefined;
   isOpenPollLimitEnabled: boolean;
+  isEmailInviteQuotaEnabled: boolean;
 }) {
-  const benefits = isOpenPollLimitEnabled
-    ? proBenefitsList
-    : proBenefitsList.filter((benefit) => benefit.key !== "unlimitedOpenPolls");
+  const benefits = (
+    isOpenPollLimitEnabled
+      ? proBenefitsList
+      : proBenefitsList.filter(
+          (benefit) => benefit.key !== "unlimitedOpenPolls",
+        )
+  ).map((benefit) =>
+    // Free spaces get a monthly allowance, so what Pro adds is no limit.
+    benefit.key === "emailInvites" && isEmailInviteQuotaEnabled
+      ? {
+          ...benefit,
+          title: (
+            <Trans
+              i18nKey="unlimitedEmailInvites"
+              defaults="Unlimited email invites"
+            />
+          ),
+        }
+      : benefit,
+  );
   const leading = from ? leadingBenefitByTrigger[from] : undefined;
   if (!leading) return benefits;
   return [
@@ -265,9 +284,11 @@ export function PayWallDialog({
   const [isAnnual, setIsAnnual] = React.useState(true);
   const trigger = usePayWallStore((state) => state.trigger);
   const isOpenPollLimitEnabled = useFeatureFlag("openPollLimit");
+  const isEmailInviteQuotaEnabled = useFeatureFlag("emailInviteQuota");
   const proBenefits = getProBenefits({
     from: trigger?.from,
     isOpenPollLimitEnabled,
+    isEmailInviteQuotaEnabled,
   });
   const { t } = useTranslation();
   const { locale } = useDateTimeConfig();

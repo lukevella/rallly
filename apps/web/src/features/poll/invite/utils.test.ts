@@ -11,6 +11,7 @@ import {
   nextVote,
   optionBreakdown,
   projectBallot,
+  requiresProForEmailInvites,
   toEmailInviteUsage,
 } from "./utils";
 
@@ -433,6 +434,30 @@ describe("getMonthlyEmailInviteLimit", () => {
   });
 });
 
+describe("requiresProForEmailInvites", () => {
+  it("lets free spaces send from their allowance once it is enforced", () => {
+    expect(FREE_EMAIL_INVITES_PER_MONTH).toBe(10);
+    expect(requiresProForEmailInvites({ enforced: true, tier: "hobby" })).toBe(
+      false,
+    );
+  });
+
+  it("keeps email invites Pro only while the allowance is not enforced", () => {
+    expect(requiresProForEmailInvites({ enforced: false, tier: "hobby" })).toBe(
+      true,
+    );
+  });
+
+  it("never gates Pro", () => {
+    expect(requiresProForEmailInvites({ enforced: true, tier: "pro" })).toBe(
+      false,
+    );
+    expect(requiresProForEmailInvites({ enforced: false, tier: "pro" })).toBe(
+      false,
+    );
+  });
+});
+
 describe("toEmailInviteUsage", () => {
   const period = new Date("2026-12-01T00:00:00Z");
 
@@ -448,6 +473,20 @@ describe("toEmailInviteUsage", () => {
     expect(toEmailInviteUsage({ used: 510, limit: 500, period })?.used).toBe(
       500,
     );
+  });
+
+  it("shows the free allowance used up at the limit", () => {
+    expect(
+      toEmailInviteUsage({
+        used: FREE_EMAIL_INVITES_PER_MONTH,
+        limit: FREE_EMAIL_INVITES_PER_MONTH,
+        period,
+      }),
+    ).toEqual({
+      used: 10,
+      limit: 10,
+      resetsAt: new Date("2027-01-01T00:00:00Z"),
+    });
   });
 
   it("has nothing to show without a positive limit", () => {

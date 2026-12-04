@@ -17,6 +17,7 @@ import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import {
   getMonthlyEmailInviteLimit,
   getPollInvitePath,
+  requiresProForEmailInvites,
   toEmailInviteUsage,
 } from "@/features/poll/invite/utils";
 import { generateAccessToken } from "@/features/poll/utils";
@@ -94,10 +95,15 @@ export type SendPollInviteResult =
         | "pollClosed"
         | "paymentRequired"
         | "dailyLimit"
-        | "monthlyLimit"
         | "alreadyResponded"
         | "alreadyInvited"
         | "sendFailed";
+    }
+  | {
+      ok: false;
+      reason: "monthlyLimit";
+      /** The allowance as it stands: all of it used. */
+      usage: EmailInviteUsage | null;
     };
 
 export async function sendPollInvite({
@@ -152,7 +158,10 @@ export async function sendPollInvite({
     return { ok: false, reason: "pollClosed" };
   }
 
-  if (resolveSpaceTier(poll.space?.tier ?? "hobby") !== "pro") {
+  const tier = resolveSpaceTier(poll.space?.tier ?? "hobby");
+  if (
+    requiresProForEmailInvites({ enforced: isEmailInviteQuotaEnabled, tier })
+  ) {
     return { ok: false, reason: "paymentRequired" };
   }
 
@@ -231,7 +240,7 @@ export async function sendPollInvite({
   const spaceId = sendsEmail ? poll.spaceId : null;
   const monthlyLimit = getMonthlyEmailInviteLimit({
     enforced: isEmailInviteQuotaEnabled,
-    tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
+    tier,
   });
 
   let invite: SentPollInvite;
@@ -302,7 +311,15 @@ export async function sendPollInvite({
     }));
   } catch (error) {
     if (error instanceof MonthlyLimitReached) {
-      return { ok: false, reason: "monthlyLimit" };
+      return {
+        ok: false,
+        reason: "monthlyLimit",
+        usage: toEmailInviteUsage({
+          used: monthlyLimit ?? 0,
+          limit: monthlyLimit,
+          period,
+        }),
+      };
     }
     // A concurrent send for the same poll/email either claimed the revoked
     // row first or raced the unique index on create.
