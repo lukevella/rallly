@@ -57,15 +57,14 @@ export const loadOptionalInvitee = cache(
 
 /**
  * The active space's email invites this month against its allowance. Null
- * when no limit is enforced, so free, self-hosted and unenforced instances
- * skip the read.
+ * when there is no monthly limit (Pro, self-hosted, unenforced), which skips
+ * the read.
  */
 export const loadEmailInviteUsage = cache(async () => {
   const space = await loadActiveSpace();
   const limit = getMonthlyEmailInviteLimit({
     enforced: isEmailInviteQuotaEnabled,
     tier: space.tier,
-    seats: space.seatCount,
   });
   if (!limit) {
     return null;

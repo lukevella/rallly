@@ -414,30 +414,21 @@ describe("nextVote", () => {
 });
 
 describe("getMonthlyEmailInviteLimit", () => {
-  it("scales with paid seats on Pro", () => {
+  it("has no monthly limit on Pro", () => {
     expect(
-      getMonthlyEmailInviteLimit({ enforced: true, tier: "pro", seats: 5 }),
-    ).toBe(2500);
+      getMonthlyEmailInviteLimit({ enforced: true, tier: "pro" }),
+    ).toBeNull();
   });
 
-  it("gives Pro at least one seat's worth without a subscription", () => {
-    expect(
-      getMonthlyEmailInviteLimit({ enforced: true, tier: "pro", seats: null }),
-    ).toBe(500);
-    expect(
-      getMonthlyEmailInviteLimit({ enforced: true, tier: "pro", seats: 0 }),
-    ).toBe(500);
-  });
-
-  it("gives free spaces the flat allowance regardless of seats", () => {
-    expect(
-      getMonthlyEmailInviteLimit({ enforced: true, tier: "hobby", seats: 5 }),
-    ).toBe(FREE_EMAIL_INVITES_PER_MONTH);
+  it("gives free spaces the flat allowance", () => {
+    expect(getMonthlyEmailInviteLimit({ enforced: true, tier: "hobby" })).toBe(
+      FREE_EMAIL_INVITES_PER_MONTH,
+    );
   });
 
   it("has no limit when not enforced", () => {
     expect(
-      getMonthlyEmailInviteLimit({ enforced: false, tier: "pro", seats: 3 }),
+      getMonthlyEmailInviteLimit({ enforced: false, tier: "hobby" }),
     ).toBeNull();
   });
 });

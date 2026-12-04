@@ -129,12 +129,6 @@ export async function sendPollInvite({
         space: {
           select: {
             tier: true,
-            subscriptions: {
-              where: { active: true },
-              orderBy: { createdAt: "desc" },
-              take: 1,
-              select: { quantity: true },
-            },
             showBranding: true,
             hideAttribution: true,
             primaryColor: true,
@@ -238,7 +232,6 @@ export async function sendPollInvite({
   const monthlyLimit = getMonthlyEmailInviteLimit({
     enforced: isEmailInviteQuotaEnabled,
     tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
-    seats: poll.space?.subscriptions[0]?.quantity ?? null,
   });
 
   let invite: SentPollInvite;

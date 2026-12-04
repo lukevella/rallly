@@ -1,8 +1,5 @@
 import { shortUrl } from "@rallly/utils/absolute-url";
-import {
-  EMAIL_INVITES_PER_SEAT_PER_MONTH,
-  FREE_EMAIL_INVITES_PER_MONTH,
-} from "@/features/poll/invite/constants";
+import { FREE_EMAIL_INVITES_PER_MONTH } from "@/features/poll/invite/constants";
 import { instantToWallTime } from "@/lib/datetime/wall-time";
 import type {
   Ballot,
@@ -306,26 +303,21 @@ export function nextVote(
 }
 
 /**
- * A space's monthly invite limit: Pro scales with the seats it pays for, free
- * gets a flat allowance. Null when the limit is not enforced, so usage is
- * counted but not capped.
+ * A space's monthly invite limit: free gets a flat allowance, Pro is
+ * unlimited and meets only the daily cap. Null means no monthly limit, so
+ * usage is counted but not capped.
  */
 export function getMonthlyEmailInviteLimit({
   enforced,
   tier,
-  seats,
 }: {
   enforced: boolean;
   tier: "hobby" | "pro";
-  seats: number | null;
 }) {
-  if (!enforced) {
+  if (!enforced || tier === "pro") {
     return null;
   }
-  if (tier !== "pro") {
-    return FREE_EMAIL_INVITES_PER_MONTH;
-  }
-  return EMAIL_INVITES_PER_SEAT_PER_MONTH * Math.max(1, seats ?? 1);
+  return FREE_EMAIL_INVITES_PER_MONTH;
 }
 
 /**
