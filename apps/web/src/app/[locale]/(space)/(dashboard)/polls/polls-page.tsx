@@ -1,9 +1,8 @@
 "use client";
 
 import { buttonVariants } from "@rallly/ui";
-import { Button } from "@rallly/ui/button";
 import { CircleStopIcon, InboxIcon } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import React from "react";
 import {
   EmptyState,
@@ -24,6 +23,7 @@ import {
   PageTitle,
   PageToolbar,
 } from "@/components/page";
+import { PagePagination } from "@/components/page-pagination";
 import { SearchInput } from "@/components/search-input";
 import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -85,74 +85,6 @@ export function PollsEmptyState() {
         </Link>
       </EmptyStateFooter>
     </EmptyState>
-  );
-}
-
-function PollsPagination({
-  page,
-  hasNextPage,
-  disabled,
-  startTransition,
-}: {
-  page: number;
-  hasNextPage: boolean;
-  // While a navigation is pending the URL still holds the previous filters,
-  // so a page link built from it would replace the pending change.
-  disabled: boolean;
-  startTransition: React.TransitionStartFunction;
-}) {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-
-  if (page === 1 && !hasNextPage) {
-    return null;
-  }
-
-  const hrefFor = (target: number) => {
-    const params = new URLSearchParams(searchParams);
-    if (target === 1) {
-      params.delete("page");
-    } else {
-      params.set("page", String(target));
-    }
-    return `?${params.toString()}`;
-  };
-
-  const pageLink = (target: number, label: React.ReactNode) => {
-    const href = hrefFor(target);
-    return (
-      <Link
-        href={href}
-        scroll={false}
-        onNavigate={(e) => {
-          e.preventDefault();
-          startTransition(() => {
-            router.push(href, { scroll: false });
-          });
-        }}
-        className={buttonVariants()}
-      >
-        {label}
-      </Link>
-    );
-  };
-
-  const previousLabel = <Trans i18nKey="previous" defaults="Previous" />;
-  const nextLabel = <Trans i18nKey="next" defaults="Next" />;
-
-  return (
-    <nav className="flex items-center justify-end gap-2 px-4 py-4">
-      {page > 1 && !disabled ? (
-        pageLink(page - 1, previousLabel)
-      ) : (
-        <Button disabled>{previousLabel}</Button>
-      )}
-      {hasNextPage && !disabled ? (
-        pageLink(page + 1, nextLabel)
-      ) : (
-        <Button disabled>{nextLabel}</Button>
-      )}
-    </nav>
   );
 }
 
@@ -259,7 +191,7 @@ export function PollsPage({
             className="transition-opacity duration-200 aria-busy:opacity-50 aria-busy:delay-150"
           >
             {list}
-            <PollsPagination
+            <PagePagination
               page={page}
               hasNextPage={hasNextPage}
               disabled={isNavigating}

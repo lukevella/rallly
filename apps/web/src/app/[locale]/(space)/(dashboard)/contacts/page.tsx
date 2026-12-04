@@ -1,24 +1,45 @@
-import { ContactRoundIcon } from "lucide-react";
+import { ContactRoundIcon, SearchIcon } from "lucide-react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import * as z from "zod";
 import {
   EmptyState,
   EmptyStateDescription,
+  EmptyStateFooter,
   EmptyStateIcon,
   EmptyStateTitle,
 } from "@/components/empty-state";
 import {
+  PageActions,
   PageColumn,
   PageContent,
   PageHeader,
   PageShell,
   PageTitle,
+  PageToolbar,
 } from "@/components/page";
+import { PagePagination } from "@/components/page-pagination";
+import { AddContactButton } from "@/features/contact/components/add-contact-button";
+import { ContactsList } from "@/features/contact/components/contacts-list";
+import { ContactsSearch } from "@/features/contact/components/contacts-search";
+import { loadContacts } from "@/features/contact/loaders";
 import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 
-export default function Page() {
+type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
+
+const searchParamsSchema = z.object({
+  q: z
+    .string()
+    .optional()
+    .transform((q) => q?.trim() || undefined),
+  page: z.coerce.number().int().min(1).catch(1),
+});
+
+// No Suspense boundaries here: the data loads under the dashboard's
+// loading.tsx, so the page appears once instead of skeleton after skeleton.
+export default function Page({ searchParams }: { searchParams: SearchParams }) {
   if (!isFeatureEnabled("contacts")) {
     notFound();
   }
@@ -30,30 +51,86 @@ export default function Page() {
           <PageTitle>
             <Trans i18nKey="contacts" defaults="Contacts" />
           </PageTitle>
+          <PageToolbar className="pt-6">
+            <ContactsSearch />
+            <PageActions>
+              <AddContactButton />
+            </PageActions>
+          </PageToolbar>
         </PageColumn>
       </PageHeader>
       <PageContent className="pt-2">
         <PageColumn className="pb-8">
-          <EmptyState className="h-96">
-            <EmptyStateIcon>
-              <ContactRoundIcon />
-            </EmptyStateIcon>
-            <EmptyStateTitle>
-              <Trans
-                i18nKey="contactsEmptyStateTitle"
-                defaults="No contacts yet"
-              />
-            </EmptyStateTitle>
-            <EmptyStateDescription>
-              <Trans
-                i18nKey="contactsEmptyStateDescription"
-                defaults="Save the people you schedule with so you can invite them to a poll in a couple of clicks. Contacts are shared with everyone in this space."
-              />
-            </EmptyStateDescription>
-          </EmptyState>
+          <ContactsPageContent searchParams={searchParams} />
         </PageColumn>
       </PageContent>
     </PageShell>
+  );
+}
+
+async function ContactsPageContent({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
+  const { q: query, page } = searchParamsSchema.parse(await searchParams);
+  const { contacts, hasNextPage } = await loadContacts(query, page);
+
+  if (contacts.length > 0) {
+    return (
+      <>
+        <ContactsList contacts={contacts} />
+        <PagePagination page={page} hasNextPage={hasNextPage} />
+      </>
+    );
+  }
+
+  // Past the last page, as after deleting the only contact on it.
+  if (page > 1) {
+    redirect(query ? `?${new URLSearchParams({ q: query })}` : "?");
+  }
+
+  if (query) {
+    return (
+      <EmptyState className="h-96">
+        <EmptyStateIcon>
+          <SearchIcon />
+        </EmptyStateIcon>
+        <EmptyStateTitle>
+          <Trans
+            i18nKey="contactsSearchEmptyTitle"
+            defaults="No contacts found"
+          />
+        </EmptyStateTitle>
+        <EmptyStateDescription>
+          <Trans
+            i18nKey="contactsSearchEmptyDescription"
+            defaults="No contacts match “{query}”."
+            values={{ query }}
+          />
+        </EmptyStateDescription>
+      </EmptyState>
+    );
+  }
+
+  return (
+    <EmptyState className="h-96">
+      <EmptyStateIcon>
+        <ContactRoundIcon />
+      </EmptyStateIcon>
+      <EmptyStateTitle>
+        <Trans i18nKey="contactsEmptyStateTitle" defaults="No contacts yet" />
+      </EmptyStateTitle>
+      <EmptyStateDescription>
+        <Trans
+          i18nKey="contactsEmptyStateDescription"
+          defaults="Save the people you schedule with so you can invite them to a poll in a couple of clicks. Contacts are shared with everyone in this space."
+        />
+      </EmptyStateDescription>
+      <EmptyStateFooter>
+        <AddContactButton variant="default" />
+      </EmptyStateFooter>
+    </EmptyState>
   );
 }
 
