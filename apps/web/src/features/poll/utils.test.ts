@@ -7,9 +7,11 @@ import {
   getFinalizeTiming,
   pollEventProperties,
   rankOptionsByPopularity,
+  resolveEditedPollZones,
   resolvePollViewTimeZone,
   summarizeNotifySelection,
   toAvailabilitySpans,
+  toCreatedPollTimes,
 } from "./utils";
 
 const _participant = (
@@ -464,5 +466,155 @@ describe("resolvePollViewTimeZone", () => {
         viewerTimeZone: "Asia/Tokyo",
       }),
     ).toEqual({ timeZone: "Asia/Tokyo", pinned: false, floating: false });
+  });
+});
+
+describe("toCreatedPollTimes", () => {
+  const slot = { startDate: "2027-03-01T09:00", endDate: "2027-03-01T10:00" };
+
+  it("converts a wall time in London to its instant", () => {
+    expect(
+      toCreatedPollTimes({
+        options: [slot],
+        timeZone: "Europe/London",
+        displayTimeZone: "Europe/London",
+      }),
+    ).toEqual({
+      kind: "time",
+      timeZone: "Europe/London",
+      displayTimeZone: "Europe/London",
+      options: [{ startTime: new Date("2027-03-01T09:00:00Z"), duration: 60 }],
+    });
+  });
+
+  it("converts a wall time in New York to its instant", () => {
+    expect(
+      toCreatedPollTimes({
+        options: [slot],
+        timeZone: "America/New_York",
+        displayTimeZone: null,
+      }),
+    ).toEqual({
+      kind: "time",
+      timeZone: "America/New_York",
+      displayTimeZone: null,
+      options: [{ startTime: new Date("2027-03-01T14:00:00Z"), duration: 60 }],
+    });
+  });
+
+  it("rejects a time poll with no zone", () => {
+    expect(
+      toCreatedPollTimes({
+        options: [slot],
+        timeZone: null,
+        displayTimeZone: null,
+      }),
+    ).toBeNull();
+  });
+
+  it("stores a date-only poll at UTC midnight with no zones", () => {
+    expect(
+      toCreatedPollTimes({
+        options: [{ startDate: "2027-03-01" }],
+        timeZone: "America/New_York",
+        displayTimeZone: "America/New_York",
+      }),
+    ).toEqual({
+      kind: "date",
+      timeZone: null,
+      displayTimeZone: null,
+      options: [{ startTime: new Date("2027-03-01T00:00:00Z"), duration: 0 }],
+    });
+  });
+});
+
+describe("resolveEditedPollZones", () => {
+  const zoned = {
+    timeZone: "Europe/London",
+    displayTimeZone: "Europe/London",
+    floating: false,
+  };
+  const floatingPoll = {
+    timeZone: null,
+    displayTimeZone: null,
+    floating: true,
+  };
+
+  it("keeps the stored entry and display zones when the edit omits them", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: zoned,
+        input: { timeZone: undefined, displayTimeZone: undefined },
+      }),
+    ).toMatchObject({
+      timeZone: "Europe/London",
+      displayTimeZone: "Europe/London",
+      floating: false,
+    });
+  });
+
+  it("rejects dropping the zone of a poll that isn't floating", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: zoned,
+        input: { timeZone: null, displayTimeZone: null },
+      }),
+    ).toBeNull();
+  });
+
+  it("keeps a floating poll floating while it has no zone", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: floatingPoll,
+        input: { timeZone: null, displayTimeZone: "Europe/London" },
+      }),
+    ).toMatchObject({ timeZone: null, displayTimeZone: null, floating: true });
+  });
+
+  it("ends floating when a floating poll is given a zone", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: floatingPoll,
+        input: { timeZone: "Europe/London", displayTimeZone: null },
+      }),
+    ).toMatchObject({
+      timeZone: "Europe/London",
+      displayTimeZone: null,
+      floating: false,
+    });
+  });
+
+  it("clears both zones for a date-only poll", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "date",
+        prior: zoned,
+        input: { timeZone: "Europe/London", displayTimeZone: "Europe/London" },
+      }),
+    ).toMatchObject({ timeZone: null, displayTimeZone: null, floating: false });
+  });
+
+  it("compares display zones for the activity of a poll that isn't floating", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: zoned,
+        input: { timeZone: "Asia/Tokyo", displayTimeZone: null },
+      })?.activity,
+    ).toEqual({ from: "Europe/London", to: null });
+  });
+
+  it("compares entry zones for the activity of a floating poll", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: floatingPoll,
+        input: { timeZone: "Asia/Tokyo", displayTimeZone: "Asia/Tokyo" },
+      })?.activity,
+    ).toEqual({ from: null, to: "Asia/Tokyo" });
   });
 });

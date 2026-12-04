@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { getTimeOptions } from "./utils";
+import { getTimeOptions, toPollTimeZones } from "./utils";
 
 const hoursOf = (options: string[]) =>
   [...new Set(options.map((option) => option.slice(11, 13)))].join(",");
@@ -73,5 +73,43 @@ describe("getTimeOptions", () => {
     expect(options[0]).toBe("2026-11-03T23:15:00");
     expect(options.at(-1)).toBe("2026-11-04T23:00:00");
     expect(options).toHaveLength(96);
+  });
+});
+
+describe("toPollTimeZones", () => {
+  const timeSlot = {
+    type: "timeSlot" as const,
+    start: "2027-03-01T09:00",
+    end: "2027-03-01T10:00",
+  };
+
+  it("pins viewers to the entry zone when locked", () => {
+    expect(
+      toPollTimeZones({
+        options: [timeSlot],
+        timeZone: "Europe/London",
+        lockTimeZone: true,
+      }),
+    ).toEqual({ timeZone: "Europe/London", displayTimeZone: "Europe/London" });
+  });
+
+  it("leaves viewers in their own zone when unlocked", () => {
+    expect(
+      toPollTimeZones({
+        options: [timeSlot],
+        timeZone: "Europe/London",
+        lockTimeZone: false,
+      }),
+    ).toEqual({ timeZone: "Europe/London", displayTimeZone: null });
+  });
+
+  it("stores no zones for an all-day poll", () => {
+    expect(
+      toPollTimeZones({
+        options: [{ type: "date", date: "2027-03-01" }],
+        timeZone: "Europe/London",
+        lockTimeZone: true,
+      }),
+    ).toEqual({ timeZone: null, displayTimeZone: null });
   });
 });

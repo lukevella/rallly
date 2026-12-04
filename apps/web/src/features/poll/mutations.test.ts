@@ -343,7 +343,7 @@ describe("createPoll", () => {
   const createdData = () =>
     (mockCreate.mock.calls[0][0] as { data: Record<string, unknown> }).data;
 
-  it("stores the instant, the display zone and a non floating poll", async () => {
+  it("stores the display zone on a non floating time poll", async () => {
     await createPoll({
       userId: "u1",
       title: "Planning",
@@ -357,11 +357,6 @@ describe("createPoll", () => {
       timeZone: "Europe/London",
       displayTimeZone: "Europe/London",
       floating: false,
-      options: {
-        createMany: {
-          data: [{ startTime: new Date("2027-03-01T09:00:00Z"), duration: 60 }],
-        },
-      },
     });
   });
 
@@ -379,11 +374,6 @@ describe("createPoll", () => {
       timeZone: "Europe/London",
       displayTimeZone: null,
       floating: false,
-      options: {
-        createMany: {
-          data: [{ startTime: new Date("2027-03-01T09:00:00Z"), duration: 60 }],
-        },
-      },
     });
   });
 

@@ -44,7 +44,10 @@ import { MAX_POLL_DESCRIPTION_LENGTH } from "@/features/poll/schema";
 import {
   getChosenOptionRank,
   getFinalizeTiming,
+  resolveEditEntryTimeZone,
+  resolveEditedPollZones,
   summarizeNotifySelection,
+  toCreatedPollTimes,
 } from "@/features/poll/utils";
 import { queueReviewRequest } from "@/features/review-request/mutations";
 import { formatEventDateTime } from "@/features/scheduled-event/utils";
@@ -282,32 +285,23 @@ export const polls = router({
         }
       }
 
-      // Timed options are instants converted from the entry zone, so a time
-      // poll needs one. Date-only options stay at UTC midnight so they never
-      // shift across time zones.
-      const isTimePoll = input.options.some((option) => option.endDate);
-      if (isTimePoll && !input.timeZone) {
+      const createdTimes = toCreatedPollTimes({
+        options: input.options,
+        timeZone: input.timeZone,
+        displayTimeZone: input.displayTimeZone,
+      });
+      if (!createdTimes) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "A time poll needs a time zone",
         });
       }
-      const timeZone = isTimePoll ? (input.timeZone ?? null) : null;
-      const displayTimeZone = isTimePoll
-        ? (input.displayTimeZone ?? null)
-        : null;
-
-      const optionsData = input.options.map((option) => ({
-        startTime: wallTimeToInstant(
-          option.startDate,
-          timeZone && option.endDate ? timeZone : "UTC",
-        ),
-        duration: option.endDate
-          ? wallTimeDiffInMinutes(option.startDate, option.endDate)
-          : 0,
-      }));
-
-      const kind = isTimePoll ? "time" : "date";
+      const {
+        kind,
+        timeZone,
+        displayTimeZone,
+        options: optionsData,
+      } = createdTimes;
 
       const poll = await prisma
         .$transaction(async (tx) => {
@@ -602,11 +596,10 @@ export const polls = router({
           throw new TRPCError({ code: "NOT_FOUND" });
         }
 
-        // Timed options are written in the submitted entry zone, or the
-        // stored one when the edit omits it. A floating poll has none, so its
-        // wall times stay labelled UTC.
-        const entryTimeZone =
-          input.timeZone === undefined ? prior.timeZone : input.timeZone;
+        const entryTimeZone = resolveEditEntryTimeZone({
+          priorTimeZone: prior.timeZone,
+          inputTimeZone: input.timeZone,
+        });
 
         const newOptions =
           input.optionsToAdd?.map((optionValue) => {
@@ -723,26 +716,21 @@ export const polls = router({
         });
         const kind = (maxDuration._max.duration ?? 0) > 0 ? "time" : "date";
 
-        // The effective persisted timeZone: forced null for date-only polls,
-        // untouched when the input omits it.
-        const nextTimeZone = kind === "time" ? entryTimeZone : null;
-
-        // Only a legacy floating poll may stay without a zone. Giving it one
-        // reinterprets its wall times in that zone and ends floating.
-        if (kind === "time" && !nextTimeZone && !prior.floating) {
+        const zones = resolveEditedPollZones({
+          kind,
+          prior,
+          input: {
+            timeZone: input.timeZone,
+            displayTimeZone: input.displayTimeZone,
+          },
+        });
+        if (!zones) {
           throw new TRPCError({
             code: "BAD_REQUEST",
             message: "A time poll needs a time zone",
           });
         }
-        const floating = kind === "time" && !nextTimeZone;
-
-        const nextDisplayTimeZone =
-          kind === "time" && !floating
-            ? input.displayTimeZone === undefined
-              ? prior.displayTimeZone
-              : input.displayTimeZone
-            : null;
+        const nextTimeZone = zones.timeZone;
 
         // Conditional on status so a booking that lands after the check above
         // rolls this edit back instead of it silently missing the event.
@@ -756,9 +744,9 @@ export const polls = router({
             location: input.location,
             conferencing: conferencing === null ? Prisma.DbNull : conferencing,
             description: input.description,
-            timeZone: nextTimeZone,
-            displayTimeZone: nextDisplayTimeZone,
-            floating,
+            timeZone: zones.timeZone,
+            displayTimeZone: zones.displayTimeZone,
+            floating: zones.floating,
             hideScores: input.hideScores,
             hideParticipants: input.hideParticipants,
             disableComments: input.disableComments,
@@ -775,8 +763,6 @@ export const polls = router({
           });
         }
 
-        // "Time zone changed" follows the zone viewers see: the display zone,
-        // or for a floating poll the zone that ends floating.
         const changes = getPollChanges({
           prior: {
             title: prior.title,
@@ -785,7 +771,7 @@ export const polls = router({
             conferencing: parsePollConferencing(prior.conferencing, {
               pollId,
             }),
-            timeZone: prior.floating ? prior.timeZone : prior.displayTimeZone,
+            timeZone: zones.activity.from,
             hideParticipants: prior.hideParticipants,
             hideScores: prior.hideScores,
             disableComments: prior.disableComments,
@@ -797,7 +783,7 @@ export const polls = router({
             description: input.description,
             location: input.location,
             conferencing,
-            timeZone: prior.floating ? nextTimeZone : nextDisplayTimeZone,
+            timeZone: zones.activity.to,
             hideParticipants: input.hideParticipants,
             hideScores: input.hideScores,
             disableComments: input.disableComments,

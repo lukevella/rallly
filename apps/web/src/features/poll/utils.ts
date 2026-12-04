@@ -1,6 +1,10 @@
 import { customAlphabet } from "nanoid";
 import type { VoteType } from "@/features/poll/constants";
 import type { PollComment } from "@/features/poll/types";
+import {
+  wallTimeDiffInMinutes,
+  wallTimeToInstant,
+} from "@/lib/datetime/wall-time";
 
 // Alphanumeric only: url safe with no linkifier edge cases. 32 chars is the
 // floor documented on Participant.token and PollInvite.token.
@@ -330,4 +334,108 @@ export function resolvePollViewTimeZone({
     return { timeZone: displayTimeZone, pinned: true, floating: false };
   }
   return { timeZone: viewerTimeZone, pinned: false, floating: false };
+}
+
+/**
+ * The zones and options a new poll is stored with. Timed options are instants
+ * converted from the entry zone, so a time poll needs one; null when it has
+ * none. Date-only options stay at UTC midnight so they never shift.
+ */
+export function toCreatedPollTimes({
+  options,
+  timeZone,
+  displayTimeZone,
+}: {
+  options: { startDate: string; endDate?: string }[];
+  timeZone: string | null | undefined;
+  displayTimeZone: string | null | undefined;
+}) {
+  const isTimePoll = options.some((option) => option.endDate);
+  if (isTimePoll && !timeZone) {
+    return null;
+  }
+  const entryTimeZone = isTimePoll ? (timeZone ?? null) : null;
+
+  return {
+    kind: isTimePoll ? ("time" as const) : ("date" as const),
+    timeZone: entryTimeZone,
+    displayTimeZone: isTimePoll ? (displayTimeZone ?? null) : null,
+    options: options.map((option) => ({
+      startTime: wallTimeToInstant(
+        option.startDate,
+        entryTimeZone && option.endDate ? entryTimeZone : "UTC",
+      ),
+      duration: option.endDate
+        ? wallTimeDiffInMinutes(option.startDate, option.endDate)
+        : 0,
+    })),
+  };
+}
+
+/**
+ * The zone timed options of an edit are written in: the submitted entry
+ * zone, or the stored one when the edit omits it. A floating poll has none,
+ * so its wall times stay labelled UTC.
+ */
+export function resolveEditEntryTimeZone({
+  priorTimeZone,
+  inputTimeZone,
+}: {
+  priorTimeZone: string | null;
+  inputTimeZone: string | null | undefined;
+}) {
+  return inputTimeZone === undefined ? priorTimeZone : inputTimeZone;
+}
+
+/**
+ * The zones an edited poll is stored with, or null when a poll that isn't
+ * floating would be left a time poll with no zone. Only a legacy floating
+ * poll may stay without one; giving it a zone reinterprets its wall times in
+ * that zone and ends floating. `activity` is the pair "Time zone changed"
+ * compares: the display zone, or for a floating poll the entry zone.
+ */
+export function resolveEditedPollZones({
+  kind,
+  prior,
+  input,
+}: {
+  kind: "time" | "date";
+  prior: {
+    timeZone: string | null;
+    displayTimeZone: string | null;
+    floating: boolean;
+  };
+  input: {
+    timeZone: string | null | undefined;
+    displayTimeZone: string | null | undefined;
+  };
+}) {
+  const timeZone =
+    kind === "time"
+      ? resolveEditEntryTimeZone({
+          priorTimeZone: prior.timeZone,
+          inputTimeZone: input.timeZone,
+        })
+      : null;
+
+  if (kind === "time" && !timeZone && !prior.floating) {
+    return null;
+  }
+  const floating = kind === "time" && !timeZone;
+
+  const displayTimeZone =
+    kind === "time" && !floating
+      ? input.displayTimeZone === undefined
+        ? prior.displayTimeZone
+        : input.displayTimeZone
+      : null;
+
+  return {
+    timeZone,
+    displayTimeZone,
+    floating,
+    activity: prior.floating
+      ? { from: prior.timeZone, to: timeZone }
+      : { from: prior.displayTimeZone, to: displayTimeZone },
+  };
 }
