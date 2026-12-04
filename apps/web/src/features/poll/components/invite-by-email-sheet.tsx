@@ -43,7 +43,7 @@ export function InviteByEmailSheet({
       >
         {/* A header bar of its own, so the title reads apart from the form;
             pe-12 keeps the usage clear of the close button in the corner. */}
-        <SheetHeader className="flex-row items-center justify-between gap-3 border-b py-3 ps-6 pe-12">
+        <SheetHeader className="flex-row items-center justify-between gap-3 space-y-0 border-b py-3 ps-6 pe-12">
           <SheetTitle className="text-base">
             <Trans
               i18nKey="shareDialogInviteByEmail"
