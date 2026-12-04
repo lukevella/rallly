@@ -4,8 +4,14 @@ import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import { cn } from "@rallly/ui";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
-import { X } from "lucide-react";
+import {
+  ChevronsDownIcon,
+  ChevronsLeftIcon,
+  ChevronsRightIcon,
+  ChevronsUpIcon,
+} from "lucide-react";
 import type * as React from "react";
+import { Button } from "./button";
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
@@ -35,6 +41,14 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
     />
   );
 }
+
+// Points the way the sheet slides out when it closes.
+const closeIcons = {
+  top: ChevronsUpIcon,
+  bottom: ChevronsDownIcon,
+  left: ChevronsLeftIcon,
+  right: ChevronsRightIcon,
+};
 
 const sheetVariants = cva(
   "fixed z-50 gap-4 rounded-xl bg-popover p-6 text-popover-foreground shadow-lg ring-1 ring-foreground/10 transition ease-in-out data-closed:animate-out data-open:animate-in data-closed:duration-200 data-open:duration-200",
@@ -66,6 +80,7 @@ function SheetContent({
     /** Off when the sheet brings its own close control. */
     showCloseButton?: boolean;
   }) {
+  const CloseIcon = closeIcons[side ?? "right"];
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -76,9 +91,17 @@ function SheetContent({
       >
         {children}
         {showCloseButton ? (
-          <SheetPrimitive.Close className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none">
-            <X className="h-4 w-4" />
-            <span className="sr-only">Close</span>
+          <SheetPrimitive.Close
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Close"
+                className="absolute top-3 right-3"
+              />
+            }
+          >
+            <CloseIcon />
           </SheetPrimitive.Close>
         ) : null}
       </SheetPrimitive.Popup>
