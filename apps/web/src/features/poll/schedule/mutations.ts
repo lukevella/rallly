@@ -455,158 +455,163 @@ export async function schedulePoll({
   const hostIcsContent = hostIcs.value;
 
   const committed = await prisma
-    .$transaction(async (tx) => {
-      // Everything read before the meeting was minted may have changed while
-      // the provider call ran. Under the row lock that option edits, votes
-      // and responses take, the booking is checked and built from what is
-      // committed now: a deletion, a competing booking or a removed option or selected
-      // participant is refused, and the invites, recipients and RSVP
-      // statuses use the current responses. A meeting minted for a refused
-      // booking stays with the provider: there is no API here to delete it.
-      const [locked] = await tx.$queryRaw<
-        { status: string; deleted: boolean; hide_participants: boolean }[]
-      >`
+    .$transaction(
+      async (tx) => {
+        // Everything read before the meeting was minted may have changed while
+        // the provider call ran. Under the row lock that option edits, votes
+        // and responses take, the booking is checked and built from what is
+        // committed now: a deletion, a competing booking or a removed option or selected
+        // participant is refused, and the invites, recipients and RSVP
+        // statuses use the current responses. A meeting minted for a refused
+        // booking stays with the provider: there is no API here to delete it.
+        const [locked] = await tx.$queryRaw<
+          { status: string; deleted: boolean; hide_participants: boolean }[]
+        >`
         SELECT status, deleted, hide_participants
         FROM polls WHERE id = ${poll.id} FOR UPDATE
       `;
-      if (!locked || locked.deleted) {
-        throw new ScheduleRefused("notFound");
-      }
-      if (locked.status === "scheduled") {
-        throw new ScheduleRefused("alreadyScheduled");
-      }
-      const unchangedOption = await tx.option.findFirst({
-        where: {
-          id: optionId,
-          pollId: poll.id,
-          startTime: option.startTime,
-          duration: option.duration,
-        },
-        select: { id: true },
-      });
-      if (!unchangedOption) {
-        throw new ScheduleRefused("optionNotFound");
-      }
-
-      const [participants, options] = await Promise.all([
-        tx.participant.findMany({
-          where: { pollId: poll.id },
-          select: participantSelect,
-        }),
-        tx.option.findMany({
-          where: { pollId: poll.id },
+        if (!locked || locked.deleted) {
+          throw new ScheduleRefused("notFound");
+        }
+        if (locked.status === "scheduled") {
+          throw new ScheduleRefused("alreadyScheduled");
+        }
+        const unchangedOption = await tx.option.findFirst({
+          where: {
+            id: optionId,
+            pollId: poll.id,
+            startTime: option.startTime,
+            duration: option.duration,
+          },
           select: { id: true },
-        }),
-      ]);
+        });
+        if (!unchangedOption) {
+          throw new ScheduleRefused("optionNotFound");
+        }
 
-      // Who the caller chose to tell, recorded and sent on in the webhook
-      // whether Rallly emails them or the space sends its own.
-      const notifyParticipantIds = resolveNotifyParticipantIds({
-        notify,
-        participants,
-      });
-      if (!notifyParticipantIds) {
-        throw new ScheduleRefused("unknownParticipants");
-      }
-
-      const { invites, notifyInviteUids } = buildInvites({
-        participants,
-        optionId,
-        notifyParticipantIds,
-        pollTimeZone: poll.timeZone,
-      });
-      const selectedInviteUids = sendsParticipantEmails(space)
-        ? notifyInviteUids
-        : [];
-
-      // Spent once nothing can refuse the booking, so a refused attempt
-      // costs no allowance, and before the queue is written, so it only
-      // ever holds emails the budget allowed. The schedule goes ahead
-      // either way; the host is told who was not emailed. A slow store
-      // fails open, as a failing one does, so it cannot outlast the
-      // transaction and cost the booking.
-      const budget = await runtime.runPromise(
-        chargeEmailBudget({
-          ownerId: host.id,
-          tier: resolveSpaceTier(space.tier),
-          pollId: poll.id,
-          kind: "scheduled_event_invite",
-          recipients: selectedInviteUids.length,
-        }).pipe(
-          Effect.provide(EmailBudgetStore.layer),
-          Effect.timeoutOrElse({
-            duration: "2 seconds",
-            orElse: () =>
-              Effect.succeed({
-                allowed: selectedInviteUids.length,
-                skipped: 0,
-              }),
+        const [participants, options] = await Promise.all([
+          tx.participant.findMany({
+            where: { pollId: poll.id },
+            select: participantSelect,
           }),
-        ),
-      );
+          tx.option.findMany({
+            where: { pollId: poll.id },
+            select: { id: true },
+          }),
+        ]);
 
-      const event = await tx.scheduledEvent.create({
-        data: {
-          id: eventId,
-          uid,
-          start: eventTimes.start,
-          end: eventTimes.end,
-          title: poll.title,
-          description: poll.description,
-          location: poll.location
-            ? { provider: "custom", address: poll.location }
-            : undefined,
-          conferencing: conferencing ?? undefined,
-          timeZone: eventTimes.timeZone,
-          userId,
-          spaceId,
-          allDay: eventTimes.allDay,
-          status: "confirmed",
-          hideAttendees: locked.hide_participants,
-          invites: {
-            createMany: {
-              data: invites,
+        // Who the caller chose to tell, recorded and sent on in the webhook
+        // whether Rallly emails them or the space sends its own.
+        const notifyParticipantIds = resolveNotifyParticipantIds({
+          notify,
+          participants,
+        });
+        if (!notifyParticipantIds) {
+          throw new ScheduleRefused("unknownParticipants");
+        }
+
+        const { invites, notifyInviteUids } = buildInvites({
+          participants,
+          optionId,
+          notifyParticipantIds,
+          pollTimeZone: poll.timeZone,
+        });
+        const selectedInviteUids = sendsParticipantEmails(space)
+          ? notifyInviteUids
+          : [];
+
+        // Spent once nothing can refuse the booking, so a refused attempt
+        // costs no allowance, and before the queue is written, so it only
+        // ever holds emails the budget allowed. The schedule goes ahead
+        // either way; the host is told who was not emailed. A slow store
+        // fails open, as a failing one does, so it cannot outlast the
+        // transaction and cost the booking.
+        const budget = await runtime.runPromise(
+          chargeEmailBudget({
+            ownerId: host.id,
+            tier: resolveSpaceTier(space.tier),
+            pollId: poll.id,
+            kind: "scheduled_event_invite",
+            recipients: selectedInviteUids.length,
+          }).pipe(
+            Effect.provide(EmailBudgetStore.layer),
+            Effect.timeoutOrElse({
+              duration: "2 seconds",
+              orElse: () =>
+                Effect.succeed({
+                  allowed: selectedInviteUids.length,
+                  skipped: 0,
+                }),
+            }),
+          ),
+        );
+
+        const event = await tx.scheduledEvent.create({
+          data: {
+            id: eventId,
+            uid,
+            start: eventTimes.start,
+            end: eventTimes.end,
+            title: poll.title,
+            description: poll.description,
+            location: poll.location
+              ? { provider: "custom", address: poll.location }
+              : undefined,
+            conferencing: conferencing ?? undefined,
+            timeZone: eventTimes.timeZone,
+            userId,
+            spaceId,
+            allDay: eventTimes.allDay,
+            status: "confirmed",
+            hideAttendees: locked.hide_participants,
+            invites: {
+              createMany: {
+                data: invites,
+              },
             },
           },
-        },
-      });
+        });
 
-      await tx.poll.update({
-        where: {
-          id: poll.id,
-        },
-        data: {
-          status: "scheduled",
-          closedReason: null,
-          scheduledEventId: event.id,
-        },
-      });
-
-      await recordPollActivities(tx, [
-        {
-          pollId: poll.id,
-          type: "poll_scheduled",
-          userId,
-          optionId,
-          payload: {
-            start: option.startTime.toISOString(),
-            duration: option.duration,
-            notifyParticipantIds,
+        await tx.poll.update({
+          where: {
+            id: poll.id,
           },
-        },
-      ]);
-      // Queued with the event so the selection is kept even if the
-      // request dies before anything is sent.
-      await queueEmails(tx, {
-        kind: "scheduled_event_invite",
-        userId,
-        batchId: event.id,
-        subjectIds: selectedInviteUids.slice(0, budget.allowed),
-      });
-      scheduleWebhookDispatch({ pollId: poll.id });
+          data: {
+            status: "scheduled",
+            closedReason: null,
+            scheduledEventId: event.id,
+          },
+        });
 
-      return { event, participants, options, notifyParticipantIds, budget };
-    })
+        await recordPollActivities(tx, [
+          {
+            pollId: poll.id,
+            type: "poll_scheduled",
+            userId,
+            optionId,
+            payload: {
+              start: option.startTime.toISOString(),
+              duration: option.duration,
+              notifyParticipantIds,
+            },
+          },
+        ]);
+        // Queued with the event so the selection is kept even if the
+        // request dies before anything is sent.
+        await queueEmails(tx, {
+          kind: "scheduled_event_invite",
+          userId,
+          batchId: event.id,
+          subjectIds: selectedInviteUids.slice(0, budget.allowed),
+        });
+        scheduleWebhookDispatch({ pollId: poll.id });
+
+        return { event, participants, options, notifyParticipantIds, budget };
+      },
+      // Past Prisma's 5 second default, so waiting on the lock and the
+      // queries before the budget leaves its 2 second fallback room to run.
+      { timeout: 15_000 },
+    )
     .then(
       (booking) => ({ ok: true as const, ...booking }),
       (error: unknown) => {
