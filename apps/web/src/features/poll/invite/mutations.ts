@@ -4,11 +4,13 @@ import { Prisma, prisma } from "@rallly/database";
 import { sendPollInviteEmail } from "@rallly/emails/templates/poll-invite";
 import { createLogger } from "@rallly/logger";
 import { shortUrl } from "@rallly/utils/absolute-url";
+import { after } from "next/server";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
 import { sendsParticipantEmails } from "@/emails/participants";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { startOfUtcMonth } from "@/features/api-keys/quota/utils";
 import { resolveSpaceTier } from "@/features/billing/utils";
+import { addContactFromInvite } from "@/features/contact/mutations";
 import {
   isEmailInviteQuotaEnabled,
   MAX_EMAIL_INVITES_PER_DAY,
@@ -21,6 +23,7 @@ import {
 } from "@/features/poll/invite/utils";
 import { generateAccessToken } from "@/features/poll/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
+import { runtime } from "@/lib/effect/runtime";
 
 const logger = createLogger("poll/invite/mutations");
 
@@ -316,9 +319,34 @@ export async function sendPollInvite({
     throw error;
   }
 
+  // Saved once the response is sent, so the host never waits on it. The
+  // effect cannot fail, so the invite never depends on it.
+  const saveInviteeAsContact = () => {
+    const spaceId = poll.spaceId;
+    if (!spaceId) {
+      return;
+    }
+    const save = () =>
+      runtime.runPromise(
+        addContactFromInvite({
+          spaceId,
+          email: invite.email,
+          name: invite.name,
+          createdById: userId,
+        }),
+      );
+    try {
+      after(save);
+    } catch {
+      // No request scope, and nothing catches up later, so save now.
+      return save();
+    }
+  };
+
   // The space sends its own invites: the poll.invite.created webhook
   // carries the link.
   if (!sendsEmail) {
+    await saveInviteeAsContact();
     return { ok: true, invite, usage };
   }
 
@@ -379,6 +407,7 @@ export async function sendPollInvite({
     return { ok: false, reason: "sendFailed" };
   }
 
+  await saveInviteeAsContact();
   return { ok: true, invite, usage };
 }
 

@@ -137,6 +137,17 @@ test.describe("Email invites", () => {
     // Replies reach the host, not the From address.
     expect(email.ReplyTo.map((address) => address.Address)).toEqual([PRO_HOST]);
 
+    // The invitee is saved to the space's contacts, attributed to the host,
+    // once the response has been sent.
+    await expect
+      .poll(() =>
+        prisma.contact.findUnique({
+          where: { spaceId_email: { spaceId: space.id, email: INVITEE } },
+          select: { source: true, createdById: true },
+        }),
+      )
+      .toEqual({ source: "invite", createdById: user.id });
+
     // The row menu copies the same personal link the email carried, so a
     // host reaching the invitee another way keeps the response attributed.
     const emailedUrl = email.HTML.match(
