@@ -1,7 +1,12 @@
 import "server-only";
 
 import { Prisma, prisma } from "@rallly/database";
+import { createLogger } from "@rallly/logger";
+import { Effect } from "effect";
+import { fromPrisma } from "@/lib/effect/db";
 import type { ContactSource } from "./types";
+
+const logger = createLogger("contact/mutations");
 
 function isUniqueViolation(e: unknown) {
   return (
@@ -83,3 +88,55 @@ export async function deleteContact({
   }
   return { ok: true } as const;
 }
+
+/**
+ * Saves an invitee as a contact. An existing contact keeps its source and
+ * creator, and gains the name only if it had none, so an automatic add never
+ * overwrites what someone typed. Writes are not gated by `canUseContacts`:
+ * that gate only hides contacts, so invitees are never lost while it applies.
+ * Best effort: a database failure is logged, never raised, so the error
+ * channel is `never` and a contact can never fail the invite that made it.
+ */
+export const addContactFromInvite = Effect.fn("contact.addContactFromInvite")(
+  function* ({
+    spaceId,
+    email,
+    name,
+    createdById,
+  }: {
+    spaceId: string;
+    email: string;
+    name: string | null;
+    createdById: string;
+  }) {
+    const trimmedName = name?.trim() || null;
+    yield* fromPrisma(() =>
+      prisma.contact.createMany({
+        data: [
+          { spaceId, email, name: trimmedName, source: "invite", createdById },
+        ],
+        skipDuplicates: true,
+      }),
+    );
+    if (trimmedName) {
+      yield* fromPrisma(() =>
+        prisma.contact.updateMany({
+          where: { spaceId, email, name: null },
+          data: { name: trimmedName },
+        }),
+      );
+    }
+  },
+  (effect, { spaceId }) =>
+    effect.pipe(
+      Effect.catchTags({
+        DatabaseError: (error) =>
+          Effect.sync(() => {
+            logger.error(
+              { error: error.cause, spaceId },
+              "Failed to save invitee as a contact",
+            );
+          }),
+      }),
+    ),
+);
