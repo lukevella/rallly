@@ -1,7 +1,6 @@
 "use client";
 
 import { posthog } from "@rallly/posthog/client";
-import { Button } from "@rallly/ui/button";
 import {
   CommandDialog,
   CommandEmpty,
@@ -13,14 +12,13 @@ import {
 } from "@rallly/ui/command";
 import { useDialog } from "@rallly/ui/dialog";
 import { useSidebar } from "@rallly/ui/sidebar";
-import { SearchIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React from "react";
 import { useSettingsMenu } from "@/features/navigation/client";
 import { SEARCH_QUERY_MAX_LENGTH } from "@/features/navigation/constants";
 import { Trans, useTranslation } from "@/i18n/client";
 import { CommandGlobalShortcut } from "./command-menu/command-global-shortcut";
-import { ShortcutHint } from "./command-menu/search-button";
+import { SearchIconButton } from "./command-menu/search-button";
 
 /**
  * Search across the settings pages and the settings on them. With an empty
@@ -72,18 +70,7 @@ export function SettingsSearch() {
   return (
     <>
       <CommandGlobalShortcut trigger={open} />
-      <Button
-        variant="default"
-        className="w-full justify-start text-muted-foreground"
-        aria-keyshortcuts="Meta+K Control+K"
-        onClick={open}
-      >
-        <SearchIcon />
-        <Trans i18nKey="searchSettings" defaults="Search settings" />
-        <span className="ml-auto text-xs">
-          <ShortcutHint />
-        </span>
-      </Button>
+      <SearchIconButton onClick={open} />
       <CommandDialog
         open={dialogProps.open}
         onOpenChange={(nextOpen) => (nextOpen ? open() : close())}

@@ -2,7 +2,6 @@ import { buttonVariants } from "@rallly/ui";
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
@@ -18,7 +17,7 @@ import type React from "react";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { PastDueAlert } from "@/features/billing/components/past-due-alert";
 import { SettingsSearch } from "@/features/navigation/components/settings-search";
-import { NavUser } from "@/features/user/components/nav-user";
+import { NavUserAvatar } from "@/features/user/components/nav-user";
 import { Trans } from "@/i18n/client";
 import { SettingsSidebarMenu } from "./components/sidebar";
 
@@ -46,21 +45,19 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
                   <span className="font-medium text-sm">
                     <Trans i18nKey="settings" defaults="Settings" />
                   </span>
+                  <div className="ml-auto flex items-center gap-1">
+                    <SettingsSearch />
+                    <NavUserAvatar />
+                  </div>
                 </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-          <div className="px-2 pb-2">
-            <SettingsSearch />
-          </div>
         </SidebarHeader>
         <SidebarSeparator />
         <SidebarContent>
           <SettingsSidebarMenu />
         </SidebarContent>
-        <SidebarFooter>
-          <NavUser />
-        </SidebarFooter>
       </Sidebar>
       <SidebarInset id="main-content" tabIndex={-1}>
         <PastDueAlert />
