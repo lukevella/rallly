@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Prisma } from "@rallly/database";
 import { prisma } from "@rallly/database";
 import { sendFinalizeHostEmail } from "@rallly/emails/templates/finalized-host";
 import { absoluteUrl } from "@rallly/utils/absolute-url";
@@ -111,8 +112,117 @@ async function mintConferencing({
   return { ok: false, provider: conferencing.provider, reason: result.reason };
 }
 
+const participantSelect = {
+  id: true,
+  name: true,
+  email: true,
+  locale: true,
+  timeZone: true,
+  userId: true,
+  user: {
+    select: {
+      email: true,
+      timeZone: true,
+    },
+  },
+  votes: {
+    select: {
+      optionId: true,
+      type: true,
+    },
+  },
+} satisfies Prisma.ParticipantSelect;
+
+type ScheduleParticipant = Prisma.ParticipantGetPayload<{
+  select: typeof participantSelect;
+}>;
+
+const inviteStatusByVote = {
+  yes: "accepted",
+  ifNeedBe: "tentative",
+  no: "declined",
+} as const;
+
+const inviteStatusRank = {
+  accepted: 0,
+  tentative: 1,
+  declined: 2,
+  pending: 3,
+};
+
+/**
+ * One invite per address on the event, and the uids of those to email. A
+ * poll can have several participants sharing an email; an event holds at
+ * most one invite per email, so they collapse, keeping the most committal
+ * response (accepted > tentative > declined > pending) so a stale "no"
+ * duplicate can't bury an "accepted". No vote on the option is pending, not
+ * declined: the invitee never answered. An address is emailed when any
+ * participant behind it was selected.
+ */
+function buildInvites({
+  participants,
+  optionId,
+  notifyParticipantIds,
+  pollTimeZone,
+}: {
+  participants: ScheduleParticipant[];
+  optionId: string;
+  notifyParticipantIds: string[];
+  pollTimeZone: string | null;
+}) {
+  const invitesByEmail = new Map<
+    string,
+    {
+      uid: string;
+      inviteeName: string;
+      inviteeEmail: string;
+      inviteeTimeZone: string | null | undefined;
+      inviteeLocale: string | null;
+      status: keyof typeof inviteStatusRank;
+    }
+  >();
+  const notifyIds = new Set(notifyParticipantIds);
+  const notifyEmails = new Set(
+    participants.flatMap((p) =>
+      p.email && notifyIds.has(p.id) ? [p.email.trim().toLowerCase()] : [],
+    ),
+  );
+  for (const p of participants) {
+    if (!p.email) continue;
+    const vote = p.votes.find((v) => v.optionId === optionId)?.type;
+    const status = vote ? inviteStatusByVote[vote] : "pending";
+    const key = p.email.trim().toLowerCase();
+    const existing = invitesByEmail.get(key);
+    if (
+      existing &&
+      inviteStatusRank[existing.status] <= inviteStatusRank[status]
+    ) {
+      continue;
+    }
+    invitesByEmail.set(key, {
+      uid: nanoid(),
+      inviteeName: p.name,
+      inviteeEmail: p.email,
+      inviteeTimeZone: p.user?.timeZone ?? p.timeZone ?? pollTimeZone,
+      inviteeLocale: p.locale,
+      status,
+    });
+  }
+  return {
+    invites: Array.from(invitesByEmail.values()),
+    notifyInviteUids: Array.from(invitesByEmail)
+      .filter(([key]) => notifyEmails.has(key))
+      .map(([, invite]) => invite.uid),
+  };
+}
+
 class ScheduleRefused extends Error {
-  constructor(readonly reason: "alreadyScheduled" | "optionNotFound") {
+  constructor(
+    readonly reason:
+      | "alreadyScheduled"
+      | "optionNotFound"
+      | "unknownParticipants",
+  ) {
     super(reason);
   }
 }
@@ -133,8 +243,14 @@ export type SchedulePollResult =
       skippedNotifications: number;
       participantCount: number;
     }
-  | { ok: false; reason: "notFound" | "optionNotFound" | "alreadyScheduled" }
-  | { ok: false; reason: "unknownParticipants" }
+  | {
+      ok: false;
+      reason:
+        | "notFound"
+        | "optionNotFound"
+        | "alreadyScheduled"
+        | "unknownParticipants";
+    }
   | {
       ok: false;
       reason: "conferencingFailed";
@@ -194,28 +310,7 @@ export async function schedulePoll({
         },
       },
       options: { select: { id: true } },
-      participants: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          locale: true,
-          timeZone: true,
-          userId: true,
-          user: {
-            select: {
-              email: true,
-              timeZone: true,
-            },
-          },
-          votes: {
-            select: {
-              optionId: true,
-              type: true,
-            },
-          },
-        },
-      },
+      participants: { select: participantSelect },
     },
   });
 
@@ -223,14 +318,21 @@ export async function schedulePoll({
     return { ok: false, reason: "notFound" };
   }
 
-  const { spaceId, user: host } = poll;
+  const { spaceId, user: host, space } = poll;
 
   if (!host) {
     throw new Error(`Poll ${poll.id} has no user`);
   }
 
-  if (!spaceId || !poll.space) {
+  if (!spaceId || !space) {
     throw new Error(`Poll ${poll.id} has no space`);
+  }
+
+  // A second booking would mint a second meeting and orphan the first
+  // event, so a poll is booked once. Checked before the option, so a repeat
+  // request gets the conflict whatever option it names.
+  if (poll.status === "scheduled") {
+    return { ok: false, reason: "alreadyScheduled" };
   }
 
   const option = await prisma.option.findFirst({
@@ -251,20 +353,11 @@ export async function schedulePoll({
     return { ok: false, reason: "optionNotFound" };
   }
 
-  // A second booking would mint a second meeting and orphan the first
-  // event, so a poll is booked once.
-  if (poll.status === "scheduled") {
-    return { ok: false, reason: "alreadyScheduled" };
-  }
-
-  // Who the caller chose to tell, recorded and sent on in the webhook
-  // whether Rallly emails them or the space sends its own.
-  const notifyParticipantIds = resolveNotifyParticipantIds({
-    notify,
-    participants: poll.participants,
-  });
-
-  if (!notifyParticipantIds) {
+  // Checked again under the lock below. Refusing here first avoids minting
+  // a meeting for a request that names someone who is not on the poll.
+  if (
+    !resolveNotifyParticipantIds({ notify, participants: poll.participants })
+  ) {
     return { ok: false, reason: "unknownParticipants" };
   }
 
@@ -322,10 +415,6 @@ export async function schedulePoll({
 
   const { conferencing } = minted;
 
-  const attendees = poll.participants.filter((p) =>
-    p.votes.some((v) => v.optionId === optionId && v.type !== "no"),
-  );
-
   // The calendar entry carries the join link the same way the event API
   // does: as the location when there is no place, and in the description.
   const conferencingUri = conferencing
@@ -366,92 +455,18 @@ export async function schedulePoll({
 
   const hostIcsContent = hostIcs.value;
 
-  // A poll can have several participants sharing an email; an event holds at
-  // most one invite per email, so collapse them, keeping the most committal
-  // response (accepted > tentative > declined > pending) so a stale "no"
-  // duplicate can't bury an "accepted". No vote on the option is pending,
-  // not declined: the invitee never answered.
-  const inviteStatusByVote = {
-    yes: "accepted",
-    ifNeedBe: "tentative",
-    no: "declined",
-  } as const;
-  const inviteStatusRank = {
-    accepted: 0,
-    tentative: 1,
-    declined: 2,
-    pending: 3,
-  };
-  const invitesByEmail = new Map<
-    string,
-    {
-      uid: string;
-      inviteeName: string;
-      inviteeEmail: string;
-      inviteeTimeZone: string | null | undefined;
-      inviteeLocale: string | null;
-      status: keyof typeof inviteStatusRank;
-    }
-  >();
-  // An address is emailed when any participant behind it was selected.
-  const notifyIds = new Set(notifyParticipantIds);
-  const notifyEmails = new Set(
-    poll.participants.flatMap((p) =>
-      p.email && notifyIds.has(p.id) ? [p.email.trim().toLowerCase()] : [],
-    ),
-  );
-  for (const p of poll.participants) {
-    if (!p.email) continue;
-    const vote = p.votes.find((v) => v.optionId === optionId)?.type;
-    const status = vote ? inviteStatusByVote[vote] : "pending";
-    const key = p.email.trim().toLowerCase();
-    const existing = invitesByEmail.get(key);
-    if (
-      existing &&
-      inviteStatusRank[existing.status] <= inviteStatusRank[status]
-    ) {
-      continue;
-    }
-    invitesByEmail.set(key, {
-      uid: nanoid(),
-      inviteeName: p.name,
-      inviteeEmail: p.email,
-      inviteeTimeZone: p.user?.timeZone ?? p.timeZone ?? poll.timeZone,
-      inviteeLocale: p.locale,
-      status,
-    });
-  }
-  const inviteData = Array.from(invitesByEmail.values());
-  const selectedInviteUids = sendsParticipantEmails(poll.space)
-    ? Array.from(invitesByEmail)
-        .filter(([key]) => notifyEmails.has(key))
-        .map(([, invite]) => invite.uid)
-    : [];
-
-  // Spent before the event is written, so the queue only ever holds
-  // emails the budget allowed. The schedule goes ahead either way; the
-  // host is told who was not emailed.
-  const budget = await runtime.runPromise(
-    chargeEmailBudget({
-      ownerId: host.id,
-      tier: resolveSpaceTier(poll.space.tier),
-      pollId: poll.id,
-      kind: "scheduled_event_invite",
-      recipients: selectedInviteUids.length,
-    }).pipe(Effect.provide(EmailBudgetStore.layer)),
-  );
-  const notifyInviteUids = selectedInviteUids.slice(0, budget.allowed);
-
   const committed = await prisma
     .$transaction(async (tx) => {
-      // The checks above ran before the meeting was minted. Under the row lock
-      // option edits take, a competing booking or an edit that removed the
-      // option in the meantime is refused instead of booked twice or on a
-      // time that is gone. A meeting minted for a refused booking stays with
-      // the provider: there is no API here to delete it.
+      // Everything read before the meeting was minted may have changed while
+      // the provider call ran. Under the row lock that option edits, votes
+      // and responses take, the booking is checked and built from what is
+      // committed now: a competing booking or a removed option or selected
+      // participant is refused, and the invites, recipients and RSVP
+      // statuses use the current responses. A meeting minted for a refused
+      // booking stays with the provider: there is no API here to delete it.
       const [locked] = await tx.$queryRaw<{ status: string }[]>`
-      SELECT status FROM polls WHERE id = ${poll.id} FOR UPDATE
-    `;
+        SELECT status FROM polls WHERE id = ${poll.id} FOR UPDATE
+      `;
       if (locked?.status === "scheduled") {
         throw new ScheduleRefused("alreadyScheduled");
       }
@@ -467,6 +482,45 @@ export async function schedulePoll({
       if (!unchangedOption) {
         throw new ScheduleRefused("optionNotFound");
       }
+
+      const participants = await tx.participant.findMany({
+        where: { pollId: poll.id },
+        select: participantSelect,
+      });
+
+      // Who the caller chose to tell, recorded and sent on in the webhook
+      // whether Rallly emails them or the space sends its own.
+      const notifyParticipantIds = resolveNotifyParticipantIds({
+        notify,
+        participants,
+      });
+      if (!notifyParticipantIds) {
+        throw new ScheduleRefused("unknownParticipants");
+      }
+
+      const { invites, notifyInviteUids } = buildInvites({
+        participants,
+        optionId,
+        notifyParticipantIds,
+        pollTimeZone: poll.timeZone,
+      });
+      const selectedInviteUids = sendsParticipantEmails(space)
+        ? notifyInviteUids
+        : [];
+
+      // Spent once nothing can refuse the booking, so a refused attempt
+      // costs no allowance, and before the queue is written, so it only
+      // ever holds emails the budget allowed. The schedule goes ahead
+      // either way; the host is told who was not emailed.
+      const budget = await runtime.runPromise(
+        chargeEmailBudget({
+          ownerId: host.id,
+          tier: resolveSpaceTier(space.tier),
+          pollId: poll.id,
+          kind: "scheduled_event_invite",
+          recipients: selectedInviteUids.length,
+        }).pipe(Effect.provide(EmailBudgetStore.layer)),
+      );
 
       const event = await tx.scheduledEvent.create({
         data: {
@@ -488,7 +542,7 @@ export async function schedulePoll({
           hideAttendees: poll.hideParticipants,
           invites: {
             createMany: {
-              data: inviteData,
+              data: invites,
             },
           },
         },
@@ -524,14 +578,14 @@ export async function schedulePoll({
         kind: "scheduled_event_invite",
         userId,
         batchId: event.id,
-        subjectIds: notifyInviteUids,
+        subjectIds: selectedInviteUids.slice(0, budget.allowed),
       });
       scheduleWebhookDispatch({ pollId: poll.id });
 
-      return event;
+      return { event, participants, notifyParticipantIds, budget };
     })
     .then(
-      (event) => ({ ok: true as const, event }),
+      (booking) => ({ ok: true as const, ...booking }),
       (error: unknown) => {
         if (error instanceof ScheduleRefused) {
           return { ok: false as const, reason: error.reason };
@@ -544,7 +598,16 @@ export async function schedulePoll({
     return committed;
   }
 
-  const scheduledEvent = committed.event;
+  const {
+    event: scheduledEvent,
+    participants,
+    notifyParticipantIds,
+    budget,
+  } = committed;
+
+  const attendees = participants.filter((p) =>
+    p.votes.some((v) => v.optionId === optionId && v.type !== "no"),
+  );
 
   const hostLocale = host.locale ?? undefined;
 
@@ -594,16 +657,16 @@ export async function schedulePoll({
         days_since_created: Math.trunc(
           (Date.now() - poll.createdAt.getTime()) / 86_400_000,
         ),
-        participant_count: poll.participants.length,
+        participant_count: participants.length,
         notify_budget_skipped_count: budget.skipped,
         ...summarizeNotifySelection({
-          participants: poll.participants,
+          participants,
           optionId,
           notifyParticipantIds,
         }),
         ...getChosenOptionRank({
           options: poll.options,
-          participants: poll.participants,
+          participants,
           optionId,
         }),
         ...getFinalizeTiming({
@@ -613,7 +676,7 @@ export async function schedulePoll({
           timeZone: eventTimes.timeZone,
           now: new Date(),
         }),
-        host_is_participant: poll.participants.some(
+        host_is_participant: participants.some(
           (p) =>
             p.userId === host.id || p.email?.trim().toLowerCase() === hostEmail,
         ),
@@ -637,6 +700,6 @@ export async function schedulePoll({
     },
     notifyParticipantIds,
     skippedNotifications: budget.skipped,
-    participantCount: poll.participants.length,
+    participantCount: participants.length,
   };
 }
