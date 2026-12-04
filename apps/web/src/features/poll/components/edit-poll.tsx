@@ -23,10 +23,7 @@ import {
 import { useParticipants, usePoll } from "@/features/poll/client";
 import { PollDetailsForm } from "@/features/poll/components/forms/poll-details-form";
 import PollOptionsForm from "@/features/poll/components/forms/poll-options-form/poll-options-form";
-import {
-  isAllDay,
-  toPollTimeZones,
-} from "@/features/poll/components/forms/poll-options-form/utils";
+import { toPollTimeZones } from "@/features/poll/components/forms/poll-options-form/utils";
 import { PollSettingsForm } from "@/features/poll/components/forms/poll-settings";
 import type {
   NewEventData,
@@ -35,35 +32,34 @@ import type {
 import { useUpdatePollMutation } from "@/features/poll/components/mutations";
 import { SelectedOptionsCount } from "@/features/poll/components/selected-options-count";
 import type { PollDetails } from "@/features/poll/types";
-import { filterParticipantsByVote } from "@/features/poll/utils";
+import {
+  filterParticipantsByVote,
+  getOptionChanges,
+} from "@/features/poll/utils";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import {
   addMinutesToWallTime,
   instantToWallTime,
 } from "@/lib/datetime/wall-time";
-import {
-  encodeDateOption,
-  getBrowserTimeZone,
-} from "@/lib/utils/date-time-utils";
+import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 
-const toPollWallTime = (value: Date, timeZone: string | null) =>
-  instantToWallTime(value, timeZone ?? "UTC");
-
-const encodeStoredOption = (
-  option: { startTime: Date; duration: number },
-  timeZone: string | null,
-) => {
-  const start = toPollWallTime(option.startTime, timeZone);
-  return option.duration === 0
-    ? start.slice(0, 10)
-    : `${start}/${addMinutesToWallTime(start, option.duration)}`;
-};
-
-function getDefaultValues(poll: PollDetails): NewEventData {
-  const firstDate = toPollWallTime(
+function getDefaultValues({
+  poll,
+  organizerTimeZone,
+}: {
+  poll: PollDetails;
+  organizerTimeZone: string;
+}): NewEventData {
+  // A floating poll's wall times are stored labelled UTC and carry no zone.
+  // Any other poll is edited in the zone its participants see, or else the
+  // organizer's own.
+  const entryZone = poll.floating
+    ? "UTC"
+    : (poll.displayTimeZone ?? organizerTimeZone);
+  const firstDate = instantToWallTime(
     poll.options[0]?.startTime ?? new Date(),
-    poll.timeZone,
+    entryZone,
   );
 
   return {
@@ -74,18 +70,21 @@ function getDefaultValues(poll: PollDetails): NewEventData {
     navigationDate: firstDate.slice(0, 10),
     view: "month",
     options: poll.options.map((option) => {
-      const start = toPollWallTime(option.startTime, poll.timeZone);
-      return option.duration > 0
-        ? {
-            type: "timeSlot" as const,
-            start,
-            end: addMinutesToWallTime(start, option.duration),
-          }
-        : { type: "date" as const, date: start.slice(0, 10) };
+      if (option.duration === 0) {
+        return {
+          type: "date" as const,
+          date: instantToWallTime(option.startTime, "UTC").slice(0, 10),
+        };
+      }
+      const start = instantToWallTime(option.startTime, entryZone);
+      return {
+        type: "timeSlot" as const,
+        start,
+        end: addMinutesToWallTime(start, option.duration),
+      };
     }),
-    timeZone: poll.timeZone ?? "",
-    // A floating poll was locked to a single wall-clock time.
-    lockTimeZone: poll.floating || !!poll.displayTimeZone,
+    timeZone: poll.floating ? "" : entryZone,
+    displayTimeZone: poll.displayTimeZone,
     duration: poll.options[0]?.duration || 60,
     hideParticipants: poll.hideParticipants,
     hideScores: poll.hideScores,
@@ -96,8 +95,8 @@ function getDefaultValues(poll: PollDetails): NewEventData {
 }
 
 /**
- * What changed in the dates, or null when the options and their time zone
- * frame are as stored.
+ * What changed in the dates, or null when the options and the zone
+ * participants see are as stored.
  */
 function getDateChanges({
   poll,
@@ -108,45 +107,30 @@ function getDateChanges({
   data: PollOptionsData;
   fallbackTimeZone: string;
 }) {
-  // The submitted frame for the options: the entry zone, or null when
-  // all-day or when a floating poll stays locked (unlocking anchors it).
-  const keepFloating =
-    poll.floating && data.lockTimeZone && !isAllDay(data.options);
-  const { timeZone, displayTimeZone } = keepFloating
-    ? { timeZone: null, displayTimeZone: null }
-    : toPollTimeZones({
+  // A floating poll stays floating until the organizer gives it a zone.
+  const entryZone = poll.floating
+    ? data.timeZone || null
+    : data.timeZone || fallbackTimeZone;
+  const { timeZone, displayTimeZone } = entryZone
+    ? toPollTimeZones({
         options: data.options,
-        timeZone: data.timeZone || fallbackTimeZone,
-        lockTimeZone: data.lockTimeZone,
-      });
+        timeZone: entryZone,
+        displayTimeZone: data.displayTimeZone,
+      })
+    : { timeZone: null, displayTimeZone: null };
 
-  const encodedOptions = data.options.map(encodeDateOption);
+  const { optionsToDelete, optionsToAdd } = getOptionChanges({
+    storedOptions: poll.options,
+    formOptions: data.options,
+    entryZone: timeZone,
+    floating: poll.floating,
+  });
 
-  // When the frame changes the stored instants no longer match it, so every
-  // option is re-stored from the form's wall-clock under the new frame, which
-  // keeps the displayed times put (3pm stays 3pm). Otherwise only what the
-  // organizer edited is touched.
-  const frameChanged = timeZone !== poll.timeZone;
+  const anchorsFloating = poll.floating && timeZone !== null;
   const displayChanged = displayTimeZone !== poll.displayTimeZone;
 
-  const optionsToDelete = frameChanged
-    ? poll.options
-    : poll.options.filter(
-        (option) =>
-          !encodedOptions.includes(encodeStoredOption(option, poll.timeZone)),
-      );
-
-  const optionsToAdd = frameChanged
-    ? encodedOptions
-    : encodedOptions.filter(
-        (encoded) =>
-          !poll.options.some(
-            (option) => encodeStoredOption(option, poll.timeZone) === encoded,
-          ),
-      );
-
   if (
-    !frameChanged &&
+    !anchorsFloating &&
     !displayChanged &&
     optionsToDelete.length === 0 &&
     optionsToAdd.length === 0
@@ -202,7 +186,10 @@ export function EditPoll({
     (participant) => participant.votes.length > 0,
   );
 
-  const [defaultValues] = React.useState(() => getDefaultValues(poll));
+  const organizerTimeZone = user?.timeZone || getBrowserTimeZone();
+  const [defaultValues] = React.useState(() =>
+    getDefaultValues({ poll, organizerTimeZone }),
+  );
   const form = useForm<NewEventData>({ defaultValues });
 
   const onSubmit = form.handleSubmit((data) => {
@@ -225,12 +212,12 @@ export function EditPoll({
     const dateChanges = getDateChanges({
       poll,
       data,
-      fallbackTimeZone: user?.timeZone || getBrowserTimeZone(),
+      fallbackTimeZone: organizerTimeZone,
     });
     if (dateChanges) {
       input.timeZone = dateChanges.timeZone;
       input.displayTimeZone = dateChanges.displayTimeZone;
-      input.optionsToDelete = dateChanges.optionsToDelete.map(({ id }) => id);
+      input.optionsToDelete = dateChanges.optionsToDelete;
       input.optionsToAdd = dateChanges.optionsToAdd;
     }
 
@@ -259,8 +246,8 @@ export function EditPoll({
     };
 
     const deletesVotedOptions = dateChanges?.optionsToDelete.some(
-      (option) =>
-        filterParticipantsByVote(participants, option.id, "yes").length > 0,
+      (optionId) =>
+        filterParticipantsByVote(participants, optionId, "yes").length > 0,
     );
 
     if (deletesVotedOptions) {
@@ -302,7 +289,7 @@ export function EditPoll({
             <PollDetailsForm conferencing={conferencing} />
           </CardContent>
         </Card>
-        <PollOptionsForm disableTimeZoneChange={hasVotes} />
+        <PollOptionsForm floating={poll.floating} hasVotes={hasVotes} />
         <PollSettingsForm hasTentativeVotes={hasTentativeVotes} />
         <div className="sticky bottom-0 z-20 flex justify-center pt-2 pb-6">
           <div className="flex w-full max-w-md items-center justify-between gap-x-4 rounded-dock border border-popover-border bg-popover py-2 pr-2 pl-5 shadow-2xl shadow-black/40">

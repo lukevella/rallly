@@ -8,20 +8,20 @@ export const isAllDay = (options: DateTimeOption[]) =>
 
 /**
  * The zones a poll is saved with: the entry zone its times were picked in,
- * and, when locked, the same zone as the one every viewer starts in.
+ * and the zone every viewer sees, if any. An all-day poll has neither.
  */
 export const toPollTimeZones = ({
   options,
   timeZone,
-  lockTimeZone,
+  displayTimeZone,
 }: {
   options: DateTimeOption[];
   timeZone: string;
-  lockTimeZone: boolean;
+  displayTimeZone: string | null;
 }) =>
   isAllDay(options)
     ? { timeZone: null, displayTimeZone: null }
-    : { timeZone, displayTimeZone: lockTimeZone ? timeZone : null };
+    : { timeZone, displayTimeZone };
 
 /** All options in a poll need to be the same type. */
 export const hasMixedOptionTypes = (options: DateTimeOption[]) =>

@@ -163,7 +163,7 @@ export const CreatePoll = ({
       enableComments: false,
       allowTentativeVotes: true,
       duration: 60,
-      lockTimeZone: false,
+      displayTimeZone: null,
     },
   });
 
@@ -280,7 +280,7 @@ export const CreatePoll = ({
                 options: formData?.options ?? [],
                 timeZone:
                   formData?.timeZone || user?.timeZone || getBrowserTimeZone(),
-                lockTimeZone: !!formData?.lockTimeZone,
+                displayTimeZone: formData?.displayTimeZone ?? null,
               }),
               hideParticipants: formData?.hideParticipants,
               disableComments: !formData?.enableComments,

@@ -14,6 +14,7 @@ export class NewPollPage {
     enableComments,
     allDay,
     requireEmail = false,
+    pinTimeZone,
   }: {
     name: string;
     enableComments?: boolean;
@@ -24,6 +25,8 @@ export class NewPollPage {
      * for, so specs can respond with just a name.
      */
     requireEmail?: boolean;
+    /** The display choice to pick, e.g. "London time", so everyone sees it. */
+    pinTimeZone?: string;
   }): Promise<PollPage> {
     const page = this.page;
 
@@ -65,6 +68,12 @@ export class NewPollPage {
 
     if (allDay) {
       await page.getByTestId("all-day-option").click();
+    }
+
+    if (pinTimeZone) {
+      const radio = page.getByRole("radio", { name: pinTimeZone });
+      await radio.click();
+      await expect(radio).toBeChecked();
     }
 
     const requireEmailSwitch = page.getByRole("switch", {

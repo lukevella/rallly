@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   bestOptionIds,
+  convertWallTimes,
   filterCommentsForViewer,
   filterParticipantsByVote,
   getChosenOptionRank,
   getFinalizeTiming,
+  getOptionChanges,
   pollEventProperties,
   rankOptionsByPopularity,
   resolveEditedPollZones,
@@ -616,5 +618,156 @@ describe("resolveEditedPollZones", () => {
         input: { timeZone: "Asia/Tokyo", displayTimeZone: "Asia/Tokyo" },
       })?.activity,
     ).toEqual({ from: null, to: "Asia/Tokyo" });
+  });
+});
+
+describe("getOptionChanges", () => {
+  const storedOptions = [
+    { id: "a", startTime: new Date("2027-03-01T09:00:00Z"), duration: 60 },
+    { id: "b", startTime: new Date("2027-03-02T09:00:00Z"), duration: 60 },
+  ];
+
+  it("keeps every option of a poll whose entry zone changed by conversion", () => {
+    expect(
+      getOptionChanges({
+        storedOptions,
+        formOptions: [
+          {
+            type: "timeSlot",
+            start: "2027-03-01T10:00:00",
+            end: "2027-03-01T11:00:00",
+          },
+          {
+            type: "timeSlot",
+            start: "2027-03-02T10:00:00",
+            end: "2027-03-02T11:00:00",
+          },
+        ],
+        entryZone: "Europe/Madrid",
+        floating: false,
+      }),
+    ).toEqual({ optionsToDelete: [], optionsToAdd: [] });
+  });
+
+  it("touches only the options the organizer edited", () => {
+    expect(
+      getOptionChanges({
+        storedOptions,
+        formOptions: [
+          {
+            type: "timeSlot",
+            start: "2027-03-01T09:00:00",
+            end: "2027-03-01T10:00:00",
+          },
+          {
+            type: "timeSlot",
+            start: "2027-03-03T09:00:00",
+            end: "2027-03-03T10:00:00",
+          },
+        ],
+        entryZone: "Europe/London",
+        floating: false,
+      }),
+    ).toEqual({
+      optionsToDelete: ["b"],
+      optionsToAdd: ["2027-03-03T09:00:00/2027-03-03T10:00:00"],
+    });
+  });
+
+  it("reads date options at UTC midnight whatever the entry zone", () => {
+    expect(
+      getOptionChanges({
+        storedOptions: [
+          { id: "a", startTime: new Date("2027-03-01T00:00:00Z"), duration: 0 },
+        ],
+        formOptions: [{ type: "date", date: "2027-03-01" }],
+        entryZone: "America/New_York",
+        floating: false,
+      }),
+    ).toEqual({ optionsToDelete: [], optionsToAdd: [] });
+  });
+
+  it("compares a floating poll that stays floating as wall times", () => {
+    expect(
+      getOptionChanges({
+        storedOptions,
+        formOptions: [
+          {
+            type: "timeSlot",
+            start: "2027-03-01T09:00:00",
+            end: "2027-03-01T10:00:00",
+          },
+          {
+            type: "timeSlot",
+            start: "2027-03-02T09:00:00",
+            end: "2027-03-02T10:00:00",
+          },
+        ],
+        entryZone: null,
+        floating: true,
+      }),
+    ).toEqual({ optionsToDelete: [], optionsToAdd: [] });
+  });
+
+  it("re-stores every option of a floating poll given a zone", () => {
+    expect(
+      getOptionChanges({
+        storedOptions,
+        formOptions: [
+          {
+            type: "timeSlot",
+            start: "2027-03-01T09:00:00",
+            end: "2027-03-01T10:00:00",
+          },
+          {
+            type: "timeSlot",
+            start: "2027-03-02T09:00:00",
+            end: "2027-03-02T10:00:00",
+          },
+        ],
+        entryZone: "Europe/London",
+        floating: true,
+      }),
+    ).toEqual({
+      optionsToDelete: ["a", "b"],
+      optionsToAdd: [
+        "2027-03-01T09:00:00/2027-03-01T10:00:00",
+        "2027-03-02T09:00:00/2027-03-02T10:00:00",
+      ],
+    });
+  });
+});
+
+describe("convertWallTimes", () => {
+  it("moves time slots to the same instants in another zone", () => {
+    expect(
+      convertWallTimes({
+        options: [
+          {
+            type: "timeSlot",
+            start: "2027-03-01T09:00:00",
+            end: "2027-03-01T10:00:00",
+          },
+        ],
+        fromZone: "Europe/London",
+        toZone: "Europe/Madrid",
+      }),
+    ).toEqual([
+      {
+        type: "timeSlot",
+        start: "2027-03-01T10:00:00",
+        end: "2027-03-01T11:00:00",
+      },
+    ]);
+  });
+
+  it("leaves date options alone", () => {
+    expect(
+      convertWallTimes({
+        options: [{ type: "date", date: "2027-03-01" }],
+        fromZone: "Europe/London",
+        toZone: "Pacific/Auckland",
+      }),
+    ).toEqual([{ type: "date", date: "2027-03-01" }]);
   });
 });

@@ -83,24 +83,14 @@ describe("toPollTimeZones", () => {
     end: "2027-03-01T10:00",
   };
 
-  it("pins viewers to the entry zone when locked", () => {
+  it("keeps both zones of a time poll", () => {
     expect(
       toPollTimeZones({
         options: [timeSlot],
         timeZone: "Europe/London",
-        lockTimeZone: true,
+        displayTimeZone: "Europe/London",
       }),
     ).toEqual({ timeZone: "Europe/London", displayTimeZone: "Europe/London" });
-  });
-
-  it("leaves viewers in their own zone when unlocked", () => {
-    expect(
-      toPollTimeZones({
-        options: [timeSlot],
-        timeZone: "Europe/London",
-        lockTimeZone: false,
-      }),
-    ).toEqual({ timeZone: "Europe/London", displayTimeZone: null });
   });
 
   it("stores no zones for an all-day poll", () => {
@@ -108,7 +98,7 @@ describe("toPollTimeZones", () => {
       toPollTimeZones({
         options: [{ type: "date", date: "2027-03-01" }],
         timeZone: "Europe/London",
-        lockTimeZone: true,
+        displayTimeZone: "Europe/London",
       }),
     ).toEqual({ timeZone: null, displayTimeZone: null });
   });

@@ -1,10 +1,14 @@
 import { customAlphabet } from "nanoid";
+import type { DateTimeOption } from "@/features/poll/components/forms/poll-options-form/types";
 import type { VoteType } from "@/features/poll/constants";
 import type { PollComment } from "@/features/poll/types";
 import {
+  addMinutesToWallTime,
+  instantToWallTime,
   wallTimeDiffInMinutes,
   wallTimeToInstant,
 } from "@/lib/datetime/wall-time";
+import { encodeDateOption } from "@/lib/utils/date-time-utils";
 
 // Alphanumeric only: url safe with no linkifier edge cases. 32 chars is the
 // floor documented on Participant.token and PollInvite.token.
@@ -438,4 +442,81 @@ export function resolveEditedPollZones({
       ? { from: prior.timeZone, to: timeZone }
       : { from: prior.displayTimeZone, to: displayTimeZone },
   };
+}
+
+/**
+ * A stored option encoded like the form encodes its options: timed options
+ * as wall times in `timeZone`, date options as their UTC midnight date.
+ */
+function encodeStoredOption(
+  option: { startTime: Date; duration: number },
+  timeZone: string | null,
+) {
+  if (option.duration === 0) {
+    return instantToWallTime(option.startTime, "UTC").slice(0, 10);
+  }
+  const start = instantToWallTime(option.startTime, timeZone ?? "UTC");
+  return `${start}/${addMinutesToWallTime(start, option.duration)}`;
+}
+
+/**
+ * Which stored options an edit deletes and which form options it adds.
+ * The form's wall times are in `entryZone`, so a poll whose entry zone
+ * changed by conversion keeps every option. A floating poll's wall times
+ * carry no zone: giving it one reinterprets them, so every option is
+ * stored again.
+ */
+export function getOptionChanges({
+  storedOptions,
+  formOptions,
+  entryZone,
+  floating,
+}: {
+  storedOptions: { id: string; startTime: Date; duration: number }[];
+  formOptions: DateTimeOption[];
+  entryZone: string | null;
+  floating: boolean;
+}) {
+  const encodedOptions = formOptions.map(encodeDateOption);
+
+  if (floating && entryZone) {
+    return {
+      optionsToDelete: storedOptions.map(({ id }) => id),
+      optionsToAdd: encodedOptions,
+    };
+  }
+
+  const storedZone = floating ? null : entryZone;
+  const encodedStored = storedOptions.map((option) => ({
+    id: option.id,
+    encoded: encodeStoredOption(option, storedZone),
+  }));
+
+  return {
+    optionsToDelete: encodedStored
+      .filter(({ encoded }) => !encodedOptions.includes(encoded))
+      .map(({ id }) => id),
+    optionsToAdd: encodedOptions.filter(
+      (encoded) => !encodedStored.some((stored) => stored.encoded === encoded),
+    ),
+  };
+}
+
+/** The form's time slots at the same instants, as wall times in `toZone`. */
+export function convertWallTimes({
+  options,
+  fromZone,
+  toZone,
+}: {
+  options: DateTimeOption[];
+  fromZone: string;
+  toZone: string;
+}): DateTimeOption[] {
+  const convert = (wallTime: string) =>
+    instantToWallTime(wallTimeToInstant(wallTime, fromZone), toZone);
+  return options.map((option) =>
+    option.type === "timeSlot"
+      ? { ...option, start: convert(option.start), end: convert(option.end) }
+      : option,
+  );
 }

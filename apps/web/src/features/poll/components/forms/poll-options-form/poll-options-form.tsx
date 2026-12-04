@@ -1,4 +1,5 @@
-import { cn } from "@rallly/ui";
+"use client";
+
 import { Button } from "@rallly/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@rallly/ui/card";
 import {
@@ -9,15 +10,16 @@ import {
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
+import { Field, FieldLabel } from "@rallly/ui/field";
 import { FormField, FormMessage } from "@rallly/ui/form";
-import { Label } from "@rallly/ui/label";
-import { Switch } from "@rallly/ui/switch";
+import { RadioGroup, RadioGroupItem } from "@rallly/ui/radio-group";
 import { Tabs, TabsList, TabsTrigger } from "@rallly/ui/tabs";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
-import { CalendarIcon, InfoIcon, TableIcon } from "lucide-react";
+import { CalendarIcon, TableIcon } from "lucide-react";
 import * as React from "react";
 import { useFormContext } from "react-hook-form";
 import { TimeZoneSelect } from "@/components/time-zone-picker/time-zone-select";
+import { getCityFromTimezoneId } from "@/components/time-zone-picker/timezone-data";
+import { convertWallTimes } from "@/features/poll/utils";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 
@@ -28,14 +30,170 @@ import type { DateTimeOption } from "./types";
 import { hasMixedOptionTypes, isAllDay } from "./utils";
 import WeekCalendar from "./week-calendar";
 
+function EntryTimeZone({
+  floating,
+  hasVotes,
+  entryZone,
+  onChange,
+}: {
+  floating: boolean;
+  hasVotes: boolean;
+  entryZone: string;
+  onChange: (timeZone: string) => void;
+}) {
+  const [isChanging, setIsChanging] = React.useState(false);
+  const selectId = React.useId();
+  const labelId = React.useId();
+
+  React.useEffect(() => {
+    if (isChanging) {
+      document.getElementById(selectId)?.focus();
+    }
+  }, [isChanging, selectId]);
+
+  if (floating) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b p-3 text-sm">
+        <span>
+          <Trans
+            i18nKey="pollOptionsFormFloating"
+            defaults="Times aren't converted to your time zone"
+          />
+        </span>
+        <Button
+          type="button"
+          size="sm"
+          disabled={hasVotes}
+          onClick={() => onChange(entryZone)}
+        >
+          <Trans
+            i18nKey="pollOptionsFormSetTimeZone"
+            defaults="Set a time zone"
+          />
+        </Button>
+        {hasVotes ? (
+          <span className="text-muted-foreground">
+            <Trans
+              i18nKey="pollOptionsFormSetTimeZoneDisabledHelp"
+              defaults="A time zone can't be set after votes have been cast."
+            />
+          </span>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b p-3 text-sm">
+      <span id={labelId}>
+        <Trans
+          i18nKey="pollOptionsFormTimesAreIn"
+          defaults="Times are in {city} time"
+          values={{ city: getCityFromTimezoneId(entryZone) }}
+        />
+      </span>
+      {isChanging ? (
+        <TimeZoneSelect
+          id={selectId}
+          aria-labelledby={labelId}
+          value={entryZone}
+          onValueChange={(value) => {
+            setIsChanging(false);
+            onChange(value);
+          }}
+        />
+      ) : (
+        <Button type="button" size="sm" onClick={() => setIsChanging(true)}>
+          <Trans i18nKey="pollOptionsFormChangeTimeZone" defaults="Change" />
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function DisplayTimeZone({
+  entryZone,
+  pinned,
+  onChange,
+}: {
+  entryZone: string;
+  pinned: boolean;
+  onChange: (pinned: boolean) => void;
+}) {
+  const labelId = React.useId();
+  const viewerId = React.useId();
+  const pinnedId = React.useId();
+  // Base UI gives `id` to the hidden input, so the radio itself is named by
+  // its label's id.
+  const viewerLabelId = React.useId();
+  const pinnedLabelId = React.useId();
+  return (
+    <div className="flex flex-col gap-2.5 border-t p-3 text-sm sm:flex-row sm:items-center sm:gap-4">
+      <span id={labelId}>
+        <Trans
+          i18nKey="pollOptionsFormShowTimesIn"
+          defaults="Show participants times in"
+        />
+      </span>
+      <RadioGroup
+        aria-labelledby={labelId}
+        value={pinned ? "pinned" : "viewer"}
+        onValueChange={(value) => onChange(value === "pinned")}
+        className="flex flex-wrap gap-x-4 gap-y-2"
+      >
+        <Field orientation="horizontal" className="w-auto">
+          <RadioGroupItem
+            value="viewer"
+            id={viewerId}
+            aria-labelledby={viewerLabelId}
+          />
+          <FieldLabel
+            id={viewerLabelId}
+            htmlFor={viewerId}
+            className="font-normal"
+          >
+            <Trans
+              i18nKey="pollOptionsFormTheirOwnTimeZone"
+              defaults="Their own time zone"
+            />
+          </FieldLabel>
+        </Field>
+        <Field orientation="horizontal" className="w-auto">
+          <RadioGroupItem
+            value="pinned"
+            id={pinnedId}
+            aria-labelledby={pinnedLabelId}
+          />
+          <FieldLabel
+            id={pinnedLabelId}
+            htmlFor={pinnedId}
+            className="font-normal"
+          >
+            <Trans
+              i18nKey="cityTime"
+              defaults="{city} time"
+              values={{ city: getCityFromTimezoneId(entryZone) }}
+            />
+          </FieldLabel>
+        </Field>
+      </RadioGroup>
+    </div>
+  );
+}
+
 const PollOptionsForm = ({
   children,
-  disableTimeZoneChange,
-}: React.PropsWithChildren<{ disableTimeZoneChange?: boolean }>) => {
+  floating = false,
+  hasVotes = false,
+}: React.PropsWithChildren<{
+  /** A legacy poll whose times carry no zone. */
+  floating?: boolean;
+  hasVotes?: boolean;
+}>) => {
   const { t } = useTranslation();
   const form = useFormContext<NewEventData>();
 
-  const { watch, setValue, formState } = form;
+  const { watch, setValue, getValues, formState } = form;
   const { user } = useUser();
   const defaultTimeZone = user?.timeZone || getBrowserTimeZone();
 
@@ -65,7 +223,30 @@ const PollOptionsForm = ({
   const watchOptions = watch("options", []);
   const watchDuration = watch("duration");
   const watchTimeZone = watch("timeZone");
-  const watchLockTimeZone = watch("lockTimeZone");
+  const watchDisplayTimeZone = watch("displayTimeZone");
+  // A floating poll stays floating until the organizer gives it a zone.
+  const isFloating = floating && !watchTimeZone;
+  const entryZone = watchTimeZone || defaultTimeZone;
+
+  const changeEntryZone = (timeZone: string) => {
+    // Converting keeps every option at the same instant, so votes stay put.
+    // A floating poll's wall times have no instant to keep: they are read in
+    // the new zone instead.
+    if (!floating) {
+      setValue(
+        "options",
+        convertWallTimes({
+          options: getValues("options"),
+          fromZone: entryZone,
+          toZone: timeZone,
+        }),
+      );
+    }
+    setValue("timeZone", timeZone);
+    if (watchDisplayTimeZone) {
+      setValue("displayTimeZone", timeZone);
+    }
+  };
 
   const dateOrTimeRangeDialog = useDialog();
   // A change that would mix date and time options waits here until the user
@@ -173,6 +354,14 @@ const PollOptionsForm = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {allDay ? null : (
+        <EntryTimeZone
+          floating={isFloating}
+          hasVotes={hasVotes}
+          entryZone={entryZone}
+          onChange={changeEntryZone}
+        />
+      )}
       <div>
         <FormField
           control={form.control}
@@ -213,11 +402,7 @@ const PollOptionsForm = ({
                   field.onChange(options);
                 }}
                 duration={watchDuration}
-                timeZone={
-                  watchLockTimeZone
-                    ? undefined
-                    : watchTimeZone || defaultTimeZone
-                }
+                timeZone={isFloating ? undefined : entryZone}
                 onChangeDuration={(duration) => {
                   setValue("duration", duration);
                 }}
@@ -231,79 +416,18 @@ const PollOptionsForm = ({
           )}
         />
       </div>
-      <FormField
-        control={form.control}
-        name="lockTimeZone"
-        render={({ field }) => {
-          // Locking is inert for all-day polls (no time to convert) and after
-          // votes are cast. Always render the row so the layout is stable.
-          const switchDisabled = disableTimeZoneChange || allDay;
-          // The zone selector matters only when times DO convert: not locked and
-          // not all-day.
-          const showTimeZoneSelect = !field.value && !allDay;
-          return (
-            <div
-              className={cn(
-                "grid items-center justify-between gap-2.5 border-t p-3 md:flex",
-              )}
-            >
-              <div className="flex h-9 items-center gap-x-2.5 p-2">
-                <Switch
-                  id="lockTimeZone"
-                  disabled={switchDisabled}
-                  checked={!!field.value}
-                  onCheckedChange={(checked) => {
-                    field.onChange(checked);
-                    // Unlocking turns conversion back on; seed the organizer's
-                    // zone so the selector has a value.
-                    if (!checked && !watchTimeZone) {
-                      setValue("timeZone", defaultTimeZone);
-                    }
-                  }}
-                />
-                <Label
-                  htmlFor="lockTimeZone"
-                  className={
-                    switchDisabled ? "text-muted-foreground" : undefined
-                  }
-                >
-                  <Trans i18nKey="lockTimeZone" defaults="Lock time zone" />
-                </Label>
-                <Tooltip>
-                  <TooltipTrigger type="button" delay={0}>
-                    <InfoIcon className="size-4 text-muted-foreground" />
-                  </TooltipTrigger>
-                  <TooltipContent className="w-72">
-                    {disableTimeZoneChange ? (
-                      <Trans
-                        i18nKey="lockTimeZoneDisabledHelp"
-                        defaults="The time zone can't be changed after votes have been cast."
-                      />
-                    ) : allDay ? (
-                      <Trans
-                        i18nKey="lockTimeZoneAllDayHelp"
-                        defaults="All-day options already show the same date to everyone."
-                      />
-                    ) : (
-                      <Trans
-                        i18nKey="lockTimeZoneHelp"
-                        defaults="Everyone sees the same time, instead of it converting to each participant's time zone."
-                      />
-                    )}
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-              {showTimeZoneSelect ? (
-                <TimeZoneSelect
-                  disabled={disableTimeZoneChange}
-                  value={watchTimeZone || defaultTimeZone}
-                  onValueChange={(value) => setValue("timeZone", value)}
-                />
-              ) : null}
-            </div>
-          );
-        }}
-      />
+      {allDay || isFloating ? null : (
+        <DisplayTimeZone
+          entryZone={entryZone}
+          pinned={!!watchDisplayTimeZone}
+          onChange={(pinned) => {
+            if (pinned) {
+              setValue("timeZone", entryZone);
+            }
+            setValue("displayTimeZone", pinned ? entryZone : null);
+          }}
+        />
+      )}
       {children}
     </Card>
   );
