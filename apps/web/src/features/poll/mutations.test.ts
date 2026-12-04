@@ -5,15 +5,26 @@ import type { AuthorizedSpaceId } from "@/features/space/types";
 // environment on import. Stub the env with nothing set.
 vi.mock("@/env", () => ({ env: {} }));
 
-import { closePoll, deleteInactivePolls, setPollMuted } from "./mutations";
+import {
+  closePoll,
+  createPoll,
+  deleteInactivePolls,
+  setPollMuted,
+} from "./mutations";
 
-const { mockUpdateMany, mockFindFirst, mockUpdate, mockActivityCreateMany } =
-  vi.hoisted(() => ({
-    mockUpdateMany: vi.fn(),
-    mockFindFirst: vi.fn(),
-    mockUpdate: vi.fn(),
-    mockActivityCreateMany: vi.fn(),
-  }));
+const {
+  mockUpdateMany,
+  mockFindFirst,
+  mockUpdate,
+  mockCreate,
+  mockActivityCreateMany,
+} = vi.hoisted(() => ({
+  mockUpdateMany: vi.fn(),
+  mockFindFirst: vi.fn(),
+  mockUpdate: vi.fn(),
+  mockCreate: vi.fn(),
+  mockActivityCreateMany: vi.fn(),
+}));
 
 vi.mock("@rallly/database", () => {
   const client = {
@@ -21,6 +32,7 @@ vi.mock("@rallly/database", () => {
       updateMany: mockUpdateMany,
       findFirst: mockFindFirst,
       update: mockUpdate,
+      create: mockCreate,
     },
     pollActivity: {
       createMany: mockActivityCreateMany,
@@ -307,5 +319,99 @@ describe("setPollMuted", () => {
     });
 
     expect(result).toEqual({ ok: false, reason: "notFound" });
+  });
+});
+
+describe("createPoll", () => {
+  const spaceId = "space-1" as AuthorizedSpaceId;
+  const timedOption = {
+    startTime: new Date("2027-03-01T09:00:00Z"),
+    duration: 60,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockCreate.mockImplementation(({ data }) =>
+      Promise.resolve({
+        ...data,
+        conferencing: null,
+        _count: { participants: 0 },
+      }),
+    );
+  });
+
+  const createdData = () =>
+    (mockCreate.mock.calls[0][0] as { data: Record<string, unknown> }).data;
+
+  it("stores the instant, the display zone and a non floating poll", async () => {
+    await createPoll({
+      userId: "u1",
+      title: "Planning",
+      spaceId,
+      timeZone: "Europe/London",
+      displayTimeZone: "Europe/London",
+      options: [timedOption],
+    });
+
+    expect(createdData()).toMatchObject({
+      timeZone: "Europe/London",
+      displayTimeZone: "Europe/London",
+      floating: false,
+      options: {
+        createMany: {
+          data: [{ startTime: new Date("2027-03-01T09:00:00Z"), duration: 60 }],
+        },
+      },
+    });
+  });
+
+  it("stores no display zone when viewers see their own zone", async () => {
+    await createPoll({
+      userId: "u1",
+      title: "Planning",
+      spaceId,
+      timeZone: "Europe/London",
+      displayTimeZone: null,
+      options: [timedOption],
+    });
+
+    expect(createdData()).toMatchObject({
+      timeZone: "Europe/London",
+      displayTimeZone: null,
+      floating: false,
+      options: {
+        createMany: {
+          data: [{ startTime: new Date("2027-03-01T09:00:00Z"), duration: 60 }],
+        },
+      },
+    });
+  });
+
+  it("stores a date only poll as non floating with no display zone", async () => {
+    await createPoll({
+      userId: "u1",
+      title: "Planning",
+      spaceId,
+      options: [{ startTime: new Date("2027-03-01T00:00:00Z"), duration: 0 }],
+    });
+
+    expect(createdData()).toMatchObject({
+      floating: false,
+      displayTimeZone: null,
+    });
+  });
+
+  it("marks a time poll with no zone as floating", async () => {
+    await createPoll({
+      userId: "u1",
+      title: "Planning",
+      spaceId,
+      options: [timedOption],
+    });
+
+    expect(createdData()).toMatchObject({
+      floating: true,
+      displayTimeZone: null,
+    });
   });
 });

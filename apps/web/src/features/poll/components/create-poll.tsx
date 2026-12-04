@@ -24,7 +24,7 @@ import { PollDetailsForm } from "@/features/poll/components/forms/poll-details-f
 import PollOptionsForm from "@/features/poll/components/forms/poll-options-form/poll-options-form";
 import {
   hasMixedOptionTypes,
-  isAllDay,
+  toPollTimeZones,
 } from "@/features/poll/components/forms/poll-options-form/utils";
 import { PollSettingsForm } from "@/features/poll/components/forms/poll-settings";
 import type { NewEventData } from "@/features/poll/components/forms/types";
@@ -276,14 +276,12 @@ export const CreatePoll = ({
               location: formData?.location?.trim(),
               conferencing: toPollConferencing(formData),
               description: formData?.description?.trim(),
-              // Attach a time zone (times convert per viewer) unless the organizer
-              // locked it to a single wall-clock time or the poll is all-day.
-              // Fall back to the organizer's zone so a converting poll is always
-              // anchored to a concrete zone.
-              timeZone:
-                !formData?.lockTimeZone && !isAllDay(formData?.options ?? [])
-                  ? formData?.timeZone || user?.timeZone || getBrowserTimeZone()
-                  : null,
+              ...toPollTimeZones({
+                options: formData?.options ?? [],
+                timeZone:
+                  formData?.timeZone || user?.timeZone || getBrowserTimeZone(),
+                lockTimeZone: !!formData?.lockTimeZone,
+              }),
               hideParticipants: formData?.hideParticipants,
               disableComments: !formData?.enableComments,
               hideScores: formData?.hideScores,

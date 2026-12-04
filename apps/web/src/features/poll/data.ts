@@ -729,6 +729,8 @@ export async function getPollWithAvailability({
     select: {
       id: true,
       timeZone: true,
+      displayTimeZone: true,
+      floating: true,
       title: true,
       location: true,
       conferencing: true,

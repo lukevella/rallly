@@ -6,6 +6,23 @@ import type { DateTimeOption } from "./types";
 export const isAllDay = (options: DateTimeOption[]) =>
   options.length > 0 && options.every((option) => option.type === "date");
 
+/**
+ * The zones a poll is saved with: the entry zone its times were picked in,
+ * and, when locked, the same zone as the one every viewer starts in.
+ */
+export const toPollTimeZones = ({
+  options,
+  timeZone,
+  lockTimeZone,
+}: {
+  options: DateTimeOption[];
+  timeZone: string;
+  lockTimeZone: boolean;
+}) =>
+  isAllDay(options)
+    ? { timeZone: null, displayTimeZone: null }
+    : { timeZone, displayTimeZone: lockTimeZone ? timeZone : null };
+
 /** All options in a poll need to be the same type. */
 export const hasMixedOptionTypes = (options: DateTimeOption[]) =>
   options.some((option) => option.type !== options[0]?.type);

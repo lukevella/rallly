@@ -186,6 +186,7 @@ export const polls = router({
       z.object({
         title: z.string().trim().min(1),
         timeZone: timeZoneInput,
+        displayTimeZone: timeZoneInput,
         location: z.string().trim().optional(),
         conferencing: pollConferencingSchema.optional(),
         description: z
@@ -281,13 +282,20 @@ export const polls = router({
         }
       }
 
-      // Date-only (all-day) options are floating: they are stored at UTC
-      // midnight so they never shift across timezones. A falsy poll.timeZone
-      // is the single source of truth for "floating", so date-only polls drop
-      // any timezone the client sent, and date-only options of mixed polls
-      // ignore the poll's timezone.
+      // Timed options are instants converted from the entry zone, so a time
+      // poll needs one. Date-only options stay at UTC midnight so they never
+      // shift across time zones.
       const isTimePoll = input.options.some((option) => option.endDate);
-      const timeZone = isTimePoll ? input.timeZone : null;
+      if (isTimePoll && !input.timeZone) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "A time poll needs a time zone",
+        });
+      }
+      const timeZone = isTimePoll ? (input.timeZone ?? null) : null;
+      const displayTimeZone = isTimePoll
+        ? (input.displayTimeZone ?? null)
+        : null;
 
       const optionsData = input.options.map((option) => ({
         startTime: wallTimeToInstant(
@@ -320,6 +328,7 @@ export const polls = router({
               id: pollId,
               title,
               timeZone,
+              displayTimeZone,
               location,
               conferencing,
               description,
@@ -427,6 +436,7 @@ export const polls = router({
           conferencingProvider: conferencing?.provider ?? null,
           hasDescription: !!description,
           timezone: input.timeZone,
+          displayTimeZone,
           disableComments: poll.disableComments,
           allowTentativeVotes: poll.allowTentativeVotes,
           hideParticipants: poll.hideParticipants,
@@ -448,6 +458,7 @@ export const polls = router({
         pollId: z.string(),
         title: z.string().trim().optional(),
         timeZone: timeZoneInput,
+        displayTimeZone: timeZoneInput,
         location: z.string().trim().optional(),
         // Omitted leaves it unchanged; null removes it.
         conferencing: pollConferencingSchema.nullable().optional(),
@@ -556,25 +567,6 @@ export const polls = router({
       let savedRequireEmail: boolean | undefined;
 
       await prisma.$transaction(async (tx) => {
-        const newOptions =
-          input.optionsToAdd?.map((optionValue) => {
-            const [start, end] = optionValue.split("/");
-
-            if (end) {
-              return {
-                startTime: wallTimeToInstant(start, input.timeZone ?? "UTC"),
-                duration: wallTimeDiffInMinutes(start, end),
-                pollId,
-              };
-            } else {
-              return {
-                startTime: wallTimeToInstant(start, "UTC"),
-                duration: 0,
-                pollId,
-              };
-            }
-          }) ?? [];
-
         // Lock the poll row for the rest of the transaction. Concurrent edits
         // then queue, so each reads the values the previous one committed and
         // records the right previous value. It is also the lock vote writes
@@ -592,6 +584,8 @@ export const polls = router({
             conferencing: true,
             description: true,
             timeZone: true,
+            displayTimeZone: true,
+            floating: true,
             hideParticipants: true,
             hideScores: true,
             disableComments: true,
@@ -607,6 +601,31 @@ export const polls = router({
         if (!prior) {
           throw new TRPCError({ code: "NOT_FOUND" });
         }
+
+        // Timed options are written in the submitted entry zone, or the
+        // stored one when the edit omits it. A floating poll has none, so its
+        // wall times stay labelled UTC.
+        const entryTimeZone =
+          input.timeZone === undefined ? prior.timeZone : input.timeZone;
+
+        const newOptions =
+          input.optionsToAdd?.map((optionValue) => {
+            const [start, end] = optionValue.split("/");
+
+            if (end) {
+              return {
+                startTime: wallTimeToInstant(start, entryTimeZone ?? "UTC"),
+                duration: wallTimeDiffInMinutes(start, end),
+                pollId,
+              };
+            } else {
+              return {
+                startTime: wallTimeToInstant(start, "UTC"),
+                duration: 0,
+                pollId,
+              };
+            }
+          }) ?? [];
 
         // Turning the tentative option off would strand votes already cast as
         // "if need be": they stay valid and visible, but their owner could no
@@ -704,6 +723,27 @@ export const polls = router({
         });
         const kind = (maxDuration._max.duration ?? 0) > 0 ? "time" : "date";
 
+        // The effective persisted timeZone: forced null for date-only polls,
+        // untouched when the input omits it.
+        const nextTimeZone = kind === "time" ? entryTimeZone : null;
+
+        // Only a legacy floating poll may stay without a zone. Giving it one
+        // reinterprets its wall times in that zone and ends floating.
+        if (kind === "time" && !nextTimeZone && !prior.floating) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "A time poll needs a time zone",
+          });
+        }
+        const floating = kind === "time" && !nextTimeZone;
+
+        const nextDisplayTimeZone =
+          kind === "time" && !floating
+            ? input.displayTimeZone === undefined
+              ? prior.displayTimeZone
+              : input.displayTimeZone
+            : null;
+
         // Conditional on status so a booking that lands after the check above
         // rolls this edit back instead of it silently missing the event.
         const { count: updated } = await tx.poll.updateMany({
@@ -716,9 +756,9 @@ export const polls = router({
             location: input.location,
             conferencing: conferencing === null ? Prisma.DbNull : conferencing,
             description: input.description,
-            // Date-only polls are floating: keep timeZone null so it stays the
-            // single source of truth for whether options are timezone-bound.
-            timeZone: kind === "time" ? input.timeZone : null,
+            timeZone: nextTimeZone,
+            displayTimeZone: nextDisplayTimeZone,
+            floating,
             hideScores: input.hideScores,
             hideParticipants: input.hideParticipants,
             disableComments: input.disableComments,
@@ -735,15 +775,8 @@ export const polls = router({
           });
         }
 
-        // The effective persisted timeZone: forced null for date-only polls,
-        // untouched when the input omits it.
-        const nextTimeZone =
-          kind === "time"
-            ? input.timeZone === undefined
-              ? prior.timeZone
-              : input.timeZone
-            : null;
-
+        // "Time zone changed" follows the zone viewers see: the display zone,
+        // or for a floating poll the zone that ends floating.
         const changes = getPollChanges({
           prior: {
             title: prior.title,
@@ -752,7 +785,7 @@ export const polls = router({
             conferencing: parsePollConferencing(prior.conferencing, {
               pollId,
             }),
-            timeZone: prior.timeZone,
+            timeZone: prior.floating ? prior.timeZone : prior.displayTimeZone,
             hideParticipants: prior.hideParticipants,
             hideScores: prior.hideScores,
             disableComments: prior.disableComments,
@@ -764,7 +797,7 @@ export const polls = router({
             description: input.description,
             location: input.location,
             conferencing,
-            timeZone: nextTimeZone,
+            timeZone: prior.floating ? nextTimeZone : nextDisplayTimeZone,
             hideParticipants: input.hideParticipants,
             hideScores: input.hideScores,
             disableComments: input.disableComments,
@@ -891,6 +924,7 @@ export const polls = router({
         (input.optionsToAdd && input.optionsToAdd.length > 0);
       const hasSettingsUpdate =
         input.timeZone !== undefined ||
+        input.displayTimeZone !== undefined ||
         input.hideParticipants !== undefined ||
         input.disableComments !== undefined ||
         input.allowTentativeVotes !== undefined ||

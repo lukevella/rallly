@@ -23,7 +23,10 @@ import {
 import { useParticipants, usePoll } from "@/features/poll/client";
 import { PollDetailsForm } from "@/features/poll/components/forms/poll-details-form";
 import PollOptionsForm from "@/features/poll/components/forms/poll-options-form/poll-options-form";
-import { isAllDay } from "@/features/poll/components/forms/poll-options-form/utils";
+import {
+  isAllDay,
+  toPollTimeZones,
+} from "@/features/poll/components/forms/poll-options-form/utils";
 import { PollSettingsForm } from "@/features/poll/components/forms/poll-settings";
 import type {
   NewEventData,
@@ -81,10 +84,8 @@ function getDefaultValues(poll: PollDetails): NewEventData {
         : { type: "date" as const, date: start.slice(0, 10) };
     }),
     timeZone: poll.timeZone ?? "",
-    // A timed poll with no stored zone was locked to a single wall-clock time.
-    // All-day polls are neutral (lock doesn't apply).
-    lockTimeZone:
-      !poll.timeZone && poll.options.some((option) => option.duration > 0),
+    // A floating poll was locked to a single wall-clock time.
+    lockTimeZone: poll.floating || !!poll.displayTimeZone,
     duration: poll.options[0]?.duration || 60,
     hideParticipants: poll.hideParticipants,
     hideScores: poll.hideScores,
@@ -107,12 +108,17 @@ function getDateChanges({
   data: PollOptionsData;
   fallbackTimeZone: string;
 }) {
-  // The submitted frame for the options: null when locked or all-day
-  // (floating), else the organizer's zone.
-  const timeZone =
-    !data.lockTimeZone && !isAllDay(data.options)
-      ? data.timeZone || fallbackTimeZone
-      : null;
+  // The submitted frame for the options: the entry zone, or null when
+  // all-day or when a floating poll stays locked (unlocking anchors it).
+  const keepFloating =
+    poll.floating && data.lockTimeZone && !isAllDay(data.options);
+  const { timeZone, displayTimeZone } = keepFloating
+    ? { timeZone: null, displayTimeZone: null }
+    : toPollTimeZones({
+        options: data.options,
+        timeZone: data.timeZone || fallbackTimeZone,
+        lockTimeZone: data.lockTimeZone,
+      });
 
   const encodedOptions = data.options.map(encodeDateOption);
 
@@ -121,6 +127,7 @@ function getDateChanges({
   // keeps the displayed times put (3pm stays 3pm). Otherwise only what the
   // organizer edited is touched.
   const frameChanged = timeZone !== poll.timeZone;
+  const displayChanged = displayTimeZone !== poll.displayTimeZone;
 
   const optionsToDelete = frameChanged
     ? poll.options
@@ -140,13 +147,14 @@ function getDateChanges({
 
   if (
     !frameChanged &&
+    !displayChanged &&
     optionsToDelete.length === 0 &&
     optionsToAdd.length === 0
   ) {
     return null;
   }
 
-  return { timeZone, optionsToDelete, optionsToAdd };
+  return { timeZone, displayTimeZone, optionsToDelete, optionsToAdd };
 }
 
 const detailFields = [
@@ -221,6 +229,7 @@ export function EditPoll({
     });
     if (dateChanges) {
       input.timeZone = dateChanges.timeZone;
+      input.displayTimeZone = dateChanges.displayTimeZone;
       input.optionsToDelete = dateChanges.optionsToDelete.map(({ id }) => id);
       input.optionsToAdd = dateChanges.optionsToAdd;
     }

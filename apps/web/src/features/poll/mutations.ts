@@ -26,6 +26,7 @@ export type CreatePollParams = {
   location?: string;
   conferencing?: PollConferencing;
   timeZone?: string;
+  displayTimeZone?: string | null;
   requireParticipantEmail?: boolean;
   hideParticipants?: boolean;
   hideScores?: boolean;
@@ -101,6 +102,7 @@ export const createPoll = async ({
   location,
   conferencing,
   timeZone,
+  displayTimeZone = null,
   requireParticipantEmail,
   hideParticipants,
   hideScores,
@@ -110,6 +112,7 @@ export const createPoll = async ({
   spaceId,
 }: CreatePollParams) => {
   const kind = options.some((o) => o.duration > 0) ? "time" : "date";
+  const floating = kind === "time" && !timeZone;
 
   const poll = await prisma.$transaction(async (tx) => {
     await assertOpenPollCapacity(tx, { userId, spaceId });
@@ -122,6 +125,8 @@ export const createPoll = async ({
         location,
         conferencing,
         timeZone,
+        displayTimeZone: kind === "time" && !floating ? displayTimeZone : null,
+        floating,
         requireParticipantEmail,
         hideParticipants,
         hideScores,

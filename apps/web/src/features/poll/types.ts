@@ -21,6 +21,8 @@ export type PollDetails = {
   requireParticipantEmail: boolean;
   muted: boolean;
   timeZone: string | null;
+  displayTimeZone: string | null;
+  floating: boolean;
   userId: string | null;
   spaceId: string | null;
   options: { id: string; startTime: Date; duration: number }[];
