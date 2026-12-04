@@ -219,6 +219,7 @@ function buildInvites({
 class ScheduleRefused extends Error {
   constructor(
     readonly reason:
+      | "notFound"
       | "alreadyScheduled"
       | "optionNotFound"
       | "unknownParticipants",
@@ -460,14 +461,19 @@ export async function schedulePoll({
       // Everything read before the meeting was minted may have changed while
       // the provider call ran. Under the row lock that option edits, votes
       // and responses take, the booking is checked and built from what is
-      // committed now: a competing booking or a removed option or selected
+      // committed now: a deletion, a competing booking or a removed option or selected
       // participant is refused, and the invites, recipients and RSVP
       // statuses use the current responses. A meeting minted for a refused
       // booking stays with the provider: there is no API here to delete it.
-      const [locked] = await tx.$queryRaw<{ status: string }[]>`
-        SELECT status FROM polls WHERE id = ${poll.id} FOR UPDATE
+      const [locked] = await tx.$queryRaw<
+        { status: string; deleted: boolean }[]
+      >`
+        SELECT status, deleted FROM polls WHERE id = ${poll.id} FOR UPDATE
       `;
-      if (locked?.status === "scheduled") {
+      if (!locked || locked.deleted) {
+        throw new ScheduleRefused("notFound");
+      }
+      if (locked.status === "scheduled") {
         throw new ScheduleRefused("alreadyScheduled");
       }
       const unchangedOption = await tx.option.findFirst({
