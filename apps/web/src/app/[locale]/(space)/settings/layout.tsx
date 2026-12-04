@@ -5,7 +5,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -18,14 +17,10 @@ import { ArrowLeftIcon, SettingsIcon } from "lucide-react";
 import type React from "react";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { PastDueAlert } from "@/features/billing/components/past-due-alert";
+import { SettingsSearch } from "@/features/navigation/components/settings-search";
 import { NavUser } from "@/features/user/components/nav-user";
 import { Trans } from "@/i18n/client";
-import { isFeatureEnabled } from "@/lib/feature-flags/server";
-import {
-  AccountSidebarMenu,
-  DeveloperSidebarMenu,
-  SpaceSidebarMenu,
-} from "./components/sidebar";
+import { SettingsSidebarMenu } from "./components/sidebar";
 
 export default function Layout({ children }: { children?: React.ReactNode }) {
   return (
@@ -55,28 +50,13 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
+          <div className="px-2 pb-2">
+            <SettingsSearch />
+          </div>
         </SidebarHeader>
         <SidebarSeparator />
         <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel>
-              <Trans i18nKey="account" defaults="Account" />
-            </SidebarGroupLabel>
-            <SidebarGroupContent>
-              <AccountSidebarMenu
-                showConferencing={isFeatureEnabled("conferencing")}
-              />
-            </SidebarGroupContent>
-          </SidebarGroup>
-          <SidebarGroup>
-            <SidebarGroupLabel>
-              <Trans i18nKey="space" defaults="Space" />
-            </SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SpaceSidebarMenu />
-            </SidebarGroupContent>
-          </SidebarGroup>
-          <DeveloperSidebarMenu />
+          <SettingsSidebarMenu />
         </SidebarContent>
         <SidebarFooter>
           <NavUser />

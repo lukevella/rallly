@@ -12,7 +12,7 @@ import { Trans, useTranslation } from "@/i18n/client";
 
 // The platform is only known in the browser; render nothing until mount so
 // the server and client agree.
-function ShortcutHint() {
+export function ShortcutHint() {
   const [modifier, setModifier] = React.useState<string | null>(null);
   React.useEffect(() => {
     setModifier(navigator.userAgent.includes("Mac") ? "⌘" : "Ctrl+");
