@@ -50,7 +50,7 @@ export const AddCitiesIllustration = () => (
   <DemoScreen className="w-full p-4">
     <div className="flex items-center justify-between">
       <Bar className="w-14 bg-gray-400" />
-      <Chip className="ring-2 ring-primary/40">
+      <Chip className="bg-gray-200">
         <PlusIcon className="size-3" />
         <Bar className="w-10 bg-gray-400" />
       </Chip>
@@ -92,7 +92,7 @@ const PICKED = 18;
 export const PickDateIllustration = () => (
   <DemoScreen className="w-full p-4">
     <div className="flex gap-1.5">
-      <Chip className="ring-2 ring-primary/40">
+      <Chip className="bg-gray-200">
         <CalendarIcon className="size-3" />
         <Bar className="w-10 bg-gray-400" />
       </Chip>
