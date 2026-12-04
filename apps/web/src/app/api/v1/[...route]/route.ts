@@ -1260,7 +1260,7 @@ app.post(
   rateLimit,
   describeRoute({
     tags: ["Polls"],
-    summary: "Invite someone to a poll",
+    summary: "Create an invite",
     description: [
       "Invites one person to an open poll by email and responds with `201 Created` and the invite. The poll must belong to the space associated with the API key.",
       "",
