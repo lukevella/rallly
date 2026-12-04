@@ -596,12 +596,10 @@ test.describe("cross-timezone poll admin pages", () => {
 
   test("pinned poll overview shows its top date in the pinned zone", async () => {
     await page.goto(`/polls/${ADMIN_PINNED_POLL_ID}`);
-    const pinnedTime = await formatTimeInPage(
-      page,
-      ZONED_POLL_START.toISOString(),
-      ZONE_A,
-    ); // 9:45 PM
-    await expect(page.locator("#poll-top-dates")).toContainText(pinnedTime);
+    // The poll's zone (Kathmandu), not the host's (17:00) or the browser's.
+    await expect(page.getByRole("region", { name: "Top dates" })).toContainText(
+      "21:45",
+    );
   });
 
   test("poll admin pages have no time zone picker", async () => {
