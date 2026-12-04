@@ -1,7 +1,16 @@
 "use client";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
+import { Button } from "@rallly/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@rallly/ui/popover";
+import React from "react";
 import { UsageDonut } from "@/components/usage-donut";
+import { showPayWall } from "@/features/billing/client";
 import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import { Trans } from "@/i18n/client";
 import { useDateTimeConfig } from "@/lib/datetime/client";
@@ -11,15 +20,16 @@ import { formatDate } from "@/lib/datetime/format";
 const NEAR_LIMIT_SHARE = 0.9;
 
 /**
- * How many email invites the space has left this month. The allowance and
- * when it resets are in the tooltip.
+ * How many email invites the space has left this month. Only free spaces have
+ * a monthly allowance, so the popover offers Pro's unlimited invites.
  */
 export function InviteEmailUsage({ usage }: { usage: EmailInviteUsage }) {
   const { locale } = useDateTimeConfig();
+  const [open, setOpen] = React.useState(false);
   const remaining = Math.max(usage.limit - usage.used, 0);
   return (
-    <Tooltip>
-      <TooltipTrigger
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
         render={
           <button
             type="button"
@@ -37,26 +47,41 @@ export function InviteEmailUsage({ usage }: { usage: EmailInviteUsage }) {
           defaults="{remaining, plural, one {# invite left} other {# invites left}}"
           values={{ remaining }}
         />
-      </TooltipTrigger>
-      <TooltipContent>
-        <p>
-          <Trans
-            i18nKey="inviteEmailUsageDetail"
-            defaults="{remaining, number} of {limit, number} invites left this month"
-            values={{ remaining, limit: usage.limit }}
-          />
-        </p>
-        <p className="opacity-70">
-          <Trans
-            i18nKey="inviteEmailUsageResets"
-            defaults="Resets {date}"
-            // The month turns over at midnight UTC.
-            values={{
-              date: formatDate(usage.resetsAt, { preset: "monthDay", locale }),
-            }}
-          />
-        </p>
-      </TooltipContent>
-    </Tooltip>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-72 gap-4">
+        <div className="space-y-1">
+          <PopoverTitle>
+            <Trans
+              i18nKey="inviteEmailUsageDetail"
+              defaults="{remaining, number} of {limit, number} invites left this month"
+              values={{ remaining, limit: usage.limit }}
+            />
+          </PopoverTitle>
+          <PopoverDescription>
+            <Trans
+              i18nKey="inviteEmailUsageUpgradeHint"
+              defaults="Resets {date}. Upgrade to Pro for unlimited email invites."
+              // The month turns over at midnight UTC.
+              values={{
+                date: formatDate(usage.resetsAt, {
+                  preset: "monthDay",
+                  locale,
+                }),
+              }}
+            />
+          </PopoverDescription>
+        </div>
+        <Button
+          size="sm"
+          className="self-start"
+          onClick={() => {
+            setOpen(false);
+            showPayWall({ from: "invite-usage-meter" });
+          }}
+        >
+          <Trans i18nKey="upgradeToPro" defaults="Upgrade to Pro" />
+        </Button>
+      </PopoverContent>
+    </Popover>
   );
 }

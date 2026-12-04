@@ -507,7 +507,7 @@
   "inviteCanceledSuccess": "Invite canceled successfully",
   "inviteEmailUsageDetail": "{remaining, number} of {limit, number} invites left this month",
   "inviteEmailUsageLeft": "{remaining, plural, one {# invite left} other {# invites left}}",
-  "inviteEmailUsageResets": "Resets {date}",
+  "inviteEmailUsageUpgradeHint": "Resets {date}. Upgrade to Pro for unlimited email invites.",
   "inviteeRowOptions": "Options for {email}",
   "inviteFailed": "Failed to send invitation",
   "inviteHelpChangeDescription": "You can edit it while the poll is open. Add your email and we'll send you a link to edit it from any device.",
