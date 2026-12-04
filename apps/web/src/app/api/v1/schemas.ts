@@ -181,7 +181,7 @@ const pollSettingsFields = {
   }),
   conferencing: pollConferencingSchema.optional().meta({
     description:
-      "The video call for the event. `meet`, `zoom`, `teams` and `webex` need the organizer to have connected that account in their Conferencing settings; the meeting link is created when the poll is finalized. `custom` names any call, with an optional link participants join with.",
+      "The video call for the event. `meet`, `zoom`, `teams` and `webex` need the organizer to have connected that account in their Conferencing settings; the meeting link is created when the poll is scheduled. `custom` names any call, with an optional link participants join with.",
     examples: [
       { provider: "zoom" },
       {
@@ -446,7 +446,7 @@ const pollSchema = z
     location: z.string().nullable().meta({ example: "Conference Room A" }),
     conferencing: pollConferencingSchema.nullable().meta({
       description:
-        "The video call for the event, or `null`. A `meet`, `zoom`, `teams` or `webex` entry has no link until the poll is finalized; a `custom` entry carries the organizer's label and, when given, the link.",
+        "The video call for the event, or `null`. A `meet`, `zoom`, `teams` or `webex` entry has no link until the poll is scheduled; a `custom` entry carries the organizer's label and, when given, the link.",
       example: { provider: "zoom" },
     }),
     timeZone: z.string().nullable().meta({ example: "Europe/London" }),
@@ -711,3 +711,63 @@ export const createPollInviteSuccessResponseSchema = z
     data: pollInviteSchema,
   })
   .meta({ id: "CreatePollInviteResponse" });
+
+export const schedulePollInputSchema = z
+  .strictObject({
+    optionId: z.string().min(1).meta({
+      description:
+        "The option to schedule the poll on. Must be one of the poll's `options`.",
+      example: "cm5h8x2k40000q9l4f7e2d3an",
+    }),
+    notify: z.enum(["none", "all", "selected"]).default("none").meta({
+      description:
+        "Who Rallly emails the chosen time to. `none` (the default) emails nobody. `all` emails every participant with an email address at the moment the poll is scheduled, including anyone who responded after you last fetched the participants. `selected` emails only the participants in `notifyParticipantIds`.",
+      example: "selected",
+    }),
+    notifyParticipantIds: z
+      .array(z.string().min(1))
+      .min(1)
+      .optional()
+      .meta({
+        description:
+          "The participants to email. Required when `notify` is `selected` and not allowed otherwise. Every id must be a participant of the poll; participants without an email address are skipped.",
+        example: ["cm5h8x2k40001q9l4a1b2c3d4"],
+      }),
+  })
+  .superRefine((input, ctx) => {
+    if (input.notify === "selected" && !input.notifyParticipantIds) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["notifyParticipantIds"],
+        message: 'Required when notify is "selected"',
+      });
+    }
+    if (input.notify !== "selected" && input.notifyParticipantIds) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["notifyParticipantIds"],
+        message: 'Only allowed when notify is "selected"',
+      });
+    }
+  })
+  .meta({ id: "SchedulePollInput" });
+
+export const schedulePollSuccessResponseSchema = z
+  .object({
+    data: z.object({
+      pollId: z.string().meta({ example: "Xk3pQ9vLm2Ab" }),
+      optionId: z.string().meta({ example: "cm5h8x2k40000q9l4f7e2d3an" }),
+      status: z.literal("scheduled").meta({ example: "scheduled" }),
+      notifyParticipantIds: z.array(z.string()).meta({
+        description:
+          "The participants the request chose to tell, resolved to ids. The `poll.scheduled` webhook carries the same list.",
+        example: ["cm5h8x2k40001q9l4a1b2c3d4"],
+      }),
+      skippedNotificationCount: z.int().nonnegative().meta({
+        description:
+          "How many of the chosen participants Rallly did not email because the poll organizer's daily email allowance was used up. Always `0` when the space sends its own participant emails.",
+        example: 0,
+      }),
+    }),
+  })
+  .meta({ id: "SchedulePollResponse" });

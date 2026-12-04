@@ -15,6 +15,7 @@ const mockTrack = vi.fn();
 const mockIdentifyGroup = vi.fn();
 const mockQueueApiPollQuotaWarning = vi.fn();
 const mockSendPollInvite = vi.fn();
+const mockSchedulePoll = vi.fn();
 const enabledFeatures = vi.hoisted(() => new Set<string>());
 
 const mockGetAvailableConferencingProviders = vi.fn(() => [] as string[]);
@@ -57,6 +58,10 @@ vi.mock("@/features/poll/data", () => ({
 
 vi.mock("@/features/poll/invite/mutations", () => ({
   sendPollInvite: (...args: unknown[]) => mockSendPollInvite(...args),
+}));
+
+vi.mock("@/features/poll/schedule/mutations", () => ({
+  schedulePoll: (...args: unknown[]) => mockSchedulePoll(...args),
 }));
 
 vi.mock("@/features/space/member/data", () => ({
@@ -139,6 +144,7 @@ import {
   getPollResultsSuccessResponseSchema,
   listPollsSuccessResponseSchema,
   pollResponseSchema,
+  schedulePollSuccessResponseSchema,
 } from "../schemas";
 import { app, GET, POST } from "./route";
 
@@ -3602,6 +3608,157 @@ describe("API v1 - /polls", () => {
 
       expect(res.status).toBe(401);
       expect(mockSendPollInvite).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("Schedule poll", () => {
+    const schedule = (body: unknown) =>
+      app.request("/v1/polls/test-poll-id/schedule", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${testApiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+
+    beforeEach(() => {
+      mockSchedulePoll.mockResolvedValue({
+        ok: true,
+        scheduledEvent: {
+          id: "event-1",
+          start: new Date("2025-01-15T09:00:00Z"),
+          end: new Date("2025-01-15T09:30:00Z"),
+          allDay: false,
+          timeZone: "Europe/London",
+        },
+        notifyParticipantIds: [],
+        skippedNotifications: 0,
+        participantCount: 2,
+      });
+    });
+
+    it("should notify nobody by default, scoped to the key's space and scheduled as the owner", async () => {
+      const res = await schedule({ optionId: "option-1" });
+
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expectMatchesContract(schedulePollSuccessResponseSchema, json);
+      expect(json.data).toEqual({
+        pollId: "test-poll-id",
+        optionId: "option-1",
+        status: "scheduled",
+        notifyParticipantIds: [],
+        skippedNotificationCount: 0,
+      });
+      expect(mockSchedulePoll).toHaveBeenCalledWith({
+        pollId: "test-poll-id",
+        optionId: "option-1",
+        userId: "test-user-id",
+        spaceId: "test-space-id",
+        notify: { mode: "none" },
+        source: "api",
+      });
+    });
+
+    it("should pass notify all through", async () => {
+      mockSchedulePoll.mockResolvedValue({
+        ok: true,
+        scheduledEvent: {
+          id: "event-1",
+          start: new Date("2025-01-15T00:00:00Z"),
+          end: new Date("2025-01-16T00:00:00Z"),
+          allDay: true,
+          timeZone: null,
+        },
+        notifyParticipantIds: ["p1", "p2"],
+        skippedNotifications: 1,
+        participantCount: 2,
+      });
+
+      const res = await schedule({ optionId: "option-1", notify: "all" });
+
+      expect(res.status).toBe(200);
+      expect((await res.json()).data).toMatchObject({
+        notifyParticipantIds: ["p1", "p2"],
+        skippedNotificationCount: 1,
+      });
+      expect(mockSchedulePoll.mock.calls[0]?.[0].notify).toEqual({
+        mode: "all",
+      });
+    });
+
+    it("should pass the selected participants through", async () => {
+      await schedule({
+        optionId: "option-1",
+        notify: "selected",
+        notifyParticipantIds: ["p1"],
+      });
+
+      expect(mockSchedulePoll.mock.calls[0]?.[0].notify).toEqual({
+        mode: "selected",
+        participantIds: ["p1"],
+      });
+    });
+
+    it.each([
+      ["a missing optionId", {}],
+      ["selected without ids", { optionId: "o", notify: "selected" }],
+      [
+        "selected with an empty list",
+        { optionId: "o", notify: "selected", notifyParticipantIds: [] },
+      ],
+      [
+        "ids without selected",
+        { optionId: "o", notify: "all", notifyParticipantIds: ["p1"] },
+      ],
+      [
+        "ids with the default mode",
+        { optionId: "o", notifyParticipantIds: ["p1"] },
+      ],
+      ["an unknown mode", { optionId: "o", notify: "everyone" }],
+      ["an unknown field", { optionId: "o", notifyAll: true }],
+    ])("should reject %s", async (_label, body) => {
+      const res = await schedule(body);
+      await expectErrorEnvelope(res, { status: 400, code: "VALIDATION_ERROR" });
+      expect(mockSchedulePoll).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["notFound", 404, "POLL_NOT_FOUND"],
+      ["optionNotFound", 400, "OPTION_NOT_FOUND"],
+      ["unknownParticipants", 400, "UNKNOWN_PARTICIPANT"],
+      ["alreadyScheduled", 409, "POLL_ALREADY_SCHEDULED"],
+    ])("should map %s to %i %s", async (reason, status, code) => {
+      mockSchedulePoll.mockResolvedValue({ ok: false, reason });
+      const res = await schedule({ optionId: "option-1" });
+      await expectErrorEnvelope(res, { status, code });
+    });
+
+    it.each([
+      ["CONFERENCING_NOT_CONNECTED", 400],
+      ["CONFERENCING_CANNOT_HOST", 400],
+      ["CONFERENCING_FAILED", 502],
+    ])("should map a conferencing failure %s to %i", async (code, status) => {
+      mockSchedulePoll.mockResolvedValue({
+        ok: false,
+        reason: "conferencingFailed",
+        code,
+        message: `Zoom meeting could not be created (${code})`,
+      });
+      const res = await schedule({ optionId: "option-1" });
+      await expectErrorEnvelope(res, { status, code });
+    });
+
+    it("should return 401 without authorization", async () => {
+      const res = await app.request("/v1/polls/test-poll-id/schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ optionId: "option-1" }),
+      });
+
+      expect(res.status).toBe(401);
+      expect(mockSchedulePoll).not.toHaveBeenCalled();
     });
   });
 
