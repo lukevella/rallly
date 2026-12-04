@@ -140,6 +140,7 @@ export function MutedPollMetadata() {
               size="sm"
               className="self-start"
               loading={setPollMuted.isPending}
+              disabled={setPollMuted.isPending}
               onClick={() => {
                 setPollMuted.mutate({ pollId: poll.id, muted: false });
               }}
