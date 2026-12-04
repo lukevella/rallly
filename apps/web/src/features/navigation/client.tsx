@@ -179,7 +179,12 @@ export const useSettingsMenu = (): SettingsGroup[] => {
   const { t } = useTranslation();
   const { data: space, getMemberAbility } = useSpace();
   const user = useAuthedUser();
-  const { spacesAlwaysShared } = useInstancePolicy();
+  const {
+    spacesAlwaysShared,
+    spaceBrandingAllowed,
+    spaceAttributionConfigurable,
+  } = useInstancePolicy();
+  const isEmailLoginEnabled = useFeatureFlag("emailLogin");
   const isCalendarsEnabled = useFeatureFlag("calendars");
   const isConferencingEnabled = useFeatureFlag("conferencing");
   const isEventTypesEnabled = useFeatureFlag("eventTypes");
@@ -258,16 +263,19 @@ export const useSettingsMenu = (): SettingsGroup[] => {
         label: t("security", { defaultValue: "Security" }),
         href: "/settings/security",
         icon: LockIcon,
-        sections: [
-          {
-            id: "password",
-            label: t("password", { defaultValue: "Password" }),
-          },
-          {
-            id: "linked-accounts",
-            label: t("linkedAccounts", { defaultValue: "Linked accounts" }),
-          },
-        ],
+        // The security page shows neither when sign in is SSO only
+        sections: isEmailLoginEnabled
+          ? [
+              {
+                id: "password",
+                label: t("password", { defaultValue: "Password" }),
+              },
+              {
+                id: "linked-accounts",
+                label: t("linkedAccounts", { defaultValue: "Linked accounts" }),
+              },
+            ]
+          : [],
       },
       ...(isCalendarsEnabled
         ? [
@@ -316,20 +324,32 @@ export const useSettingsMenu = (): SettingsGroup[] => {
         sections: [
           { id: "details", label: t("details", { defaultValue: "Details" }) },
           { id: "logo", label: t("logo", { defaultValue: "Logo" }) },
-          {
-            id: "custom-branding",
-            label: t("customBranding", { defaultValue: "Custom branding" }),
-          },
-          {
-            id: "primary-color",
-            label: t("primaryColor", { defaultValue: "Primary color" }),
-          },
-          {
-            id: "remove-attribution",
-            label: t("removeAttribution", {
-              defaultValue: "Remove attribution",
-            }),
-          },
+          // Mirrors the branding section: the instance can own branding,
+          // and attribution is not always configurable
+          ...(spaceBrandingAllowed
+            ? [
+                {
+                  id: "custom-branding",
+                  label: t("customBranding", {
+                    defaultValue: "Custom branding",
+                  }),
+                },
+                {
+                  id: "primary-color",
+                  label: t("primaryColor", { defaultValue: "Primary color" }),
+                },
+                ...(spaceAttributionConfigurable
+                  ? [
+                      {
+                        id: "remove-attribution",
+                        label: t("removeAttribution", {
+                          defaultValue: "Remove attribution",
+                        }),
+                      },
+                    ]
+                  : []),
+              ]
+            : []),
           ...(!spacesAlwaysShared
             ? [
                 {
@@ -442,6 +462,9 @@ export const useSettingsMenu = (): SettingsGroup[] => {
     t,
     space.name,
     spacesAlwaysShared,
+    spaceBrandingAllowed,
+    spaceAttributionConfigurable,
+    isEmailLoginEnabled,
     isCalendarsEnabled,
     isConferencingEnabled,
     isEventTypesEnabled,

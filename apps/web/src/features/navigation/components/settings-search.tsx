@@ -9,12 +9,17 @@ import {
   CommandItem,
   CommandList,
   CommandShortcut,
+  commandKeywordFilter,
 } from "@rallly/ui/command";
 import { useDialog } from "@rallly/ui/dialog";
 import { useSidebar } from "@rallly/ui/sidebar";
 import { useRouter } from "next/navigation";
 import React from "react";
-import { useSettingsMenu } from "@/features/navigation/client";
+import {
+  CommandMenuContext,
+  useCommandMenu,
+  useSettingsMenu,
+} from "@/features/navigation/client";
 import { SEARCH_QUERY_MAX_LENGTH } from "@/features/navigation/constants";
 import { Trans, useTranslation } from "@/i18n/client";
 import { CommandGlobalShortcut } from "./command-menu/command-global-shortcut";
@@ -24,8 +29,15 @@ import { SearchIconButton } from "./command-menu/search-button";
  * Search across the settings pages and the settings on them. With an empty
  * query it lists the pages; typing also matches individual settings, so a
  * setting is found by its own name rather than the page it lives on.
+ *
+ * Mounted outside the sidebar: on small screens the sidebar is a sheet that
+ * unmounts when closed, which would take the shortcut with it.
  */
-export function SettingsSearch() {
+export function SettingsSearchProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const groups = useSettingsMenu();
@@ -62,16 +74,17 @@ export function SettingsSearch() {
 
   const handleSelect = (href: string, type: "page" | "setting") => {
     posthog?.capture("settings_search:item_select", { type });
-    dismiss();
+    close();
     setOpenMobile(false);
     router.push(href);
   };
 
   return (
-    <>
+    <CommandMenuContext.Provider value={{ open }}>
       <CommandGlobalShortcut trigger={open} />
-      <SearchIconButton onClick={open} />
+      {children}
       <CommandDialog
+        filter={commandKeywordFilter}
         open={dialogProps.open}
         onOpenChange={(nextOpen) => (nextOpen ? open() : close())}
         title={<Trans i18nKey="searchSettings" defaults="Search settings" />}
@@ -132,6 +145,11 @@ export function SettingsSearch() {
           ))}
         </CommandList>
       </CommandDialog>
-    </>
+    </CommandMenuContext.Provider>
   );
+}
+
+export function SettingsSearchButton() {
+  const { open } = useCommandMenu();
+  return <SearchIconButton onClick={open} />;
 }
