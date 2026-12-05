@@ -99,7 +99,7 @@ export function CurrencySelect({ label }: { label: string }) {
     >
       <SelectTrigger
         aria-label={label}
-        className="-ml-2 bg-transparent px-2 shadow-none ring-0 hover:bg-gray-200/60"
+        className="-ml-2 border-transparent bg-transparent bg-clip-border px-2 shadow-none ring-0 hover:bg-gray-200/60"
       >
         <SelectValue>{currencyLabel(currency, locale)}</SelectValue>
       </SelectTrigger>
