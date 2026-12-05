@@ -237,7 +237,7 @@ export default async function Page(props: {
             i18n={i18n}
             ns="home"
             i18nKey="timeZonePlannerIntro"
-            defaults="A world clock and meeting scheduler for time zones: compare working hours across cities and find a time that works for everyone. Drag the highlighted slot to see each person's local time, then copy the times into your invite."
+            defaults="Plan international meetings with people in other countries and across different time zones. Add a city for each person to find a suitable time that works for everyone. Copy and share a summary of the times in each location."
           />
         </p>
         <TimeZonePlanner
@@ -245,6 +245,26 @@ export default async function Page(props: {
           labels={labels}
           className="-mx-4 mt-8 sm:mx-0 sm:mt-12 sm:shadow-sm"
         />
+        <p className="mt-5 text-center text-gray-500 text-sm">
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="home"
+            i18nKey="timeZonePlannerDesignCredit"
+            defaults="Designed by <a>{name}</a>"
+            values={{ name: "Charles Postiaux" }}
+            components={{
+              a: (
+                <a
+                  href="https://x.com/PostiauxCharles/status/2128120147001163989"
+                  target="_blank"
+                  rel="noopener"
+                  className="underline underline-offset-2 hover:text-gray-800"
+                />
+              ),
+            }}
+          />
+        </p>
       </Section>
 
       <Section>

@@ -269,7 +269,7 @@ function CommentsSheetInner({ className }: { className?: string }) {
         />
       </Button>
       <Sheet {...dialog.dialogProps}>
-        <SheetContent className="flex flex-col p-4 sm:max-w-md sm:p-6">
+        <SheetContent className="sm:max-w-md">
           <SheetHeader>
             <SheetTitle>
               <Trans i18nKey="comments" defaults="Comments" />
@@ -282,7 +282,7 @@ function CommentsSheetInner({ className }: { className?: string }) {
             </SheetDescription>
           </SheetHeader>
           {!poll.event ? (
-            <div className="pb-4">
+            <div className="border-b p-4 sm:px-6">
               {hasCommented ? (
                 <div className="flex items-center gap-2 rounded-lg border bg-muted/50 p-3 text-muted-foreground text-sm">
                   <CheckCircle2Icon className="size-4 text-green-600 dark:text-green-500" />
@@ -296,7 +296,7 @@ function CommentsSheetInner({ className }: { className?: string }) {
               )}
             </div>
           ) : null}
-          <div className="-mx-4 -mb-4 flex grow flex-col overflow-y-auto border-t px-4 pt-4 sm:-mx-6 sm:-mb-6 sm:px-6">
+          <div className="flex grow flex-col overflow-y-auto px-4 pt-4 sm:px-6">
             <div className="flex grow flex-col pb-4 sm:pb-6">
               {count > 0 ? (
                 <div className="divide-y">

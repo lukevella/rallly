@@ -4,6 +4,7 @@ import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import { XIcon } from "lucide-react";
 import type { City } from "./cities";
+import { PendingText } from "./pending-text";
 import {
   formatUtcOffset,
   getOffsetMinutes,
@@ -32,6 +33,7 @@ export function PlannerRow({
   hour12,
   highlight,
   dragging,
+  ready,
   labels,
   onRemove,
 }: {
@@ -45,6 +47,8 @@ export function PlannerRow({
   hour12: boolean;
   highlight: "default" | "success";
   dragging: boolean;
+  /** False until the visitor's zone and link state apply; the server's values hold the space unseen */
+  ready: boolean;
   labels: { removeCity: string; to: string };
   onRemove?: () => void;
 }) {
@@ -71,9 +75,12 @@ export function PlannerRow({
       <div className="mb-2 flex items-end justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1">
-            <span className="truncate font-medium text-gray-800">
+            <PendingText
+              ready={ready}
+              className="truncate font-medium text-gray-800"
+            >
               {city.name}
-            </span>
+            </PendingText>
             {onRemove ? (
               <Button
                 variant="ghost"
@@ -87,7 +94,7 @@ export function PlannerRow({
             ) : null}
           </div>
           <div className="flex items-center gap-2 text-gray-500 text-sm tabular-nums">
-            {offset}
+            <PendingText ready={ready}>{offset}</PendingText>
           </div>
         </div>
         <div className="flex shrink-0 items-baseline gap-1.5 whitespace-nowrap">
@@ -96,15 +103,22 @@ export function PlannerRow({
             className={cn(
               "size-2 self-center rounded-full",
               works ? "bg-green-600" : "bg-amber-400",
+              !ready && "invisible",
             )}
           />
-          <span className="font-medium text-gray-800 text-xl tabular-nums tracking-tight sm:text-3xl">
+          <PendingText
+            ready={ready}
+            className="font-medium text-gray-800 text-xl tabular-nums tracking-tight sm:text-3xl"
+          >
             {time.format(slotStart)}
-          </span>
-          <span className="text-gray-500 text-xs tabular-nums sm:text-sm">
+          </PendingText>
+          <PendingText
+            ready={ready}
+            className="text-gray-500 text-xs tabular-nums sm:text-sm"
+          >
             {labels.to} {time.format(slotEnd)}{" "}
             <span className="hidden sm:inline">{weekday.format(slotEnd)}</span>
-          </span>
+          </PendingText>
         </div>
       </div>
       <div
@@ -130,7 +144,12 @@ export function PlannerRow({
               )}
             >
               {cell.hour % 3 === 0 ? (
-                <span className="hidden text-[10px] text-gray-500 tabular-nums leading-none sm:inline">
+                <span
+                  className={cn(
+                    "hidden text-[10px] text-gray-500 tabular-nums leading-none sm:inline",
+                    !ready && "invisible",
+                  )}
+                >
                   {hour12
                     ? cell.hour % 12 || 12
                     : String(cell.hour).padStart(2, "0")}
@@ -143,6 +162,7 @@ export function PlannerRow({
           aria-hidden="true"
           className={cn(
             "pointer-events-none absolute inset-y-0 rounded-md ring-2 ring-inset",
+            !ready && "invisible",
             highlight === "success"
               ? "bg-green-600/10 ring-green-600"
               : "bg-primary/10 ring-primary",

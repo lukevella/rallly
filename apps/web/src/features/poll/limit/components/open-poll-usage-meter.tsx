@@ -12,6 +12,7 @@ import {
 } from "@rallly/ui/popover";
 import React from "react";
 import { LoginLink } from "@/components/login-link";
+import { UsageDonut } from "@/components/usage-donut";
 import { showPayWall } from "@/features/billing/client";
 import { FREE_OPEN_POLL_LIMIT } from "@/features/billing/constants";
 import { OpenPollUsageBar } from "@/features/poll/limit/components/open-poll-usage-bar";
@@ -21,42 +22,6 @@ import {
   isNearOpenPollLimit,
 } from "@/features/poll/limit/utils";
 import { Trans, useTranslation } from "@/i18n/client";
-
-function UsageDonut({
-  value,
-  isAtLimit,
-}: {
-  value: number;
-  isAtLimit: boolean;
-}) {
-  const radius = 6;
-  const circumference = 2 * Math.PI * radius;
-  return (
-    <svg viewBox="0 0 16 16" className="size-4 -rotate-90" aria-hidden="true">
-      <circle
-        cx="8"
-        cy="8"
-        r={radius}
-        fill="none"
-        strokeWidth="2.5"
-        className="stroke-gray-100 dark:stroke-gray-800"
-      />
-      <circle
-        cx="8"
-        cy="8"
-        r={radius}
-        fill="none"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeDasharray={circumference}
-        strokeDashoffset={circumference * (1 - Math.min(value, 1))}
-        className={cn(
-          isAtLimit ? "stroke-destructive-solid" : "stroke-green-500",
-        )}
-      />
-    </svg>
-  );
-}
 
 export function OpenPollUsageMeter({ usage }: { usage: OpenPollUsage }) {
   const { t } = useTranslation();

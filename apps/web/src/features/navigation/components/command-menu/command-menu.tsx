@@ -2,6 +2,7 @@
 
 import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
+import type { CommandFilter } from "@rallly/ui/command";
 import {
   CommandDialog,
   CommandEmpty,
@@ -10,32 +11,26 @@ import {
   CommandItem,
   CommandList,
   CommandShortcut,
+  commandKeywordFilter,
+  commandTrimmedFilter,
 } from "@rallly/ui/command";
 import { useDialog } from "@rallly/ui/dialog";
 import { keepPreviousData, useMutation } from "@tanstack/react-query";
 import type { inferRouterOutputs } from "@trpc/server";
-import type { LucideIcon } from "lucide-react";
 import {
   BarChart2Icon,
-  BellIcon,
-  BoltIcon,
   CalendarIcon,
-  CreditCardIcon,
-  KeyIcon,
   LoaderCircleIcon,
-  LockIcon,
-  PanelsTopLeftIcon,
   PlusIcon,
-  Settings2Icon,
-  ShapesIcon,
-  UserIcon,
-  VideoIcon,
-  WebhookIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React from "react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
-import { CommandMenuContext, useSpaceMenu } from "@/features/navigation/client";
+import {
+  CommandMenuContext,
+  useSettingsMenu,
+  useSpaceMenu,
+} from "@/features/navigation/client";
 import {
   SEARCH_INDEX_STALE_TIME,
   SEARCH_QUERY_MAX_LENGTH,
@@ -44,10 +39,8 @@ import { getEventListStatus } from "@/features/scheduled-event/utils";
 import { setActiveSpaceAction } from "@/features/space/actions";
 import { useSpace } from "@/features/space/client";
 import { SpaceIcon } from "@/features/space/components/space-icon";
-import { useAuthedUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTime } from "@/lib/datetime/client";
-import { useFeatureFlag } from "@/lib/feature-flags/client";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import { trpc } from "@/trpc/client";
 import type { AppRouter } from "@/trpc/routers";
@@ -62,13 +55,6 @@ type SwitchableSpace = {
   image?: string;
 };
 
-type NavigationCommand = {
-  id: string;
-  label: string;
-  href: string;
-  icon: LucideIcon;
-};
-
 function useDebouncedValue<T>(value: T, delay: number) {
   const [debounced, setDebounced] = React.useState(value);
   React.useEffect(() => {
@@ -76,130 +62,6 @@ function useDebouncedValue<T>(value: T, delay: number) {
     return () => clearTimeout(timeout);
   }, [value, delay]);
   return debounced;
-}
-
-function useSettingsCommands(): NavigationCommand[] {
-  const { t } = useTranslation();
-  const { data: space } = useSpace();
-  const user = useAuthedUser();
-  const isCalendarsEnabled = useFeatureFlag("calendars");
-  const isConferencingEnabled = useFeatureFlag("conferencing");
-  const isEventTypesEnabled = useFeatureFlag("eventTypes");
-  const isBillingEnabled = useFeatureFlag("billing");
-  const isApiEnabled = useFeatureFlag("api");
-  const isWebhooksEnabled = useFeatureFlag("webhooks");
-  const isSpaceOwner = space.ownerId === user.id;
-
-  return React.useMemo(
-    () => [
-      {
-        id: "profile",
-        label: t("profile", { defaultValue: "Profile" }),
-        href: "/settings/profile",
-        icon: UserIcon,
-      },
-      {
-        id: "preferences",
-        label: t("preferences", { defaultValue: "Preferences" }),
-        href: "/settings/preferences",
-        icon: Settings2Icon,
-      },
-      ...(isCalendarsEnabled
-        ? [
-            {
-              id: "calendars",
-              label: t("calendars", { defaultValue: "Calendars" }),
-              href: "/settings/calendars",
-              icon: CalendarIcon,
-            },
-          ]
-        : []),
-      ...(isConferencingEnabled
-        ? [
-            {
-              id: "conferencing",
-              label: t("conferencing", { defaultValue: "Conferencing" }),
-              href: "/settings/conferencing",
-              icon: VideoIcon,
-            },
-          ]
-        : []),
-      {
-        id: "security",
-        label: t("security", { defaultValue: "Security" }),
-        href: "/settings/security",
-        icon: LockIcon,
-      },
-      {
-        id: "notifications",
-        label: t("notifications", { defaultValue: "Notifications" }),
-        href: "/settings/notifications",
-        icon: BellIcon,
-      },
-      {
-        id: "spaces",
-        label: t("spaces", { defaultValue: "Spaces" }),
-        href: "/settings/spaces",
-        icon: PanelsTopLeftIcon,
-      },
-      {
-        id: "general",
-        label: t("general", { defaultValue: "General" }),
-        href: "/settings/general",
-        icon: BoltIcon,
-      },
-      ...(isEventTypesEnabled
-        ? [
-            {
-              id: "event-types",
-              label: t("eventTypes", { defaultValue: "Event Types" }),
-              href: "/settings/event-types",
-              icon: ShapesIcon,
-            },
-          ]
-        : []),
-      ...(isBillingEnabled
-        ? [
-            {
-              id: "billing",
-              label: t("billing", { defaultValue: "Billing" }),
-              href: "/settings/billing",
-              icon: CreditCardIcon,
-            },
-          ]
-        : []),
-      ...(isSpaceOwner && isApiEnabled
-        ? [
-            {
-              id: "api-keys",
-              label: t("apiKeys", { defaultValue: "API keys" }),
-              href: "/settings/api-keys",
-              icon: KeyIcon,
-            },
-            ...(isWebhooksEnabled
-              ? [
-                  {
-                    id: "webhooks",
-                    label: t("webhooks", { defaultValue: "Webhooks" }),
-                    href: "/settings/webhooks",
-                    icon: WebhookIcon,
-                  },
-                ]
-              : []),
-          ]
-        : []),
-    ],
-    [
-      t,
-      isCalendarsEnabled,
-      isConferencingEnabled,
-      isEventTypesEnabled,
-      isBillingEnabled,
-      isApiEnabled,
-      isWebhooksEnabled,
-      isSpaceOwner,
-    ],
-  );
 }
 
 function NavigationCommandLabel({ label }: { label: string }) {
@@ -227,6 +89,14 @@ function SwitchSpaceCommandLabel({ name }: { name: string }) {
     </div>
   );
 }
+
+// Settings rows carry their label in keywords and an internal id in value, so
+// they score on the label alone. Everything else keeps the default scoring:
+// search results carry the query in their value (see resultValue).
+const commandMenuFilter: CommandFilter = (value, search, keywords) =>
+  value.startsWith("setting")
+    ? commandKeywordFilter(value, search, keywords)
+    : commandTrimmedFilter(value, search, keywords);
 
 // Results already matched on the server, so the query rides in the value to
 // survive cmdk's client side filter.
@@ -458,7 +328,10 @@ function CommandMenu({
   const router = useRouter();
   const { t } = useTranslation();
   const { config } = useSpaceMenu();
-  const settingsCommands = useSettingsCommands();
+  // Pages outside settings (members) already sit under navigation
+  const settingsPages = useSettingsMenu()
+    .flatMap((group) => group.pages)
+    .filter((page) => !page.leavesSettings);
   const { data: activeSpace } = useSpace();
   const otherSpaces = spaces.filter((space) => space.id !== activeSpace.id);
   const switchSpaceKeyword = t("commandMenuSwitchSpace", {
@@ -502,6 +375,7 @@ function CommandMenu({
   return (
     <CommandDialog
       {...dialogProps}
+      filter={commandMenuFilter}
       title={<Trans i18nKey="commandMenu" defaults="Command menu" />}
       description={
         <Trans i18nKey="commandMenuDescription" defaults="Select a command" />
@@ -568,16 +442,35 @@ function CommandMenu({
         <CommandGroup
           heading={<Trans i18nKey="settings" defaults="Settings" />}
         >
-          {settingsCommands.map((item) => (
-            <CommandItem
-              key={item.id}
-              value={`settings:${item.id}`}
-              keywords={[item.label]}
-              onSelect={() => handleSelect(item.href, "settings")}
-            >
-              <item.icon className="size-4 shrink-0 text-muted-foreground" />
-              <NavigationCommandLabel label={item.label} />
-            </CommandItem>
+          {settingsPages.map((page) => (
+            <React.Fragment key={page.id}>
+              <CommandItem
+                value={`settings:${page.id}`}
+                keywords={[page.label]}
+                onSelect={() => handleSelect(page.href, "settings")}
+              >
+                <page.icon className="size-4 shrink-0 text-muted-foreground" />
+                <NavigationCommandLabel label={page.label} />
+              </CommandItem>
+              {/* Individual settings only join once there is a query, so
+                  the empty menu stays a short list of pages */}
+              {query
+                ? page.sections.map((section) => (
+                    <CommandItem
+                      key={section.id}
+                      value={`setting:${page.id}:${section.id}`}
+                      keywords={[section.label]}
+                      onSelect={() => handleSelect(page.href, "setting")}
+                    >
+                      <page.icon className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="truncate">{section.label}</span>
+                      <CommandShortcut className="tracking-normal">
+                        {page.label}
+                      </CommandShortcut>
+                    </CommandItem>
+                  ))
+                : null}
+            </React.Fragment>
           ))}
         </CommandGroup>
         {otherSpaces.length > 0 ? (

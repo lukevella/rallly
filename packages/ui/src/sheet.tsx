@@ -4,8 +4,14 @@ import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import { cn } from "@rallly/ui";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
-import { X } from "lucide-react";
+import {
+  ChevronsDownIcon,
+  ChevronsLeftIcon,
+  ChevronsRightIcon,
+  ChevronsUpIcon,
+} from "lucide-react";
 import type * as React from "react";
+import { Button } from "./button";
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
@@ -17,6 +23,41 @@ function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
 
 function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
   return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
+}
+
+// Points the way the sheet slides out when it closes.
+const closeIcons = {
+  top: ChevronsUpIcon,
+  bottom: ChevronsDownIcon,
+  left: ChevronsLeftIcon,
+  right: ChevronsRightIcon,
+};
+
+function SheetCloseButton({
+  side = "right",
+  label = "Close",
+  className,
+}: {
+  side?: keyof typeof closeIcons | null;
+  label?: string;
+  className?: string;
+}) {
+  const CloseIcon = closeIcons[side ?? "right"];
+  return (
+    <SheetPrimitive.Close
+      data-slot="sheet-close-button"
+      render={
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={label}
+          className={className}
+        />
+      }
+    >
+      <CloseIcon />
+    </SheetPrimitive.Close>
+  );
 }
 
 function SheetPortal({ ...props }: SheetPrimitive.Portal.Props) {
@@ -37,7 +78,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
 }
 
 const sheetVariants = cva(
-  "fixed z-50 gap-4 rounded-xl bg-popover p-6 text-popover-foreground shadow-lg ring-1 ring-foreground/10 transition ease-in-out data-closed:animate-out data-open:animate-in data-closed:duration-200 data-open:duration-200",
+  "fixed z-50 flex flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 transition ease-in-out data-closed:animate-out data-open:animate-in data-closed:duration-200 data-open:duration-200",
   {
     variants: {
       side: {
@@ -60,11 +101,14 @@ function SheetContent({
   className,
   children,
   showCloseButton = true,
+  closeLabel,
   ...props
 }: SheetPrimitive.Popup.Props &
   VariantProps<typeof sheetVariants> & {
-    /** Off when the sheet brings its own close control. */
+    /** Off when the sheet has no header, such as the mobile sidebar. */
     showCloseButton?: boolean;
+    /** Translated name for the close button. */
+    closeLabel?: string;
   }) {
   return (
     <SheetPortal>
@@ -76,10 +120,12 @@ function SheetContent({
       >
         {children}
         {showCloseButton ? (
-          <SheetPrimitive.Close className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none">
-            <X className="h-4 w-4" />
-            <span className="sr-only">Close</span>
-          </SheetPrimitive.Close>
+          // Centred in the header bar, whose end padding leaves room for it.
+          <SheetCloseButton
+            side={side}
+            label={closeLabel}
+            className="absolute top-3.5 right-3.5"
+          />
         ) : null}
       </SheetPrimitive.Popup>
     </SheetPortal>
@@ -91,7 +137,7 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="sheet-header"
       className={cn(
-        "flex flex-col space-y-2 text-center sm:text-left",
+        "flex h-14 shrink-0 items-center justify-between gap-3 border-b ps-6 pe-14 text-left",
         className,
       )}
       {...props}
@@ -116,7 +162,10 @@ function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
   return (
     <SheetPrimitive.Title
       data-slot="sheet-title"
-      className={cn("font-semibold text-foreground text-lg", className)}
+      className={cn(
+        "min-w-0 truncate font-medium text-base text-foreground",
+        className,
+      )}
       {...props}
     />
   );

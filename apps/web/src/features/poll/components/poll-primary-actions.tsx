@@ -105,7 +105,6 @@ export function PollPrimaryActions() {
       <SharePollDialog
         {...share.dialog.dialogProps}
         pollId={poll.id}
-        pollStatus={poll.status}
         inviteLink={poll.inviteLink}
       />
       <PollTimesScope>

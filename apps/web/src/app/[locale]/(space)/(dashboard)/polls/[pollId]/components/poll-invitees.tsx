@@ -15,7 +15,10 @@ import {
   InviteeStatusPill,
 } from "@/features/poll/components/invitee-list";
 import { useSharePollDialog } from "@/features/poll/components/share-dialog";
-import type { PollInviteListItem } from "@/features/poll/invite/types";
+import type {
+  EmailInviteUsage,
+  PollInviteListItem,
+} from "@/features/poll/invite/types";
 import type { PollStatus } from "@/features/poll/schema";
 import { Trans, useTranslation } from "@/i18n/client";
 import { RelativeTime } from "@/lib/datetime/relative-time";
@@ -36,11 +39,13 @@ export function PollInvitees({
   pollStatus,
   title,
   initialInvites,
+  inviteUsage,
 }: {
   pollId: string;
   pollStatus: PollStatus;
   title: React.ReactNode;
   initialInvites: PollInviteListItem[];
+  inviteUsage: EmailInviteUsage | null;
 }) {
   const { data: invites = initialInvites } = trpc.polls.invites.list.useQuery(
     { pollId },
@@ -52,6 +57,7 @@ export function PollInvitees({
       {...share.dialog.dialogProps}
       pollId={pollId}
       pollStatus={pollStatus}
+      inviteUsage={inviteUsage}
     />
   );
 

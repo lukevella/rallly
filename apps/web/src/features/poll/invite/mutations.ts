@@ -4,21 +4,26 @@ import { Prisma, prisma } from "@rallly/database";
 import { sendPollInviteEmail } from "@rallly/emails/templates/poll-invite";
 import { createLogger } from "@rallly/logger";
 import { shortUrl } from "@rallly/utils/absolute-url";
+import { after } from "next/server";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
 import { sendsParticipantEmails } from "@/emails/participants";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { startOfUtcMonth } from "@/features/api-keys/quota/utils";
 import { resolveSpaceTier } from "@/features/billing/utils";
+import { addContactFromInvite } from "@/features/contact/mutations";
 import {
   isEmailInviteQuotaEnabled,
   MAX_EMAIL_INVITES_PER_DAY,
 } from "@/features/poll/invite/constants";
+import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import {
   getMonthlyEmailInviteLimit,
   getPollInvitePath,
+  toEmailInviteUsage,
 } from "@/features/poll/invite/utils";
 import { generateAccessToken } from "@/features/poll/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
+import { runtime } from "@/lib/effect/runtime";
 
 const logger = createLogger("poll/invite/mutations");
 
@@ -32,7 +37,7 @@ function toPeriodDate(period: Date) {
 /**
  * Counts one invite against the space's month. With a limit, the increment
  * and the check are one statement, so concurrent sends can never exceed it.
- * Returns false when the limit is already reached.
+ * Returns the new count, or null when the limit is already reached.
  */
 async function reserveEmailInviteSlot(
   tx: Prisma.TransactionClient,
@@ -50,7 +55,7 @@ async function reserveEmailInviteSlot(
     WHERE ${limit}::int IS NULL OR space_usage.count < ${limit}::int
     RETURNING count
   `;
-  return rows.length > 0;
+  return rows[0]?.count ?? null;
 }
 
 /**
@@ -79,7 +84,12 @@ type SentPollInvite = {
 };
 
 export type SendPollInviteResult =
-  | { ok: true; invite: SentPollInvite }
+  | {
+      ok: true;
+      invite: SentPollInvite;
+      /** The space's allowance after this send; null when none was charged. */
+      usage: EmailInviteUsage | null;
+    }
   | {
       ok: false;
       reason:
@@ -122,12 +132,6 @@ export async function sendPollInvite({
         space: {
           select: {
             tier: true,
-            subscriptions: {
-              where: { active: true },
-              orderBy: { createdAt: "desc" },
-              take: 1,
-              select: { quantity: true },
-            },
             showBranding: true,
             hideAttribution: true,
             primaryColor: true,
@@ -230,21 +234,23 @@ export async function sendPollInvite({
   const spaceId = sendsEmail ? poll.spaceId : null;
   const monthlyLimit = getMonthlyEmailInviteLimit({
     enforced: isEmailInviteQuotaEnabled,
-    seats: poll.space?.subscriptions[0]?.quantity ?? null,
+    tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
   });
 
   let invite: SentPollInvite;
+  let usage: EmailInviteUsage | null = null;
   try {
-    invite = await prisma.$transaction(async (tx) => {
-      if (
-        spaceId &&
-        !(await reserveEmailInviteSlot(tx, {
+    ({ invite, usage } = await prisma.$transaction(async (tx) => {
+      let used: number | null = null;
+      if (spaceId) {
+        used = await reserveEmailInviteSlot(tx, {
           spaceId,
           period,
           limit: monthlyLimit,
-        }))
-      ) {
-        throw new MonthlyLimitReached();
+        });
+        if (used === null) {
+          throw new MonthlyLimitReached();
+        }
       }
 
       let row: SentPollInvite;
@@ -289,8 +295,14 @@ export async function sendPollInvite({
         },
       ]);
 
-      return row;
-    });
+      return {
+        invite: row,
+        usage:
+          used === null
+            ? null
+            : toEmailInviteUsage({ used, limit: monthlyLimit, period }),
+      };
+    }));
   } catch (error) {
     if (error instanceof MonthlyLimitReached) {
       return { ok: false, reason: "monthlyLimit" };
@@ -307,10 +319,35 @@ export async function sendPollInvite({
     throw error;
   }
 
+  // Saved once the response is sent, so the host never waits on it. The
+  // effect cannot fail, so the invite never depends on it.
+  const saveInviteeAsContact = () => {
+    const spaceId = poll.spaceId;
+    if (!spaceId) {
+      return;
+    }
+    const save = () =>
+      runtime.runPromise(
+        addContactFromInvite({
+          spaceId,
+          email: invite.email,
+          name: invite.name,
+          createdById: userId,
+        }),
+      );
+    try {
+      after(save);
+    } catch {
+      // No request scope, and nothing catches up later, so save now.
+      return save();
+    }
+  };
+
   // The space sends its own invites: the poll.invite.created webhook
   // carries the link.
   if (!sendsEmail) {
-    return { ok: true, invite };
+    await saveInviteeAsContact();
+    return { ok: true, invite, usage };
   }
 
   try {
@@ -370,7 +407,8 @@ export async function sendPollInvite({
     return { ok: false, reason: "sendFailed" };
   }
 
-  return { ok: true, invite };
+  await saveInviteeAsContact();
+  return { ok: true, invite, usage };
 }
 
 /**

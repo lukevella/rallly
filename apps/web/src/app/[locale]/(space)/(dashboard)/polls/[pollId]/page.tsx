@@ -1,6 +1,9 @@
 import { cookies } from "next/headers";
 import { Trans } from "react-i18next/TransWithoutContext";
-import { loadPollInvites } from "@/features/poll/invite/loaders";
+import {
+  loadEmailInviteUsage,
+  loadPollInvites,
+} from "@/features/poll/invite/loaders";
 import { toPollInviteListItem } from "@/features/poll/invite/utils";
 import { loadManagedPoll } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
@@ -41,8 +44,9 @@ export default async function Page({
     );
   }
 
-  const [invites, { t, i18n }, cookieStore] = await Promise.all([
+  const [invites, inviteUsage, { t, i18n }, cookieStore] = await Promise.all([
     loadPollInvites(pollId),
+    loadEmailInviteUsage(),
     getTranslation(),
     cookies(),
   ]);
@@ -67,6 +71,7 @@ export default async function Page({
           pollId={poll.id}
           pollStatus={poll.status}
           inviteLink={poll.inviteLink}
+          inviteUsage={inviteUsage}
         />
         <PollStatusCard
           pollId={poll.id}
@@ -88,6 +93,7 @@ export default async function Page({
       <PollInvitees
         pollId={poll.id}
         pollStatus={poll.status}
+        inviteUsage={inviteUsage}
         initialInvites={invites.map((invite) =>
           toPollInviteListItem({ pollId: poll.id, invite }),
         )}
