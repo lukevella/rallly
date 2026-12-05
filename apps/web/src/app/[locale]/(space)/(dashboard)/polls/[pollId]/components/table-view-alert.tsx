@@ -16,6 +16,7 @@ import { Link } from "@/components/link";
 import { pollEventProperties } from "@/features/poll/utils";
 import { Trans } from "@/i18n/client";
 import { alertBleedClassName } from "./poll-section";
+import { RESULTS_VIEW_COOKIE } from "./results-view-cookie";
 import { TABLE_VIEW_ALERT_DISMISSED_COOKIE } from "./table-view-alert-cookie";
 
 /** Points hosts used to the old responses table at its new home in Results. */
@@ -70,6 +71,12 @@ export function TableViewAlert({
           href={`/polls/${pollId}/results?view=table`}
           className={buttonVariants({ size: "sm" })}
           onClick={() => {
+            // Make table the saved view, so later polls open in it too.
+            Cookies.set(RESULTS_VIEW_COOKIE, "table", {
+              expires: 365,
+              path: "/",
+              sameSite: "lax",
+            });
             posthog?.capture(
               "poll_page:table_view_alert_click",
               pollEventProperties({ pollId, spaceId }),
