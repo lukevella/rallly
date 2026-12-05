@@ -431,15 +431,6 @@ export function AccessibleBallot({
       past.toggle();
     },
   };
-  // Through a ref, so the memoized rows get a callback that never changes.
-  const captureRef = React.useRef(capture);
-  React.useLayoutEffect(() => {
-    captureRef.current = capture;
-  });
-  const captureBreakdownOpen = React.useCallback(
-    () => captureRef.current("poll_vote:breakdown_open"),
-    [],
-  );
   const hadChanges = React.useRef(hasChanges);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, as a saved response starts to change
   React.useEffect(() => {
@@ -1636,7 +1627,6 @@ export function AccessibleBallot({
                                 />
                               ) : undefined
                             }
-                            onBreakdownOpen={captureBreakdownOpen}
                           />
                         );
                       })}
@@ -1827,7 +1817,6 @@ export function AccessibleBallot({
                             tallies={ballot.tallies}
                             activeResponseId={state.activeResponseId}
                             breakdownTimeZone={breakdownTimeZone}
-                            onBreakdownOpen={captureBreakdownOpen}
                             onVote={onVote}
                           />
                         );
