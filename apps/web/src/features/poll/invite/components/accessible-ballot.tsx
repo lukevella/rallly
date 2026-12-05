@@ -1350,22 +1350,22 @@ export function AccessibleBallot({
                     />
                   ) : barState === "scheduled" ? (
                     poll.event ? (
-                      <Trans
-                        i18nKey="voteStatusScheduledFor"
-                        defaults="Scheduled for <date></date>"
-                        components={{
-                          date: (
-                            <PollTimesScope>
+                      <PollTimesScope>
+                        <Trans
+                          i18nKey="voteStatusScheduledFor"
+                          defaults="Scheduled for <date></date>"
+                          components={{
+                            date: (
                               <EventDate
                                 value={poll.event.start}
                                 allDay={poll.event.duration === 0}
                                 timeZone={eventTimeZone}
                                 preset="weekdayMonthDay"
                               />
-                            </PollTimesScope>
-                          ),
-                        }}
-                      />
+                            ),
+                          }}
+                        />
+                      </PollTimesScope>
                     ) : (
                       <Trans
                         i18nKey="pollStatusScheduled"
