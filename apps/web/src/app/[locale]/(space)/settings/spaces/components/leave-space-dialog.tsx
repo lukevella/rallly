@@ -82,7 +82,6 @@ export function LeaveSpaceDialog({
               await onConfirm();
               form.reset();
             })}
-            className="space-y-4"
           >
             <FormField
               control={form.control}

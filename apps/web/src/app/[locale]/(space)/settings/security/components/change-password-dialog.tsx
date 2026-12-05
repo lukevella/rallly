@@ -130,7 +130,7 @@ export function ChangePasswordDialog({
               </DialogDescription>
             </DialogHeader>
 
-            <FieldGroup className="py-4">
+            <FieldGroup>
               {formState.errors.root?.message ? (
                 <FieldError>{formState.errors.root.message}</FieldError>
               ) : null}

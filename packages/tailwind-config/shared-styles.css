@@ -11,6 +11,16 @@
   )
   > &);
 
+/* A top-level form lays out its rows like the dialog's scroll area, so a
+ * footer inside it keeps the same space above it. Base layer, so a form's own
+ * layout classes win. */
+@layer base {
+  :where([data-slot="dialog-scroller"] > form) {
+    display: grid;
+    gap: --spacing(4);
+  }
+}
+
 @plugin "@tailwindcss/typography";
 @plugin "tailwindcss-animate";
 @plugin "tailwind-scrollbar";

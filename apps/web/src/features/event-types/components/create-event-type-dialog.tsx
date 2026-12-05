@@ -88,7 +88,7 @@ export function CreateEventTypeDialog({ open, onOpenChange }: DialogProps) {
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={onSubmit} className="space-y-5">
+          <form onSubmit={onSubmit} className="grid gap-5">
             <EventTypeFormFields
               form={form}
               showMaxAttendees={showMaxAttendees}
