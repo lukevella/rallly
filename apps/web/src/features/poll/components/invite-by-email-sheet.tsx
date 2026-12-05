@@ -54,13 +54,12 @@ export function InviteByEmailSheet({
           <InviteByEmail
             pollId={pollId}
             pollStatus={pollStatus}
+            usage={usage}
             onSendResult={(result) => {
               if (result.ok && result.usage) {
                 setUsage(result.usage);
               } else if (!result.ok && result.reason === "monthlyLimit") {
-                setUsage((prev) =>
-                  prev ? { ...prev, used: prev.limit } : prev,
-                );
+                setUsage(result.usage);
               }
             }}
             scrollList={false}

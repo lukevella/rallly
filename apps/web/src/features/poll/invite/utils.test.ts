@@ -415,21 +415,11 @@ describe("nextVote", () => {
 
 describe("getMonthlyEmailInviteLimit", () => {
   it("has no monthly limit on Pro", () => {
-    expect(
-      getMonthlyEmailInviteLimit({ enforced: true, tier: "pro" }),
-    ).toBeNull();
+    expect(getMonthlyEmailInviteLimit({ tier: "pro" })).toBeNull();
   });
 
-  it("gives free spaces the flat allowance", () => {
-    expect(getMonthlyEmailInviteLimit({ enforced: true, tier: "hobby" })).toBe(
-      FREE_EMAIL_INVITES_PER_MONTH,
-    );
-  });
-
-  it("has no limit when not enforced", () => {
-    expect(
-      getMonthlyEmailInviteLimit({ enforced: false, tier: "hobby" }),
-    ).toBeNull();
+  it("gives free spaces 10 invites a month", () => {
+    expect(getMonthlyEmailInviteLimit({ tier: "hobby" })).toBe(10);
   });
 });
 
@@ -448,6 +438,20 @@ describe("toEmailInviteUsage", () => {
     expect(toEmailInviteUsage({ used: 510, limit: 500, period })?.used).toBe(
       500,
     );
+  });
+
+  it("shows the free allowance used up at the limit", () => {
+    expect(
+      toEmailInviteUsage({
+        used: FREE_EMAIL_INVITES_PER_MONTH,
+        limit: FREE_EMAIL_INVITES_PER_MONTH,
+        period,
+      }),
+    ).toEqual({
+      used: 10,
+      limit: 10,
+      resetsAt: new Date("2027-01-01T00:00:00Z"),
+    });
   });
 
   it("has nothing to show without a positive limit", () => {

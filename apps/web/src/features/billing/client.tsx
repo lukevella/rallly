@@ -57,7 +57,6 @@ export type PayWallTrigger = {
     | "sidebar"
     | "invite-dialog"
     | "invite-usage-meter"
-    | "poll-quick-actions"
     | "finalize-dialog"
     | "poll-footer"
     | "polls-list"

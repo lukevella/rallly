@@ -11,10 +11,7 @@ import { recordPollActivities } from "@/features/activity/mutations";
 import { startOfUtcMonth } from "@/features/api-keys/quota/utils";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import { addContactFromInvite } from "@/features/contact/mutations";
-import {
-  isEmailInviteQuotaEnabled,
-  MAX_EMAIL_INVITES_PER_DAY,
-} from "@/features/poll/invite/constants";
+import { MAX_EMAIL_INVITES_PER_DAY } from "@/features/poll/invite/constants";
 import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import {
   getMonthlyEmailInviteLimit,
@@ -97,10 +94,15 @@ export type SendPollInviteResult =
         | "pollClosed"
         | "paymentRequired"
         | "dailyLimit"
-        | "monthlyLimit"
         | "alreadyResponded"
         | "alreadyInvited"
         | "sendFailed";
+    }
+  | {
+      ok: false;
+      reason: "monthlyLimit";
+      /** The allowance as it stands: all of it used. */
+      usage: EmailInviteUsage | null;
     };
 
 export async function sendPollInvite({
@@ -155,7 +157,13 @@ export async function sendPollInvite({
     return { ok: false, reason: "pollClosed" };
   }
 
-  if (resolveSpaceTier(poll.space?.tier ?? "hobby") !== "pro") {
+  const monthlyLimit = getMonthlyEmailInviteLimit({
+    tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
+  });
+
+  // The allowance is pooled per space, so a capped poll without one has
+  // nothing to draw from.
+  if (monthlyLimit !== null && !poll.spaceId) {
     return { ok: false, reason: "paymentRequired" };
   }
 
@@ -229,13 +237,10 @@ export async function sendPollInvite({
   // so the rollback below must only touch events from this attempt.
   const attemptStartedAt = new Date();
   const period = startOfUtcMonth(attemptStartedAt);
-  // Charged to the poll's space, pooled across its members. A poll without a
-  // space has nothing to charge and, with billing on, cannot reach here.
-  const spaceId = sendsEmail ? poll.spaceId : null;
-  const monthlyLimit = getMonthlyEmailInviteLimit({
-    enforced: isEmailInviteQuotaEnabled,
-    tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
-  });
+  // Charged to the poll's space, pooled across its members. A space that
+  // sends its own invites is spared the meter only where nothing caps it: the
+  // free allowance is a plan limit, not a reputation guard.
+  const spaceId = sendsEmail || monthlyLimit !== null ? poll.spaceId : null;
 
   let invite: SentPollInvite;
   let usage: EmailInviteUsage | null = null;
@@ -305,7 +310,15 @@ export async function sendPollInvite({
     }));
   } catch (error) {
     if (error instanceof MonthlyLimitReached) {
-      return { ok: false, reason: "monthlyLimit" };
+      return {
+        ok: false,
+        reason: "monthlyLimit",
+        usage: toEmailInviteUsage({
+          used: monthlyLimit ?? 0,
+          limit: monthlyLimit,
+          period,
+        }),
+      };
     }
     // A concurrent send for the same poll/email either claimed the revoked
     // row first or raced the unique index on create.

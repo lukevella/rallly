@@ -308,21 +308,17 @@ export function nextVote(
  * usage is counted but not capped.
  */
 export function getMonthlyEmailInviteLimit({
-  enforced,
   tier,
 }: {
-  enforced: boolean;
+  /** Resolved: without billing every space is Pro, so nothing is capped. */
   tier: "hobby" | "pro";
 }) {
-  if (!enforced || tier === "pro") {
-    return null;
-  }
-  return FREE_EMAIL_INVITES_PER_MONTH;
+  return tier === "pro" ? null : FREE_EMAIL_INVITES_PER_MONTH;
 }
 
 /**
  * What a space has spent of its monthly allowance, for display. Null when
- * there is nothing to show: no limit is enforced, or the allowance is zero.
+ * there is nothing to show: no monthly limit, or the allowance is zero.
  */
 export function toEmailInviteUsage({
   used,

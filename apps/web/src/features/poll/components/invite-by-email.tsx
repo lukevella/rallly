@@ -23,8 +23,7 @@ import {
   EmptyStateTitle,
 } from "@/components/empty-state";
 import { Spinner } from "@/components/spinner";
-import { showPayWall, useIsFree } from "@/features/billing/client";
-import { ProBadge } from "@/features/billing/components/pro-badge";
+import { showPayWall } from "@/features/billing/client";
 import type { InviteeRowStatus } from "@/features/poll/components/invitee-list";
 import {
   InviteeListPreview,
@@ -33,9 +32,12 @@ import {
 import { sendPollInviteAction } from "@/features/poll/invite/actions";
 import type { SendPollInviteResult } from "@/features/poll/invite/mutations";
 import { sendPollInviteSchema } from "@/features/poll/invite/schema";
+import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import type { PollStatus } from "@/features/poll/schema";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useDateTimeConfig } from "@/lib/datetime/client";
+import { formatDate } from "@/lib/datetime/format";
 import { trpc } from "@/trpc/client";
 
 export const INVITE_EMAIL_INPUT_ID = "share-dialog-email";
@@ -59,19 +61,26 @@ type InviteFormValues = { email: string };
 export function InviteByEmail({
   pollId,
   pollStatus,
+  usage = null,
   onSendResult,
   scrollList = true,
 }: {
   pollId: string;
   pollStatus: PollStatus;
+  /** The space's monthly allowance, where the container knows it. */
+  usage?: EmailInviteUsage | null;
   /** Every send's outcome, so a container can show what it spent. */
   onSendResult?: (result: SendPollInviteResult) => void;
   /** Off where the container scrolls, as in a sheet, so there's one scroll area. */
   scrollList?: boolean;
 }) {
   const { user } = useUser();
-  const isFree = useIsFree();
   const { t } = useTranslation();
+  // Set by a refusal, for containers that don't know the allowance up front.
+  const [exhaustedUsage, setExhaustedUsage] =
+    React.useState<EmailInviteUsage | null>(null);
+  const limitUsage =
+    exhaustedUsage ?? (usage && usage.used >= usage.limit ? usage : null);
 
   const isGuest = !user || user.isGuest;
   const invitesQuery = trpc.polls.invites.list.useQuery(
@@ -180,6 +189,12 @@ export function InviteByEmail({
             defaultValue: "You need to upgrade to perform this action",
           }),
         };
+        // The form gives way to the reason and the way out.
+        if (data.reason === "monthlyLimit" && data.usage) {
+          setExhaustedUsage(data.usage);
+          announce(messages.monthlyLimit);
+          return;
+        }
         toast.error(messages[data.reason]);
         announce(messages[data.reason]);
         if (data.reason === "sendFailed") {
@@ -203,10 +218,6 @@ export function InviteByEmail({
   };
 
   const onValid = ({ email: address }: InviteFormValues) => {
-    if (isFree) {
-      showPayWall({ from: "invite-dialog", pollId: pollId });
-      return;
-    }
     if (rows.some((row) => row.email.toLowerCase() === address)) {
       const message = t("shareDialogAlreadyInvited", {
         defaultValue: "{email} is already invited",
@@ -225,42 +236,46 @@ export function InviteByEmail({
 
   return (
     <div className="min-w-0">
-      <form
-        onSubmit={form.handleSubmit(onValid, onInvalid)}
-        className="flex min-w-0 gap-2"
-        noValidate
-      >
-        <label htmlFor={INVITE_EMAIL_INPUT_ID} className="sr-only">
-          <Trans i18nKey="emailAddress" defaults="Email address" />
-        </label>
-        <InputGroup className="min-w-0 flex-1">
-          <InputGroupAddon>
-            <MailIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            {...form.register("email")}
-            id={INVITE_EMAIL_INPUT_ID}
-            type="email"
-            inputMode="email"
-            autoComplete="off"
-            {...passwordManagerIgnoreProps}
-            placeholder="jessie.smith@example.com"
-            disabled={!isOpen}
-            aria-invalid={form.formState.errors.email ? true : undefined}
-            aria-describedby={isOpen ? undefined : "share-dialog-closed-reason"}
-          />
-        </InputGroup>
-        <Button
-          type="submit"
-          // Free spaces get the pay wall, not a send, so the button stays quiet
-          variant={isFree ? "default" : "primary"}
-          disabled={!isOpen}
-          aria-describedby={isOpen ? undefined : "share-dialog-closed-reason"}
+      {limitUsage && isOpen ? (
+        <InviteLimitReached usage={limitUsage} pollId={pollId} />
+      ) : (
+        <form
+          onSubmit={form.handleSubmit(onValid, onInvalid)}
+          className="flex min-w-0 gap-2"
+          noValidate
         >
-          <Trans i18nKey="shareDialogSendInvite" defaults="Send invite" />
-          {isFree ? <ProBadge /> : null}
-        </Button>
-      </form>
+          <label htmlFor={INVITE_EMAIL_INPUT_ID} className="sr-only">
+            <Trans i18nKey="emailAddress" defaults="Email address" />
+          </label>
+          <InputGroup className="min-w-0 flex-1">
+            <InputGroupAddon>
+              <MailIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              {...form.register("email")}
+              id={INVITE_EMAIL_INPUT_ID}
+              type="email"
+              inputMode="email"
+              autoComplete="off"
+              {...passwordManagerIgnoreProps}
+              placeholder="jessie.smith@example.com"
+              disabled={!isOpen}
+              aria-invalid={form.formState.errors.email ? true : undefined}
+              aria-describedby={
+                isOpen ? undefined : "share-dialog-closed-reason"
+              }
+            />
+          </InputGroup>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={!isOpen}
+            aria-describedby={isOpen ? undefined : "share-dialog-closed-reason"}
+          >
+            <Trans i18nKey="shareDialogSendInvite" defaults="Send invite" />
+          </Button>
+        </form>
+      )}
       {!isOpen ? (
         <p
           id="share-dialog-closed-reason"
@@ -358,6 +373,53 @@ export function InviteByEmail({
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
+    </div>
+  );
+}
+
+/**
+ * Stands in for the form once a free space has spent its monthly allowance:
+ * a form that can only be refused is never shown.
+ */
+function InviteLimitReached({
+  usage,
+  pollId,
+}: {
+  usage: EmailInviteUsage;
+  pollId: string;
+}) {
+  const { locale } = useDateTimeConfig();
+  return (
+    <div
+      className="flex flex-col items-start gap-3 rounded-lg border bg-muted/50 p-4"
+      data-testid="invite-limit-reached"
+    >
+      <div className="space-y-1">
+        <p className="font-medium text-sm">
+          <Trans
+            i18nKey="inviteLimitReachedTitle"
+            defaults="No email invites left this month"
+          />
+        </p>
+        <p className="text-muted-foreground text-sm">
+          <Trans
+            i18nKey="inviteLimitReachedDescription"
+            defaults="This space has used its {limit, number} free invites. They reset {date}. Upgrade to Pro for unlimited email invites."
+            values={{
+              limit: usage.limit,
+              // The month turns over at midnight UTC.
+              date: formatDate(usage.resetsAt, { preset: "monthDay", locale }),
+            }}
+          />
+        </p>
+      </div>
+      <Button
+        size="sm"
+        variant="primary"
+        onClick={() => showPayWall({ from: "invite-dialog", pollId })}
+      >
+        <Trans i18nKey="upgradeToPro" defaults="Upgrade to Pro" />
+      </Button>
     </div>
   );
 }
