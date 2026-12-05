@@ -1,16 +1,13 @@
 "use client";
 
-import { posthog } from "@rallly/posthog/client";
 import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
 import { CalendarCheckIcon, ChevronDownIcon } from "lucide-react";
 import React from "react";
-import { usePoll } from "@/features/poll/client";
 import type { VoteBreakdownEntry } from "@/features/poll/components/vote-breakdown";
 import { VoteBreakdown } from "@/features/poll/components/vote-breakdown";
 import type { VoteType } from "@/features/poll/constants";
-import { pollEventProperties } from "@/features/poll/utils";
 import { Trans } from "@/i18n/client";
 
 type Option = { id: string; startTime: Date; duration: number };
@@ -30,7 +27,6 @@ export function AvailabilityPopover({
   participants,
   floating,
   highlight,
-  view,
   onFinalize,
 }: {
   option: Option & {
@@ -39,22 +35,10 @@ export function AvailabilityPopover({
   participants: Participant[];
   floating: boolean;
   highlight: boolean;
-  /** Where it sits, for analytics. */
-  view: "list" | "table" | "overview_top_dates";
   /** Omitted once a date can no longer be picked. */
   onFinalize?: () => void;
 }) {
-  const poll = usePoll();
-  const [open, setOpenState] = React.useState(false);
-  const setOpen = (next: boolean) => {
-    if (next) {
-      posthog?.capture("poll_page:breakdown_open", {
-        view,
-        ...pollEventProperties({ pollId: poll.id, spaceId: poll.spaceId }),
-      });
-    }
-    setOpenState(next);
-  };
+  const [open, setOpen] = React.useState(false);
   const count = option.votes.yes.length + option.votes.ifNeedBe.length;
   const entries = React.useMemo(
     () =>
