@@ -58,9 +58,11 @@ function getDefaultValues({
   const entryZone = poll.floating
     ? "UTC"
     : (poll.displayTimeZone ?? organizerTimeZone);
+  // All day options are calendar dates stored at UTC midnight.
+  const firstOption = poll.options[0];
   const firstDate = instantToWallTime(
-    poll.options[0]?.startTime ?? new Date(),
-    entryZone,
+    firstOption?.startTime ?? new Date(),
+    firstOption?.duration === 0 ? "UTC" : entryZone,
   );
 
   return {
@@ -103,10 +105,13 @@ function getDateChanges({
   poll,
   data,
   fallbackTimeZone,
+  initialTimeZone,
 }: {
   poll: PollDetails;
   data: PollOptionsData;
   fallbackTimeZone: string;
+  /** The entry zone the form started with. */
+  initialTimeZone: string;
 }) {
   // A floating poll stays floating until the organizer gives it a zone.
   const entryZone = poll.floating
@@ -129,10 +134,15 @@ function getDateChanges({
 
   const anchorsFloating = poll.floating && timeZone !== null;
   const displayChanged = displayTimeZone !== poll.displayTimeZone;
+  // The options keep their instants, but the zone they were entered in is
+  // stored too: an unpinned poll is finalized in it.
+  const entryChanged =
+    !poll.floating && timeZone !== null && data.timeZone !== initialTimeZone;
 
   if (
     !anchorsFloating &&
     !displayChanged &&
+    !entryChanged &&
     optionsToDelete.length === 0 &&
     optionsToAdd.length === 0
   ) {
@@ -217,6 +227,7 @@ export function EditPoll({
       poll,
       data,
       fallbackTimeZone: organizerTimeZone,
+      initialTimeZone: defaultValues.timeZone,
     });
     if (dateChanges) {
       input.timeZone = dateChanges.timeZone;

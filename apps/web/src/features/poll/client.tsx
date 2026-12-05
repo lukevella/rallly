@@ -171,8 +171,11 @@ export function PollTimeZoneProvider({
   });
   const keepsOwnZone = view.pinned || !device;
   const setTimeZone = keepsOwnZone ? setPick : device.setTimeZone;
+  // A pick only counts while it's this view's own: once the poll is no longer
+  // pinned, the device's zone takes over.
+  const ownPick = keepsOwnZone ? pick : undefined;
   const timeZone =
-    (view.floating ? view.timeZone : (pick ?? view.timeZone)) || undefined;
+    (view.floating ? view.timeZone : (ownPick ?? view.timeZone)) || undefined;
 
   const value = React.useMemo(
     () => ({
