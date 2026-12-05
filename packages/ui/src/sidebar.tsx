@@ -515,7 +515,7 @@ const sidebarMenuButtonVariants = cva(
         primary:
           "text-primary ring-1 ring-transparent ring-inset active:text-primary data-[active=false]:hover:bg-primary/10 data-[active=false]:hover:ring-primary/20",
         default:
-          "border border-transparent px-1.75 text-muted-foreground not-data-[active=true]:hover:bg-accent hover:text-sidebar-accent-foreground hover:text-sidebar-accent-foreground focus:text-sidebar-accent-foreground focus-visible:text-sidebar-accent-foreground data-[active=true]:border-black/5 data-[active=true]:bg-white/60 data-[active=true]:bg-clip-padding data-[active=true]:shadow-xs dark:data-[active=true]:border-white/10 dark:data-[active=true]:bg-foreground/5 dark:data-[active=true]:shadow-none",
+          "border border-transparent px-1.75 text-muted-foreground not-data-[active=true]:hover:bg-accent hover:text-sidebar-accent-foreground hover:text-sidebar-accent-foreground focus:text-sidebar-accent-foreground focus-visible:text-sidebar-accent-foreground data-[active=true]:border-black/5 data-[active=true]:bg-white/60 data-[active=true]:bg-clip-padding data-[active=true]:shadow-xs group-data-[collapsible=icon]:p-1.75! dark:data-[active=true]:border-white/10 dark:data-[active=true]:bg-foreground/5 dark:data-[active=true]:shadow-none",
         outline:
           "bg-background shadow-[0_0_0_1px_hsl(var(--sidebar-border))] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_hsl(var(--sidebar-accent))]",
       },
