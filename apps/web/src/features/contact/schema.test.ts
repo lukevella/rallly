@@ -3,6 +3,7 @@ import {
   CONTACT_NAME_MAX_LENGTH,
   contactEmailSchema,
   contactNameSchema,
+  contactSourceFilterSchema,
   createContactSchema,
 } from "./schema";
 
@@ -49,5 +50,23 @@ describe("createContactSchema", () => {
     expect(
       createContactSchema.parse({ email: "jessie@example.com", name: "" }),
     ).toEqual({ email: "jessie@example.com", name: null });
+  });
+});
+
+describe("contactSourceFilterSchema", () => {
+  it("accepts a source the list offers", () => {
+    expect(contactSourceFilterSchema.parse("invite")).toBe("invite");
+  });
+
+  it("falls back to all for a missing, unknown or unoffered source", () => {
+    expect(contactSourceFilterSchema.parse(undefined)).toBe("all");
+    expect(contactSourceFilterSchema.parse("nope")).toBe("all");
+    expect(contactSourceFilterSchema.parse("import")).toBe("all");
+  });
+
+  it("takes the first value of a repeated param", () => {
+    expect(contactSourceFilterSchema.parse(["manual", "invite"])).toBe(
+      "manual",
+    );
   });
 });

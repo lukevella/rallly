@@ -3,7 +3,7 @@ import "server-only";
 import { prisma } from "@rallly/database";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { contactSourceSchema } from "./schema";
-import type { ContactDTO } from "./types";
+import type { ContactDTO, ContactSource } from "./types";
 
 const contactSelect = {
   id: true,
@@ -29,12 +29,15 @@ function createContactDTO(contact: {
 export async function listContacts({
   spaceId,
   query,
+  source,
   page,
   pageSize,
 }: {
   spaceId: AuthorizedSpaceId;
   /** Matches any part of the name or the address, ignoring case. */
   query?: string;
+  /** Only contacts added this way. */
+  source?: ContactSource;
   /** Counted from 1. */
   page: number;
   pageSize: number;
@@ -43,6 +46,7 @@ export async function listContacts({
   const contacts = await prisma.contact.findMany({
     where: {
       spaceId,
+      ...(source ? { source } : {}),
       ...(query
         ? {
             OR: [
