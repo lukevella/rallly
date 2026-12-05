@@ -313,7 +313,6 @@ export const NewParticipantForm = (props: NewParticipantModalProps) => {
             });
             props.onSubmit?.(result.participant);
           })}
-          className="space-y-4"
         >
           <FormField
             control={form.control}

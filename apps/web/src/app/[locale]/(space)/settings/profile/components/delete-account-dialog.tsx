@@ -159,7 +159,7 @@ function InstantDeleteAccountDialog({
                 />
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-3 py-4 text-sm">
+            <div className="space-y-3 text-sm">
               <p>
                 <Trans
                   i18nKey="deleteAccountDialogDataWarning"

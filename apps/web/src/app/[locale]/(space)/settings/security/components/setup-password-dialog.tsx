@@ -87,7 +87,7 @@ export function SetupPasswordDialog({
               </DialogDescription>
             </DialogHeader>
 
-            <FieldGroup className="py-4">
+            <FieldGroup>
               <Controller
                 control={form.control}
                 name="password"

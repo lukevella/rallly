@@ -87,7 +87,7 @@ function DeleteSpaceDialog({
                 />
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 py-4">
+            <div className="space-y-4">
               <FormField
                 control={form.control}
                 name="spaceName"
