@@ -19,6 +19,15 @@ import { alertBleedClassName } from "./poll-section";
 import { RESULTS_VIEW_COOKIE } from "./results-view-cookie";
 import { TABLE_VIEW_ALERT_DISMISSED_COOKIE } from "./table-view-alert-cookie";
 
+/** Makes table the saved results view, so later polls open in it too. */
+function saveTableView() {
+  Cookies.set(RESULTS_VIEW_COOKIE, "table", {
+    expires: 365,
+    path: "/",
+    sameSite: "lax",
+  });
+}
+
 /** Points hosts used to the old responses table at its new home in Results. */
 export function TableViewAlert({
   pollId,
@@ -70,13 +79,14 @@ export function TableViewAlert({
         <Link
           href={`/polls/${pollId}/results?view=table`}
           className={buttonVariants({ size: "sm" })}
+          onAuxClick={(e) => {
+            // A middle click opens the table in a new tab without firing onClick.
+            if (e.button === 1) {
+              saveTableView();
+            }
+          }}
           onClick={() => {
-            // Make table the saved view, so later polls open in it too.
-            Cookies.set(RESULTS_VIEW_COOKIE, "table", {
-              expires: 365,
-              path: "/",
-              sameSite: "lax",
-            });
+            saveTableView();
             posthog?.capture(
               "poll_page:table_view_alert_click",
               pollEventProperties({ pollId, spaceId }),
