@@ -36,6 +36,7 @@ import type { PollDetails } from "@/features/poll/types";
 import {
   filterParticipantsByVote,
   getOptionChanges,
+  getStoredOptionDate,
 } from "@/features/poll/utils";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -58,12 +59,12 @@ function getDefaultValues({
   const entryZone = poll.floating
     ? "UTC"
     : (poll.displayTimeZone ?? organizerTimeZone);
-  // All day options are calendar dates stored at UTC midnight.
   const firstOption = poll.options[0];
-  const firstDate = instantToWallTime(
-    firstOption?.startTime ?? new Date(),
-    firstOption?.duration === 0 ? "UTC" : entryZone,
-  );
+  const firstDate = firstOption
+    ? firstOption.duration === 0
+      ? getStoredOptionDate(firstOption.startTime, poll.timeZone)
+      : instantToWallTime(firstOption.startTime, entryZone)
+    : instantToWallTime(new Date(), entryZone);
 
   return {
     title: poll.title,
@@ -76,7 +77,7 @@ function getDefaultValues({
       if (option.duration === 0) {
         return {
           type: "date" as const,
-          date: instantToWallTime(option.startTime, "UTC").slice(0, 10),
+          date: getStoredOptionDate(option.startTime, poll.timeZone),
         };
       }
       const start = instantToWallTime(option.startTime, entryZone);
@@ -130,6 +131,7 @@ function getDateChanges({
     formOptions: data.options,
     entryZone: timeZone,
     floating: poll.floating,
+    pollTimeZone: poll.timeZone,
   });
 
   const anchorsFloating = poll.floating && timeZone !== null;

@@ -471,15 +471,32 @@ export function resolveEditedPollZones({
 }
 
 /**
+ * The calendar date of a stored date option. Date options are stored at UTC
+ * midnight, but mixed polls used to store them at midnight in the poll's
+ * zone; those are read in that zone.
+ */
+export function getStoredOptionDate(
+  startTime: Date,
+  pollTimeZone: string | null,
+) {
+  const isUtcMidnight = startTime.getTime() % (24 * 60 * 60 * 1000) === 0;
+  return instantToWallTime(
+    startTime,
+    pollTimeZone && !isUtcMidnight ? pollTimeZone : "UTC",
+  ).slice(0, 10);
+}
+
+/**
  * A stored option encoded like the form encodes its options: timed options
- * as wall times in `timeZone`, date options as their UTC midnight date.
+ * as wall times in `timeZone`, date options as their calendar date.
  */
 function encodeStoredOption(
   option: { startTime: Date; duration: number },
   timeZone: string | null,
+  pollTimeZone: string | null,
 ) {
   if (option.duration === 0) {
-    return instantToWallTime(option.startTime, "UTC").slice(0, 10);
+    return getStoredOptionDate(option.startTime, pollTimeZone);
   }
   const start = instantToWallTime(option.startTime, timeZone ?? "UTC");
   return `${start}/${addMinutesToWallTime(start, option.duration)}`;
@@ -497,11 +514,14 @@ export function getOptionChanges({
   formOptions,
   entryZone,
   floating,
+  pollTimeZone = null,
 }: {
   storedOptions: { id: string; startTime: Date; duration: number }[];
   formOptions: DateTimeOption[];
   entryZone: string | null;
   floating: boolean;
+  /** The zone stored on the poll, which legacy date options are encoded in. */
+  pollTimeZone?: string | null;
 }) {
   const encodedOptions = formOptions.map(encodeDateOption);
 
@@ -515,7 +535,7 @@ export function getOptionChanges({
   const storedZone = floating ? null : entryZone;
   const encodedStored = storedOptions.map((option) => ({
     id: option.id,
-    encoded: encodeStoredOption(option, storedZone),
+    encoded: encodeStoredOption(option, storedZone, pollTimeZone),
   }));
 
   return {

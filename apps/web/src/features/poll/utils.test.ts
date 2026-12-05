@@ -8,6 +8,7 @@ import {
   getEventTimeZone,
   getFinalizeTiming,
   getOptionChanges,
+  getStoredOptionDate,
   pollEventProperties,
   rankOptionsByPopularity,
   resolveEditedPollZones,
@@ -659,7 +660,35 @@ describe("resolveEditedPollZones", () => {
   });
 });
 
+describe("getStoredOptionDate", () => {
+  it("reads a UTC midnight option as its UTC date", () => {
+    expect(
+      getStoredOptionDate(new Date("2027-01-01T00:00:00Z"), "America/New_York"),
+    ).toBe("2027-01-01");
+  });
+
+  it("reads a legacy zone midnight option in the poll's zone", () => {
+    expect(
+      getStoredOptionDate(new Date("2026-12-31T15:00:00Z"), "Asia/Tokyo"),
+    ).toBe("2027-01-01");
+  });
+});
+
 describe("getOptionChanges", () => {
+  it("keeps a legacy zone midnight date option the form left alone", () => {
+    expect(
+      getOptionChanges({
+        storedOptions: [
+          { id: "a", startTime: new Date("2026-12-31T15:00:00Z"), duration: 0 },
+        ],
+        formOptions: [{ type: "date", date: "2027-01-01" }],
+        entryZone: "Asia/Tokyo",
+        floating: false,
+        pollTimeZone: "Asia/Tokyo",
+      }),
+    ).toEqual({ optionsToDelete: [], optionsToAdd: [] });
+  });
+
   const storedOptions = [
     { id: "a", startTime: new Date("2027-03-01T09:00:00Z"), duration: 60 },
     { id: "b", startTime: new Date("2027-03-02T09:00:00Z"), duration: 60 },
