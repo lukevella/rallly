@@ -104,7 +104,7 @@ export function AvailabilityPopover({
           option={option}
           floating={floating}
           entries={entries}
-          action={
+          footer={
             onFinalize ? (
               <Button
                 size="sm"
