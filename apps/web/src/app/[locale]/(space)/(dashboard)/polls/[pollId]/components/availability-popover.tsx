@@ -98,7 +98,7 @@ export function AvailabilityPopover({
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-80 max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
+        className="max-h-(--available-height) w-80 max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
       >
         <VoteBreakdown
           option={option}
