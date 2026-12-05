@@ -53,11 +53,9 @@ function RollingCount({ value }: { value: number }) {
 export function BallotCount({
   value,
   breakdown,
-  onBreakdownOpen,
 }: {
   value: number;
   breakdown?: React.ReactNode;
-  onBreakdownOpen?: () => void;
 }) {
   // Whether a click holds the breakdown open. Base UI lets a click close one
   // that hover opened once 500ms have passed, so a click after reading it
@@ -80,7 +78,6 @@ export function BallotCount({
         onOpenChange={(open, details) => {
           if (open) {
             pinnedRef.current = details.reason !== "trigger-hover";
-            onBreakdownOpen?.();
             return;
           }
           if (!pinnedRef.current && details.reason === "trigger-press") {
