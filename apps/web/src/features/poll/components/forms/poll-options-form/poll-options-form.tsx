@@ -27,6 +27,7 @@ import { convertWallTimes } from "@/features/poll/utils";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 
+import { useHydrated } from "@/lib/datetime/use-hydrated";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import type { NewEventData } from "../types";
 import MonthCalendar from "./month-calendar/month-calendar";
@@ -48,6 +49,8 @@ function EntryTimeZone({
   const { t } = useTranslation();
   const pickerRef = React.useRef<HTMLButtonElement>(null);
   const focusPicker = React.useRef(false);
+  // The default zone is the device's, which the server can't know.
+  const hydrated = useHydrated();
 
   // "Set a time zone" unmounts with focus on it; the picker that replaces it
   // takes focus.
@@ -91,6 +94,10 @@ function EntryTimeZone({
         ) : null}
       </CardFooter>
     );
+  }
+
+  if (!hydrated) {
+    return <CardFooter className="min-h-14" />;
   }
 
   const city = getCityFromTimezoneId(entryZone);
