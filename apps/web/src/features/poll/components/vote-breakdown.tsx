@@ -58,7 +58,7 @@ export function VoteBreakdown({
         </div>
       ) : null}
       {footer ? (
-        <div className="shrink-0 border-popover-border border-t p-3">
+        <div className="flex shrink-0 justify-end border-popover-border border-t bg-card px-3 py-2.5">
           {footer}
         </div>
       ) : null}

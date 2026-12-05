@@ -107,8 +107,7 @@ export function AvailabilityPopover({
           footer={
             onFinalize ? (
               <Button
-                size="sm"
-                className="w-full"
+                variant="primary"
                 onClick={() => {
                   // Closed first, so the finalize dialog isn't stacked on it.
                   setOpen(false);
