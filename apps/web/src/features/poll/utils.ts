@@ -487,6 +487,33 @@ export function getStoredOptionDate(
 }
 
 /**
+ * Legacy date options moved to UTC midnight on the date they show in
+ * `pollTimeZone`. A poll left with only date options drops its zone, after
+ * which its date options are read in UTC; rewriting the instant in place
+ * keeps each option, and its votes, on the same date.
+ */
+export function getLegacyDateOptionFixes(
+  options: { id: string; startTime: Date; duration: number }[],
+  pollTimeZone: string | null,
+) {
+  if (!pollTimeZone) {
+    return [];
+  }
+  return options.flatMap((option) => {
+    if (option.duration !== 0) {
+      return [];
+    }
+    const startTime = wallTimeToInstant(
+      getStoredOptionDate(option.startTime, pollTimeZone),
+      "UTC",
+    );
+    return startTime.getTime() === option.startTime.getTime()
+      ? []
+      : [{ id: option.id, startTime }];
+  });
+}
+
+/**
  * A stored option encoded like the form encodes its options: timed options
  * as wall times in `timeZone`, date options as their calendar date.
  */

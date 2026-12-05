@@ -7,6 +7,7 @@ import {
   getChosenOptionRank,
   getEventTimeZone,
   getFinalizeTiming,
+  getLegacyDateOptionFixes,
   getOptionChanges,
   getStoredOptionDate,
   pollEventProperties,
@@ -671,6 +672,37 @@ describe("getStoredOptionDate", () => {
     expect(
       getStoredOptionDate(new Date("2026-12-31T15:00:00Z"), "Asia/Tokyo"),
     ).toBe("2027-01-01");
+  });
+});
+
+describe("getLegacyDateOptionFixes", () => {
+  it("moves legacy zone midnight options to UTC midnight on the same date", () => {
+    expect(
+      getLegacyDateOptionFixes(
+        [
+          {
+            id: "legacy",
+            startTime: new Date("2026-12-31T15:00:00Z"),
+            duration: 0,
+          },
+          {
+            id: "utc",
+            startTime: new Date("2027-01-02T00:00:00Z"),
+            duration: 0,
+          },
+        ],
+        "Asia/Tokyo",
+      ),
+    ).toEqual([{ id: "legacy", startTime: new Date("2027-01-01T00:00:00Z") }]);
+  });
+
+  it("leaves options alone when the poll had no zone", () => {
+    expect(
+      getLegacyDateOptionFixes(
+        [{ id: "a", startTime: new Date("2026-12-31T15:00:00Z"), duration: 0 }],
+        null,
+      ),
+    ).toEqual([]);
   });
 });
 

@@ -45,6 +45,7 @@ import {
   getChosenOptionRank,
   getEventTimeZone,
   getFinalizeTiming,
+  getLegacyDateOptionFixes,
   resolveEditEntryTimeZone,
   resolveEditedPollZones,
   summarizeNotifySelection,
@@ -744,6 +745,22 @@ export const polls = router({
           }
         }
         const nextTimeZone = zones.timeZone;
+
+        if (kind === "date") {
+          const dateOptions = await tx.option.findMany({
+            where: { pollId },
+            select: { id: true, startTime: true, duration: true },
+          });
+          for (const fix of getLegacyDateOptionFixes(
+            dateOptions,
+            prior.timeZone,
+          )) {
+            await tx.option.update({
+              where: { id: fix.id },
+              data: { startTime: fix.startTime },
+            });
+          }
+        }
 
         // Conditional on status so a booking that lands after the check above
         // rolls this edit back instead of it silently missing the event.
