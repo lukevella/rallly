@@ -26,13 +26,13 @@ export function VoteBreakdown({
   option,
   floating,
   entries,
-  action,
+  footer,
 }: {
   option: { startTime: Date; duration: number };
   floating: boolean;
   entries: VoteBreakdownEntry[];
-  /** Under the date, such as a button to pick it. */
-  action?: React.ReactNode;
+  /** Under the list, such as a button to pick the date. */
+  footer?: React.ReactNode;
 }) {
   return (
     <>
@@ -49,13 +49,17 @@ export function VoteBreakdown({
             total={entries.length}
           />
         ) : null}
-        {action}
       </div>
       {/* Nothing to break down until someone has responded. */}
       {entries.length > 0 ? (
         // Scrolls on its own, so a long list keeps the header in view.
         <div className="flex max-h-72 flex-col gap-3 overflow-y-auto overscroll-contain border-popover-border border-t px-3 py-2.5">
           <VoteBreakdownList entries={entries} />
+        </div>
+      ) : null}
+      {footer ? (
+        <div className="flex shrink-0 justify-end border-popover-border border-t bg-card px-3 py-2.5">
+          {footer}
         </div>
       ) : null}
     </>

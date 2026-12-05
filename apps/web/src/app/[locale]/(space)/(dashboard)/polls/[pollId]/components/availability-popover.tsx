@@ -98,17 +98,17 @@ export function AvailabilityPopover({
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-80 max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
+        className="max-h-(--available-height) w-80 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto overscroll-contain p-0"
       >
         <VoteBreakdown
           option={option}
           floating={floating}
           entries={entries}
-          action={
+          footer={
             onFinalize ? (
               <Button
                 size="sm"
-                className="w-full"
+                variant="primary"
                 onClick={() => {
                   // Closed first, so the finalize dialog isn't stacked on it.
                   setOpen(false);
