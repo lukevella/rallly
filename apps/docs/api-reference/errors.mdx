@@ -28,6 +28,9 @@ Every failure is `application/json` with the same shape:
 | 400 | `CONFERENCING_UNAVAILABLE` | The requested video call provider is not offered on this instance |
 | 400 | `CONFERENCING_NOT_CONNECTED` | The organizer has not connected an account for the requested video call provider |
 | 400 | `INAPPROPRIATE_CONTENT` | The title, description, location or video call was flagged by content moderation |
+| 400 | `CONFERENCING_CANNOT_HOST` | The organizer's video call account cannot host meetings |
+| 400 | `OPTION_NOT_FOUND` | The option is not one of the poll's options |
+| 400 | `UNKNOWN_PARTICIPANT` | A participant id in `notifyParticipantIds` is not a participant of the poll |
 | 401 | `UNAUTHORIZED` | The API key is missing, invalid, expired or revoked, or its owner is banned |
 | 403 | `SPACE_NOT_PRO` | The space behind the key has no Pro subscription |
 | 404 | `NOT_FOUND` | No route matches the method and path |
@@ -36,10 +39,12 @@ Every failure is `application/json` with the same shape:
 | 409 | `POLL_NOT_OPEN` | The poll is closed, scheduled or canceled, so it takes no new invites |
 | 409 | `ALREADY_INVITED` | The address already has a pending invite to the poll |
 | 409 | `ALREADY_RESPONDED` | Someone with the address has already responded to the poll |
+| 409 | `POLL_ALREADY_SCHEDULED` | The poll has already been scheduled |
 | 429 | `RATE_LIMIT_EXCEEDED` | A rate limit window is exhausted; see [Rate limits](/api-reference/rate-limits) |
 | 429 | `POLL_QUOTA_EXCEEDED` | The space has used its monthly API poll quota; see [Poll quota](/api-reference/rate-limits#poll-quota) |
 | 429 | `INVITE_LIMIT_EXCEEDED` | The space owner has sent the most invites allowed in 24 hours, or the space has used its monthly invites |
 | 502 | `INVITE_EMAIL_FAILED` | The invite email could not be sent; no invite was created |
+| 502 | `CONFERENCING_FAILED` | The video call provider could not create the meeting; the poll was not scheduled, so the request can be retried |
 | 503 | `SERVICE_UNAVAILABLE` | Maintenance, or the rate limit store cannot be reached |
 | 500 | `INTERNAL_ERROR` | Unexpected failure; the request id is logged |
 

@@ -1,16 +1,11 @@
 import { Prisma, prisma } from "@rallly/database";
-import { sendFinalizeHostEmail } from "@rallly/emails/templates/finalized-host";
 import { sendNewPollEmail } from "@rallly/emails/templates/new-poll";
 import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
 import { nanoid } from "@rallly/utils/nanoid";
 import { TRPCError } from "@trpc/server";
-import { Effect } from "effect";
 import { after } from "next/server";
 import * as z from "zod";
 import { getInstanceBranding } from "@/emails/branding";
-import { toEmailConferencing } from "@/emails/conferencing";
-import { sendsParticipantEmails } from "@/emails/participants";
-import { scheduleQueuedEmailDelivery } from "@/emails/queue";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { getPollChanges } from "@/features/activity/utils";
 import { resolveSpaceTier } from "@/features/billing/utils";
@@ -18,20 +13,8 @@ import {
   getConnectedConferencingProviders,
   parsePollConferencing,
 } from "@/features/conferencing/data";
-import type {
-  Conferencing,
-  PollConferencing,
-} from "@/features/conferencing/schema";
 import { pollConferencingSchema } from "@/features/conferencing/schema";
-import { createConferencingMeeting } from "@/features/conferencing/service";
-import {
-  conferencingProviderLabels,
-  getConferencingUri,
-  moderatedLinkText,
-} from "@/features/conferencing/utils";
-import { chargeEmailBudget } from "@/features/email-budget/mutations";
-import { EmailBudgetStore } from "@/features/email-budget/service";
-import { queueEmails } from "@/features/email-queue/mutations";
+import { moderatedLinkText } from "@/features/conferencing/utils";
 import { getInstancePolicy } from "@/features/instance-policy/data";
 import { moderateContent } from "@/features/moderation/mutations";
 import { canUserManagePoll, hasPollAdminAccess } from "@/features/poll/data";
@@ -40,14 +23,9 @@ import {
   checkOpenPollCapacity,
   OpenPollLimitError,
 } from "@/features/poll/limit/mutations";
+import { schedulePoll } from "@/features/poll/schedule/mutations";
 import { MAX_POLL_DESCRIPTION_LENGTH } from "@/features/poll/schema";
-import {
-  getChosenOptionRank,
-  getFinalizeTiming,
-  summarizeNotifySelection,
-} from "@/features/poll/utils";
 import { queueReviewRequest } from "@/features/review-request/mutations";
-import { formatEventDateTime } from "@/features/scheduled-event/utils";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import type { SpaceTier } from "@/features/space/schema";
 import {
@@ -59,10 +37,8 @@ import {
   wallTimeDiffInMinutes,
   wallTimeToInstant,
 } from "@/lib/datetime/wall-time";
-import { runtime } from "@/lib/effect/runtime";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
-import { anchorFloatingTime, createIcsEvent } from "@/lib/utils/ics";
 import {
   createGuestIpRateLimitMiddleware,
   createRateLimitMiddleware,
@@ -76,7 +52,6 @@ import {
   spaceProcedure,
 } from "../trpc";
 import { invites } from "./polls/invites";
-import { getScheduledEventTimes } from "./polls/scheduled-event-times";
 import { timeZoneInput } from "./polls/schema";
 
 const collapseNewlines = (s: string) => s.replace(/\n{3,}/g, "\n\n");
@@ -97,61 +72,6 @@ const optionEndsInFuture = (option: { startTime: Date; duration: number }) =>
   option.startTime.getTime() +
     (option.duration === 0 ? 24 * 60 : option.duration) * 60_000 >
   Date.now();
-
-async function mintConferencing({
-  userId,
-  conferencing,
-  title,
-  start,
-  end,
-  timeZone,
-}: {
-  userId: string;
-  conferencing: PollConferencing | null;
-  title: string;
-  start: Date;
-  end: Date;
-  timeZone: string | null | undefined;
-}): Promise<Conferencing | null> {
-  if (!conferencing) {
-    return null;
-  }
-
-  // A pasted link is already the stored shape; nothing to mint. A call named
-  // without a link has nothing the event can carry.
-  if (conferencing.provider === "custom") {
-    return conferencing.uri
-      ? { provider: "custom", uri: conferencing.uri, label: conferencing.label }
-      : null;
-  }
-
-  const result = await createConferencingMeeting({
-    userId,
-    provider: conferencing.provider,
-    title,
-    start,
-    end,
-    timeZone,
-  });
-
-  if (result.ok) {
-    return result.conferencing;
-  }
-
-  const label = conferencingProviderLabels[conferencing.provider];
-  const code = (
-    {
-      not_connected: "CONFERENCING_NOT_CONNECTED",
-      cannot_host: "CONFERENCING_CANNOT_HOST",
-      provider_error: "CONFERENCING_FAILED",
-    } as const
-  )[result.reason];
-  throw new TRPCError({
-    code: "PRECONDITION_FAILED",
-    message: `${label} meeting could not be created (${code})`,
-    cause: new AppError({ code, message: `${label}: ${result.reason}` }),
-  });
-}
 
 const toOptionSnapshot = (option: {
   id: string;
@@ -1149,440 +1069,57 @@ export const polls = router({
         });
       }
 
-      const poll = await prisma.poll.findUnique({
-        where: {
-          id: input.pollId,
+      const result = await schedulePoll({
+        pollId: input.pollId,
+        optionId: input.optionId,
+        userId: ctx.user.id,
+        notify: {
+          mode: "selected",
+          participantIds: input.notifyParticipantIds,
         },
-        select: {
-          id: true,
-          createdAt: true,
-          timeZone: true,
-          title: true,
-          location: true,
-          conferencing: true,
-          status: true,
-          description: true,
-          spaceId: true,
-          hideParticipants: true,
-          space: { select: { tier: true, selfManagedParticipantEmails: true } },
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              locale: true,
-              timeFormat: true,
-              timeZone: true,
-            },
-          },
-          options: { select: { id: true } },
-          participants: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              locale: true,
-              timeZone: true,
-              userId: true,
-              user: {
-                select: {
-                  email: true,
-                  timeZone: true,
-                },
-              },
-              votes: {
-                select: {
-                  optionId: true,
-                  type: true,
-                },
-              },
-            },
-          },
-        },
+        source: "app",
       });
 
-      if (!poll) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Poll not found",
-        });
-      }
-
-      if (!poll.user) {
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Poll has no user",
-        });
-      }
-
-      // create event in database
-      const option = await prisma.option.findFirst({
-        where: {
-          id: input.optionId,
-          // Admin access was proven for input.pollId, so the option must
-          // belong to that poll — an unscoped lookup would let an admin
-          // schedule one poll with another poll's option.
-          pollId: input.pollId,
-        },
-        select: {
-          startTime: true,
-          duration: true,
-        },
-      });
-
-      if (!option) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Option not found",
-        });
-      }
-
-      const eventTimes = getScheduledEventTimes({
-        startTime: option.startTime,
-        duration: option.duration,
-        timeZone: poll.timeZone,
-      });
-
-      const { spaceId } = poll;
-
-      if (!spaceId) {
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Poll has no space",
-        });
-      }
-
-      const eventId = nanoid();
-      const uid = `${eventId}@rallly.co`;
-
-      // A second booking would mint a second meeting and orphan the first
-      // event, so a poll is booked once.
-      if (poll.status === "scheduled") {
-        throw new TRPCError({
-          code: "CONFLICT",
-          message: "Poll is already scheduled",
-        });
-      }
-
-      const pollConferencing = parsePollConferencing(poll.conferencing, {
-        pollId: poll.id,
-      });
-
-      // A floating time is read as the host's wall clock: the meeting and the
-      // host's calendar copy must name the same instant, so both are anchored
-      // in the host's zone. The stored event stays floating.
-      const hostAnchoredTimes =
-        !eventTimes.timeZone && !eventTimes.allDay && poll.user.timeZone
-          ? anchorFloatingTime({
-              start: eventTimes.start,
-              end: eventTimes.end,
-              timeZone: poll.user.timeZone,
-            })
-          : undefined;
-      const hostTimes = hostAnchoredTimes
-        ? { ...hostAnchoredTimes, timeZone: poll.user.timeZone }
-        : eventTimes;
-
-      // The meeting is minted before anything is written: a failed provider
-      // call leaves the poll open so the organizer can fix the connection and
-      // try again, instead of an event going out without a link. The poll
-      // owner's account hosts the meeting, whichever member books it.
-      const conferencing = await mintConferencing({
-        userId: poll.user.id,
-        conferencing: pollConferencing,
-        title: poll.title,
-        start: hostTimes.start,
-        end: hostTimes.end,
-        timeZone: hostTimes.timeZone,
-      });
-
-      const attendees = poll.participants.filter((p) =>
-        p.votes.some((v) => v.optionId === input.optionId && v.type !== "no"),
-      );
-
-      // The calendar entry carries the join link the same way the event API
-      // does: as the location when there is no place, and in the description.
-      const conferencingUri = conferencing
-        ? getConferencingUri(conferencing)
-        : undefined;
-      const emailConferencing = conferencing
-        ? toEmailConferencing(conferencing)
-        : undefined;
-      const event = createIcsEvent({
-        uid,
-        sequence: 0,
-        title: poll.title,
-        location: poll.location || conferencingUri,
-        description:
-          [poll.description, conferencingUri].filter(Boolean).join("\n\n") ||
-          undefined,
-        start: hostTimes.start,
-        end: hostTimes.end,
-        allDay: eventTimes.allDay,
-        timeZone: hostTimes.timeZone ?? undefined,
-        organizer: {
-          name: poll.user.name,
-          email: poll.user.email,
-        },
-        // The host is the organizer, so this copy is a plain import. A
-        // REQUEST from yourself is an invitation Google Calendar can't accept.
-        method: "publish",
-      });
-
-      // A poll can have several participants sharing an email; an event holds at
-      // most one invite per email, so collapse them, keeping the most committal
-      // response (accepted > tentative > declined > pending) so a stale "no"
-      // duplicate can't bury an "accepted". No vote on the option is pending,
-      // not declined: the invitee never answered.
-      const inviteStatusByVote = {
-        yes: "accepted",
-        ifNeedBe: "tentative",
-        no: "declined",
-      } as const;
-      const inviteStatusRank = {
-        accepted: 0,
-        tentative: 1,
-        declined: 2,
-        pending: 3,
-      };
-      const invitesByEmail = new Map<
-        string,
-        {
-          uid: string;
-          inviteeName: string;
-          inviteeEmail: string;
-          inviteeTimeZone: string | null | undefined;
-          inviteeLocale: string | null;
-          status: keyof typeof inviteStatusRank;
+      if (!result.ok) {
+        switch (result.reason) {
+          case "notFound":
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Poll not found",
+            });
+          case "optionNotFound":
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Option not found",
+            });
+          case "alreadyScheduled":
+            throw new TRPCError({
+              code: "CONFLICT",
+              message: "Poll is already scheduled",
+            });
+          case "unknownParticipants":
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: "Some participants are not on this poll",
+            });
+          case "conferencingFailed":
+            throw new TRPCError({
+              code: "PRECONDITION_FAILED",
+              message: result.message,
+              cause: new AppError({
+                code: result.code,
+                message: result.message,
+              }),
+            });
         }
-      >();
-      // An address is emailed when any participant behind it was selected.
-      const notifyIds = new Set(input.notifyParticipantIds);
-      // Who the host chose to tell, recorded and sent on in the webhook
-      // whether Rallly emails them or the space sends its own.
-      const notifyParticipantIds = poll.participants
-        .filter((p) => p.email && notifyIds.has(p.id))
-        .map((p) => p.id);
-      const notifyEmails = new Set(
-        poll.participants.flatMap((p) =>
-          p.email && notifyIds.has(p.id) ? [p.email.trim().toLowerCase()] : [],
-        ),
-      );
-      for (const p of poll.participants) {
-        if (!p.email) continue;
-        const vote = p.votes.find((v) => v.optionId === input.optionId)?.type;
-        const status = vote ? inviteStatusByVote[vote] : "pending";
-        const key = p.email.trim().toLowerCase();
-        const existing = invitesByEmail.get(key);
-        if (
-          existing &&
-          inviteStatusRank[existing.status] <= inviteStatusRank[status]
-        ) {
-          continue;
-        }
-        invitesByEmail.set(key, {
-          uid: nanoid(),
-          inviteeName: p.name,
-          inviteeEmail: p.email,
-          inviteeTimeZone: p.user?.timeZone ?? p.timeZone ?? poll.timeZone,
-          inviteeLocale: p.locale,
-          status,
-        });
       }
-      const inviteData = Array.from(invitesByEmail.values());
-      const selectedInviteUids = sendsParticipantEmails(poll.space)
-        ? Array.from(invitesByEmail)
-            .filter(([key]) => notifyEmails.has(key))
-            .map(([, invite]) => invite.uid)
-        : [];
 
-      // Spent before the event is written, so the queue only ever holds
-      // emails the budget allowed. The schedule goes ahead either way; the
-      // host is told who was not emailed.
-      const budget = await runtime.runPromise(
-        chargeEmailBudget({
-          ownerId: poll.user.id,
-          tier: getPollTier({
-            space: poll.space,
-            activeSpaceTier: ctx.space.tier,
-          }),
-          pollId: poll.id,
-          kind: "scheduled_event_invite",
-          recipients: selectedInviteUids.length,
-        }).pipe(Effect.provide(EmailBudgetStore.layer)),
-      );
-      const notifyInviteUids = selectedInviteUids.slice(0, budget.allowed);
-
-      const scheduledEvent = await prisma.$transaction(async (tx) => {
-        // create scheduled event
-        const event = await tx.scheduledEvent.create({
-          data: {
-            id: eventId,
-            uid: `${eventId}@rallly.co`,
-            start: eventTimes.start,
-            end: eventTimes.end,
-            title: poll.title,
-            description: poll.description,
-            location: poll.location
-              ? { provider: "custom", address: poll.location }
-              : undefined,
-            conferencing: conferencing ?? undefined,
-            timeZone: eventTimes.timeZone,
-            userId: ctx.user.id,
-            spaceId,
-            allDay: eventTimes.allDay,
-            status: "confirmed",
-            hideAttendees: poll.hideParticipants,
-            invites: {
-              createMany: {
-                data: inviteData,
-              },
-            },
-          },
-        });
-        // update poll status
-        await tx.poll.update({
-          where: {
-            id: poll.id,
-          },
-          data: {
-            status: "scheduled",
-            closedReason: null,
-            scheduledEventId: event.id,
-          },
-        });
-
-        await recordPollActivities(tx, [
-          {
-            pollId: poll.id,
-            type: "poll_scheduled",
-            userId: ctx.user.id,
-            optionId: input.optionId,
-            payload: {
-              start: option.startTime.toISOString(),
-              duration: option.duration,
-              notifyParticipantIds,
-            },
-          },
-        ]);
-        // Queued with the event so the selection is kept even if the
-        // request dies before anything is sent.
-        await queueEmails(tx, {
-          kind: "scheduled_event_invite",
-          userId: ctx.user.id,
-          batchId: event.id,
-          subjectIds: notifyInviteUids,
-        });
-        scheduleWebhookDispatch({ pollId: poll.id });
-
-        return event;
+      await queueReviewRequest({
+        userId: ctx.user.id,
+        participantCount: result.participantCount,
       });
 
-      if (event.error) {
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: event.error.message,
-        });
-      }
-
-      if (!event.value) {
-        throw new TRPCError({
-          code: "INTERNAL_SERVER_ERROR",
-          message: "Failed to generate ics",
-        });
-      } else {
-        const hostEmail = poll.user.email;
-        const hostName = poll.user.name;
-        const hostLocale = poll.user.locale ?? undefined;
-
-        const { date, time } = formatEventDateTime({
-          start: scheduledEvent.start,
-          end: scheduledEvent.end,
-          allDay: scheduledEvent.allDay,
-          timeZone: scheduledEvent.timeZone,
-          locale: hostLocale,
-          timeFormat: poll.user.timeFormat,
-        });
-
-        after(async () =>
-          sendFinalizeHostEmail({
-            to: hostEmail,
-            locale: hostLocale,
-            branding: await getInstanceBranding(),
-            icalEvent: {
-              filename: "invite.ics",
-              method: "publish",
-              content: event.value,
-            },
-            props: {
-              name: hostName,
-              pollUrl: absoluteUrl(`/polls/${poll.id}`),
-              location: poll.location || undefined,
-              conferencing: emailConferencing,
-              title: poll.title,
-              attendees: poll.participants
-                .filter((p) =>
-                  p.votes.some(
-                    (v) => v.optionId === input.optionId && v.type !== "no",
-                  ),
-                )
-                .map((p) => p.name),
-              date,
-              time,
-            },
-          }),
-        );
-
-        scheduleQueuedEmailDelivery({ batchId: scheduledEvent.id });
-
-        const ownerId = poll.user.id;
-        const ownerEmail = poll.user.email.trim().toLowerCase();
-        track(ctx.user, {
-          event: "poll_schedule",
-          properties: {
-            attendee_count: attendees.length,
-            days_since_created: Math.trunc(
-              (Date.now() - poll.createdAt.getTime()) / 86_400_000,
-            ),
-            participant_count: poll.participants.length,
-            notify_budget_skipped_count: budget.skipped,
-            ...summarizeNotifySelection({
-              participants: poll.participants,
-              optionId: input.optionId,
-              notifyParticipantIds: input.notifyParticipantIds,
-            }),
-            ...getChosenOptionRank({
-              options: poll.options,
-              participants: poll.participants,
-              optionId: input.optionId,
-            }),
-            ...getFinalizeTiming({
-              start: eventTimes.start,
-              end: eventTimes.end,
-              allDay: eventTimes.allDay,
-              timeZone: eventTimes.timeZone,
-              now: new Date(),
-            }),
-            host_is_participant: poll.participants.some(
-              (p) =>
-                p.userId === ownerId ||
-                p.email?.trim().toLowerCase() === ownerEmail,
-            ),
-            conferencing_type: conferencing?.provider ?? "none",
-            has_location: Boolean(poll.location),
-          },
-          groups: {
-            poll: poll.id,
-          },
-        });
-
-        await queueReviewRequest({
-          userId: ctx.user.id,
-          participantCount: poll.participants.length,
-        });
-
-        return { skippedNotifications: budget.skipped };
-      }
+      return { skippedNotifications: result.skippedNotifications };
     }),
   reopen: privateProcedure
     .input(
