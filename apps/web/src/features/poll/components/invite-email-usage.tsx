@@ -60,7 +60,7 @@ export function InviteEmailUsage({ usage }: { usage: EmailInviteUsage }) {
           <PopoverDescription>
             <Trans
               i18nKey="inviteEmailUsageUpgradeHint"
-              defaults="Resets {date}. Upgrade to Pro for unlimited email invites."
+              defaults="Resets {date}. Upgrade this space to Pro for unlimited email invites."
               // The month turns over at midnight UTC.
               values={{
                 date: formatDate(usage.resetsAt, {

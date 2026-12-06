@@ -413,7 +413,7 @@ function InviteLimitReached({
         <p className="text-muted-foreground text-sm">
           <Trans
             i18nKey="inviteLimitReachedDescription"
-            defaults="Your {limit, number} free invites are used up. They reset {date}. Upgrade to Pro for unlimited email invites."
+            defaults="Your {limit, number} free invites are used up. They reset {date}. Upgrade this space to Pro for unlimited email invites."
             values={{
               limit,
               // The month turns over at midnight UTC.
