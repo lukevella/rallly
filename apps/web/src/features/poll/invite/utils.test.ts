@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { FREE_EMAIL_INVITES_PER_MONTH } from "./constants";
+import { startOfUtcMonth } from "@/features/api-keys/quota/utils";
+import { FREE_EMAIL_INVITES_SINCE } from "./constants";
 import type { BallotSource } from "./types";
 import {
   availableCount,
   derivePollInviteStatus,
-  getMonthlyEmailInviteLimit,
+  getEmailInviteLimit,
   getPollInvitePath,
   groupBallotOptions,
   isOptionPast,
@@ -414,45 +415,34 @@ describe("nextVote", () => {
   });
 });
 
-describe("getMonthlyEmailInviteLimit", () => {
-  it("has no monthly limit on Pro", () => {
-    expect(
-      getMonthlyEmailInviteLimit({ enforced: true, tier: "pro" }),
-    ).toBeNull();
+describe("getEmailInviteLimit", () => {
+  it("has no limit on Pro", () => {
+    expect(getEmailInviteLimit({ tier: "pro" })).toBeNull();
   });
 
-  it("gives free spaces the flat allowance", () => {
-    expect(getMonthlyEmailInviteLimit({ enforced: true, tier: "hobby" })).toBe(
-      FREE_EMAIL_INVITES_PER_MONTH,
-    );
-  });
-
-  it("has no limit when not enforced", () => {
-    expect(
-      getMonthlyEmailInviteLimit({ enforced: false, tier: "hobby" }),
-    ).toBeNull();
+  it("gives free users 10 invites", () => {
+    expect(getEmailInviteLimit({ tier: "hobby" })).toBe(10);
   });
 });
 
 describe("toEmailInviteUsage", () => {
-  const period = new Date("2026-12-01T00:00:00Z");
-
-  it("resets at midnight UTC on the first of next month", () => {
-    expect(toEmailInviteUsage({ used: 12, limit: 500, period })).toEqual({
-      used: 12,
-      limit: 500,
-      resetsAt: new Date("2027-01-01T00:00:00Z"),
+  it("never reports more used than the limit", () => {
+    expect(toEmailInviteUsage({ used: 12, limit: 10 })).toEqual({
+      used: 10,
+      limit: 10,
     });
   });
 
-  it("never reports more used than the limit", () => {
-    expect(toEmailInviteUsage({ used: 510, limit: 500, period })?.used).toBe(
-      500,
-    );
-  });
-
   it("has nothing to show without a positive limit", () => {
-    expect(toEmailInviteUsage({ used: 3, limit: null, period })).toBeNull();
-    expect(toEmailInviteUsage({ used: 0, limit: 0, period })).toBeNull();
+    expect(toEmailInviteUsage({ used: 3, limit: null })).toBeNull();
+    expect(toEmailInviteUsage({ used: 0, limit: 0 })).toBeNull();
+  });
+});
+
+describe("FREE_EMAIL_INVITES_SINCE", () => {
+  it("is the first of a UTC month, like the usage it is compared with", () => {
+    expect(startOfUtcMonth(FREE_EMAIL_INVITES_SINCE)).toEqual(
+      FREE_EMAIL_INVITES_SINCE,
+    );
   });
 });

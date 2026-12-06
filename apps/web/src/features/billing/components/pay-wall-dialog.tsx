@@ -144,7 +144,13 @@ const proBenefitsList = [
   {
     key: "emailInvites",
     icon: <MailPlusIcon />,
-    title: <Trans i18nKey="emailInvites" defaults="Email invites" />,
+    // Free spaces get a monthly allowance, so what Pro adds is no limit.
+    title: (
+      <Trans
+        i18nKey="unlimitedEmailInvites"
+        defaults="Unlimited email invites"
+      />
+    ),
     description: (
       <Trans
         i18nKey="emailInvitesDescription"
@@ -205,7 +211,7 @@ const proBenefitsList = [
 
 const leadingBenefitByTrigger: Partial<Record<PayWallTrigger["from"], string>> =
   {
-    "invite-dialog": "emailInvites",
+    "invite-limit": "emailInvites",
     "invite-usage-meter": "emailInvites",
     "api-keys": "apiAccess",
     "poll-footer": "removeAttribution",

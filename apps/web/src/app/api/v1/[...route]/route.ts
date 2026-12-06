@@ -381,7 +381,7 @@ async function buildOpenApiSpec() {
           "| 409 | `ALREADY_INVITED` | The address already has a pending invite to the poll |",
           "| 409 | `ALREADY_RESPONDED` | Someone with the address has already responded to the poll |",
           "| 429 | `RATE_LIMIT_EXCEEDED` | A rate limit window is exhausted |",
-          "| 429 | `INVITE_LIMIT_EXCEEDED` | The space owner has sent the most invites allowed in 24 hours, or the space has used its monthly invites |",
+          "| 429 | `INVITE_LIMIT_EXCEEDED` | The space owner has sent the most invites allowed in 24 hours |",
           ...(isPollQuotaEnabled
             ? [
                 "| 429 | `POLL_QUOTA_EXCEEDED` | The space has used its monthly API poll quota |",
@@ -1251,10 +1251,10 @@ const inviteErrors = {
     code: "INVITE_LIMIT_EXCEEDED",
     message: "The space owner has sent the most invites allowed in 24 hours.",
   },
-  monthlyLimit: {
+  freeLimit: {
     status: 429,
     code: "INVITE_LIMIT_EXCEEDED",
-    message: "The space has used its invites for this month.",
+    message: "The space owner has used their free invites.",
   },
   sendFailed: {
     status: 502,
@@ -1275,7 +1275,7 @@ app.post(
       "",
       "Each invitee gets a personal `inviteUrl`. A response made through it is tied to the invite, and the form starts with the invitee's email and, when you pass one, their `name` filled in. They can still change both.",
       "",
-      "Rallly emails the link on the space owner's behalf and counts it against the space owner's daily invite limit and the space's monthly invites, as invites sent from the app are. When the space sends participant emails itself, nothing is emailed, neither limit applies, and you deliver `inviteUrl` yourself.",
+      "Rallly emails the link on the space owner's behalf and counts it against the space owner's daily invite limit, as invites sent from the app are. When the space sends participant emails itself, nothing is emailed, the limit does not apply, and you deliver `inviteUrl` yourself.",
       "",
       "An address gets one pending invite per poll: inviting it again fails with `ALREADY_INVITED`. An invite removed in the app can be sent again; it gets a new link and the old one stops working.",
     ].join("\n"),
@@ -1318,7 +1318,7 @@ app.post(
       },
       429: {
         description:
-          "Rate limit exceeded (`RATE_LIMIT_EXCEEDED`), or the space owner's daily invites or the space's monthly invites are used up (`INVITE_LIMIT_EXCEEDED`). Invite limits apply only when Rallly emails the invite.",
+          "Rate limit exceeded (`RATE_LIMIT_EXCEEDED`), or the space owner's daily invites are used up (`INVITE_LIMIT_EXCEEDED`). The invite limit applies only when Rallly emails the invite.",
         content: {
           "application/json": {
             schema: resolver(errorResponseSchema),

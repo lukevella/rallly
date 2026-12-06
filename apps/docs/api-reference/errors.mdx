@@ -38,7 +38,7 @@ Every failure is `application/json` with the same shape:
 | 409 | `ALREADY_RESPONDED` | Someone with the address has already responded to the poll |
 | 429 | `RATE_LIMIT_EXCEEDED` | A rate limit window is exhausted; see [Rate limits](/api-reference/rate-limits) |
 | 429 | `POLL_QUOTA_EXCEEDED` | The space has used its monthly API poll quota; see [Poll quota](/api-reference/rate-limits#poll-quota) |
-| 429 | `INVITE_LIMIT_EXCEEDED` | The space owner has sent the most invites allowed in 24 hours, or the space has used its monthly invites |
+| 429 | `INVITE_LIMIT_EXCEEDED` | The space owner has sent the most invites allowed in 24 hours |
 | 502 | `INVITE_EMAIL_FAILED` | The invite email could not be sent; no invite was created |
 | 503 | `SERVICE_UNAVAILABLE` | Maintenance, or the rate limit store cannot be reached |
 | 500 | `INTERNAL_ERROR` | Unexpected failure; the request id is logged |

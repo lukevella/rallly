@@ -41,6 +41,7 @@ import {
 import { getTranslation } from "@/i18n/server";
 import { getAlternates } from "@/lib/alternates";
 import { getPricing } from "@/lib/data";
+import { FREE_EMAIL_INVITES } from "@/lib/email-invite-quota";
 import { linkToApp } from "@/lib/linkToApp";
 import {
   FREE_OPEN_POLL_LIMIT,
@@ -226,14 +227,17 @@ export default async function Page(props: {
                     />
                   </PlanBenefitName>
                 </PlanBenefit>
-                <PlanBenefitUnavailable srLabel={notIncluded}>
-                  <Trans
-                    t={t}
-                    ns="pricing"
-                    i18nKey="emailInvites"
-                    defaults="Email invites"
-                  />
-                </PlanBenefitUnavailable>
+                <PlanBenefit icon={<MailPlusIcon />}>
+                  <PlanBenefitName>
+                    <Trans
+                      t={t}
+                      ns="pricing"
+                      i18nKey="freeEmailInvites"
+                      defaults="{count, number} free email invites"
+                      values={{ count: FREE_EMAIL_INVITES }}
+                    />
+                  </PlanBenefitName>
+                </PlanBenefit>
                 <PlanBenefitUnavailable srLabel={notIncluded}>
                   <Trans
                     t={t}
@@ -354,8 +358,8 @@ export default async function Page(props: {
                     <Trans
                       t={t}
                       ns="pricing"
-                      i18nKey="emailInvites"
-                      defaults="Email invites"
+                      i18nKey="unlimitedEmailInvites"
+                      defaults="Unlimited email invites"
                     />
                   </PlanBenefitName>
                 </PlanBenefit>
@@ -654,10 +658,21 @@ export default async function Page(props: {
                   </CompareTableFeatureDescription>
                 </CompareTableFeature>
                 <CompareTableCell>
-                  <CompareTableDash label={notIncluded} />
+                  <Trans
+                    t={t}
+                    ns="pricing"
+                    i18nKey="compareEmailInvitesTotal"
+                    defaults="{count, number} in total"
+                    values={{ count: FREE_EMAIL_INVITES }}
+                  />
                 </CompareTableCell>
                 <CompareTableCell>
-                  <CompareTableCheck label={included} />
+                  <Trans
+                    t={t}
+                    ns="pricing"
+                    i18nKey="compareUnlimited"
+                    defaults="Unlimited"
+                  />
                 </CompareTableCell>
               </tr>
             </tbody>

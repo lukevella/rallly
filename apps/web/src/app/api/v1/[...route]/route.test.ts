@@ -3835,7 +3835,7 @@ describe("API v1 - /polls", () => {
       ["alreadyInvited", 409, "ALREADY_INVITED"],
       ["alreadyResponded", 409, "ALREADY_RESPONDED"],
       ["dailyLimit", 429, "INVITE_LIMIT_EXCEEDED"],
-      ["monthlyLimit", 429, "INVITE_LIMIT_EXCEEDED"],
+      ["freeLimit", 429, "INVITE_LIMIT_EXCEEDED"],
       ["sendFailed", 502, "INVITE_EMAIL_FAILED"],
     ])("should map %s to %i %s", async (reason, status, code) => {
       mockSendPollInvite.mockResolvedValue({ ok: false, reason });
