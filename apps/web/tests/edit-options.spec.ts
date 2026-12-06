@@ -69,13 +69,12 @@ test.describe("edit time zone", () => {
     expect(before.votes.length).toBeGreaterThan(0);
 
     await pollPage.editOptions();
-    await expect(page.getByText("Times are in London time")).toBeVisible();
     const picker = page.getByRole("dialog", { name: "Time zone" });
     const search = picker.getByPlaceholder("Search time zone…");
 
     await page
       .getByRole("button", {
-        name: "Times are in London time. Change time zone",
+        name: "London time. Change time zone",
       })
       .click();
     await expect(search).toBeFocused();
@@ -83,22 +82,21 @@ test.describe("edit time zone", () => {
     await expect(picker).toBeHidden();
     await expect(
       page.getByRole("button", {
-        name: "Times are in London time. Change time zone",
+        name: "London time. Change time zone",
       }),
     ).toBeFocused();
 
     await page
       .getByRole("button", {
-        name: "Times are in London time. Change time zone",
+        name: "London time. Change time zone",
       })
       .click();
     await search.fill("Madrid");
     await picker.getByRole("option", { name: /Madrid/ }).click();
     await expect(picker).toBeHidden();
-    await expect(page.getByText("Times are in Madrid time")).toBeVisible();
     await expect(
       page.getByRole("button", {
-        name: "Times are in Madrid time. Change time zone",
+        name: "Madrid time. Change time zone",
       }),
     ).toBeFocused();
     await expect(
@@ -221,10 +219,9 @@ test.describe("floating poll time zone", () => {
     await page.goto(`/poll/${unvotedPollId}/edit`);
     const setZone = page.getByRole("button", { name: "Set a time zone" });
     await setZone.click();
-    await expect(page.getByText("Times are in London time")).toBeVisible();
     await expect(
       page.getByRole("button", {
-        name: "Times are in London time. Change time zone",
+        name: "London time. Change time zone",
       }),
     ).toBeFocused();
   });

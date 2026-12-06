@@ -32,7 +32,7 @@ import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import type { NewEventData } from "../types";
 import MonthCalendar from "./month-calendar/month-calendar";
 import type { DateTimeOption } from "./types";
-import { hasMixedOptionTypes, isAllDay } from "./utils";
+import { hasMixedOptionTypes, isPickingAllDay } from "./utils";
 import WeekCalendar from "./week-calendar";
 
 function EntryTimeZone({
@@ -108,26 +108,21 @@ function EntryTimeZone({
         aria-hidden="true"
         className="size-4 shrink-0 text-muted-foreground"
       />
-      <span>
+      <TimeZonePickerButton
+        ref={pickerRef}
+        timeZone={entryZone}
+        onSelect={onChange}
+        triggerLabel={t("screenReaderChangeTimeZone", {
+          defaultValue: "{city} time. Change time zone",
+          city,
+        })}
+      >
         <Trans
-          i18nKey="pollOptionsFormTimesAreInPicker"
-          defaults="Times are in <picker>{city} time</picker>"
+          i18nKey="pollOptionsFormEntryTimeZone"
+          defaults="{city} time"
           values={{ city }}
-          components={{
-            picker: (
-              <TimeZonePickerButton
-                ref={pickerRef}
-                timeZone={entryZone}
-                onSelect={onChange}
-                triggerLabel={t("pollOptionsFormChangeEntryTimeZone", {
-                  defaultValue: "Times are in {city} time. Change time zone",
-                  city,
-                })}
-              />
-            ),
-          }}
         />
-      </span>
+      </TimeZonePickerButton>
     </CardFooter>
   );
 }
@@ -207,7 +202,10 @@ const PollOptionsForm = ({
     DateTimeOption[]
   >([]);
 
-  const allDay = isAllDay(watchOptions);
+  const allDay = isPickingAllDay({
+    options: watchOptions,
+    duration: watchDuration,
+  });
 
   const watchNavigationDate = watch("navigationDate");
   const navigationDate = new Date(watchNavigationDate ?? Date.now());

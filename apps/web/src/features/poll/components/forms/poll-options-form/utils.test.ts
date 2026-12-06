@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { getTimeOptions, toPollTimeZones } from "./utils";
+import { getTimeOptions, isPickingAllDay, toPollTimeZones } from "./utils";
 
 const hoursOf = (options: string[]) =>
   [...new Set(options.map((option) => option.slice(11, 13)))].join(",");
@@ -101,5 +101,33 @@ describe("toPollTimeZones", () => {
         displayTimeZone: "Europe/London",
       }),
     ).toEqual({ timeZone: null, displayTimeZone: null });
+  });
+});
+
+describe("isPickingAllDay", () => {
+  it("goes by the duration until something is picked", () => {
+    expect(isPickingAllDay({ options: [], duration: 0 })).toBe(true);
+    expect(isPickingAllDay({ options: [], duration: 60 })).toBe(false);
+  });
+
+  it("goes by the options once there are some", () => {
+    expect(
+      isPickingAllDay({
+        options: [{ type: "date", date: "2027-01-05" }],
+        duration: 60,
+      }),
+    ).toBe(true);
+    expect(
+      isPickingAllDay({
+        options: [
+          {
+            type: "timeSlot",
+            start: "2027-01-05T09:00:00",
+            end: "2027-01-05T10:00:00",
+          },
+        ],
+        duration: 0,
+      }),
+    ).toBe(false);
   });
 });

@@ -7,6 +7,18 @@ export const isAllDay = (options: DateTimeOption[]) =>
   options.length > 0 && options.every((option) => option.type === "date");
 
 /**
+ * Whether the form is picking whole days. Before anything is picked, the
+ * duration decides: 0 is "All day".
+ */
+export const isPickingAllDay = ({
+  options,
+  duration,
+}: {
+  options: DateTimeOption[];
+  duration: number;
+}) => (options.length > 0 ? isAllDay(options) : duration === 0);
+
+/**
  * The zones a poll is saved with: the entry zone its times were picked in,
  * and the zone every viewer sees, if any. An all-day poll has neither.
  */

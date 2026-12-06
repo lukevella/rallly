@@ -13,7 +13,7 @@ import { SettingIcon } from "@/components/setting-icon";
 import { useUser } from "@/features/user/client";
 import { Trans } from "@/i18n/client";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
-import { isAllDay } from "./poll-options-form/utils";
+import { isPickingAllDay } from "./poll-options-form/utils";
 import type { NewEventData } from "./types";
 
 /**
@@ -30,10 +30,11 @@ export function DisplayTimeZoneSetting({
   const { watch, setValue } = useFormContext<NewEventData>();
   const { user } = useUser();
   const options = watch("options", []);
+  const duration = watch("duration");
   const timeZone = watch("timeZone");
   const displayTimeZone = watch("displayTimeZone");
 
-  if (isAllDay(options) || (floating && !timeZone)) {
+  if (isPickingAllDay({ options, duration }) || (floating && !timeZone)) {
     return null;
   }
 
