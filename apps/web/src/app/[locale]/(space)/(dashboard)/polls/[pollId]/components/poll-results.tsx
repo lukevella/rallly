@@ -108,6 +108,8 @@ export function PollResults({
   const sort: Sort =
     searchParams.get("sort") === "date" ? "date" : "popularity";
   const [preferredView, setPreferredView] = React.useState(savedView);
+  // Held here because switching to the list unmounts the table.
+  const [namesPreference, setNamesPreference] = React.useState<boolean>();
   const view: View =
     parseResultsView(searchParams.get("view")) ?? preferredView;
   // Client-only display state, so write the URL without a server round trip.
@@ -289,6 +291,8 @@ export function PollResults({
             hasTimes={hasTimes}
             bestIds={bestIds}
             showDuration={showEndTime}
+            namesPreference={namesPreference}
+            onNamesPreferenceChange={setNamesPreference}
             onPick={onPick}
           />
         ) : (
@@ -1006,10 +1010,15 @@ function ResultsTable({
   floating,
   bestIds,
   showDuration,
+  namesPreference,
+  onNamesPreferenceChange,
   onPick,
 }: TableProps & {
   /** Only when options differ in length; a shared one is in the details. */
   showDuration: boolean;
+  /** Unset until toggled: names show unless they would crowd out the dates. */
+  namesPreference?: boolean;
+  onNamesPreferenceChange: (expanded: boolean) => void;
   /** `source` tells the finalize analytics which control opened it. */
   onPick?: (option: TableOption, source?: string) => void;
 }) {
@@ -1019,8 +1028,6 @@ function ResultsTable({
   const [hoveredId, setHoveredId] = React.useState<string | null>(null);
   const poll = usePoll();
   const isSmallScreen = useIsSmallScreen();
-  // Unset until toggled: names show unless they would crowd out the dates.
-  const [namesPreference, setNamesPreference] = React.useState<boolean>();
   const namesExpanded = namesPreference ?? !isSmallScreen;
   // Month headings span the consecutive options they share.
   const monthGroups = useDateGroups(options, { floating, by: "month" });
@@ -1054,7 +1061,7 @@ function ResultsTable({
                         }),
                       });
                     }
-                    setNamesPreference(!namesExpanded);
+                    onNamesPreferenceChange(!namesExpanded);
                   }}
                 />
               ) : null}
