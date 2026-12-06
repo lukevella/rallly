@@ -55,7 +55,7 @@ export type PayWallTrigger = {
     | "space-collaboration"
     | "billing-settings"
     | "sidebar"
-    | "invite-dialog"
+    | "invite-limit"
     | "invite-usage-meter"
     | "finalize-dialog"
     | "poll-footer"

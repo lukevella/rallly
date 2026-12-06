@@ -3,6 +3,7 @@
 // only cap a Pro sender meets and is advertised beside "unlimited".
 export const MAX_EMAIL_INVITES_PER_DAY = 100;
 
-// Per free space, per UTC calendar month, pooled across its members. Enough
-// to try invites on a poll or two; Pro is unlimited.
+// Per owner, per UTC calendar month, shared by all their free spaces and
+// those spaces' members. Enough to try invites on a poll or two; Pro is
+// unlimited.
 export const FREE_EMAIL_INVITES_PER_MONTH = 10;

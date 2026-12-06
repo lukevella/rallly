@@ -1,6 +1,7 @@
 "use server";
 
 import { hasPollAdminAccess } from "@/features/poll/data";
+import { getPollSpaceTier } from "@/features/poll/invite/data";
 import {
   recordPollInviteOpen,
   revokePollInvite,
@@ -40,6 +41,9 @@ export const sendPollInviteAction = authActionClient
       });
     }
 
+    const space = await getPollSpaceTier({ pollId });
+    const usage = "usage" in result ? result.usage : null;
+
     track(
       { id: ctx.user.id, isGuest: false },
       {
@@ -48,8 +52,15 @@ export const sendPollInviteAction = authActionClient
           poll_id: pollId,
           ok: result.ok,
           reason: result.ok ? undefined : result.reason,
+          tier: space?.tier === "pro" ? "pro" : "free",
+          // Only where a monthly allowance applies.
+          allowance_used: usage?.used,
+          allowance_limit: usage?.limit,
         },
-        groups: { poll: pollId },
+        groups: {
+          poll: pollId,
+          ...(space ? { space: space.spaceId } : {}),
+        },
       },
     );
 

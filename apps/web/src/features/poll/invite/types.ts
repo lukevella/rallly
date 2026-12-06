@@ -10,7 +10,7 @@ export type PollInviteListItem = {
   response: { name: string; respondedAt: Date } | null;
 };
 
-/** A space's email invites this month against its allowance. */
+/** Email invites sent this month against the free allowance. */
 export type EmailInviteUsage = {
   used: number;
   limit: number;

@@ -317,7 +317,7 @@ export function getMonthlyEmailInviteLimit({
 }
 
 /**
- * What a space has spent of its monthly allowance, for display. Null when
+ * What has been spent of the monthly allowance, for display. Null when
  * there is nothing to show: no monthly limit, or the allowance is zero.
  */
 export function toEmailInviteUsage({

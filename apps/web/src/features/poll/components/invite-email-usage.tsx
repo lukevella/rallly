@@ -20,7 +20,7 @@ import { formatDate } from "@/lib/datetime/format";
 const NEAR_LIMIT_SHARE = 0.9;
 
 /**
- * How many email invites the space has left this month. Only free spaces have
+ * How many email invites are left this month. Only free spaces have
  * a monthly allowance, so the popover offers Pro's unlimited invites.
  */
 export function InviteEmailUsage({ usage }: { usage: EmailInviteUsage }) {

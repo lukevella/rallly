@@ -6,6 +6,7 @@ import { captureOne, deleteAllMessages } from "@rallly/test-helpers";
 import { InvitePage } from "./invite-page";
 import { NewPollPage } from "./new-poll-page";
 import {
+  createSpaceInDb,
   createUserInDb,
   loginWithEmail,
   upgradeSpaceToPro,
@@ -20,6 +21,7 @@ import {
 
 const PRO_HOST = "email-invites-pro@rallly.co";
 const FREE_HOST = "email-invites-free@rallly.co";
+const MULTI_SPACE_HOST = "email-invites-multi-space@rallly.co";
 const CLEAN_URL_HOST = "email-invites-clean-url@rallly.co";
 const INVITEE = "email-invitee@rallly.co";
 const SECOND_INVITEE = "email-invitee-2@rallly.co";
@@ -29,7 +31,9 @@ test.describe.configure({ mode: "serial" });
 
 async function cleanup() {
   await prisma.user.deleteMany({
-    where: { email: { in: [PRO_HOST, FREE_HOST, CLEAN_URL_HOST] } },
+    where: {
+      email: { in: [PRO_HOST, FREE_HOST, MULTI_SPACE_HOST, CLEAN_URL_HOST] },
+    },
   });
 }
 
@@ -442,5 +446,57 @@ test.describe("Email invites", () => {
     await expect(
       page.getByText("Unlimited email invites", { exact: true }),
     ).toBeVisible();
+  });
+
+  test("an owner's free spaces share one monthly allowance", async ({
+    page,
+  }) => {
+    const user = await createUserInDb({
+      email: MULTI_SPACE_HOST,
+      name: "Multi Space Host",
+    });
+    const period = new Date(
+      Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1),
+    );
+    const otherFree = await createSpaceInDb({
+      name: "Other Free",
+      ownerId: user.id,
+      tier: "hobby",
+    });
+    // A Pro space is unlimited, so what it sends is never charged to the rest.
+    const pro = await createSpaceInDb({
+      name: "Pro",
+      ownerId: user.id,
+      tier: "pro",
+    });
+    await prisma.spaceUsage.createMany({
+      data: [
+        { spaceId: otherFree.id, resource: "email_invite", period, count: 9 },
+        { spaceId: pro.id, resource: "email_invite", period, count: 50 },
+      ],
+    });
+
+    await loginWithEmail(page, { email: MULTI_SPACE_HOST });
+    const newPollPage = new NewPollPage(page);
+    await newPollPage.goto();
+    await newPollPage.create({ name: `${POLL_TITLE} Multi Space` });
+
+    const sheet = await reopenShareDialog(page);
+    await expect(sheet.getByText("1 invite left")).toBeVisible();
+
+    // Spent elsewhere while this page is open, so only the server knows.
+    await prisma.spaceUsage.updateMany({
+      where: { spaceId: otherFree.id },
+      data: { count: 10 },
+    });
+    await sheet.getByLabel("Email address").fill(INVITEE);
+    await sheet.getByLabel("Email address").press("Enter");
+    await expect(sheet.getByTestId("invite-limit-reached")).toBeVisible();
+    await expect(sheet.getByText("0 invites left")).toBeVisible();
+    expect(
+      await prisma.pollInvite.count({
+        where: { poll: { title: `${POLL_TITLE} Multi Space` } },
+      }),
+    ).toBe(0);
   });
 });

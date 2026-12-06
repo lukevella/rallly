@@ -211,7 +211,7 @@ const proBenefitsList = [
 
 const leadingBenefitByTrigger: Partial<Record<PayWallTrigger["from"], string>> =
   {
-    "invite-dialog": "emailInvites",
+    "invite-limit": "emailInvites",
     "invite-usage-meter": "emailInvites",
     "api-keys": "apiAccess",
     "poll-footer": "removeAttribution",

@@ -1,24 +1,44 @@
 import "server-only";
 
+import type { Prisma } from "@rallly/database";
 import { prisma } from "@rallly/database";
-import type { AuthorizedSpaceId } from "@/features/space/types";
+import { resolveSpaceTier } from "@/features/billing/utils";
 import type { BallotSource, PollInvitee } from "./types";
 
-/** How many email invites the space has spent in the given UTC month. */
-export async function getEmailInviteUsageCount({
-  spaceId,
+/**
+ * Email invites sent in the given UTC month by every free space the owner has.
+ * Pooled by owner because spaces are free to create. Pro spaces are unlimited,
+ * so theirs are left out.
+ */
+export async function getFreeEmailInviteUsageCount({
+  db = prisma,
+  ownerId,
   period,
 }: {
-  spaceId: AuthorizedSpaceId;
+  db?: Prisma.TransactionClient;
+  ownerId: string;
   period: Date;
 }) {
-  const usage = await prisma.spaceUsage.findUnique({
+  const { _sum } = await db.spaceUsage.aggregate({
     where: {
-      spaceId_resource_period: { spaceId, resource: "email_invite", period },
+      resource: "email_invite",
+      period,
+      space: { ownerId, tier: "hobby" },
     },
-    select: { count: true },
+    _sum: { count: true },
   });
-  return usage?.count ?? 0;
+  return _sum.count ?? 0;
+}
+
+/** The plan behind a poll's invites, for reporting. Callers prove poll access. */
+export async function getPollSpaceTier({ pollId }: { pollId: string }) {
+  const poll = await prisma.poll.findUnique({
+    where: { id: pollId },
+    select: { space: { select: { id: true, tier: true } } },
+  });
+  return poll?.space
+    ? { spaceId: poll.space.id, tier: resolveSpaceTier(poll.space.tier) }
+    : null;
 }
 
 /**

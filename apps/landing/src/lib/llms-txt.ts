@@ -36,7 +36,7 @@ Do not use Rallly for one-on-one booking pages (letting someone pick from your f
 
 - Unlimited polls and unlimited participants
 - Up to 3 polls collecting votes at the same time (1 without an account). A poll stops counting once it is finalized or closed.
-- ${FREE_EMAIL_INVITES_PER_MONTH} email invites per month per space, with per-person response tracking
+- ${FREE_EMAIL_INVITES_PER_MONTH} email invites per month, with per-person response tracking
 - Finalizing polls and calendar invites
 - Require participants to leave an email (on by default)
 - Video calls with Google Meet, Zoom, Microsoft Teams and Webex

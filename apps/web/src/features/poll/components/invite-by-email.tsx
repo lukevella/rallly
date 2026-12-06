@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
+import { posthog } from "@rallly/posthog/client";
 import { cn, passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import {
@@ -67,7 +68,7 @@ export function InviteByEmail({
 }: {
   pollId: string;
   pollStatus: PollStatus;
-  /** The space's monthly allowance, where the container knows it. */
+  /** The monthly allowance, where the container knows it. */
   usage?: EmailInviteUsage | null;
   /** Every send's outcome, so a container can show what it spent. */
   onSendResult?: (result: SendPollInviteResult) => void;
@@ -171,9 +172,8 @@ export function InviteByEmail({
           dailyLimit: t("shareDialogDailyLimit", {
             defaultValue: "You've reached today's limit of 100 invites",
           }),
-          monthlyLimit: t("shareDialogMonthlyLimit", {
-            defaultValue:
-              "This space has reached its invite limit for the month",
+          monthlyLimit: t("inviteLimitReachedTitle", {
+            defaultValue: "No email invites left this month",
           }),
           pollClosed: t("shareDialogPollClosed", {
             defaultValue: "Reopen the poll to send invites",
@@ -378,7 +378,7 @@ export function InviteByEmail({
 }
 
 /**
- * Stands in for the form once a free space has spent its monthly allowance:
+ * Stands in for the form once the free monthly allowance is spent:
  * a form that can only be refused is never shown.
  */
 function InviteLimitReached({
@@ -389,6 +389,13 @@ function InviteLimitReached({
   pollId: string;
 }) {
   const { locale } = useDateTimeConfig();
+  const { limit } = usage;
+  React.useEffect(() => {
+    posthog?.capture("poll_share:invite_limit_view", {
+      poll_id: pollId,
+      allowance_limit: limit,
+    });
+  }, [pollId, limit]);
   return (
     <div
       className="flex flex-col items-start gap-3 rounded-lg border bg-muted/50 p-4"
@@ -404,9 +411,9 @@ function InviteLimitReached({
         <p className="text-muted-foreground text-sm">
           <Trans
             i18nKey="inviteLimitReachedDescription"
-            defaults="This space has used its {limit, number} free invites. They reset {date}. Upgrade to Pro for unlimited email invites."
+            defaults="Your {limit, number} free invites are used up. They reset {date}. Upgrade to Pro for unlimited email invites."
             values={{
-              limit: usage.limit,
+              limit,
               // The month turns over at midnight UTC.
               date: formatDate(usage.resetsAt, { preset: "monthDay", locale }),
             }}
@@ -416,7 +423,7 @@ function InviteLimitReached({
       <Button
         size="sm"
         variant="primary"
-        onClick={() => showPayWall({ from: "invite-dialog", pollId })}
+        onClick={() => showPayWall({ from: "invite-limit", pollId })}
       >
         <Trans i18nKey="upgradeToPro" defaults="Upgrade to Pro" />
       </Button>
