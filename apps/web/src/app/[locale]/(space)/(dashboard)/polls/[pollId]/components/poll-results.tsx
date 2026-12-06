@@ -831,15 +831,15 @@ function ParticipantCell({
                       // instead of running past its edge.
                       expanded && "w-[calc(100%+0.75rem)]",
                     )}
+                    // Set when expanded too: phones hide the name until
+                    // hydration.
                     aria-label={
-                      expanded
-                        ? undefined
-                        : hasNote
-                          ? t("pollResultsParticipantWithNote", {
-                              defaultValue: "{name}, left a note",
-                              name: participant.name,
-                            })
-                          : participant.name
+                      hasNote
+                        ? t("pollResultsParticipantWithNote", {
+                            defaultValue: "{name}, left a note",
+                            name: participant.name,
+                          })
+                        : participant.name
                     }
                   />
                 }
