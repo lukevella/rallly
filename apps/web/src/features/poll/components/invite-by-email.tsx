@@ -336,12 +336,14 @@ export function InviteByEmail({
                   defaults="No one invited yet"
                 />
               </EmptyStateTitle>
-              <EmptyStateDescription>
-                <Trans
-                  i18nKey="shareDialogNoInvitesDescription"
-                  defaults="Enter an address above to send the first invite."
-                />
-              </EmptyStateDescription>
+              {limitUsage ? null : (
+                <EmptyStateDescription>
+                  <Trans
+                    i18nKey="shareDialogNoInvitesDescription"
+                    defaults="Enter an address above to send the first invite."
+                  />
+                </EmptyStateDescription>
+              )}
             </EmptyState>
           </div>
         ) : (

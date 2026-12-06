@@ -493,6 +493,9 @@ test.describe("Email invites", () => {
     await sheet.getByLabel("Email address").press("Enter");
     await expect(sheet.getByTestId("invite-limit-reached")).toBeVisible();
     await expect(sheet.getByText("0 invites left")).toBeVisible();
+    // Nothing points at the form that is gone.
+    await expect(sheet.getByText("No one invited yet")).toBeVisible();
+    await expect(sheet.getByText("Enter an address above")).toBeHidden();
     expect(
       await prisma.pollInvite.count({
         where: { poll: { title: `${POLL_TITLE} Multi Space` } },
