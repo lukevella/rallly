@@ -241,7 +241,7 @@ async function PageContent({ params, searchParams }: PageProps) {
               poll.description ? (
                 <CollapsibleDescription pollId={poll.id}>
                   <EventMetaDescription
-                    className="mt-2 text-base/7 text-muted-foreground lg:text-sm/6"
+                    className="mt-6 text-base/7 text-muted-foreground lg:text-sm/6"
                     content={poll.description}
                   />
                 </CollapsibleDescription>
