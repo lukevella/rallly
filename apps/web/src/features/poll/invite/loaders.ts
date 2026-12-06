@@ -1,7 +1,6 @@
 import "server-only";
 
 import { cache } from "react";
-import { startOfUtcMonth } from "@/features/api-keys/quota/utils";
 import { listParticipantIdsByToken } from "@/features/poll/data";
 import { loadManagedPoll } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
@@ -13,7 +12,7 @@ import {
   listPollInvites,
 } from "./data";
 import {
-  getMonthlyEmailInviteLimit,
+  getEmailInviteLimit,
   projectBallot,
   toEmailInviteUsage,
 } from "./utils";
@@ -55,20 +54,16 @@ export const loadOptionalInvitee = cache(
 );
 
 /**
- * Email invites left to the active space this month, from the allowance it
- * shares with its owner's other free spaces. Null when there is no monthly
- * limit (Pro, self-hosted), which skips the read.
+ * Email invites left to the active space, from the allowance it shares with
+ * its owner's other free spaces. Null when there is no limit (Pro,
+ * self-hosted), which skips the read.
  */
 export const loadEmailInviteUsage = cache(async () => {
   const space = await loadActiveSpace();
-  const limit = getMonthlyEmailInviteLimit({ tier: space.tier });
+  const limit = getEmailInviteLimit({ tier: space.tier });
   if (!limit) {
     return null;
   }
-  const period = startOfUtcMonth(new Date());
-  const used = await getFreeEmailInviteUsageCount({
-    ownerId: space.ownerId,
-    period,
-  });
-  return toEmailInviteUsage({ used, limit, period });
+  const used = await getFreeEmailInviteUsageCount({ ownerId: space.ownerId });
+  return toEmailInviteUsage({ used, limit });
 });

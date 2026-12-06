@@ -15,7 +15,7 @@ import { MAX_EMAIL_INVITES_PER_DAY } from "@/features/poll/invite/constants";
 import { getFreeEmailInviteUsageCount } from "@/features/poll/invite/data";
 import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import {
-  getMonthlyEmailInviteLimit,
+  getEmailInviteLimit,
   getPollInvitePath,
   toEmailInviteUsage,
 } from "@/features/poll/invite/utils";
@@ -26,7 +26,7 @@ import { runtime } from "@/lib/effect/runtime";
 const logger = createLogger("poll/invite/mutations");
 
 class InviteClaimedElsewhere extends Error {}
-class MonthlyLimitReached extends Error {}
+class FreeLimitReached extends Error {}
 
 function toPeriodDate(period: Date) {
   return period.toISOString().slice(0, 10);
@@ -51,7 +51,7 @@ async function reserveEmailInviteSlot(
   if (limit !== null) {
     // $executeRaw because Prisma can't deserialize the void the lock returns.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`email_invites:${ownerId}`}))`;
-    pooled = await getFreeEmailInviteUsageCount({ db: tx, ownerId, period });
+    pooled = await getFreeEmailInviteUsageCount({ db: tx, ownerId });
     if (pooled >= limit) {
       return null;
     }
@@ -95,7 +95,7 @@ export type SendPollInviteResult =
   | {
       ok: true;
       invite: SentPollInvite;
-      /** The allowance after this send; null when there is no monthly limit. */
+      /** The allowance after this send; null when there is no limit. */
       usage: EmailInviteUsage | null;
     }
   | {
@@ -111,7 +111,7 @@ export type SendPollInviteResult =
     }
   | {
       ok: false;
-      reason: "monthlyLimit";
+      reason: "freeLimit";
       /** The allowance as it stands: all of it used. */
       usage: EmailInviteUsage | null;
     };
@@ -169,13 +169,13 @@ export async function sendPollInvite({
     return { ok: false, reason: "pollClosed" };
   }
 
-  const monthlyLimit = getMonthlyEmailInviteLimit({
+  const inviteLimit = getEmailInviteLimit({
     tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
   });
 
   // The allowance belongs to the space's owner, so a capped poll without a
   // space has nothing to draw from.
-  if (monthlyLimit !== null && !poll.spaceId) {
+  if (inviteLimit !== null && !poll.spaceId) {
     return { ok: false, reason: "paymentRequired" };
   }
 
@@ -252,7 +252,7 @@ export async function sendPollInvite({
   // Charged to the poll's space, whoever in it sends. A space that
   // sends its own invites is spared the meter only where nothing caps it: the
   // free allowance is a plan limit, not a reputation guard.
-  const spaceId = sendsEmail || monthlyLimit !== null ? poll.spaceId : null;
+  const spaceId = sendsEmail || inviteLimit !== null ? poll.spaceId : null;
   const ownerId = poll.space?.ownerId;
 
   let invite: SentPollInvite;
@@ -265,10 +265,10 @@ export async function sendPollInvite({
           spaceId,
           ownerId,
           period,
-          limit: monthlyLimit,
+          limit: inviteLimit,
         });
         if (used === null) {
-          throw new MonthlyLimitReached();
+          throw new FreeLimitReached();
         }
       }
 
@@ -319,18 +319,17 @@ export async function sendPollInvite({
         usage:
           used === null
             ? null
-            : toEmailInviteUsage({ used, limit: monthlyLimit, period }),
+            : toEmailInviteUsage({ used, limit: inviteLimit }),
       };
     }));
   } catch (error) {
-    if (error instanceof MonthlyLimitReached) {
+    if (error instanceof FreeLimitReached) {
       return {
         ok: false,
-        reason: "monthlyLimit",
+        reason: "freeLimit",
         usage: toEmailInviteUsage({
-          used: monthlyLimit ?? 0,
-          limit: monthlyLimit,
-          period,
+          used: inviteLimit ?? 0,
+          limit: inviteLimit,
         }),
       };
     }

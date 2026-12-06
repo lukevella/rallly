@@ -3,6 +3,7 @@ import type { Browser, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import { captureOne, deleteAllMessages } from "@rallly/test-helpers";
+import { FREE_EMAIL_INVITES_SINCE } from "@/features/poll/invite/constants";
 import { InvitePage } from "./invite-page";
 import { NewPollPage } from "./new-poll-page";
 import {
@@ -14,7 +15,7 @@ import {
 
 /**
  * The Share dialog sends one email invite per submit and lists every invite
- * with its status. Free hosts send from a monthly allowance, then see the
+ * with its status. Free hosts send from a one time allowance, then see the
  * way to upgrade. The emailed link keeps granting the invitee edit access to
  * their response.
  */
@@ -373,7 +374,7 @@ test.describe("Email invites", () => {
     await expect(dialog).toBeHidden();
   });
 
-  test("free host sends from the monthly allowance until it runs out", async ({
+  test("free host sends from the free allowance until it runs out", async ({
     page,
   }) => {
     const user = await createUserInDb({ email: FREE_HOST, name: "Free Host" });
@@ -402,7 +403,7 @@ test.describe("Email invites", () => {
     ).toBeVisible();
     await expect(sheet.getByText("9 invites left")).toBeVisible();
 
-    // Spend the rest of the month's allowance without sending eight emails.
+    // Spend the rest of the allowance without sending eight emails.
     const period = new Date(
       Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1),
     );
@@ -417,16 +418,14 @@ test.describe("Email invites", () => {
       data: { count: 9 },
     });
 
-    // The last invite of the month goes out, then the form gives way.
+    // The last free invite goes out, then the form gives way.
     const sheetAfterReload = await reopenShareDialog(page);
     await expect(sheetAfterReload.getByText("1 invite left")).toBeVisible();
     await sheetAfterReload.getByLabel("Email address").fill(SECOND_INVITEE);
     await sheetAfterReload.getByLabel("Email address").press("Enter");
     const limit = sheetAfterReload.getByTestId("invite-limit-reached");
     await expect(limit).toBeVisible();
-    await expect(
-      limit.getByText("No email invites left this month"),
-    ).toBeVisible();
+    await expect(limit.getByText("No free invites left")).toBeVisible();
     await expect(sheetAfterReload.getByText("0 invites left")).toBeVisible();
     await expect(sheetAfterReload.getByLabel("Email address")).toBeHidden();
     await expect
@@ -448,16 +447,23 @@ test.describe("Email invites", () => {
     ).toBeVisible();
   });
 
-  test("an owner's free spaces share one monthly allowance", async ({
+  test("an owner's free spaces share one allowance that does not reset", async ({
     page,
   }) => {
     const user = await createUserInDb({
       email: MULTI_SPACE_HOST,
       name: "Multi Space Host",
     });
-    const period = new Date(
-      Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1),
-    );
+    const usageIn = (monthsFromStart: number) => ({
+      resource: "email_invite" as const,
+      period: new Date(
+        Date.UTC(
+          FREE_EMAIL_INVITES_SINCE.getUTCFullYear(),
+          FREE_EMAIL_INVITES_SINCE.getUTCMonth() + monthsFromStart,
+          1,
+        ),
+      ),
+    });
     const otherFree = await createSpaceInDb({
       name: "Other Free",
       ownerId: user.id,
@@ -471,8 +477,11 @@ test.describe("Email invites", () => {
     });
     await prisma.spaceUsage.createMany({
       data: [
-        { spaceId: otherFree.id, resource: "email_invite", period, count: 9 },
-        { spaceId: pro.id, resource: "email_invite", period, count: 50 },
+        // Months add up, from the one the allowance starts in.
+        { spaceId: otherFree.id, ...usageIn(-1), count: 20 },
+        { spaceId: otherFree.id, ...usageIn(0), count: 5 },
+        { spaceId: otherFree.id, ...usageIn(1), count: 4 },
+        { spaceId: pro.id, ...usageIn(0), count: 50 },
       ],
     });
 
@@ -486,8 +495,8 @@ test.describe("Email invites", () => {
 
     // Spent elsewhere while this page is open, so only the server knows.
     await prisma.spaceUsage.updateMany({
-      where: { spaceId: otherFree.id },
-      data: { count: 10 },
+      where: { spaceId: otherFree.id, ...usageIn(1) },
+      data: { count: 5 },
     });
     await sheet.getByLabel("Email address").fill(INVITEE);
     await sheet.getByLabel("Email address").press("Enter");

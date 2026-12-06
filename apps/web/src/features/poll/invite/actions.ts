@@ -53,7 +53,7 @@ export const sendPollInviteAction = authActionClient
           ok: result.ok,
           reason: result.ok ? undefined : result.reason,
           tier: space?.tier === "pro" ? "pro" : "free",
-          // Only where a monthly allowance applies.
+          // Only where the free allowance applies.
           allowance_used: usage?.used,
           allowance_limit: usage?.limit,
         },

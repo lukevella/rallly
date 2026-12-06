@@ -1,5 +1,5 @@
 import { shortUrl } from "@rallly/utils/absolute-url";
-import { FREE_EMAIL_INVITES_PER_MONTH } from "@/features/poll/invite/constants";
+import { FREE_EMAIL_INVITES } from "@/features/poll/invite/constants";
 import { instantToWallTime } from "@/lib/datetime/wall-time";
 import type {
   Ballot,
@@ -303,41 +303,32 @@ export function nextVote(
 }
 
 /**
- * A space's monthly invite limit: free gets a flat allowance, Pro is
- * unlimited and meets only the daily cap. Null means no monthly limit, so
- * usage is counted but not capped.
+ * How many email invites a space's plan allows: free gets a one time
+ * allowance, Pro is unlimited and meets only the daily cap. Null means no
+ * limit, so usage is counted but not capped.
  */
-export function getMonthlyEmailInviteLimit({
+export function getEmailInviteLimit({
   tier,
 }: {
   /** Resolved: without billing every space is Pro, so nothing is capped. */
   tier: "hobby" | "pro";
 }) {
-  return tier === "pro" ? null : FREE_EMAIL_INVITES_PER_MONTH;
+  return tier === "pro" ? null : FREE_EMAIL_INVITES;
 }
 
 /**
- * What has been spent of the monthly allowance, for display. Null when
- * there is nothing to show: no monthly limit, or the allowance is zero.
+ * What has been spent of the free allowance, for display. Null when there is
+ * nothing to show: no limit, or the allowance is zero.
  */
 export function toEmailInviteUsage({
   used,
   limit,
-  period,
 }: {
   used: number;
   limit: number | null;
-  /** The first day of the UTC month the usage belongs to. */
-  period: Date;
 }): EmailInviteUsage | null {
   if (limit === null || limit <= 0) {
     return null;
   }
-  return {
-    used: Math.min(used, limit),
-    limit,
-    resetsAt: new Date(
-      Date.UTC(period.getUTCFullYear(), period.getUTCMonth() + 1, 1),
-    ),
-  };
+  return { used: Math.min(used, limit), limit };
 }

@@ -3,26 +3,26 @@ import "server-only";
 import type { Prisma } from "@rallly/database";
 import { prisma } from "@rallly/database";
 import { resolveSpaceTier } from "@/features/billing/utils";
+import type { AuthorizedSpaceId } from "@/features/space/types";
+import { FREE_EMAIL_INVITES_SINCE } from "./constants";
 import type { BallotSource, PollInvitee } from "./types";
 
 /**
- * Email invites sent in the given UTC month by every free space the owner has.
- * Pooled by owner because spaces are free to create. Pro spaces are unlimited,
- * so theirs are left out.
+ * What the owner has spent of their free email invites, across every free
+ * space they have. Pooled by owner because spaces are free to create. Pro
+ * spaces are unlimited, so theirs are left out.
  */
 export async function getFreeEmailInviteUsageCount({
   db = prisma,
   ownerId,
-  period,
 }: {
   db?: Prisma.TransactionClient;
   ownerId: string;
-  period: Date;
 }) {
   const { _sum } = await db.spaceUsage.aggregate({
     where: {
       resource: "email_invite",
-      period,
+      period: { gte: FREE_EMAIL_INVITES_SINCE },
       space: { ownerId, tier: "hobby" },
     },
     _sum: { count: true },

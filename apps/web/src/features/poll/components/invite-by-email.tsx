@@ -37,8 +37,6 @@ import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import type { PollStatus } from "@/features/poll/schema";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
-import { useDateTimeConfig } from "@/lib/datetime/client";
-import { formatDate } from "@/lib/datetime/format";
 import { trpc } from "@/trpc/client";
 
 export const INVITE_EMAIL_INPUT_ID = "share-dialog-email";
@@ -68,7 +66,7 @@ export function InviteByEmail({
 }: {
   pollId: string;
   pollStatus: PollStatus;
-  /** The monthly allowance, where the container knows it. */
+  /** The free allowance, where the container knows it. */
   usage?: EmailInviteUsage | null;
   /** Every send's outcome, so a container can show what it spent. */
   onSendResult?: (result: SendPollInviteResult) => void;
@@ -172,8 +170,8 @@ export function InviteByEmail({
           dailyLimit: t("shareDialogDailyLimit", {
             defaultValue: "You've reached today's limit of 100 invites",
           }),
-          monthlyLimit: t("inviteLimitReachedTitle", {
-            defaultValue: "No email invites left this month",
+          freeLimit: t("inviteLimitReachedTitle", {
+            defaultValue: "No free invites left",
           }),
           pollClosed: t("shareDialogPollClosed", {
             defaultValue: "Reopen the poll to send invites",
@@ -190,9 +188,9 @@ export function InviteByEmail({
           }),
         };
         // The form gives way to the reason and the way out.
-        if (data.reason === "monthlyLimit" && data.usage) {
+        if (data.reason === "freeLimit" && data.usage) {
           setExhaustedUsage(data.usage);
-          announce(messages.monthlyLimit);
+          announce(messages.freeLimit);
           return;
         }
         toast.error(messages[data.reason]);
@@ -380,7 +378,7 @@ export function InviteByEmail({
 }
 
 /**
- * Stands in for the form once the free monthly allowance is spent:
+ * Stands in for the form once the free allowance is spent:
  * a form that can only be refused is never shown.
  */
 function InviteLimitReached({
@@ -390,7 +388,6 @@ function InviteLimitReached({
   usage: EmailInviteUsage;
   pollId: string;
 }) {
-  const { locale } = useDateTimeConfig();
   const { limit } = usage;
   React.useEffect(() => {
     posthog?.capture("poll_share:invite_limit_view", {
@@ -407,18 +404,14 @@ function InviteLimitReached({
         <p className="font-medium text-sm">
           <Trans
             i18nKey="inviteLimitReachedTitle"
-            defaults="No email invites left this month"
+            defaults="No free invites left"
           />
         </p>
         <p className="text-muted-foreground text-sm">
           <Trans
             i18nKey="inviteLimitReachedDescription"
-            defaults="Your {limit, number} free invites are used up. They reset {date}. Upgrade this space to Pro for unlimited email invites."
-            values={{
-              limit,
-              // The month turns over at midnight UTC.
-              date: formatDate(usage.resetsAt, { preset: "monthDay", locale }),
-            }}
+            defaults="You've used your {limit, number} free invites. Upgrade this space to Pro for unlimited email invites."
+            values={{ limit }}
           />
         </p>
       </div>

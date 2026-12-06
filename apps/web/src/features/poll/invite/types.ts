@@ -10,12 +10,10 @@ export type PollInviteListItem = {
   response: { name: string; respondedAt: Date } | null;
 };
 
-/** Email invites sent this month against the free allowance. */
+/** Email invites spent from the free allowance. */
 export type EmailInviteUsage = {
   used: number;
   limit: number;
-  /** Midnight UTC on the first of next month. */
-  resetsAt: Date;
 };
 
 /** Who a pending invite was sent to, to prefill their response. */

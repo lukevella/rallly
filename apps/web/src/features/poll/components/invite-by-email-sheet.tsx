@@ -58,7 +58,7 @@ export function InviteByEmailSheet({
             onSendResult={(result) => {
               if (result.ok && result.usage) {
                 setUsage(result.usage);
-              } else if (!result.ok && result.reason === "monthlyLimit") {
+              } else if (!result.ok && result.reason === "freeLimit") {
                 setUsage(result.usage);
               }
             }}
