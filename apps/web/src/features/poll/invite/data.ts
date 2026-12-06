@@ -43,6 +43,44 @@ export async function listPollInvites({ pollId }: { pollId: string }) {
 }
 
 /**
+ * The API's read of a poll's non revoked invites, oldest first. Null when the
+ * poll does not exist in the space.
+ */
+export async function getPollInvites({
+  pollId,
+  spaceId,
+}: {
+  pollId: string;
+  spaceId: AuthorizedSpaceId;
+}) {
+  const poll = await prisma.poll.findFirst({
+    where: { id: pollId, spaceId, deleted: false },
+    select: {
+      id: true,
+      invites: {
+        where: { revokedAt: null },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          token: true,
+          openedAt: true,
+          participantId: true,
+          createdAt: true,
+        },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      },
+    },
+  });
+
+  if (!poll) {
+    return null;
+  }
+
+  return { pollId: poll.id, invites: poll.invites };
+}
+
+/**
  * The invitee a link's token names, while their invite can still be answered:
  * the same condition under which a response claims the invite.
  */
