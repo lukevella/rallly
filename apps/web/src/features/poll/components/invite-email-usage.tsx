@@ -13,18 +13,15 @@ import { UsageDonut } from "@/components/usage-donut";
 import { showPayWall } from "@/features/billing/client";
 import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import { Trans } from "@/i18n/client";
-import { useDateTimeConfig } from "@/lib/datetime/client";
-import { formatDate } from "@/lib/datetime/format";
 
 // Share of the allowance used from which the ring turns amber.
 const NEAR_LIMIT_SHARE = 0.9;
 
 /**
- * How many email invites the space has left this month. Only free spaces have
- * a monthly allowance, so the popover offers Pro's unlimited invites.
+ * How many free email invites are left. Only free spaces have an allowance,
+ * so the popover offers Pro's unlimited invites.
  */
 export function InviteEmailUsage({ usage }: { usage: EmailInviteUsage }) {
-  const { locale } = useDateTimeConfig();
   const [open, setOpen] = React.useState(false);
   const remaining = Math.max(usage.limit - usage.used, 0);
   return (
@@ -52,22 +49,15 @@ export function InviteEmailUsage({ usage }: { usage: EmailInviteUsage }) {
         <div className="space-y-1">
           <PopoverTitle>
             <Trans
-              i18nKey="inviteEmailUsageDetail"
-              defaults="{remaining, number} of {limit, number} invites left this month"
+              i18nKey="inviteEmailUsageFreeDetail"
+              defaults="{remaining, number} of {limit, number} free invites left"
               values={{ remaining, limit: usage.limit }}
             />
           </PopoverTitle>
           <PopoverDescription>
             <Trans
-              i18nKey="inviteEmailUsageUpgradeHint"
-              defaults="Resets {date}. Upgrade to Pro for unlimited email invites."
-              // The month turns over at midnight UTC.
-              values={{
-                date: formatDate(usage.resetsAt, {
-                  preset: "monthDay",
-                  locale,
-                }),
-              }}
+              i18nKey="inviteEmailUsageUpgradeSpace"
+              defaults="Upgrade this space to Pro for unlimited email invites."
             />
           </PopoverDescription>
         </div>
