@@ -90,14 +90,6 @@ export default async function Layout({
                   </ControlPanelMenuItem>
                   <SidebarMenuItem>
                     <SidebarMenuButton
-                      render={<HoverPrefetchLink href="/settings/profile" />}
-                    >
-                      <SettingsIcon />
-                      <Trans i18nKey="settings" defaults="Settings" />
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
                       render={
                         <a
                           href="https://support.rallly.co"
@@ -109,6 +101,14 @@ export default async function Layout({
                       <LifeBuoyIcon />
                       <Trans i18nKey="support" defaults="Support" />
                       <ArrowUpRightIcon className="ml-auto text-muted-foreground" />
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      render={<HoverPrefetchLink href="/settings/profile" />}
+                    >
+                      <SettingsIcon />
+                      <Trans i18nKey="settings" defaults="Settings" />
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 </SidebarMenu>
