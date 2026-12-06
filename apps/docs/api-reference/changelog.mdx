@@ -4,6 +4,10 @@ icon: "clock-rotate-left"
 description: "Changes to the API, newest first."
 ---
 
+<Update label="2026-12-06">
+`GET /polls/{pollId}/invites` lists the invites to a poll, oldest first, including those sent from the app. Each carries its personal `inviteUrl`, `openedAt`, and the `participantId` of the response made through it, or `null` while the invite is pending. Invites removed in the app are left out.
+</Update>
+
 <Update label="2026-12-03">
 - `POST /polls/{pollId}/invites` invites someone to an open poll by email. Pass an optional `name` and it fills in the name on their response when they open their personal `inviteUrl`. New error codes: `POLL_NOT_OPEN`, `ALREADY_INVITED`, `ALREADY_RESPONDED`, `INVITE_LIMIT_EXCEEDED` and `INVITE_EMAIL_FAILED`. When the space sends participant emails itself, Rallly emails nothing and the invite limits do not apply.
 - The `poll.invite.created` webhook carries the invitee's `name`, or `null` when none was given.

@@ -15,6 +15,7 @@ const mockTrack = vi.fn();
 const mockIdentifyGroup = vi.fn();
 const mockQueueApiPollQuotaWarning = vi.fn();
 const mockSendPollInvite = vi.fn();
+const mockGetPollInvites = vi.fn();
 const enabledFeatures = vi.hoisted(() => new Set<string>());
 
 const mockGetAvailableConferencingProviders = vi.fn(() => [] as string[]);
@@ -53,6 +54,10 @@ vi.mock("@/features/poll/data", () => ({
   getPollParticipant: (...args: unknown[]) => mockGetPollParticipant(...args),
   listPolls: (...args: unknown[]) => mockListPolls(...args),
   getPollWithOptions: (...args: unknown[]) => mockGetPollWithOptions(...args),
+}));
+
+vi.mock("@/features/poll/invite/data", () => ({
+  getPollInvites: (...args: unknown[]) => mockGetPollInvites(...args),
 }));
 
 vi.mock("@/features/poll/invite/mutations", () => ({
@@ -134,6 +139,7 @@ import {
   createPollInviteSuccessResponseSchema,
   deletePollSuccessResponseSchema,
   errorResponseSchema,
+  getPollInvitesSuccessResponseSchema,
   getPollParticipantSuccessResponseSchema,
   getPollParticipantsSuccessResponseSchema,
   getPollResultsSuccessResponseSchema,
@@ -3602,6 +3608,105 @@ describe("API v1 - /polls", () => {
 
       expect(res.status).toBe(401);
       expect(mockSendPollInvite).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("List poll invites", () => {
+    const listInvites = (headers?: Record<string, string>) =>
+      app.request("/v1/polls/test-poll-id/invites", {
+        method: "GET",
+        headers,
+      });
+    const authed = { Authorization: `Bearer ${testApiKey}` };
+
+    it("should return pending and answered invites, scoped to the key's space", async () => {
+      mockGetPollInvites.mockResolvedValue({
+        pollId: "test-poll-id",
+        invites: [
+          {
+            id: "invite-1",
+            email: "alex@example.com",
+            name: "Alex Kim",
+            token: "alex-token",
+            openedAt: new Date("2025-01-11T08:15:00Z"),
+            participantId: "participant-1",
+            createdAt: new Date("2025-01-10T12:00:00Z"),
+          },
+          {
+            id: "invite-2",
+            email: "sam@example.com",
+            name: null,
+            token: "sam-token",
+            openedAt: null,
+            participantId: null,
+            createdAt: new Date("2025-01-10T13:00:00Z"),
+          },
+        ],
+      });
+
+      const res = await listInvites(authed);
+
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expectMatchesContract(getPollInvitesSuccessResponseSchema, json);
+      expect(json).toEqual({
+        data: [
+          {
+            id: "invite-1",
+            pollId: "test-poll-id",
+            email: "alex@example.com",
+            name: "Alex Kim",
+            inviteUrl:
+              "https://example.com/invite/test-poll-id?token=alex-token",
+            createdAt: "2025-01-10T12:00:00.000Z",
+            openedAt: "2025-01-11T08:15:00.000Z",
+            participantId: "participant-1",
+          },
+          {
+            id: "invite-2",
+            pollId: "test-poll-id",
+            email: "sam@example.com",
+            name: null,
+            inviteUrl:
+              "https://example.com/invite/test-poll-id?token=sam-token",
+            createdAt: "2025-01-10T13:00:00.000Z",
+            openedAt: null,
+            participantId: null,
+          },
+        ],
+      });
+      expect(mockGetPollInvites).toHaveBeenCalledWith({
+        pollId: "test-poll-id",
+        spaceId: "test-space-id",
+      });
+    });
+
+    it("should return an empty array when nobody has been invited", async () => {
+      mockGetPollInvites.mockResolvedValue({
+        pollId: "test-poll-id",
+        invites: [],
+      });
+
+      const res = await listInvites(authed);
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ data: [] });
+    });
+
+    it("should return 404 when the poll is not in the space", async () => {
+      mockGetPollInvites.mockResolvedValue(null);
+
+      await expectErrorEnvelope(await listInvites(authed), {
+        status: 404,
+        code: "POLL_NOT_FOUND",
+      });
+    });
+
+    it("should return 401 without authorization", async () => {
+      const res = await listInvites();
+
+      expect(res.status).toBe(401);
+      expect(mockGetPollInvites).not.toHaveBeenCalled();
     });
   });
 
