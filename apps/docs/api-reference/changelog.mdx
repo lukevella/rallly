@@ -4,6 +4,10 @@ icon: "clock-rotate-left"
 description: "Changes to the API, newest first."
 ---
 
+<Update label="2026-12-06">
+`GET /polls/{pollId}/invites` lists the invites to a poll, oldest first, including those sent from the app. Each carries its personal `inviteUrl`, `openedAt`, and the `participantId` of the response made through it, or `null` while the invite is pending. Invites removed in the app are left out.
+</Update>
+
 <Update label="2026-12-04">
 - Polls carry `displayTimeZone`, the IANA zone participants see the times in, or `null` when each participant sees them in their own zone, and `floating`, which is `true` only for legacy time polls whose times have no zone. `timeZone` is still the zone the times were entered in. A time poll created from start times with an offset and no `timeZone` now returns `"UTC"` (previously `null`); `timeZone` is `null` for date polls and legacy floating polls.
 - `POST /polls` accepts an optional `displayTimeZone` to show every participant the times in one zone.

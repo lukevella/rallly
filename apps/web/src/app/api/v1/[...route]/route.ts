@@ -29,6 +29,7 @@ import {
   getPollWithOptions,
   listPolls,
 } from "@/features/poll/data";
+import { getPollInvites } from "@/features/poll/invite/data";
 import { sendPollInvite } from "@/features/poll/invite/mutations";
 import { getPollInvitePath } from "@/features/poll/invite/utils";
 import { createPoll, deletePoll } from "@/features/poll/mutations";
@@ -64,6 +65,7 @@ import {
   createPollInviteSuccessResponseSchema,
   deletePollSuccessResponseSchema,
   errorResponseSchema,
+  getPollInvitesSuccessResponseSchema,
   getPollParticipantSuccessResponseSchema,
   getPollParticipantsSuccessResponseSchema,
   getPollResultsSuccessResponseSchema,
@@ -357,7 +359,7 @@ async function buildOpenApiSpec() {
           "",
           "## Lists",
           "",
-          "List endpoints return the items in `data`. `GET /polls` is paginated: it returns a `nextCursor` beside `data`; pass it as the `cursor` query parameter to fetch the next page, and it is `null` on the last page. `GET /polls/:pollId/participants` returns every participant in one response.",
+          "List endpoints return the items in `data`. `GET /polls` is paginated: it returns a `nextCursor` beside `data`; pass it as the `cursor` query parameter to fetch the next page, and it is `null` on the last page. `GET /polls/:pollId/participants` and `GET /polls/:pollId/invites` return every item in one response.",
           "",
           "## Errors",
           "",
@@ -1368,6 +1370,77 @@ app.post(
         },
       }),
       201,
+    );
+  },
+);
+
+app.get(
+  "/polls/:pollId/invites",
+  spaceApiKeyAuth,
+  rateLimit,
+  describeRoute({
+    tags: ["Polls"],
+    summary: "List invites",
+    description: [
+      "Lists every invite to a poll in one response, oldest first, whether it was sent from the app or through the API. The poll must belong to the space associated with the API key and can have any status. Invites removed in the app are not included.",
+      "",
+      "An invite with a `participantId` has been answered; fetch the response with the participant endpoint. An invite without one is still pending.",
+    ].join("\n"),
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: {
+        description: "Successful response",
+        content: {
+          "application/json": {
+            schema: resolver(getPollInvitesSuccessResponseSchema),
+          },
+        },
+      },
+      401: unauthorizedResponse,
+      403: spaceNotProResponse,
+      429: rateLimitExceededResponse,
+      503: serviceUnavailableResponse,
+      404: {
+        description: "Poll not found",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+    },
+  }),
+  async (c) => {
+    const { pollId } = c.req.param();
+    const { spaceId } = c.get("apiAuth");
+
+    const data = await getPollInvites({ pollId, spaceId });
+
+    if (!data) {
+      return c.json(
+        apiError(
+          "POLL_NOT_FOUND",
+          "Poll not found or does not belong to this space.",
+        ),
+        404,
+      );
+    }
+
+    return c.json(
+      getPollInvitesSuccessResponseSchema.parse({
+        data: data.invites.map((invite) => ({
+          id: invite.id,
+          pollId: data.pollId,
+          email: invite.email,
+          name: invite.name,
+          inviteUrl: shortUrl(
+            getPollInvitePath({ pollId: data.pollId, token: invite.token }),
+          ),
+          createdAt: invite.createdAt.toISOString(),
+          openedAt: invite.openedAt?.toISOString() ?? null,
+          participantId: invite.participantId,
+        })),
+      }),
     );
   },
 );

@@ -753,3 +753,24 @@ export const createPollInviteSuccessResponseSchema = z
     data: pollInviteSchema,
   })
   .meta({ id: "CreatePollInviteResponse" });
+
+export const pollInviteListItemSchema = pollInviteSchema
+  .extend({
+    openedAt: z.iso.datetime().nullable().meta({
+      description:
+        "When the invitee first opened their personal link, or `null` if no open was recorded. Someone who has responded may still have `null` here, so use `participantId` to tell who has responded. Kept when an invite is removed and sent again.",
+      example: "2025-01-11T08:15:00.000Z",
+    }),
+    participantId: z.string().nullable().meta({
+      description:
+        "The participant created when the invitee responded through their personal link, or `null` while the invite is pending. A response made through the poll's shared link is not matched to an invite, even with the same email address. Returns to `null` if the response is deleted.",
+      example: "cm5j2r8wb0003q9l4a1x6p0zt",
+    }),
+  })
+  .meta({ id: "PollInviteListItem" });
+
+export const getPollInvitesSuccessResponseSchema = z
+  .object({
+    data: z.array(pollInviteListItemSchema),
+  })
+  .meta({ id: "GetPollInvitesResponse" });
