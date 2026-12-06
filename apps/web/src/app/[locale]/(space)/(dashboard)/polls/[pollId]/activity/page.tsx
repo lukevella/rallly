@@ -37,7 +37,6 @@ export default async function Page({
         activity={activity}
         comments={data.comments}
         participants={data.participants}
-        timeZone={poll.timeZone}
       />
     </PollAdminProvider>
   );

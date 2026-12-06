@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
+import { createUserInDb, loginWithEmail } from "./test-utils";
 
 /**
  * Cross-timezone rendering guarantees for the poll invite page and the
@@ -21,6 +22,7 @@ const ZONE_B = "America/St_Johns";
 const HOST_EMAIL = "cross-tz-host@rallly.co";
 
 const ZONED_POLL_ID = "cross-tz-zoned-poll";
+const PINNED_POLL_ID = "cross-tz-pinned-poll";
 const FLOATING_POLL_ID = "cross-tz-floating-poll";
 const DATE_POLL_ID = "cross-tz-date-poll";
 const FIXED_EVENT_ID = "cross-tz-fixed-event";
@@ -141,10 +143,24 @@ async function seed() {
 
   await prisma.poll.create({
     data: {
+      id: PINNED_POLL_ID,
+      title: "Cross TZ Pinned Poll",
+      kind: "time",
+      timeZone: ZONE_A,
+      displayTimeZone: ZONE_A,
+      options: {
+        create: { startTime: ZONED_POLL_START, duration: 60 },
+      },
+    },
+  });
+
+  await prisma.poll.create({
+    data: {
       id: FLOATING_POLL_ID,
       title: "Cross TZ Floating Poll",
       kind: "time",
       timeZone: null,
+      floating: true,
       options: {
         create: { startTime: FLOATING_POLL_START, duration: 60 },
       },
@@ -194,7 +210,11 @@ async function seed() {
 
 async function cleanup() {
   await prisma.poll.deleteMany({
-    where: { id: { in: [ZONED_POLL_ID, FLOATING_POLL_ID, DATE_POLL_ID] } },
+    where: {
+      id: {
+        in: [ZONED_POLL_ID, PINNED_POLL_ID, FLOATING_POLL_ID, DATE_POLL_ID],
+      },
+    },
   });
   await prisma.scheduledEvent.deleteMany({
     where: { id: { in: [FIXED_EVENT_ID, ALL_DAY_EVENT_ID] } },
@@ -305,6 +325,99 @@ test.describe("cross-timezone rendering", () => {
     await close();
   });
 
+  test("pinned poll shows the pinned zone to a viewer in another zone", async () => {
+    const page = await contextB.newPage();
+    const errors = watchForHydrationErrors(page);
+    await page.goto(`/invite/${PINNED_POLL_ID}`);
+
+    const pinnedTime = await formatTimeInPage(
+      page,
+      ZONED_POLL_START.toISOString(),
+      ZONE_A,
+    ); // 9:45 PM
+    expect(await readOptionLegend(page)).toContain(pinnedTime);
+    expect(await readVisibleOption(page)).toContain(pinnedTime);
+    await expect(
+      page.getByRole("button", { name: "Kathmandu time. Change time zone" }),
+    ).toBeVisible();
+
+    expect(errors).toEqual([]);
+    await page.close();
+  });
+
+  test("pinned poll ignores a zone override set elsewhere", async ({
+    browser,
+    baseURL,
+  }) => {
+    const context = await browser.newContext({
+      timezoneId: ZONE_B,
+      locale: "en-US",
+    });
+    await context.addCookies([
+      {
+        name: "rallly_time_zone_override",
+        value: ZONE_B,
+        url: baseURL ?? "http://localhost:3002",
+      },
+    ]);
+    const page = await context.newPage();
+    await page.goto(`/invite/${PINNED_POLL_ID}`);
+
+    const pinnedTime = await formatTimeInPage(
+      page,
+      ZONED_POLL_START.toISOString(),
+      ZONE_A,
+    ); // 9:45 PM
+    expect(await readOptionLegend(page)).toContain(pinnedTime);
+
+    await context.close();
+  });
+
+  test("picking a zone on a pinned poll doesn't change other polls", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      timezoneId: ZONE_A,
+      locale: "en-US",
+    });
+    const page = await context.newPage();
+    await page.goto(`/invite/${PINNED_POLL_ID}`);
+    await readOptionLegend(page);
+
+    await page.getByRole("button", { name: /Change time zone$/ }).click();
+    const picker = page.getByRole("dialog", { name: "Time zone" });
+    await picker.getByPlaceholder("Search time zone…").fill("St Johns");
+    await picker.getByRole("option", { name: /^St Johns/ }).click();
+    await expect(picker).toBeHidden();
+
+    const startIso = ZONED_POLL_START.toISOString();
+    const timeB = await formatTimeInPage(page, startIso, ZONE_B); // 1:30 PM
+    await expect(
+      page.locator("main fieldset:has(input[type=radio]) legend").first(),
+    ).toContainText(timeB);
+
+    await page.goto(`/invite/${ZONED_POLL_ID}`);
+    const timeA = await formatTimeInPage(page, startIso, ZONE_A); // 9:45 PM
+    expect(await readOptionLegend(page)).toContain(timeA);
+
+    await context.close();
+  });
+
+  test("floating poll shows the not-converted label and no picker", async () => {
+    const page = await contextB.newPage();
+    await page.goto(`/invite/${FLOATING_POLL_ID}`);
+    await readOptionLegend(page);
+
+    await expect(
+      page.getByText("Times aren't converted to your time zone"),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Change time zone$/ }),
+    ).toHaveCount(0);
+
+    await page.close();
+  });
+
   test("all-day date poll shows the same date to every viewer", async () => {
     const { pageA, pageB, expectNoHydrationErrors, close } =
       await openInBothZones(`/invite/${DATE_POLL_ID}`);
@@ -377,5 +490,139 @@ test.describe("cross-timezone rendering", () => {
 
     expectNoHydrationErrors();
     await close();
+  });
+});
+
+const ADMIN_HOST_EMAIL = "cross-tz-admin-host@rallly.co";
+const ADMIN_PINNED_POLL_ID = "cross-tz-admin-pinned-poll";
+const ADMIN_FLOATING_POLL_ID = "cross-tz-admin-floating-poll";
+// 17:00 in London (the host's zone), 21:45 in Kathmandu, 16:00 in UTC.
+const ACTIVITY_AT = new Date(`${YEAR}-09-10T16:00:00.000Z`);
+
+async function cleanupAdmin() {
+  await prisma.poll.deleteMany({
+    where: { id: { in: [ADMIN_PINNED_POLL_ID, ADMIN_FLOATING_POLL_ID] } },
+  });
+  await prisma.user.deleteMany({ where: { email: ADMIN_HOST_EMAIL } });
+}
+
+async function seedAdminPoll({
+  id,
+  userId,
+  spaceId,
+  zone,
+}: {
+  id: string;
+  userId: string;
+  spaceId: string;
+  zone: { displayTimeZone: string } | { floating: true };
+}) {
+  const poll = await prisma.poll.create({
+    data: {
+      id,
+      title: `Cross TZ Admin ${id}`,
+      kind: "time",
+      userId,
+      spaceId,
+      timeZone: "floating" in zone ? null : zone.displayTimeZone,
+      ...zone,
+      options: {
+        create: {
+          startTime:
+            "floating" in zone ? FLOATING_POLL_START : ZONED_POLL_START,
+          duration: 60,
+        },
+      },
+      activities: {
+        create: {
+          type: "poll_created",
+          userId,
+          payload: { title: `Cross TZ Admin ${id}` },
+          createdAt: ACTIVITY_AT,
+        },
+      },
+    },
+    include: { options: true },
+  });
+  // A response, so the overview lists its top dates.
+  await prisma.participant.create({
+    data: {
+      name: "Alice",
+      locale: "en",
+      token: `${id}-token-${Date.now()}`,
+      pollId: poll.id,
+      votes: {
+        create: { optionId: poll.options[0].id, pollId: poll.id, type: "yes" },
+      },
+    },
+  });
+}
+
+test.describe("cross-timezone poll admin pages", () => {
+  let context: BrowserContext;
+  let page: Page;
+
+  test.beforeAll(async ({ browser }) => {
+    await cleanupAdmin();
+    const user = await createUserInDb({
+      email: ADMIN_HOST_EMAIL,
+      name: "Cross TZ Admin Host",
+    });
+    const space = await prisma.space.findFirstOrThrow({
+      where: { ownerId: user.id },
+    });
+    await seedAdminPoll({
+      id: ADMIN_PINNED_POLL_ID,
+      userId: user.id,
+      spaceId: space.id,
+      zone: { displayTimeZone: ZONE_A },
+    });
+    await seedAdminPoll({
+      id: ADMIN_FLOATING_POLL_ID,
+      userId: user.id,
+      spaceId: space.id,
+      zone: { floating: true },
+    });
+    // The host's account zone is London; the browser is somewhere else.
+    context = await browser.newContext({ timezoneId: ZONE_B, locale: "en-US" });
+    page = await context.newPage();
+    await loginWithEmail(page, { email: ADMIN_HOST_EMAIL });
+  });
+
+  test.afterAll(async () => {
+    await context?.close();
+    await cleanupAdmin();
+  });
+
+  test("pinned poll overview shows its top date in the pinned zone", async () => {
+    await page.goto(`/polls/${ADMIN_PINNED_POLL_ID}`);
+    // The poll's zone (Kathmandu), not the host's (17:00) or the browser's.
+    await expect(page.getByRole("region", { name: "Top dates" })).toContainText(
+      "21:45",
+    );
+  });
+
+  test("poll admin pages have no time zone picker", async () => {
+    for (const id of [ADMIN_PINNED_POLL_ID, ADMIN_FLOATING_POLL_ID]) {
+      for (const path of ["", "/results"]) {
+        await page.goto(`/polls/${id}${path}`);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await expect(
+          page.getByRole("button", { name: /Change time zone$/ }),
+        ).toHaveCount(0);
+      }
+    }
+  });
+
+  test("activity timestamps stay in the viewer's zone on pinned and floating polls", async () => {
+    for (const id of [ADMIN_PINNED_POLL_ID, ADMIN_FLOATING_POLL_ID]) {
+      await page.goto(`/polls/${id}/activity`);
+      const created = page
+        .locator("li", { hasText: "Poll created" })
+        .locator("time")
+        .first();
+      // The host's own zone, not the poll's (21:45) or UTC (16:00).
+      await expect(created).toContainText("17:00");
+    }
   });
 });

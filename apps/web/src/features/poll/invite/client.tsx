@@ -2,10 +2,10 @@
 
 import { useSearchParams } from "next/navigation";
 import * as React from "react";
+import { usePollTimeZone } from "@/features/poll/client";
 import { toGuestSessionResult } from "@/features/user/utils";
 import { useTranslation } from "@/i18n/client";
 import { authClient } from "@/lib/auth-client";
-import { useDateTimeConfig } from "@/lib/datetime/client";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import type { Ballot, BallotVote } from "./types";
 import { isOptionPast } from "./utils";
@@ -132,8 +132,9 @@ export function usePastOptions({ ballot }: { ballot: Ballot }) {
   const [now, setNow] = React.useState<Date | null>(null);
   React.useEffect(() => setNow(new Date()), []);
   const [show, setShow] = React.useState(false);
-  const { timeZone } = useDateTimeConfig();
-  const viewerTimeZone = timeZone ?? getBrowserTimeZone();
+  // The viewer's own clock, not the zone the poll's times show in.
+  const { viewerTimeZone: deviceTimeZone } = usePollTimeZone();
+  const viewerTimeZone = deviceTimeZone ?? getBrowserTimeZone();
 
   const ids = new Set(
     now
@@ -142,7 +143,7 @@ export function usePastOptions({ ballot }: { ballot: Ballot }) {
             isOptionPast({
               startTime: option.startTime,
               isDatePoll: ballot.isDatePoll,
-              isFloating: !ballot.timeZone,
+              isFloating: ballot.floating,
               now,
               viewerTimeZone,
             }),

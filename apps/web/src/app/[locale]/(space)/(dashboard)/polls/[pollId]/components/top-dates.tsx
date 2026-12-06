@@ -6,7 +6,7 @@ import { useDialog } from "@rallly/ui/dialog";
 import { ArrowRightIcon, CalendarCheckIcon } from "lucide-react";
 import React from "react";
 import { Link } from "@/components/link";
-import { usePoll } from "@/features/poll/client";
+import { PollTimesScope, usePoll } from "@/features/poll/client";
 import {
   OptionDateTile,
   optionZone,
@@ -39,15 +39,14 @@ const TOP_COUNT = 3;
 export function TopDates({
   options,
   participants,
-  timeZone,
+  floating,
 }: {
   options: Option[];
   participants: Participant[];
-  /** Null for a poll whose times float: shown as entered, not converted. */
-  timeZone: string | null;
+  /** The poll's times float: shown as entered, not converted. */
+  floating: boolean;
 }) {
   const poll = usePoll();
-  const floating = timeZone === null;
   const finalizeDialog = useDialog();
   const [pickedOptionId, setPickedOptionId] = React.useState<string>();
   const ranked = React.useMemo(
@@ -93,7 +92,8 @@ export function TopDates({
   const showCard = poll.status !== "scheduled" && bestIds.size > 0;
 
   return (
-    <>
+    // Every date here is a poll time.
+    <PollTimesScope>
       {leader && showCard ? (
         <PollSection
           id="poll-top-dates"
@@ -127,7 +127,7 @@ export function TopDates({
                   options={top.filter((option) => bestIds.has(option.id))}
                   participants={participants}
                   participantsById={participantsById}
-                  timeZone={timeZone}
+                  floating={floating}
                   highlight
                   onPick={onPick}
                 />
@@ -137,7 +137,7 @@ export function TopDates({
                       options={top.filter((option) => !bestIds.has(option.id))}
                       participants={participants}
                       participantsById={participantsById}
-                      timeZone={timeZone}
+                      floating={floating}
                       onPick={onPick}
                     />
                   </div>
@@ -146,7 +146,7 @@ export function TopDates({
             ) : (
               <>
                 {/* Chip, date and action on one grid, the bar under the date, so
-                dates line up with the runners up below. */}
+                  dates line up with the runners up below. */}
                 <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-(--panel-inset) py-5">
                   <OptionDateTile option={leader} floating={floating} />
                   <OptionLabel
@@ -187,7 +187,7 @@ export function TopDates({
                       options={runnersUp}
                       participants={participants}
                       participantsById={participantsById}
-                      timeZone={timeZone}
+                      floating={floating}
                       onPick={onPick}
                     />
                   </div>
@@ -198,7 +198,7 @@ export function TopDates({
         </PollSection>
       ) : null}
       {finalizeDialogElement}
-    </>
+    </PollTimesScope>
   );
 }
 
@@ -210,14 +210,14 @@ function DateRows({
   options,
   participants,
   participantsById,
-  timeZone,
+  floating,
   highlight = false,
   onPick,
 }: {
   options: TableOption[];
   participants: Participant[];
   participantsById: Map<string, { name: string; image: string | null }>;
-  timeZone: string | null;
+  floating: boolean;
   highlight?: boolean;
   onPick: (option: TableOption, source: string) => void;
 }) {
@@ -228,9 +228,9 @@ function DateRows({
           key={option.id}
           className="flex items-center gap-4 px-(--panel-inset) py-3"
         >
-          <OptionDateTile option={option} floating={timeZone === null} />
+          <OptionDateTile option={option} floating={floating} />
           <div className="min-w-0 flex-1">
-            <OptionLabel option={option} floating={timeZone === null} />
+            <OptionLabel option={option} floating={floating} />
           </div>
           <div className="w-40 max-sm:hidden">
             <AvailabilityBar
@@ -246,7 +246,7 @@ function DateRows({
             <AvailabilityPopover
               option={option}
               participants={participants}
-              floating={timeZone === null}
+              floating={floating}
               highlight={highlight}
               onFinalize={() => onPick(option, "overview_top_dates_breakdown")}
             />

@@ -2,6 +2,7 @@
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import { PencilIcon } from "lucide-react";
+import { PollTimesScope } from "@/features/poll/client";
 import { VoteBreakdown } from "@/features/poll/components/vote-breakdown";
 import { Trans, useTranslation } from "@/i18n/client";
 import type {
@@ -18,14 +19,15 @@ import { optionBreakdown } from "../utils";
  */
 export function BallotOptionBreakdown({
   option,
-  timeZone,
+  floating,
   tallies,
   votes,
   activeResponseId,
   liveVote,
 }: {
   option: Ballot["options"][number];
-  timeZone: string | null;
+  /** Stored wall times, shown unconverted. */
+  floating: boolean;
   tallies: BallotTallies;
   votes: (BallotVote | null)[];
   activeResponseId: string | null;
@@ -35,7 +37,7 @@ export function BallotOptionBreakdown({
   return (
     <BallotBreakdown
       option={option}
-      timeZone={timeZone}
+      floating={floating}
       entries={optionBreakdown({
         tallies,
         votes,
@@ -50,35 +52,38 @@ export function BallotOptionBreakdown({
 /** Who answered what on one option, as the body of the count's popover. */
 export function BallotBreakdown({
   option,
-  timeZone,
+  floating,
   entries,
 }: {
   option: Ballot["options"][number];
-  timeZone: string | null;
+  floating: boolean;
   /** Ordered as they should be listed. */
   entries: BallotBreakdownEntry[];
 }) {
   return (
-    <VoteBreakdown
-      option={{
-        startTime: new Date(option.startTime),
-        duration: option.duration,
-      }}
-      floating={timeZone === null}
-      entries={entries.flatMap((entry) =>
-        // Names are only withheld where the breakdown isn't offered.
-        entry.name === null
-          ? []
-          : [
-              {
-                id: entry.responseId,
-                name: entry.name,
-                vote: entry.vote ?? undefined,
-                badge: entry.viewer?.unsaved ? <UnsavedBadge /> : undefined,
-              },
-            ],
-      )}
-    />
+    // The option heading is a poll time.
+    <PollTimesScope>
+      <VoteBreakdown
+        option={{
+          startTime: new Date(option.startTime),
+          duration: option.duration,
+        }}
+        floating={floating}
+        entries={entries.flatMap((entry) =>
+          // Names are only withheld where the breakdown isn't offered.
+          entry.name === null
+            ? []
+            : [
+                {
+                  id: entry.responseId,
+                  name: entry.name,
+                  vote: entry.vote ?? undefined,
+                  badge: entry.viewer?.unsaved ? <UnsavedBadge /> : undefined,
+                },
+              ],
+        )}
+      />
+    </PollTimesScope>
   );
 }
 

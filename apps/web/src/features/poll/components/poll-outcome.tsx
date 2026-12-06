@@ -11,7 +11,7 @@ import {
   EmptyStateTitle,
 } from "@/components/empty-state";
 import { AddToCalendarButton } from "@/features/calendars/components/add-to-calendar-button";
-import { usePoll } from "@/features/poll/client";
+import { usePoll, usePollEventTimeZone } from "@/features/poll/client";
 import {
   EventDate,
   EventTimeRange,
@@ -63,6 +63,7 @@ export function PollOutcome({
   frame?: React.ElementType;
 }) {
   const poll = usePoll();
+  const eventTimeZone = usePollEventTimeZone();
   const [dismissed, setDismissed] = React.useState(false);
 
   if (!dismissed && poll.status === "scheduled" && poll.event) {
@@ -79,7 +80,7 @@ export function PollOutcome({
             <ScheduledDateTime
               start={poll.event.start}
               duration={poll.event.duration}
-              timeZone={poll.timeZone}
+              timeZone={eventTimeZone}
             />
           </EmptyStateDescription>
           <EmptyStateFooter className="flex flex-wrap items-center justify-center gap-2">

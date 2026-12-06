@@ -125,7 +125,8 @@ export function projectBallot({
 
   return {
     pollId: source.pollId,
-    timeZone: source.timeZone,
+    displayTimeZone: source.displayTimeZone,
+    floating: source.floating,
     isDatePoll: source.options.every((option) => option.duration === 0),
     allowTentativeVotes: source.allowTentativeVotes,
     requireParticipantEmail: source.requireParticipantEmail,

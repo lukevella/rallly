@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
   bestOptionIds,
+  convertWallTimes,
   filterCommentsForViewer,
   filterParticipantsByVote,
   getChosenOptionRank,
+  getEventTimeZone,
   getFinalizeTiming,
+  getLegacyDateOptionFixes,
+  getOptionChanges,
+  getStoredOptionDate,
   pollEventProperties,
   rankOptionsByPopularity,
+  resolveEditedPollZones,
+  resolvePollViewTimeZone,
   summarizeNotifySelection,
   toAvailabilitySpans,
+  toCreatedPollTimes,
 } from "./utils";
 
 const _participant = (
@@ -431,5 +439,524 @@ describe("bestOptionIds", () => {
   it("is empty when no one is available", () => {
     expect(bestOptionIds([option("a", 0, 0)]).size).toBe(0);
     expect(bestOptionIds([]).size).toBe(0);
+  });
+});
+
+describe("resolvePollViewTimeZone", () => {
+  it("returns UTC for floating polls regardless of zones", () => {
+    expect(
+      resolvePollViewTimeZone({
+        floating: true,
+        displayTimeZone: "Europe/London",
+        viewerTimeZone: "Asia/Tokyo",
+      }),
+    ).toEqual({ timeZone: "UTC", pinned: false, floating: true });
+  });
+
+  it("returns the display zone when pinned", () => {
+    expect(
+      resolvePollViewTimeZone({
+        floating: false,
+        displayTimeZone: "Europe/London",
+        viewerTimeZone: "Asia/Tokyo",
+      }),
+    ).toEqual({ timeZone: "Europe/London", pinned: true, floating: false });
+  });
+
+  it("returns the viewer zone when not pinned", () => {
+    expect(
+      resolvePollViewTimeZone({
+        floating: false,
+        displayTimeZone: null,
+        viewerTimeZone: "Asia/Tokyo",
+      }),
+    ).toEqual({ timeZone: "Asia/Tokyo", pinned: false, floating: false });
+  });
+});
+
+describe("toCreatedPollTimes", () => {
+  const slot = { startDate: "2027-03-01T09:00", endDate: "2027-03-01T10:00" };
+
+  it("converts a wall time in London to its instant", () => {
+    expect(
+      toCreatedPollTimes({
+        options: [slot],
+        timeZone: "Europe/London",
+        displayTimeZone: "Europe/London",
+      }),
+    ).toEqual({
+      kind: "time",
+      timeZone: "Europe/London",
+      displayTimeZone: "Europe/London",
+      options: [{ startTime: new Date("2027-03-01T09:00:00Z"), duration: 60 }],
+    });
+  });
+
+  it("converts a wall time in New York to its instant", () => {
+    expect(
+      toCreatedPollTimes({
+        options: [slot],
+        timeZone: "America/New_York",
+        displayTimeZone: null,
+      }),
+    ).toEqual({
+      kind: "time",
+      timeZone: "America/New_York",
+      displayTimeZone: null,
+      options: [{ startTime: new Date("2027-03-01T14:00:00Z"), duration: 60 }],
+    });
+  });
+
+  it("rejects a time poll with no zone", () => {
+    expect(
+      toCreatedPollTimes({
+        options: [slot],
+        timeZone: null,
+        displayTimeZone: null,
+      }),
+    ).toBeNull();
+  });
+
+  it("stores a date-only poll at UTC midnight with no zones", () => {
+    expect(
+      toCreatedPollTimes({
+        options: [{ startDate: "2027-03-01" }],
+        timeZone: "America/New_York",
+        displayTimeZone: "America/New_York",
+      }),
+    ).toEqual({
+      kind: "date",
+      timeZone: null,
+      displayTimeZone: null,
+      options: [{ startTime: new Date("2027-03-01T00:00:00Z"), duration: 0 }],
+    });
+  });
+});
+
+describe("resolveEditedPollZones", () => {
+  const zoned = {
+    timeZone: "Europe/London",
+    displayTimeZone: "Europe/London",
+    floating: false,
+  };
+  const floatingPoll = {
+    timeZone: null,
+    displayTimeZone: null,
+    floating: true,
+  };
+
+  it("keeps the stored entry and display zones when the edit omits them", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: zoned,
+        input: { timeZone: undefined, displayTimeZone: undefined },
+      }),
+    ).toMatchObject({
+      timeZone: "Europe/London",
+      displayTimeZone: "Europe/London",
+      floating: false,
+    });
+  });
+
+  it("rejects dropping the zone of a poll that isn't floating", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: zoned,
+        input: { timeZone: null, displayTimeZone: null },
+      }),
+    ).toBeNull();
+  });
+
+  it("keeps a floating poll floating while it has no zone", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: floatingPoll,
+        input: { timeZone: null, displayTimeZone: "Europe/London" },
+      }),
+    ).toMatchObject({ timeZone: null, displayTimeZone: null, floating: true });
+  });
+
+  it("ends floating when a floating poll is given a zone", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: floatingPoll,
+        input: { timeZone: "Europe/London", displayTimeZone: null },
+      }),
+    ).toMatchObject({
+      timeZone: "Europe/London",
+      displayTimeZone: null,
+      floating: false,
+    });
+  });
+
+  it("flags the edit that gives a floating poll a zone", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: floatingPoll,
+        input: { timeZone: "Europe/London", displayTimeZone: null },
+      })?.endsFloating,
+    ).toBe(true);
+  });
+
+  it("doesn't flag edits that leave floating unchanged", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: floatingPoll,
+        input: { timeZone: null, displayTimeZone: null },
+      })?.endsFloating,
+    ).toBe(false);
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: zoned,
+        input: { timeZone: "Asia/Tokyo", displayTimeZone: null },
+      })?.endsFloating,
+    ).toBe(false);
+  });
+
+  it("doesn't flag a floating poll turned into a date poll", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "date",
+        prior: floatingPoll,
+        input: { timeZone: "Europe/London", displayTimeZone: null },
+      })?.endsFloating,
+    ).toBe(false);
+  });
+
+  it("clears both zones for a date-only poll", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "date",
+        prior: zoned,
+        input: { timeZone: "Europe/London", displayTimeZone: "Europe/London" },
+      }),
+    ).toMatchObject({ timeZone: null, displayTimeZone: null, floating: false });
+  });
+
+  it("compares display zones for the activity of a poll that isn't floating", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: zoned,
+        input: { timeZone: "Asia/Tokyo", displayTimeZone: null },
+      })?.activity,
+    ).toEqual({ from: "Europe/London", to: null });
+  });
+
+  it("compares entry zones for the activity of a floating poll", () => {
+    expect(
+      resolveEditedPollZones({
+        kind: "time",
+        prior: floatingPoll,
+        input: { timeZone: "Asia/Tokyo", displayTimeZone: "Asia/Tokyo" },
+      })?.activity,
+    ).toEqual({ from: null, to: "Asia/Tokyo" });
+  });
+});
+
+describe("getStoredOptionDate", () => {
+  it("reads a UTC midnight option as its UTC date", () => {
+    expect(
+      getStoredOptionDate(new Date("2027-01-01T00:00:00Z"), "America/New_York"),
+    ).toBe("2027-01-01");
+  });
+
+  it("reads a legacy zone midnight option in the poll's zone", () => {
+    expect(
+      getStoredOptionDate(new Date("2026-12-31T15:00:00Z"), "Asia/Tokyo"),
+    ).toBe("2027-01-01");
+  });
+});
+
+describe("getLegacyDateOptionFixes", () => {
+  it("moves legacy zone midnight options to UTC midnight on the same date", () => {
+    expect(
+      getLegacyDateOptionFixes(
+        [
+          {
+            id: "legacy",
+            startTime: new Date("2026-12-31T15:00:00Z"),
+            duration: 0,
+          },
+          {
+            id: "utc",
+            startTime: new Date("2027-01-02T00:00:00Z"),
+            duration: 0,
+          },
+        ],
+        "Asia/Tokyo",
+      ),
+    ).toEqual([{ id: "legacy", startTime: new Date("2027-01-01T00:00:00Z") }]);
+  });
+
+  it("leaves options alone when the poll had no zone", () => {
+    expect(
+      getLegacyDateOptionFixes(
+        [{ id: "a", startTime: new Date("2026-12-31T15:00:00Z"), duration: 0 }],
+        null,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("getOptionChanges", () => {
+  it("keeps a legacy zone midnight date option the form left alone", () => {
+    expect(
+      getOptionChanges({
+        storedOptions: [
+          { id: "a", startTime: new Date("2026-12-31T15:00:00Z"), duration: 0 },
+        ],
+        formOptions: [{ type: "date", date: "2027-01-01" }],
+        entryZone: "Asia/Tokyo",
+        floating: false,
+        pollTimeZone: "Asia/Tokyo",
+      }),
+    ).toEqual({ optionsToDelete: [], optionsToAdd: [] });
+  });
+
+  const storedOptions = [
+    { id: "a", startTime: new Date("2027-03-01T09:00:00Z"), duration: 60 },
+    { id: "b", startTime: new Date("2027-03-02T09:00:00Z"), duration: 60 },
+  ];
+
+  it("keeps every option of a poll whose entry zone changed by conversion", () => {
+    expect(
+      getOptionChanges({
+        storedOptions,
+        formOptions: [
+          {
+            type: "timeSlot",
+            start: "2027-03-01T10:00:00",
+            end: "2027-03-01T11:00:00",
+          },
+          {
+            type: "timeSlot",
+            start: "2027-03-02T10:00:00",
+            end: "2027-03-02T11:00:00",
+          },
+        ],
+        entryZone: "Europe/Madrid",
+        floating: false,
+      }),
+    ).toEqual({ optionsToDelete: [], optionsToAdd: [] });
+  });
+
+  it("touches only the options the organizer edited", () => {
+    expect(
+      getOptionChanges({
+        storedOptions,
+        formOptions: [
+          {
+            type: "timeSlot",
+            start: "2027-03-01T09:00:00",
+            end: "2027-03-01T10:00:00",
+          },
+          {
+            type: "timeSlot",
+            start: "2027-03-03T09:00:00",
+            end: "2027-03-03T10:00:00",
+          },
+        ],
+        entryZone: "Europe/London",
+        floating: false,
+      }),
+    ).toEqual({
+      optionsToDelete: ["b"],
+      optionsToAdd: ["2027-03-03T09:00:00/2027-03-03T10:00:00"],
+    });
+  });
+
+  it("reads date options at UTC midnight whatever the entry zone", () => {
+    expect(
+      getOptionChanges({
+        storedOptions: [
+          { id: "a", startTime: new Date("2027-03-01T00:00:00Z"), duration: 0 },
+        ],
+        formOptions: [{ type: "date", date: "2027-03-01" }],
+        entryZone: "America/New_York",
+        floating: false,
+      }),
+    ).toEqual({ optionsToDelete: [], optionsToAdd: [] });
+  });
+
+  it("compares a floating poll that stays floating as wall times", () => {
+    expect(
+      getOptionChanges({
+        storedOptions,
+        formOptions: [
+          {
+            type: "timeSlot",
+            start: "2027-03-01T09:00:00",
+            end: "2027-03-01T10:00:00",
+          },
+          {
+            type: "timeSlot",
+            start: "2027-03-02T09:00:00",
+            end: "2027-03-02T10:00:00",
+          },
+        ],
+        entryZone: null,
+        floating: true,
+      }),
+    ).toEqual({ optionsToDelete: [], optionsToAdd: [] });
+  });
+
+  it("re-stores every option of a floating poll given a zone", () => {
+    expect(
+      getOptionChanges({
+        storedOptions,
+        formOptions: [
+          {
+            type: "timeSlot",
+            start: "2027-03-01T09:00:00",
+            end: "2027-03-01T10:00:00",
+          },
+          {
+            type: "timeSlot",
+            start: "2027-03-02T09:00:00",
+            end: "2027-03-02T10:00:00",
+          },
+        ],
+        entryZone: "Europe/London",
+        floating: true,
+      }),
+    ).toEqual({
+      optionsToDelete: ["a", "b"],
+      optionsToAdd: [
+        "2027-03-01T09:00:00/2027-03-01T10:00:00",
+        "2027-03-02T09:00:00/2027-03-02T10:00:00",
+      ],
+    });
+  });
+});
+
+describe("convertWallTimes", () => {
+  it("moves time slots to the same instants in another zone", () => {
+    expect(
+      convertWallTimes({
+        options: [
+          {
+            type: "timeSlot",
+            start: "2027-03-01T09:00:00",
+            end: "2027-03-01T10:00:00",
+          },
+        ],
+        fromZone: "Europe/London",
+        toZone: "Europe/Madrid",
+      }),
+    ).toEqual([
+      {
+        type: "timeSlot",
+        start: "2027-03-01T10:00:00",
+        end: "2027-03-01T11:00:00",
+      },
+    ]);
+  });
+
+  it("keeps the wall duration of a slot spanning a clock change", () => {
+    expect(
+      convertWallTimes({
+        options: [
+          {
+            type: "timeSlot",
+            start: "2027-03-28T00:30:00",
+            end: "2027-03-28T03:00:00",
+          },
+        ],
+        fromZone: "Europe/London",
+        toZone: "America/New_York",
+      }),
+    ).toEqual([
+      {
+        type: "timeSlot",
+        start: "2027-03-27T20:30:00",
+        end: "2027-03-27T23:00:00",
+      },
+    ]);
+  });
+
+  it("leaves date options alone", () => {
+    expect(
+      convertWallTimes({
+        options: [{ type: "date", date: "2027-03-01" }],
+        fromZone: "Europe/London",
+        toZone: "Pacific/Auckland",
+      }),
+    ).toEqual([{ type: "date", date: "2027-03-01" }]);
+  });
+});
+
+describe("getEventTimeZone", () => {
+  it("returns null for a floating poll", () => {
+    expect(
+      getEventTimeZone({
+        floating: true,
+        displayTimeZone: null,
+        timeZone: null,
+        ownerTimeZone: "Asia/Tokyo",
+      }),
+    ).toBeNull();
+  });
+
+  it("returns the pinned zone over the entry and owner zones", () => {
+    expect(
+      getEventTimeZone({
+        floating: false,
+        displayTimeZone: "Europe/London",
+        timeZone: "America/New_York",
+        ownerTimeZone: "Asia/Tokyo",
+      }),
+    ).toBe("Europe/London");
+  });
+
+  it("returns the owner's zone when the poll is not pinned", () => {
+    expect(
+      getEventTimeZone({
+        floating: false,
+        displayTimeZone: null,
+        timeZone: null,
+        ownerTimeZone: "Asia/Tokyo",
+      }),
+    ).toBe("Asia/Tokyo");
+  });
+
+  it("returns UTC when the poll is not pinned and the owner has no zone", () => {
+    expect(
+      getEventTimeZone({
+        floating: false,
+        displayTimeZone: null,
+        timeZone: null,
+        ownerTimeZone: null,
+      }),
+    ).toBe("UTC");
+  });
+
+  it("returns the entry zone when the poll is not pinned", () => {
+    expect(
+      getEventTimeZone({
+        floating: false,
+        displayTimeZone: null,
+        timeZone: "America/St_Johns",
+        ownerTimeZone: "Asia/Kathmandu",
+      }),
+    ).toBe("America/St_Johns");
+  });
+
+  it("treats an empty entry zone as absent", () => {
+    expect(
+      getEventTimeZone({
+        floating: false,
+        displayTimeZone: null,
+        timeZone: "",
+        ownerTimeZone: "Asia/Kathmandu",
+      }),
+    ).toBe("Asia/Kathmandu");
   });
 });

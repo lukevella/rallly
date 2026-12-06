@@ -22,7 +22,7 @@ export const dedupeTimeSlots = (slots: Array<TimeSlot>) => {
   return Array.from(unique.values());
 };
 
-const hasTzOffset = (value: string) =>
+export const hasTzOffset = (value: string) =>
   /[zZ]$|[+-]\d{2}:\d{2}$|[+-]\d{4}$/.test(value);
 
 const parseDateTimeInTimeZone = (value: string, timeZone?: string) =>
