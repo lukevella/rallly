@@ -1997,7 +1997,7 @@
         "tags": [
           "Polls"
         ],
-        "summary": "List poll participants",
+        "summary": "List participants",
         "description": "Lists every participant of a poll in one response, oldest response first, each with their availability. The poll must belong to the space associated with the API key.\n\nFor aggregate counts per option use the results endpoint.",
         "security": [
           {
@@ -2108,7 +2108,7 @@
         "tags": [
           "Polls"
         ],
-        "summary": "Get a poll participant",
+        "summary": "Get a participant",
         "description": "Returns one participant of a poll with their availability. The poll must belong to the space associated with the API key. This is the endpoint to call from a `poll.participant.*` webhook.",
         "security": [
           {
@@ -2227,7 +2227,7 @@
         "tags": [
           "Polls"
         ],
-        "summary": "Invite someone to a poll",
+        "summary": "Create an invite",
         "description": "Invites one person to an open poll by email and responds with `201 Created` and the invite. The poll must belong to the space associated with the API key.\n\nEach invitee gets a personal `inviteUrl`. A response made through it is tied to the invite, and the form starts with the invitee's email and, when you pass one, their `name` filled in. They can still change both.\n\nRallly emails the link on the space owner's behalf and counts it against the space owner's daily invite limit and the space's monthly invites, as invites sent from the app are. When the space sends participant emails itself, nothing is emailed, neither limit applies, and you deliver `inviteUrl` yourself.\n\nAn address gets one pending invite per poll: inviting it again fails with `ALREADY_INVITED`. An invite removed in the app can be sent again; it gets a new link and the old one stops working.",
         "security": [
           {

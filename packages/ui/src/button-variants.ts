@@ -14,7 +14,7 @@ export const buttonVariants = cva(
         destructive:
           "bg-destructive-solid text-destructive-foreground ring-1 ring-button-outline ring-inset hover:bg-destructive-hover not-aria-[haspopup]:active:scale-[.98] active:bg-destructive-active motion-reduce:active:scale-100",
         default:
-          "bg-white ring-1 ring-button-outline ring-inset backdrop-blur-lg hover:bg-gray-50 not-aria-[haspopup]:active:scale-[.98] active:bg-gray-100 data-popup-open:bg-gray-50 motion-reduce:active:scale-100 dark:bg-foreground/5 dark:data-popup-open:bg-foreground/10 dark:active:bg-foreground/10 dark:hover:bg-foreground/10",
+          "border border-black/5 bg-white/60 bg-clip-padding shadow-xs backdrop-blur-lg hover:bg-gray-50/80 not-aria-[haspopup]:active:scale-[.98] active:bg-gray-100/80 data-popup-open:bg-gray-50/80 motion-reduce:active:scale-100 dark:border-white/10 dark:bg-foreground/5 dark:shadow-none dark:data-popup-open:bg-foreground/10 dark:active:bg-foreground/10 dark:hover:bg-foreground/10",
         ghost:
           "border-transparent bg-transparent text-foreground ring-1 ring-transparent ring-inset hover:bg-accent not-aria-[haspopup]:active:scale-[.98] active:bg-accent data-popup-open:bg-accent motion-reduce:active:scale-100 [&>svg]:opacity-75",
         actionBar:

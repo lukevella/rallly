@@ -703,7 +703,6 @@ function ResultsList({
             participants={participants}
             floating={floating}
             highlight={isBest}
-            view="list"
             onFinalize={onPick ? () => onPick(option) : undefined}
           />
         </span>
@@ -1233,7 +1232,6 @@ function ResultsTable({
                           participants={participants}
                           floating={floating}
                           highlight={isBest}
-                          view="table"
                           onFinalize={onPick ? () => onPick(option) : undefined}
                         />
                       ) : null}

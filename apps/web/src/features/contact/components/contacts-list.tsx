@@ -10,6 +10,7 @@ import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { Trans } from "@/i18n/client";
 import type { ContactDTO } from "../types";
 import { ContactActions } from "./contact-actions";
+import { ContactSourceBadge } from "./contact-source-label";
 
 const columnHelper = createColumnHelper<ContactDTO>();
 
@@ -46,6 +47,14 @@ const columns = [
     },
     cell: ({ getValue }) => <span className="truncate">{getValue()}</span>,
   }),
+  columnHelper.accessor("source", {
+    id: "source",
+    header: () => <Trans i18nKey="contactsListSource" defaults="Added via" />,
+    meta: {
+      className: "hidden text-muted-foreground text-sm @lg:flex",
+    },
+    cell: ({ getValue }) => <ContactSourceBadge source={getValue()} />,
+  }),
   columnHelper.display({
     id: "actions",
     header: () => <Trans i18nKey="contactsListActions" defaults="Actions" />,
@@ -75,7 +84,7 @@ export function ContactsList({ contacts }: { contacts: ContactDTO[] }) {
     <div className="@container">
       <DataList
         table={table}
-        className="@lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto] grid-cols-[auto_minmax(0,1fr)_auto]"
+        className="@lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto_auto] grid-cols-[auto_minmax(0,1fr)_auto]"
       />
     </div>
   );

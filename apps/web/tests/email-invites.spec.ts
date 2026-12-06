@@ -268,7 +268,9 @@ test.describe("Email invites", () => {
       to: "Renamed Guest",
     });
     await page.reload();
-    await expect(page.getByText("Renamed Guest")).toBeVisible();
+    await expect(
+      page.locator("#main-content").getByText("Renamed Guest"),
+    ).toBeVisible();
 
     // Deleting the response reverts the invite to pending: the row goes back
     // to Opened, and the link keeps working because the response released

@@ -52,7 +52,6 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   tallies,
   activeResponseId,
   breakdownTimeZone,
-  onBreakdownOpen,
   onVote,
 }: {
   option: Ballot["options"][number];
@@ -72,7 +71,6 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   activeResponseId: string | null;
   /** Makes the count open who answered what; absent when names are withheld. */
   breakdownTimeZone?: string | null;
-  onBreakdownOpen: () => void;
   onVote: (optionId: string, vote: BallotVote, from: BallotVoteSource) => void;
 }) {
   const { t } = useTranslation();
@@ -165,7 +163,6 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
                 />
               )
             }
-            onBreakdownOpen={onBreakdownOpen}
           />
         </span>
       ) : null}

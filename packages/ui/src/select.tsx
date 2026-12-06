@@ -35,9 +35,9 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        "inline-flex h-9 shrink-0 items-center gap-x-2.5 whitespace-nowrap rounded-control bg-foreground/5 px-2.5 text-sm outline-none ring-1 ring-button-outline ring-inset backdrop-blur-lg transition-[background-color,color,box-shadow] hover:bg-foreground/10 disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-foreground/10 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "inline-flex h-9 shrink-0 items-center gap-x-2.5 whitespace-nowrap rounded-control border border-black/5 bg-white/60 bg-clip-padding px-2.5 text-sm shadow-xs outline-none backdrop-blur-lg transition-[background-color,color,box-shadow] hover:bg-gray-50/80 disabled:pointer-events-none disabled:opacity-50 data-popup-open:bg-gray-50/80 dark:border-white/10 dark:bg-foreground/5 dark:shadow-none dark:data-popup-open:bg-foreground/10 dark:hover:bg-foreground/10 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         "focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        "data-invalid:ring-destructive",
+        "data-invalid:border-destructive",
         className,
       )}
       {...props}

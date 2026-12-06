@@ -248,7 +248,6 @@ function DateRows({
               participants={participants}
               floating={timeZone === null}
               highlight={highlight}
-              view="overview_top_dates"
               onFinalize={() => onPick(option, "overview_top_dates_breakdown")}
             />
           </div>
@@ -290,7 +289,6 @@ function AvailabilityRow({
           participants={participants}
           floating={floating}
           highlight={highlight}
-          view="overview_top_dates"
           onFinalize={onPick}
         />
       </div>
