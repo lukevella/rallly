@@ -31,6 +31,7 @@ export const useCsvExporter = () => {
         t("name"),
         t("email"),
         `${t("respondedOn", { defaultValue: "Responded on" })} (${timeZone})`,
+        t("note", { defaultValue: "Note" }),
         ...options.map((decodedOption) => {
           const day = `${decodedOption.dow} ${decodedOption.day} ${decodedOption.month} ${decodedOption.year}`;
           return decodedOption.type === "date"
@@ -46,6 +47,7 @@ export const useCsvExporter = () => {
             "T",
             " ",
           ),
+          participant.note ?? "",
           ...poll.options.map((option) => {
             const vote = participant.votes.find((vote) => {
               return vote.optionId === option.id;
