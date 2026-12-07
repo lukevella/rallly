@@ -108,6 +108,8 @@ export function PollResults({
   const sort: Sort =
     searchParams.get("sort") === "date" ? "date" : "popularity";
   const [preferredView, setPreferredView] = React.useState(savedView);
+  // Held here because switching to the list unmounts the table.
+  const [namesPreference, setNamesPreference] = React.useState<boolean>();
   const view: View =
     parseResultsView(searchParams.get("view")) ?? preferredView;
   // Client-only display state, so write the URL without a server round trip.
@@ -289,6 +291,8 @@ export function PollResults({
             hasTimes={hasTimes}
             bestIds={bestIds}
             showDuration={showEndTime}
+            namesPreference={namesPreference}
+            onNamesPreferenceChange={setNamesPreference}
             onPick={onPick}
           />
         ) : (
@@ -796,8 +800,9 @@ function votesByOption(participant: Participant) {
 }
 
 /**
- * The participant's avatar, with the name beside it when expanded. Opens a
- * menu with their note, when and how they responded, and their actions.
+ * The participant's avatar, with the name beside it when expanded and in a
+ * tooltip when not. Opens a menu with their note, when and how they
+ * responded, and their actions.
  */
 function ParticipantCell({
   participant,
@@ -812,50 +817,62 @@ function ParticipantCell({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <button
-              type="button"
-              className={cn(
-                "-mx-2 -my-1 flex min-w-0 items-center gap-2 rounded-control-sm px-2 py-1 text-start hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-primary data-popup-open:bg-foreground/5",
-                // Fills the cell, so a long name truncates inside the column
-                // instead of running past its edge.
-                expanded && "w-[calc(100%+0.75rem)]",
-              )}
-              aria-label={
-                expanded
-                  ? undefined
-                  : hasNote
-                    ? t("pollResultsParticipantWithNote", {
-                        defaultValue: "{name}, left a note",
-                        name: participant.name,
-                      })
-                    : participant.name
-              }
-            />
-          }
-        >
-          <span className="relative inline-flex shrink-0">
-            <OptimizedAvatarImage
-              size="sm"
-              name={participant.name}
-              src={participant.image ?? undefined}
-            />
-          </span>
-          {expanded ? (
-            <>
-              <span className="min-w-0 truncate">{participant.name}</span>
-              {hasNote ? (
-                <MessageSquareTextIcon
-                  aria-label={t("pollResultsLeftNote", {
-                    defaultValue: "Left a note",
-                  })}
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                />
-              ) : null}
-            </>
-          ) : null}
-        </DropdownMenuTrigger>
+        <Tooltip disabled={expanded}>
+          <TooltipTrigger
+            delay={0}
+            render={
+              <DropdownMenuTrigger
+                render={
+                  <button
+                    type="button"
+                    className={cn(
+                      "-mx-2 -my-1 flex min-w-0 items-center gap-2 rounded-control-sm px-2 py-1 text-start hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-primary data-popup-open:bg-foreground/5",
+                      // Fills the cell, so a long name truncates inside the column
+                      // instead of running past its edge.
+                      expanded && "w-[calc(100%+0.75rem)]",
+                    )}
+                    // Set when expanded too: phones hide the name until
+                    // hydration.
+                    aria-label={
+                      hasNote
+                        ? t("pollResultsParticipantWithNote", {
+                            defaultValue: "{name}, left a note",
+                            name: participant.name,
+                          })
+                        : participant.name
+                    }
+                  />
+                }
+              />
+            }
+          >
+            <span className="relative inline-flex shrink-0">
+              <OptimizedAvatarImage
+                size="sm"
+                name={participant.name}
+                src={participant.image ?? undefined}
+              />
+            </span>
+            {expanded ? (
+              <span
+                data-slot="participant-name"
+                className="flex min-w-0 items-center gap-2"
+              >
+                <span className="min-w-0 truncate">{participant.name}</span>
+                {hasNote ? (
+                  <MessageSquareTextIcon
+                    aria-label={t("pollResultsLeftNote", {
+                      defaultValue: "Left a note",
+                    })}
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                  />
+                ) : null}
+              </span>
+            ) : null}
+          </TooltipTrigger>
+          {/* Beside the avatar, so it doesn't cover the next one down. */}
+          <TooltipContent side="right">{participant.name}</TooltipContent>
+        </Tooltip>
         <DropdownMenuContent align="start" className="w-72">
           <div className="flex flex-col gap-3 p-2">
             <div className="flex items-center gap-3">
@@ -909,6 +926,23 @@ function ParticipantCell({
         participantName={participant.name}
       />
     </>
+  );
+}
+
+const smallScreenQuery = "(width < 40rem)";
+
+function subscribeToSmallScreen(onChange: () => void) {
+  const query = window.matchMedia(smallScreenQuery);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+/** Below the `sm` breakpoint. False on the server, which can't know. */
+function useIsSmallScreen() {
+  return React.useSyncExternalStore(
+    subscribeToSmallScreen,
+    () => window.matchMedia(smallScreenQuery).matches,
+    () => false,
   );
 }
 
@@ -976,10 +1010,15 @@ function ResultsTable({
   floating,
   bestIds,
   showDuration,
+  namesPreference,
+  onNamesPreferenceChange,
   onPick,
 }: TableProps & {
   /** Only when options differ in length; a shared one is in the details. */
   showDuration: boolean;
+  /** Unset until toggled: names show unless they would crowd out the dates. */
+  namesPreference?: boolean;
+  onNamesPreferenceChange: (expanded: boolean) => void;
   /** `source` tells the finalize analytics which control opened it. */
   onPick?: (option: TableOption, source?: string) => void;
 }) {
@@ -988,7 +1027,8 @@ function ResultsTable({
   // The column under the pointer is highlighted top to bottom.
   const [hoveredId, setHoveredId] = React.useState<string | null>(null);
   const poll = usePoll();
-  const [namesExpanded, setNamesExpanded] = React.useState(false);
+  const isSmallScreen = useIsSmallScreen();
+  const namesExpanded = namesPreference ?? !isSmallScreen;
   // Month headings span the consecutive options they share.
   const monthGroups = useDateGroups(options, { floating, by: "month" });
   const showYear = spansYears(monthGroups);
@@ -1021,7 +1061,7 @@ function ResultsTable({
                         }),
                       });
                     }
-                    setNamesExpanded(!namesExpanded);
+                    onNamesPreferenceChange(!namesExpanded);
                   }}
                 />
               ) : null}
@@ -1154,7 +1194,12 @@ function ResultsTable({
                   scope="row"
                   className={cn(
                     "sticky left-0 z-10 border-r border-b bg-gray-50 px-5 py-3 text-start font-normal group-hover/row:bg-gray-100 dark:bg-[color-mix(in_oklab,var(--color-foreground)_3%,var(--color-background))] dark:group-hover/row:bg-[color-mix(in_oklab,var(--color-foreground)_5%,var(--color-background))]",
-                    namesExpanded && "w-48 max-w-48",
+                    namesExpanded &&
+                      (namesPreference
+                        ? "w-48 max-w-48"
+                        : // The server renders names for every screen, so
+                          // phones hide them until hydration collapses them.
+                          "max-sm:**:data-[slot=participant-name]:hidden sm:w-48 sm:max-w-48"),
                   )}
                 >
                   <ParticipantCell
