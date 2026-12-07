@@ -5,7 +5,7 @@ description: "Changes to the API, newest first."
 ---
 
 <Update label="2026-12-07">
-- `POST /polls/{pollId}/schedule` schedules a poll on one of its options, as finalizing it in the app does. `notify` chooses who Rallly emails the time to: `none` (the default), `all` participants with an email address, or the `selected` participants listed in `notifyParticipantIds`. The `poll.scheduled` webhook carries the resolved `notifyParticipantIds`. New error codes: `OPTION_NOT_FOUND`, `UNKNOWN_PARTICIPANT`, `POLL_ALREADY_SCHEDULED`, `CONFERENCING_CANNOT_HOST` and `CONFERENCING_FAILED`.
+- `POST /polls/{pollId}/schedule` schedules a poll on one of its options, as finalizing it in the app does. `notify` chooses who Rallly emails the time to: `none` (the default), `all` participants with an email address, or the `selected` participants listed in `notifyParticipantIds`. The `poll.scheduled` webhook carries the resolved `notifyParticipantIds`. New error codes: `OPTION_NOT_FOUND`, `UNKNOWN_PARTICIPANT`, `POLL_ALREADY_SCHEDULED`, `CONFERENCING_MISSING_PERMISSION`, `CONFERENCING_CANNOT_HOST` and `CONFERENCING_FAILED`.
 </Update>
 
 <Update label="2026-12-06">

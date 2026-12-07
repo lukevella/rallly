@@ -47,11 +47,13 @@ import { anchorFloatingTime, createIcsEvent } from "@/lib/utils/ics";
 
 type ConferencingFailureCode =
   | "CONFERENCING_NOT_CONNECTED"
+  | "CONFERENCING_MISSING_PERMISSION"
   | "CONFERENCING_CANNOT_HOST"
   | "CONFERENCING_FAILED";
 
 const conferencingFailureCodes = {
   not_connected: "CONFERENCING_NOT_CONNECTED",
+  missing_permission: "CONFERENCING_MISSING_PERMISSION",
   cannot_host: "CONFERENCING_CANNOT_HOST",
   provider_error: "CONFERENCING_FAILED",
 } as const;

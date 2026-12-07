@@ -375,6 +375,7 @@ async function buildOpenApiSpec() {
           "| 400 | `ORGANIZER_NOT_MEMBER` | The organizer email is not a member of the space |",
           "| 400 | `TOO_MANY_OPTIONS` | More than the maximum number of poll options |",
           "| 400 | `CONFERENCING_UNAVAILABLE` | The requested video call provider is not offered on this instance |\n| 400 | `CONFERENCING_NOT_CONNECTED` | The organizer has not connected an account for the requested video call provider |\n| 400 | `INAPPROPRIATE_CONTENT` | The title, description, location or video call was flagged by content moderation |",
+          "| 400 | `CONFERENCING_MISSING_PERMISSION` | The organizer's video call account is connected without permission to create meetings, so they need to reconnect it |",
           "| 400 | `CONFERENCING_CANNOT_HOST` | The organizer's video call account cannot host meetings |",
           "| 400 | `OPTION_NOT_FOUND` | The option is not one of the poll's options |",
           "| 400 | `UNKNOWN_PARTICIPANT` | A participant id in `notifyParticipantIds` is not a participant of the poll |",
@@ -1488,6 +1489,7 @@ const scheduleErrors = {
 
 const conferencingErrorStatus = {
   CONFERENCING_NOT_CONNECTED: 400,
+  CONFERENCING_MISSING_PERMISSION: 400,
   CONFERENCING_CANNOT_HOST: 400,
   CONFERENCING_FAILED: 502,
 } as const;
@@ -1520,7 +1522,7 @@ app.post(
       },
       400: {
         description:
-          "Invalid request body (`VALIDATION_ERROR`), an option that is not on the poll (`OPTION_NOT_FOUND`), a participant id that is not on the poll (`UNKNOWN_PARTICIPANT`), or a video call account that is not connected or cannot host (`CONFERENCING_NOT_CONNECTED`, `CONFERENCING_CANNOT_HOST`)",
+          "Invalid request body (`VALIDATION_ERROR`), an option that is not on the poll (`OPTION_NOT_FOUND`), a participant id that is not on the poll (`UNKNOWN_PARTICIPANT`), or a video call account that is not connected, lacks permission to create meetings or cannot host (`CONFERENCING_NOT_CONNECTED`, `CONFERENCING_MISSING_PERMISSION`, `CONFERENCING_CANNOT_HOST`)",
         content: {
           "application/json": {
             schema: resolver(errorResponseSchema),

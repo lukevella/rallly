@@ -4094,6 +4094,7 @@ describe("API v1 - /polls", () => {
 
     it.each([
       ["CONFERENCING_NOT_CONNECTED", 400],
+      ["CONFERENCING_MISSING_PERMISSION", 400],
       ["CONFERENCING_CANNOT_HOST", 400],
       ["CONFERENCING_FAILED", 502],
     ])("should map a conferencing failure %s to %i", async (code, status) => {

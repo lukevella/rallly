@@ -28,6 +28,7 @@ Every failure is `application/json` with the same shape:
 | 400 | `CONFERENCING_UNAVAILABLE` | The requested video call provider is not offered on this instance |
 | 400 | `CONFERENCING_NOT_CONNECTED` | The organizer has not connected an account for the requested video call provider |
 | 400 | `INAPPROPRIATE_CONTENT` | The title, description, location or video call was flagged by content moderation |
+| 400 | `CONFERENCING_MISSING_PERMISSION` | The organizer's video call account is connected without permission to create meetings, so they need to reconnect it |
 | 400 | `CONFERENCING_CANNOT_HOST` | The organizer's video call account cannot host meetings |
 | 400 | `OPTION_NOT_FOUND` | The option is not one of the poll's options |
 | 400 | `UNKNOWN_PARTICIPANT` | A participant id in `notifyParticipantIds` is not a participant of the poll |

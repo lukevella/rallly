@@ -124,6 +124,10 @@ function FinalizeContent({
         payWall.trigger();
         return;
       }
+      // The global handler has already shown a message with the remedy.
+      if (error.data?.appError) {
+        return;
+      }
       toast.error(
         <Trans
           i18nKey="finalizePollError"
