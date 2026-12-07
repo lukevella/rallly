@@ -5,12 +5,12 @@ import { getPollSpaceTier } from "@/features/poll/invite/data";
 import {
   recordPollInviteOpen,
   revokePollInvite,
-  sendPollInvite,
+  sendPollInvites,
 } from "@/features/poll/invite/mutations";
 import {
   recordPollInviteOpenSchema,
   revokePollInviteSchema,
-  sendPollInviteSchema,
+  sendPollInvitesSchema,
 } from "@/features/poll/invite/schema";
 import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
@@ -20,22 +20,56 @@ import {
   createRateLimitMiddleware,
 } from "@/lib/safe-action/server";
 
-export const sendPollInviteAction = authActionClient
-  .metadata({ actionName: "send_poll_invite" })
-  // One email per call; the daily recipient cap lives in the mutation.
+export const sendPollInvitesAction = authActionClient
+  .metadata({ actionName: "send_poll_invites" })
+  // How many people can be invited is capped in the mutation.
   .use(createRateLimitMiddleware({ requests: 30, duration: "1 m", by: "user" }))
-  .inputSchema(sendPollInviteSchema)
+  .inputSchema(sendPollInvitesSchema)
   .action(async ({ ctx, parsedInput }) => {
-    const { pollId, email } = parsedInput;
+    const { pollId, invitees } = parsedInput;
 
     if (!(await hasPollAdminAccess(pollId, ctx.user.id))) {
       throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
     }
 
-    // Read before sending: a failure afterwards would report a delivered
-    // invite as an error.
+    // Read before sending: a failure afterwards would report delivered
+    // invites as an error.
     const space = await getPollSpaceTier({ pollId });
-    const result = await sendPollInvite({ pollId, userId: ctx.user.id, email });
+    const result = await sendPollInvites({
+      pollId,
+      userId: ctx.user.id,
+      invitees,
+    });
+
+    const usage = "usage" in result ? result.usage : null;
+
+    // One event per invite, so counts stay comparable whatever the batch
+    // size. A refused batch sent nothing and is one event.
+    const outcomes = result.ok
+      ? result.results.map(({ reason }) => reason)
+      : [result.reason];
+    for (const reason of outcomes) {
+      track(
+        { id: ctx.user.id, isGuest: false },
+        {
+          event: "poll_share:invite_send",
+          properties: {
+            poll_id: pollId,
+            ok: reason === null,
+            reason: reason ?? undefined,
+            batch_size: invitees.length,
+            tier: space?.tier === "pro" ? "pro" : "free",
+            // Only where the free allowance applies.
+            allowance_used: usage?.used,
+            allowance_limit: usage?.limit,
+          },
+          groups: {
+            poll: pollId,
+            ...(space ? { space: space.spaceId } : {}),
+          },
+        },
+      );
+    }
 
     if (!result.ok && result.reason === "paymentRequired") {
       throw new AppError({
@@ -43,28 +77,6 @@ export const sendPollInviteAction = authActionClient
         message: "Email invites require a Pro subscription",
       });
     }
-
-    const usage = "usage" in result ? result.usage : null;
-
-    track(
-      { id: ctx.user.id, isGuest: false },
-      {
-        event: "poll_share:invite_send",
-        properties: {
-          poll_id: pollId,
-          ok: result.ok,
-          reason: result.ok ? undefined : result.reason,
-          tier: space?.tier === "pro" ? "pro" : "free",
-          // Only where the free allowance applies.
-          allowance_used: usage?.used,
-          allowance_limit: usage?.limit,
-        },
-        groups: {
-          poll: pollId,
-          ...(space ? { space: space.spaceId } : {}),
-        },
-      },
-    );
 
     return result;
   });

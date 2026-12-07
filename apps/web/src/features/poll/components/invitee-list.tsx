@@ -3,6 +3,7 @@
 import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { cn } from "@rallly/ui";
+import { Avatar, AvatarFallback } from "@rallly/ui/avatar";
 import { Button } from "@rallly/ui/button";
 import {
   DropdownMenu,
@@ -19,26 +20,13 @@ import {
   MoreHorizontalIcon,
   Trash2Icon,
 } from "lucide-react";
-import { Spinner } from "@/components/spinner";
+import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { usePoll } from "@/features/poll/client";
 import { revokePollInviteAction } from "@/features/poll/invite/actions";
 import type { PollInviteStatus } from "@/features/poll/invite/utils";
 import { Trans, useTranslation } from "@/i18n/client";
 
-export type InviteeRowStatus = PollInviteStatus | "sending";
-
-export function InviteeStatusPill({ status }: { status: InviteeRowStatus }) {
-  if (status === "sending") {
-    return (
-      <span className="inline-flex h-5 shrink-0 items-center">
-        <Spinner className="size-4" />
-        <span className="sr-only">
-          <Trans i18nKey="inviteStatusSending" defaults="Sending" />
-        </span>
-      </span>
-    );
-  }
-
+export function InviteeStatusPill({ status }: { status: PollInviteStatus }) {
   const label = {
     sent: <Trans i18nKey="inviteStatusSent" defaults="Sent" />,
     opened: <Trans i18nKey="inviteStatusOpened" defaults="Opened" />,
@@ -169,29 +157,58 @@ export function InviteeRowMenu({
   );
 }
 
+/** An avatar and the name when there is one, otherwise a mail icon and the address alone. */
+export function InviteeIdentity({
+  email,
+  name,
+}: {
+  email: string;
+  name: string | null;
+}) {
+  return (
+    <>
+      <span aria-hidden="true" className="shrink-0">
+        {name ? (
+          <OptimizedAvatarImage size="md" name={name} />
+        ) : (
+          <Avatar>
+            <AvatarFallback>
+              <MailIcon className="size-4" />
+            </AvatarFallback>
+          </Avatar>
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm">{name ?? email}</span>
+        {name ? (
+          <span className="block truncate text-muted-foreground text-xs">
+            {email}
+          </span>
+        ) : null}
+      </span>
+    </>
+  );
+}
+
 export function InviteeRow({
   inviteId,
   email,
+  name,
   status,
   inviteUrl,
 }: {
   email: string;
-  status: InviteeRowStatus;
-  // Both absent while the invite is still sending and on preview rows.
+  name: string | null;
+  status: PollInviteStatus;
+  // Both absent on preview rows.
   inviteId?: string;
   inviteUrl?: string;
 }) {
   return (
-    <li className="flex h-11 items-center gap-2.5 rounded-lg px-1.5 hover:bg-accent has-[:focus-visible]:bg-accent">
-      <span
-        aria-hidden="true"
-        className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-muted-foreground ring-1 ring-black/10 ring-inset dark:bg-white/10 dark:ring-white/10"
-      >
-        <MailIcon className="size-3.5" />
-      </span>
-      <span className="min-w-0 flex-1 truncate text-sm">{email}</span>
+    <li className="flex min-h-12 items-center gap-3 rounded-lg px-3 py-1.5 hover:bg-accent has-[:focus-visible]:bg-accent">
+      <InviteeIdentity email={email} name={name} />
       <InviteeStatusPill status={status} />
-      {status !== "sending" && inviteId && inviteUrl ? (
+      {inviteId && inviteUrl ? (
         <InviteeRowMenu
           inviteId={inviteId}
           email={email}
@@ -203,7 +220,7 @@ export function InviteeRow({
   );
 }
 
-const PREVIEW_ROWS: { email: string; status: InviteeRowStatus }[] = [
+const PREVIEW_ROWS: { email: string; status: PollInviteStatus }[] = [
   { email: "jessie@example.com", status: "responded" },
   { email: "michael@example.com", status: "opened" },
   { email: "priya@example.com", status: "sent" },
@@ -222,7 +239,12 @@ export function InviteeListPreview() {
       className="pointer-events-none select-none [mask-image:radial-gradient(ellipse_at_center,transparent,rgba(0,0,0,0.1))]"
     >
       {PREVIEW_ROWS.map((row) => (
-        <InviteeRow key={row.email} email={row.email} status={row.status} />
+        <InviteeRow
+          key={row.email}
+          email={row.email}
+          name={null}
+          status={row.status}
+        />
       ))}
     </ul>
   );

@@ -8,7 +8,7 @@ import { BarChart3Icon, CheckIcon, LinkIcon, MailIcon } from "lucide-react";
 import React from "react";
 import { Link } from "@/components/link";
 import { usePoll } from "@/features/poll/client";
-import { InviteByEmailSheet } from "@/features/poll/components/invite-by-email-sheet";
+import { InviteByEmailDialog } from "@/features/poll/components/invite-by-email-dialog";
 import { useSharePollDialog } from "@/features/poll/components/share-dialog";
 import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import type { PollStatus } from "@/features/poll/schema";
@@ -40,7 +40,7 @@ export function PollQuickActions({
         <TileIcon Icon={MailIcon} tone="violet" />
         <Trans i18nKey="pollStatsInviteByEmail" defaults="Invite by email" />
       </button>
-      <InviteByEmailSheet
+      <InviteByEmailDialog
         {...share.dialog.dialogProps}
         pollId={pollId}
         pollStatus={pollStatus}

@@ -15,3 +15,63 @@ function encodeField(value: string) {
 export function toCsv(rows: string[][]) {
   return rows.map((row) => row.map(encodeField).join(",")).join("\r\n");
 }
+
+/** The separator the first line uses most: Excel writes semicolons in many locales. */
+function detectDelimiter(text: string) {
+  const firstLine = text.replace(/"[^"]*"/g, "").split(/[\r\n]/, 1)[0];
+  const count = (delimiter: string) => firstLine.split(delimiter).length;
+  return [",", ";", "\t"].reduce((best, delimiter) =>
+    count(delimiter) > count(best) ? delimiter : best,
+  );
+}
+
+/**
+ * Parses CSV as spreadsheets save it: quoted fields, any line ending, an
+ * optional BOM, and commas, semicolons or tabs. Fields are trimmed and blank
+ * rows dropped.
+ */
+export function parseCsv(input: string) {
+  const text = input.replace(/^\uFEFF/, "").trimStart();
+  const delimiter = detectDelimiter(text);
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+
+  const endField = () => {
+    row.push(field.trim());
+    field = "";
+  };
+  const endRow = () => {
+    endField();
+    if (row.some((value) => value !== "")) {
+      rows.push(row);
+    }
+    row = [];
+  };
+
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (quoted) {
+      if (char !== '"') {
+        field += char;
+      } else if (text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else {
+        quoted = false;
+      }
+    } else if (char === '"' && field.trim() === "") {
+      field = "";
+      quoted = true;
+    } else if (char === delimiter) {
+      endField();
+    } else if (char === "\n" || char === "\r") {
+      endRow();
+    } else {
+      field += char;
+    }
+  }
+  endRow();
+  return rows;
+}

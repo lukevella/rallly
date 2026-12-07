@@ -2,6 +2,7 @@
 
 import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
 import {
   StackedProgress,
   StackedProgressFill,
@@ -9,11 +10,12 @@ import {
 } from "@rallly/ui/stacked-progress";
 import { CircleCheckIcon, MailIcon, Maximize2Icon } from "lucide-react";
 import type React from "react";
-import { InviteByEmailSheet } from "@/features/poll/components/invite-by-email-sheet";
+import { InviteByEmailDialog } from "@/features/poll/components/invite-by-email-dialog";
 import {
   InviteeRowMenu,
   InviteeStatusPill,
 } from "@/features/poll/components/invitee-list";
+import { InviteesSheet } from "@/features/poll/components/invitees-sheet";
 import { useSharePollDialog } from "@/features/poll/components/share-dialog";
 import type {
   EmailInviteUsage,
@@ -30,7 +32,7 @@ const AWAITING_LIMIT = 4;
 /**
  * Email invites, once someone is invited: how many have
  * responded beside who we're still waiting for. The full list lives in the
- * invite by email sheet. Reads the invite list the sheet keeps fresh, seeded
+ * invitees sheet. Reads the invite list every write refetches, seeded
  * from the server, so sending or removing an invite shows here without a
  * reload.
  */
@@ -52,19 +54,23 @@ export function PollInvitees({
     { initialData: initialInvites },
   );
   const share = useSharePollDialog(pollId);
-  const sheet = (
-    <InviteByEmailSheet
-      {...share.dialog.dialogProps}
-      pollId={pollId}
-      pollStatus={pollStatus}
-      inviteUsage={inviteUsage}
-    />
+  const inviteesSheet = useDialog();
+  const overlays = (
+    <>
+      <InviteByEmailDialog
+        {...share.dialog.dialogProps}
+        pollId={pollId}
+        pollStatus={pollStatus}
+        inviteUsage={inviteUsage}
+      />
+      <InviteesSheet {...inviteesSheet.dialogProps} invites={invites} />
+    </>
   );
 
   // Hidden until someone is invited: the Invite by email tile above starts
   // it. The sheet stays mounted so removing the last invite doesn't close it.
   if (invites.length === 0) {
-    return sheet;
+    return overlays;
   }
 
   return (
@@ -79,16 +85,10 @@ export function PollInvitees({
       }
     >
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <InviteesSummary
-          invites={invites}
-          onViewAll={() => share.open("manual")}
-        />
-        <AwaitingResponse
-          invites={invites}
-          onViewAll={() => share.open("manual")}
-        />
+        <InviteesSummary invites={invites} onViewAll={inviteesSheet.trigger} />
+        <AwaitingResponse invites={invites} onViewAll={inviteesSheet.trigger} />
       </div>
-      {sheet}
+      {overlays}
     </PollSection>
   );
 }

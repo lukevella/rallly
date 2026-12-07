@@ -1,7 +1,6 @@
 import "server-only";
 
-import type { Prisma } from "@rallly/database";
-import { prisma } from "@rallly/database";
+import { Prisma, prisma } from "@rallly/database";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { FREE_EMAIL_INVITES_SINCE } from "./constants";
@@ -30,6 +29,31 @@ export async function getFreeEmailInviteUsageCount({
   return _sum.count ?? 0;
 }
 
+/**
+ * Invites a user had emailed in the last 24 hours, across all their polls.
+ * The activity log records who sent what; a failed send deletes its event, so
+ * it does not count. Each event records whether it was emailed, so a space
+ * switching to sending its own emails does not hand back quota already spent.
+ */
+export async function countEmailInvitesSentToday({
+  userId,
+}: {
+  userId: string;
+}) {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  return prisma.pollActivity.count({
+    where: {
+      type: "invite_sent",
+      userId,
+      createdAt: { gte: since },
+      OR: [
+        { payload: { path: ["emailed"], equals: true } },
+        { payload: { path: ["emailed"], equals: Prisma.AnyNull } },
+      ],
+    },
+  });
+}
+
 /** The plan behind a poll's invites, for reporting. Callers prove poll access. */
 export async function getPollSpaceTier({ pollId }: { pollId: string }) {
   const poll = await prisma.poll.findUnique({
@@ -52,6 +76,7 @@ export async function listPollInvites({ pollId }: { pollId: string }) {
     select: {
       id: true,
       email: true,
+      name: true,
       token: true,
       openedAt: true,
       participantId: true,
