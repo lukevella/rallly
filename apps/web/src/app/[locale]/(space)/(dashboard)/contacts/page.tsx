@@ -21,14 +21,11 @@ import {
 } from "@/components/page";
 import { ContactsNavigationProvider } from "@/features/contact/client";
 import { AddContactButton } from "@/features/contact/components/add-contact-button";
-import { ContactsActiveFilters } from "@/features/contact/components/contacts-active-filters";
 import { ContactsBulkDelete } from "@/features/contact/components/contacts-bulk-delete";
-import { ContactsFilterMenu } from "@/features/contact/components/contacts-filter-menu";
 import { ContactsList } from "@/features/contact/components/contacts-list";
 import { ContactsResults } from "@/features/contact/components/contacts-results";
 import { ContactsSearch } from "@/features/contact/components/contacts-search";
 import { loadContacts } from "@/features/contact/loaders";
-import { contactSourceFilterSchema } from "@/features/contact/schema";
 import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
@@ -40,7 +37,6 @@ const searchParamsSchema = z.object({
   q: z
     .preprocess((q) => (Array.isArray(q) ? q[0] : q), z.string().optional())
     .transform((q) => q?.trim() || undefined),
-  source: contactSourceFilterSchema,
   page: z.coerce.number().int().min(1).catch(1),
 });
 
@@ -61,12 +57,10 @@ export default function Page({ searchParams }: { searchParams: SearchParams }) {
             </PageTitle>
             <PageToolbar className="pt-6">
               <ContactsSearch />
-              <ContactsFilterMenu />
               <PageActions>
                 <AddContactButton />
               </PageActions>
             </PageToolbar>
-            <ContactsActiveFilters />
           </PageColumn>
         </PageHeader>
         <PageContent className="pt-2">
@@ -88,14 +82,9 @@ async function ContactsPageContent({
 }: {
   searchParams: SearchParams;
 }) {
-  const {
-    q: query,
-    source,
-    page,
-  } = searchParamsSchema.parse(await searchParams);
+  const { q: query, page } = searchParamsSchema.parse(await searchParams);
   const { spaceId, contacts, hasNextPage, total, asOf } = await loadContacts(
     query,
-    source,
     page,
   );
 
@@ -108,7 +97,6 @@ async function ContactsPageContent({
           <ContactsBulkDelete
             spaceId={spaceId}
             query={query}
-            source={source}
             total={total}
             asOf={asOf}
           />
@@ -125,13 +113,10 @@ async function ContactsPageContent({
     if (query) {
       params.set("q", query);
     }
-    if (source !== "all") {
-      params.set("source", source);
-    }
     redirect(`?${params}`);
   }
 
-  if (query || source !== "all") {
+  if (query) {
     return (
       <EmptyState className="h-96">
         <EmptyStateIcon>
@@ -144,18 +129,11 @@ async function ContactsPageContent({
           />
         </EmptyStateTitle>
         <EmptyStateDescription>
-          {query ? (
-            <Trans
-              i18nKey="contactsSearchEmptyDescription"
-              defaults="No contacts match “{query}”."
-              values={{ query }}
-            />
-          ) : (
-            <Trans
-              i18nKey="contactsFilterEmptyDescription"
-              defaults="No contacts match this filter."
-            />
-          )}
+          <Trans
+            i18nKey="contactsSearchEmptyDescription"
+            defaults="No contacts match “{query}”."
+            values={{ query }}
+          />
         </EmptyStateDescription>
       </EmptyState>
     );

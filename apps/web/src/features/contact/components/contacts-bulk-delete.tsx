@@ -24,23 +24,21 @@ import { Trans, useTranslation } from "@/i18n/client";
 import { deleteContactsAction } from "../actions";
 import { useContactsNavigation } from "../client";
 import { CONTACTS_BULK_DELETE_MAX_IDS } from "../constants";
-import type { ContactSourceFilter, DeleteContactsInput } from "../schema";
+import type { DeleteContactsInput } from "../schema";
 
 /**
- * The bulk action bar of the contacts list. The space, search, filter, total and
- * time all come from the same server read, never from the URL, which can be
+ * The bulk action bar of the contacts list. The space, search, total and time
+ * all come from the same server read, never from the URL, which can be
  * ahead of the list on screen.
  */
 export function ContactsBulkDelete({
   spaceId,
   query,
-  source,
   total,
   asOf,
 }: {
   spaceId: string;
   query?: string;
-  source: ContactSourceFilter;
   total: number;
   asOf: Date;
 }) {
@@ -118,7 +116,7 @@ export function ContactsBulkDelete({
               toast.error(
                 t("contactsDeleteTooMany", {
                   defaultValue:
-                    "You can tick or untick up to {max, number} contacts at a time. Use a search or filter with select all instead.",
+                    "You can tick or untick up to {max, number} contacts at a time. Use a search with select all instead.",
                   max: CONTACTS_BULK_DELETE_MAX_IDS,
                 }),
               );
@@ -132,7 +130,6 @@ export function ContactsBulkDelete({
                       ...selection,
                       spaceId,
                       query,
-                      source,
                       asOf,
                       confirmedCount: count,
                     }

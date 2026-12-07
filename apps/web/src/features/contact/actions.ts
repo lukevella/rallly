@@ -135,11 +135,7 @@ export const deleteContactsAction = authActionClient
     if (result.ok) {
       track(ctx.user, {
         event: "contacts:contacts_bulk_delete",
-        properties: {
-          count: result.count,
-          mode: parsedInput.mode,
-          ...(parsedInput.mode === "all" ? { source: parsedInput.source } : {}),
-        },
+        properties: { count: result.count, mode: parsedInput.mode },
         groups: { space: space.id },
       });
       refresh();

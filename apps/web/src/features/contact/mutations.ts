@@ -1,14 +1,9 @@
 import "server-only";
 
 import { Prisma, prisma } from "@rallly/database";
-import { createLogger } from "@rallly/logger";
-import { Effect } from "effect";
-import { fromPrisma } from "@/lib/effect/db";
 import { contactsWhere } from "./data";
 import type { DeleteContactsInput } from "./schema";
 import type { ContactSource } from "./types";
-
-const logger = createLogger("contact/mutations");
 
 function isUniqueViolation(e: unknown) {
   return (
@@ -25,7 +20,7 @@ export async function createContact({
 }: {
   spaceId: string;
   email: string;
-  name: string | null;
+  name: string;
   source: ContactSource;
   createdById: string | null;
 }) {
@@ -54,7 +49,7 @@ export async function updateContact({
   spaceId: string;
   id: string;
   email: string;
-  name: string | null;
+  name: string;
 }) {
   try {
     // Scoped by space in the where clause, so an id from another space
@@ -98,10 +93,10 @@ class MoreThanConfirmedError extends Error {
 }
 
 /**
- * Deletes ticked contacts, or everything matching a search and filter. The
- * cutoff compares clocks of different servers, so it can let a late contact
- * through: deleting more than was confirmed rolls back and returns the real
- * count to confirm instead.
+ * Deletes ticked contacts, or everything matching a search. The cutoff
+ * compares clocks of different servers, so it can let a late contact through:
+ * deleting more than was confirmed rolls back and returns the real count to
+ * confirm instead.
  */
 export async function deleteContacts({
   spaceId,
@@ -123,11 +118,7 @@ export async function deleteContacts({
     const count = await prisma.$transaction(async (tx) => {
       const deleted = await tx.contact.deleteMany({
         where: {
-          ...contactsWhere({
-            spaceId,
-            query: selection.query,
-            source: selection.source === "all" ? undefined : selection.source,
-          }),
+          ...contactsWhere({ spaceId, query: selection.query }),
           id: { notIn: selection.excludedIds },
           // A contact added or edited since the list was read may never have
           // been on it, so it stays.
@@ -147,55 +138,3 @@ export async function deleteContacts({
     throw e;
   }
 }
-
-/**
- * Saves an invitee as a contact. An existing contact keeps its source and
- * creator, and gains the name only if it had none, so an automatic add never
- * overwrites what someone typed. Writes are not gated by `canUseContacts`:
- * that gate only hides contacts, so invitees are never lost while it applies.
- * Best effort: a database failure is logged, never raised, so the error
- * channel is `never` and a contact can never fail the invite that made it.
- */
-export const addContactFromInvite = Effect.fn("contact.addContactFromInvite")(
-  function* ({
-    spaceId,
-    email,
-    name,
-    createdById,
-  }: {
-    spaceId: string;
-    email: string;
-    name: string | null;
-    createdById: string;
-  }) {
-    const trimmedName = name?.trim() || null;
-    yield* fromPrisma(() =>
-      prisma.contact.createMany({
-        data: [
-          { spaceId, email, name: trimmedName, source: "invite", createdById },
-        ],
-        skipDuplicates: true,
-      }),
-    );
-    if (trimmedName) {
-      yield* fromPrisma(() =>
-        prisma.contact.updateMany({
-          where: { spaceId, email, name: null },
-          data: { name: trimmedName },
-        }),
-      );
-    }
-  },
-  (effect, { spaceId }) =>
-    effect.pipe(
-      Effect.catchTags({
-        DatabaseError: (error) =>
-          Effect.sync(() => {
-            logger.error(
-              { error: error.cause, spaceId },
-              "Failed to save invitee as a contact",
-            );
-          }),
-      }),
-    ),
-);

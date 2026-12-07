@@ -6,17 +6,14 @@ import { createUserInDb, loginWithEmail } from "./test-utils";
 const runId = Date.now().toString(36);
 const createdUserIds: string[] = [];
 
-async function createContactsSpace(
-  name: string,
-  contacts: { name: string; source: "invite" | "manual" }[],
-) {
+async function createContactsSpace(name: string, names: string[]) {
   const email = `${name}-${runId}@example.com`;
   const user = await createUserInDb({ email, name });
   createdUserIds.push(user.id);
   const space = await prisma.space.findFirstOrThrow({
     where: { ownerId: user.id },
   });
-  await addContacts(space.id, contacts);
+  await addContacts(space.id, names);
   return { email, spaceId: space.id, userId: user.id };
 }
 
@@ -46,15 +43,12 @@ async function addSecondSpace({
   return space.id;
 }
 
-async function addContacts(
-  spaceId: string,
-  contacts: { name: string; source: "invite" | "manual" }[],
-) {
+async function addContacts(spaceId: string, names: string[]) {
   await prisma.contact.createMany({
-    data: contacts.map(({ name, source }) => ({
+    data: names.map((name) => ({
       spaceId,
       name,
-      source,
+      source: "manual",
       email: `${name.toLowerCase().replace(/\s/g, "-")}@example.com`,
     })),
   });
@@ -62,10 +56,10 @@ async function addContacts(
 
 // Zero padded, so the list's order by name matches the numbering.
 function people(count: number) {
-  return Array.from({ length: count }, (_, i) => ({
-    name: `Person ${String(i + 1).padStart(2, "0")}`,
-    source: "invite" as const,
-  }));
+  return Array.from(
+    { length: count },
+    (_, i) => `Person ${String(i + 1).padStart(2, "0")}`,
+  );
 }
 
 async function contactNames(spaceId: string) {
@@ -97,6 +91,38 @@ test.afterAll(async () => {
   await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
 });
 
+test("a contact can't be added or saved without a name", async ({ page }) => {
+  const { email, spaceId } = await createContactsSpace("name-required", []);
+  await gotoContacts(page, email);
+
+  await page.getByRole("button", { name: "Add contact" }).first().click();
+  const addDialog = page.getByRole("dialog", { name: "Add contact" });
+  const addName = addDialog.getByRole("textbox", { name: "Name" });
+  await expect(addName).toHaveAttribute("aria-required", "true");
+  await addName.fill("   ");
+  await addDialog
+    .getByRole("textbox", { name: "Email" })
+    .fill("jessie@example.com");
+  await addDialog.getByRole("button", { name: "Add contact" }).click();
+  await expect(addDialog.getByText("Name is required")).toBeVisible();
+
+  await addName.fill("Jessie Smith");
+  await addDialog.getByRole("button", { name: "Add contact" }).click();
+  await expect(addDialog).toBeHidden();
+
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Jessie Smith" })
+    .getByRole("button", { name: "More options" })
+    .click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  const editDialog = page.getByRole("dialog", { name: "Edit contact" });
+  await editDialog.getByRole("textbox", { name: "Name" }).fill("");
+  await editDialog.getByRole("button", { name: "Save" }).click();
+  await expect(editDialog.getByText("Name is required")).toBeVisible();
+  expect(await contactNames(spaceId)).toEqual(["Jessie Smith"]);
+});
+
 test.describe("Deleting contacts in bulk", () => {
   test("deletes ticked contacts across pages", async ({ page }) => {
     const { email, spaceId } = await createContactsSpace(
@@ -119,29 +145,23 @@ test.describe("Deleting contacts in bulk", () => {
     await expect(bulkActions(page)).toBeHidden();
     await expect(contactCheckbox(page, "Person 51")).toBeHidden();
     expect(await contactNames(spaceId)).toEqual(
-      people(53)
-        .map((person) => person.name)
-        .filter((name) => name !== "Person 02" && name !== "Person 51"),
+      people(53).filter((name) => name !== "Person 02" && name !== "Person 51"),
     );
   });
 
-  test("deletes everything matching the filter, and nothing else", async ({
+  test("deletes everything matching the search, and nothing else", async ({
     page,
   }) => {
     const other = await createContactsSpace("bulk-other", people(1));
-    const { email, spaceId } = await createContactsSpace("bulk-filter", [
+    const { email, spaceId } = await createContactsSpace("bulk-matching", [
       ...people(55),
-      { name: "Manual One", source: "manual" },
-      { name: "Manual Two", source: "manual" },
+      "Someone Else",
     ]);
     await gotoContacts(page, email);
 
-    await page.getByRole("button", { name: "Filter" }).click();
-    await page.getByRole("menuitem", { name: "Source" }).click();
-    await page.getByRole("menuitemradio", { name: "Invite" }).click();
-    await page.keyboard.press("Escape");
-    await page.waitForURL(/source=invite/);
-    await expect(contactCheckbox(page, "Manual One")).toBeHidden();
+    await page.getByRole("searchbox").fill("person");
+    await page.waitForURL(/q=person/);
+    await expect(contactCheckbox(page, "Someone Else")).toBeHidden();
 
     await contactCheckbox(page, "Person 01").click();
     await bulkActions(page)
@@ -154,16 +174,15 @@ test.describe("Deleting contacts in bulk", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("54 contacts");
 
-    // Arrives after the count was shown, as from a teammate's invite.
-    await addContacts(spaceId, [{ name: "Late Arrival", source: "invite" }]);
+    // Added by a teammate after the count was shown.
+    await addContacts(spaceId, ["Late Person"]);
     await dialog.getByRole("button", { name: "Delete" }).click();
 
     await expect(page.getByText("54 contacts deleted")).toBeVisible();
     expect(await contactNames(spaceId)).toEqual([
-      "Late Arrival",
-      "Manual One",
-      "Manual Two",
+      "Late Person",
       "Person 03",
+      "Someone Else",
     ]);
     expect(await contactNames(other.spaceId)).toEqual(["Person 01"]);
   });
@@ -281,11 +300,11 @@ test.describe("Deleting contacts in bulk", () => {
   }) => {
     const { email, spaceId } = await createContactsSpace("bulk-count", [
       ...people(3),
-      { name: "Manual One", source: "manual" },
-      { name: "Manual Two", source: "manual" },
+      "Someone Else",
+      "Unrelated",
     ]);
     await loginWithEmail(page, { email });
-    await page.goto("/contacts?source=invite");
+    await page.goto("/contacts?q=person");
 
     await contactCheckbox(page, "Person 01").click();
     await bulkActions(page)
@@ -298,8 +317,8 @@ test.describe("Deleting contacts in bulk", () => {
     // One more match that looks older than the list, as it can when the
     // server that saved it has a slow clock.
     await prisma.contact.updateMany({
-      where: { spaceId, name: "Manual One" },
-      data: { source: "invite", updatedAt: new Date(0) },
+      where: { spaceId, name: "Someone Else" },
+      data: { name: "Renamed Person", updatedAt: new Date(0) },
     });
     await dialog.getByRole("button", { name: "Delete" }).click();
     await expect(dialog).toContainText("4 contacts");
@@ -307,18 +326,18 @@ test.describe("Deleting contacts in bulk", () => {
 
     await dialog.getByRole("button", { name: "Delete" }).click();
     await expect(page.getByText("4 contacts deleted")).toBeVisible();
-    expect(await contactNames(spaceId)).toEqual(["Manual Two"]);
+    expect(await contactNames(spaceId)).toEqual(["Unrelated"]);
   });
 
-  test("keeps a contact edited into the filter after the list was read", async ({
+  test("keeps a contact edited into the search after the list was read", async ({
     page,
   }) => {
     const { email, spaceId } = await createContactsSpace("bulk-edited", [
       ...people(3),
-      { name: "Manual One", source: "manual" },
+      "Someone Else",
     ]);
     await loginWithEmail(page, { email });
-    await page.goto("/contacts?source=invite");
+    await page.goto("/contacts?q=person");
 
     await contactCheckbox(page, "Person 01").click();
     await bulkActions(page)
@@ -329,8 +348,8 @@ test.describe("Deleting contacts in bulk", () => {
     // One contact leaves as another joins, so the count alone looks right.
     await prisma.contact.deleteMany({ where: { spaceId, name: "Person 03" } });
     await prisma.contact.updateMany({
-      where: { spaceId, name: "Manual One" },
-      data: { source: "invite" },
+      where: { spaceId, name: "Someone Else" },
+      data: { name: "Renamed Person" },
     });
     await page
       .getByRole("dialog")
@@ -338,7 +357,7 @@ test.describe("Deleting contacts in bulk", () => {
       .click();
 
     await expect(page.getByText("2 contacts deleted")).toBeVisible();
-    expect(await contactNames(spaceId)).toEqual(["Manual One"]);
+    expect(await contactNames(spaceId)).toEqual(["Renamed Person"]);
   });
 
   test("keeps the confirmation open while deleting", async ({ page }) => {

@@ -29,7 +29,7 @@ import { ContactFormDialog } from "./contact-form-dialog";
 export function ContactActions({
   contact,
 }: {
-  contact: { id: string; email: string; name: string | null };
+  contact: { id: string; email: string; name: string };
 }) {
   const { t } = useTranslation();
   const { forget } = useListSelection();
@@ -86,7 +86,7 @@ export function ContactActions({
               <Trans
                 i18nKey="deleteContactConfirmation"
                 defaults="Delete {contact} from this space's contacts? Polls they were invited to are not affected."
-                values={{ contact: contact.name ?? contact.email }}
+                values={{ contact: contact.name }}
               />
             </DialogDescription>
           </DialogHeader>
