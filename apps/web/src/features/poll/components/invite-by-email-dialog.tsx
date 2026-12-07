@@ -530,7 +530,9 @@ function InviteByEmailForm({
               defaultValue: "People to invite",
             })}
             className={cn(
-              "-mx-2 min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-lg",
+              "-mx-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2",
+              // Scrolls under the footer's edge, past the gap above it.
+              "last:-mb-6 last:pb-2",
               isDragging && "bg-accent",
             )}
           >
