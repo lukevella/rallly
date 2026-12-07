@@ -23,23 +23,21 @@ import {
 import { Trans, useTranslation } from "@/i18n/client";
 import { deleteContactsAction } from "../actions";
 import { useContactsNavigation } from "../client";
-import type { ContactSourceFilter, DeleteContactsInput } from "../schema";
+import type { DeleteContactsInput } from "../schema";
 
 /**
- * The bulk action bar of the contacts list. The space, search, filter, total and
- * time all come from the same server read, never from the URL, which can be
+ * The bulk action bar of the contacts list. The space, search, total and time
+ * all come from the same server read, never from the URL, which can be
  * ahead of the list on screen.
  */
 export function ContactsBulkDelete({
   spaceId,
   query,
-  source,
   total,
   asOf,
 }: {
   spaceId: string;
   query?: string;
-  source: ContactSourceFilter;
   total: number;
   asOf: Date;
 }) {
@@ -119,7 +117,6 @@ export function ContactsBulkDelete({
                       ...selection,
                       spaceId,
                       query,
-                      source,
                       asOf,
                       confirmedCount: count,
                     }

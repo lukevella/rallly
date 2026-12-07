@@ -5,8 +5,8 @@ model Contact {
   id          String  @id @default(cuid())
   spaceId     String  @map("space_id")
   email       String  @db.Citext
-  name        String?
-  /// How the contact came to exist (`manual`, `import`, `invite`, `response`); validated by the feature schema, not a DB enum, so the vocabulary grows without migrations
+  name        String
+  /// How the contact came to exist (`manual`, `import`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
   source      String
   /// The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them
   createdById String? @map("created_by_id")

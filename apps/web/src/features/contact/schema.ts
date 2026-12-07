@@ -1,30 +1,5 @@
 import * as z from "zod";
 
-export const contactSources = [
-  "manual",
-  "import",
-  "invite",
-  "response",
-] as const;
-
-export const contactSourceSchema = z.enum(contactSources);
-
-const contactSourceFilterValueSchema = z.enum(["all", "manual", "invite"]);
-
-/**
- * The contacts list filter. Offers only the sources the app creates today;
- * import and response join it when they ship. A repeated or unknown value
- * falls back to all.
- */
-export const contactSourceFilterSchema = z
-  .preprocess(
-    (source) => (Array.isArray(source) ? source[0] : source),
-    contactSourceFilterValueSchema,
-  )
-  .catch("all");
-
-export type ContactSourceFilter = z.infer<typeof contactSourceFilterSchema>;
-
 export const CONTACT_NAME_MAX_LENGTH = 100;
 
 // Normalized before validation so "  Jessie@Example.com " matches the citext
@@ -35,13 +10,11 @@ export const contactEmailSchema = z
   .toLowerCase()
   .pipe(z.email().max(254));
 
-// A form sends "" for a blank name; a contact without one is stored as null.
 export const contactNameSchema = z
   .string()
   .trim()
-  .max(CONTACT_NAME_MAX_LENGTH)
-  .transform((name) => (name === "" ? null : name))
-  .nullable();
+  .min(1)
+  .max(CONTACT_NAME_MAX_LENGTH);
 
 export const createContactSchema = z.object({
   email: contactEmailSchema,
@@ -64,9 +37,9 @@ const contactIdsSchema = z.array(z.string().min(1)).max(1000);
 const confirmedSpaceIdSchema = z.string().min(1);
 
 /**
- * Either ticked contacts, or everything matching the list's search and filter
- * except the ones unticked. Unlike the list's own params nothing here falls
- * back: a filter that can't be read must fail, not widen to every contact.
+ * Either ticked contacts, or everything matching the list's search except the
+ * ones unticked. Unlike the list's own params nothing here falls back: a
+ * search that can't be read must fail, not widen to every contact.
  */
 export const deleteContactsSchema = z.discriminatedUnion("mode", [
   z.object({
@@ -79,7 +52,6 @@ export const deleteContactsSchema = z.discriminatedUnion("mode", [
     spaceId: confirmedSpaceIdSchema,
     excludedIds: contactIdsSchema,
     query: z.string().min(1).optional(),
-    source: contactSourceFilterValueSchema,
     /** When the list was read; contacts added since are kept. */
     asOf: z.date(),
     /** The number the confirmation showed; never delete more than this. */
