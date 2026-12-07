@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as z from "zod";
 import type { Messages } from "./locales.ts";
+import type { PostLabels } from "./post-labels.ts";
 
 const glossarySchema = z.object({
   doNotTranslate: z.array(z.string()),
@@ -209,9 +210,11 @@ export const buildUser = ({ items }: { items: TranslationItem[] }) =>
 export const buildPostSystem = ({
   locale,
   glossary,
+  labels = [],
 }: {
   locale: string;
   glossary: Glossary;
+  labels?: PostLabels;
 }) => {
   const language = languageName(locale);
 
@@ -233,5 +236,17 @@ ${productBrief}`,
     `## Glossary
 Use these terms consistently.
 ${glossaryLines({ locale, glossary }).join("\n")}`,
+    ...(labels.length > 0
+      ? [
+          `## App labels
+These are the labels the app shows in ${language}. Where the post uses one in bold to name a button, setting or page, copy the app's label exactly, even if \`previous\` or the glossary words it differently. Where several are listed, pick the one that fits the context. Where the bold text does not name something in the app, translate it normally.
+${labels
+  .map(
+    ({ en, translations }) =>
+      `- "${en}" → ${translations.map((text) => `"${text}"`).join(" or ")}`,
+  )
+  .join("\n")}`,
+        ]
+      : []),
   ].join("\n\n");
 };
