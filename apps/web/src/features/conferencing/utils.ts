@@ -68,6 +68,52 @@ export function meetSpaceToConferencing(
   };
 }
 
+export const GOOGLE_MEET_SCOPE =
+  "https://www.googleapis.com/auth/meetings.space.created";
+
+// Google lets the user leave single permissions unticked and still completes
+// the sign in, so a grant can arrive without the one that creates meetings.
+export function canCreateMeetSpaces(grantedScopes: string[]) {
+  return grantedScopes.includes(GOOGLE_MEET_SCOPE);
+}
+
+const googleErrorSchema = z.object({
+  response: z.object({
+    status: z.number(),
+    data: z
+      .object({
+        // The token endpoint names the error; the APIs describe it.
+        error: z.union([
+          z.string(),
+          z.object({
+            status: z.string().optional(),
+            details: z
+              .array(z.object({ reason: z.string().optional() }))
+              .optional(),
+          }),
+        ]),
+      })
+      .optional()
+      .catch(undefined),
+  }),
+});
+
+export function parseGoogleError(error: unknown) {
+  const parsed = googleErrorSchema.safeParse(error);
+  if (!parsed.success) {
+    return null;
+  }
+  const { status, data } = parsed.data.response;
+  if (typeof data?.error === "string") {
+    return { status, code: data.error };
+  }
+  return {
+    status,
+    code: data?.error.status,
+    reason: data?.error.details?.find((detail) => detail.reason)?.reason,
+  };
+}
+
 export const teamsMeetingResponseSchema = z.object({
   joinWebUrl: z.url(),
   joinMeetingIdSettings: z

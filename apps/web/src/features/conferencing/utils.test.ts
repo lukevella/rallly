@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { conferencingSchema } from "./schema";
 import {
+  canCreateMeetSpaces,
   createZoomUrlValidationResponse,
   formatWebexDateTime,
   getConferencingUri,
@@ -10,6 +11,7 @@ import {
   isTeamsMeetingRefusal,
   meetSpaceResponseSchema,
   meetSpaceToConferencing,
+  parseGoogleError,
   teamsMeetingResponseSchema,
   teamsMeetingToConferencing,
   verifyZoomWebhookSignature,
@@ -237,6 +239,93 @@ describe("getWebexMeetingWindow", () => {
       start: new Date("2026-10-03T09:01:00Z"),
       end: new Date("2026-10-03T09:11:00Z"),
     });
+  });
+});
+
+describe("canCreateMeetSpaces", () => {
+  const identityScopes = [
+    "openid",
+    "https://www.googleapis.com/auth/userinfo.email",
+    "https://www.googleapis.com/auth/userinfo.profile",
+  ];
+
+  it("accepts a grant that includes the Meet permission", () => {
+    expect(
+      canCreateMeetSpaces([
+        ...identityScopes,
+        "https://www.googleapis.com/auth/meetings.space.created",
+      ]),
+    ).toBe(true);
+  });
+
+  it("rejects a grant where the Meet permission was left unticked", () => {
+    expect(canCreateMeetSpaces(identityScopes)).toBe(false);
+  });
+
+  it("does not accept the read only Meet permission", () => {
+    expect(
+      canCreateMeetSpaces([
+        ...identityScopes,
+        "https://www.googleapis.com/auth/meetings.space.readonly",
+      ]),
+    ).toBe(false);
+  });
+});
+
+describe("parseGoogleError", () => {
+  it("reads the code of a failed token refresh", () => {
+    const error = Object.assign(new Error("invalid_grant"), {
+      response: {
+        status: 400,
+        data: {
+          error: "invalid_grant",
+          error_description: "Token has been expired or revoked.",
+        },
+      },
+    });
+    expect(parseGoogleError(error)).toEqual({
+      status: 400,
+      code: "invalid_grant",
+    });
+  });
+
+  it("reads the code and reason of a refused API call", () => {
+    const error = Object.assign(new Error("Permission denied"), {
+      response: {
+        status: 403,
+        data: {
+          error: {
+            code: 403,
+            message: "Permission denied",
+            status: "PERMISSION_DENIED",
+            details: [
+              { "@type": "type.googleapis.com/google.rpc.Help" },
+              {
+                "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                reason: "SERVICE_DISABLED",
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(parseGoogleError(error)).toEqual({
+      status: 403,
+      code: "PERMISSION_DENIED",
+      reason: "SERVICE_DISABLED",
+    });
+  });
+
+  it("keeps the status when the body is not a Google error", () => {
+    const error = Object.assign(new Error("Bad gateway"), {
+      response: { status: 502, data: "<html></html>" },
+    });
+    expect(parseGoogleError(error)).toEqual({ status: 502 });
+  });
+
+  it("returns null for an error that carries no response", () => {
+    expect(parseGoogleError(new Error("network"))).toBeNull();
+    expect(parseGoogleError(undefined)).toBeNull();
   });
 });
 

@@ -147,6 +147,7 @@ async function mintConferencing({
   const code = (
     {
       not_connected: "CONFERENCING_NOT_CONNECTED",
+      missing_permission: "CONFERENCING_MISSING_PERMISSION",
       cannot_host: "CONFERENCING_CANNOT_HOST",
       provider_error: "CONFERENCING_FAILED",
     } as const
