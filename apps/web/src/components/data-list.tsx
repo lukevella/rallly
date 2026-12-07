@@ -37,7 +37,7 @@ export function DataListRow({
   return (
     <li
       className={cn(
-        "relative col-span-full grid h-12 grid-cols-subgrid items-center rounded-lg pr-3 pl-4 hover:bg-accent/60 has-[:is(a,button):focus-visible]:bg-accent/60 has-[a[aria-current=page]]:bg-accent",
+        "relative col-span-full grid h-12 grid-cols-subgrid items-center rounded-lg pr-3 pl-4 hover:bg-accent/60 has-[:is(a,button):focus-visible]:bg-accent/60 has-[[data-slot=list-selection-checkbox][data-checked]]:bg-accent has-[a[aria-current=page]]:bg-accent",
         className,
       )}
       {...props}

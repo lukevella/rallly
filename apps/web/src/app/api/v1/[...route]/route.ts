@@ -33,6 +33,7 @@ import { getPollInvites } from "@/features/poll/invite/data";
 import { sendPollInvite } from "@/features/poll/invite/mutations";
 import { getPollInvitePath } from "@/features/poll/invite/utils";
 import { createPoll, deletePoll } from "@/features/poll/mutations";
+import { schedulePoll } from "@/features/poll/schedule/mutations";
 import { toAvailabilitySpans } from "@/features/poll/utils";
 import { getSpaceMemberByEmail } from "@/features/space/member/data";
 import type { SpaceTier } from "@/features/space/schema";
@@ -72,6 +73,8 @@ import {
   listPollsQuerySchema,
   listPollsSuccessResponseSchema,
   pollResponseSchema,
+  schedulePollInputSchema,
+  schedulePollSuccessResponseSchema,
 } from "../schemas";
 
 type Env = {
@@ -372,6 +375,10 @@ async function buildOpenApiSpec() {
           "| 400 | `ORGANIZER_NOT_MEMBER` | The organizer email is not a member of the space |",
           "| 400 | `TOO_MANY_OPTIONS` | More than the maximum number of poll options |",
           "| 400 | `CONFERENCING_UNAVAILABLE` | The requested video call provider is not offered on this instance |\n| 400 | `CONFERENCING_NOT_CONNECTED` | The organizer has not connected an account for the requested video call provider |\n| 400 | `INAPPROPRIATE_CONTENT` | The title, description, location or video call was flagged by content moderation |",
+          "| 400 | `CONFERENCING_MISSING_PERMISSION` | The organizer's video call account is connected without permission to create meetings, so they need to reconnect it |",
+          "| 400 | `CONFERENCING_CANNOT_HOST` | The organizer's video call account cannot host meetings |",
+          "| 400 | `OPTION_NOT_FOUND` | The option is not one of the poll's options |",
+          "| 400 | `UNKNOWN_PARTICIPANT` | A participant id in `notifyParticipantIds` is not a participant of the poll |",
           "| 401 | `UNAUTHORIZED` | The API key is missing, invalid, expired or revoked, or its owner is banned |",
           "| 403 | `SPACE_NOT_PRO` | The space behind the key has no Pro subscription |",
           "| 404 | `NOT_FOUND` | No route matches the method and path |",
@@ -380,6 +387,7 @@ async function buildOpenApiSpec() {
           "| 409 | `POLL_NOT_OPEN` | The poll is closed, scheduled or canceled, so it takes no new invites |",
           "| 409 | `ALREADY_INVITED` | The address already has a pending invite to the poll |",
           "| 409 | `ALREADY_RESPONDED` | Someone with the address has already responded to the poll |",
+          "| 409 | `POLL_ALREADY_SCHEDULED` | The poll has already been scheduled |",
           "| 429 | `RATE_LIMIT_EXCEEDED` | A rate limit window is exhausted |",
           "| 429 | `INVITE_LIMIT_EXCEEDED` | The space owner has sent the most invites allowed in 24 hours |",
           ...(isPollQuotaEnabled
@@ -388,6 +396,7 @@ async function buildOpenApiSpec() {
               ]
             : []),
           "| 502 | `INVITE_EMAIL_FAILED` | The invite email could not be sent; no invite was created |",
+          "| 502 | `CONFERENCING_FAILED` | The video call provider could not create the meeting; the poll was not scheduled |",
           "| 503 | `SERVICE_UNAVAILABLE` | Maintenance, or the rate limit store cannot be reached |",
           "| 500 | `INTERNAL_ERROR` | Unexpected failure; the request id is logged |",
         ].join("\n"),
@@ -410,6 +419,15 @@ async function buildOpenApiSpec() {
   // hono-openapi's validator middleware owns the request body schema and
   // overwrites any content set via describeRoute, so named examples have to
   // be attached to the generated spec instead.
+  // The validator emits request bodies without `required`, which OpenAPI
+  // reads as optional, though every POST rejects a missing body.
+  for (const path of Object.values(spec.paths)) {
+    const requestBody = path?.post?.requestBody;
+    if (requestBody && "content" in requestBody) {
+      requestBody.required = true;
+    }
+  }
+
   const createPollRequestBody = spec.paths["/v1/polls"]?.post?.requestBody;
   if (createPollRequestBody && "content" in createPollRequestBody) {
     const media = createPollRequestBody.content?.["application/json"];
@@ -1440,6 +1458,148 @@ app.get(
           openedAt: invite.openedAt?.toISOString() ?? null,
           participantId: invite.participantId,
         })),
+      }),
+    );
+  },
+);
+
+const scheduleErrors = {
+  notFound: {
+    status: 404,
+    code: "POLL_NOT_FOUND",
+    message: "Poll not found or does not belong to this space.",
+  },
+  optionNotFound: {
+    status: 400,
+    code: "OPTION_NOT_FOUND",
+    message: "optionId is not one of the poll's options.",
+  },
+  unknownParticipants: {
+    status: 400,
+    code: "UNKNOWN_PARTICIPANT",
+    message:
+      "notifyParticipantIds contains an id that is not a participant of this poll.",
+  },
+  alreadyScheduled: {
+    status: 409,
+    code: "POLL_ALREADY_SCHEDULED",
+    message: "The poll has already been scheduled.",
+  },
+} as const;
+
+const conferencingErrorStatus = {
+  CONFERENCING_NOT_CONNECTED: 400,
+  CONFERENCING_MISSING_PERMISSION: 400,
+  CONFERENCING_CANNOT_HOST: 400,
+  CONFERENCING_FAILED: 502,
+} as const;
+
+app.post(
+  "/polls/:pollId/schedule",
+  spaceApiKeyAuth,
+  rateLimit,
+  describeRoute({
+    tags: ["Polls"],
+    summary: "Schedule a poll",
+    description: [
+      "Schedules a poll on one of its options: the poll stops taking responses, its status becomes `scheduled` and the calendar event is created, as when the organizer finalizes it in the app. The poll must belong to the space associated with the API key. A poll is scheduled once; scheduling it again fails with `POLL_ALREADY_SCHEDULED`.",
+      "",
+      "`notify` chooses who Rallly emails the time to: nobody (`none`, the default), every participant with an email address (`all`), or the participants you list in `notifyParticipantIds` (`selected`). The poll organizer always gets their own email with the calendar file.",
+      "",
+      "When the poll has a video call, the meeting is created first. If the provider fails, nothing is scheduled and the request can be retried.",
+      "",
+      "Participants who share an email address get one email. When the space sends participant emails itself, Rallly emails no participants and the choice is only recorded. Either way the `poll.scheduled` webhook carries the chosen `notifyParticipantIds`.",
+    ].join("\n"),
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: {
+        description: "Poll scheduled",
+        content: {
+          "application/json": {
+            schema: resolver(schedulePollSuccessResponseSchema),
+          },
+        },
+      },
+      400: {
+        description:
+          "Invalid request body (`VALIDATION_ERROR`), an option that is not on the poll (`OPTION_NOT_FOUND`), a participant id that is not on the poll (`UNKNOWN_PARTICIPANT`), or a video call account that is not connected, lacks permission to create meetings or cannot host (`CONFERENCING_NOT_CONNECTED`, `CONFERENCING_MISSING_PERMISSION`, `CONFERENCING_CANNOT_HOST`)",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      401: unauthorizedResponse,
+      403: spaceNotProResponse,
+      404: {
+        description: "Poll not found",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      409: {
+        description:
+          "The poll has already been scheduled (`POLL_ALREADY_SCHEDULED`)",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      429: rateLimitExceededResponse,
+      502: {
+        description:
+          "The video call provider could not create the meeting (`CONFERENCING_FAILED`). The poll was not scheduled, so the request can be retried.",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      503: serviceUnavailableResponse,
+    },
+  }),
+  validator("json", schedulePollInputSchema, validationHook),
+  async (c) => {
+    const { pollId } = c.req.param();
+    const { spaceId, spaceOwnerId } = c.get("apiAuth");
+    const input = c.req.valid("json");
+
+    const result = await schedulePoll({
+      pollId,
+      optionId: input.optionId,
+      userId: spaceOwnerId,
+      spaceId,
+      notify:
+        input.notify === "selected"
+          ? { mode: "selected", participantIds: input.notifyParticipantIds }
+          : { mode: input.notify },
+      source: "api",
+    });
+
+    if (!result.ok) {
+      if (result.reason === "conferencingFailed") {
+        return c.json(
+          apiError(result.code, result.message),
+          conferencingErrorStatus[result.code],
+        );
+      }
+      const error = scheduleErrors[result.reason];
+      return c.json(apiError(error.code, error.message), error.status);
+    }
+
+    after(() => flushPostHog());
+
+    return c.json(
+      schedulePollSuccessResponseSchema.parse({
+        data: {
+          pollId,
+          optionId: input.optionId,
+          status: "scheduled",
+          notifyParticipantIds: result.notifyParticipantIds,
+        },
       }),
     );
   },

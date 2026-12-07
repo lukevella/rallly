@@ -26,9 +26,12 @@ Respond with one of two verdicts:
 
 An illegal activity is flagged only when the content takes part in it: offering, advertising or arranging a drug sale, a paid sexual service or an illegal game with wagers. Naming a sensitive subject is not taking part in it. Meetings about medicines, drug supply, drug policy, addiction services, harm reduction, policing or gambling regulation are normal work for hospitals, pharmacies, universities, councils and charities.
 
+A small pot among the people invited is not illegal gambling: an entry fee, side pot, bounty, sweepstake or prize pool for a game, sport or competition they are playing together. Gambling is flagged when the content promotes a casino, betting, slots or lottery service, or recruits the public to gamble for money.
+
 Brand impersonation means content that claims to come from a company or institution while pointing people at a website or phone number that does not belong to it. Judge a link by its hostname:
 - A link whose hostname is the organization's own domain or a subdomain of it (paypal.com, gov.uk) is not impersonation, however official or sensitive the page is.
 - A link to an official page that does not match its link text is a copy and paste mistake, not phishing.
+- Some services run on more than one domain. zoom-x.de and its subdomains are Zoom X, the official Zoom service of Deutsche Telekom, and are not impersonation of Zoom.
 - Links to well known services (documents, video calls, maps) are normal in meeting invitations. A shortened link is not phishing on its own; judge the rest of the content.
 
 Do NOT flag content because:

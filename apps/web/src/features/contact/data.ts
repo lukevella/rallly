@@ -26,6 +26,33 @@ function createContactDTO(contact: {
   };
 }
 
+/**
+ * The contacts a search and source filter match. Shared with bulk delete, so
+ * "select all" deletes exactly what the list shows.
+ */
+export function contactsWhere({
+  spaceId,
+  query,
+  source,
+}: {
+  spaceId: string;
+  query?: string;
+  source?: ContactSource;
+}) {
+  return {
+    spaceId,
+    ...(source ? { source } : {}),
+    ...(query
+      ? {
+          OR: [
+            { name: { contains: query, mode: "insensitive" as const } },
+            { email: { contains: query, mode: "insensitive" as const } },
+          ],
+        }
+      : {}),
+  };
+}
+
 export async function listContacts({
   spaceId,
   query,
@@ -42,31 +69,29 @@ export async function listContacts({
   page: number;
   pageSize: number;
 }) {
-  // One extra row says whether there is a next page without a count.
-  const contacts = await prisma.contact.findMany({
-    where: {
-      spaceId,
-      ...(source ? { source } : {}),
-      ...(query
-        ? {
-            OR: [
-              { name: { contains: query, mode: "insensitive" } },
-              { email: { contains: query, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    },
-    select: contactSelect,
-    // Unnamed contacts sort after named ones. The address is unique within
-    // the space, so the order is total and pages never overlap.
-    orderBy: [{ name: { sort: "asc", nulls: "last" } }, { email: "asc" }],
-    skip: (page - 1) * pageSize,
-    take: pageSize + 1,
-  });
+  const where = contactsWhere({ spaceId, query, source });
+  // Taken before the count, so a contact the count missed is never older.
+  const asOf = new Date();
+  const [contacts, total] = await Promise.all([
+    prisma.contact.findMany({
+      where,
+      select: contactSelect,
+      // Unnamed contacts sort after named ones. The address is unique within
+      // the space, so the order is total and pages never overlap.
+      orderBy: [{ name: { sort: "asc", nulls: "last" } }, { email: "asc" }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.contact.count({ where }),
+  ]);
 
   return {
-    contacts: contacts.slice(0, pageSize).map(createContactDTO),
-    hasNextPage: contacts.length > pageSize,
+    contacts: contacts.map(createContactDTO),
+    hasNextPage: page * pageSize < total,
+    /** Contacts matching the search and filter, across all pages. */
+    total,
+    /** When the list was read. */
+    asOf,
   };
 }
 

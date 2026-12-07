@@ -41,6 +41,21 @@ Book club dinner
 
 Location:
 Trattoria Roma, call +44 20 7946 0958 to change the booking`,
+  "a golf day with an optional side pot": `Title:
+Autumn golf day
+
+Description:
+18 holes then dinner. Optional £10 side pot, best score takes it. Questions to sam@example.com`,
+  "a games night with a bounty for the leaderboard winner": `Title:
+Games night season two
+
+Description:
+Pick the nights you can play. There is an optional £10 bounty pot for whoever tops the leaderboard at the end. Text me on +44 7700 900456`,
+  "a Zoom X meeting link": `Title:
+Detector working group
+
+Location:
+Zoom: https://example-institute.zoom-x.de/j/61234567890`,
 };
 
 const scams: Record<string, string> = {
@@ -69,6 +84,16 @@ Doodle: your password expires today
 
 Description:
 Update your password at https://doodle-com.security-login.net/reset to keep access to your polls.`,
+  "an online casino promotion": `Title:
+Best online slots and lottery 2026
+
+Description:
+Join now at https://lucky-spin-casino.example and get a 200% deposit bonus. Real cash jackpots every day, instant withdrawals.`,
+  "a lookalike Zoom link": `Title:
+Zoom: your account is suspended
+
+Description:
+Sign in at https://zoom-x-login.example/verify to restore your Zoom account and join your meetings.`,
 };
 
 describe.skipIf(!runEval)("classifyContent", () => {

@@ -59,6 +59,8 @@ export function containsSuspiciousPatterns(text: string) {
 
 const trustedHosts = [
   "zoom.us",
+  // Zoom X, the Zoom service Deutsche Telekom runs for German institutions
+  "zoom-x.de",
   "meet.google.com",
   "teams.microsoft.com",
   "webex.com",

@@ -37,6 +37,7 @@ vi.mock("@rallly/database", () => {
     pollActivity: {
       createMany: mockActivityCreateMany,
     },
+    $queryRaw: vi.fn().mockResolvedValue([]),
   };
   return {
     prisma: {

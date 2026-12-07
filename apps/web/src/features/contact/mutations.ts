@@ -4,6 +4,8 @@ import { Prisma, prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { Effect } from "effect";
 import { fromPrisma } from "@/lib/effect/db";
+import { contactsWhere } from "./data";
+import type { DeleteContactsInput } from "./schema";
 import type { ContactSource } from "./types";
 
 const logger = createLogger("contact/mutations");
@@ -87,6 +89,63 @@ export async function deleteContact({
     return { ok: false, reason: "not_found" } as const;
   }
   return { ok: true } as const;
+}
+
+class MoreThanConfirmedError extends Error {
+  constructor(readonly count: number) {
+    super("More contacts match than were confirmed");
+  }
+}
+
+/**
+ * Deletes ticked contacts, or everything matching a search and filter. The
+ * cutoff compares clocks of different servers, so it can let a late contact
+ * through: deleting more than was confirmed rolls back and returns the real
+ * count to confirm instead.
+ */
+export async function deleteContacts({
+  spaceId,
+  selection,
+}: {
+  spaceId: string;
+  selection:
+    | Omit<Extract<DeleteContactsInput, { mode: "some" }>, "spaceId">
+    | Omit<Extract<DeleteContactsInput, { mode: "all" }>, "spaceId">;
+}) {
+  if (selection.mode === "some") {
+    const { count } = await prisma.contact.deleteMany({
+      where: { spaceId, id: { in: selection.ids } },
+    });
+    return { ok: true, count } as const;
+  }
+
+  try {
+    const count = await prisma.$transaction(async (tx) => {
+      const deleted = await tx.contact.deleteMany({
+        where: {
+          ...contactsWhere({
+            spaceId,
+            query: selection.query,
+            source: selection.source === "all" ? undefined : selection.source,
+          }),
+          id: { notIn: selection.excludedIds },
+          // A contact added or edited since the list was read may never have
+          // been on it, so it stays.
+          updatedAt: { lte: selection.asOf },
+        },
+      });
+      if (deleted.count > selection.confirmedCount) {
+        throw new MoreThanConfirmedError(deleted.count);
+      }
+      return deleted.count;
+    });
+    return { ok: true, count } as const;
+  } catch (e) {
+    if (e instanceof MoreThanConfirmedError) {
+      return { ok: false, reason: "count_changed", count: e.count } as const;
+    }
+    throw e;
+  }
 }
 
 /**

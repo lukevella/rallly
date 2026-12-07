@@ -9,6 +9,7 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
 } from "@/components/empty-state";
+import { ListSelectionArea } from "@/components/list-selection";
 import {
   PageActions,
   PageColumn,
@@ -21,6 +22,7 @@ import {
 import { ContactsNavigationProvider } from "@/features/contact/client";
 import { AddContactButton } from "@/features/contact/components/add-contact-button";
 import { ContactsActiveFilters } from "@/features/contact/components/contacts-active-filters";
+import { ContactsBulkDelete } from "@/features/contact/components/contacts-bulk-delete";
 import { ContactsFilterMenu } from "@/features/contact/components/contacts-filter-menu";
 import { ContactsList } from "@/features/contact/components/contacts-list";
 import { ContactsResults } from "@/features/contact/components/contacts-results";
@@ -69,7 +71,11 @@ export default function Page({ searchParams }: { searchParams: SearchParams }) {
         </PageHeader>
         <PageContent className="pt-2">
           <PageColumn className="pb-8">
-            <ContactsPageContent searchParams={searchParams} />
+            {/* Around the empty states too, so deleting every contact
+                doesn't drop focus */}
+            <ListSelectionArea>
+              <ContactsPageContent searchParams={searchParams} />
+            </ListSelectionArea>
           </PageColumn>
         </PageContent>
       </PageShell>
@@ -87,11 +93,27 @@ async function ContactsPageContent({
     source,
     page,
   } = searchParamsSchema.parse(await searchParams);
-  const { contacts, hasNextPage } = await loadContacts(query, source, page);
+  const { spaceId, contacts, hasNextPage, total, asOf } = await loadContacts(
+    query,
+    source,
+    page,
+  );
 
   if (contacts.length > 0) {
     return (
-      <ContactsResults page={page} hasNextPage={hasNextPage}>
+      <ContactsResults
+        page={page}
+        hasNextPage={hasNextPage}
+        bulkActions={
+          <ContactsBulkDelete
+            spaceId={spaceId}
+            query={query}
+            source={source}
+            total={total}
+            asOf={asOf}
+          />
+        }
+      >
         <ContactsList contacts={contacts} />
       </ContactsResults>
     );
