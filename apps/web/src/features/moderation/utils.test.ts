@@ -9,6 +9,9 @@ describe("containsSuspiciousPatterns", () => {
       ),
     ).toBe(false);
     expect(containsSuspiciousPatterns("https://zoom.us/j/123")).toBe(false);
+    expect(containsSuspiciousPatterns("https://example.zoom-x.de/j/123")).toBe(
+      false,
+    );
   });
 
   it("does not trust a host that only starts with a known domain", () => {
