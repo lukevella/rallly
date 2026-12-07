@@ -32,11 +32,13 @@ RUN pnpm install --frozen-lockfile \
 # Chromium for the Playwright integration suite (apps/web/tests).
 RUN pnpm --filter @rallly/web exec playwright install --with-deps chromium
 
-# Local env for running the app and the integration tests offline. Written
+# Postgres listens on 5450, the port the committed apps/web/.env.test (read by
+# Playwright) and the env samples already use.
+# Local env for running the app offline. Written
 # here because .dockerignore keeps every .env* file (samples included) out of
 # the build context. SMTP points at nothing: email sends fail, the app runs.
 RUN printf '%s\n' \
-      'DATABASE_URL=postgresql://postgres:postgres@localhost:5432/rallly' \
+      'DATABASE_URL=postgresql://postgres:postgres@localhost:5450/rallly' \
       'SECRET_PASSWORD=0123456789abcdef0123456789abcdef' \
       'NEXT_PUBLIC_BASE_URL=http://localhost:3000' \
       'SUPPORT_EMAIL=support@example.com' \
@@ -44,14 +46,16 @@ RUN printf '%s\n' \
       'SMTP_PORT=1025' \
       'SMTP_SECURE=false' \
       > apps/web/.env \
-  && printf '%s\n' 'DATABASE_URL=postgresql://postgres:postgres@localhost:5432/rallly' \
+  && printf '%s\n' 'DATABASE_URL=postgresql://postgres:postgres@localhost:5450/rallly' \
       > packages/database/.env
 
 # Production-mode test build of the web app, as CI's integration job does.
 RUN SKIP_ENV_VALIDATION=1 pnpm turbo build:test --filter=@rallly/web
 
 # Database with all migrations applied. Start it later with: /src/.oss-scanner/start-db.sh
-RUN /src/.oss-scanner/start-db.sh && pnpm db:deploy
+# Stop cleanly so no postmaster.pid is left in the image.
+RUN /src/.oss-scanner/start-db.sh && pnpm db:deploy \
+  && su postgres -c "/usr/lib/postgresql/18/bin/pg_ctl -D /var/lib/postgresql/oss-scanner -m fast -w stop"
 
 # Cheap tests to prove the image works; failures must not abort the build.
 # --continue: one failing package must not hide the rest (a chmod-based
