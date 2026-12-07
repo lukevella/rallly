@@ -244,27 +244,28 @@ export default async function Page(props: {
           locale={locale}
           labels={labels}
           className="-mx-4 mt-8 sm:mx-0 sm:mt-12 sm:shadow-sm"
-        />
-        <p className="mt-5 text-center text-gray-500 text-sm">
-          <Trans
-            t={t}
-            i18n={i18n}
-            ns="home"
-            i18nKey="timeZonePlannerDesignCredit"
-            defaults="Designed by <a>{name}</a>"
-            values={{ name: "Charles Postiaux" }}
-            components={{
-              a: (
-                <a
-                  href="https://x.com/PostiauxCharles/status/2128120147001163989"
-                  target="_blank"
-                  rel="noopener"
-                  className="underline underline-offset-2 hover:text-gray-800"
-                />
-              ),
-            }}
-          />
-        </p>
+        >
+          <p className="text-gray-500 text-sm">
+            <Trans
+              t={t}
+              i18n={i18n}
+              ns="home"
+              i18nKey="timeZonePlannerDesignCredit"
+              defaults="Designed by <a>{name}</a>"
+              values={{ name: "Charles Postiaux" }}
+              components={{
+                a: (
+                  <a
+                    href="https://x.com/PostiauxCharles/status/2128120147001163989"
+                    target="_blank"
+                    rel="noopener"
+                    className="underline underline-offset-2 hover:text-gray-800"
+                  />
+                ),
+              }}
+            />
+          </p>
+        </TimeZonePlanner>
       </Section>
 
       <Section>
