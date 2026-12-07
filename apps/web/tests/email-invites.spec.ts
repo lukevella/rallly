@@ -452,19 +452,29 @@ test.describe("Email invites", () => {
 
     // A pasted column keeps its lines apart, with what's wrong left to fix.
     const field = dialog.getByLabel("Email addresses");
-    await field.evaluate((input) => {
-      const clipboardData = new DataTransfer();
-      clipboardData.setData("text", "csv-typed@rallly.co\nbroken@");
-      input.dispatchEvent(
-        new ClipboardEvent("paste", {
-          clipboardData,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-    });
+    const pasteAtStart = (text: string) =>
+      field.evaluate((input: HTMLInputElement, text) => {
+        input.setSelectionRange(0, 0);
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text", text);
+        input.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }, text);
+    await pasteAtStart("csv-typed@rallly.co\nbroken@");
     await expect(field).toHaveValue("broken@");
     await expect(dialog.getByRole("listitem")).toHaveCount(4);
+    // A line break at the end still separates it from what was there.
+    await pasteAtStart("csv-pasted@rallly.co\n");
+    await expect(dialog.getByRole("listitem")).toHaveCount(5);
+    await expect(field).toHaveValue("broken@");
+    await dialog
+      .getByRole("button", { name: "Remove csv-pasted@rallly.co" })
+      .click();
     await field.fill("");
 
     await dialog.getByRole("button", { name: "Send 3 invites" }).click();

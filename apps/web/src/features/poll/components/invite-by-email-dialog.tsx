@@ -444,20 +444,19 @@ function InviteByEmailForm({
                 setError(null);
               }}
               onPaste={(event) => {
-                const text = event.clipboardData.getData("text").trim();
                 const { selectionStart, selectionEnd } = event.currentTarget;
+                const text =
+                  draft.slice(0, selectionStart ?? draft.length) +
+                  event.clipboardData.getData("text") +
+                  draft.slice(selectionEnd ?? draft.length);
                 // A text field drops line breaks, which would join the
                 // addresses of a pasted column into one.
                 if (
-                  /[\r\n]/.test(text) ||
+                  /[\r\n]/.test(text.trim()) ||
                   (!draft.trim() && parseInviteeText(text).invitees.length > 1)
                 ) {
                   event.preventDefault();
-                  addText(
-                    draft.slice(0, selectionStart ?? draft.length) +
-                      text +
-                      draft.slice(selectionEnd ?? draft.length),
-                  );
+                  addText(text);
                 }
               }}
             />
