@@ -107,6 +107,26 @@ describe("runPosts", () => {
     expect(readFileSync(lockFile("de"), "utf8").endsWith("}\n")).toBe(true);
   });
 
+  it("gives the translator the app's labels for the locale", async () => {
+    const app = (locale: string) =>
+      join(tmp, "apps/web/public/locales", locale, "app.json");
+    put(app("en"), JSON.stringify({ share: "Share" }));
+    put(app("de"), JSON.stringify({ share: "Teilen" }));
+    put(en("alpha"), `${post("Alpha")}\nClick **Share**.\n`);
+    const systems = new Map<string, string>();
+    const complete: Complete = async (params) => {
+      const { messages } = params as { messages: { content: string }[] };
+      systems.set(
+        JSON.parse(messages[1]?.content ?? "{}").title,
+        messages[0]?.content ?? "",
+      );
+      return translator()(params);
+    };
+    await go({ complete });
+    expect(systems.get("Alpha")).toContain('"Share" → "Teilen"');
+    expect(systems.get("Beta")).not.toContain("## App labels");
+  });
+
   it("skips current translations", async () => {
     await go();
     calls = [];
