@@ -43,7 +43,7 @@ Enhver afstemning til planlægning kan bruges. Disse trin bruger [Rallly](/sched
 
 1. Log ind på Rallly, og gå til [Opret en afstemning](https://app.rallly.co/new). En gratis konto er nok, og du skal bruge en konto for at færdiggøre datoen.
 2. Tilføj en titel som "Ph.d.-forsvar, biologi, april". Alle med linket kan se titlen og beskrivelsen, så undlad titler på specialer, der er underlagt en embargo.
-3. Klik på **Tilføj sted**, eller klik på **Tilføj videoopkald** for at få Rallly til at oprette et Google Meet-, Zoom-, Microsoft Teams- eller Webex-link, når du færdiggør datoen. Du skal først forbinde tjenesten under **Indstillinger**.
+3. Klik på **Tilføj placering**, eller klik på **Tilføj videoopkald** for at få Rallly til at oprette et Google Meet-, Zoom-, Microsoft Teams- eller Webex-link, når du færdiggør datoen. Du skal først forbinde tjenesten under **Indstillinger**.
 4. Klik på **Tilføj beskrivelse**, og skriv, hvor lang tid begivenheden varer, og hvornår man senest skal svare. Rallly håndhæver ikke denne dato, så det er op til dig at følge op.
 5. Angiv **Varighed**, og vælg dine muligheder i kalenderen.
 6. Lad **Kræv e-mail** være slået til, så alle kan modtage kalenderinvitationen, og behold **Svarmuligheder** med ja, hvis behov og nej.
@@ -92,7 +92,7 @@ Fire personer svarer inden for tre dage, og hun sender en e-mail til den femte. 
 <PostFaq>
   <FaqItem question="Hvor lang tid i forvejen skal du planlægge et ph.d.-forsvar?">Send din afstemning mindst fire uger før den tidligst mulige dato, og tidligere, hvis komitéen er stor. Dit programs frister kan kræve mere tid.</FaqItem>
   <FaqItem question="Hvor mange datoer skal du tilbyde?">Mellem 5 og 10, fordelt på forskellige dage. Du kan tilføje flere senere, hvis ingen af dem passer.</FaqItem>
-  <FaqItem question="Hvad gør du, hvis et komitémedlem ikke svarer?">Kontakt personen direkte efter tre dage. Hvis du bruger e-mailinvitationer, som er en del af Rallly Pro, kan du se, hvem der har åbnet afstemningen, og hvem der har svaret.</FaqItem>
+  <FaqItem question="Hvad gør du, hvis et komitémedlem ikke svarer?">Kontakt personen direkte efter tre dage. Hvis du bruger e-mailinvitationer, kan du se, hvem der har åbnet afstemningen, og hvem der har svaret.</FaqItem>
   <FaqItem question="Har komitémedlemmer brug for en Rallly-konto?">Nej. De åbner linket, indtaster deres navn og e-mail og vælger de tidspunkter, der passer.</FaqItem>
   <FaqItem question="Kan en koordinator planlægge et forsvar for en studerende?">Ja. Opret selv afstemningen, og medtag kandidaten som en af de personer, der skal svare. Svarene kommer tilbage til dig, og du fastsætter den endelige dato.</FaqItem>
   <FaqItem question="Er Rallly gratis til dette?">Ja. Det er gratis at oprette afstemninger, indsamle svar og færdiggøre dem. En gratis konto kan have tre åbne afstemninger ad gangen, og Rallly Pro fjerner denne begrænsning.</FaqItem>

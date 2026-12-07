@@ -44,10 +44,10 @@ Jede Terminfindungs-Umfrage ist dafür geeignet. Für diese Schritte verwenden w
 
 1. Melde dich bei Rallly an und gehe zu [Umfrage erstellen](https://app.rallly.co/new). Ein kostenloses Konto reicht aus. Du brauchst ein Konto, um den Termin abzuschließen.
 2. Füge einen Titel wie „Disputation, Biologie, April“ hinzu. Alle Personen mit dem Link können den Titel und die Beschreibung sehen. Lass daher gesperrte Titel deiner Dissertation weg.
-3. Klicke auf **Ort hinzufügen** oder auf **Videokonferenz hinzufügen**, damit Rallly beim Abschließen einen Google Meet-, Zoom-, Microsoft Teams- oder Webex-Link erstellt. Zuerst musst du diesen Dienst unter **Einstellungen** verbinden.
+3. Klicke auf **Ort hinzufügen** oder auf **Videoanruf hinzufügen**, damit Rallly beim Abschließen einen Google Meet-, Zoom-, Microsoft Teams- oder Webex-Link erstellt. Zuerst musst du diesen Dienst unter **Einstellungen** verbinden.
 4. Klicke auf **Beschreibung hinzufügen** und gib an, wie lange die Veranstaltung dauert und bis wann die Antworten eingehen sollen. Rallly setzt diese Frist nicht automatisch durch, daher musst du selbst nachfassen.
 5. Lege die **Dauer** fest und wähle deine Optionen im Kalender aus.
-6. Lass **E-Mail-Adresse erforderlich** aktiviert, damit alle die Kalendereinladung erhalten können, und aktiviere die **Abstimmungsoptionen** Ja, Falls erforderlich und Nein.
+6. Lass **E-Mail-Adresse erforderlich** aktiviert, damit alle die Kalendereinladung erhalten können, und behalte die **Antwortoptionen** Ja, Falls erforderlich und Nein bei.
 7. Klicke auf **Umfrage erstellen**.
 
 ![Das Formular für eine neue Umfrage in Rallly mit einem Titel, einer Dauer von zwei Stunden und drei ausgewählten Terminen](/static/images/thesis-defense/create-poll.png)
@@ -93,7 +93,7 @@ Vier Personen antworten innerhalb von drei Tagen, und sie schreibt der fünften 
 <PostFaq>
   <FaqItem question="Wie früh sollte man eine Disputation planen?">Verschicke deine Umfrage mindestens vier Wochen vor dem frühestmöglichen Termin. Bei einem großen Komitee solltest du früher beginnen. Die Vorlauffristen deines Studiengangs können noch mehr Zeit erfordern.</FaqItem>
   <FaqItem question="Wie viele Termine sollte man anbieten?">Zwischen 5 und 10, verteilt auf verschiedene Tage. Wenn keiner davon passt, kannst du später weitere hinzufügen.</FaqItem>
-  <FaqItem question="Was ist, wenn ein Komiteemitglied nicht antwortet?">Kontaktiere die Person nach drei Tagen direkt. Wenn du E-Mail-Einladungen verwendest, die Teil von Rallly Pro sind, kannst du sehen, wer die Umfrage geöffnet und wer geantwortet hat.</FaqItem>
+  <FaqItem question="Was ist, wenn ein Komiteemitglied nicht antwortet?">Kontaktiere die Person nach drei Tagen direkt. Wenn du E-Mail-Einladungen verwendest, kannst du sehen, wer die Umfrage geöffnet und wer geantwortet hat.</FaqItem>
   <FaqItem question="Brauchen Komiteemitglieder ein Rallly-Konto?">Nein. Sie öffnen den Link, geben ihren Namen und ihre E-Mail-Adresse ein und wählen die passenden Zeiten aus.</FaqItem>
   <FaqItem question="Kann eine Koordinatorin oder ein Koordinator eine Disputation für eine Studentin oder einen Studenten planen?">Ja. Erstelle die Umfrage selbst und nimm die zu prüfende Person als eine der antwortenden Personen auf. Die Antworten gehen bei dir ein, und du legst den endgültigen Termin fest.</FaqItem>
   <FaqItem question="Ist Rallly dafür kostenlos?">Ja. Das Erstellen von Umfragen, das Sammeln von Antworten und das Abschließen sind kostenlos. Mit einem kostenlosen Konto können gleichzeitig drei Umfragen geöffnet sein. Rallly Pro hebt diese Begrenzung auf.</FaqItem>

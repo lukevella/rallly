@@ -46,8 +46,8 @@ N'importe quel sondage de planification convient. Ces étapes utilisent [Rallly]
 3. Cliquez sur **Ajouter un lieu**, ou sur **Ajouter un appel vidéo** pour que Rallly crée un lien Google Meet, Zoom, Microsoft Teams ou Webex au moment où vous finaliserez le sondage. Vous devrez d'abord connecter ce service dans **Paramètres**.
 4. Cliquez sur **Ajouter une description** et indiquez la durée de l'événement ainsi que la date limite de réponse. Rallly n'impose pas cette date : c'est donc à vous de faire les relances nécessaires.
 5. Définissez la **Durée** et sélectionnez vos options dans le calendrier.
-6. Laissez **Demander l'adresse e-mail** activé afin que tout le monde puisse recevoir l'invitation de calendrier, et gardez les options de **Vote** Oui, En cas de besoin et Non.
-7. Cliquez sur **Créer le sondage**.
+6. Laissez **Exiger une adresse e-mail** activé afin que tout le monde puisse recevoir l'invitation de calendrier, et gardez les **Options de réponse** Oui, En cas de besoin et Non.
+7. Cliquez sur **Créer un Sondage**.
 
 ![Le formulaire de création d'un nouveau sondage dans Rallly, avec un titre, une durée de deux heures et trois dates sélectionnées](/static/images/thesis-defense/create-poll.png)
 
@@ -92,7 +92,7 @@ Quatre personnes répondent dans les trois jours et il envoie un e-mail à la ci
 <PostFaq>
   <FaqItem question="Combien de temps à l'avance faut-il planifier une soutenance de thèse ?">Envoyez votre sondage au moins quatre semaines avant la première date possible, et plus tôt si le jury est nombreux. Les délais de préavis de votre formation peuvent nécessiter davantage de temps.</FaqItem>
   <FaqItem question="Combien de dates faut-il proposer ?">Entre 5 et 10, réparties sur différents jours. Vous pourrez en ajouter d'autres plus tard si aucune ne convient.</FaqItem>
-  <FaqItem question="Que faire si un membre du jury ne répond pas ?">Contactez-le directement au bout de trois jours. Si vous utilisez les invitations par e-mail, incluses dans Rallly Pro, vous pouvez voir qui a ouvert le sondage et qui a répondu.</FaqItem>
+  <FaqItem question="Que faire si un membre du jury ne répond pas ?">Contactez-le directement au bout de trois jours. Si vous utilisez les invitations par e-mail, vous pouvez voir qui a ouvert le sondage et qui a répondu.</FaqItem>
   <FaqItem question="Les membres du jury ont-ils besoin d'un compte Rallly ?">Non. Ils ouvrent le lien, indiquent leur nom et leur adresse e-mail, puis choisissent les créneaux qui leur conviennent.</FaqItem>
   <FaqItem question="Un coordinateur peut-il planifier la soutenance pour un étudiant ?">Oui. Créez vous-même le sondage et incluez le candidat parmi les personnes qui répondent. Les réponses vous sont envoyées et vous fixez la date finale.</FaqItem>
   <FaqItem question="Rallly est-il gratuit pour cela ?">Oui. La création de sondages, la collecte des réponses et la finalisation sont gratuites. Un compte gratuit peut avoir trois sondages ouverts à la fois, et Rallly Pro supprime cette limite.</FaqItem>

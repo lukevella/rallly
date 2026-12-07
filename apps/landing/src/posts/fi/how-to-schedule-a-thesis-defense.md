@@ -3,12 +3,12 @@ title: Näin järjestät väitöstilaisuuden
 date: '2026-11-11'
 category: Guides
 excerpt: >-
-  Näin löydät päivämäärän väitöstilaisuudelle: mitä kannattaa tarkistaa ensin,
-  keneltä kysyä, kuinka monta päivämäärää tarjota ja mitä tehdä, jos mikään
-  päivämäärä ei sovi.
+  Näin löydät päivämäärän väitöskirjan tai tutkielman väitöstilaisuudelle: mitä
+  kannattaa tarkistaa ensin, keneltä kysyä, kuinka monta päivämäärää tarjota ja
+  mitä tehdä, jos mikään päivämäärä ei sovi.
 ---
 
-Väitöstilaisuuden järjestäminen tarkoittaa koko arviointilautakunnalle sopivan ajan löytämistä, eikä sen jäsenillä yleensä ole yhteistä kalenteria. Joku heistä voi usein olla ulkopuolinen vastaväittäjä toisesta maasta. Järjestätpä tilaisuutta väittelijänä tai hänen puolestaan koordinaattorina, tehtävä on sama.
+Väitöskirjan tai tutkielman väitöstilaisuuden järjestäminen tarkoittaa koko arviointilautakunnalle sopivan ajan löytämistä, eikä sen jäsenillä yleensä ole yhteistä kalenteria. Joku heistä voi usein olla toisessa maassa työskentelevä ulkopuolinen vastaväittäjä. Järjestätpä tilaisuutta väittelijänä tai hänen puolestaan koordinaattorina, tehtävä on sama.
 
 Tässä oppaassa käydään vaihe vaiheelta läpi, miten toimit määräysten tarkistamisesta päivämäärän vahvistamiseen.
 
@@ -46,8 +46,8 @@ Mikä tahansa ajan sopimiseen tarkoitettu Kysely käy. Näissä ohjeissa käytet
 3. Napsauta **Lisää sijainti** tai napsauta **Lisää videopuhelu**, jolloin Rallly luo Google Meet-, Zoom-, Microsoft Teams- tai Webex-linkin, kun suljet Kyselyn. Sinun on ensin yhdistettävä kyseinen palvelu kohdassa **Asetukset**.
 4. Napsauta **Lisää kuvaus** ja kerro tapahtuman kesto sekä päivämäärä, johon mennessä vastaukset on annettava. Rallly ei valvo tätä päivämäärää, joten sinun on itse huolehdittava muistuttamisesta.
 5. Aseta **Kesto** ja valitse vaihtoehdot kalenterista.
-6. Pidä **Edellytä sähköpostia** käytössä, jotta kaikki voivat vastaanottaa kalenterikutsun, ja pidä myös äänestysvaihtoehdot **Kyllä**, **Tarvittaessa** ja **Ei** käytössä.
-7. Napsauta **Luo Kysely**.
+6. Pidä **Vaadi sähköposti** käytössä, jotta kaikki voivat vastaanottaa kalenterikutsun, ja pidä kohdassa **Vastausvaihtoehdot** vaihtoehdot Kyllä, Tarvittaessa ja Ei.
+7. Napsauta **Luo kysely**.
 
 ![Ralllyn uusi Kysely-lomake, jossa on otsikko, kahden tunnin kesto ja kolme valittua päivämäärää](/static/images/thesis-defense/create-poll.png)
 
@@ -92,7 +92,7 @@ Neljä henkilöä vastaa kolmen päivän kuluessa, ja hän lähettää sähköpo
 <PostFaq>
   <FaqItem question="Kuinka paljon etukäteen väitöstilaisuus kannattaa järjestää?">Lähetä Kysely vähintään neljä viikkoa ennen aikaisinta mahdollista päivämäärää ja aloita aiemmin, jos arviointilautakunta on suuri. Ohjelmasi ilmoitusajat voivat edellyttää vielä pidempää aikaa.</FaqItem>
   <FaqItem question="Kuinka monta päivämäärää kannattaa tarjota?">Tarjoa 5–10 päivämäärää eri päiville jaettuna. Voit lisätä vaihtoehtoja myöhemmin, jos mikään niistä ei sovi.</FaqItem>
-  <FaqItem question="Mitä jos arviointilautakunnan jäsen ei vastaa?">Ota häneen suoraan yhteyttä kolmen päivän jälkeen. Jos käytät sähköpostikutsuja, jotka kuuluvat Rallly Prohon, näet, kuka on avannut Kyselyn ja kuka on vastannut.</FaqItem>
+  <FaqItem question="Mitä jos arviointilautakunnan jäsen ei vastaa?">Ota häneen suoraan yhteyttä kolmen päivän jälkeen. Jos käytät sähköpostikutsuja, näet, kuka on avannut Kyselyn ja kuka on vastannut.</FaqItem>
   <FaqItem question="Tarvitsevatko arviointilautakunnan jäsenet Rallly-tilin?">Eivät. He avaavat linkin, syöttävät nimensä ja sähköpostiosoitteensa ja valitsevat heille sopivat ajat.</FaqItem>
   <FaqItem question="Voiko koordinaattori järjestää väitöstilaisuuden opiskelijalle?">Kyllä. Luo Kysely itse ja lisää väittelijä yhdeksi vastaajista. Vastaukset tulevat sinulle, ja sinä päätät lopullisen päivämäärän.</FaqItem>
   <FaqItem question="Onko Rallly tähän tarkoitukseen ilmainen?">Kyllä. Kyselyjen luominen, vastausten kerääminen ja sulkeminen ovat ilmaisia. Ilmaisella tilillä voi olla avoinna kolme Kyselyä kerrallaan, ja Rallly Pro poistaa tämän rajoituksen.</FaqItem>

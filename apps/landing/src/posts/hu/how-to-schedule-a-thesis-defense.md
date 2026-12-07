@@ -46,7 +46,7 @@ Bármelyik időpont-egyeztető szavazás megfelel. Az alábbi lépések a [Ralll
 3. Kattints a **Helyszín hozzáadása** lehetőségre, vagy a **Videóhívás hozzáadása** gombra, hogy a Rallly a véglegesítéskor létrehozzon egy Google Meet-, Zoom-, Microsoft Teams- vagy Webex-linket. Előbb a **Beállítások** alatt össze kell kapcsolnod az adott szolgáltatást.
 4. Kattints a **Leírás hozzáadása** lehetőségre, és írd le, meddig tart az esemény, valamint azt, meddig lehet válaszolni. A Rallly nem kényszeríti ki ezt a határidőt, ezért neked kell figyelned a válaszokra.
 5. Állítsd be az **Időtartamot**, majd válaszd ki a lehetőségeket a naptárban.
-6. Hagyd bekapcsolva az **E-mail megkövetelése** beállítást, hogy mindenki megkaphassa a naptármeghívót, és hagyd bekapcsolva a **Szavazási lehetőségek** között az Igen, Ha szükséges és Nem válaszokat.
+6. Hagyd bekapcsolva az **Email kötelező** beállítást, hogy mindenki megkaphassa a naptármeghívót, és hagyd bekapcsolva a **Válaszlehetőségek** között az Igen, Ha szükséges és Nem válaszokat.
 7. Kattints a **Szavazás létrehozása** gombra.
 
 ![Az új szavazási űrlap a Ralllyban címmel, kétórás időtartammal és három kiválasztott időponttal](/static/images/thesis-defense/create-poll.png)
@@ -92,7 +92,7 @@ Négy ember három napon belül válaszol, ezért e-mailt küld az ötödiknek. 
 <PostFaq>
   <FaqItem question="Mennyivel korábban érdemes beütemezni a szakdolgozatvédést?">A szavazást legalább négy héttel a legkorábbi lehetséges időpont előtt küldd el, nagy bizottság esetén pedig még korábban. A programod előírt értesítési határidejei ennél több időt is szükségessé tehetnek.</FaqItem>
   <FaqItem question="Hány időpontot ajánljak fel?">5 és 10 között, több különböző napra elosztva. Ha egyik sem megfelelő, később továbbiakat is hozzáadhatsz.</FaqItem>
-  <FaqItem question="Mit tegyek, ha a bizottság egyik tagja nem válaszol?">Három nap elteltével keresd meg közvetlenül. Ha e-mailes meghívókat használsz, amelyek a Rallly Pro részei, láthatod, ki nyitotta meg a szavazást, és ki válaszolt.</FaqItem>
+  <FaqItem question="Mit tegyek, ha a bizottság egyik tagja nem válaszol?">Három nap elteltével keresd meg közvetlenül. Ha e-mailes meghívókat használsz, láthatod, ki nyitotta meg a szavazást, és ki válaszolt.</FaqItem>
   <FaqItem question="Szükségük van a bizottság tagjainak Rallly-fiókra?">Nem. Megnyitják a linket, megadják a nevüket és az e-mail-címüket, majd kiválasztják a számukra megfelelő időpontokat.</FaqItem>
   <FaqItem question="Beütemezheti-e a koordinátor a hallgató védését?">Igen. Hozd létre te a szavazást, és vedd fel a jelöltet is a válaszadók közé. A válaszok hozzád érkeznek, és te állítod be a végleges időpontot.</FaqItem>
   <FaqItem question="Ingyenes ehhez a Rallly?">Igen. A szavazások létrehozása, a válaszok összegyűjtése és a véglegesítés ingyenes. Egy ingyenes fiókban egyszerre három szavazás lehet nyitva, a Rallly Pro pedig megszünteti ezt a korlátozást.</FaqItem>
