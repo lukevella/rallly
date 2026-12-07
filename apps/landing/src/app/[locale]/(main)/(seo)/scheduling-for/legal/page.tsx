@@ -145,6 +145,19 @@ export default async function Page(props: {
               ns="home"
               i18nKey="legalFaqTimeZonesAnswer"
               defaults="Yes. Each participant sees the proposed slots in their own time zone automatically, so counsel in London and a client in New York are looking at the same slot without either of them converting anything by hand."
+            />{" "}
+            <Trans
+              t={t}
+              ns="home"
+              i18nKey="faqTimeZonesPlanner"
+              defaults="To choose which times to offer, line up everyone's working hours in the <0>time zone meeting planner</0>."
+              components={[
+                <LinkBase
+                  key="planner"
+                  className="text-gray-800 underline underline-offset-2 hover:text-gray-600"
+                  href="/tools/time-zone-meeting-planner"
+                />,
+              ]}
             />
           </FaqItem>
           <FaqItem

@@ -89,7 +89,7 @@ Four people respond within three days, and she emails the fifth. No option gets 
 <PostFaq>
   <FaqItem question="How far in advance should you schedule a thesis defense?">Send your poll at least four weeks before the earliest possible date, and earlier for a large committee. Your program's notice periods may require more.</FaqItem>
   <FaqItem question="How many dates should you offer?">Between 5 and 10, spread across different days. You can add more later if none of them work.</FaqItem>
-  <FaqItem question="What if a committee member doesn't respond?">Contact them directly after three days. If you use email invites, which are part of Rallly Pro, you can see who has opened the poll and who has responded.</FaqItem>
+  <FaqItem question="What if a committee member doesn't respond?">Contact them directly after three days. If you use email invites, you can see who has opened the poll and who has responded. Your first 10 are free, and Rallly Pro includes unlimited invites.</FaqItem>
   <FaqItem question="Do committee members need a Rallly account?">No. They open the link, enter their name and email, and choose the times that work.</FaqItem>
   <FaqItem question="Can a coordinator schedule a defense for a student?">Yes. Create the poll yourself and include the candidate as one of the people responding. The answers come back to you, and you set the final date.</FaqItem>
   <FaqItem question="Is Rallly free for this?">Yes. Creating polls, collecting answers and finalizing are free. A free account can have three polls open at a time, and Rallly Pro removes that limit.</FaqItem>
