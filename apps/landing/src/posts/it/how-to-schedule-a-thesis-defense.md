@@ -41,7 +41,7 @@ Distribuisci le opzioni su giorni diversi invece di elencare ogni ora di pochi g
 
 Va bene qualsiasi sondaggio di programmazione. Questi passaggi usano [Rallly](/scheduling-for/thesis-defense), che è gratuito e non chiede alla commissione di creare account.
 
-1. Accedi a Rallly e vai su [Crea un sondaggio](https://app.rallly.co/new). È sufficiente un account gratuito, ma te ne servirà uno per concludere il sondaggio.
+1. Accedi a Rallly e vai su [Crea sondaggio](https://app.rallly.co/new). È sufficiente un account gratuito, ma te ne servirà uno per concludere il sondaggio.
 2. Aggiungi un titolo come "Discussione di dottorato, Biologia, aprile". Chiunque abbia il link può vedere il titolo e la descrizione, quindi non includere titoli di tesi soggetti a embargo.
 3. Fai clic su **Aggiungi posizione** oppure su **Aggiungi videochiamata** per fare in modo che Rallly crei un link Google Meet, Zoom, Microsoft Teams o Webex quando concludi il sondaggio. Prima dovrai collegare il servizio in **Impostazioni**.
 4. Fai clic su **Aggiungi descrizione** e indica la durata dell'evento e la data entro cui rispondere. Rallly non impone questa data, quindi dovrai occuparti tu di eventuali solleciti.

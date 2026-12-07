@@ -4,8 +4,8 @@ date: '2026-11-11'
 category: Guides
 excerpt: >-
   Cómo encontrar una fecha para la defensa de una tesis o tesina, o para un
-  viva: qué comprobar primero, a quién preguntar, cuántas fechas ofrecer y qué
-  hacer cuando ninguna fecha funciona.
+  examen oral (viva): qué comprobar primero, a quién preguntar, cuántas fechas
+  ofrecer y qué hacer cuando ninguna fecha funciona.
 ---
 
 Programar la defensa de una tesis o tesina consiste en encontrar una fecha que le venga bien a todo un tribunal, y sus miembros rara vez comparten calendario. A menudo, uno de ellos es un examinador externo que está en otro país. Tanto si eres el candidato como si eres el coordinador que se encarga de organizarla, el trabajo es el mismo.
@@ -46,14 +46,14 @@ Te sirve cualquier encuesta de planificación. Estos pasos utilizan [Rallly](/sc
 3. Haz clic en **Añadir ubicación** o en **Añadir videollamada** para que Rallly cree un enlace de Google Meet, Zoom, Microsoft Teams o Webex cuando finalices la encuesta. Primero tendrás que conectar ese servicio en **Ajustes**.
 4. Haz clic en **Agregar descripción** e indica cuánto dura el evento y la fecha límite para responder. Rallly no aplica esta fecha, así que tendrás que encargarte de hacer el seguimiento.
 5. Define la **Duración** y selecciona las opciones en el calendario.
-6. Deja activada la opción **Requerir correo electrónico**, para que todo el mundo pueda recibir la invitación de calendario, y mantén las **Opciones de respuesta**: sí, si es necesario y no.
+6. Deja activada la opción **Requerir correo electrónico**, para que todo el mundo pueda recibir la invitación de calendario, y mantén activadas las **Opciones de respuesta**: sí, si es necesario y no.
 7. Haz clic en **Crear encuesta**.
 
 ![El formulario de una nueva encuesta en Rallly, con un título, una duración de dos horas y tres fechas seleccionadas](/static/images/thesis-defense/create-poll.png)
 
 ### Si tienes un examinador externo
 
-Un examinador externo suele ser la persona más difícil de coordinar. No aparece en el calendario de tu universidad y puede encontrarse en una zona horaria distinta.
+Un examinador externo suele ser la persona más difícil de coordinar. No aparece en el calendario de tu universidad y puede encontrarse en varias zonas horarias de distancia.
 
 Rallly muestra a cada persona las opciones en su propia zona horaria, así que nadie tiene que hacer conversiones. Incluye algunas opciones que queden dentro del horario laboral del examinador externo y presta atención a las semanas en las que cambia la hora, ya que los países cambian de fecha. El examinador puede responder desde el enlace sin tener una cuenta.
 

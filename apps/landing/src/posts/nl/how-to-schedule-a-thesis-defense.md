@@ -41,7 +41,7 @@ Verspreid je opties over verschillende dagen in plaats van elk uur van een paar 
 
 Elke planningspoll is geschikt. In deze stappen gebruiken we [Rallly](/scheduling-for/thesis-defense), dat gratis is en je commissieleden niet vraagt om een account aan te maken.
 
-1. Meld je aan bij Rallly en ga naar [Een poll maken](https://app.rallly.co/new). Een gratis account is voldoende en je hebt er een nodig om de datum af te ronden.
+1. Meld je aan bij Rallly en ga naar [Poll aanmaken](https://app.rallly.co/new). Een gratis account is voldoende en je hebt er een nodig om de datum af te ronden.
 2. Voeg een titel toe, zoals "Promotieverdediging, biologie, april". Iedereen met de link kan de titel en beschrijving zien, dus vermeld geen proefschrifttitels waarop een embargo rust.
 3. Klik op **Locatie toevoegen** of klik op **Videogesprek toevoegen** om Rallly bij het afronden een Google Meet-, Zoom-, Microsoft Teams- of Webex-link te laten maken. Je moet die dienst eerst koppelen onder **Instellingen**.
 4. Klik op **Beschrijving toevoegen** en vermeld hoe lang het evenement duurt en vóór welke datum mensen moeten reageren. Rallly handhaaft deze datum niet, dus je moet zelf opvolgen.
@@ -59,7 +59,7 @@ Rallly toont de opties aan iedereen in de eigen tijdzone, zodat niemand iets hoe
 
 ## Deel de poll en volg op
 
-Klik op **Delen**, kopieer de uitnodigingslink en stuur die naar je commissie. Vraag mensen om **Optioneel** te kiezen voor tijden waarop ze aanwezig zouden kunnen zijn door iets anders te verschuiven, omdat zulke antwoorden een bijna passende optie vaak alsnog tot een geschikte datum maken. Mensen kunnen ook een notitie achterlaten die alleen jij kunt zien, wat handig is voor zaken zoals toegankelijkheidsbehoeften.
+Klik op **Delen**, kopieer de uitnodigingslink en stuur die naar je commissie. Vraag mensen om "Optioneel" te kiezen voor tijden waarop ze aanwezig zouden kunnen zijn door iets anders te verschuiven, omdat zulke antwoorden een bijna passende optie vaak alsnog tot een geschikte datum maken. Mensen kunnen ook een notitie achterlaten die alleen jij kunt zien, wat handig is voor zaken zoals toegankelijkheidsbehoeften.
 
 Naarmate de antwoorden binnenkomen, laat de poll zien wie op welke optie beschikbaar is.
 

@@ -7,6 +7,7 @@ excerpt: >-
   zkoušky: co nejdřív ověřit, koho oslovit, kolik termínů nabídnout a co dělat,
   když žádný termín nevyhovuje.
 ---
+
 Naplánovat obhajobu diplomové nebo disertační práce znamená najít jeden termín, který vyhovuje celé komisi, jejíž členové spolu jen zřídka sdílejí kalendář. Jeden z nich často bývá externím oponentem z jiné země. Ať už jste kandidátem, nebo koordinátorem, který obhajobu zařizuje, úkol je stejný.
 
 Tento návod vás provede celým postupem krok za krokem – od kontroly předpisů až po potvrzení termínu.
@@ -40,7 +41,7 @@ Rozložte možnosti do různých dnů, místo abyste uvedli každou hodinu běhe
 
 Postačí jakákoli anketa pro plánování termínu. V tomto návodu použijeme [Rallly](/scheduling-for/thesis-defense), které je zdarma a nevyžaduje, aby si členové komise vytvářeli účty.
 
-1. Přihlaste se do Rallly a přejděte na [Vytvořit anketu](https://app.rallly.co/new). Bezplatný účet stačí, ale budete ho potřebovat k dokončení termínu.
+1. Přihlaste se do Rallly a přejděte na [Vytvořit hlasování](https://app.rallly.co/new). Bezplatný účet stačí, ale budete ho potřebovat k dokončení termínu.
 2. Přidejte název, například „Obhajoba Ph.D., biologie, duben“. Název a popis uvidí každý, kdo má odkaz, proto do nich neuvádějte názvy prací pod embargem.
 3. Klikněte na **Přidat umístění** nebo na **Přidat videohovor**, pokud chcete, aby Rallly při dokončení termínu vytvořilo odkaz pro Google Meet, Zoom, Microsoft Teams nebo Webex. Tuto službu nejdřív musíte připojit v části **Nastavení**.
 4. Klikněte na **Přidat popis** a uveďte délku události a datum, do kdy mají lidé odpovědět. Rallly toto datum nevynucuje, takže je na vás, abyste se případně připomněli.

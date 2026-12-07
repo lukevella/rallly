@@ -41,7 +41,7 @@ Fordel alternativene på ulike dager i stedet for å liste opp hver time på noe
 
 Alle avstemninger for å finne et tidspunkt fungerer. Disse trinnene bruker [Rallly](/scheduling-for/thesis-defense), som er gratis og ikke ber komiteen om å opprette kontoer.
 
-1. Logg inn på Rallly og gå til [Create a poll](https://app.rallly.co/new). En gratiskonto er nok, og du trenger en konto for å fullføre avstemningen og fastsette datoen.
+1. Logg inn på Rallly og gå til [Opprett avstemning](https://app.rallly.co/new). En gratiskonto er nok, og du trenger en konto for å fullføre avstemningen og fastsette datoen.
 2. Legg til en tittel, for eksempel «Disputas i biologi, april». Alle som har lenken, kan se tittelen og beskrivelsen, så ikke ta med avhandlingstitler som er underlagt en sperrefrist.
 3. Klikk på **Legg til sted**, eller klikk på **Legg til videosamtale** for å la Rallly opprette en Google Meet-, Zoom-, Microsoft Teams- eller Webex-lenke når du fullfører avstemningen. Du må først koble til tjenesten under **Innstillinger**.
 4. Klikk på **Legg til beskrivelse**, og skriv hvor lenge arrangementet varer og hvilken dato folk må svare innen. Rallly håndhever ikke denne datoen, så du må selv følge opp.
@@ -71,7 +71,7 @@ Gi folk en uke til å svare, og kontakt alle som ikke har svart etter tre dager.
 
 Klikk på **Fullfør**, så viser Rallly alternativene med det som har best støtte, øverst. Velg datoen og hvem som skal varsles. Alle du velger, får en e-post med en kalenderinvitasjon, inkludert lenken til videosamtalen hvis du la til en. Bestill rommet samme dag.
 
-![Dialogboksen for Finalize, med hvert alternativ og hvor mange som kan delta](/static/images/thesis-defense/finalize.png)
+![Dialogboksen for Fullfør, med hvert alternativ og hvor mange som kan delta](/static/images/thesis-defense/finalize.png)
 
 ## Hva gjør du hvis ingen dato passer for alle?
 
