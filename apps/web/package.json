@@ -80,7 +80,7 @@
     "linkify-react": "^4.3.2",
     "lucide-react": "^0.479.0",
     "micro": "^10.0.1",
-    "motion": "^12.6.2",
+    "motion": "^12.43.0",
     "nanoid": "^5.1.16",
     "next": "16.4.6",
     "next-safe-action": "^8.6.0",
