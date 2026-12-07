@@ -217,7 +217,7 @@ const MobilePoll: React.FunctionComponent = () => {
           ) : null}
         </div>
       </div>
-      {poll.options[0]?.duration !== 0 && poll.timeZone ? (
+      {poll.options[0]?.duration !== 0 && !poll.floating ? (
         <div className="border-b p-2">
           <TimesShownIn />
         </div>

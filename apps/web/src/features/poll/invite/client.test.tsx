@@ -6,7 +6,8 @@ import type { Ballot } from "./types";
 function ballot(overrides: Partial<Ballot> = {}): Ballot {
   return {
     pollId: "p1",
-    timeZone: null,
+    displayTimeZone: null,
+    floating: false,
     isDatePoll: false,
     allowTentativeVotes: true,
     requireParticipantEmail: false,

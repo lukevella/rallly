@@ -4,7 +4,7 @@ import { posthog } from "@rallly/posthog/client";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import { CalendarCheck2Icon, Share2Icon } from "lucide-react";
-import { usePoll } from "@/features/poll/client";
+import { PollTimesScope, usePoll } from "@/features/poll/client";
 import { FinalizePollDialog } from "@/features/poll/components/finalize-poll-dialog";
 import {
   SharePollDialog,
@@ -107,7 +107,9 @@ export function PollPrimaryActions() {
         pollId={poll.id}
         inviteLink={poll.inviteLink}
       />
-      <FinalizePollDialog {...finalizeDialog.dialogProps} />
+      <PollTimesScope>
+        <FinalizePollDialog {...finalizeDialog.dialogProps} />
+      </PollTimesScope>
     </>
   );
 }

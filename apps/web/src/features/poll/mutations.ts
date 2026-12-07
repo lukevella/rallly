@@ -26,6 +26,7 @@ export type CreatePollParams = {
   location?: string;
   conferencing?: PollConferencing;
   timeZone?: string;
+  displayTimeZone?: string | null;
   requireParticipantEmail?: boolean;
   hideParticipants?: boolean;
   hideScores?: boolean;
@@ -44,6 +45,8 @@ const pollResponseSelect = {
   location: true,
   conferencing: true,
   timeZone: true,
+  displayTimeZone: true,
+  floating: true,
   status: true,
   kind: true,
   createdAt: true,
@@ -101,6 +104,7 @@ export const createPoll = async ({
   location,
   conferencing,
   timeZone,
+  displayTimeZone = null,
   requireParticipantEmail,
   hideParticipants,
   hideScores,
@@ -121,7 +125,12 @@ export const createPoll = async ({
         description,
         location,
         conferencing,
-        timeZone,
+        // Options arrive as instants, so a poll created here is never
+        // floating. Times sent with offsets were normalized to UTC, which is
+        // then the zone they were entered in.
+        timeZone: kind === "time" ? (timeZone ?? "UTC") : timeZone,
+        displayTimeZone: kind === "time" ? displayTimeZone : null,
+        floating: false,
         requireParticipantEmail,
         hideParticipants,
         hideScores,

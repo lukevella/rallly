@@ -14,6 +14,7 @@ export class NewPollPage {
     enableComments,
     allDay,
     requireEmail = false,
+    disableTimeZoneConversion,
   }: {
     name: string;
     enableComments?: boolean;
@@ -24,6 +25,8 @@ export class NewPollPage {
      * for, so specs can respond with just a name.
      */
     requireEmail?: boolean;
+    /** Turns off automatic time zone conversion, so everyone starts in the poll's zone. */
+    disableTimeZoneConversion?: boolean;
   }): Promise<PollPage> {
     const page = this.page;
 
@@ -65,6 +68,15 @@ export class NewPollPage {
 
     if (allDay) {
       await page.getByTestId("all-day-option").click();
+    }
+
+    if (disableTimeZoneConversion) {
+      const conversion = page.getByRole("switch", {
+        name: "Automatic time zone conversion",
+      });
+      await expect(conversion).toBeChecked();
+      await conversion.click();
+      await expect(conversion).not.toBeChecked();
     }
 
     const requireEmailSwitch = page.getByRole("switch", {

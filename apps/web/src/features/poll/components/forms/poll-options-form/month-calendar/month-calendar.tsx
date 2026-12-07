@@ -43,7 +43,11 @@ import {
   getBrowserTimeZone,
 } from "@/lib/utils/date-time-utils";
 import type { DateTimeOption, DateTimePickerProps } from "../types";
-import { formatDateWithoutTime, removeAllOptionsForDay } from "../utils";
+import {
+  formatDateWithoutTime,
+  isPickingAllDay,
+  removeAllOptionsForDay,
+} from "../utils";
 import TimePicker from "./time-picker";
 
 // Options are floating wall-clock strings, so times are computed on the
@@ -70,10 +74,7 @@ const MonthCalendar: React.FunctionComponent<DateTimePickerProps> = ({
   // Time-based options are the default. With no options yet the selected
   // duration drives the mode (0 = all-day) so the first selection creates the
   // right kind of option; once options exist their type is the source of truth.
-  const isTimedEvent =
-    options.length > 0
-      ? options.some((option) => option.type === "timeSlot")
-      : duration !== 0;
+  const isTimedEvent = !isPickingAllDay({ options, duration });
 
   const form = useFormContext<NewEventData>();
 

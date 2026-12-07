@@ -103,3 +103,37 @@ export function useDeviceDateTime() {
   }
   return context;
 }
+
+/** The device setters, or null outside a DeviceDateTimeProvider. */
+export function useOptionalDeviceDateTime() {
+  return React.useContext(DeviceDateTimeContext);
+}
+
+/**
+ * Swaps the device zone setter for a subtree that keeps its own zone, so
+ * every picker inside it changes that zone instead of the device's. Renders
+ * children unchanged outside a DeviceDateTimeProvider.
+ */
+export function DeviceTimeZoneSetter({
+  setTimeZone,
+  children,
+}: {
+  setTimeZone: (timeZone: string) => void;
+  children: React.ReactNode;
+}) {
+  const parent = React.useContext(DeviceDateTimeContext);
+  const value = React.useMemo(
+    () => (parent ? { ...parent, setTimeZone } : null),
+    [parent, setTimeZone],
+  );
+
+  if (!value) {
+    return children;
+  }
+
+  return (
+    <DeviceDateTimeContext.Provider value={value}>
+      {children}
+    </DeviceDateTimeContext.Provider>
+  );
+}

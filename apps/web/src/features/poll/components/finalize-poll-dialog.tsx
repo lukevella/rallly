@@ -39,7 +39,12 @@ import { primePayWall, usePayWallStore } from "@/features/billing/client";
 import { PayWallDialog } from "@/features/billing/components/pay-wall-dialog";
 import { ConferencingProviderIcon } from "@/features/conferencing/components/conferencing-provider-icon";
 import { conferencingProviderLabels } from "@/features/conferencing/utils";
-import { useParticipants, usePoll } from "@/features/poll/client";
+import {
+  useParticipants,
+  usePoll,
+  usePollEventTimeZone,
+  usePollTimeZone,
+} from "@/features/poll/client";
 import { ConnectedScoreSummary } from "@/features/poll/components/score-summary";
 import VoteIcon from "@/features/poll/components/vote-icon";
 import { VoteSummaryProgressBar } from "@/features/poll/components/vote-summary-progress-bar";
@@ -56,7 +61,6 @@ import {
   EventTimeRange,
 } from "@/features/scheduled-event/components/event-date-time";
 import { Trans, useTranslation } from "@/i18n/client";
-import { useDateTimeConfig } from "@/lib/datetime/client";
 import { trpc } from "@/trpc/client";
 
 export type RankedOption = {
@@ -73,7 +77,7 @@ function OptionCell({
   option: RankedOption;
   onPick: () => void;
 }) {
-  const poll = usePoll();
+  const eventTimeZone = usePollEventTimeZone();
   return (
     // The button is the row's click target; the overlay makes the whole row
     // pick the option.
@@ -85,7 +89,7 @@ function OptionCell({
       <EventDate
         value={option.startTime}
         allDay={option.duration === 0}
-        timeZone={poll.timeZone}
+        timeZone={eventTimeZone}
         preset="dateFull"
       />
     </button>
@@ -93,7 +97,7 @@ function OptionCell({
 }
 
 function OptionTimeCell({ option }: { option: RankedOption }) {
-  const poll = usePoll();
+  const eventTimeZone = usePollEventTimeZone();
   const allDay = option.duration === 0;
   return (
     <span className="whitespace-nowrap text-muted-foreground text-sm">
@@ -101,7 +105,7 @@ function OptionTimeCell({ option }: { option: RankedOption }) {
         start={option.startTime}
         end={new Date(option.startTime.getTime() + option.duration * 60_000)}
         allDay={allDay}
-        timeZone={poll.timeZone}
+        timeZone={eventTimeZone}
       />
     </span>
   );
@@ -218,8 +222,8 @@ function PickedDate({
   /** Off where the date is already said, leaving just the time. */
   showDate?: boolean;
 }) {
-  const poll = usePoll();
-  const { timeZone: displayTimeZone } = useDateTimeConfig();
+  const eventTimeZone = usePollEventTimeZone();
+  const { timeZone: pollTimeZone, floating } = usePollTimeZone();
   const allDay = option.duration === 0;
   // With the date said elsewhere, an all-day date still says so here, where
   // a timed one shows its hours.
@@ -233,9 +237,8 @@ function PickedDate({
       </div>
     );
   }
-  // Fixed instants render in the viewer's zone; floating times have none.
-  const cityTimeZone =
-    !allDay && poll.timeZone !== null ? displayTimeZone : undefined;
+  // Fixed instants render in the zone shown; floating times have none.
+  const cityTimeZone = !allDay && !floating ? pollTimeZone : undefined;
   return (
     <div className="flex items-start gap-3">
       {/* The icon centers on the first line, not the block. */}
@@ -250,7 +253,7 @@ function PickedDate({
             <EventDate
               value={option.startTime}
               allDay={allDay}
-              timeZone={poll.timeZone}
+              timeZone={eventTimeZone}
               preset="dateFull"
             />
           </div>
@@ -266,7 +269,7 @@ function PickedDate({
               new Date(option.startTime.getTime() + option.duration * 60_000)
             }
             allDay={allDay}
-            timeZone={poll.timeZone}
+            timeZone={eventTimeZone}
           />
           {cityTimeZone ? (
             <>
@@ -521,14 +524,14 @@ const wideStepClassName = "grid w-[calc(100vw-4rem)] gap-4 sm:w-[40rem]";
 const narrowStepClassName = "grid w-[calc(100vw-4rem)] gap-4 sm:w-[26rem]";
 
 export function PickedDateText({ option }: { option: RankedOption }) {
-  const poll = usePoll();
+  const eventTimeZone = usePollEventTimeZone();
   const allDay = option.duration === 0;
   return (
     <>
       <EventDate
         value={option.startTime}
         allDay={allDay}
-        timeZone={poll.timeZone}
+        timeZone={eventTimeZone}
         preset="dateFull"
       />
       {allDay ? null : (
@@ -540,7 +543,7 @@ export function PickedDateText({ option }: { option: RankedOption }) {
               new Date(option.startTime.getTime() + option.duration * 60_000)
             }
             allDay={allDay}
-            timeZone={poll.timeZone}
+            timeZone={eventTimeZone}
           />
         </>
       )}

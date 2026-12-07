@@ -17,4 +17,17 @@ describe("timeZoneInput", () => {
   it("keeps null as null", () => {
     expect(timeZoneInput.parse(null)).toBeNull();
   });
+
+  it("accepts UTC, which the client sends when it can't detect a zone", () => {
+    expect(timeZoneInput.parse("UTC")).toBe("UTC");
+  });
+
+  it("keeps a legacy spelling as sent", () => {
+    expect(timeZoneInput.parse("Asia/Calcutta")).toBe("Asia/Calcutta");
+  });
+
+  it("rejects a string that isn't an IANA time zone", () => {
+    expect(timeZoneInput.safeParse("Not/A_Timezone").success).toBe(false);
+    expect(timeZoneInput.safeParse("hello").success).toBe(false);
+  });
 });

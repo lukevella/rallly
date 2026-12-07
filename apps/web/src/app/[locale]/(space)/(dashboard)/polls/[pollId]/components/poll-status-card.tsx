@@ -22,7 +22,7 @@ import {
 import { useRouter } from "next/navigation";
 import React from "react";
 import { AddToCalendarButton } from "@/features/calendars/components/add-to-calendar-button";
-import { usePoll } from "@/features/poll/client";
+import { PollTimesScope, usePoll } from "@/features/poll/client";
 import {
   getOpenPollLimitRefusal,
   showOpenPollLimit,
@@ -135,7 +135,7 @@ function StatusCard({
   details?: React.ReactNode;
 }) {
   return (
-    <PollPanel className="flex items-start gap-6 p-(--panel-inset) sm:p-4 *:[--card:inherit]">
+    <PollPanel className="flex items-stretch gap-6 p-(--panel-inset) sm:p-4 *:[--card:inherit]">
       {preview}
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         <div className="text-sm">
@@ -163,7 +163,16 @@ function StatusCard({
   );
 }
 
-function EventDate({
+/** The scheduled date, a poll time, in the poll's zone. */
+function EventDate(props: React.ComponentProps<typeof EventDateText>) {
+  return (
+    <PollTimesScope>
+      <EventDateText {...props} />
+    </PollTimesScope>
+  );
+}
+
+function EventDateText({
   event,
   floating,
 }: {

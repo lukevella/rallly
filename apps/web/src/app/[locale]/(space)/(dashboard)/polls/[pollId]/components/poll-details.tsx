@@ -1,5 +1,14 @@
 import { cn } from "@rallly/ui";
-import { CheckIcon, XIcon } from "lucide-react";
+import { badgeVariants } from "@rallly/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
+import type { LucideIcon } from "lucide-react";
+import {
+  BarChart2Icon,
+  GlobeIcon,
+  MailIcon,
+  MessageCircleIcon,
+  VenetianMaskIcon,
+} from "lucide-react";
 import type React from "react";
 import { Trans } from "react-i18next/TransWithoutContext";
 import VoteIcon from "@/features/poll/components/vote-icon";
@@ -7,44 +16,35 @@ import type { PollDetails as Poll } from "@/features/poll/types";
 import { getTranslation } from "@/i18n/server";
 
 /**
- * A setting by its name in the settings form, after a check when it is on or
- * a cross when it is off.
+ * A setting that is on, with the icon and description the settings form uses.
+ * The description is a tooltip, and is also read out with the name.
  */
 function SettingItem({
+  icon: Icon,
   label,
-  state,
-  enabled,
+  description,
 }: {
+  icon: LucideIcon;
   label: React.ReactNode;
-  state: React.ReactNode;
-  enabled: boolean;
+  description: React.ReactNode;
 }) {
-  const Icon = enabled ? CheckIcon : XIcon;
   return (
-    <li
-      className={cn(
-        "flex items-start gap-2",
-        enabled ? undefined : "text-muted-foreground",
-      )}
-    >
-      <Icon
-        aria-hidden="true"
-        className={cn(
-          "mt-[calc((1lh-1rem)/2)] size-4 shrink-0",
-          enabled ? "text-green-600 dark:text-green-500" : undefined,
-        )}
-      />
-      <span className="min-w-0">
-        {label}
-        <span className="sr-only"> ({state})</span>
-      </span>
+    <li>
+      <Tooltip>
+        <TooltipTrigger className={cn(badgeVariants(), "gap-1.5")}>
+          <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+          {label}
+          <span className="sr-only">. {description}</span>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-64">{description}</TooltipContent>
+      </Tooltip>
     </li>
   );
 }
 
 /**
  * The answers participants can give, as the invite page shows them, and a
- * summary of the poll's settings.
+ * list of the settings that are on.
  */
 export async function PollDetails({
   poll,
@@ -54,24 +54,129 @@ export async function PollDetails({
   className?: string;
 }) {
   const { t, i18n } = await getTranslation();
-  const state = (enabled: boolean) =>
-    enabled ? (
-      <Trans
-        t={t}
-        i18n={i18n}
-        ns="app"
-        i18nKey="pollDetailsSettingOn"
-        defaults="On"
+  const isTimePoll = poll.options.some((option) => option.duration > 0);
+  const settings = [
+    isTimePoll && !poll.floating && !poll.displayTimeZone ? (
+      <SettingItem
+        key="timeZoneConversion"
+        icon={GlobeIcon}
+        label={
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="automaticTimeZoneConversion"
+            defaults="Automatic time zone conversion"
+          />
+        }
+        description={
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="automaticTimeZoneConversionDescription"
+            defaults="Show times to each participant in their own time zone."
+          />
+        }
       />
-    ) : (
-      <Trans
-        t={t}
-        i18n={i18n}
-        ns="app"
-        i18nKey="pollDetailsSettingOff"
-        defaults="Off"
+    ) : null,
+    poll.requireParticipantEmail ? (
+      <SettingItem
+        key="requireParticipantEmail"
+        icon={MailIcon}
+        label={
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="requireParticipantEmailTitle"
+            defaults="Require email"
+          />
+        }
+        description={
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="requireParticipantEmailDescription"
+            defaults="Participants must provide an email address to respond."
+          />
+        }
       />
-    );
+    ) : null,
+    poll.disableComments ? null : (
+      <SettingItem
+        key="comments"
+        icon={MessageCircleIcon}
+        label={
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="commentsSettingTitle"
+            defaults="Comments"
+          />
+        }
+        description={
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="commentsSettingDescription"
+            defaults="Allow participants to post public comments on the poll."
+          />
+        }
+      />
+    ),
+    poll.hideParticipants ? (
+      <SettingItem
+        key="hideParticipants"
+        icon={VenetianMaskIcon}
+        label={
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="hideParticipantsTitle"
+            defaults="Hide participant names"
+          />
+        }
+        description={
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="hideParticipantsDescription"
+            defaults="Participants will not be able to see the names of other respondents."
+          />
+        }
+      />
+    ) : null,
+    poll.hideScores ? (
+      <SettingItem
+        key="hideScores"
+        icon={BarChart2Icon}
+        label={
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="hideScoresTitle"
+            defaults="Hide votes"
+          />
+        }
+        description={
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="hideScoresDescription"
+            defaults="Hide everyone's votes from a participant until they cast their own."
+          />
+        }
+      />
+    ) : null,
+  ].filter(Boolean);
   return (
     <dl className={cn("flex flex-col gap-5 text-sm", className)}>
       <div>
@@ -109,73 +214,22 @@ export async function PollDetails({
           </ul>
         </dd>
       </div>
-      <div>
-        <dt className="text-muted-foreground">
-          <Trans
-            t={t}
-            i18n={i18n}
-            ns="app"
-            i18nKey="pollDetailsSettings"
-            defaults="Settings"
-          />
-        </dt>
-        <dd className="mt-2">
-          <ul className="grid gap-x-4 gap-y-2.5 sm:grid-cols-2">
-            <SettingItem
-              enabled={poll.requireParticipantEmail}
-              label={
-                <Trans
-                  t={t}
-                  i18n={i18n}
-                  ns="app"
-                  i18nKey="requireParticipantEmailTitle"
-                  defaults="Require email"
-                />
-              }
-              state={state(poll.requireParticipantEmail)}
+      {settings.length > 0 ? (
+        <div>
+          <dt className="text-muted-foreground">
+            <Trans
+              t={t}
+              i18n={i18n}
+              ns="app"
+              i18nKey="pollDetailsSettings"
+              defaults="Settings"
             />
-            <SettingItem
-              enabled={!poll.disableComments}
-              label={
-                <Trans
-                  t={t}
-                  i18n={i18n}
-                  ns="app"
-                  i18nKey="commentsSettingTitle"
-                  defaults="Comments"
-                />
-              }
-              state={state(!poll.disableComments)}
-            />
-            <SettingItem
-              enabled={poll.hideParticipants}
-              label={
-                <Trans
-                  t={t}
-                  i18n={i18n}
-                  ns="app"
-                  i18nKey="hideParticipantsTitle"
-                  defaults="Hide participant names"
-                />
-              }
-              state={state(poll.hideParticipants)}
-            />
-            <SettingItem
-              enabled={poll.hideScores}
-              label={
-                <Trans
-                  t={t}
-                  i18n={i18n}
-                  ns="app"
-                  i18nKey="hideScoresTitle"
-                  defaults="Hide votes"
-                />
-              }
-              state={state(poll.hideScores)}
-            />
-          </ul>
-        </dd>
-      </div>
+          </dt>
+          <dd className="mt-2">
+            <ul className="flex flex-wrap gap-1.5">{settings}</ul>
+          </dd>
+        </div>
+      ) : null}
     </dl>
   );
 }
