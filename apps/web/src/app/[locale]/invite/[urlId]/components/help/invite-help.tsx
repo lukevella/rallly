@@ -1,6 +1,7 @@
 import { VoteIcon } from "@rallly/ui/vote-icon";
 import { LightbulbIcon } from "lucide-react";
 import { Trans } from "react-i18next/TransWithoutContext";
+import { getCityFromTimezoneId } from "@/components/time-zone-picker/timezone-data";
 import type { PollDetails } from "@/features/poll/types";
 import { getTranslation } from "@/i18n/server";
 import { LazyStepStage } from "./lazy-step-stage";
@@ -37,16 +38,24 @@ export async function InviteHelp({ poll }: { poll: PollDetails }) {
     },
   ];
 
-  // Only polls whose times convert to the viewer's zone have one to check.
-  const timeZoneTip = poll.timeZone
+  // Only time polls whose times convert between zones have one to check.
+  const hasTimeZone =
+    !poll.floating && poll.options.some((option) => option.duration > 0);
+  const timeZoneTip = hasTimeZone
     ? {
         title: t("inviteHelpTimeZoneTitle", {
           defaultValue: "Check the time zone",
         }),
-        description: t("inviteHelpTimeZoneDescription", {
-          defaultValue:
-            "Times are shown in your time zone. You can change it on this page.",
-        }),
+        description: poll.displayTimeZone
+          ? t("inviteHelpPinnedTimeZoneDescription", {
+              defaultValue:
+                "Times are shown in {city} time. You can change it on this page.",
+              city: getCityFromTimezoneId(poll.displayTimeZone),
+            })
+          : t("inviteHelpTimeZoneDescription", {
+              defaultValue:
+                "Times are shown in your time zone. You can change it on this page.",
+            }),
       }
     : undefined;
 

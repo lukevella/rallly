@@ -123,6 +123,8 @@ function toPollResponseBody(poll: {
   location: string | null;
   conferencing: PollConferencing | null;
   timeZone: string | null;
+  displayTimeZone: string | null;
+  floating: boolean;
   status: string;
   kind: PollKind;
   createdAt: Date;
@@ -149,6 +151,8 @@ function toPollResponseBody(poll: {
       location: poll.location,
       conferencing: poll.conferencing ?? null,
       timeZone: poll.timeZone,
+      displayTimeZone: poll.displayTimeZone,
+      floating: poll.floating,
       status: poll.status,
       kind: poll.kind,
       createdAt: poll.createdAt.toISOString(),
@@ -343,7 +347,7 @@ async function buildOpenApiSpec() {
             : []),
           "## Dates and times",
           "",
-          "Every poll has a `kind`. A `date` poll offers calendar days: each option carries a `date` in `YYYY-MM-DD` format, which is a floating date with no time component and no timezone, so never convert it through a timezone. A `time` poll offers time slots: each option carries a `startTime` as an ISO 8601 instant in UTC and a `duration` in minutes; convert `startTime` into the poll's `timeZone` (or the viewer's) for display. Timestamps such as `createdAt` and `updatedAt` are always ISO 8601 instants in UTC.",
+          "Every poll has a `kind`. A `date` poll offers calendar days: each option carries a `date` in `YYYY-MM-DD` format, which is a floating date with no time component and no timezone, so never convert it through a timezone. A `time` poll offers time slots: each option carries a `startTime` as an ISO 8601 instant in UTC and a `duration` in minutes; convert `startTime` into the poll's `displayTimeZone` for display, or into the viewer's own zone when `displayTimeZone` is `null`. A legacy poll with `floating: true` has times with no zone: read each `startTime`'s clock time as written, without converting it. Timestamps such as `createdAt` and `updatedAt` are always ISO 8601 instants in UTC.",
           "",
           "## Request bodies",
           "",
@@ -449,11 +453,13 @@ app.post(
       "",
       "## Time poll",
       "",
-      'Pass `kind: "time"`, optionally a `timeZone` (an IANA zone the times are written in) and a default `duration` in minutes, and the slots as `options`, `generators` or both.',
+      'Pass `kind: "time"`, a `timeZone` (the IANA zone the times are written in), a default `duration` in minutes, and the slots as `options`, `generators` or both. `timeZone` may only be left out when every `startTime` carries an offset and there are no `generators`.',
+      "",
+      "Participants see the times in their own time zone. To show everyone the times in one zone instead, pass `displayTimeZone` with an IANA zone.",
       "",
       "### Explicit slots",
       "",
-      "Each entry in `options` is one slot: a `startTime` and an optional `duration` that overrides the poll default. A `startTime` with no offset, like `2027-03-01T09:00:00`, is wall clock time in `timeZone` when that is set and a floating time with no conversion otherwise; one with an offset or `Z` is an absolute instant.",
+      "Each entry in `options` is one slot: a `startTime` and an optional `duration` that overrides the poll default. A `startTime` with no offset, like `2027-03-01T09:00:00`, is wall clock time in `timeZone`; one with an offset or `Z` is an absolute instant. A `startTime` with no offset sent without a `timeZone` is rejected with `VALIDATION_ERROR`.",
       "",
       "```json",
       "{",
@@ -470,7 +476,7 @@ app.post(
       "",
       "### Slot generators",
       "",
-      "Each object in `generators` expands into recurring slots of `duration` minutes from a schedule, so availability across days or weeks does not have to be listed slot by slot. `duration` is required when `generators` is set.",
+      "Each object in `generators` expands into recurring slots of `duration` minutes from a schedule, so availability across days or weeks does not have to be listed slot by slot. `duration` and `timeZone` are required when `generators` is set.",
       "",
       "```json",
       "{",
@@ -845,6 +851,7 @@ app.post(
       location: input.location,
       conferencing,
       timeZone,
+      displayTimeZone: input.displayTimeZone ?? null,
       requireParticipantEmail: input.requireEmail,
       hideParticipants: input.hideParticipants,
       hideScores: input.hideScores,

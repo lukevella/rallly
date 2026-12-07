@@ -20,11 +20,12 @@ import useFormPersist from "react-hook-form-persist";
 import { Link } from "@/components/link";
 import type { ConferencingOptions } from "@/features/conferencing/components/conferencing-field";
 import { toPollConferencing } from "@/features/conferencing/components/conferencing-field";
+import { DisplayTimeZoneSetting } from "@/features/poll/components/forms/display-time-zone-setting";
 import { PollDetailsForm } from "@/features/poll/components/forms/poll-details-form";
 import PollOptionsForm from "@/features/poll/components/forms/poll-options-form/poll-options-form";
 import {
   hasMixedOptionTypes,
-  isAllDay,
+  toPollTimeZones,
 } from "@/features/poll/components/forms/poll-options-form/utils";
 import { PollSettingsForm } from "@/features/poll/components/forms/poll-settings";
 import type { NewEventData } from "@/features/poll/components/forms/types";
@@ -163,7 +164,7 @@ export const CreatePoll = ({
       enableComments: false,
       allowTentativeVotes: true,
       duration: 60,
-      lockTimeZone: false,
+      displayTimeZone: null,
     },
   });
 
@@ -172,13 +173,24 @@ export const CreatePoll = ({
   // how the calendar classified the list. Must be stable: the persist hook
   // restores the draft again whenever this callback changes.
   const { setValue } = form;
+  const defaultTimeZone = user?.timeZone || getBrowserTimeZone();
+  const defaultTimeZoneRef = React.useRef(defaultTimeZone);
+  React.useEffect(() => {
+    defaultTimeZoneRef.current = defaultTimeZone;
+  }, [defaultTimeZone]);
   const handleDataRestored = React.useCallback(
-    (data: Partial<NewEventData>) => {
+    (data: Partial<NewEventData> & { lockTimeZone?: boolean }) => {
       if (data.options && hasMixedOptionTypes(data.options)) {
         setValue(
           "options",
           data.options.filter((option) => option.type === "timeSlot"),
         );
+      }
+      // Drafts saved before the display choice locked the time zone instead.
+      if (data.lockTimeZone && data.displayTimeZone === undefined) {
+        const timeZone = data.timeZone || defaultTimeZoneRef.current;
+        setValue("timeZone", timeZone);
+        setValue("displayTimeZone", timeZone);
       }
     },
     [setValue],
@@ -276,14 +288,12 @@ export const CreatePoll = ({
               location: formData?.location?.trim(),
               conferencing: toPollConferencing(formData),
               description: formData?.description?.trim(),
-              // Attach a time zone (times convert per viewer) unless the organizer
-              // locked it to a single wall-clock time or the poll is all-day.
-              // Fall back to the organizer's zone so a converting poll is always
-              // anchored to a concrete zone.
-              timeZone:
-                !formData?.lockTimeZone && !isAllDay(formData?.options ?? [])
-                  ? formData?.timeZone || user?.timeZone || getBrowserTimeZone()
-                  : null,
+              ...toPollTimeZones({
+                options: formData?.options ?? [],
+                timeZone:
+                  formData?.timeZone || user?.timeZone || getBrowserTimeZone(),
+                displayTimeZone: formData?.displayTimeZone ?? null,
+              }),
               hideParticipants: formData?.hideParticipants,
               disableComments: !formData?.enableComments,
               hideScores: formData?.hideScores,
@@ -351,7 +361,7 @@ export const CreatePoll = ({
 
             <PollOptionsForm />
 
-            <PollSettingsForm />
+            <PollSettingsForm timeZoneSetting={<DisplayTimeZoneSetting />} />
           </div>
         </form>
         <div className="pointer-events-none sticky bottom-0 z-20 flex justify-center pt-4 pb-6 lg:pb-16">

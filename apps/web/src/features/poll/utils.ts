@@ -1,6 +1,14 @@
 import { customAlphabet } from "nanoid";
+import type { DateTimeOption } from "@/features/poll/components/forms/poll-options-form/types";
 import type { VoteType } from "@/features/poll/constants";
 import type { PollComment } from "@/features/poll/types";
+import {
+  addMinutesToWallTime,
+  instantToWallTime,
+  wallTimeDiffInMinutes,
+  wallTimeToInstant,
+} from "@/lib/datetime/wall-time";
+import { encodeDateOption } from "@/lib/utils/date-time-utils";
 
 // Alphanumeric only: url safe with no linkifier edge cases. 32 chars is the
 // floor documented on Participant.token and PollInvite.token.
@@ -312,4 +320,288 @@ export function pollEventProperties({
     poll_id: pollId,
     $groups: { poll: pollId, ...(spaceId ? { space: spaceId } : {}) },
   };
+}
+
+export function resolvePollViewTimeZone({
+  floating,
+  displayTimeZone,
+  viewerTimeZone,
+}: {
+  floating: boolean;
+  displayTimeZone: string | null;
+  viewerTimeZone: string;
+}) {
+  if (floating) {
+    return { timeZone: "UTC", pinned: false, floating: true };
+  }
+  if (displayTimeZone) {
+    return { timeZone: displayTimeZone, pinned: true, floating: false };
+  }
+  return { timeZone: viewerTimeZone, pinned: false, floating: false };
+}
+
+/**
+ * The zone a poll's finalized event carries: null if the poll is floating,
+ * else the pinned zone, else the zone its times were entered in, else the
+ * poll owner's zone (not the member who finalizes), else UTC, so calendar
+ * invites name a real zone.
+ */
+export function getEventTimeZone({
+  floating,
+  displayTimeZone,
+  timeZone,
+  ownerTimeZone,
+}: {
+  floating: boolean;
+  displayTimeZone: string | null;
+  timeZone: string | null;
+  ownerTimeZone: string | null;
+}) {
+  if (floating) {
+    return null;
+  }
+  return displayTimeZone ?? (timeZone || null) ?? ownerTimeZone ?? "UTC";
+}
+
+/**
+ * The zones and options a new poll is stored with. Timed options are instants
+ * converted from the entry zone, so a time poll needs one; null when it has
+ * none. Date-only options stay at UTC midnight so they never shift.
+ */
+export function toCreatedPollTimes({
+  options,
+  timeZone,
+  displayTimeZone,
+}: {
+  options: { startDate: string; endDate?: string }[];
+  timeZone: string | null | undefined;
+  displayTimeZone: string | null | undefined;
+}) {
+  const isTimePoll = options.some((option) => option.endDate);
+  if (isTimePoll && !timeZone) {
+    return null;
+  }
+  const entryTimeZone = isTimePoll ? (timeZone ?? null) : null;
+
+  return {
+    kind: isTimePoll ? ("time" as const) : ("date" as const),
+    timeZone: entryTimeZone,
+    displayTimeZone: isTimePoll ? (displayTimeZone ?? null) : null,
+    options: options.map((option) => ({
+      startTime: wallTimeToInstant(
+        option.startDate,
+        entryTimeZone && option.endDate ? entryTimeZone : "UTC",
+      ),
+      duration: option.endDate
+        ? wallTimeDiffInMinutes(option.startDate, option.endDate)
+        : 0,
+    })),
+  };
+}
+
+/**
+ * The zone timed options of an edit are written in: the submitted entry
+ * zone, or the stored one when the edit omits it. A floating poll has none,
+ * so its wall times stay labelled UTC.
+ */
+export function resolveEditEntryTimeZone({
+  priorTimeZone,
+  inputTimeZone,
+}: {
+  priorTimeZone: string | null;
+  inputTimeZone: string | null | undefined;
+}) {
+  return inputTimeZone === undefined ? priorTimeZone : inputTimeZone;
+}
+
+/**
+ * The zones an edited poll is stored with, or null when a poll that isn't
+ * floating would be left a time poll with no zone. Only a legacy floating
+ * poll may stay without one; giving it a zone reinterprets its wall times in
+ * that zone and ends floating. `endsFloating` flags that edit, which is only
+ * allowed before votes exist: a vote cast on a floating wall time would move
+ * to another instant. `activity` is the pair "Time zone changed" compares:
+ * the display zone, or for a floating poll the entry zone.
+ */
+export function resolveEditedPollZones({
+  kind,
+  prior,
+  input,
+}: {
+  kind: "time" | "date";
+  prior: {
+    timeZone: string | null;
+    displayTimeZone: string | null;
+    floating: boolean;
+  };
+  input: {
+    timeZone: string | null | undefined;
+    displayTimeZone: string | null | undefined;
+  };
+}) {
+  const timeZone =
+    kind === "time"
+      ? resolveEditEntryTimeZone({
+          priorTimeZone: prior.timeZone,
+          inputTimeZone: input.timeZone,
+        })
+      : null;
+
+  if (kind === "time" && !timeZone && !prior.floating) {
+    return null;
+  }
+  const floating = kind === "time" && !timeZone;
+
+  const displayTimeZone =
+    kind === "time" && !floating
+      ? input.displayTimeZone === undefined
+        ? prior.displayTimeZone
+        : input.displayTimeZone
+      : null;
+
+  return {
+    timeZone,
+    displayTimeZone,
+    floating,
+    endsFloating: kind === "time" && prior.floating && !floating,
+    activity: prior.floating
+      ? { from: prior.timeZone, to: timeZone }
+      : { from: prior.displayTimeZone, to: displayTimeZone },
+  };
+}
+
+/**
+ * The calendar date of a stored date option. Date options are stored at UTC
+ * midnight, but mixed polls used to store them at midnight in the poll's
+ * zone; those are read in that zone.
+ */
+export function getStoredOptionDate(
+  startTime: Date,
+  pollTimeZone: string | null,
+) {
+  const isUtcMidnight = startTime.getTime() % (24 * 60 * 60 * 1000) === 0;
+  return instantToWallTime(
+    startTime,
+    pollTimeZone && !isUtcMidnight ? pollTimeZone : "UTC",
+  ).slice(0, 10);
+}
+
+/**
+ * Legacy date options moved to UTC midnight on the date they show in
+ * `pollTimeZone`. A poll left with only date options drops its zone, after
+ * which its date options are read in UTC; rewriting the instant in place
+ * keeps each option, and its votes, on the same date.
+ */
+export function getLegacyDateOptionFixes(
+  options: { id: string; startTime: Date; duration: number }[],
+  pollTimeZone: string | null,
+) {
+  if (!pollTimeZone) {
+    return [];
+  }
+  return options.flatMap((option) => {
+    if (option.duration !== 0) {
+      return [];
+    }
+    const startTime = wallTimeToInstant(
+      getStoredOptionDate(option.startTime, pollTimeZone),
+      "UTC",
+    );
+    return startTime.getTime() === option.startTime.getTime()
+      ? []
+      : [{ id: option.id, startTime }];
+  });
+}
+
+/**
+ * A stored option encoded like the form encodes its options: timed options
+ * as wall times in `timeZone`, date options as their calendar date.
+ */
+function encodeStoredOption(
+  option: { startTime: Date; duration: number },
+  timeZone: string | null,
+  pollTimeZone: string | null,
+) {
+  if (option.duration === 0) {
+    return getStoredOptionDate(option.startTime, pollTimeZone);
+  }
+  const start = instantToWallTime(option.startTime, timeZone ?? "UTC");
+  return `${start}/${addMinutesToWallTime(start, option.duration)}`;
+}
+
+/**
+ * Which stored options an edit deletes and which form options it adds.
+ * The form's wall times are in `entryZone`, so a poll whose entry zone
+ * changed by conversion keeps every option. A floating poll's wall times
+ * carry no zone: giving it one reinterprets them, so every option is
+ * stored again.
+ */
+export function getOptionChanges({
+  storedOptions,
+  formOptions,
+  entryZone,
+  floating,
+  pollTimeZone = null,
+}: {
+  storedOptions: { id: string; startTime: Date; duration: number }[];
+  formOptions: DateTimeOption[];
+  entryZone: string | null;
+  floating: boolean;
+  /** The zone stored on the poll, which legacy date options are encoded in. */
+  pollTimeZone?: string | null;
+}) {
+  const encodedOptions = formOptions.map(encodeDateOption);
+
+  if (floating && entryZone) {
+    return {
+      optionsToDelete: storedOptions.map(({ id }) => id),
+      optionsToAdd: encodedOptions,
+    };
+  }
+
+  const storedZone = floating ? null : entryZone;
+  const encodedStored = storedOptions.map((option) => ({
+    id: option.id,
+    encoded: encodeStoredOption(option, storedZone, pollTimeZone),
+  }));
+
+  return {
+    optionsToDelete: encodedStored
+      .filter(({ encoded }) => !encodedOptions.includes(encoded))
+      .map(({ id }) => id),
+    optionsToAdd: encodedOptions.filter(
+      (encoded) => !encodedStored.some((stored) => stored.encoded === encoded),
+    ),
+  };
+}
+
+/**
+ * The form's time slots starting at the same instants, as wall times in
+ * `toZone`. Each keeps its wall duration, the length options are stored with.
+ */
+export function convertWallTimes({
+  options,
+  fromZone,
+  toZone,
+}: {
+  options: DateTimeOption[];
+  fromZone: string;
+  toZone: string;
+}): DateTimeOption[] {
+  const convert = (wallTime: string) =>
+    instantToWallTime(wallTimeToInstant(wallTime, fromZone), toZone);
+  return options.map((option) => {
+    if (option.type !== "timeSlot") {
+      return option;
+    }
+    const start = convert(option.start);
+    return {
+      ...option,
+      start,
+      end: addMinutesToWallTime(
+        start,
+        wallTimeDiffInMinutes(option.start, option.end),
+      ),
+    };
+  });
 }

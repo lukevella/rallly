@@ -65,7 +65,10 @@ function VoteOptionLabel({ types }: { types: VoteType[] }) {
 export const PollSettingsForm = ({
   children,
   hasTentativeVotes = false,
+  timeZoneSetting,
 }: React.PropsWithChildren<{
+  /** A row for the poll's time zone, first in the list. */
+  timeZoneSetting?: React.ReactNode;
   /**
    * True when responses already use the tentative vote. Those votes stay
    * valid, so the answer set is locked to keep them re-saveable; the same
@@ -85,6 +88,7 @@ export const PollSettingsForm = ({
       </div>
       <CardContent className="flex flex-col gap-6">
         <FieldGroup variant="divided">
+          {timeZoneSetting}
           <FormField
             control={form.control}
             name="requireParticipantEmail"

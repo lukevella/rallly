@@ -198,6 +198,37 @@ const mockApiKey = {
   },
 };
 
+const timePollResult = {
+  id: "test-poll-id",
+  title: "Team sync",
+  description: null,
+  location: null,
+  conferencing: null,
+  status: "open",
+  kind: "time",
+  createdAt: new Date("2025-01-10T12:00:00Z"),
+  updatedAt: new Date("2025-01-10T12:00:00Z"),
+  requireParticipantEmail: false,
+  hideParticipants: false,
+  hideScores: false,
+  disableComments: true,
+  allowTentativeVotes: true,
+  participantCount: 0,
+  user: {
+    id: "test-user-id",
+    name: "Test User",
+    email: "test@example.com",
+    image: null,
+  },
+  options: [
+    {
+      id: "opt-1",
+      startTime: new Date("2027-03-01T09:00:00Z"),
+      duration: 30,
+    },
+  ],
+};
+
 describe("API v1 - /polls", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -223,6 +254,8 @@ describe("API v1 - /polls", () => {
       location: null,
       conferencing: null,
       timeZone: null,
+      displayTimeZone: null,
+      floating: false,
       status: "open",
       kind: "date",
       createdAt: new Date("2025-01-10T12:00:00Z"),
@@ -943,6 +976,8 @@ describe("API v1 - /polls", () => {
         description: null,
         location: null,
         timeZone: null,
+        displayTimeZone: null,
+        floating: false,
         status: "open",
         kind: "date",
         createdAt: new Date("2025-01-10T12:00:00Z"),
@@ -1016,6 +1051,8 @@ describe("API v1 - /polls", () => {
         description: null,
         location: null,
         timeZone: null,
+        displayTimeZone: null,
+        floating: false,
         status: "open",
         kind: "date",
         createdAt: new Date("2025-01-10T12:00:00Z"),
@@ -1127,6 +1164,8 @@ describe("API v1 - /polls", () => {
         location: null,
         conferencing: input.conferencing,
         timeZone: null,
+        displayTimeZone: null,
+        floating: false,
         status: "open",
         kind: "date",
         createdAt: new Date("2025-01-10T12:00:00Z"),
@@ -1361,6 +1400,8 @@ describe("API v1 - /polls", () => {
         description: null,
         location: null,
         timeZone: "Europe/London",
+        displayTimeZone: "Europe/London",
+        floating: false,
         status: "open",
         kind: "time",
         createdAt: new Date("2025-01-10T12:00:00Z"),
@@ -1441,6 +1482,205 @@ describe("API v1 - /polls", () => {
           timeZone: undefined,
         }),
       );
+    });
+
+    it("rejects an offsetless startTime without a timeZone", async () => {
+      const res = await app.request("/v1/polls", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${testApiKey}`,
+        },
+        body: JSON.stringify({
+          title: "Team sync",
+          kind: "time",
+          duration: 30,
+          options: [{ startTime: "2027-03-01T09:00:00" }],
+        }),
+      });
+
+      const json = await expectErrorEnvelope(res, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+      });
+      expect(json.error.message).toContain("timeZone");
+      expect(json.error.message).toContain("offset");
+      expect(mockCreatePoll).not.toHaveBeenCalled();
+    });
+
+    it("rejects a generator without a timeZone", async () => {
+      const res = await app.request("/v1/polls", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${testApiKey}`,
+        },
+        body: JSON.stringify({
+          title: "Weekly standup",
+          kind: "time",
+          duration: 30,
+          generators: [
+            {
+              startDate: "2027-03-01",
+              endDate: "2027-03-05",
+              from: "09:00",
+              to: "12:00",
+            },
+          ],
+        }),
+      });
+
+      const json = await expectErrorEnvelope(res, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+      });
+      expect(json.error.message).toContain("timeZone");
+      expect(mockCreatePoll).not.toHaveBeenCalled();
+    });
+
+    it("creates an unpinned poll from an offset startTime without a timeZone", async () => {
+      mockCreatePoll.mockResolvedValueOnce({
+        ...timePollResult,
+        timeZone: "UTC",
+        displayTimeZone: null,
+        floating: false,
+        options: [
+          {
+            id: "opt-1",
+            startTime: new Date("2027-03-01T08:00:00Z"),
+            duration: 30,
+          },
+        ],
+      });
+
+      const res = await app.request("/v1/polls", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${testApiKey}`,
+        },
+        body: JSON.stringify({
+          title: "Team sync",
+          kind: "time",
+          duration: 30,
+          options: [{ startTime: "2027-03-01T09:00:00+01:00" }],
+        }),
+      });
+
+      expect(res.status).toBe(201);
+      const json = await res.json();
+      expectMatchesContract(pollResponseSchema, json);
+      const params = mockCreatePoll.mock.calls[0][0];
+      expect(params.timeZone).toBeUndefined();
+      expect(params.displayTimeZone).toBeNull();
+      expect(params.options).toEqual([
+        { startTime: new Date("2027-03-01T08:00:00.000Z"), duration: 30 },
+      ]);
+      expect(json.data.options[0].startTime).toBe("2027-03-01T08:00:00.000Z");
+      expect(json.data.floating).toBe(false);
+      expect(json.data.displayTimeZone).toBeNull();
+      expect(json.data.timeZone).toBe("UTC");
+    });
+
+    it("pins the poll to the displayTimeZone it is sent", async () => {
+      mockCreatePoll.mockResolvedValueOnce({
+        ...timePollResult,
+        timeZone: "Europe/London",
+        displayTimeZone: "Europe/London",
+        floating: false,
+      });
+
+      const res = await app.request("/v1/polls", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${testApiKey}`,
+        },
+        body: JSON.stringify({
+          title: "Team sync",
+          kind: "time",
+          duration: 30,
+          timeZone: "Europe/London",
+          displayTimeZone: "Europe/London",
+          options: [{ startTime: "2027-03-01T09:00:00" }],
+        }),
+      });
+
+      expect(res.status).toBe(201);
+      const json = await res.json();
+      expectMatchesContract(pollResponseSchema, json);
+      expect(mockCreatePoll).toHaveBeenCalledWith(
+        expect.objectContaining({
+          timeZone: "Europe/London",
+          displayTimeZone: "Europe/London",
+        }),
+      );
+      expect(json.data.displayTimeZone).toBe("Europe/London");
+      expect(json.data.timeZone).toBe("Europe/London");
+      expect(json.data.floating).toBe(false);
+    });
+
+    it("rejects a displayTimeZone that is not an IANA zone", async () => {
+      const res = await app.request("/v1/polls", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${testApiKey}`,
+        },
+        body: JSON.stringify({
+          title: "Team sync",
+          kind: "time",
+          duration: 30,
+          timeZone: "Europe/London",
+          displayTimeZone: "Mars/Olympus",
+          options: [{ startTime: "2027-03-01T09:00:00" }],
+        }),
+      });
+
+      const json = await expectErrorEnvelope(res, {
+        status: 400,
+        code: "VALIDATION_ERROR",
+      });
+      expect(json.error.message).toContain("displayTimeZone");
+    });
+
+    it("reports a legacy floating poll with no zone", async () => {
+      mockGetPollWithOptions.mockResolvedValue({
+        ...timePollResult,
+        timeZone: null,
+        displayTimeZone: null,
+        floating: true,
+      });
+
+      const res = await app.request("/v1/polls/test-poll-id", {
+        headers: { Authorization: `Bearer ${testApiKey}` },
+      });
+
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expectMatchesContract(pollResponseSchema, json);
+      expect(json.data.floating).toBe(true);
+      expect(json.data.displayTimeZone).toBeNull();
+      expect(json.data.timeZone).toBeNull();
+    });
+
+    it("reports timeZone as the entry zone, apart from the display zone", async () => {
+      mockGetPollWithOptions.mockResolvedValue({
+        ...timePollResult,
+        timeZone: "Europe/London",
+        displayTimeZone: null,
+        floating: false,
+      });
+
+      const res = await app.request("/v1/polls/test-poll-id", {
+        headers: { Authorization: `Bearer ${testApiKey}` },
+      });
+
+      const json = await res.json();
+      expectMatchesContract(pollResponseSchema, json);
+      expect(json.data.timeZone).toBe("Europe/London");
+      expect(json.data.displayTimeZone).toBeNull();
+      expect(json.data.floating).toBe(false);
     });
 
     it("should return error for invalid timezone", async () => {
@@ -2417,6 +2657,8 @@ describe("API v1 - /polls", () => {
       description: "Weekly team meeting",
       location: "Zoom",
       timeZone: "Europe/London",
+      displayTimeZone: "Europe/London",
+      floating: false,
       status: "open",
       kind: "time",
       createdAt: new Date("2025-01-10T12:00:00Z"),
@@ -2598,6 +2840,8 @@ describe("API v1 - /polls", () => {
       description: "Weekly team meeting",
       location: "Zoom",
       timeZone: "Europe/London",
+      displayTimeZone: "Europe/London",
+      floating: false,
       status: "open",
       kind: "time",
       createdAt: new Date("2025-01-10T12:00:00Z"),

@@ -51,7 +51,7 @@ export default async function Page({
         status={poll.status}
         inviteLink={poll.inviteLink}
         event={poll.event}
-        floating={poll.timeZone === null}
+        floating={poll.floating}
         showInviteLink={false}
       />
       <PollResults
@@ -61,7 +61,7 @@ export default async function Page({
           respondedAt: participant.createdAt,
           viaInvite: invitedParticipantIds.has(participant.id),
         }))}
-        timeZone={poll.timeZone}
+        floating={poll.floating}
         canPick={poll.status !== "scheduled"}
         savedView={
           parseResultsView(cookieStore.get(RESULTS_VIEW_COOKIE)?.value) ??
