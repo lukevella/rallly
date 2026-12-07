@@ -43,11 +43,11 @@ Alle avstemninger for å finne et tidspunkt fungerer. Disse trinnene bruker [Ral
 
 1. Logg inn på Rallly og gå til [Create a poll](https://app.rallly.co/new). En gratiskonto er nok, og du trenger en konto for å fullføre avstemningen og fastsette datoen.
 2. Legg til en tittel, for eksempel «Disputas i biologi, april». Alle som har lenken, kan se tittelen og beskrivelsen, så ikke ta med avhandlingstitler som er underlagt en sperrefrist.
-3. Klikk på **Add location**, eller klikk på **Add video call** for å la Rallly opprette en Google Meet-, Zoom-, Microsoft Teams- eller Webex-lenke når du fullfører avstemningen. Du må først koble til tjenesten under **Settings**.
-4. Klikk på **Add description**, og skriv hvor lenge arrangementet varer og hvilken dato folk må svare innen. Rallly håndhever ikke denne datoen, så du må selv følge opp.
-5. Angi **Duration**, og velg alternativene dine i kalenderen.
-6. La **Require email** være aktivert, slik at alle kan motta kalenderinvitasjonen, og behold **Vote options** med svarene yes, if need be og no.
-7. Klikk på **Create poll**.
+3. Klikk på **Legg til sted**, eller klikk på **Legg til videosamtale** for å la Rallly opprette en Google Meet-, Zoom-, Microsoft Teams- eller Webex-lenke når du fullfører avstemningen. Du må først koble til tjenesten under **Innstillinger**.
+4. Klikk på **Legg til beskrivelse**, og skriv hvor lenge arrangementet varer og hvilken dato folk må svare innen. Rallly håndhever ikke denne datoen, så du må selv følge opp.
+5. Angi **Varighet**, og velg alternativene dine i kalenderen.
+6. La **Krev e-post** være aktivert, slik at alle kan motta kalenderinvitasjonen, og behold **Svaralternativer** med svarene ja, om nødvendig og nei.
+7. Klikk på **Opprett avstemning**.
 
 ![Det nye skjemaet for en avstemning i Rallly, med en tittel, en varighet på to timer og tre valgte datoer](/static/images/thesis-defense/create-poll.png)
 
@@ -59,7 +59,7 @@ Rallly viser hvert alternativ i den enkeltes egen tidssone, så ingen trenger å
 
 ## Del avstemningen og følg opp
 
-Klikk på **Share**, kopier invitasjonslenken og send den til komiteen. Be folk velge «om nødvendig» for tidspunkter de kan få til ved å flytte på noe, siden slike svar ofte gjør at en nesten passende dato faktisk kan brukes. Folk kan også legge igjen en merknad som bare du kan se, noe som passer godt for eksempel ved behov for tilrettelegging.
+Klikk på **Del**, kopier invitasjonslenken og send den til komiteen. Be folk velge «om nødvendig» for tidspunkter de kan få til ved å flytte på noe, siden slike svar ofte gjør at en nesten passende dato faktisk kan brukes. Folk kan også legge igjen en merknad som bare du kan se, noe som passer godt for eksempel ved behov for tilrettelegging.
 
 Etter hvert som svarene kommer inn, viser avstemningen hvem som kan på hvert alternativ.
 
@@ -69,7 +69,7 @@ Gi folk en uke til å svare, og kontakt alle som ikke har svart etter tre dager.
 
 ## Fastsett datoen
 
-Klikk på **Finalize**, så viser Rallly alternativene med det som har best støtte, øverst. Velg datoen og hvem som skal varsles. Alle du velger, får en e-post med en kalenderinvitasjon, inkludert lenken til videosamtalen hvis du la til en. Bestill rommet samme dag.
+Klikk på **Fullfør**, så viser Rallly alternativene med det som har best støtte, øverst. Velg datoen og hvem som skal varsles. Alle du velger, får en e-post med en kalenderinvitasjon, inkludert lenken til videosamtalen hvis du la til en. Bestill rommet samme dag.
 
 ![Dialogboksen for Finalize, med hvert alternativ og hvor mange som kan delta](/static/images/thesis-defense/finalize.png)
 

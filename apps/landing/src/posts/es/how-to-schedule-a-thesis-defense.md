@@ -43,10 +43,10 @@ Te sirve cualquier encuesta de planificación. Estos pasos utilizan [Rallly](/sc
 
 1. Inicia sesión en Rallly y ve a [Crear una encuesta](https://app.rallly.co/new). Con una cuenta gratuita es suficiente, aunque necesitarás una para finalizar la fecha.
 2. Añade un título como «Defensa del doctorado, Biología, abril». Cualquiera que tenga el enlace puede ver el título y la descripción, así que no incluyas títulos de tesis sujetos a embargo.
-3. Haz clic en **Añadir ubicación** o en **Añadir videollamada** para que Rallly cree un enlace de Google Meet, Zoom, Microsoft Teams o Webex cuando finalices la encuesta. Primero tendrás que conectar ese servicio en **Configuración**.
-4. Haz clic en **Añadir descripción** e indica cuánto dura el evento y la fecha límite para responder. Rallly no aplica esta fecha, así que tendrás que encargarte de hacer el seguimiento.
+3. Haz clic en **Añadir ubicación** o en **Añadir videollamada** para que Rallly cree un enlace de Google Meet, Zoom, Microsoft Teams o Webex cuando finalices la encuesta. Primero tendrás que conectar ese servicio en **Ajustes**.
+4. Haz clic en **Agregar descripción** e indica cuánto dura el evento y la fecha límite para responder. Rallly no aplica esta fecha, así que tendrás que encargarte de hacer el seguimiento.
 5. Define la **Duración** y selecciona las opciones en el calendario.
-6. Deja activada la opción **Solicitar correo electrónico**, para que todo el mundo pueda recibir la invitación de calendario, y mantén activadas las opciones de **Votación**: sí, si es necesario y no.
+6. Deja activada la opción **Requerir correo electrónico**, para que todo el mundo pueda recibir la invitación de calendario, y mantén las **Opciones de respuesta**: sí, si es necesario y no.
 7. Haz clic en **Crear encuesta**.
 
 ![El formulario de una nueva encuesta en Rallly, con un título, una duración de dos horas y tres fechas seleccionadas](/static/images/thesis-defense/create-poll.png)

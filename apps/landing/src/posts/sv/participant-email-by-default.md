@@ -11,17 +11,17 @@ Nya förfrågningar ber nu deltagare att ange en e-postadress när de svarar. P�
 
 ## Varför
 
-När du [slutför en förfrågan](/blog/finalizing-polls-is-now-free) skickar Rallly en kalenderinbjudan till alla som har lämnat en e-postadress. Hittills var det frivilligt att lämna en sådan, såvida du inte hade Pro och hade aktiverat **Kräv e-postadress** innan du delade förfrågan. De flesta gjorde aldrig det, så förfrågningar slutade ofta med några deltagare som inte kunde meddelas. När du väl upptäckte det var det för sent att fråga dem.
+När du [slutför en förfrågan](/blog/finalizing-polls-is-now-free) skickar Rallly en kalenderinbjudan till alla som har lämnat en e-postadress. Hittills var det frivilligt att lämna en sådan, såvida du inte hade Pro och hade aktiverat **Kräv e-post** innan du delade förfrågan. De flesta gjorde aldrig det, så förfrågningar slutade ofta med några deltagare som inte kunde meddelas. När du väl upptäckte det var det för sent att fråga dem.
 
 Deltagarna går också miste om något. Utan en e-postadress finns det ingen länk att återvända till, så för att ändra ett svar måste man hitta den ursprungliga enheten och webbläsaren eller be organisatören att göra det åt en.
 
 ## Vad ändras
 
-- **Kräv e-postadress** är aktiverat som standard för nya förfrågningar som du skapar i Rallly, oavsett abonnemang. Förfrågningar som skapas via API:t behåller sin nuvarande standardinställning.
+- **Kräv e-post** är aktiverat som standard för nya förfrågningar som du skapar i Rallly, oavsett abonnemang. Förfrågningar som skapas via API:t behåller sin nuvarande standardinställning.
 - Deltagare kan klicka på **Varför?** bredvid e-postfältet för att se vad de får ut av att lämna en e-postadress.
 - Befintliga förfrågningar behåller sin nuvarande inställning.
 
-Om du hellre vill låta personer svara med bara sitt namn, till exempel för en snabb förfrågan i en gruppchatt, kan du stänga av **Kräv e-postadress** under **Inställningar** när du skapar eller redigerar förfrågan.
+Om du hellre vill låta personer svara med bara sitt namn, till exempel för en snabb förfrågan i en gruppchatt, kan du stänga av **Kräv e-post** under **Inställningar** när du skapar eller redigerar förfrågan.
 
 Om du har feedback får du gärna skicka den till [feedback@rallly.co](mailto:feedback@rallly.co).
 

@@ -305,7 +305,7 @@
   "timeZonePlannerHowToTitle": "如何安排跨時區會議",
   "timeZonePlannerIntro": "與其他國家、不同時區的人安排國際會議。為每個人新增一座城市，找出適合所有人的時間。複製並分享各地的時間摘要。",
   "timeZonePlannerMeetingTime": "會議時間：{time}",
-  "timeZonePlannerMetaDescription": "免費的時區會議規劃工具、計算工具和世界時鐘。對齊各城市的工作時間，拖曳找出適合所有人的時間，再透過一個連結分享。",
+  "timeZonePlannerMetaDescription": "免費的時區會議規劃工具、計算工具和世界時鐘。對齊各城市的工作時間，找出適合所有人的時間，再透過一個連結分享。",
   "timeZonePlannerMetaTitle": "時區會議規劃工具：找出跨城市的會議時間 | Rallly",
   "timeZonePlannerNoCities": "找不到城市",
   "timeZonePlannerOutsideHours": "不在 {names} 的工作時間內",

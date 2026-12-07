@@ -43,10 +43,10 @@ Qualquer enquete de agendamento serve. Estas etapas usam o [Rallly](/scheduling-
 
 1. Entre no Rallly e acesse [Criar uma enquete](https://app.rallly.co/new). Uma conta gratuita é suficiente, e você precisará de uma para finalizar a data.
 2. Adicione um título como "Defesa de doutorado, Biologia, abril". Qualquer pessoa com o link pode ver o título e a descrição, então não inclua títulos de teses sob embargo.
-3. Clique em **Adicionar local** ou em **Adicionar chamada de vídeo** para que o Rallly crie um link do Google Meet, Zoom, Microsoft Teams ou Webex quando você finalizar. Primeiro, você precisará conectar esse serviço em **Configurações**.
+3. Clique em **Adicionar local** ou em **Adicionar videochamada** para que o Rallly crie um link do Google Meet, Zoom, Microsoft Teams ou Webex quando você finalizar. Primeiro, você precisará conectar esse serviço em **Configurações**.
 4. Clique em **Adicionar descrição** e informe a duração do evento e a data limite para responder. O Rallly não aplica essa data, então cabe a você fazer o acompanhamento.
 5. Defina a **Duração** e selecione suas opções no calendário.
-6. Deixe **Exigir e-mail** ativado para que todos possam receber o convite do calendário e mantenha **Opções de voto** com as respostas sim, se for necessário e não.
+6. Deixe **Requerer e-mail** ativado para que todos possam receber o convite do calendário e mantenha **Opções de resposta** com as respostas sim, se for necessário e não.
 7. Clique em **Criar enquete**.
 
 ![O novo formulário de enquete no Rallly com um título, duração de duas horas e três datas selecionadas](/static/images/thesis-defense/create-poll.png)

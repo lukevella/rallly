@@ -46,7 +46,7 @@ Bármelyik időpont-egyeztető szavazás megfelel. Az alábbi lépések a [Ralll
 3. Kattints a **Helyszín hozzáadása** lehetőségre, vagy a **Videóhívás hozzáadása** gombra, hogy a Rallly a véglegesítéskor létrehozzon egy Google Meet-, Zoom-, Microsoft Teams- vagy Webex-linket. Előbb a **Beállítások** alatt össze kell kapcsolnod az adott szolgáltatást.
 4. Kattints a **Leírás hozzáadása** lehetőségre, és írd le, meddig tart az esemény, valamint azt, meddig lehet válaszolni. A Rallly nem kényszeríti ki ezt a határidőt, ezért neked kell figyelned a válaszokra.
 5. Állítsd be az **Időtartamot**, majd válaszd ki a lehetőségeket a naptárban.
-6. Hagyd bekapcsolva az **E-mail megkövetelése** beállítást, hogy mindenki megkaphassa a naptármeghívót, és hagyd bekapcsolva a **Szavazási lehetőségek** között az Igen, Ha szükséges és Nem válaszokat.
+6. Hagyd bekapcsolva az **Email kötelező** beállítást, hogy mindenki megkaphassa a naptármeghívót, és hagyd bekapcsolva a **Válaszlehetőségek** között az Igen, Ha szükséges és Nem válaszokat.
 7. Kattints a **Szavazás létrehozása** gombra.
 
 ![Az új szavazási űrlap a Ralllyban címmel, kétórás időtartammal és három kiválasztott időponttal](/static/images/thesis-defense/create-poll.png)

@@ -46,8 +46,8 @@ Vilken förfrågan som helst för schemaläggning fungerar. De här stegen anvä
 3. Klicka på **Lägg till plats** eller på **Lägg till videosamtal** om du vill att Rallly ska skapa en Google Meet-, Zoom-, Microsoft Teams- eller Webex-länk när du slutför förfrågan. Du måste först ansluta tjänsten under **Inställningar**.
 4. Klicka på **Lägg till beskrivning** och skriv hur länge evenemanget pågår och vilket datum deltagarna senast ska svara. Rallly tillämpar inte detta datum, så du behöver själv följa upp.
 5. Ställ in **Varaktighet** och välj dina alternativ i kalendern.
-6. Låt **Kräv e-postadress** vara aktiverat så att alla kan få kalenderinbjudan, och behåll **Svarsalternativ** med alternativen ja, om det behövs och nej.
-7. Klicka på **Skapa förfrågan**.
+6. Låt **Kräv e-post** vara aktiverat så att alla kan få kalenderinbjudan, och behåll **Svarsalternativ** med alternativen ja, om det behövs och nej.
+7. Klicka på **Skapa omröstning**.
 
 ![Det nya formuläret för en förfrågan i Rallly med en titel, två timmars längd och tre valda datum](/static/images/thesis-defense/create-poll.png)
 

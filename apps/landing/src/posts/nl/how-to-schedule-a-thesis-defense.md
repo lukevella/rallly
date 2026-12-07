@@ -46,8 +46,8 @@ Elke planningspoll is geschikt. In deze stappen gebruiken we [Rallly](/schedulin
 3. Klik op **Locatie toevoegen** of klik op **Videogesprek toevoegen** om Rallly bij het afronden een Google Meet-, Zoom-, Microsoft Teams- of Webex-link te laten maken. Je moet die dienst eerst koppelen onder **Instellingen**.
 4. Klik op **Beschrijving toevoegen** en vermeld hoe lang het evenement duurt en vóór welke datum mensen moeten reageren. Rallly handhaaft deze datum niet, dus je moet zelf opvolgen.
 5. Stel de **Duur** in en selecteer je opties in de agenda.
-6. Laat **E-mail verplicht** ingeschakeld, zodat iedereen de agenda-uitnodiging kan ontvangen, en laat **Stemopties** ingesteld op ja, optioneel en nee.
-7. Klik op **Poll maken**.
+6. Laat **E-mail vereisen** ingeschakeld, zodat iedereen de agenda-uitnodiging kan ontvangen, en laat **Reactie-opties** ingesteld op ja, optioneel en nee.
+7. Klik op **Poll aanmaken**.
 
 ![Het formulier voor een nieuwe poll in Rallly met een titel, een duur van twee uur en drie geselecteerde datums](/static/images/thesis-defense/create-poll.png)
 

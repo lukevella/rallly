@@ -43,10 +43,10 @@ Va bene qualsiasi sondaggio di programmazione. Questi passaggi usano [Rallly](/s
 
 1. Accedi a Rallly e vai su [Crea un sondaggio](https://app.rallly.co/new). È sufficiente un account gratuito, ma te ne servirà uno per concludere il sondaggio.
 2. Aggiungi un titolo come "Discussione di dottorato, Biologia, aprile". Chiunque abbia il link può vedere il titolo e la descrizione, quindi non includere titoli di tesi soggetti a embargo.
-3. Fai clic su **Aggiungi luogo** oppure su **Aggiungi videochiamata** per fare in modo che Rallly crei un link Google Meet, Zoom, Microsoft Teams o Webex quando concludi il sondaggio. Prima dovrai collegare il servizio in **Impostazioni**.
+3. Fai clic su **Aggiungi posizione** oppure su **Aggiungi videochiamata** per fare in modo che Rallly crei un link Google Meet, Zoom, Microsoft Teams o Webex quando concludi il sondaggio. Prima dovrai collegare il servizio in **Impostazioni**.
 4. Fai clic su **Aggiungi descrizione** e indica la durata dell'evento e la data entro cui rispondere. Rallly non impone questa data, quindi dovrai occuparti tu di eventuali solleciti.
 5. Imposta la **Durata** e seleziona le opzioni nel calendario.
-6. Lascia attiva l'opzione **Richiedi email**, così tutti potranno ricevere l'invito del calendario, e mantieni attive le **Opzioni di voto** Sì, Se necessario e No.
+6. Lascia attiva l'opzione **Richiede email**, così tutti potranno ricevere l'invito del calendario, e mantieni attive le **Opzioni di risposta** Sì, Se necessario e No.
 7. Fai clic su **Crea sondaggio**.
 
 ![Il nuovo modulo del sondaggio in Rallly con un titolo, una durata di due ore e tre date selezionate](/static/images/thesis-defense/create-poll.png)

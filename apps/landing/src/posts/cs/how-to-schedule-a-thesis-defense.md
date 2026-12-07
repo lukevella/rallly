@@ -42,11 +42,11 @@ Postačí jakákoli anketa pro plánování termínu. V tomto návodu použijeme
 
 1. Přihlaste se do Rallly a přejděte na [Vytvořit anketu](https://app.rallly.co/new). Bezplatný účet stačí, ale budete ho potřebovat k dokončení termínu.
 2. Přidejte název, například „Obhajoba Ph.D., biologie, duben“. Název a popis uvidí každý, kdo má odkaz, proto do nich neuvádějte názvy prací pod embargem.
-3. Klikněte na **Přidat místo** nebo na **Přidat videohovor**, pokud chcete, aby Rallly při dokončení termínu vytvořilo odkaz pro Google Meet, Zoom, Microsoft Teams nebo Webex. Tuto službu nejdřív musíte připojit v části **Nastavení**.
+3. Klikněte na **Přidat umístění** nebo na **Přidat videohovor**, pokud chcete, aby Rallly při dokončení termínu vytvořilo odkaz pro Google Meet, Zoom, Microsoft Teams nebo Webex. Tuto službu nejdřív musíte připojit v části **Nastavení**.
 4. Klikněte na **Přidat popis** a uveďte délku události a datum, do kdy mají lidé odpovědět. Rallly toto datum nevynucuje, takže je na vás, abyste se případně připomněli.
-5. Nastavte **Délku** a v kalendáři vyberte své možnosti.
-6. Nechte zapnutou možnost **Vyžadovat e-mail**, aby všichni mohli dostat pozvánku do kalendáře, a ponechte zapnuté **Hlasovací možnosti** Ano, Pokud je to nutné a Ne.
-7. Klikněte na **Vytvořit anketu**.
+5. Nastavte **Dobu trvání** a v kalendáři vyberte své možnosti.
+6. Nechte zapnutou možnost **Vyžadovat e-mail**, aby všichni mohli dostat pozvánku do kalendáře, a ponechte **Možnosti odpovědí** Ano, Pokud je to nutné a Ne.
+7. Klikněte na **Vytvořit hlasování**.
 
 ![Formulář nové ankety v Rallly s názvem, dvouhodinovou délkou a vybranými třemi termíny](/static/images/thesis-defense/create-poll.png)
 

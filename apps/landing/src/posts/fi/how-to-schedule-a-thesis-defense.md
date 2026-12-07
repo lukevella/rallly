@@ -46,8 +46,8 @@ Mikä tahansa ajan sopimiseen tarkoitettu Kysely käy. Näissä ohjeissa käytet
 3. Napsauta **Lisää sijainti** tai napsauta **Lisää videopuhelu**, jolloin Rallly luo Google Meet-, Zoom-, Microsoft Teams- tai Webex-linkin, kun suljet Kyselyn. Sinun on ensin yhdistettävä kyseinen palvelu kohdassa **Asetukset**.
 4. Napsauta **Lisää kuvaus** ja kerro tapahtuman kesto sekä päivämäärä, johon mennessä vastaukset on annettava. Rallly ei valvo tätä päivämäärää, joten sinun on itse huolehdittava muistuttamisesta.
 5. Aseta **Kesto** ja valitse vaihtoehdot kalenterista.
-6. Pidä **Edellytä sähköpostia** käytössä, jotta kaikki voivat vastaanottaa kalenterikutsun, ja pidä myös äänestysvaihtoehdot **Kyllä**, **Tarvittaessa** ja **Ei** käytössä.
-7. Napsauta **Luo Kysely**.
+6. Pidä **Vaadi sähköposti** käytössä, jotta kaikki voivat vastaanottaa kalenterikutsun, ja pidä kohdassa **Vastausvaihtoehdot** vaihtoehdot Kyllä, Tarvittaessa ja Ei.
+7. Napsauta **Luo kysely**.
 
 ![Ralllyn uusi Kysely-lomake, jossa on otsikko, kahden tunnin kesto ja kolme valittua päivämäärää](/static/images/thesis-defense/create-poll.png)
 

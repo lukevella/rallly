@@ -44,10 +44,10 @@ Jede Terminfindungs-Umfrage ist dafür geeignet. Für diese Schritte verwenden w
 
 1. Melde dich bei Rallly an und gehe zu [Umfrage erstellen](https://app.rallly.co/new). Ein kostenloses Konto reicht aus. Du brauchst ein Konto, um den Termin abzuschließen.
 2. Füge einen Titel wie „Disputation, Biologie, April“ hinzu. Alle Personen mit dem Link können den Titel und die Beschreibung sehen. Lass daher gesperrte Titel deiner Dissertation weg.
-3. Klicke auf **Ort hinzufügen** oder auf **Videokonferenz hinzufügen**, damit Rallly beim Abschließen einen Google Meet-, Zoom-, Microsoft Teams- oder Webex-Link erstellt. Zuerst musst du diesen Dienst unter **Einstellungen** verbinden.
+3. Klicke auf **Ort hinzufügen** oder auf **Videoanruf hinzufügen**, damit Rallly beim Abschließen einen Google Meet-, Zoom-, Microsoft Teams- oder Webex-Link erstellt. Zuerst musst du diesen Dienst unter **Einstellungen** verbinden.
 4. Klicke auf **Beschreibung hinzufügen** und gib an, wie lange die Veranstaltung dauert und bis wann die Antworten eingehen sollen. Rallly setzt diese Frist nicht automatisch durch, daher musst du selbst nachfassen.
 5. Lege die **Dauer** fest und wähle deine Optionen im Kalender aus.
-6. Lass **E-Mail-Adresse erforderlich** aktiviert, damit alle die Kalendereinladung erhalten können, und aktiviere die **Abstimmungsoptionen** Ja, Falls erforderlich und Nein.
+6. Lass **E-Mail-Adresse erforderlich** aktiviert, damit alle die Kalendereinladung erhalten können, und behalte die **Antwortoptionen** Ja, Falls erforderlich und Nein bei.
 7. Klicke auf **Umfrage erstellen**.
 
 ![Das Formular für eine neue Umfrage in Rallly mit einem Titel, einer Dauer von zwei Stunden und drei ausgewählten Terminen](/static/images/thesis-defense/create-poll.png)

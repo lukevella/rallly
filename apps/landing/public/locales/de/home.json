@@ -305,7 +305,7 @@
   "timeZonePlannerHowToTitle": "So planst du eine Besprechung über mehrere Zeitzonen hinweg",
   "timeZonePlannerIntro": "Plane internationale Besprechungen mit Menschen in anderen Ländern und verschiedenen Zeitzonen. Füge für jede Person eine Stadt hinzu, um eine passende Zeit zu finden, die für alle passt. Kopiere eine Zusammenfassung der Zeiten an den einzelnen Orten und teile sie.",
   "timeZonePlannerMeetingTime": "Besprechungszeit: {time}",
-  "timeZonePlannerMetaDescription": "Kostenloser Besprechungsplaner, Zeitzonen-Rechner und Weltzeituhr. Gleiche die Arbeitszeiten verschiedener Städte ab, finde durch Ziehen eine Zeit, die allen passt, und teile sie mit einem Link.",
+  "timeZonePlannerMetaDescription": "Kostenloser Besprechungsplaner, Zeitzonen-Rechner und Weltzeituhr. Gleiche die Arbeitszeiten verschiedener Städte ab, finde eine Zeit, die allen passt, und teile sie mit einem Link.",
   "timeZonePlannerMetaTitle": "Besprechungsplaner für Zeitzonen: Eine Zeit über mehrere Städte hinweg finden | Rallly",
   "timeZonePlannerNoCities": "Keine Städte gefunden",
   "timeZonePlannerOutsideHours": "Außerhalb der Arbeitszeit von {names}",

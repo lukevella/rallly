@@ -43,10 +43,10 @@ Możesz użyć dowolnej ankiety do ustalania terminu. Poniższe kroki dotyczą s
 
 1. Zaloguj się do Rallly i przejdź do strony [Utwórz ankietę](https://app.rallly.co/new). Wystarczy bezpłatne konto, ale będzie Ci potrzebne do zatwierdzenia terminu.
 2. Dodaj tytuł, na przykład „Obrona doktoratu, biologia, kwiecień”. Każdy, kto ma link, może zobaczyć tytuł i opis, dlatego nie podawaj tytułów prac objętych embargiem.
-3. Kliknij **Dodaj lokalizację** albo kliknij **Dodaj wideorozmowę**, aby Rallly utworzyło link do Google Meet, Zoom, Microsoft Teams lub Webex po zatwierdzeniu terminu. Najpierw musisz połączyć tę usługę w sekcji **Ustawienia**.
+3. Kliknij **Dodaj lokalizację** albo kliknij **Dodaj rozmowę wideo**, aby Rallly utworzyło link do Google Meet, Zoom, Microsoft Teams lub Webex po zatwierdzeniu terminu. Najpierw musisz połączyć tę usługę w sekcji **Ustawienia**.
 4. Kliknij **Dodaj opis** i napisz, jak długo potrwa wydarzenie oraz do kiedy należy udzielić odpowiedzi. Rallly nie wymusza tej daty, więc musisz samodzielnie dopilnować odpowiedzi.
 5. Ustaw **Czas trwania** i wybierz opcje w kalendarzu.
-6. Pozostaw włączoną opcję **Wymagaj adresu e-mail**, aby każdy mógł otrzymać zaproszenie do kalendarza, i pozostaw włączone **Opcje głosowania**: tak, w razie potrzeby i nie.
+6. Pozostaw włączoną opcję **Wymagaj adresu e-mail**, aby każdy mógł otrzymać zaproszenie do kalendarza, i pozostaw włączone **Opcje odpowiedzi**: tak, w razie potrzeby i nie.
 7. Kliknij **Utwórz ankietę**.
 
 ![Nowy formularz ankiety w Rallly z tytułem, czasem trwania wynoszącym dwie godziny i trzema wybranymi terminami](/static/images/thesis-defense/create-poll.png)

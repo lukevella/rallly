@@ -46,7 +46,7 @@ Qualquer sondagem de marcação serve. Estes passos usam o [Rallly](/scheduling-
 3. Clique em **Adicionar localização** ou em **Adicionar videochamada** para que o Rallly crie uma ligação do Google Meet, Zoom, Microsoft Teams ou Webex quando finalizar. Primeiro, terá de ligar esse serviço em **Definições**.
 4. Clique em **Adicionar descrição** e indique a duração do evento e a data-limite para responder. O Rallly não impõe esta data, por isso cabe-lhe fazer o acompanhamento necessário.
 5. Defina a **Duração** e selecione as opções no calendário.
-6. Mantenha **Exigir e-mail** ativado, para que todos possam receber o convite de calendário, e mantenha **Opções de voto** com as opções Sim, Se necessário e Não.
+6. Mantenha **Exigir e-mail** ativado, para que todos possam receber o convite de calendário, e mantenha **Opções de resposta** com as opções Sim, Se necessário e Não.
 7. Clique em **Criar sondagem**.
 
 ![O formulário de uma nova sondagem no Rallly, com um título, uma duração de duas horas e três datas selecionadas](/static/images/thesis-defense/create-poll.png)

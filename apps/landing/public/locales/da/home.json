@@ -305,7 +305,7 @@
   "timeZonePlannerHowToTitle": "Sådan planlægger du et møde på tværs af tidszoner",
   "timeZonePlannerIntro": "Planlæg internationale møder med personer i andre lande og på tværs af tidszoner. Tilføj en by for hver person for at finde et passende tidspunkt, der fungerer for alle. Kopiér og del en oversigt over tidspunkterne i hver by.",
   "timeZonePlannerMeetingTime": "Mødetidspunkt: {time}",
-  "timeZonePlannerMetaDescription": "Gratis mødeplanlægger, beregner og verdensur til tidszoner. Få arbejdstider på tværs af byer til at passe sammen, træk for at finde et tidspunkt, der passer alle, og del det med ét link.",
+  "timeZonePlannerMetaDescription": "Gratis mødeplanlægger, beregner og verdensur til tidszoner. Få arbejdstider på tværs af byer til at passe sammen, find et tidspunkt, der passer alle, og del det med ét link.",
   "timeZonePlannerMetaTitle": "Mødeplanlægger på tværs af tidszoner: Find et tidspunkt på tværs af byer | Rallly",
   "timeZonePlannerNoCities": "Ingen byer fundet",
   "timeZonePlannerOutsideHours": "Uden for arbejdstiden for {names}",

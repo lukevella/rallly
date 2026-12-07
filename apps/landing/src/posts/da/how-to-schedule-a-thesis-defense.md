@@ -43,7 +43,7 @@ Enhver afstemning til planlægning kan bruges. Disse trin bruger [Rallly](/sched
 
 1. Log ind på Rallly, og gå til [Opret en afstemning](https://app.rallly.co/new). En gratis konto er nok, og du skal bruge en konto for at færdiggøre datoen.
 2. Tilføj en titel som "Ph.d.-forsvar, biologi, april". Alle med linket kan se titlen og beskrivelsen, så undlad titler på specialer, der er underlagt en embargo.
-3. Klik på **Tilføj sted**, eller klik på **Tilføj videoopkald** for at få Rallly til at oprette et Google Meet-, Zoom-, Microsoft Teams- eller Webex-link, når du færdiggør datoen. Du skal først forbinde tjenesten under **Indstillinger**.
+3. Klik på **Tilføj placering**, eller klik på **Tilføj videoopkald** for at få Rallly til at oprette et Google Meet-, Zoom-, Microsoft Teams- eller Webex-link, når du færdiggør datoen. Du skal først forbinde tjenesten under **Indstillinger**.
 4. Klik på **Tilføj beskrivelse**, og skriv, hvor lang tid begivenheden varer, og hvornår man senest skal svare. Rallly håndhæver ikke denne dato, så det er op til dig at følge op.
 5. Angiv **Varighed**, og vælg dine muligheder i kalenderen.
 6. Lad **Kræv e-mail** være slået til, så alle kan modtage kalenderinvitationen, og behold **Svarmuligheder** med ja, hvis behov og nej.
