@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getScheduledEventTimes } from "./scheduled-event-times";
+import { getScheduledEventTimes, resolveNotifyParticipantIds } from "./utils";
 
 describe("getScheduledEventTimes", () => {
   it("keeps the poll's time zone on timed events", () => {
@@ -82,5 +82,43 @@ describe("getScheduledEventTimes", () => {
       end: new Date("2025-10-18T00:00:00Z"),
       timeZone: null,
     });
+  });
+});
+
+describe("resolveNotifyParticipantIds", () => {
+  const participants = [
+    { id: "a", email: "a@example.com" },
+    { id: "b", email: null },
+    { id: "c", email: "c@example.com" },
+  ];
+
+  it("notifies nobody with none", () => {
+    expect(
+      resolveNotifyParticipantIds({ notify: { mode: "none" }, participants }),
+    ).toEqual([]);
+  });
+
+  it("notifies every participant with an email with all", () => {
+    expect(
+      resolveNotifyParticipantIds({ notify: { mode: "all" }, participants }),
+    ).toEqual(["a", "c"]);
+  });
+
+  it("keeps the selected participants that have an email", () => {
+    expect(
+      resolveNotifyParticipantIds({
+        notify: { mode: "selected", participantIds: ["b", "c", "c"] },
+        participants,
+      }),
+    ).toEqual(["c"]);
+  });
+
+  it("refuses an id that is not a participant", () => {
+    expect(
+      resolveNotifyParticipantIds({
+        notify: { mode: "selected", participantIds: ["a", "z"] },
+        participants,
+      }),
+    ).toBeNull();
   });
 });

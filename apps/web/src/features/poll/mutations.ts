@@ -180,6 +180,10 @@ export const closePoll = async ({
   userId?: string;
 }) => {
   return prisma.$transaction(async (tx) => {
+    // The lock scheduling takes, so a booking that commits while this runs
+    // is seen below instead of being overwritten with "closed".
+    await tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`;
+
     const poll = await tx.poll.findFirst({
       where: {
         id: pollId,

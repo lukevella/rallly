@@ -4,6 +4,10 @@ icon: "clock-rotate-left"
 description: "Changes to the API, newest first."
 ---
 
+<Update label="2026-12-07">
+- `POST /polls/{pollId}/schedule` schedules a poll on one of its options, as finalizing it in the app does. `notify` chooses who Rallly emails the time to: `none` (the default), `all` participants with an email address, or the `selected` participants listed in `notifyParticipantIds`. The `poll.scheduled` webhook carries the resolved `notifyParticipantIds`. New error codes: `OPTION_NOT_FOUND`, `UNKNOWN_PARTICIPANT`, `POLL_ALREADY_SCHEDULED`, `CONFERENCING_MISSING_PERMISSION`, `CONFERENCING_CANNOT_HOST` and `CONFERENCING_FAILED`.
+</Update>
+
 <Update label="2026-12-06">
 `GET /polls/{pollId}/invites` lists the invites to a poll, oldest first, including those sent from the app. Each carries its personal `inviteUrl`, `openedAt`, and the `participantId` of the response made through it, or `null` while the invite is pending. Invites removed in the app are left out.
 </Update>

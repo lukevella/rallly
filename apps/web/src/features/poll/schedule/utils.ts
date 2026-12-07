@@ -1,3 +1,4 @@
+import type { ScheduleNotify } from "@/features/poll/schedule/types";
 import {
   calendarDateToUTCMidnight,
   getCalendarDate,
@@ -44,4 +45,34 @@ export function getScheduledEventTimes({
     end: new Date(start.getTime() + DAY_MS),
     timeZone: null,
   };
+}
+
+/**
+ * The participants a schedule request notifies. Only a participant with an
+ * email can be notified, so the others are left out of every mode. Returns
+ * null when a selected id is not a participant of the poll.
+ */
+export function resolveNotifyParticipantIds({
+  notify,
+  participants,
+}: {
+  notify: ScheduleNotify;
+  participants: { id: string; email: string | null }[];
+}) {
+  switch (notify.mode) {
+    case "none":
+      return [];
+    case "all":
+      return participants.filter((p) => p.email).map((p) => p.id);
+    case "selected": {
+      const selected = new Set(notify.participantIds);
+      const known = new Set(participants.map((p) => p.id));
+      if (notify.participantIds.some((id) => !known.has(id))) {
+        return null;
+      }
+      return participants
+        .filter((p) => p.email && selected.has(p.id))
+        .map((p) => p.id);
+    }
+  }
 }
