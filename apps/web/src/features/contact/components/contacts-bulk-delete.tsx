@@ -23,6 +23,7 @@ import {
 import { Trans, useTranslation } from "@/i18n/client";
 import { deleteContactsAction } from "../actions";
 import { useContactsNavigation } from "../client";
+import { CONTACTS_BULK_DELETE_MAX_IDS } from "../constants";
 import type { ContactSourceFilter, DeleteContactsInput } from "../schema";
 
 /**
@@ -111,6 +112,18 @@ export function ContactsBulkDelete({
           variant="actionBarDestructive"
           disabled={isNavigating}
           onClick={() => {
+            const ids =
+              selection.mode === "all" ? selection.excludedIds : selection.ids;
+            if (ids.length > CONTACTS_BULK_DELETE_MAX_IDS) {
+              toast.error(
+                t("contactsDeleteTooMany", {
+                  defaultValue:
+                    "You can tick or untick up to {max, number} contacts at a time. Use a search or filter with select all instead.",
+                  max: CONTACTS_BULK_DELETE_MAX_IDS,
+                }),
+              );
+              return;
+            }
             const count = getCount(total);
             setConfirming({
               input:
@@ -136,6 +149,12 @@ export function ContactsBulkDelete({
       {/* Outside the bar, which unmounts when the selection clears */}
       <Dialog
         {...dialog.dialogProps}
+        onOpenChange={(open) => {
+          // The result belongs to this confirmation, so it stays until then.
+          if (!deleteContacts.isPending) {
+            dialog.dialogProps.onOpenChange(open);
+          }
+        }}
         onOpenChangeComplete={(open) => {
           // The button that opened the dialog went with the selection, and
           // the rows may be gone too.
@@ -184,7 +203,10 @@ export function ContactsBulkDelete({
             >
               <Trans i18nKey="delete" defaults="Delete" />
             </Button>
-            <DialogClose render={<Button />}>
+            <DialogClose
+              render={<Button />}
+              disabled={deleteContacts.isPending}
+            >
               <Trans i18nKey="cancel" defaults="Cancel" />
             </DialogClose>
           </DialogFooter>

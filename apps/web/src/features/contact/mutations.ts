@@ -98,10 +98,10 @@ class MoreThanConfirmedError extends Error {
 }
 
 /**
- * Deletes ticked contacts, or everything matching a search and filter. An
- * edit can bring an older contact into the filter after the confirmation
- * counted it, so deleting more than was confirmed rolls back and returns the
- * real count to confirm instead.
+ * Deletes ticked contacts, or everything matching a search and filter. The
+ * cutoff compares clocks of different servers, so it can let a late contact
+ * through: deleting more than was confirmed rolls back and returns the real
+ * count to confirm instead.
  */
 export async function deleteContacts({
   spaceId,
@@ -129,9 +129,9 @@ export async function deleteContacts({
             source: selection.source === "all" ? undefined : selection.source,
           }),
           id: { notIn: selection.excludedIds },
-          // A contact added since the list was read was never counted in the
-          // confirmation, so it stays.
-          createdAt: { lte: selection.asOf },
+          // A contact added or edited since the list was read may never have
+          // been on it, so it stays.
+          updatedAt: { lte: selection.asOf },
         },
       });
       if (deleted.count > selection.confirmedCount) {

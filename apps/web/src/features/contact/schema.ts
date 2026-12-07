@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { CONTACTS_BULK_DELETE_MAX_IDS } from "./constants";
 
 export const contactSources = [
   "manual",
@@ -58,7 +59,9 @@ export const deleteContactSchema = z.object({
   id: z.string().min(1),
 });
 
-const contactIdsSchema = z.array(z.string().min(1)).max(1000);
+const contactIdsSchema = z
+  .array(z.string().min(1))
+  .max(CONTACTS_BULK_DELETE_MAX_IDS);
 
 /** The space whose list was on screen when the delete was confirmed. */
 const confirmedSpaceIdSchema = z.string().min(1);
@@ -80,7 +83,7 @@ export const deleteContactsSchema = z.discriminatedUnion("mode", [
     excludedIds: contactIdsSchema,
     query: z.string().min(1).optional(),
     source: contactSourceFilterValueSchema,
-    /** When the list was read; contacts added since are kept. */
+    /** When the list was read; contacts added or edited since are kept. */
     asOf: z.date(),
     /** The number the confirmation showed; never delete more than this. */
     confirmedCount: z.number().int().min(1),
