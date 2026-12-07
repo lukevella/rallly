@@ -46,8 +46,8 @@ Elke planningspoll is geschikt. In deze stappen gebruiken we [Rallly](/schedulin
 3. Klik op **Locatie toevoegen** of klik op **Videogesprek toevoegen** om Rallly bij het afronden een Google Meet-, Zoom-, Microsoft Teams- of Webex-link te laten maken. Je moet die dienst eerst koppelen onder **Instellingen**.
 4. Klik op **Beschrijving toevoegen** en vermeld hoe lang het evenement duurt en vóór welke datum mensen moeten reageren. Rallly handhaaft deze datum niet, dus je moet zelf opvolgen.
 5. Stel de **Duur** in en selecteer je opties in de agenda.
-6. Laat **E-mail verplicht** ingeschakeld, zodat iedereen de agenda-uitnodiging kan ontvangen, en laat **Stemopties** ingesteld op ja, optioneel en nee.
-7. Klik op **Poll maken**.
+6. Laat **E-mail vereisen** ingeschakeld, zodat iedereen de agenda-uitnodiging kan ontvangen, en laat **Reactie-opties** ingesteld op ja, optioneel en nee.
+7. Klik op **Poll aanmaken**.
 
 ![Het formulier voor een nieuwe poll in Rallly met een titel, een duur van twee uur en drie geselecteerde datums](/static/images/thesis-defense/create-poll.png)
 
@@ -92,7 +92,7 @@ Vier mensen reageren binnen drie dagen en ze e-mailt de vijfde. Geen enkele opti
 <PostFaq>
   <FaqItem question="Hoe ver van tevoren moet je een proefschriftverdediging plannen?">Verstuur je poll minstens vier weken vóór de vroegst mogelijke datum en begin eerder als je commissie groot is. De aankondigingstermijnen van je programma kunnen meer tijd vereisen.</FaqItem>
   <FaqItem question="Hoeveel datums moet je aanbieden?">Tussen de 5 en 10, verspreid over verschillende dagen. Je kunt later meer toevoegen als geen ervan past.</FaqItem>
-  <FaqItem question="Wat als een commissielid niet reageert?">Neem na drie dagen rechtstreeks contact op. Als je e-mailuitnodigingen gebruikt, die onderdeel zijn van Rallly Pro, kun je zien wie de poll heeft geopend en wie heeft gereageerd.</FaqItem>
+  <FaqItem question="Wat als een commissielid niet reageert?">Neem na drie dagen rechtstreeks contact op. Als je e-mailuitnodigingen gebruikt, kun je zien wie de poll heeft geopend en wie heeft gereageerd.</FaqItem>
   <FaqItem question="Hebben commissieleden een Rallly-account nodig?">Nee. Ze openen de link, vullen hun naam en e-mailadres in en kiezen de tijden die voor hen werken.</FaqItem>
   <FaqItem question="Kan een coördinator een verdediging voor een student plannen?">Ja. Maak de poll zelf en voeg de promovendus toe als een van de mensen die reageert. De antwoorden komen bij jou binnen en jij stelt de uiteindelijke datum vast.</FaqItem>
   <FaqItem question="Is Rallly hiervoor gratis?">Ja. Polls maken, antwoorden verzamelen en polls afronden zijn gratis. Met een gratis account kun je drie polls tegelijk open hebben en met Rallly Pro verdwijnt die limiet.</FaqItem>

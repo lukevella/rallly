@@ -23,7 +23,7 @@ import { Trans, useTranslation } from "@/i18n/client";
 import { createContactAction, updateContactAction } from "../actions";
 import { createContactSchema } from "../schema";
 
-type EditableContact = { id: string; email: string; name: string | null };
+type EditableContact = { id: string; email: string; name: string };
 
 /** Adds a contact, or edits `contact` when one is given. */
 export function ContactFormDialog({
@@ -128,9 +128,9 @@ function ContactForm({
               <Input
                 {...field}
                 id={`${id}-name`}
-                value={field.value ?? ""}
                 autoFocus
                 autoComplete="off"
+                aria-required
                 aria-invalid={fieldState.invalid}
                 aria-describedby={
                   fieldState.invalid ? `${id}-name-error` : undefined
@@ -138,10 +138,14 @@ function ContactForm({
                 {...passwordManagerIgnoreProps}
               />
               {fieldState.invalid ? (
-                <FieldError
-                  id={`${id}-name-error`}
-                  errors={[fieldState.error]}
-                />
+                <FieldError id={`${id}-name-error`} errors={[fieldState.error]}>
+                  {fieldState.error?.type === "too_small" ? (
+                    <Trans
+                      i18nKey="contactNameRequired"
+                      defaults="Name is required"
+                    />
+                  ) : null}
+                </FieldError>
               ) : null}
             </Field>
           )}
@@ -160,6 +164,7 @@ function ContactForm({
                 type="email"
                 inputMode="email"
                 autoComplete="off"
+                aria-required
                 aria-invalid={fieldState.invalid}
                 aria-describedby={
                   fieldState.invalid ? `${id}-email-error` : undefined

@@ -6,10 +6,16 @@ import { AppError } from "@/lib/errors/app-error";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
-import { createContact, deleteContact, updateContact } from "./mutations";
+import {
+  createContact,
+  deleteContact,
+  deleteContacts,
+  updateContact,
+} from "./mutations";
 import {
   createContactSchema,
   deleteContactSchema,
+  deleteContactsSchema,
   updateContactSchema,
 } from "./schema";
 import { canUseContacts } from "./utils";
@@ -103,6 +109,37 @@ export const deleteContactAction = authActionClient
 
     // A contact someone else already deleted is gone either way.
     refresh();
+
+    return result;
+  });
+
+export const deleteContactsAction = authActionClient
+  .metadata({ actionName: "delete_contacts" })
+  .inputSchema(deleteContactsSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const space = await requireContactsSpace(ctx.user);
+
+    // The active space is shared by every tab, so it can change under a list
+    // that is still on screen. "All" names no contacts, so without this it
+    // would delete the other space's.
+    if (parsedInput.spaceId !== space.id) {
+      refresh();
+      return { ok: false, reason: "space_changed" } as const;
+    }
+
+    const result = await deleteContacts({
+      spaceId: space.id,
+      selection: parsedInput,
+    });
+
+    if (result.ok) {
+      track(ctx.user, {
+        event: "contacts:contacts_bulk_delete",
+        properties: { count: result.count, mode: parsedInput.mode },
+        groups: { space: space.id },
+      });
+      refresh();
+    }
 
     return result;
   });

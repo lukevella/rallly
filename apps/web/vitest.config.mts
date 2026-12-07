@@ -11,6 +11,9 @@ export default defineConfig({
     exclude: ["**/node_modules/**", "**/*.spec.ts"],
     setupFiles: ["./src/test/setup.ts"],
     css: true,
+    // Node resolves intl-messageformat to its CommonJS build, whose default
+    // export isn't the constructor, and every ICU message then renders raw.
+    server: { deps: { inline: ["i18next-icu", "intl-messageformat"] } },
     // Non-UTC, non-integer offset so code that omits an explicit timeZone fails
     // loudly instead of passing by luck on a UTC runner.
     env: { TZ: "Asia/Kathmandu" },

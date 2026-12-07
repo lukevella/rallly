@@ -7,7 +7,6 @@ excerpt: >-
   zkoušky: co nejdřív ověřit, koho oslovit, kolik termínů nabídnout a co dělat,
   když žádný termín nevyhovuje.
 ---
-
 Naplánovat obhajobu diplomové nebo disertační práce znamená najít jeden termín, který vyhovuje celé komisi, jejíž členové spolu jen zřídka sdílejí kalendář. Jeden z nich často bývá externím oponentem z jiné země. Ať už jste kandidátem, nebo koordinátorem, který obhajobu zařizuje, úkol je stejný.
 
 Tento návod vás provede celým postupem krok za krokem – od kontroly předpisů až po potvrzení termínu.
@@ -43,11 +42,11 @@ Postačí jakákoli anketa pro plánování termínu. V tomto návodu použijeme
 
 1. Přihlaste se do Rallly a přejděte na [Vytvořit anketu](https://app.rallly.co/new). Bezplatný účet stačí, ale budete ho potřebovat k dokončení termínu.
 2. Přidejte název, například „Obhajoba Ph.D., biologie, duben“. Název a popis uvidí každý, kdo má odkaz, proto do nich neuvádějte názvy prací pod embargem.
-3. Klikněte na **Přidat místo** nebo na **Přidat videohovor**, pokud chcete, aby Rallly při dokončení termínu vytvořilo odkaz pro Google Meet, Zoom, Microsoft Teams nebo Webex. Tuto službu nejdřív musíte připojit v části **Nastavení**.
+3. Klikněte na **Přidat umístění** nebo na **Přidat videohovor**, pokud chcete, aby Rallly při dokončení termínu vytvořilo odkaz pro Google Meet, Zoom, Microsoft Teams nebo Webex. Tuto službu nejdřív musíte připojit v části **Nastavení**.
 4. Klikněte na **Přidat popis** a uveďte délku události a datum, do kdy mají lidé odpovědět. Rallly toto datum nevynucuje, takže je na vás, abyste se případně připomněli.
-5. Nastavte **Délku** a v kalendáři vyberte své možnosti.
-6. Nechte zapnutou možnost **Vyžadovat e-mail**, aby všichni mohli dostat pozvánku do kalendáře, a ponechte zapnuté **Hlasovací možnosti** Ano, Pokud je to nutné a Ne.
-7. Klikněte na **Vytvořit anketu**.
+5. Nastavte **Dobu trvání** a v kalendáři vyberte své možnosti.
+6. Nechte zapnutou možnost **Vyžadovat e-mail**, aby všichni mohli dostat pozvánku do kalendáře, a ponechte **Možnosti odpovědí** Ano, Pokud je to nutné a Ne.
+7. Klikněte na **Vytvořit hlasování**.
 
 ![Formulář nové ankety v Rallly s názvem, dvouhodinovou délkou a vybranými třemi termíny](/static/images/thesis-defense/create-poll.png)
 
@@ -92,7 +91,7 @@ Koordinátorka začátkem dubna zkontroluje předpisy. Všichni se musí zúčas
 <PostFaq>
   <FaqItem question="Jak dlouho předem naplánovat obhajobu diplomové nebo disertační práce?">Anketu odešlete nejméně čtyři týdny před nejbližším možným termínem, u velké komise ještě dříve. Lhůty stanovené vaším studijním programem mohou vyžadovat delší předstih.</FaqItem>
   <FaqItem question="Kolik termínů nabídnout?">Mezi 5 a 10, rozložených do různých dnů. Pokud žádný z nich nebude vyhovovat, můžete později přidat další.</FaqItem>
-  <FaqItem question="Co když člen komise neodpoví?">Po třech dnech ho kontaktujte přímo. Pokud používáte e-mailové pozvánky, které jsou součástí Rallly Pro, uvidíte, kdo anketu otevřel a kdo odpověděl.</FaqItem>
+  <FaqItem question="Co když člen komise neodpoví?">Po třech dnech ho kontaktujte přímo. Pokud používáte e-mailové pozvánky, uvidíte, kdo anketu otevřel a kdo odpověděl.</FaqItem>
   <FaqItem question="Potřebují členové komise účet Rallly?">Ne. Otevřou odkaz, zadají své jméno a e-mail a vyberou termíny, které jim vyhovují.</FaqItem>
   <FaqItem question="Může koordinátor naplánovat obhajobu za studenta?">Ano. Vytvořte anketu sami a zahrňte kandidáta mezi lidi, kteří mají odpovědět. Odpovědi se vrátí vám a vy stanovíte konečný termín.</FaqItem>
   <FaqItem question="Je Rallly pro tento účel zdarma?">Ano. Vytváření anket, shromažďování odpovědí i dokončení termínu jsou zdarma. Bezplatný účet může mít současně otevřené tři ankety a Rallly Pro tento limit odstraňuje.</FaqItem>

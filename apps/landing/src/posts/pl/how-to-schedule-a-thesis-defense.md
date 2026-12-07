@@ -1,14 +1,14 @@
 ---
-title: Jak zaplanować obronę pracy doktorskiej
+title: Jak zaplanować obronę pracy dyplomowej lub rozprawy doktorskiej
 date: '2026-11-11'
 category: Guides
 excerpt: >-
-  Jak ustalić termin obrony pracy doktorskiej lub rozprawy: co sprawdzić
-  najpierw, kogo zapytać, ile terminów zaproponować i co zrobić, gdy żaden
-  termin nie pasuje.
+  Jak ustalić termin obrony pracy dyplomowej lub rozprawy doktorskiej: co
+  sprawdzić najpierw, kogo zapytać, ile terminów zaproponować i co zrobić, gdy
+  żaden termin nie pasuje.
 ---
 
-Ustalenie terminu obrony pracy doktorskiej lub rozprawy oznacza znalezienie jednego terminu, który będzie pasował całej komisji, a jej członkowie rzadko mają wspólny kalendarz. Często jedna z tych osób jest recenzentem zewnętrznym mieszkającym w innym kraju. Niezależnie od tego, czy jesteś doktorantem, czy koordynatorem organizującym obronę w jego imieniu, zadanie wygląda tak samo.
+Ustalenie terminu obrony pracy dyplomowej lub rozprawy doktorskiej oznacza znalezienie jednego terminu, który będzie pasował całej komisji, a jej członkowie rzadko mają wspólny kalendarz. Często jedna z tych osób jest recenzentem zewnętrznym mieszkającym w innym kraju. Niezależnie od tego, czy jesteś osobą zdającą egzamin, czy koordynatorem organizującym obronę w jej imieniu, zadanie wygląda tak samo.
 
 Ten poradnik przeprowadzi Cię przez cały proces krok po kroku — od sprawdzenia zasad po potwierdzenie terminu.
 
@@ -27,7 +27,7 @@ Zacznij co najmniej cztery tygodnie przed najwcześniejszym terminem, w którym 
 
 ## Kogo uwzględnić w ankiecie
 
-Zapytaj tylko osoby, które muszą być obecne — zwykle doktoranta, promotora oraz recenzentów lub członków komisji. Pomijaj publiczność i osoby, których obecność jest opcjonalna, a gdy termin zostanie ustalony, po prostu im go przekaż.
+Zapytaj tylko osoby, które muszą być obecne — zwykle osobę zdającą, promotora oraz recenzentów lub członków komisji. Pomijaj publiczność i osoby, których obecność jest opcjonalna, a gdy termin zostanie ustalony, po prostu im go przekaż.
 
 Każda dodatkowa osoba utrudnia znalezienie wspólnego terminu. Zwykle nie możesz zmienić wielkości komisji, ale możesz odpowiednio zaplanować działania. Jeśli komisja jest duża, zacznij wcześniej i jeszcze przed wysłaniem ankiety ustal, czy któraś z osób może uczestniczyć zdalnie.
 
@@ -43,10 +43,10 @@ Możesz użyć dowolnej ankiety do ustalania terminu. Poniższe kroki dotyczą s
 
 1. Zaloguj się do Rallly i przejdź do strony [Utwórz ankietę](https://app.rallly.co/new). Wystarczy bezpłatne konto, ale będzie Ci potrzebne do zatwierdzenia terminu.
 2. Dodaj tytuł, na przykład „Obrona doktoratu, biologia, kwiecień”. Każdy, kto ma link, może zobaczyć tytuł i opis, dlatego nie podawaj tytułów prac objętych embargiem.
-3. Kliknij **Dodaj lokalizację** albo kliknij **Dodaj wideorozmowę**, aby Rallly utworzyło link do Google Meet, Zoom, Microsoft Teams lub Webex po zatwierdzeniu terminu. Najpierw musisz połączyć tę usługę w sekcji **Ustawienia**.
+3. Kliknij **Dodaj lokalizację** albo kliknij **Dodaj rozmowę wideo**, aby Rallly utworzyło link do Google Meet, Zoom, Microsoft Teams lub Webex po zatwierdzeniu terminu. Najpierw musisz połączyć tę usługę w sekcji **Ustawienia**.
 4. Kliknij **Dodaj opis** i napisz, jak długo potrwa wydarzenie oraz do kiedy należy udzielić odpowiedzi. Rallly nie wymusza tej daty, więc musisz samodzielnie dopilnować odpowiedzi.
 5. Ustaw **Czas trwania** i wybierz opcje w kalendarzu.
-6. Pozostaw włączoną opcję **Wymagaj adresu e-mail**, aby każdy mógł otrzymać zaproszenie do kalendarza, i pozostaw włączone **Opcje głosowania**: tak, w razie potrzeby i nie.
+6. Pozostaw włączoną opcję **Wymagaj adresu e-mail**, aby każdy mógł otrzymać zaproszenie do kalendarza, i pozostaw włączone **Opcje odpowiedzi**: tak, w razie potrzeby i nie.
 7. Kliknij **Utwórz ankietę**.
 
 ![Nowy formularz ankiety w Rallly z tytułem, czasem trwania wynoszącym dwie godziny i trzema wybranymi terminami](/static/images/thesis-defense/create-poll.png)
@@ -90,10 +90,10 @@ W ciągu trzech dni odpowiadają cztery osoby, więc koordynator wysyła wiadomo
 ## Często zadawane pytania
 
 <PostFaq>
-  <FaqItem question="Z jakim wyprzedzeniem należy zaplanować obronę pracy doktorskiej?">Wyślij ankietę co najmniej cztery tygodnie przed najwcześniejszym możliwym terminem, a w przypadku dużej komisji — jeszcze wcześniej. Okresy uprzedzenia wymagane przez program mogą oznaczać, że potrzebujesz więcej czasu.</FaqItem>
+  <FaqItem question="Z jakim wyprzedzeniem należy zaplanować obronę pracy dyplomowej lub rozprawy doktorskiej?">Wyślij ankietę co najmniej cztery tygodnie przed najwcześniejszym możliwym terminem, a w przypadku dużej komisji — jeszcze wcześniej. Okresy uprzedzenia wymagane przez program mogą oznaczać, że potrzebujesz więcej czasu.</FaqItem>
   <FaqItem question="Ile terminów należy zaproponować?">Od 5 do 10, rozłożonych na różne dni. Jeśli żaden nie będzie pasował, możesz później dodać kolejne.</FaqItem>
-  <FaqItem question="Co zrobić, jeśli członek komisji nie odpowiada?">Skontaktuj się z nim bezpośrednio po trzech dniach. Jeśli korzystasz z zaproszeń e-mailowych, które są częścią Rallly Pro, możesz sprawdzić, kto otworzył ankietę i kto odpowiedział.</FaqItem>
+  <FaqItem question="Co zrobić, jeśli członek komisji nie odpowiada?">Skontaktuj się z nim bezpośrednio po trzech dniach. Jeśli korzystasz z zaproszeń e-mailowych, możesz sprawdzić, kto otworzył ankietę i kto odpowiedział.</FaqItem>
   <FaqItem question="Czy członkowie komisji potrzebują konta Rallly?">Nie. Otwierają link, wpisują swoje imię i nazwisko oraz adres e-mail, a następnie wybierają pasujące im terminy.</FaqItem>
-  <FaqItem question="Czy koordynator może zaplanować obronę za doktoranta?">Tak. Utwórz ankietę samodzielnie i uwzględnij doktoranta jako jedną z osób udzielających odpowiedzi. Odpowiedzi trafią do Ciebie, a Ty ustalisz ostateczny termin.</FaqItem>
+  <FaqItem question="Czy koordynator może zaplanować obronę za osobę zdającą?">Tak. Utwórz ankietę samodzielnie i uwzględnij tę osobę jako jedną z osób udzielających odpowiedzi. Odpowiedzi trafią do Ciebie, a Ty ustalisz ostateczny termin.</FaqItem>
   <FaqItem question="Czy Rallly jest bezpłatne w takim zastosowaniu?">Tak. Tworzenie ankiet, zbieranie odpowiedzi i zatwierdzanie terminów są bezpłatne. Na bezpłatnym koncie mogą być jednocześnie otwarte trzy ankiety, a Rallly Pro usuwa ten limit.</FaqItem>
 </PostFaq>

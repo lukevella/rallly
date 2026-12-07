@@ -1,0 +1,393 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { prisma } from "@rallly/database";
+import { createUserInDb, loginWithEmail } from "./test-utils";
+
+const runId = Date.now().toString(36);
+const createdUserIds: string[] = [];
+
+async function createContactsSpace(name: string, names: string[]) {
+  const email = `${name}-${runId}@example.com`;
+  const user = await createUserInDb({ email, name });
+  createdUserIds.push(user.id);
+  const space = await prisma.space.findFirstOrThrow({
+    where: { ownerId: user.id },
+  });
+  await addContacts(space.id, names);
+  return { email, spaceId: space.id, userId: user.id };
+}
+
+/** Another space of the same user, which isn't the active one. */
+async function addSecondSpace({
+  userId,
+  spaceId,
+}: {
+  userId: string;
+  spaceId: string;
+}) {
+  await prisma.spaceMember.updateMany({
+    where: { userId, spaceId },
+    data: { lastSelectedAt: new Date() },
+  });
+  const space = await prisma.space.create({
+    data: {
+      name: "Second space",
+      ownerId: userId,
+      tier: "hobby",
+      members: {
+        create: { userId, role: "ADMIN", lastSelectedAt: new Date(0) },
+      },
+    },
+  });
+  await addContacts(space.id, people(4));
+  return space.id;
+}
+
+async function addContacts(spaceId: string, names: string[]) {
+  await prisma.contact.createMany({
+    data: names.map((name) => ({
+      spaceId,
+      name,
+      source: "manual",
+      email: `${name.toLowerCase().replace(/\s/g, "-")}@example.com`,
+    })),
+  });
+}
+
+// Zero padded, so the list's order by name matches the numbering.
+function people(count: number) {
+  return Array.from(
+    { length: count },
+    (_, i) => `Person ${String(i + 1).padStart(2, "0")}`,
+  );
+}
+
+async function contactNames(spaceId: string) {
+  const contacts = await prisma.contact.findMany({
+    where: { spaceId },
+    orderBy: { name: "asc" },
+    select: { name: true },
+  });
+  return contacts.map((contact) => contact.name);
+}
+
+function contactCheckbox(page: Page, name: string) {
+  return page
+    .locator("#main-content")
+    .getByRole("checkbox", { name: `Select ${name}` });
+}
+
+function bulkActions(page: Page) {
+  return page.getByRole("group", { name: "Bulk actions" });
+}
+
+async function gotoContacts(page: Page, email: string) {
+  await loginWithEmail(page, { email });
+  await page.goto("/contacts");
+  await page.getByRole("heading", { name: "Contacts" }).waitFor();
+}
+
+test.afterAll(async () => {
+  await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
+});
+
+test("a contact can't be added or saved without a name", async ({ page }) => {
+  const { email, spaceId } = await createContactsSpace("name-required", []);
+  await gotoContacts(page, email);
+
+  await page.getByRole("button", { name: "Add contact" }).first().click();
+  const addDialog = page.getByRole("dialog", { name: "Add contact" });
+  const addName = addDialog.getByRole("textbox", { name: "Name" });
+  await expect(addName).toHaveAttribute("aria-required", "true");
+  await addName.fill("   ");
+  await addDialog
+    .getByRole("textbox", { name: "Email" })
+    .fill("jessie@example.com");
+  await addDialog.getByRole("button", { name: "Add contact" }).click();
+  await expect(addDialog.getByText("Name is required")).toBeVisible();
+
+  await addName.fill("Jessie Smith");
+  await addDialog.getByRole("button", { name: "Add contact" }).click();
+  await expect(addDialog).toBeHidden();
+
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Jessie Smith" })
+    .getByRole("button", { name: "More options" })
+    .click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  const editDialog = page.getByRole("dialog", { name: "Edit contact" });
+  await editDialog.getByRole("textbox", { name: "Name" }).fill("");
+  await editDialog.getByRole("button", { name: "Save" }).click();
+  await expect(editDialog.getByText("Name is required")).toBeVisible();
+  expect(await contactNames(spaceId)).toEqual(["Jessie Smith"]);
+});
+
+test.describe("Deleting contacts in bulk", () => {
+  test("deletes ticked contacts across pages", async ({ page }) => {
+    const { email, spaceId } = await createContactsSpace(
+      "bulk-pages",
+      people(53),
+    );
+    await gotoContacts(page, email);
+
+    await contactCheckbox(page, "Person 02").click();
+    await page.getByRole("link", { name: "Next" }).click();
+    await contactCheckbox(page, "Person 51").click();
+    await expect(bulkActions(page)).toContainText("2 selected");
+
+    await bulkActions(page).getByRole("button", { name: "Delete" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("2 contacts");
+    await dialog.getByRole("button", { name: "Delete" }).click();
+
+    await expect(page.getByText("2 contacts deleted")).toBeVisible();
+    await expect(bulkActions(page)).toBeHidden();
+    await expect(contactCheckbox(page, "Person 51")).toBeHidden();
+    expect(await contactNames(spaceId)).toEqual(
+      people(53).filter((name) => name !== "Person 02" && name !== "Person 51"),
+    );
+  });
+
+  test("deletes everything matching the search, and nothing else", async ({
+    page,
+  }) => {
+    const other = await createContactsSpace("bulk-other", people(1));
+    const { email, spaceId } = await createContactsSpace("bulk-matching", [
+      ...people(55),
+      "Someone Else",
+    ]);
+    await gotoContacts(page, email);
+
+    await page.getByRole("searchbox").fill("person");
+    await page.waitForURL(/q=person/);
+    await expect(contactCheckbox(page, "Someone Else")).toBeHidden();
+
+    await contactCheckbox(page, "Person 01").click();
+    await bulkActions(page)
+      .getByRole("button", { name: "Select all 55" })
+      .click();
+    await contactCheckbox(page, "Person 03").click();
+    await expect(bulkActions(page)).toContainText("54 selected");
+
+    await bulkActions(page).getByRole("button", { name: "Delete" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("54 contacts");
+
+    // Added by a teammate after the count was shown.
+    await addContacts(spaceId, ["Late Person"]);
+    await dialog.getByRole("button", { name: "Delete" }).click();
+
+    await expect(page.getByText("54 contacts deleted")).toBeVisible();
+    expect(await contactNames(spaceId)).toEqual([
+      "Late Person",
+      "Person 03",
+      "Someone Else",
+    ]);
+    expect(await contactNames(other.spaceId)).toEqual(["Person 01"]);
+  });
+
+  test("keeps keyboard focus on the page after deleting every contact", async ({
+    page,
+  }) => {
+    const { email } = await createContactsSpace("bulk-empty", people(3));
+    await gotoContacts(page, email);
+
+    await contactCheckbox(page, "Person 01").click();
+    await bulkActions(page)
+      .getByRole("button", { name: "Select all 3" })
+      .click();
+    await bulkActions(page).getByRole("button", { name: "Delete" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Delete" })
+      .click();
+
+    await expect(page.getByText("No contacts yet")).toBeVisible();
+    await expect(page.locator("[data-slot=list-selection-area]")).toBeFocused();
+  });
+
+  test("clears the selection when the search changes", async ({ page }) => {
+    const { email } = await createContactsSpace("bulk-search", people(3));
+    await gotoContacts(page, email);
+
+    await contactCheckbox(page, "Person 01").click();
+    await expect(bulkActions(page)).toBeVisible();
+
+    await page.getByRole("searchbox").fill("Person 0");
+    await page.waitForURL(/q=Person/);
+    await expect(bulkActions(page)).toBeHidden();
+    await expect(contactCheckbox(page, "Person 01")).not.toBeChecked();
+  });
+
+  test("a contact deleted from its own menu leaves the selection", async ({
+    page,
+  }) => {
+    const { email } = await createContactsSpace("bulk-forget", people(3));
+    await gotoContacts(page, email);
+
+    await contactCheckbox(page, "Person 01").click();
+    await contactCheckbox(page, "Person 02").click();
+    await page
+      .getByRole("listitem")
+      .filter({ hasText: "Person 01" })
+      .getByRole("button", { name: "More options" })
+      .click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Delete" })
+      .click();
+
+    await expect(contactCheckbox(page, "Person 01")).toBeHidden();
+    await expect(bulkActions(page)).toContainText("1 selected");
+  });
+
+  test("deletes nothing when another tab switched space", async ({ page }) => {
+    const { email, spaceId, userId } = await createContactsSpace(
+      "bulk-tabs",
+      people(3),
+    );
+    const secondSpaceId = await addSecondSpace({ userId, spaceId });
+    await gotoContacts(page, email);
+
+    await contactCheckbox(page, "Person 01").click();
+    await bulkActions(page)
+      .getByRole("button", { name: "Select all 3" })
+      .click();
+    await bulkActions(page).getByRole("button", { name: "Delete" }).click();
+
+    // What switching space in another tab does.
+    await prisma.spaceMember.updateMany({
+      where: { userId, spaceId: secondSpaceId },
+      data: { lastSelectedAt: new Date(Date.now() + 1000) },
+    });
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Delete" })
+      .click();
+
+    await expect(
+      page.getByText("You switched to another space. Nothing was deleted."),
+    ).toBeVisible();
+    await expect(bulkActions(page)).toBeHidden();
+    expect(await contactNames(spaceId)).toHaveLength(3);
+    expect(await contactNames(secondSpaceId)).toHaveLength(4);
+  });
+
+  test("clears the selection when the space changes", async ({ page }) => {
+    const { email, spaceId, userId } = await createContactsSpace(
+      "bulk-switch",
+      people(3),
+    );
+    await addSecondSpace({ userId, spaceId });
+    await gotoContacts(page, email);
+
+    await contactCheckbox(page, "Person 01").click();
+    await bulkActions(page)
+      .getByRole("button", { name: "Select all 3" })
+      .click();
+
+    await page.getByRole("button", { name: "Personal" }).click();
+    await page.getByRole("menuitemradio", { name: "Second space" }).click();
+    await expect(contactCheckbox(page, "Person 04")).toBeVisible();
+    await expect(contactCheckbox(page, "Person 04")).not.toBeChecked();
+    await expect(bulkActions(page)).toBeHidden();
+  });
+
+  test("asks again when more contacts match than were confirmed", async ({
+    page,
+  }) => {
+    const { email, spaceId } = await createContactsSpace("bulk-count", [
+      ...people(3),
+      "Someone Else",
+      "Unrelated",
+    ]);
+    await loginWithEmail(page, { email });
+    await page.goto("/contacts?q=person");
+
+    await contactCheckbox(page, "Person 01").click();
+    await bulkActions(page)
+      .getByRole("button", { name: "Select all 3" })
+      .click();
+    await bulkActions(page).getByRole("button", { name: "Delete" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("3 contacts");
+
+    // One more match that looks older than the list, as it can when the
+    // server that saved it has a slow clock.
+    await prisma.contact.updateMany({
+      where: { spaceId, name: "Someone Else" },
+      data: { name: "Renamed Person", updatedAt: new Date(0) },
+    });
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await expect(dialog).toContainText("4 contacts");
+    expect(await contactNames(spaceId)).toHaveLength(5);
+
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByText("4 contacts deleted")).toBeVisible();
+    expect(await contactNames(spaceId)).toEqual(["Unrelated"]);
+  });
+
+  test("keeps a contact edited into the search after the list was read", async ({
+    page,
+  }) => {
+    const { email, spaceId } = await createContactsSpace("bulk-edited", [
+      ...people(3),
+      "Someone Else",
+    ]);
+    await loginWithEmail(page, { email });
+    await page.goto("/contacts?q=person");
+
+    await contactCheckbox(page, "Person 01").click();
+    await bulkActions(page)
+      .getByRole("button", { name: "Select all 3" })
+      .click();
+    await bulkActions(page).getByRole("button", { name: "Delete" }).click();
+
+    // One contact leaves as another joins, so the count alone looks right.
+    await prisma.contact.deleteMany({ where: { spaceId, name: "Person 03" } });
+    await prisma.contact.updateMany({
+      where: { spaceId, name: "Someone Else" },
+      data: { name: "Renamed Person" },
+    });
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Delete" })
+      .click();
+
+    await expect(page.getByText("2 contacts deleted")).toBeVisible();
+    expect(await contactNames(spaceId)).toEqual(["Renamed Person"]);
+  });
+
+  test("keeps the confirmation open while deleting", async ({ page }) => {
+    const { email } = await createContactsSpace("bulk-pending", people(3));
+    await gotoContacts(page, email);
+
+    await contactCheckbox(page, "Person 01").click();
+    await bulkActions(page).getByRole("button", { name: "Delete" }).click();
+
+    let finishDelete = () => {};
+    const held = new Promise<void>((resolve) => {
+      finishDelete = resolve;
+    });
+    await page.route("**/contacts*", async (route) => {
+      if (route.request().method() === "POST") {
+        await held;
+      }
+      await route.continue();
+    });
+    const dialog = page.getByRole("dialog");
+    const request = page.waitForRequest((r) => r.method() === "POST");
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await request;
+
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+
+    finishDelete();
+    await expect(page.getByText("1 contact deleted")).toBeVisible();
+    await expect(dialog).toBeHidden();
+  });
+});

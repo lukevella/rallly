@@ -3,8 +3,7 @@ import {
   CONTACT_NAME_MAX_LENGTH,
   contactEmailSchema,
   contactNameSchema,
-  contactSourceFilterSchema,
-  createContactSchema,
+  deleteContactsSchema,
 } from "./schema";
 
 describe("contactEmailSchema", () => {
@@ -35,8 +34,8 @@ describe("contactNameSchema", () => {
     expect(contactNameSchema.parse("  Jessie Smith ")).toBe("Jessie Smith");
   });
 
-  it.each(["", "   ", null])("stores %j as no name", (name) => {
-    expect(contactNameSchema.parse(name)).toBeNull();
+  it.each(["", "   ", null])("rejects %j", (name) => {
+    expect(contactNameSchema.safeParse(name).success).toBe(false);
   });
 
   it("rejects a name over the limit", () => {
@@ -45,28 +44,45 @@ describe("contactNameSchema", () => {
   });
 });
 
-describe("createContactSchema", () => {
-  it("accepts a contact with no name", () => {
-    expect(
-      createContactSchema.parse({ email: "jessie@example.com", name: "" }),
-    ).toEqual({ email: "jessie@example.com", name: null });
-  });
-});
+describe("deleteContactsSchema", () => {
+  const all = {
+    mode: "all",
+    spaceId: "space-1",
+    confirmedCount: 3,
+    excludedIds: [],
+    asOf: new Date("2026-12-07T12:00:00Z"),
+  };
+  const some = { mode: "some", spaceId: "space-1" };
+  const ids = (count: number) =>
+    Array.from({ length: count }, (_, i) => `contact-${i}`);
 
-describe("contactSourceFilterSchema", () => {
-  it("accepts a source the list offers", () => {
-    expect(contactSourceFilterSchema.parse("invite")).toBe("invite");
+  it.each([
+    { name: "ticked contacts", input: { ...some, ids: ids(1000) } },
+    { name: "every contact", input: all },
+    {
+      name: "everything matching a search, minus some",
+      input: { ...all, query: "smith", excludedIds: ids(2) },
+    },
+  ])("accepts $name", ({ input }) => {
+    expect(deleteContactsSchema.safeParse(input).success).toBe(true);
   });
 
-  it("falls back to all for a missing, unknown or unoffered source", () => {
-    expect(contactSourceFilterSchema.parse(undefined)).toBe("all");
-    expect(contactSourceFilterSchema.parse("nope")).toBe("all");
-    expect(contactSourceFilterSchema.parse("import")).toBe("all");
-  });
-
-  it("takes the first value of a repeated param", () => {
-    expect(contactSourceFilterSchema.parse(["manual", "invite"])).toBe(
-      "manual",
-    );
+  // An unreadable search must never widen to "delete everything".
+  it.each([
+    { name: "no contacts", input: { ...some, ids: [] } },
+    { name: "too many contacts", input: { ...some, ids: ids(1001) } },
+    { name: "a blank search", input: { ...all, query: "" } },
+    { name: "no cutoff", input: { ...all, asOf: undefined } },
+    {
+      name: "no confirmed count",
+      input: { ...all, confirmedCount: undefined },
+    },
+    { name: "no space", input: { ...all, spaceId: undefined } },
+    {
+      name: "ticked contacts with no space",
+      input: { mode: "some", ids: ids(1) },
+    },
+  ])("rejects $name", ({ input }) => {
+    expect(deleteContactsSchema.safeParse(input).success).toBe(false);
   });
 });

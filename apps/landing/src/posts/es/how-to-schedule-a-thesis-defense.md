@@ -3,9 +3,9 @@ title: Cómo programar la defensa de una tesis
 date: '2026-11-11'
 category: Guides
 excerpt: >-
-  Cómo encontrar una fecha para la defensa de una tesis o tesina: qué comprobar
-  primero, a quién preguntar, cuántas fechas ofrecer y qué hacer cuando ninguna
-  fecha funciona.
+  Cómo encontrar una fecha para la defensa de una tesis o tesina, o para un
+  viva: qué comprobar primero, a quién preguntar, cuántas fechas ofrecer y qué
+  hacer cuando ninguna fecha funciona.
 ---
 
 Programar la defensa de una tesis o tesina consiste en encontrar una fecha que le venga bien a todo un tribunal, y sus miembros rara vez comparten calendario. A menudo, uno de ellos es un examinador externo que está en otro país. Tanto si eres el candidato como si eres el coordinador que se encarga de organizarla, el trabajo es el mismo.
@@ -43,10 +43,10 @@ Te sirve cualquier encuesta de planificación. Estos pasos utilizan [Rallly](/sc
 
 1. Inicia sesión en Rallly y ve a [Crear una encuesta](https://app.rallly.co/new). Con una cuenta gratuita es suficiente, aunque necesitarás una para finalizar la fecha.
 2. Añade un título como «Defensa del doctorado, Biología, abril». Cualquiera que tenga el enlace puede ver el título y la descripción, así que no incluyas títulos de tesis sujetos a embargo.
-3. Haz clic en **Añadir ubicación** o en **Añadir videollamada** para que Rallly cree un enlace de Google Meet, Zoom, Microsoft Teams o Webex cuando finalices la encuesta. Primero tendrás que conectar ese servicio en **Configuración**.
-4. Haz clic en **Añadir descripción** e indica cuánto dura el evento y la fecha límite para responder. Rallly no aplica esta fecha, así que tendrás que encargarte de hacer el seguimiento.
+3. Haz clic en **Añadir ubicación** o en **Añadir videollamada** para que Rallly cree un enlace de Google Meet, Zoom, Microsoft Teams o Webex cuando finalices la encuesta. Primero tendrás que conectar ese servicio en **Ajustes**.
+4. Haz clic en **Agregar descripción** e indica cuánto dura el evento y la fecha límite para responder. Rallly no aplica esta fecha, así que tendrás que encargarte de hacer el seguimiento.
 5. Define la **Duración** y selecciona las opciones en el calendario.
-6. Deja activada la opción **Solicitar correo electrónico**, para que todo el mundo pueda recibir la invitación de calendario, y mantén activadas las opciones de **Votación**: sí, si es necesario y no.
+6. Deja activada la opción **Requerir correo electrónico**, para que todo el mundo pueda recibir la invitación de calendario, y mantén las **Opciones de respuesta**: sí, si es necesario y no.
 7. Haz clic en **Crear encuesta**.
 
 ![El formulario de una nueva encuesta en Rallly, con un título, una duración de dos horas y tres fechas seleccionadas](/static/images/thesis-defense/create-poll.png)
@@ -92,7 +92,7 @@ Cuatro personas responden en tres días y ella escribe por correo electrónico a
 <PostFaq>
   <FaqItem question="¿Con cuánta antelación hay que programar la defensa de una tesis?">Envía la encuesta al menos cuatro semanas antes de la primera fecha posible y con más antelación si el tribunal es grande. Los plazos de aviso de tu programa pueden exigir aún más tiempo.</FaqItem>
   <FaqItem question="¿Cuántas fechas hay que ofrecer?">Entre 5 y 10, repartidas entre distintos días. Puedes añadir más después si ninguna funciona.</FaqItem>
-  <FaqItem question="¿Qué pasa si un miembro del tribunal no responde?">Contacta con esa persona directamente después de tres días. Si utilizas invitaciones por correo electrónico, incluidas en Rallly Pro, puedes ver quién ha abierto la encuesta y quién ha respondido.</FaqItem>
+  <FaqItem question="¿Qué pasa si un miembro del tribunal no responde?">Contacta con esa persona directamente después de tres días. Si utilizas invitaciones por correo electrónico, puedes ver quién ha abierto la encuesta y quién ha respondido.</FaqItem>
   <FaqItem question="¿Necesitan los miembros del tribunal una cuenta de Rallly?">No. Abren el enlace, introducen su nombre y correo electrónico y eligen los horarios que les vienen bien.</FaqItem>
   <FaqItem question="¿Puede un coordinador programar la defensa de un estudiante?">Sí. Crea la encuesta tú mismo e incluye al candidato entre las personas que deben responder. Las respuestas te llegarán a ti y tú fijarás la fecha definitiva.</FaqItem>
   <FaqItem question="¿Es gratis Rallly para esto?">Sí. Crear encuestas, recopilar respuestas y finalizar son acciones gratuitas. Una cuenta gratuita puede tener tres encuestas abiertas a la vez, y Rallly Pro elimina ese límite.</FaqItem>
