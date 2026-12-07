@@ -80,6 +80,15 @@ export function TRPCProvider(props: { children: React.ReactNode }) {
             }),
           );
           break;
+        // Only Google Meet reports this today, so the copy names it.
+        case "CONFERENCING_MISSING_PERMISSION":
+          toast.error(
+            t("actionErrorConferencingMissingPermission", {
+              defaultValue:
+                "Your Google account is connected without the Google Meet permission. Disconnect it in Conferencing settings, then connect it again and select that permission.",
+            }),
+          );
+          break;
         // Only Microsoft Teams reports this today, so the copy names it.
         case "CONFERENCING_CANNOT_HOST":
           toast.error(
@@ -176,6 +185,7 @@ export function TRPCProvider(props: { children: React.ReactNode }) {
       showErrorToast(
         error.data.appError === "INVALID_SESSION" ||
           error.data.appError === "CONFERENCING_NOT_CONNECTED" ||
+          error.data.appError === "CONFERENCING_MISSING_PERMISSION" ||
           error.data.appError === "CONFERENCING_CANNOT_HOST" ||
           error.data.appError === "CONFERENCING_FAILED"
           ? error.data.appError

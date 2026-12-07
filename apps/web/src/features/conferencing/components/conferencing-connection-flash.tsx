@@ -38,6 +38,21 @@ export function ConferencingConnectionFlash() {
             "The app was not approved. People in your organization still can't connect it.",
         }),
       );
+    } else if (flash.startsWith("error:missing_permission:")) {
+      // Only Google Meet reports this today, so the copy names it.
+      toast.error(
+        t("conferencingMeetMissingPermission", {
+          defaultValue: "Google Meet wasn't connected",
+        }),
+        {
+          description: t("conferencingMeetMissingPermissionDescription", {
+            defaultValue:
+              "The Google Meet permission wasn't selected. Connect again and select it when Google asks what to allow.",
+          }),
+          duration: Number.POSITIVE_INFINITY,
+          closeButton: true,
+        },
+      );
     } else if (flash.startsWith("error:cannot_host_meetings:")) {
       // Nothing the user can retry their way out of, so it stays until closed.
       toast.error(

@@ -14,12 +14,14 @@ import { MICROSOFT_TEAMS_SCOPES, WEBEX_SCOPES } from "./constants";
 import { getConferencingConnectionForProvider } from "./data";
 import type { Conferencing, ConferencingProvider } from "./schema";
 import {
+  canCreateMeetSpaces,
   formatWebexDateTime,
   getMicrosoftTeamsAuthority,
   getWebexMeetingWindow,
   isTeamsMeetingRefusal,
   meetSpaceResponseSchema,
   meetSpaceToConferencing,
+  parseGoogleError,
   teamsMeetingProbeResponseSchema,
   teamsMeetingResponseSchema,
   teamsMeetingToConferencing,
@@ -35,7 +37,11 @@ export type CreateConferencingMeetingResult =
   | { ok: true; conferencing: Conferencing }
   | {
       ok: false;
-      reason: "not_connected" | "cannot_host" | "provider_error";
+      reason:
+        | "not_connected"
+        | "missing_permission"
+        | "cannot_host"
+        | "provider_error";
     };
 
 // Microsoft refused the request itself, which reconnecting does not fix: the
@@ -98,6 +104,14 @@ export async function createConferencingMeeting({
         return { ok: true, conferencing };
       }
       case "meet": {
+        // Connections made before the permission was checked at connect time.
+        if (!canCreateMeetSpaces(credential.scopes)) {
+          logger.warn(
+            { userId, provider, connectionId: connection.id },
+            "Google account is connected without the Meet permission",
+          );
+          return { ok: false, reason: "missing_permission" };
+        }
         const conferencing = await createMeetSpace(credential.secret);
         return { ok: true, conferencing };
       }
@@ -124,9 +138,14 @@ export async function createConferencingMeeting({
       }
     }
   } catch (error) {
+    const googleError = provider === "meet" ? parseGoogleError(error) : null;
     // The grant is gone (expired after inactivity, password change, revoked
-    // by the user or their admin); only reconnecting brings it back.
-    if (error instanceof OAuth2RequestError && error.code === "invalid_grant") {
+    // by the user or their admin); only reconnecting brings it back. Google's
+    // own client refreshes the Meet token and throws its own error.
+    if (
+      (error instanceof OAuth2RequestError && error.code === "invalid_grant") ||
+      googleError?.code === "invalid_grant"
+    ) {
       logger.warn(
         { userId, provider, connectionId: connection.id },
         "Conferencing grant is no longer valid",
@@ -141,8 +160,18 @@ export async function createConferencingMeeting({
       return { ok: false, reason: "cannot_host" };
     }
     // `err` is the key pino's default serializer expands; `error` logs as {}.
+    // Sentry's scrubber can blank the whole of `err`, so Google's answer is
+    // also logged in fields of its own.
     logger.error(
-      { err: error, userId, provider, connectionId: connection.id },
+      {
+        err: error,
+        userId,
+        provider,
+        connectionId: connection.id,
+        providerStatus: googleError?.status,
+        providerCode: googleError?.code,
+        providerReason: googleError?.reason,
+      },
       "Failed to create conferencing meeting",
     );
     return { ok: false, reason: "provider_error" };

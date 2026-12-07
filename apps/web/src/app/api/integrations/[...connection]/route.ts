@@ -10,7 +10,11 @@ import {
 } from "@/features/conferencing/constants";
 import { createConferencingConnection } from "@/features/conferencing/mutations";
 import { checkTeamsCanHostMeetings } from "@/features/conferencing/service";
-import { getMicrosoftTeamsAuthority } from "@/features/conferencing/utils";
+import {
+  canCreateMeetSpaces,
+  GOOGLE_MEET_SCOPE,
+  getMicrosoftTeamsAuthority,
+} from "@/features/conferencing/utils";
 import { saveOAuthCredentials } from "@/features/credentials/mutations";
 import { getSession } from "@/lib/auth";
 import { OAuthConnectionRefusedError } from "@/lib/oauth/errors";
@@ -128,14 +132,19 @@ const { handler } = OAuthIntegration<Integration>({
           clientSecret: env.GOOGLE_CLIENT_SECRET,
           callbackUrl,
           scopes: [
-            "https://www.googleapis.com/auth/meetings.space.created",
+            GOOGLE_MEET_SCOPE,
             "https://www.googleapis.com/auth/userinfo.email",
             "https://www.googleapis.com/auth/userinfo.profile",
           ],
-          onConnect: conferencingOnConnect({
-            integrationId,
-            displayName: "Google Meet",
-          }),
+          onConnect: async (params) => {
+            if (!canCreateMeetSpaces(params.tokens.scopes)) {
+              throw new OAuthConnectionRefusedError("missing_permission");
+            }
+            await conferencingOnConnect({
+              integrationId,
+              displayName: "Google Meet",
+            })(params);
+          },
         });
       }
       case "zoom": {
