@@ -30,12 +30,12 @@ member; space admin/owner; instance admin (self-hosted control panel).
 Most important:
 - Authorization between tenants: a user or API key reading or writing another
   space's polls, events, members, billing or settings. Space scope is proven
-  by a membership check at the caller (the session gate's membership lookup, or
-  the API key middleware) and then carried as `AuthorizedSpaceId`. That brand is
-  only a type cast: `createSpaceDTO` and the middleware cast without checking
-  anything themselves, so any path that casts or builds a space DTO without a
-  membership check, or reaches a `data.ts`/`mutations.ts` call with an unproven
-  scope, matters.
+  before the ID is branded `AuthorizedSpaceId`: on the session path by the
+  membership lookup that feeds `createSpaceDTO`; on the API path by the API key
+  middleware verifying the key's hash and taking the space from that key's
+  record. The brand itself is only a type cast, so any path that casts, or
+  builds a space DTO, without one of those proofs, or reaches a
+  `data.ts`/`mutations.ts` call with an unproven scope, matters.
 - Poll access: editing or deleting another participant's vote or comment,
   reaching the admin view of a poll you do not own, seeing participant details
   the poll hides (`hideParticipants`, `hideScores`, participant visibility).
