@@ -43,7 +43,7 @@ Any scheduling poll will do. These steps use [Rallly](/scheduling-for/thesis-def
 3. Click **Add location**, or click **Add video call** to have Rallly create a Google Meet, Zoom, Microsoft Teams or Webex link when you finalize. You'll need to connect that service under **Settings** first.
 4. Click **Add description** and say how long the event lasts and the date to respond by. Rallly doesn't enforce this date, so it's up to you to follow up.
 5. Set the **Duration** and select your options in the calendar.
-6. Leave **Require email** on, so that everyone can receive the calendar invite, and keep **Vote options** on yes, if need be and no.
+6. Leave **Require email** on, so that everyone can receive the calendar invite, and keep **Response options** on yes, if need be and no.
 7. Click **Create poll**.
 
 ![The new poll form in Rallly with a title, a two hour duration and three dates selected](/static/images/thesis-defense/create-poll.png)

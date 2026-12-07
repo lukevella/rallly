@@ -319,6 +319,19 @@ describe("buildPostSystem", () => {
   });
   it("lists the protected terms", () =>
     expect(s).toContain("Never translate these terms: Rallly, Zoom"));
+  it("lists app labels only when there are some", () => {
+    expect(s).not.toContain("## App labels");
+    const labelled = buildPostSystem({
+      locale: "es",
+      glossary,
+      labels: [
+        { en: "Share", translations: ["Compartir"] },
+        { en: "Settings", translations: ["Configuración", "Ajustes"] },
+      ],
+    });
+    expect(labelled).toContain('- "Share" → "Compartir"');
+    expect(labelled).toContain('- "Settings" → "Configuración" or "Ajustes"');
+  });
   it("leaves out the interface-only brevity bullet", () =>
     expect(s).not.toContain("Keep translations about as concise"));
   it.each([

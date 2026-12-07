@@ -1,6 +1,7 @@
 import matter from "gray-matter";
 import type { ChatCompletionCreateParamsNonStreaming } from "openai/resources/chat/completions";
 import * as z from "zod";
+import type { PostLabels } from "./post-labels.ts";
 import { validatePost } from "./post-validate.ts";
 import type { Glossary } from "./prompt.ts";
 import { buildPostSystem } from "./prompt.ts";
@@ -99,6 +100,7 @@ export const translatePost = async ({
   model,
   locale,
   glossary,
+  labels,
   source,
   previous,
 }: {
@@ -106,10 +108,11 @@ export const translatePost = async ({
   model: string;
   locale: string;
   glossary: Glossary;
+  labels?: PostLabels;
   source: string;
   previous?: string;
 }): Promise<{ ok: true; content: string } | { ok: false; reason: string }> => {
-  const system = buildPostSystem({ locale, glossary });
+  const system = buildPostSystem({ locale, glossary, labels });
   const english = matter(source);
   const englishParts: Parts = {
     ...("title" in english.data && { title: String(english.data.title ?? "") }),

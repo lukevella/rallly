@@ -8,8 +8,15 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { Messages } from "./locales.ts";
-import { listLocales, localeRoots, postLockPath, postsDir } from "./locales.ts";
+import {
+  listLocales,
+  localeRoots,
+  postLockPath,
+  postsDir,
+  readMessages,
+} from "./locales.ts";
 import { hashSource } from "./lock.ts";
+import { findPostLabels } from "./post-labels.ts";
 import { translatePost } from "./post-translator.ts";
 import { validatePost } from "./post-validate.ts";
 import type { Glossary } from "./prompt.ts";
@@ -21,6 +28,18 @@ const postsInFlight = 8;
 const landing = localeRoots.find(
   (root) => root.id === "landing",
 ) as (typeof localeRoots)[number];
+
+const web = localeRoots.find(
+  (root) => root.id === "web",
+) as (typeof localeRoots)[number];
+
+const readAppMessages = ({
+  repoRoot,
+  locale,
+}: {
+  repoRoot: string;
+  locale: string;
+}) => readMessages(join(repoRoot, web.dir, locale, "app.json"));
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -119,6 +138,7 @@ type LocalePlan = ReturnType<typeof planPosts> & {
   locale: string;
   sources: Map<string, string>;
   lock: Messages;
+  app: { en: Messages; messages: Messages };
   translated: Map<string, string>;
   failed: { key: string; reason: string }[];
 };
@@ -165,6 +185,10 @@ export const runPosts = async ({
           locale,
           sources,
           lock: readLock({ repoRoot, locale }),
+          app: {
+            en: readAppMessages({ repoRoot, locale: "en" }),
+            messages: readAppMessages({ repoRoot, locale }),
+          },
           translated: new Map(),
           failed: [],
         };
@@ -194,12 +218,14 @@ export const runPosts = async ({
       const { locale } = plan;
       try {
         const file = postPath({ repoRoot, locale, slug });
+        const source = plan.sources.get(slug) as string;
         const result = await translatePost({
           complete,
           model,
           locale,
           glossary,
-          source: plan.sources.get(slug) as string,
+          labels: findPostLabels({ source, ...plan.app }),
+          source,
           ...(existsSync(file) && { previous: readFileSync(file, "utf8") }),
         });
         if (!result.ok) {
