@@ -33,7 +33,7 @@ The meeting space belongs to the Google account you connected, so it follows tha
 </Frame>
   </Step>
   <Step title="Approve the permissions">
-    Google shows what Rallly is asking for (listed under [Permissions](#permissions)). Make sure the Google Meet permission is selected, then click **Continue**. You are returned to Rallly, where the email address of your Google account appears next to Google Meet.
+    Google shows what Rallly is asking for (listed under [Permissions](#permissions)). Make sure the Google Meet permission is selected, then click **Continue**. Without it, Rallly does not connect the account and asks you to try again. You are returned to Rallly, where the email address of your Google account appears next to Google Meet.
 
 <Frame>
   <img src="/images/integrations/google-meet/connected-account.png" alt="The Conferencing settings page showing the connected account's email address next to Google Meet" />
@@ -145,6 +145,8 @@ This revokes every permission Rallly holds on that Google account, including Goo
 ## Troubleshooting
 
 **"Google Meet is not connected" when creating a poll.** Your Rallly account has no Google Meet connection, or it was removed. Connect one in Conferencing settings and choose Google Meet again.
+
+**"Google Meet wasn't connected" after approving on Google.** The Google Meet permission was not selected on Google's screen. Click **Connect** again and select it before you continue.
 
 **Finalizing fails with a video call error.** The Google connection has expired, Rallly's access was removed from your Google account, or the Google Meet permission was not selected when you connected. Disconnect and reconnect Google Meet in Conferencing settings, then finalize again. The poll is unchanged until finalizing succeeds.
 
