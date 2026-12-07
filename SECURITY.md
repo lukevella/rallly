@@ -7,7 +7,7 @@ privately. **Do not open a public GitHub issue.**
 
 - Use GitHub's private vulnerability reporting: go to the **Security**
   tab of this repository and click **Report a vulnerability**.
-- Or email support@rallly.co.
+- Or email security@rallly.co.
 
 Please include enough detail to reproduce the issue: affected version
 or commit, steps, and impact.
