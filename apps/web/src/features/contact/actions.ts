@@ -6,10 +6,16 @@ import { AppError } from "@/lib/errors/app-error";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
-import { createContact, deleteContact, updateContact } from "./mutations";
+import {
+  createContact,
+  deleteContact,
+  deleteContacts,
+  updateContact,
+} from "./mutations";
 import {
   createContactSchema,
   deleteContactSchema,
+  deleteContactsSchema,
   updateContactSchema,
 } from "./schema";
 import { canUseContacts } from "./utils";
@@ -105,4 +111,30 @@ export const deleteContactAction = authActionClient
     refresh();
 
     return result;
+  });
+
+export const deleteContactsAction = authActionClient
+  .metadata({ actionName: "delete_contacts" })
+  .inputSchema(deleteContactsSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const space = await requireContactsSpace(ctx.user);
+
+    const { count } = await deleteContacts({
+      spaceId: space.id,
+      selection: parsedInput,
+    });
+
+    track(ctx.user, {
+      event: "contacts:contacts_bulk_delete",
+      properties: {
+        count,
+        mode: parsedInput.mode,
+        ...(parsedInput.mode === "all" ? { source: parsedInput.source } : {}),
+      },
+      groups: { space: space.id },
+    });
+
+    refresh();
+
+    return { count };
   });

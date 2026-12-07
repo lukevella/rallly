@@ -4,6 +4,8 @@ import { Prisma, prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { Effect } from "effect";
 import { fromPrisma } from "@/lib/effect/db";
+import { contactsWhere } from "./data";
+import type { DeleteContactsInput } from "./schema";
 import type { ContactSource } from "./types";
 
 const logger = createLogger("contact/mutations");
@@ -87,6 +89,33 @@ export async function deleteContact({
     return { ok: false, reason: "not_found" } as const;
   }
   return { ok: true } as const;
+}
+
+/** Deletes ticked contacts, or everything matching a search and filter. */
+export async function deleteContacts({
+  spaceId,
+  selection,
+}: {
+  spaceId: string;
+  selection: DeleteContactsInput;
+}) {
+  const { count } = await prisma.contact.deleteMany({
+    where:
+      selection.mode === "some"
+        ? { spaceId, id: { in: selection.ids } }
+        : {
+            ...contactsWhere({
+              spaceId,
+              query: selection.query,
+              source: selection.source === "all" ? undefined : selection.source,
+            }),
+            id: { notIn: selection.excludedIds },
+            // A contact added since the list was read was never counted in
+            // the confirmation, so it stays.
+            createdAt: { lte: selection.asOf },
+          },
+  });
+  return { count };
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   contactNameSchema,
   contactSourceFilterSchema,
   createContactSchema,
+  deleteContactsSchema,
 } from "./schema";
 
 describe("contactEmailSchema", () => {
@@ -68,5 +69,39 @@ describe("contactSourceFilterSchema", () => {
     expect(contactSourceFilterSchema.parse(["manual", "invite"])).toBe(
       "manual",
     );
+  });
+});
+
+describe("deleteContactsSchema", () => {
+  const all = {
+    mode: "all",
+    excludedIds: [],
+    source: "invite",
+    asOf: new Date("2026-12-07T12:00:00Z"),
+  };
+  const ids = (count: number) =>
+    Array.from({ length: count }, (_, i) => `contact-${i}`);
+
+  it.each([
+    { name: "ticked contacts", input: { mode: "some", ids: ids(1000) } },
+    { name: "everything from a source", input: all },
+    {
+      name: "everything matching a search, minus some",
+      input: { ...all, source: "all", query: "smith", excludedIds: ids(2) },
+    },
+  ])("accepts $name", ({ input }) => {
+    expect(deleteContactsSchema.safeParse(input).success).toBe(true);
+  });
+
+  // An unreadable filter must never widen to "delete everything".
+  it.each([
+    { name: "no contacts", input: { mode: "some", ids: [] } },
+    { name: "too many contacts", input: { mode: "some", ids: ids(1001) } },
+    { name: "an unknown source", input: { ...all, source: "unknown" } },
+    { name: "a missing source", input: { ...all, source: undefined } },
+    { name: "a blank search", input: { ...all, query: "" } },
+    { name: "no cutoff", input: { ...all, asOf: undefined } },
+  ])("rejects $name", ({ input }) => {
+    expect(deleteContactsSchema.safeParse(input).success).toBe(false);
   });
 });

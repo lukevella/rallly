@@ -9,6 +9,8 @@ export const contactSources = [
 
 export const contactSourceSchema = z.enum(contactSources);
 
+const contactSourceFilterValueSchema = z.enum(["all", "manual", "invite"]);
+
 /**
  * The contacts list filter. Offers only the sources the app creates today;
  * import and response join it when they ship. A repeated or unknown value
@@ -17,7 +19,7 @@ export const contactSourceSchema = z.enum(contactSources);
 export const contactSourceFilterSchema = z
   .preprocess(
     (source) => (Array.isArray(source) ? source[0] : source),
-    z.enum(["all", "manual", "invite"]),
+    contactSourceFilterValueSchema,
   )
   .catch("all");
 
@@ -55,3 +57,27 @@ export const updateContactSchema = z.object({
 export const deleteContactSchema = z.object({
   id: z.string().min(1),
 });
+
+const contactIdsSchema = z.array(z.string().min(1)).max(1000);
+
+/**
+ * Either ticked contacts, or everything matching the list's search and filter
+ * except the ones unticked. Unlike the list's own params nothing here falls
+ * back: a filter that can't be read must fail, not widen to every contact.
+ */
+export const deleteContactsSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("some"),
+    ids: contactIdsSchema.min(1),
+  }),
+  z.object({
+    mode: z.literal("all"),
+    excludedIds: contactIdsSchema,
+    query: z.string().min(1).optional(),
+    source: contactSourceFilterValueSchema,
+    /** When the list was read; contacts added since are kept. */
+    asOf: z.date(),
+  }),
+]);
+
+export type DeleteContactsInput = z.infer<typeof deleteContactsSchema>;
