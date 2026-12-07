@@ -3,6 +3,8 @@ import type { PollInviteStatus } from "@/features/poll/invite/utils";
 export type PollInviteListItem = {
   id: string;
   email: string;
+  /** What the host called them, else the name on their response. */
+  name: string | null;
   status: PollInviteStatus;
   inviteUrl: string;
   sentAt: Date;

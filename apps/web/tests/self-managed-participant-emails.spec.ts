@@ -163,9 +163,10 @@ test.describe("Self-managed participant emails", () => {
     await page.goto(`/polls/${selfManagedPollId}`);
     await page.getByRole("button", { name: "Invite by email" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Invite by email" });
-    await dialog.getByLabel("Email address").fill(address);
-    await dialog.getByRole("button", { name: "Send invite" }).click();
-    await expect(page.getByText(`Invite sent to ${address}`)).toBeVisible();
+    await dialog.getByLabel("Email addresses").fill(address);
+    await dialog.getByRole("button", { name: "Add" }).click();
+    await dialog.getByRole("button", { name: "Send 1 invite" }).click();
+    await expect(page.getByText("1 invite sent")).toBeVisible();
 
     const invite = await prisma.pollInvite.findUniqueOrThrow({
       where: { pollId_email: { pollId: selfManagedPollId, email: address } },

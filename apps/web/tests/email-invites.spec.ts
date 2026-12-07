@@ -1,5 +1,6 @@
 // apps/web/tests/email-invites.spec.ts
-import type { Browser, Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import type { Browser, Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import { captureOne, deleteAllMessages } from "@rallly/test-helpers";
@@ -14,8 +15,9 @@ import {
 } from "./test-utils";
 
 /**
- * The Share dialog sends one email invite per submit and lists every invite
- * with its status. Free hosts send from a one time allowance, then see the
+ * The invite dialog collects addresses, typed, pasted or from a CSV file, and
+ * sends them in one go. The invitees sheet lists every invite with its status.
+ * Free hosts send from a one time allowance, then see the
  * way to upgrade. The emailed link keeps granting the invitee edit access to
  * their response.
  */
@@ -24,6 +26,7 @@ const PRO_HOST = "email-invites-pro@rallly.co";
 const FREE_HOST = "email-invites-free@rallly.co";
 const MULTI_SPACE_HOST = "email-invites-multi-space@rallly.co";
 const CLEAN_URL_HOST = "email-invites-clean-url@rallly.co";
+const CSV_HOST = "email-invites-csv@rallly.co";
 const INVITEE = "email-invitee@rallly.co";
 const SECOND_INVITEE = "email-invitee-2@rallly.co";
 const POLL_TITLE = "Email Invites Poll";
@@ -33,7 +36,9 @@ test.describe.configure({ mode: "serial" });
 async function cleanup() {
   await prisma.user.deleteMany({
     where: {
-      email: { in: [PRO_HOST, FREE_HOST, MULTI_SPACE_HOST, CLEAN_URL_HOST] },
+      email: {
+        in: [PRO_HOST, FREE_HOST, MULTI_SPACE_HOST, CLEAN_URL_HOST, CSV_HOST],
+      },
     },
   });
 }
@@ -90,11 +95,36 @@ async function deleteResponse(page: Page, name: string) {
     .toBe(0);
 }
 
-async function reopenShareDialog(page: Page) {
-  await page.reload();
+async function openInviteDialog(page: Page) {
   // The quick action and the Invitees section both open it.
   await page.getByRole("button", { name: "Invite by email" }).first().click();
   return page.getByRole("dialog", { name: "Invite by email" });
+}
+
+async function reopenInviteDialog(page: Page) {
+  await page.reload();
+  return openInviteDialog(page);
+}
+
+async function openInviteesSheet(page: Page) {
+  await page.getByRole("button", { name: "View all invitees" }).click();
+  return page.getByRole("dialog", { name: "Invitees" });
+}
+
+async function reopenInviteesSheet(page: Page) {
+  await page.reload();
+  return openInviteesSheet(page);
+}
+
+async function addAddress(dialog: Locator, address: string) {
+  const field = dialog.getByLabel("Email addresses");
+  await field.fill(address);
+  await field.press("Enter");
+}
+
+async function sendInvite(dialog: Locator, address: string) {
+  await addAddress(dialog, address);
+  await dialog.getByRole("button", { name: "Send 1 invite" }).click();
 }
 
 test.describe("Email invites", () => {
@@ -123,17 +153,14 @@ test.describe("Email invites", () => {
     await deleteAllMessages();
 
     const dialog = await pollPage.openShareDialog();
+    await sendInvite(dialog, INVITEE);
+    await expect(page.getByText("1 invite sent")).toBeVisible();
+    await expect(dialog).toBeHidden();
 
-    const field = dialog.getByLabel("Email address");
-    await field.fill(INVITEE);
-    await field.press("Enter");
-
-    const row = dialog.getByRole("listitem").filter({ hasText: INVITEE });
-    await expect(row).toBeVisible();
+    const row = (await openInviteesSheet(page))
+      .getByRole("listitem")
+      .filter({ hasText: INVITEE });
     await expect(row.getByText("Sent")).toBeVisible();
-    await expect(
-      dialog.getByRole("heading", { name: "1 invited" }),
-    ).toBeVisible();
 
     const { email } = await captureOne(INVITEE);
     expect(email.Subject).toBe(
@@ -158,16 +185,19 @@ test.describe("Email invites", () => {
       emailedUrl,
     );
 
-    // Same address again is refused without sending.
-    await field.fill(INVITEE);
-    await field.press("Enter");
-    // Scoped to the dialog: the same message also lands in a toast.
+    // Same address again is pointed out and can't be sent.
+    await page.keyboard.press("Escape");
+    const duplicate = await openInviteDialog(page);
+    await addAddress(duplicate, INVITEE);
     await expect(
-      dialog.getByText(`${INVITEE} is already invited`),
+      duplicate
+        .getByRole("listitem")
+        .filter({ hasText: INVITEE })
+        .getByText("Already invited"),
     ).toBeVisible();
     await expect(
-      dialog.getByRole("heading", { name: "1 invited" }),
-    ).toBeVisible();
+      duplicate.getByRole("button", { name: "Send invites" }),
+    ).toBeDisabled();
 
     // Opening the emailed link records the open once, on the reader's first
     // interaction: a second visit neither moves the timestamp nor adds
@@ -225,7 +255,7 @@ test.describe("Email invites", () => {
     }).toPass({ timeout: 15_000 });
     await repeatOpen;
 
-    const openedRow = (await reopenShareDialog(page))
+    const openedRow = (await reopenInviteesSheet(page))
       .getByRole("listitem")
       .filter({ hasText: INVITEE });
     await expect(openedRow.getByText("Opened")).toBeVisible();
@@ -256,7 +286,7 @@ test.describe("Email invites", () => {
     });
     expect(converted.participant?.token).toBe(converted.token);
 
-    const respondedRow = (await reopenShareDialog(page))
+    const respondedRow = (await reopenInviteesSheet(page))
       .getByRole("listitem")
       .filter({ hasText: INVITEE });
     await expect(respondedRow.getByText("Responded")).toBeVisible();
@@ -276,7 +306,7 @@ test.describe("Email invites", () => {
     // to Opened, and the link keeps working because the response released
     // the token it had taken from the invite.
     await deleteResponse(page, "Renamed Guest");
-    const revertedRow = (await reopenShareDialog(page))
+    const revertedRow = (await reopenInviteesSheet(page))
       .getByRole("listitem")
       .filter({ hasText: INVITEE });
     await expect(revertedRow.getByText("Opened")).toBeVisible();
@@ -302,7 +332,7 @@ test.describe("Email invites", () => {
     });
     expect(reconverted.participant?.token).toBe(reconverted.token);
 
-    const respondedAgainRow = (await reopenShareDialog(page))
+    const respondedAgainRow = (await reopenInviteesSheet(page))
       .getByRole("listitem")
       .filter({ hasText: INVITEE });
     await expect(respondedAgainRow.getByText("Responded")).toBeVisible();
@@ -332,13 +362,12 @@ test.describe("Email invites", () => {
 
     // Sending an invite refreshes the route; a router sync must not put the
     // consumed param back on the address bar.
-    const field = dialog.getByLabel("Email address");
-    await field.fill(INVITEE);
-    await field.press("Enter");
-    const row = dialog.getByRole("listitem").filter({ hasText: INVITEE });
+    await sendInvite(dialog, INVITEE);
+    await expect(dialog).toBeHidden();
+    const sheet = await openInviteesSheet(page);
+    const row = sheet.getByRole("listitem").filter({ hasText: INVITEE });
     await expect(row.getByText("Sent")).toBeVisible();
     await expect(page).toHaveURL(/\/polls\/[^/?]+$/);
-    await expect(dialog).toBeVisible();
 
     // Removing a pending invite drops the row and stops its token; sending
     // to the same address again reactivates it.
@@ -346,7 +375,7 @@ test.describe("Email invites", () => {
     await page.getByRole("menuitem", { name: "Remove invite" }).click();
     await expect(page.getByText(`Invite for ${INVITEE} removed`)).toBeVisible();
     await expect(row).toBeHidden();
-    await expect(dialog.getByText("No one invited yet")).toBeVisible();
+    await expect(sheet.getByText("No one invited yet")).toBeVisible();
     const revoked = await prisma.pollInvite.findFirstOrThrow({
       where: { email: INVITEE, poll: { title: `${POLL_TITLE} Clean URL` } },
       select: { id: true, revokedAt: true },
@@ -358,8 +387,10 @@ test.describe("Email invites", () => {
       }),
     ).toBe(1);
 
-    await field.fill(INVITEE);
-    await field.press("Enter");
+    await page.keyboard.press("Escape");
+    await sendInvite(await openInviteDialog(page), INVITEE);
+    await expect(dialog).toBeHidden();
+    await openInviteesSheet(page);
     await expect(row.getByText("Sent")).toBeVisible();
 
     await page.reload();
@@ -367,6 +398,94 @@ test.describe("Email invites", () => {
       page.getByRole("button", { name: "Invite by email" }).first(),
     ).toBeVisible();
     await expect(dialog).toBeHidden();
+  });
+
+  test("imports a CSV file and sends to everyone left in the list", async ({
+    page,
+  }) => {
+    const user = await createUserInDb({ email: CSV_HOST, name: "CSV Host" });
+    const space = await prisma.space.findFirstOrThrow({
+      where: { ownerId: user.id },
+    });
+    await upgradeSpaceToPro({ spaceId: space.id, userId: user.id, seats: 1 });
+    await loginWithEmail(page, { email: CSV_HOST });
+    const newPollPage = new NewPollPage(page);
+    await newPollPage.goto();
+    await newPollPage.create({ name: `${POLL_TITLE} CSV` });
+    const dialog = await openInviteDialog(page);
+
+    // The template is a file the import accepts.
+    const download = page.waitForEvent("download");
+    await dialog.getByRole("link", { name: "Download CSV template" }).click();
+    const template = await (await download).path();
+    const fileInput = dialog.getByTestId("invite-csv-input");
+    await fileInput.setInputFiles({
+      name: "template.csv",
+      mimeType: "text/csv",
+      buffer: await readFile(template),
+    });
+    await expect(dialog.getByText("Jessie Smith")).toBeVisible();
+    await dialog
+      .getByRole("button", { name: "Remove jessie.smith@example.com" })
+      .click();
+    await expect(dialog.getByRole("listitem")).toHaveCount(0);
+
+    await fileInput.setInputFiles({
+      name: "guests.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "name;email\nAlex Kim;csv-alex@rallly.co\n;csv-sam@rallly.co\nBroken;csv-broken@",
+      ),
+    });
+    await expect(
+      dialog.getByRole("listitem").filter({ hasText: "Broken" }),
+    ).toContainText("Invalid email");
+
+    // Typed addresses join the imported ones; a repeat doesn't add a row.
+    await addAddress(dialog, "csv-sam@rallly.co, csv-typed@rallly.co");
+    await expect(dialog.getByRole("listitem")).toHaveCount(4);
+
+    // A pasted column keeps its lines apart, with what's wrong left to fix.
+    const field = dialog.getByLabel("Email addresses");
+    const pasteAtStart = (text: string) =>
+      field.evaluate((input: HTMLInputElement, text) => {
+        input.setSelectionRange(0, 0);
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text", text);
+        input.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }, text);
+    await pasteAtStart("csv-typed@rallly.co\nbroken@");
+    await expect(field).toHaveValue("broken@");
+    await expect(dialog.getByRole("listitem")).toHaveCount(4);
+    // A line break at the end still separates it from what was there.
+    await pasteAtStart("csv-pasted@rallly.co\n");
+    await expect(dialog.getByRole("listitem")).toHaveCount(5);
+    await expect(field).toHaveValue("broken@");
+    await dialog
+      .getByRole("button", { name: "Remove csv-pasted@rallly.co" })
+      .click();
+    await field.fill("");
+
+    await dialog.getByRole("button", { name: "Send 3 invites" }).click();
+    await expect(page.getByText("3 invites sent")).toBeVisible();
+    await expect(dialog).toBeHidden();
+    expect(
+      await prisma.pollInvite.findMany({
+        where: { poll: { title: `${POLL_TITLE} CSV` } },
+        select: { email: true, name: true },
+        orderBy: { email: "asc" },
+      }),
+    ).toEqual([
+      { email: "csv-alex@rallly.co", name: "Alex Kim" },
+      { email: "csv-sam@rallly.co", name: null },
+      { email: "csv-typed@rallly.co", name: null },
+    ]);
   });
 
   test("free host sends from the free allowance until it runs out", async ({
@@ -384,19 +503,13 @@ test.describe("Email invites", () => {
     const tile = page.getByRole("button", { name: /^Invite by email/ }).first();
     await expect(tile.getByText("Unlock with Rallly Pro")).not.toBeAttached();
     await tile.click();
-    const sheet = page.getByRole("dialog", { name: "Invite by email" });
-    await expect(sheet.getByText("10 invites left")).toBeVisible();
+    const dialog = page.getByRole("dialog", { name: "Invite by email" });
+    await expect(dialog.getByText("10 invites left")).toBeVisible();
 
-    const field = sheet.getByLabel("Email address");
-    await field.fill(INVITEE);
-    await field.press("Enter");
-    await expect(
-      sheet
-        .getByRole("listitem")
-        .filter({ hasText: INVITEE })
-        .getByText("Sent"),
-    ).toBeVisible();
-    await expect(sheet.getByText("9 invites left")).toBeVisible();
+    await sendInvite(dialog, INVITEE);
+    await expect(dialog).toBeHidden();
+    await openInviteDialog(page);
+    await expect(dialog.getByText("9 invites left")).toBeVisible();
 
     // Spend the rest of the allowance without sending eight emails.
     const period = new Date(
@@ -413,16 +526,49 @@ test.describe("Email invites", () => {
       data: { count: 9 },
     });
 
+    // More people than invites left is stopped before anything is sent.
+    await reopenInviteDialog(page);
+    await expect(
+      dialog.getByText("1 invite left", { exact: true }),
+    ).toBeVisible();
+    await addAddress(dialog, `${SECOND_INVITEE}, email-invitee-3@rallly.co`);
+    await expect(
+      dialog.getByText("You have 1 free invite left."),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: "Send 2 invites" }),
+    ).toBeDisabled();
+    await dialog
+      .getByRole("button", { name: "Remove email-invitee-3@rallly.co" })
+      .click();
+
+    // Someone who answered through the shared link spends nothing.
+    const { id: pollId } = await prisma.poll.findFirstOrThrow({
+      where: { title: `${POLL_TITLE} Free` },
+    });
+    await prisma.participant.create({
+      data: {
+        pollId,
+        name: "Link Guest",
+        email: "Link-Guest@rallly.co",
+        token: "email-invites-link-guest",
+      },
+    });
+    await reopenInviteDialog(page);
+    await addAddress(dialog, `${SECOND_INVITEE}, link-guest@rallly.co`);
+    await expect(
+      dialog.getByRole("listitem").filter({ hasText: "link-guest@rallly.co" }),
+    ).toContainText("Already responded");
+
     // The last free invite goes out, then the form gives way.
-    const sheetAfterReload = await reopenShareDialog(page);
-    await expect(sheetAfterReload.getByText("1 invite left")).toBeVisible();
-    await sheetAfterReload.getByLabel("Email address").fill(SECOND_INVITEE);
-    await sheetAfterReload.getByLabel("Email address").press("Enter");
-    const limit = sheetAfterReload.getByTestId("invite-limit-reached");
+    await dialog.getByRole("button", { name: "Send 1 invite" }).click();
+    await expect(dialog).toBeHidden();
+    await openInviteDialog(page);
+    const limit = dialog.getByTestId("invite-limit-reached");
     await expect(limit).toBeVisible();
     await expect(limit.getByText("No free invites left")).toBeVisible();
-    await expect(sheetAfterReload.getByText("0 invites left")).toBeVisible();
-    await expect(sheetAfterReload.getByLabel("Email address")).toBeHidden();
+    await expect(dialog.getByText("0 invites left")).toBeVisible();
+    await expect(dialog.getByLabel("Email addresses")).toBeHidden();
     await expect
       .poll(() =>
         prisma.pollInvite.count({
@@ -432,7 +578,7 @@ test.describe("Email invites", () => {
       .toBe(2);
 
     // Still spent after a reload, and the way out is the pay wall.
-    const spent = await reopenShareDialog(page);
+    const spent = await reopenInviteDialog(page);
     const spentLimit = spent.getByTestId("invite-limit-reached");
     await expect(spentLimit).toBeVisible();
     await spentLimit.getByRole("button", { name: "Upgrade to Pro" }).click();
@@ -485,21 +631,17 @@ test.describe("Email invites", () => {
     await newPollPage.goto();
     await newPollPage.create({ name: `${POLL_TITLE} Multi Space` });
 
-    const sheet = await reopenShareDialog(page);
-    await expect(sheet.getByText("1 invite left")).toBeVisible();
+    const dialog = await reopenInviteDialog(page);
+    await expect(dialog.getByText("1 invite left")).toBeVisible();
 
     // Spent elsewhere while this page is open, so only the server knows.
     await prisma.spaceUsage.updateMany({
       where: { spaceId: otherFree.id, ...usageIn(1) },
       data: { count: 5 },
     });
-    await sheet.getByLabel("Email address").fill(INVITEE);
-    await sheet.getByLabel("Email address").press("Enter");
-    await expect(sheet.getByTestId("invite-limit-reached")).toBeVisible();
-    await expect(sheet.getByText("0 invites left")).toBeVisible();
-    // Nothing points at the form that is gone.
-    await expect(sheet.getByText("No one invited yet")).toBeVisible();
-    await expect(sheet.getByText("Enter an address above")).toBeHidden();
+    await sendInvite(dialog, INVITEE);
+    await expect(dialog.getByTestId("invite-limit-reached")).toBeVisible();
+    await expect(dialog.getByText("0 invites left")).toBeVisible();
     expect(
       await prisma.pollInvite.count({
         where: { poll: { title: `${POLL_TITLE} Multi Space` } },

@@ -11,6 +11,8 @@ import {
   isOptionPast,
   nextVote,
   optionBreakdown,
+  parseInviteesCsv,
+  parseInviteeText,
   projectBallot,
   toEmailInviteUsage,
 } from "./utils";
@@ -444,5 +446,114 @@ describe("FREE_EMAIL_INVITES_SINCE", () => {
     expect(startOfUtcMonth(FREE_EMAIL_INVITES_SINCE)).toEqual(
       FREE_EMAIL_INVITES_SINCE,
     );
+  });
+});
+
+describe("parseInviteeText", () => {
+  it("splits addresses on commas, semicolons, spaces and new lines", () => {
+    expect(
+      parseInviteeText(
+        "A@example.com, b@example.com;c@example.com\nd@example.com e@example.com",
+      ),
+    ).toEqual({
+      invitees: ["a", "b", "c", "d", "e"].map((name) => ({
+        email: `${name}@example.com`,
+        name: null,
+      })),
+      invalid: [],
+    });
+  });
+
+  it("keeps the names mail apps copy with an address", () => {
+    expect(
+      parseInviteeText(
+        'Jessie Smith <jessie@example.com>, "Kim, Alex" <alex@example.com>, <sam@example.com>',
+      ).invitees,
+    ).toEqual([
+      { email: "jessie@example.com", name: "Jessie Smith" },
+      { email: "alex@example.com", name: "Kim, Alex" },
+      { email: "sam@example.com", name: null },
+    ]);
+  });
+
+  it("does not take an address for a name", () => {
+    expect(
+      parseInviteeText(
+        "a@example.com Sam Lee <sam@example.com> b@example.com <b@example.com>",
+      ).invitees,
+    ).toEqual([
+      { email: "a@example.com", name: null },
+      { email: "sam@example.com", name: "Sam Lee" },
+      { email: "b@example.com", name: null },
+    ]);
+  });
+
+  it("keeps a quoted name that reads as an address", () => {
+    expect(
+      parseInviteeText(
+        '"team@example.com" <sam@example.com>, "b@example.com" <b@example.com>',
+      ).invitees,
+    ).toEqual([
+      { email: "sam@example.com", name: "team@example.com" },
+      { email: "b@example.com", name: null },
+    ]);
+  });
+
+  it("returns what isn't an address", () => {
+    expect(parseInviteeText("a@example.com, jessie@")).toEqual({
+      invitees: [{ email: "a@example.com", name: null }],
+      invalid: ["jessie@"],
+    });
+  });
+});
+
+describe("parseInviteesCsv", () => {
+  it("finds columns by header, in any order and among others", () => {
+    expect(
+      parseInviteesCsv(
+        "Company,E-mail address,Full name\nAcme,Jessie@Example.com,Jessie Smith\nAcme,sam@example.com,",
+      ),
+    ).toEqual([
+      { email: "jessie@example.com", name: "Jessie Smith" },
+      { email: "sam@example.com", name: null },
+    ]);
+  });
+
+  it("reads a file without a header", () => {
+    expect(
+      parseInviteesCsv("Jessie,jessie@example.com\nSam,sam@example.com"),
+    ).toEqual([
+      { email: "jessie@example.com", name: "Jessie" },
+      { email: "sam@example.com", name: "Sam" },
+    ]);
+    expect(parseInviteesCsv("sam@example.com")).toEqual([
+      { email: "sam@example.com", name: null },
+    ]);
+  });
+
+  it("keeps invalid addresses and skips rows without one", () => {
+    expect(
+      parseInviteesCsv(
+        "name,email\nJessie,jessie@\nSam,\nAlex,alex@example.com",
+      ),
+    ).toEqual([
+      { email: "jessie@", name: "Jessie" },
+      { email: "alex@example.com", name: "Alex" },
+    ]);
+  });
+
+  it("tells a mistyped first address from an unknown header", () => {
+    expect(parseInviteesCsv("Jessie,jessie@\nSam,sam@example.com")).toEqual([
+      { email: "jessie@", name: "Jessie" },
+      { email: "sam@example.com", name: "Sam" },
+    ]);
+    expect(parseInviteesCsv("Nombre,Correo\nSam,sam@example.com")).toEqual([
+      { email: "sam@example.com", name: "Sam" },
+    ]);
+  });
+
+  it("returns no one when no column holds addresses", () => {
+    expect(parseInviteesCsv("name,phone\nJessie,123")).toEqual([]);
+    expect(parseInviteesCsv("")).toEqual([]);
   });
 });

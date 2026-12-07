@@ -1,0 +1,755 @@
+"use client";
+
+import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
+import { posthog } from "@rallly/posthog/client";
+import { cn, passwordManagerIgnoreProps } from "@rallly/ui";
+import { Button } from "@rallly/ui/button";
+import type { DialogProps } from "@rallly/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@rallly/ui/dialog";
+import { Input } from "@rallly/ui/input";
+import { toast } from "@rallly/ui/sonner";
+import { useMutation } from "@tanstack/react-query";
+import { DownloadIcon, FileSpreadsheetIcon, XIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import React from "react";
+import { showPayWall } from "@/features/billing/client";
+import { useParticipants } from "@/features/poll/client";
+import { InviteEmailUsage } from "@/features/poll/components/invite-email-usage";
+import { InviteeIdentity } from "@/features/poll/components/invitee-list";
+import { sendPollInvitesAction } from "@/features/poll/invite/actions";
+import { MAX_EMAIL_INVITES_PER_BATCH } from "@/features/poll/invite/constants";
+import { inviteeEmailSchema } from "@/features/poll/invite/schema";
+import type {
+  EmailInviteUsage,
+  PollInvitee,
+} from "@/features/poll/invite/types";
+import {
+  parseInviteesCsv,
+  parseInviteeText,
+} from "@/features/poll/invite/utils";
+import type { PollStatus } from "@/features/poll/schema";
+import { Trans, useTranslation } from "@/i18n/client";
+import { toCsv } from "@/lib/csv";
+import { trpc } from "@/trpc/client";
+
+const MAX_CSV_FILE_SIZE = 1024 * 1024;
+
+const csvTemplateUrl = `data:text/csv;charset=utf-8,${encodeURIComponent(
+  toCsv([
+    ["name", "email"],
+    ["Jessie Smith", "jessie.smith@example.com"],
+  ]),
+)}`;
+
+type Recipient = PollInvitee & {
+  /** Why the last send left them out. */
+  failure: "alreadyInvited" | "alreadyResponded" | "notSent" | null;
+};
+
+type RecipientProblem =
+  | "invalid"
+  | "alreadyInvited"
+  | "alreadyResponded"
+  | "notSent";
+
+/**
+ * Invites people to a poll by email, typed, pasted or from a CSV file. Nothing
+ * is sent until the host has seen the list. Open it with `useSharePollDialog`.
+ */
+export function InviteByEmailDialog({
+  pollId,
+  pollStatus,
+  inviteUsage,
+  ...dialogProps
+}: DialogProps & {
+  pollId: string;
+  pollStatus: PollStatus;
+  inviteUsage: EmailInviteUsage | null;
+}) {
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  return (
+    <Dialog {...dialogProps}>
+      <DialogContent
+        size="lg"
+        // A fixed height while the form is shown, so adding people scrolls the
+        // list instead of growing the dialog.
+        className="max-h-full has-data-[slot=invite-form]:h-140 *:data-[slot=dialog-scroller]:min-h-0 *:data-[slot=dialog-scroller]:flex-1 has-data-[slot=invite-form]:*:data-[slot=dialog-scroller]:grid-rows-[auto_minmax(0,1fr)_auto]"
+        // Start in the email field, not on the usage meter in the header. A
+        // closed poll disables the field, so focus falls back to the default.
+        initialFocus={() =>
+          inputRef.current && !inputRef.current.disabled
+            ? inputRef.current
+            : true
+        }
+      >
+        {/* Mounted only while open, so each opening starts empty. */}
+        <InviteByEmailForm
+          pollId={pollId}
+          pollStatus={pollStatus}
+          inviteUsage={inviteUsage}
+          inputRef={inputRef}
+          onSent={() => dialogProps.onOpenChange?.(false)}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function InviteByEmailForm({
+  pollId,
+  pollStatus,
+  inviteUsage,
+  inputRef,
+  onSent,
+}: {
+  pollId: string;
+  pollStatus: PollStatus;
+  inviteUsage: EmailInviteUsage | null;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  onSent: () => void;
+}) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = React.useState("");
+  const [error, setError] = React.useState<string | null>(null);
+  const [recipients, setRecipients] = React.useState<Recipient[]>([]);
+  // The list as it is now, for an import that finishes after it has changed.
+  const latestRecipients = React.useRef(recipients);
+  const updateRecipients = (next: Recipient[]) => {
+    latestRecipients.current = next;
+    setRecipients(next);
+  };
+  const [isDragging, setIsDragging] = React.useState(false);
+
+  const { data: invites = [] } = trpc.polls.invites.list.useQuery({ pollId });
+  const { participants } = useParticipants();
+  // Most people respond through the shared link, so have no invite.
+  const respondedEmails = new Set(
+    participants.map((participant) => participant.email?.toLowerCase()),
+  );
+  const inviteStatuses = new Map(
+    invites.map((invite) => [invite.email.toLowerCase(), invite.status]),
+  );
+
+  const remaining = inviteUsage
+    ? Math.max(inviteUsage.limit - inviteUsage.used, 0)
+    : null;
+  const isOpen = pollStatus === "open";
+
+  const getProblem = (recipient: Recipient): RecipientProblem | null => {
+    if (!inviteeEmailSchema.safeParse(recipient.email).success) {
+      return "invalid";
+    }
+    if (respondedEmails.has(recipient.email)) {
+      return "alreadyResponded";
+    }
+    const status = inviteStatuses.get(recipient.email);
+    if (status) {
+      return status === "responded" ? "alreadyResponded" : "alreadyInvited";
+    }
+    return recipient.failure;
+  };
+
+  const rows = recipients.map((recipient) => ({
+    recipient,
+    problem: getProblem(recipient),
+  }));
+  // Someone the last send couldn't reach can be tried again.
+  const sendable = rows
+    .filter(({ problem }) => problem === null || problem === "notSent")
+    .map(({ recipient }) => recipient);
+  const isOverAllowance = remaining !== null && sendable.length > remaining;
+
+  const sendInvites = useMutation(
+    mutationOptions(sendPollInvitesAction, {
+      onSuccess: (data) => {
+        // The allowance and the responses are the page's server data.
+        router.refresh();
+
+        if (!data.ok) {
+          switch (data.reason) {
+            case "freeLimit":
+              // Spent elsewhere while this was open. The refresh brings the
+              // new count, and with it the reason.
+              return;
+            case "dailyLimit":
+              setError(
+                t("inviteDialogDailyLimit", {
+                  defaultValue:
+                    "{remaining, plural, =0 {You can't send any more invites today} one {You can only send 1 more invite today} other {You can only send # more invites today}}",
+                  remaining: data.remaining,
+                }),
+              );
+              return;
+            case "pollClosed":
+              setError(
+                t("shareDialogPollClosed", {
+                  defaultValue: "Reopen the poll to send invites",
+                }),
+              );
+              return;
+            default:
+              setError(
+                t("actionErrorNotFound", {
+                  defaultValue: "The resource was not found",
+                }),
+              );
+              return;
+          }
+        }
+
+        const failures = new Map(
+          data.results.flatMap(({ email, reason }) =>
+            reason ? [[email, reason] as const] : [],
+          ),
+        );
+        const sentCount = data.results.length - failures.size;
+        if (sentCount > 0) {
+          toast.success(
+            t("inviteDialogSent", {
+              defaultValue:
+                "{count, plural, one {1 invite sent} other {# invites sent}}",
+              count: sentCount,
+            }),
+          );
+        }
+        if (failures.size === 0) {
+          onSent();
+          return;
+        }
+
+        toast.error(
+          t("inviteDialogSomeNotSent", {
+            defaultValue:
+              "{count, plural, one {1 invite wasn't sent} other {# invites weren't sent}}",
+            count: failures.size,
+          }),
+        );
+        const attempted = new Set(data.results.map(({ email }) => email));
+        updateRecipients(
+          latestRecipients.current.flatMap((recipient) => {
+            if (!attempted.has(recipient.email)) {
+              return [recipient];
+            }
+            const reason = failures.get(recipient.email);
+            if (!reason) {
+              return [];
+            }
+            return [
+              {
+                ...recipient,
+                failure:
+                  reason === "alreadyInvited" || reason === "alreadyResponded"
+                    ? reason
+                    : ("notSent" as const),
+              },
+            ];
+          }),
+        );
+      },
+    }),
+  );
+
+  /** False when the list would outgrow what one send can carry. */
+  const addRecipients = (invitees: PollInvitee[]) => {
+    const current = new Map(
+      latestRecipients.current.map((recipient) => [recipient.email, recipient]),
+    );
+    // Newest first, so what was just added is in view in a long list.
+    const next = new Map<string, Recipient>();
+    for (const { email, name } of invitees) {
+      const existing = next.get(email) ?? current.get(email);
+      next.set(email, {
+        email,
+        name: existing?.name ?? name,
+        failure: existing?.failure ?? null,
+      });
+    }
+    for (const [email, recipient] of current) {
+      if (!next.has(email)) {
+        next.set(email, recipient);
+      }
+    }
+    if (next.size > MAX_EMAIL_INVITES_PER_BATCH) {
+      setError(
+        t("inviteDialogTooMany", {
+          defaultValue: "You can invite up to {max, number} people at a time",
+          max: MAX_EMAIL_INVITES_PER_BATCH,
+        }),
+      );
+      return false;
+    }
+    setError(null);
+    updateRecipients([...next.values()]);
+    return true;
+  };
+
+  /** Adds the addresses in the text and leaves the rest in the field to fix. */
+  const addText = (text: string) => {
+    const { invitees, invalid } = parseInviteeText(text);
+    if (invitees.length > 0 && !addRecipients(invitees)) {
+      // A text field would drop the line breaks and join the addresses.
+      setDraft(text.trim().replace(/\s*[\r\n]\s*/g, ", "));
+      return;
+    }
+    setDraft(invalid.join(", "));
+    if (invalid.length > 0 || invitees.length === 0) {
+      setError(
+        t("inviteDialogInvalidEmail", {
+          defaultValue: "Enter a valid email address",
+        }),
+      );
+    }
+  };
+
+  const importFile = async (file: File) => {
+    let invitees: PollInvitee[] = [];
+    if (file.size <= MAX_CSV_FILE_SIZE) {
+      try {
+        invitees = parseInviteesCsv(await file.text());
+      } catch {
+        // Unreadable, so there is no one to add.
+      }
+    }
+    posthog?.capture("poll_share:csv_import", {
+      poll_id: pollId,
+      invitee_count: invitees.length,
+    });
+    if (invitees.length === 0) {
+      setError(
+        t("inviteDialogCsvEmpty", {
+          defaultValue:
+            "No email addresses found. Check that the file is a CSV with an email column.",
+        }),
+      );
+      return;
+    }
+    addRecipients(invitees);
+  };
+
+  const chooseFile = () => fileInputRef.current?.click();
+
+  const send = () => {
+    // Text still in the field was meant to be invited too, so it joins the
+    // list for the host to see before anything goes out.
+    if (draft.trim()) {
+      addText(draft);
+      inputRef.current?.focus();
+      return;
+    }
+    setError(null);
+    sendInvites.mutate({
+      pollId,
+      invitees: sendable.map(({ email, name }) => ({ email, name })),
+    });
+  };
+
+  const header = (
+    <DialogHeader>
+      {/* Centred on the close button beside it. */}
+      <div className="-my-1.5 flex h-7 items-center justify-between gap-3">
+        <DialogTitle>
+          <Trans
+            i18nKey="shareDialogInviteByEmail"
+            defaults="Invite by email"
+          />
+        </DialogTitle>
+        {inviteUsage ? <InviteEmailUsage usage={inviteUsage} /> : null}
+      </div>
+    </DialogHeader>
+  );
+
+  if (inviteUsage && remaining === 0 && isOpen) {
+    return (
+      <>
+        {header}
+        <InviteLimitReached usage={inviteUsage} pollId={pollId} />
+      </>
+    );
+  }
+
+  const isDisabled = !isOpen || sendInvites.isPending;
+
+  return (
+    <>
+      {header}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: dropping a file is a shortcut for the import button */}
+      <div
+        data-slot="invite-form"
+        className="flex min-h-0 min-w-0 flex-col gap-4"
+        onDragOver={(event) => {
+          // Also stops the browser from opening a file dropped here.
+          event.preventDefault();
+          setIsDragging(!isDisabled);
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+            setIsDragging(false);
+          }
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          setIsDragging(false);
+          const file = event.dataTransfer.files[0];
+          if (file && !isDisabled) {
+            void importFile(file);
+          }
+        }}
+      >
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            addText(draft);
+            inputRef.current?.focus();
+          }}
+        >
+          <label htmlFor="invite-dialog-emails" className="sr-only">
+            <Trans i18nKey="inviteDialogEmails" defaults="Email addresses" />
+          </label>
+          <div className="flex min-w-0 gap-2">
+            <Input
+              ref={inputRef}
+              id="invite-dialog-emails"
+              className="flex-1"
+              // Not type="email", which rejects several addresses and names.
+              type="text"
+              inputMode="email"
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              {...passwordManagerIgnoreProps}
+              placeholder={t("inviteDialogEmailsPlaceholder", {
+                defaultValue: "Paste or enter emails here",
+              })}
+              value={draft}
+              disabled={isDisabled}
+              aria-invalid={error && draft ? true : undefined}
+              aria-describedby={
+                !isOpen
+                  ? "invite-dialog-closed-reason"
+                  : error
+                    ? "invite-dialog-error"
+                    : undefined
+              }
+              onChange={(event) => {
+                setDraft(event.target.value);
+                setError(null);
+              }}
+              onPaste={(event) => {
+                const { selectionStart, selectionEnd } = event.currentTarget;
+                const text =
+                  draft.slice(0, selectionStart ?? draft.length) +
+                  event.clipboardData.getData("text") +
+                  draft.slice(selectionEnd ?? draft.length);
+                // A text field drops line breaks, which would join the
+                // addresses of a pasted column into one.
+                if (
+                  /[\r\n]/.test(text.trim()) ||
+                  (!draft.trim() && parseInviteeText(text).invitees.length > 1)
+                ) {
+                  event.preventDefault();
+                  addText(text);
+                }
+              }}
+            />
+            <Button type="submit" disabled={isDisabled || !draft.trim()}>
+              <Trans i18nKey="inviteDialogAdd" defaults="Add" />
+            </Button>
+          </div>
+        </form>
+
+        {!isOpen ? (
+          <p
+            id="invite-dialog-closed-reason"
+            className="text-muted-foreground text-sm"
+          >
+            <Trans
+              i18nKey="shareDialogPollClosed"
+              defaults="Reopen the poll to send invites"
+            />
+          </p>
+        ) : null}
+
+        {/* Always rendered, so screen readers announce what appears in it. */}
+        <p
+          id="invite-dialog-error"
+          aria-live="polite"
+          className="-mt-2 text-destructive text-sm empty:hidden"
+        >
+          {error}
+        </p>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".csv,text/csv"
+          className="hidden"
+          data-testid="invite-csv-input"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            // Choosing the same file again, once corrected, is a change too.
+            event.target.value = "";
+            if (file) {
+              void importFile(file);
+            }
+          }}
+        />
+
+        {rows.length === 0 ? (
+          <div className="flex flex-col items-start gap-3">
+            <button
+              type="button"
+              onClick={chooseFile}
+              disabled={isDisabled}
+              className={cn(
+                "flex w-full flex-col items-center gap-1 rounded-xl border border-input border-dashed bg-muted/50 px-4 py-10 text-center outline-none hover:bg-accent focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
+                isDragging && "border-primary bg-accent",
+              )}
+            >
+              <FileSpreadsheetIcon
+                aria-hidden="true"
+                className="mb-2 size-6 text-muted-foreground"
+              />
+              <span className="font-medium text-sm">
+                <Trans
+                  i18nKey="inviteDialogImportCsv"
+                  defaults="Import CSV file"
+                />
+              </span>
+              <span className="text-muted-foreground text-sm">
+                <Trans
+                  i18nKey="inviteDialogImportCsvHint"
+                  defaults="Drop a file or click here to choose one."
+                />
+              </span>
+            </button>
+            <a
+              href={csvTemplateUrl}
+              download="rallly-invite-template.csv"
+              className="inline-flex items-center gap-1.5 rounded-sm text-muted-foreground text-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              <DownloadIcon aria-hidden="true" className="size-4" />
+              <Trans
+                i18nKey="inviteDialogDownloadTemplate"
+                defaults="Download CSV template"
+              />
+            </a>
+          </div>
+        ) : (
+          <ul
+            aria-label={t("inviteDialogRecipients", {
+              defaultValue: "People to invite",
+            })}
+            className={cn(
+              "-mx-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2",
+              // Scrolls under the footer's edge, past the gap above it.
+              "last:-mb-6 last:pb-2",
+              isDragging && "bg-accent",
+            )}
+          >
+            {rows.map(({ recipient, problem }) => (
+              <RecipientRow
+                key={recipient.email}
+                email={recipient.email}
+                name={recipient.name}
+                problem={problem}
+                disabled={isDisabled}
+                onRemove={() => {
+                  setError(null);
+                  updateRecipients(
+                    latestRecipients.current.filter(
+                      (other) => other.email !== recipient.email,
+                    ),
+                  );
+                  // The button that had focus is gone with its row.
+                  inputRef.current?.focus();
+                }}
+              />
+            ))}
+          </ul>
+        )}
+
+        {isOverAllowance ? (
+          <div
+            id="invite-dialog-over-allowance"
+            className="flex flex-col items-start gap-3 rounded-lg border bg-muted/50 p-3 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p className="text-sm">
+              <Trans
+                i18nKey="inviteDialogOverAllowance"
+                defaults="{remaining, plural, one {You have 1 free invite left.} other {You have # free invites left.}} Remove {excess, plural, one {1 person} other {# people}} or upgrade for unlimited invites."
+                values={{ remaining, excess: sendable.length - remaining }}
+              />
+            </p>
+            <Button
+              size="sm"
+              className="shrink-0"
+              onClick={() => showPayWall({ from: "invite-limit", pollId })}
+            >
+              <Trans i18nKey="upgradeToPro" defaults="Upgrade to Pro" />
+            </Button>
+          </div>
+        ) : null}
+      </div>
+
+      <DialogFooter>
+        {rows.length > 0 ? (
+          <Button
+            variant="ghost"
+            className="sm:mr-auto"
+            disabled={isDisabled}
+            onClick={chooseFile}
+          >
+            <FileSpreadsheetIcon data-icon="inline-start" aria-hidden="true" />
+            <Trans i18nKey="inviteDialogImportCsv" defaults="Import CSV file" />
+          </Button>
+        ) : null}
+        <Button
+          variant="primary"
+          loading={sendInvites.isPending}
+          disabled={isDisabled || sendable.length === 0 || isOverAllowance}
+          aria-describedby={
+            isOverAllowance ? "invite-dialog-over-allowance" : undefined
+          }
+          onClick={send}
+        >
+          <Trans
+            i18nKey="inviteDialogSend"
+            defaults="{count, plural, =0 {Send invites} one {Send 1 invite} other {Send # invites}}"
+            values={{ count: sendable.length }}
+          />
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+function RecipientRow({
+  email,
+  name,
+  problem,
+  disabled,
+  onRemove,
+}: {
+  email: string;
+  name: string | null;
+  problem: RecipientProblem | null;
+  disabled: boolean;
+  onRemove: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <li className="flex min-h-12 items-center gap-3 px-2 py-1.5">
+      <InviteeIdentity email={email} name={name} />
+      {problem ? (
+        <span
+          className={cn(
+            "shrink-0 text-xs",
+            problem === "invalid" || problem === "notSent"
+              ? "text-destructive"
+              : "text-amber-700 dark:text-amber-400",
+          )}
+        >
+          {
+            {
+              invalid: (
+                <Trans
+                  i18nKey="inviteDialogProblemInvalid"
+                  defaults="Invalid email"
+                />
+              ),
+              alreadyInvited: (
+                <Trans
+                  i18nKey="inviteDialogProblemInvited"
+                  defaults="Already invited"
+                />
+              ),
+              alreadyResponded: (
+                <Trans
+                  i18nKey="inviteDialogProblemResponded"
+                  defaults="Already responded"
+                />
+              ),
+              notSent: (
+                <Trans
+                  i18nKey="inviteDialogProblemNotSent"
+                  defaults="Couldn't send"
+                />
+              ),
+            }[problem]
+          }
+        </span>
+      ) : null}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="shrink-0"
+        disabled={disabled}
+        aria-label={t("inviteDialogRemove", {
+          defaultValue: "Remove {email}",
+          email,
+        })}
+        onClick={onRemove}
+      >
+        <XIcon aria-hidden="true" />
+      </Button>
+    </li>
+  );
+}
+
+/**
+ * Stands in for the form once the free allowance is spent:
+ * a form that can only be refused is never shown.
+ */
+function InviteLimitReached({
+  usage,
+  pollId,
+}: {
+  usage: EmailInviteUsage;
+  pollId: string;
+}) {
+  const { limit } = usage;
+  React.useEffect(() => {
+    posthog?.capture("poll_share:invite_limit_view", {
+      poll_id: pollId,
+      allowance_limit: limit,
+    });
+  }, [pollId, limit]);
+  return (
+    <div
+      className="flex flex-col items-start gap-3 rounded-lg border bg-muted/50 p-4"
+      data-testid="invite-limit-reached"
+    >
+      <div className="space-y-1">
+        <p className="font-medium text-sm">
+          <Trans
+            i18nKey="inviteLimitReachedTitle"
+            defaults="No free invites left"
+          />
+        </p>
+        <p className="text-muted-foreground text-sm">
+          <Trans
+            i18nKey="inviteLimitReachedDescription"
+            defaults="You've used your {limit, number} free invites. Upgrade this space to Pro for unlimited email invites."
+            values={{ limit }}
+          />
+        </p>
+      </div>
+      <Button
+        size="sm"
+        variant="primary"
+        onClick={() => showPayWall({ from: "invite-limit", pollId })}
+      >
+        <Trans i18nKey="upgradeToPro" defaults="Upgrade to Pro" />
+      </Button>
+    </div>
+  );
+}

@@ -1,5 +1,10 @@
 import { shortUrl } from "@rallly/utils/absolute-url";
-import { FREE_EMAIL_INVITES } from "@/features/poll/invite/constants";
+import {
+  FREE_EMAIL_INVITES,
+  INVITEE_NAME_MAX_LENGTH,
+} from "@/features/poll/invite/constants";
+import { inviteeEmailSchema } from "@/features/poll/invite/schema";
+import { parseCsv } from "@/lib/csv";
 import { instantToWallTime } from "@/lib/datetime/wall-time";
 import type {
   Ballot,
@@ -9,6 +14,7 @@ import type {
   BallotViewer,
   BallotVote,
   EmailInviteUsage,
+  PollInvitee,
   PollInviteListItem,
 } from "./types";
 
@@ -57,6 +63,7 @@ export function toPollInviteListItem({
   invite: {
     id: string;
     email: string;
+    name: string | null;
     token: string;
     openedAt: Date | null;
     participantId: string | null;
@@ -67,6 +74,7 @@ export function toPollInviteListItem({
   return {
     id: invite.id,
     email: invite.email,
+    name: invite.name ?? invite.participant?.name ?? null,
     status: derivePollInviteStatus(invite),
     inviteUrl: shortUrl(getPollInvitePath({ pollId, token: invite.token })),
     sentAt: invite.createdAt,
@@ -332,4 +340,97 @@ export function toEmailInviteUsage({
     return null;
   }
   return { used: Math.min(used, limit), limit };
+}
+
+function toInviteeName(value: string | undefined) {
+  return value?.trim().slice(0, INVITEE_NAME_MAX_LENGTH).trim() || null;
+}
+
+/**
+ * The people in text a host typed or pasted: addresses separated by commas,
+ * semicolons or whitespace, and the "Name <address>" form mail apps copy.
+ * Whatever isn't an address comes back in `invalid`, to be corrected.
+ */
+export function parseInviteeText(text: string) {
+  const invitees: PollInvitee[] = [];
+  const invalid: string[] = [];
+  const add = (value: string, name: string | null) => {
+    const email = inviteeEmailSchema.safeParse(value);
+    if (email.success) {
+      invitees.push({ email: email.data, name });
+    } else {
+      invalid.push(value);
+    }
+  };
+
+  // A named address, or a run of text up to the next separator.
+  const entries = text.matchAll(
+    /(?:"([^"]*)"|([^<>,;"\r\n\t]*))\s*<([^<>]*)>|[^\s,;]+/g,
+  );
+  for (const [entry, quotedName, name, address] of entries) {
+    if (address === undefined) {
+      add(entry, null);
+      continue;
+    }
+    // Quotes mark all of it as the name, even when it reads as an address.
+    if (quotedName !== undefined) {
+      const isOwnAddress =
+        quotedName.trim().toLowerCase() === address.trim().toLowerCase();
+      add(address, isOwnAddress ? null : toInviteeName(quotedName));
+      continue;
+    }
+    // Addresses separated by spaces can precede a name: "a@b.co Sam <c@d.co>".
+    const words = (name ?? "").split(/\s+/).filter(Boolean);
+    const nameWords = words.filter((word) => {
+      const isAddress = inviteeEmailSchema.safeParse(word).success;
+      if (isAddress && word.toLowerCase() !== address.trim().toLowerCase()) {
+        add(word, null);
+      }
+      return !isAddress;
+    });
+    add(address, toInviteeName(nameWords.join(" ")));
+  }
+  return { invitees, invalid };
+}
+
+const emailHeaders = ["email", "emailaddress", "mail"];
+const nameHeaders = ["name", "fullname", "displayname"];
+
+/**
+ * The people in a CSV file, one per row. Columns are found by their header;
+ * without one, the email column is the first that holds an address, and the
+ * other of two columns is the name. Addresses are normalized but not all are
+ * valid: the host sees the bad ones rather than losing them silently.
+ */
+export function parseInviteesCsv(text: string): PollInvitee[] {
+  const rows = parseCsv(text);
+  const isEmail = (value: string) =>
+    inviteeEmailSchema.safeParse(value).success;
+  const headers = (rows[0] ?? []).map((header) =>
+    header.toLowerCase().replace(/[^\p{L}]/gu, ""),
+  );
+
+  let emailColumn = headers.findIndex((header) =>
+    emailHeaders.includes(header),
+  );
+  if (emailColumn === -1) {
+    emailColumn =
+      rows.find((row) => row.some(isEmail))?.findIndex(isEmail) ?? -1;
+  }
+  if (emailColumn === -1) {
+    return [];
+  }
+
+  let nameColumn = headers.findIndex((header) => nameHeaders.includes(header));
+  if (nameColumn === -1 && headers.length === 2) {
+    nameColumn = 1 - emailColumn;
+  }
+
+  // An "@" makes it someone's mistyped address, not a header in a language
+  // the lists above don't cover.
+  const hasHeader = !rows[0][emailColumn]?.includes("@");
+  return rows.slice(hasHeader ? 1 : 0).flatMap((row) => {
+    const email = row[emailColumn]?.toLowerCase();
+    return email ? [{ email, name: toInviteeName(row[nameColumn]) }] : [];
+  });
 }

@@ -9,9 +9,19 @@ import { sendsParticipantEmails } from "@/emails/participants";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { startOfUtcMonth } from "@/features/api-keys/quota/utils";
 import { resolveSpaceTier } from "@/features/billing/utils";
-import { MAX_EMAIL_INVITES_PER_DAY } from "@/features/poll/invite/constants";
-import { getFreeEmailInviteUsageCount } from "@/features/poll/invite/data";
-import type { EmailInviteUsage } from "@/features/poll/invite/types";
+import {
+  EMAIL_INVITE_BATCH_CONCURRENCY,
+  MAX_EMAIL_INVITES_PER_DAY,
+} from "@/features/poll/invite/constants";
+import {
+  countEmailInvitesSentToday,
+  countUninvitedEmails,
+  getFreeEmailInviteUsageCount,
+} from "@/features/poll/invite/data";
+import type {
+  EmailInviteUsage,
+  PollInvitee,
+} from "@/features/poll/invite/types";
 import {
   getEmailInviteLimit,
   getPollInvitePath,
@@ -181,27 +191,12 @@ export async function sendPollInvite({
   const sendsEmail = sendsParticipantEmails(poll.space);
 
   // Counted against the sender, not the poll owner, so a co-member on a
-  // shared space poll spends their own quota. The activity log records who
-  // sent what; a failed send deletes its event, so it does not count. Each
-  // event records whether it was emailed, so a space switching to sending
-  // its own emails does not hand back quota already spent.
-  if (sendsEmail) {
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const sentToday = await prisma.pollActivity.count({
-      where: {
-        type: "invite_sent",
-        userId,
-        createdAt: { gte: since },
-        OR: [
-          { payload: { path: ["emailed"], equals: true } },
-          { payload: { path: ["emailed"], equals: Prisma.AnyNull } },
-        ],
-      },
-    });
-
-    if (sentToday >= MAX_EMAIL_INVITES_PER_DAY) {
-      return { ok: false, reason: "dailyLimit" };
-    }
+  // shared space poll spends their own quota.
+  if (
+    sendsEmail &&
+    (await countEmailInvitesSentToday({ userId })) >= MAX_EMAIL_INVITES_PER_DAY
+  ) {
+    return { ok: false, reason: "dailyLimit" };
   }
 
   // Participant.email is plain text, so the match is made insensitive here;
@@ -406,6 +401,144 @@ export async function sendPollInvite({
   }
 
   return { ok: true, invite, usage };
+}
+
+type SendPollInviteFailure = Extract<
+  SendPollInviteResult,
+  { ok: false }
+>["reason"];
+
+export type SendPollInvitesResult =
+  | {
+      ok: true;
+      /** One per address, in the order given. A null reason means sent. */
+      results: { email: string; reason: SendPollInviteFailure | null }[];
+      /** The allowance after the batch; null when there is no limit. */
+      usage: EmailInviteUsage | null;
+    }
+  | { ok: false; reason: "notFound" | "pollClosed" | "paymentRequired" }
+  | { ok: false; reason: "freeLimit"; usage: EmailInviteUsage | null }
+  | {
+      ok: false;
+      reason: "dailyLimit";
+      /** How many the sender can still send today. */
+      remaining: number;
+    };
+
+/**
+ * Invites several people at once. A batch that doesn't fit in what is left of
+ * the free allowance or the daily cap is refused before anything is sent, so
+ * the host chooses who to leave out. Past that, each invite succeeds or fails
+ * on its own.
+ */
+export async function sendPollInvites({
+  pollId,
+  userId,
+  invitees,
+}: {
+  pollId: string;
+  userId: string;
+  invitees: PollInvitee[];
+}): Promise<SendPollInvitesResult> {
+  const unique = [
+    ...new Map(invitees.map((invitee) => [invitee.email, invitee])).values(),
+  ];
+
+  const poll = await prisma.poll.findFirst({
+    where: { id: pollId, deleted: false },
+    select: {
+      status: true,
+      space: {
+        select: {
+          ownerId: true,
+          tier: true,
+          selfManagedParticipantEmails: true,
+        },
+      },
+    },
+  });
+
+  if (!poll) {
+    return { ok: false, reason: "notFound" };
+  }
+
+  if (poll.status !== "open") {
+    return { ok: false, reason: "pollClosed" };
+  }
+
+  const limit = getEmailInviteLimit({
+    tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
+  });
+  const ownerId = poll.space?.ownerId;
+
+  if (limit !== null && !ownerId) {
+    return { ok: false, reason: "paymentRequired" };
+  }
+
+  // Anyone already invited or responded is refused below and spends nothing.
+  const newCount = await countUninvitedEmails({
+    pollId,
+    emails: unique.map(({ email }) => email),
+  });
+
+  const usage =
+    limit !== null && ownerId
+      ? toEmailInviteUsage({
+          used: await getFreeEmailInviteUsageCount({ ownerId }),
+          limit,
+        })
+      : null;
+  if (usage && usage.used + newCount > usage.limit) {
+    return { ok: false, reason: "freeLimit", usage };
+  }
+
+  if (sendsParticipantEmails(poll.space)) {
+    const sentToday = await countEmailInvitesSentToday({ userId });
+    const remaining = Math.max(MAX_EMAIL_INVITES_PER_DAY - sentToday, 0);
+    if (newCount > remaining) {
+      return { ok: false, reason: "dailyLimit", remaining };
+    }
+  }
+
+  const results: { email: string; reason: SendPollInviteFailure | null }[] = [];
+  for (let i = 0; i < unique.length; i += EMAIL_INVITE_BATCH_CONCURRENCY) {
+    results.push(
+      ...(await Promise.all(
+        unique
+          .slice(i, i + EMAIL_INVITE_BATCH_CONCURRENCY)
+          .map(async ({ email, name }) => {
+            try {
+              const result = await sendPollInvite({
+                pollId,
+                userId,
+                email,
+                name,
+              });
+              return { email, reason: result.ok ? null : result.reason };
+            } catch (error) {
+              // The others may already be delivered, so one unexpected failure
+              // must not turn the whole batch into an error.
+              logger.error(
+                { error, pollId },
+                "Failed to send a batched invite",
+              );
+              return { email, reason: "sendFailed" as const };
+            }
+          }),
+      )),
+    );
+  }
+
+  // Added up rather than read again: a failed read here would report delivered
+  // invites as an error.
+  const sentCount = results.filter(({ reason }) => reason === null).length;
+  return {
+    ok: true,
+    results,
+    usage:
+      usage &&
+      toEmailInviteUsage({ used: usage.used + sentCount, limit: usage.limit }),
+  };
 }
 
 /**
