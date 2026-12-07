@@ -201,7 +201,7 @@ export function ListSelectionBar({
         {count > 0 ? countLabel : null}
       </output>
       {count > 0 ? (
-        <div className="pointer-events-none sticky bottom-4 z-20 flex justify-center px-4 pt-2">
+        <div className="pointer-events-none sticky bottom-4 z-20 flex justify-center px-2 pt-2 sm:px-4">
           {/* biome-ignore lint/a11y/useSemanticElements: a fieldset groups form fields, not actions */}
           <div
             ref={barRef}
@@ -210,9 +210,9 @@ export function ListSelectionBar({
             aria-label={t("listSelectionActions", {
               defaultValue: "Bulk actions",
             })}
-            className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-2xl border border-action-bar-border bg-action-bar p-1.5 text-action-bar-foreground text-sm shadow-lg outline-none"
+            className="pointer-events-auto flex max-w-full flex-wrap items-center rounded-2xl border border-action-bar-border bg-action-bar p-1.5 text-action-bar-foreground text-sm shadow-lg outline-none sm:gap-1 max-sm:[&_button]:px-2.5"
           >
-            <span className="px-3 tabular-nums">{countLabel}</span>
+            <span className="px-2.5 tabular-nums sm:px-3">{countLabel}</span>
             {count < total ? (
               <Button
                 variant="actionBar"
