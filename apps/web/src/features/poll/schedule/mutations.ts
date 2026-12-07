@@ -34,6 +34,7 @@ import {
 } from "@/features/poll/schedule/utils";
 import {
   getChosenOptionRank,
+  getEventTimeZone,
   getFinalizeTiming,
   summarizeNotifySelection,
 } from "@/features/poll/utils";
@@ -163,12 +164,16 @@ function buildInvites({
   participants,
   optionId,
   notifyParticipantIds,
-  pollTimeZone,
+  floating,
+  displayTimeZone,
+  eventTimeZone,
 }: {
   participants: ScheduleParticipant[];
   optionId: string;
   notifyParticipantIds: string[];
-  pollTimeZone: string | null;
+  floating: boolean;
+  displayTimeZone: string | null;
+  eventTimeZone: string | null;
 }) {
   const invitesByEmail = new Map<
     string,
@@ -203,7 +208,11 @@ function buildInvites({
       uid: nanoid(),
       inviteeName: p.name,
       inviteeEmail: p.email,
-      inviteeTimeZone: p.user?.timeZone ?? p.timeZone ?? pollTimeZone,
+      // A pinned zone is the point of pinning, so it wins. Otherwise the
+      // invitee's own zone, then the event's.
+      inviteeTimeZone: floating
+        ? (p.user?.timeZone ?? p.timeZone)
+        : (displayTimeZone ?? p.user?.timeZone ?? p.timeZone ?? eventTimeZone),
       inviteeLocale: p.locale,
       status,
     });
@@ -292,6 +301,8 @@ export async function schedulePoll({
       id: true,
       createdAt: true,
       timeZone: true,
+      displayTimeZone: true,
+      floating: true,
       title: true,
       location: true,
       conferencing: true,
@@ -360,10 +371,18 @@ export async function schedulePoll({
     return { ok: false, reason: "unknownParticipants" };
   }
 
+  const eventTimeZone = getEventTimeZone({
+    floating: poll.floating,
+    displayTimeZone: poll.displayTimeZone,
+    timeZone: poll.timeZone,
+    ownerTimeZone: host.timeZone,
+  });
   const eventTimes = getScheduledEventTimes({
     startTime: option.startTime,
     duration: option.duration,
-    timeZone: poll.timeZone,
+    // A legacy mixed poll stored its date-only options at midnight in the
+    // zone they were entered in, so all-day dates are decoded with it.
+    timeZone: option.duration > 0 ? eventTimeZone : poll.timeZone,
   });
 
   const eventId = nanoid();
@@ -377,7 +396,7 @@ export async function schedulePoll({
   // host's calendar copy must name the same instant, so both are anchored
   // in the host's zone. The stored event stays floating.
   const hostAnchoredTimes =
-    !eventTimes.timeZone && !eventTimes.allDay && host.timeZone
+    poll.floating && !eventTimes.allDay && host.timeZone
       ? anchorFloatingTime({
           start: eventTimes.start,
           end: eventTimes.end,
@@ -489,10 +508,13 @@ export async function schedulePoll({
             deleted: boolean;
             hide_participants: boolean;
             time_zone: string | null;
+            display_time_zone: string | null;
+            floating: boolean;
             space_id: string | null;
           }[]
         >`
-        SELECT status, deleted, hide_participants, time_zone, space_id
+        SELECT status, deleted, hide_participants, time_zone,
+          display_time_zone, floating, space_id
         FROM polls WHERE id = ${poll.id} FOR UPDATE
       `;
         if (!locked || locked.deleted || locked.space_id !== spaceId) {
@@ -501,9 +523,13 @@ export async function schedulePoll({
         if (locked.status === "scheduled") {
           throw new ScheduleRefused("alreadyScheduled");
         }
-        // The meeting and the host's calendar copy were timed in the zone
-        // read before minting. A zone edit since then moves the option.
-        if ((locked.time_zone ?? null) !== (poll.timeZone ?? null)) {
+        // The meeting and the host's calendar copy were timed in the zones
+        // read before minting, so an edit to any of them since is refused.
+        if (
+          locked.time_zone !== poll.timeZone ||
+          locked.display_time_zone !== poll.displayTimeZone ||
+          locked.floating !== poll.floating
+        ) {
           throw new ScheduleRefused("optionNotFound");
         }
         const unchangedOption = await tx.option.findFirst({
@@ -544,7 +570,9 @@ export async function schedulePoll({
           participants,
           optionId,
           notifyParticipantIds,
-          pollTimeZone: poll.timeZone,
+          floating: poll.floating,
+          displayTimeZone: poll.displayTimeZone,
+          eventTimeZone,
         });
         const selectedInviteUids = sendsParticipantEmails({
           selfManagedParticipantEmails:

@@ -138,6 +138,8 @@ Every endpoint that returns a poll (`POST /polls`, `GET /polls`, `GET /polls/{po
     "description": null,
     "location": null,
     "timeZone": null,
+    "displayTimeZone": null,
+    "floating": false,
     "status": "open",
     "kind": "date",
     "createdAt": "2026-09-10T12:00:00.000Z",
@@ -264,7 +266,7 @@ Field by field:
 | `spaceId` | Removed | Was ignored; now rejected |
 | `title` | `title` | Capped at 255 characters |
 
-Everything else (`description`, `location`, `requireEmail`, `hideParticipants`, `hideScores`, `disableComments`, `allowTentativeVotes`, `organizer`) is unchanged. The interpretation of a `startTime` without an offset is also unchanged: wall clock time in `timeZone` when set, floating otherwise.
+Everything else (`description`, `location`, `requireEmail`, `hideParticipants`, `hideScores`, `disableComments`, `allowTentativeVotes`, `organizer`) is unchanged. A `startTime` without an offset is wall clock time in `timeZone`. The private API created a floating poll when `timeZone` was left out; v1 rejects that with `VALIDATION_ERROR`. Polls built from `generators` always need a `timeZone`, since generator times are wall clock times; a poll with only explicit `options` can instead give each `startTime` an offset.
 
 **Generator validation.** The private API expanded a generator and only then failed with `NO_OPTIONS_GENERATED` if nothing came out. v1 rejects an impossible generator up front with `VALIDATION_ERROR` naming the field: `to` not later than `from`, a daily window shorter than `duration`, or a date range containing none of the listed days. Times in a generator are `HH:mm`; the private API also accepted seconds.
 

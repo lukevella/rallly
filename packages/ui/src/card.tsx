@@ -71,7 +71,10 @@ const CardFooter = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex items-center gap-x-2 p-3 sm:px-4 sm:py-3", className)}
+    className={cn(
+      "flex items-center gap-x-2 border-card-border border-t bg-muted/50 p-3 sm:px-4 sm:py-3",
+      className,
+    )}
     {...props}
   />
 ));

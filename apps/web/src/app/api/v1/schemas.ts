@@ -1,7 +1,10 @@
 import * as z from "zod";
 import { pollConferencingSchema } from "@/features/conferencing/schema";
 import { MAX_POLL_TITLE_LENGTH } from "@/features/poll/schema";
-import { MAX_SLOT_GENERATION_DAYS } from "@/lib/datetime/slot-generator";
+import {
+  hasTzOffset,
+  MAX_SLOT_GENERATION_DAYS,
+} from "@/lib/datetime/slot-generator";
 import { timezoneSchema } from "@/lib/utils/timezone-schema";
 
 // Webhook event payloads are documented alongside the API, but the feature
@@ -147,7 +150,7 @@ const timeOptionInputSchema = z
   .strictObject({
     startTime: z.iso.datetime({ local: true, offset: true }).meta({
       description:
-        "ISO datetime start time. A string without an offset is wall clock time in `timeZone` when that is set (`2027-03-01T09:00:00` with `timeZone: Europe/London` means 09:00 in London) and a floating time with no conversion otherwise. A string with an offset or `Z` is an absolute instant.",
+        "ISO datetime start time. A string without an offset is wall clock time in `timeZone` (`2027-03-01T09:00:00` with `timeZone: Europe/London` means 09:00 in London) and requires `timeZone`. A string with an offset or `Z` is an absolute instant.",
       example: "2027-03-01T09:00:00",
     }),
     duration: durationSchema.optional().meta({
@@ -268,7 +271,12 @@ const createTimePollInputSchema = z
     organizer: pollSettingsFields.organizer,
     timeZone: timezoneSchema.optional().meta({
       description:
-        "IANA time zone the times are written in. Datetime strings without an offset are interpreted in this zone. If omitted, offset-less datetimes are floating times (no conversion) and the poll has no time zone.",
+        "IANA time zone the times are written in. Datetime strings without an offset and generator windows are read in this zone. Required when any `startTime` has no offset or `generators` is set.",
+      example: "Europe/London",
+    }),
+    displayTimeZone: timezoneSchema.nullable().optional().meta({
+      description:
+        "IANA time zone participants see the times in. Omit it, or send `null`, to show every participant the times in their own time zone.",
       example: "Europe/London",
     }),
     duration: durationSchema.optional().meta({
@@ -288,6 +296,26 @@ const createTimePollInputSchema = z
   // These rules do not survive JSON Schema conversion; the field
   // descriptions state them instead.
   .superRefine((data, ctx) => {
+    if (data.timeZone === undefined) {
+      data.options?.forEach((option, index) => {
+        if (!hasTzOffset(option.startTime)) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["options", index, "startTime"],
+            message:
+              "Has no offset. Send a `timeZone` to read it in, or add an offset such as `Z` or `+01:00`.",
+          });
+        }
+      });
+      if (data.generators) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["timeZone"],
+          message:
+            "Required when `generators` is set, because the daily window is wall clock time in `timeZone`.",
+        });
+      }
+    }
     if (!data.options && !data.generators) {
       ctx.addIssue({
         code: "custom",
@@ -449,7 +477,21 @@ const pollSchema = z
         "The video call set on the poll, or `null`. A `meet`, `zoom`, `teams` or `webex` entry names the provider only and never carries a link here, even after the poll is scheduled: scheduling creates the meeting on the scheduled event, and Rallly emails the link to the organizer and the participants it notifies. A `custom` entry carries the organizer's label and, when given, the link.",
       example: { provider: "zoom" },
     }),
-    timeZone: z.string().nullable().meta({ example: "Europe/London" }),
+    timeZone: z.string().nullable().meta({
+      description:
+        'The time zone the poll\'s times were entered in. "UTC" for polls created from start times with an offset and no time zone. Null for date polls and legacy polls with floating times.',
+      example: "Europe/London",
+    }),
+    displayTimeZone: z.string().nullable().meta({
+      description:
+        "IANA time zone participants see the times in, or `null` when each participant sees the times in their own time zone. Always `null` for `date` polls.",
+      example: "Europe/London",
+    }),
+    floating: z.boolean().meta({
+      description:
+        "True for a legacy time poll whose times have no time zone: each `startTime` is a wall clock time written as UTC, so read its clock time without converting it. New polls are never floating.",
+      example: false,
+    }),
     status: pollStatusSchema,
     kind: pollKindSchema,
     createdAt: z.iso.datetime().meta({ example: "2025-01-10T12:00:00.000Z" }),

@@ -1,6 +1,6 @@
 "use client";
 import ModalProvider from "@/components/modal/modal-provider";
-import { usePoll } from "@/features/poll/client";
+import { PollTimeZoneProvider, usePoll } from "@/features/poll/client";
 import {
   OptionsProvider,
   PollContextProvider,
@@ -14,10 +14,15 @@ export const LegacyPollContextProvider = (props: React.PropsWithChildren) => {
   }
 
   return (
-    <PollContextProvider poll={poll}>
-      <ModalProvider>
-        <OptionsProvider>{props.children}</OptionsProvider>
-      </ModalProvider>
-    </PollContextProvider>
+    <PollTimeZoneProvider
+      floating={poll.floating}
+      displayTimeZone={poll.displayTimeZone}
+    >
+      <PollContextProvider poll={poll}>
+        <ModalProvider>
+          <OptionsProvider>{props.children}</OptionsProvider>
+        </ModalProvider>
+      </PollContextProvider>
+    </PollTimeZoneProvider>
   );
 };

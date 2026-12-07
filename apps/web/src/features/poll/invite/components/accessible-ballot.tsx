@@ -33,7 +33,6 @@ import {
   CircleHelpIcon,
   CircleXIcon,
   ClockIcon,
-  GlobeIcon,
   HistoryIcon,
   LockIcon,
   MapPinIcon,
@@ -49,6 +48,8 @@ import { Spinner } from "@/components/spinner";
 import { getCityFromTimezoneId } from "@/components/time-zone-picker/timezone-data";
 import { AddToCalendarButton } from "@/features/calendars/components/add-to-calendar-button";
 import { PollConferencingSummary } from "@/features/conferencing/components/poll-conferencing-summary";
+import { PollTimesScope, usePollTimeZone } from "@/features/poll/client";
+import { PollTimeZoneNote } from "@/features/poll/components/poll-time-zone-note";
 import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
 import type { FailureDetail } from "@/features/poll/invite/client";
 import {
@@ -101,7 +102,6 @@ import {
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import type { BallotVoteSource } from "./ballot-vote-row";
 import { BallotVoteRow } from "./ballot-vote-row";
-import { TimeZonePicker } from "./time-zone-picker";
 import { VoteSummary } from "./vote-summary";
 
 /** Inset as far from the right as from the top, so the button sits square in the field. */
@@ -172,7 +172,10 @@ export function AccessibleBallot({
   const errorMessage = useBallotErrorMessage();
   const state = useBallotState({ ballot });
   const past = usePastOptions({ ballot });
-  const { locale, timeZone: viewerTimeZone, timeFormat } = useDateTimeConfig();
+  const { locale, timeFormat } = useDateTimeConfig();
+  // The zone the poll's times show in, and the viewer's own, which a
+  // response is saved with.
+  const { timeZone: shownTimeZone, viewerTimeZone } = usePollTimeZone();
 
   const [errors, setErrors] = React.useState<FieldError[]>([]);
   const [saveError, setSaveError] = React.useState<string | null>(null);
@@ -341,11 +344,12 @@ export function AccessibleBallot({
     setStepExit("back");
   };
 
-  const hasZone = Boolean(ballot.timeZone) && !ballot.isDatePoll;
   const displayTimeZone =
-    ballot.isDatePoll || !ballot.timeZone
+    ballot.isDatePoll || ballot.floating
       ? "UTC"
-      : (viewerTimeZone ?? getBrowserTimeZone());
+      : (shownTimeZone ?? getBrowserTimeZone());
+  // EventDate and its kin read null as wall times shown unconverted.
+  const eventTimeZone = ballot.floating ? null : displayTimeZone;
 
   const timesChangedAt = useTimesChangedAt(`${displayTimeZone}|${timeFormat}`);
 
@@ -873,11 +877,9 @@ export function AccessibleBallot({
   // Who answered what, for options whose count opens it. Not when the poll
   // withholds other people's names: there would be no one to list.
   // The breakdown itself is worked out inside the popover, only while it is open.
-  const breakdownTimeZone =
+  const breakdownFloating =
     ballot.tallies && !ballot.hideParticipants
-      ? ballot.isDatePoll
-        ? null
-        : ballot.timeZone
+      ? ballot.isDatePoll || ballot.floating
       : undefined;
 
   // Outside the voting form: React events cross portals, so the form in here
@@ -1096,40 +1098,19 @@ export function AccessibleBallot({
     </ul>
   );
 
-  const timeZoneNote =
-    hasZone && viewerTimeZone ? (
-      <p className="flex items-center gap-1.5 text-muted-foreground text-sm">
-        <GlobeIcon aria-hidden="true" className="size-4 shrink-0" />
-        <Trans
-          i18nKey="screenReaderTimesShownIn"
-          defaults="<prefix>Times shown in</prefix> <picker>{city} time</picker>"
-          values={{
-            city: getCityFromTimezoneId(viewerTimeZone),
-          }}
-          components={{
-            prefix: <span className="max-sm:sr-only" />,
-            picker: (
-              <TimeZonePicker
-                className="text-foreground"
-                triggerLabel={t("screenReaderChangeTimeZone", {
-                  defaultValue: "{city} time. Change time zone",
-                  city: getCityFromTimezoneId(viewerTimeZone),
-                })}
-                onChange={(id) => {
-                  capture("poll_vote:time_zone_change", { time_zone: id });
-                  setStatus(
-                    t("screenReaderTimeZoneChanged", {
-                      defaultValue: "Times are now shown in {city} time",
-                      city: getCityFromTimezoneId(id),
-                    }),
-                  );
-                }}
-              />
-            ),
-          }}
-        />
-      </p>
-    ) : null;
+  const timeZoneNote = ballot.isDatePoll ? null : (
+    <PollTimeZoneNote
+      onChange={(id) => {
+        capture("poll_vote:time_zone_change", { time_zone: id });
+        setStatus(
+          t("screenReaderTimeZoneChanged", {
+            defaultValue: "Times are now shown in {city} time",
+            city: getCityFromTimezoneId(id),
+          }),
+        );
+      }}
+    />
+  );
   const timeFormatSwitcher = ballot.isDatePoll ? null : (
     <TimeFormatSwitcher
       onChange={(format) => {
@@ -1369,20 +1350,22 @@ export function AccessibleBallot({
                     />
                   ) : barState === "scheduled" ? (
                     poll.event ? (
-                      <Trans
-                        i18nKey="voteStatusScheduledFor"
-                        defaults="Scheduled for <date></date>"
-                        components={{
-                          date: (
-                            <EventDate
-                              value={poll.event.start}
-                              allDay={poll.event.duration === 0}
-                              timeZone={poll.timeZone}
-                              preset="weekdayMonthDay"
-                            />
-                          ),
-                        }}
-                      />
+                      <PollTimesScope>
+                        <Trans
+                          i18nKey="voteStatusScheduledFor"
+                          defaults="Scheduled for <date></date>"
+                          components={{
+                            date: (
+                              <EventDate
+                                value={poll.event.start}
+                                allDay={poll.event.duration === 0}
+                                timeZone={eventTimeZone}
+                                preset="weekdayMonthDay"
+                              />
+                            ),
+                          }}
+                        />
+                      </PollTimesScope>
                     ) : (
                       <Trans
                         i18nKey="pollStatusScheduled"
@@ -1548,25 +1531,28 @@ export function AccessibleBallot({
               <Trans i18nKey="voteResultsPanelLabel" defaults="Results" />
             </h2>
             {poll.status === "scheduled" && poll.event && !chosenOptionId ? (
-              <p className="mb-5 flex flex-wrap gap-x-2 font-medium text-sm">
-                <EventDate
-                  value={poll.event.start}
-                  allDay={poll.event.duration === 0}
-                  timeZone={poll.timeZone}
-                  preset="dateFull"
-                />
-                <EventTimeRange
-                  start={poll.event.start}
-                  end={
-                    new Date(
-                      poll.event.start.getTime() + poll.event.duration * 60_000,
-                    )
-                  }
-                  allDay={poll.event.duration === 0}
-                  timeZone={poll.timeZone}
-                  showTimeZone
-                />
-              </p>
+              <PollTimesScope>
+                <p className="mb-5 flex flex-wrap gap-x-2 font-medium text-sm">
+                  <EventDate
+                    value={poll.event.start}
+                    allDay={poll.event.duration === 0}
+                    timeZone={eventTimeZone}
+                    preset="dateFull"
+                  />
+                  <EventTimeRange
+                    start={poll.event.start}
+                    end={
+                      new Date(
+                        poll.event.start.getTime() +
+                          poll.event.duration * 60_000,
+                      )
+                    }
+                    allDay={poll.event.duration === 0}
+                    timeZone={eventTimeZone}
+                    showTimeZone
+                  />
+                </p>
+              </PollTimesScope>
             ) : null}
             {timeControls}
             {past.ids.size > 0 && votable.length > 0 ? (
@@ -1616,10 +1602,10 @@ export function AccessibleBallot({
                             total={total}
                             breakdown={
                               ballot.tallies &&
-                              breakdownTimeZone !== undefined ? (
+                              breakdownFloating !== undefined ? (
                                 <BallotOptionBreakdown
                                   option={option}
-                                  timeZone={breakdownTimeZone}
+                                  floating={breakdownFloating}
                                   tallies={ballot.tallies}
                                   votes={ballot.tallies.votes[optionId] ?? []}
                                   activeResponseId={state.activeResponseId}
@@ -1816,7 +1802,7 @@ export function AccessibleBallot({
                             total={total}
                             tallies={ballot.tallies}
                             activeResponseId={state.activeResponseId}
-                            breakdownTimeZone={breakdownTimeZone}
+                            breakdownFloating={breakdownFloating}
                             onVote={onVote}
                           />
                         );

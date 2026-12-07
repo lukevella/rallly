@@ -43,7 +43,7 @@ import {
   EmptyStateTitle,
 } from "@/components/empty-state";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
-import { usePoll } from "@/features/poll/client";
+import { PollTimesScope, usePoll } from "@/features/poll/client";
 import { optionZone } from "@/features/poll/components/option-date";
 import {
   CopyEditLinkMenuItem,
@@ -84,18 +84,31 @@ type Participant = {
 type View = ResultsView;
 type Sort = "popularity" | "date";
 
-/** Every option with its availability, sortable by popularity or date. */
-export function PollResults({
+type PollResultsProps = React.ComponentProps<typeof PollResultsContent>;
+
+/**
+ * Every option with its availability, sortable by popularity or date, in
+ * the poll's zone.
+ */
+export function PollResults(props: PollResultsProps) {
+  return (
+    <PollTimesScope>
+      <PollResultsContent {...props} />
+    </PollTimesScope>
+  );
+}
+
+function PollResultsContent({
   options,
   participants,
-  timeZone,
+  floating,
   canPick,
   savedView,
 }: {
   options: Option[];
   participants: Participant[];
-  /** Null for a poll whose times float: shown as entered, not converted. */
-  timeZone: string | null;
+  /** The poll's times float: shown as entered, not converted. */
+  floating: boolean;
   /** Whether a date can still be picked: not once the poll is scheduled. */
   canPick: boolean;
   /** The view the host last picked; the URL's `view` overrides it. */
@@ -161,16 +174,16 @@ export function PollResults({
               ? `${formatDateTime(
                   option.startTime,
                   "weekdayMonthDay",
-                  optionZone(option, timeZone === null),
+                  optionZone(option, floating),
                 )} ${formatDateTime(
                   option.startTime,
                   "time",
-                  optionZone(option, timeZone === null),
+                  optionZone(option, floating),
                 )}`
               : formatDateTime(
                   option.startTime,
                   "weekdayMonthDay",
-                  optionZone(option, timeZone === null),
+                  optionZone(option, floating),
                 ),
         })
     : undefined;
@@ -287,7 +300,7 @@ export function PollResults({
           <ResultsTable
             options={rows}
             participants={participants}
-            floating={timeZone === null}
+            floating={floating}
             hasTimes={hasTimes}
             bestIds={bestIds}
             showDuration={showEndTime}
@@ -299,7 +312,7 @@ export function PollResults({
           <ResultsList
             options={rows}
             participants={participants}
-            floating={timeZone === null}
+            floating={floating}
             hasTimes={hasTimes}
             showEndTime={showEndTime}
             bestIds={bestIds}

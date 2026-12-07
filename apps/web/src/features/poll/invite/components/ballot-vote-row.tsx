@@ -51,7 +51,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   total,
   tallies,
   activeResponseId,
-  breakdownTimeZone,
+  breakdownFloating,
   onVote,
 }: {
   option: Ballot["options"][number];
@@ -69,8 +69,11 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   total: number;
   tallies: BallotTallies | null;
   activeResponseId: string | null;
-  /** Makes the count open who answered what; absent when names are withheld. */
-  breakdownTimeZone?: string | null;
+  /**
+   * Makes the count open who answered what, true when the times float;
+   * absent when names are withheld.
+   */
+  breakdownFloating?: boolean;
   onVote: (optionId: string, vote: BallotVote, from: BallotVoteSource) => void;
 }) {
   const { t } = useTranslation();
@@ -146,16 +149,16 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
       </span>
       {liveCount !== null && tallies ? (
         <span
-          aria-hidden={breakdownTimeZone === undefined ? true : undefined}
+          aria-hidden={breakdownFloating === undefined ? true : undefined}
           className="[&_[data-testid=ballot-tally]]:text-foreground"
         >
           <BallotCount
             value={liveCount}
             breakdown={
-              breakdownTimeZone === undefined ? undefined : (
+              breakdownFloating === undefined ? undefined : (
                 <BallotOptionBreakdown
                   option={option}
-                  timeZone={breakdownTimeZone}
+                  floating={breakdownFloating}
                   tallies={tallies}
                   votes={votes}
                   activeResponseId={activeResponseId}

@@ -32,7 +32,10 @@ export type BallotVote = "yes" | "ifNeedBe" | "no";
 export type BallotSource = {
   pollId: string;
   status: "open" | "closed" | "scheduled" | "canceled";
-  timeZone: string | null;
+  /** Set when the organizer pinned the zone every viewer starts in. */
+  displayTimeZone: string | null;
+  /** Legacy wall times, shown as stored and never converted. */
+  floating: boolean;
   hideParticipants: boolean;
   hideScores: boolean;
   allowTentativeVotes: boolean;
@@ -76,7 +79,8 @@ export type BallotBreakdownEntry = {
 /** The ballot as one viewer may see it. */
 export type Ballot = {
   pollId: string;
-  timeZone: string | null;
+  displayTimeZone: string | null;
+  floating: boolean;
   isDatePoll: boolean;
   allowTentativeVotes: boolean;
   requireParticipantEmail: boolean;

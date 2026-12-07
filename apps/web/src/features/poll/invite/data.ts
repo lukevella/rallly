@@ -134,7 +134,8 @@ export async function getBallotSource({
     select: {
       id: true,
       status: true,
-      timeZone: true,
+      displayTimeZone: true,
+      floating: true,
       hideParticipants: true,
       hideScores: true,
       allowTentativeVotes: true,
@@ -164,7 +165,8 @@ export async function getBallotSource({
   return {
     pollId: poll.id,
     status: poll.status,
-    timeZone: poll.timeZone,
+    displayTimeZone: poll.displayTimeZone,
+    floating: poll.floating,
     hideParticipants: poll.hideParticipants,
     hideScores: poll.hideScores,
     allowTentativeVotes: poll.allowTentativeVotes,

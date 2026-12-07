@@ -292,7 +292,7 @@ test("create a poll", async ({ page }) => {
   await setCreateBarVisibility(page, "hidden");
   const card = page
     .locator("#create-poll > div > div")
-    .filter({ hasText: "Lock time zone" });
+    .filter({ hasText: "Times are in" });
   await captureCard(page, card, "workflow/month-view");
 
   await page.getByRole("tab", { name: "Week view" }).click();

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { getTimeOptions } from "./utils";
+import { getTimeOptions, isPickingAllDay, toPollTimeZones } from "./utils";
 
 const hoursOf = (options: string[]) =>
   [...new Set(options.map((option) => option.slice(11, 13)))].join(",");
@@ -73,5 +73,61 @@ describe("getTimeOptions", () => {
     expect(options[0]).toBe("2026-11-03T23:15:00");
     expect(options.at(-1)).toBe("2026-11-04T23:00:00");
     expect(options).toHaveLength(96);
+  });
+});
+
+describe("toPollTimeZones", () => {
+  const timeSlot = {
+    type: "timeSlot" as const,
+    start: "2027-03-01T09:00",
+    end: "2027-03-01T10:00",
+  };
+
+  it("keeps both zones of a time poll", () => {
+    expect(
+      toPollTimeZones({
+        options: [timeSlot],
+        timeZone: "Europe/London",
+        displayTimeZone: "Europe/London",
+      }),
+    ).toEqual({ timeZone: "Europe/London", displayTimeZone: "Europe/London" });
+  });
+
+  it("stores no zones for an all-day poll", () => {
+    expect(
+      toPollTimeZones({
+        options: [{ type: "date", date: "2027-03-01" }],
+        timeZone: "Europe/London",
+        displayTimeZone: "Europe/London",
+      }),
+    ).toEqual({ timeZone: null, displayTimeZone: null });
+  });
+});
+
+describe("isPickingAllDay", () => {
+  it("goes by the duration until something is picked", () => {
+    expect(isPickingAllDay({ options: [], duration: 0 })).toBe(true);
+    expect(isPickingAllDay({ options: [], duration: 60 })).toBe(false);
+  });
+
+  it("goes by the options once there are some", () => {
+    expect(
+      isPickingAllDay({
+        options: [{ type: "date", date: "2027-01-05" }],
+        duration: 60,
+      }),
+    ).toBe(true);
+    expect(
+      isPickingAllDay({
+        options: [
+          {
+            type: "timeSlot",
+            start: "2027-01-05T09:00:00",
+            end: "2027-01-05T10:00:00",
+          },
+        ],
+        duration: 0,
+      }),
+    ).toBe(false);
   });
 });

@@ -42,7 +42,13 @@ model Poll {
   /// themselves.
   conferencing            Json?
   userId                  String?           @map("user_id")
+  /// Zone the times were entered in. Null for date polls and legacy floating polls.
   timeZone                String?           @map("time_zone")
+  /// set: every viewer starts in this zone; null: each viewer's own zone.
+  displayTimeZone         String?           @map("display_time_zone")
+  /// Legacy time polls whose options are wall times stored as UTC; temporary,
+  /// dropped once none remain.
+  floating                Boolean           @default(false)
   status                  PollStatus        @default(open)
   closedReason            PollClosedReason? @map("closed_reason")
   kind                    PollKind          @default(date)
