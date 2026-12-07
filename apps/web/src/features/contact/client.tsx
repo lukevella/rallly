@@ -2,6 +2,8 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import React from "react";
+import { ListSelectionProvider } from "@/components/list-selection";
+import { useSpace } from "@/features/space/client";
 import type { ContactSourceFilter } from "./schema";
 import { contactSourceFilterSchema } from "./schema";
 
@@ -22,6 +24,9 @@ const ContactsNavigationContext =
  * navigation is pending the pager is disabled: its links are built from the
  * URL, which still holds the old query. The source filter lives here too so
  * the filter menu and the active filter pills always agree.
+ *
+ * Also holds the list's selection, which outlives a page change and clears
+ * when the search, filter or space changes.
  */
 export function ContactsNavigationProvider({
   children,
@@ -30,6 +35,7 @@ export function ContactsNavigationProvider({
 }) {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { data: space } = useSpace();
   const [isNavigating, startNavigation] = React.useTransition();
   // The URL only updates once the server render lands, so the picked source
   // shows for the duration of the navigation.
@@ -56,7 +62,15 @@ export function ContactsNavigationProvider({
 
   return (
     <ContactsNavigationContext.Provider value={value}>
-      {children}
+      <ListSelectionProvider
+        scope={JSON.stringify([
+          space.id,
+          searchParams.get("q"),
+          searchParams.get("source"),
+        ])}
+      >
+        {children}
+      </ListSelectionProvider>
     </ContactsNavigationContext.Provider>
   );
 }

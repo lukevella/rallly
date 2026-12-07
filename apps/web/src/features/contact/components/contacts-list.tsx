@@ -6,15 +6,39 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { DataList } from "@/components/data-list";
+import { ListSelectionCheckbox } from "@/components/list-selection";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
-import { Trans } from "@/i18n/client";
+import { Trans, useTranslation } from "@/i18n/client";
 import type { ContactDTO } from "../types";
 import { ContactActions } from "./contact-actions";
 import { ContactSourceBadge } from "./contact-source-label";
 
+function ContactCheckbox({ id, name }: { id: string; name: string }) {
+  const { t } = useTranslation();
+  return (
+    <ListSelectionCheckbox
+      id={id}
+      label={t("contactsListSelectContact", {
+        defaultValue: "Select {contact}",
+        contact: name,
+      })}
+    />
+  );
+}
+
 const columnHelper = createColumnHelper<ContactDTO>();
 
 const columns = [
+  columnHelper.display({
+    id: "select",
+    header: () => <Trans i18nKey="contactsListSelect" defaults="Select" />,
+    cell: ({ row }) => (
+      <ContactCheckbox
+        id={row.original.id}
+        name={row.original.name ?? row.original.email}
+      />
+    ),
+  }),
   columnHelper.accessor((contact) => contact.name ?? contact.email, {
     id: "avatar",
     header: () => <Trans i18nKey="contactsListAvatar" defaults="Avatar" />,
@@ -84,7 +108,7 @@ export function ContactsList({ contacts }: { contacts: ContactDTO[] }) {
     <div className="@container">
       <DataList
         table={table}
-        className="@lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,auto)_auto_auto] grid-cols-[auto_minmax(0,1fr)_auto]"
+        className="@lg:grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,auto)_auto_auto] grid-cols-[auto_auto_minmax(0,1fr)_auto]"
       />
     </div>
   );

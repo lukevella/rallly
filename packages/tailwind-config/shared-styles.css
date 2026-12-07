@@ -62,6 +62,7 @@
   --action-bar: var(--color-gray-800);
   --action-bar-border: var(--color-gray-700);
   --action-bar-foreground: var(--color-gray-100);
+  --action-bar-destructive: var(--color-rose-400);
 
   --muted: var(--color-gray-100);
   --muted-foreground: var(--color-gray-600);
@@ -245,6 +246,7 @@
   --color-action-bar: var(--action-bar);
   --color-action-bar-border: var(--action-bar-border);
   --color-action-bar-foreground: var(--action-bar-foreground);
+  --color-action-bar-destructive: var(--action-bar-destructive);
 
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);

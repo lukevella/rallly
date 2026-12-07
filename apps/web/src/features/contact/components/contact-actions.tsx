@@ -21,6 +21,7 @@ import {
 import { toast } from "@rallly/ui/sonner";
 import { useMutation } from "@tanstack/react-query";
 import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { useListSelection } from "@/components/list-selection";
 import { Trans, useTranslation } from "@/i18n/client";
 import { deleteContactAction } from "../actions";
 import { ContactFormDialog } from "./contact-form-dialog";
@@ -31,11 +32,13 @@ export function ContactActions({
   contact: { id: string; email: string; name: string | null };
 }) {
   const { t } = useTranslation();
+  const { forget } = useListSelection();
   const editDialog = useDialog();
   const deleteDialog = useDialog();
   const deleteContact = useMutation(
     mutationOptions(deleteContactAction, {
       onSuccess: () => {
+        forget(contact.id);
         toast.success(t("contactDeleted", { defaultValue: "Contact deleted" }));
       },
       onSettled: () => {
