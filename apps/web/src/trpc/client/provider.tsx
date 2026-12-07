@@ -81,11 +81,12 @@ export function TRPCProvider(props: { children: React.ReactNode }) {
           );
           break;
         // Only Google Meet reports this today, so the copy names it.
+        // The poll owner's account hosts the meeting, whichever member books it.
         case "CONFERENCING_MISSING_PERMISSION":
           toast.error(
             t("actionErrorConferencingMissingPermission", {
               defaultValue:
-                "Your Google account is connected without the Google Meet permission. Disconnect it in Conferencing settings, then connect it again and select that permission.",
+                "Google Meet is connected without the permission to create meetings. The poll owner needs to disconnect it in Conferencing settings, then connect it again and select that permission.",
             }),
           );
           break;
