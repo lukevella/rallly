@@ -52,6 +52,11 @@ export const sendPollInvitesAction = authActionClient
     const sentEmails = new Set(
       results.filter(({ reason }) => reason === null).map(({ email }) => email),
     );
+    const csvEmails = new Set(
+      invitees
+        .filter(({ source }) => source === "csv")
+        .map(({ email }) => email),
+    );
     const failureReasons = result.ok
       ? results.flatMap(({ reason }) => reason ?? [])
       : [result.reason];
@@ -70,8 +75,8 @@ export const sendPollInvitesAction = authActionClient
           source: sameOrMixed(invitees.map(({ source }) => source)),
           batch_size: invitees.length,
           sent_count: sentEmails.size,
-          csv_sent_count: invitees.filter(
-            ({ email, source }) => source === "csv" && sentEmails.has(email),
+          csv_sent_count: [...sentEmails].filter((email) =>
+            csvEmails.has(email),
           ).length,
           tier: space?.tier === "pro" ? "pro" : "free",
           // Only where the free allowance applies.
