@@ -8,6 +8,6 @@ if [ "$MAINTENANCE_MODE" = "true" ]; then
   # The database may be unreachable during maintenance
   echo "MAINTENANCE_MODE is enabled - skipping database migration"
 else
-  npx prisma migrate deploy --config=./prisma.config.ts
+  ./node_modules/.bin/prisma migrate deploy --config=./prisma.config.ts
 fi
 node apps/web/server.js

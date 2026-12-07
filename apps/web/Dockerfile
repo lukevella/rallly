@@ -42,6 +42,9 @@ FROM base-slim AS runner
 # Disable Next.js telemetry for self-hosted instances
 ENV NEXT_TELEMETRY_DISABLED=1
 
+# Disable the Prisma CLI's update check
+ENV CHECKPOINT_DISABLE=1
+
 # Install required system packages for Prisma
 # (see https://www.prisma.io/docs/orm/reference/system-requirements)
 RUN apt-get update \

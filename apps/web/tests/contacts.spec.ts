@@ -314,10 +314,11 @@ test.describe("Deleting contacts in bulk", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("3 contacts");
 
-    // An older contact that only now matches the search.
+    // One more match that looks older than the list, as it can when the
+    // server that saved it has a slow clock.
     await prisma.contact.updateMany({
       where: { spaceId, name: "Someone Else" },
-      data: { name: "Renamed Person" },
+      data: { name: "Renamed Person", updatedAt: new Date(0) },
     });
     await dialog.getByRole("button", { name: "Delete" }).click();
     await expect(dialog).toContainText("4 contacts");
@@ -326,5 +327,67 @@ test.describe("Deleting contacts in bulk", () => {
     await dialog.getByRole("button", { name: "Delete" }).click();
     await expect(page.getByText("4 contacts deleted")).toBeVisible();
     expect(await contactNames(spaceId)).toEqual(["Unrelated"]);
+  });
+
+  test("keeps a contact edited into the search after the list was read", async ({
+    page,
+  }) => {
+    const { email, spaceId } = await createContactsSpace("bulk-edited", [
+      ...people(3),
+      "Someone Else",
+    ]);
+    await loginWithEmail(page, { email });
+    await page.goto("/contacts?q=person");
+
+    await contactCheckbox(page, "Person 01").click();
+    await bulkActions(page)
+      .getByRole("button", { name: "Select all 3" })
+      .click();
+    await bulkActions(page).getByRole("button", { name: "Delete" }).click();
+
+    // One contact leaves as another joins, so the count alone looks right.
+    await prisma.contact.deleteMany({ where: { spaceId, name: "Person 03" } });
+    await prisma.contact.updateMany({
+      where: { spaceId, name: "Someone Else" },
+      data: { name: "Renamed Person" },
+    });
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Delete" })
+      .click();
+
+    await expect(page.getByText("2 contacts deleted")).toBeVisible();
+    expect(await contactNames(spaceId)).toEqual(["Renamed Person"]);
+  });
+
+  test("keeps the confirmation open while deleting", async ({ page }) => {
+    const { email } = await createContactsSpace("bulk-pending", people(3));
+    await gotoContacts(page, email);
+
+    await contactCheckbox(page, "Person 01").click();
+    await bulkActions(page).getByRole("button", { name: "Delete" }).click();
+
+    let finishDelete = () => {};
+    const held = new Promise<void>((resolve) => {
+      finishDelete = resolve;
+    });
+    await page.route("**/contacts*", async (route) => {
+      if (route.request().method() === "POST") {
+        await held;
+      }
+      await route.continue();
+    });
+    const dialog = page.getByRole("dialog");
+    const request = page.waitForRequest((r) => r.method() === "POST");
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await request;
+
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+
+    finishDelete();
+    await expect(page.getByText("1 contact deleted")).toBeVisible();
+    await expect(dialog).toBeHidden();
   });
 });

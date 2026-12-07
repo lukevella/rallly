@@ -239,6 +239,7 @@
   "contacts": "Contacts",
   "contactsDeleted": "{count, plural, one {1 contact deleted} other {# contacts deleted}}",
   "contactsDeleteSpaceChanged": "You switched to another space. Nothing was deleted.",
+  "contactsDeleteTooMany": "You can tick or untick up to {max, number} contacts at a time. Use a search with select all instead.",
   "contactsEmptyStateDescription": "Save the people you schedule with so you can invite them to a poll in a couple of clicks. Contacts are shared with everyone in this space.",
   "contactsEmptyStateTitle": "No contacts yet",
   "contactsListActions": "Actions",
