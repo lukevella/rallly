@@ -76,6 +76,7 @@
   "faqTeamsAnswer": "Du kannst dein Team in eine gemeinsame Gruppe einladen, in der alle Umfragen erstellen und verwalten. Die Abrechnung ist zentralisiert. Ein einzelnes Abonnement deckt das gesamte Team ab, und du kannst Plätze hinzufügen oder entfernen, wenn sich dein Team ändert.",
   "faqTimeZones": "Funktioniert Rallly in verschiedenen Zeitzonen?",
   "faqTimeZonesAnswer": "Ja. Wenn du eine Umfrage mit festen Zeiten erstellst, sehen alle Teilnehmer die Optionen automatisch in ihrer jeweiligen Zeitzone, sodass niemand rechnen muss.",
+  "faqTimeZonesPlanner": "Um auszuwählen, welche Zeiten du anbieten möchtest, gleiche die Arbeitszeiten aller im <0>Zeitzonen-Besprechungsplaner</0> ab.",
   "faqTitle": "Häufig gestellte Fragen",
   "faqWhatIsRallly": "Was ist Rallly?",
   "faqWhatIsRalllyAnswer": "Rallly ist ein Tool zur Terminplanung. Du erstellst eine Umfrage mit einigen Terminvorschlägen, teilst einen Link und Teilnehmer stimmen für die Zeiten, die ihnen passen. Wenn die Stimmen eingegangen sind, siehst du auf einen Blick, welche Zeit für alle am besten passt.",

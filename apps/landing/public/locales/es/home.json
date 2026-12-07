@@ -76,6 +76,7 @@
   "faqTeamsAnswer": "Puedes invitar a tu equipo a un espacio compartido donde todos crean y gestionan encuestas juntos. La facturación está centralizada. Una sola suscripción cubre a todo el equipo, y puedes añadir o quitar plazas según cambie tu equipo.",
   "faqTimeZones": "¿Funciona Rallly en distintas zonas horarias?",
   "faqTimeZonesAnswer": "Sí. Cuando creas una encuesta con horarios concretos, cada participante ve las opciones en su propia zona horaria automáticamente, por lo que nadie tiene que hacer cálculos.",
+  "faqTimeZonesPlanner": "Para elegir qué horarios ofrecer, compara el horario laboral de todos en el <0>planificador de reuniones entre zonas horarias</0>.",
   "faqTitle": "Preguntas frecuentes",
   "faqWhatIsRallly": "¿Qué es Rallly?",
   "faqWhatIsRalllyAnswer": "Rallly es una herramienta para programar reuniones. Creas una encuesta con algunos horarios propuestos, compartes un enlace y los participantes votan los horarios que les van bien. Cuando se reciben los votos, puedes ver de un vistazo qué horario conviene a todos.",

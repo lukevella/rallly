@@ -7,7 +7,6 @@ excerpt: >-
   zkoušky: co nejdřív ověřit, koho oslovit, kolik termínů nabídnout a co dělat,
   když žádný termín nevyhovuje.
 ---
-
 Naplánovat obhajobu diplomové nebo disertační práce znamená najít jeden termín, který vyhovuje celé komisi, jejíž členové spolu jen zřídka sdílejí kalendář. Jeden z nich často bývá externím oponentem z jiné země. Ať už jste kandidátem, nebo koordinátorem, který obhajobu zařizuje, úkol je stejný.
 
 Tento návod vás provede celým postupem krok za krokem – od kontroly předpisů až po potvrzení termínu.
@@ -92,7 +91,7 @@ Koordinátorka začátkem dubna zkontroluje předpisy. Všichni se musí zúčas
 <PostFaq>
   <FaqItem question="Jak dlouho předem naplánovat obhajobu diplomové nebo disertační práce?">Anketu odešlete nejméně čtyři týdny před nejbližším možným termínem, u velké komise ještě dříve. Lhůty stanovené vaším studijním programem mohou vyžadovat delší předstih.</FaqItem>
   <FaqItem question="Kolik termínů nabídnout?">Mezi 5 a 10, rozložených do různých dnů. Pokud žádný z nich nebude vyhovovat, můžete později přidat další.</FaqItem>
-  <FaqItem question="Co když člen komise neodpoví?">Po třech dnech ho kontaktujte přímo. Pokud používáte e-mailové pozvánky, které jsou součástí Rallly Pro, uvidíte, kdo anketu otevřel a kdo odpověděl.</FaqItem>
+  <FaqItem question="Co když člen komise neodpoví?">Po třech dnech ho kontaktujte přímo. Pokud používáte e-mailové pozvánky, uvidíte, kdo anketu otevřel a kdo odpověděl.</FaqItem>
   <FaqItem question="Potřebují členové komise účet Rallly?">Ne. Otevřou odkaz, zadají své jméno a e-mail a vyberou termíny, které jim vyhovují.</FaqItem>
   <FaqItem question="Může koordinátor naplánovat obhajobu za studenta?">Ano. Vytvořte anketu sami a zahrňte kandidáta mezi lidi, kteří mají odpovědět. Odpovědi se vrátí vám a vy stanovíte konečný termín.</FaqItem>
   <FaqItem question="Je Rallly pro tento účel zdarma?">Ano. Vytváření anket, shromažďování odpovědí i dokončení termínu jsou zdarma. Bezplatný účet může mít současně otevřené tři ankety a Rallly Pro tento limit odstraňuje.</FaqItem>

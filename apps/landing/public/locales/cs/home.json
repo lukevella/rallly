@@ -76,6 +76,7 @@
   "faqTeamsAnswer": "Můžete pozvat svůj tým do sdíleného prostoru, kde všichni společně vytvářejí a spravují hlasování. Fakturace je centralizovaná. Jedno předplatné pokryje celý tým a můžete podle potřeby přidávat nebo odebírat místa.",
   "faqTimeZones": "Funguje Rallly napříč časovými pásmy?",
   "faqTimeZonesAnswer": "Ano. Když vytvoříte hlasování s konkrétními časy, každý účastník uvidí možnosti automaticky ve svém časovém pásmu, takže nikdo nemusí počítat časové posuny.",
+  "faqTimeZonesPlanner": "Chcete-li zvolit, které časy nabídnout, porovnejte pracovní dobu všech v <0>plánovači schůzek napříč časovými pásmy</0>.",
   "faqTitle": "Často kladené otázky",
   "faqWhatIsRallly": "Co je Rallly?",
   "faqWhatIsRalllyAnswer": "Rallly je nástroj pro plánování schůzek. Vytvoříte hlasování s několika navrženými časy, sdílíte odkaz a účastníci hlasují pro časy, které jim vyhovují. Když jsou hlasy sečteny, na první pohled vidíte, který čas nejlépe vyhovuje všem.",

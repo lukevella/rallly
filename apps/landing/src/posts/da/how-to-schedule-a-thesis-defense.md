@@ -92,7 +92,7 @@ Fire personer svarer inden for tre dage, og hun sender en e-mail til den femte. 
 <PostFaq>
   <FaqItem question="Hvor lang tid i forvejen skal du planlægge et ph.d.-forsvar?">Send din afstemning mindst fire uger før den tidligst mulige dato, og tidligere, hvis komitéen er stor. Dit programs frister kan kræve mere tid.</FaqItem>
   <FaqItem question="Hvor mange datoer skal du tilbyde?">Mellem 5 og 10, fordelt på forskellige dage. Du kan tilføje flere senere, hvis ingen af dem passer.</FaqItem>
-  <FaqItem question="Hvad gør du, hvis et komitémedlem ikke svarer?">Kontakt personen direkte efter tre dage. Hvis du bruger e-mailinvitationer, som er en del af Rallly Pro, kan du se, hvem der har åbnet afstemningen, og hvem der har svaret.</FaqItem>
+  <FaqItem question="Hvad gør du, hvis et komitémedlem ikke svarer?">Kontakt personen direkte efter tre dage. Hvis du bruger e-mailinvitationer, kan du se, hvem der har åbnet afstemningen, og hvem der har svaret.</FaqItem>
   <FaqItem question="Har komitémedlemmer brug for en Rallly-konto?">Nej. De åbner linket, indtaster deres navn og e-mail og vælger de tidspunkter, der passer.</FaqItem>
   <FaqItem question="Kan en koordinator planlægge et forsvar for en studerende?">Ja. Opret selv afstemningen, og medtag kandidaten som en af de personer, der skal svare. Svarene kommer tilbage til dig, og du fastsætter den endelige dato.</FaqItem>
   <FaqItem question="Er Rallly gratis til dette?">Ja. Det er gratis at oprette afstemninger, indsamle svar og færdiggøre dem. En gratis konto kan have tre åbne afstemninger ad gangen, og Rallly Pro fjerner denne begrænsning.</FaqItem>

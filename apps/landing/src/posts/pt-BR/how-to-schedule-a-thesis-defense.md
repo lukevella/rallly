@@ -92,7 +92,7 @@ Quatro pessoas respondem em três dias, e ela envia um e-mail para a quinta. Nen
 <PostFaq>
   <FaqItem question="Com quanta antecedência devo agendar uma defesa de tese?">Envie sua enquete pelo menos quatro semanas antes da primeira data possível e comece ainda antes se a banca for grande. Os prazos de aviso do seu programa podem exigir mais antecedência.</FaqItem>
   <FaqItem question="Quantas datas devo oferecer?">Entre 5 e 10, distribuídas em dias diferentes. Você pode adicionar mais opções depois se nenhuma funcionar.</FaqItem>
-  <FaqItem question="E se um membro da banca não responder?">Entre em contato diretamente depois de três dias. Se você usar convites por e-mail, que fazem parte do Rallly Pro, poderá ver quem abriu a enquete e quem respondeu.</FaqItem>
+  <FaqItem question="E se um membro da banca não responder?">Entre em contato diretamente depois de três dias. Se você usar convites por e-mail, poderá ver quem abriu a enquete e quem respondeu.</FaqItem>
   <FaqItem question="Os membros da banca precisam ter uma conta no Rallly?">Não. Eles abrem o link, informam o nome e o e-mail e escolhem os horários que funcionam.</FaqItem>
   <FaqItem question="Um coordenador pode agendar uma defesa para um estudante?">Sim. Crie a enquete você mesmo e inclua o candidato entre as pessoas que responderão. As respostas chegarão até você, e você definirá a data final.</FaqItem>
   <FaqItem question="O Rallly é gratuito para isso?">Sim. Criar enquetes, coletar respostas e finalizar são ações gratuitas. Uma conta gratuita pode ter três enquetes abertas ao mesmo tempo, e o Rallly Pro remove esse limite.</FaqItem>

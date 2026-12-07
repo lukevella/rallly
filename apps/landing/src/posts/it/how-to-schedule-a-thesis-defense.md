@@ -67,7 +67,7 @@ Man mano che arrivano le risposte, il sondaggio mostra chi è disponibile per og
 
 Concedi alle persone una settimana per rispondere e contatta chi non ha ancora risposto dopo tre giorni.
 
-## Concludere il sondaggio e stabilire la data
+## Concludere la data
 
 Fai clic su **Concludi**: Rallly elenca le opzioni mettendo per prima quella con il maggior supporto. Scegli la data e seleziona chi vuoi avvisare. Tutti quelli che selezioni riceveranno un'email con un invito del calendario, incluso il link alla videochiamata, se ne hai aggiunto uno. Prenota la sala lo stesso giorno.
 
@@ -92,7 +92,7 @@ Quattro persone rispondono entro tre giorni e la coordinatrice scrive alla quint
 <PostFaq>
   <FaqItem question="Con quanto anticipo devo programmare una discussione di tesi?">Invia il sondaggio almeno quattro settimane prima della prima data possibile, e prima ancora se la commissione è numerosa. I periodi di preavviso previsti dal tuo corso di studi potrebbero richiedere più tempo.</FaqItem>
   <FaqItem question="Quante date devo proporre?">Da 5 a 10, distribuite su giorni diversi. Puoi aggiungerne altre in seguito se nessuna è disponibile.</FaqItem>
-  <FaqItem question="Cosa succede se un membro della commissione non risponde?">Contattalo direttamente dopo tre giorni. Se usi gli inviti via email, inclusi in Rallly Pro, puoi vedere chi ha aperto il sondaggio e chi ha risposto.</FaqItem>
+  <FaqItem question="Cosa succede se un membro della commissione non risponde?">Contattalo direttamente dopo tre giorni. Se usi gli inviti via email, puoi vedere chi ha aperto il sondaggio e chi ha risposto.</FaqItem>
   <FaqItem question="I membri della commissione hanno bisogno di un account Rallly?">No. Aprono il link, inseriscono il proprio nome e indirizzo email e scelgono gli orari disponibili.</FaqItem>
   <FaqItem question="Un coordinatore può programmare una discussione per uno studente?">Sì. Crea tu il sondaggio e includi il candidato tra le persone che devono rispondere. Le risposte arriveranno a te e sarai tu a stabilire la data finale.</FaqItem>
   <FaqItem question="Rallly è gratuito per questo scopo?">Sì. Creare sondaggi, raccogliere risposte e concluderli è gratuito. Un account gratuito può avere tre sondaggi aperti contemporaneamente, mentre Rallly Pro rimuove questo limite.</FaqItem>

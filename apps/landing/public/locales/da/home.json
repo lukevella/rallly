@@ -76,6 +76,7 @@
   "faqTeamsAnswer": "Du kan invitere dit team ind i et delt Rum, hvor alle opretter og administrerer afstemninger sammen. Faktureringen er centraliseret. Et enkelt abonnement dækker hele teamet, og du kan tilføje eller fjerne pladser, efterhånden som dit team ændrer sig.",
   "faqTimeZones": "Fungerer Rallly på tværs af tidszoner?",
   "faqTimeZonesAnswer": "Ja. Når du opretter en afstemning med specifikke tidspunkter, ser hver deltager mulighederne i deres egen tidszone automatisk, så ingen behøver at regne det ud.",
+  "faqTimeZonesPlanner": "For at vælge, hvilke tidspunkter du vil tilbyde, kan du sammenholde alles arbejdstider i <0>mødeplanlæggeren på tværs af tidszoner</0>.",
   "faqTitle": "Ofte Stillede Spørgsmål",
   "faqWhatIsRallly": "Hvad er Rallly?",
   "faqWhatIsRalllyAnswer": "Rallly er et værktøj til at planlægge møder. Du opretter en afstemning med et par foreslåede tidspunkter, deler et link, og deltagere stemmer på de tidspunkter, der passer dem. Når stemmerne er talt, kan du med et blik se, hvilket tidspunkt der passer bedst for alle.",

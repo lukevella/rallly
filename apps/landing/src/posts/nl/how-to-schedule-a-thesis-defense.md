@@ -92,7 +92,7 @@ Vier mensen reageren binnen drie dagen en ze e-mailt de vijfde. Geen enkele opti
 <PostFaq>
   <FaqItem question="Hoe ver van tevoren moet je een proefschriftverdediging plannen?">Verstuur je poll minstens vier weken vóór de vroegst mogelijke datum en begin eerder als je commissie groot is. De aankondigingstermijnen van je programma kunnen meer tijd vereisen.</FaqItem>
   <FaqItem question="Hoeveel datums moet je aanbieden?">Tussen de 5 en 10, verspreid over verschillende dagen. Je kunt later meer toevoegen als geen ervan past.</FaqItem>
-  <FaqItem question="Wat als een commissielid niet reageert?">Neem na drie dagen rechtstreeks contact op. Als je e-mailuitnodigingen gebruikt, die onderdeel zijn van Rallly Pro, kun je zien wie de poll heeft geopend en wie heeft gereageerd.</FaqItem>
+  <FaqItem question="Wat als een commissielid niet reageert?">Neem na drie dagen rechtstreeks contact op. Als je e-mailuitnodigingen gebruikt, kun je zien wie de poll heeft geopend en wie heeft gereageerd.</FaqItem>
   <FaqItem question="Hebben commissieleden een Rallly-account nodig?">Nee. Ze openen de link, vullen hun naam en e-mailadres in en kiezen de tijden die voor hen werken.</FaqItem>
   <FaqItem question="Kan een coördinator een verdediging voor een student plannen?">Ja. Maak de poll zelf en voeg de promovendus toe als een van de mensen die reageert. De antwoorden komen bij jou binnen en jij stelt de uiteindelijke datum vast.</FaqItem>
   <FaqItem question="Is Rallly hiervoor gratis?">Ja. Polls maken, antwoorden verzamelen en polls afronden zijn gratis. Met een gratis account kun je drie polls tegelijk open hebben en met Rallly Pro verdwijnt die limiet.</FaqItem>

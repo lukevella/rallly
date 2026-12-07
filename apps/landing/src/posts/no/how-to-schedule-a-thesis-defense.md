@@ -92,7 +92,7 @@ Fire personer svarer i løpet av tre dager, og hun sender en e-post til den femt
 <PostFaq>
   <FaqItem question="Hvor lenge i forveien bør du planlegge en disputas?">Send avstemningen minst fire uker før den tidligste mulige datoen, og tidligere hvis komiteen er stor. Fristene for studieprogrammet kan kreve mer tid.</FaqItem>
   <FaqItem question="Hvor mange datoer bør du tilby?">Mellom 5 og 10, fordelt på ulike dager. Du kan legge til flere senere hvis ingen av dem passer.</FaqItem>
-  <FaqItem question="Hva gjør du hvis et komitémedlem ikke svarer?">Kontakt personen direkte etter tre dager. Hvis du bruker e-postinvitasjoner, som er en del av Rallly Pro, kan du se hvem som har åpnet avstemningen, og hvem som har svart.</FaqItem>
+  <FaqItem question="Hva gjør du hvis et komitémedlem ikke svarer?">Kontakt personen direkte etter tre dager. Hvis du bruker e-postinvitasjoner, kan du se hvem som har åpnet avstemningen, og hvem som har svart.</FaqItem>
   <FaqItem question="Trenger komitémedlemmer en Rallly-konto?">Nei. De åpner lenken, skriver inn navn og e-postadresse og velger tidspunktene som passer.</FaqItem>
   <FaqItem question="Kan en koordinator planlegge en disputas for en student?">Ja. Opprett avstemningen selv, og ta med kandidaten som en av personene som skal svare. Svarene kommer tilbake til deg, og du fastsetter den endelige datoen.</FaqItem>
   <FaqItem question="Er Rallly gratis til dette?">Ja. Det er gratis å opprette avstemninger, samle inn svar og fullføre dem. En gratiskonto kan ha tre åpne avstemninger om gangen, og Rallly Pro fjerner denne begrensningen.</FaqItem>
