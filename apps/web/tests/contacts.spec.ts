@@ -17,7 +17,33 @@ async function createContactsSpace(
     where: { ownerId: user.id },
   });
   await addContacts(space.id, contacts);
-  return { email, spaceId: space.id };
+  return { email, spaceId: space.id, userId: user.id };
+}
+
+/** Another space of the same user, which isn't the active one. */
+async function addSecondSpace({
+  userId,
+  spaceId,
+}: {
+  userId: string;
+  spaceId: string;
+}) {
+  await prisma.spaceMember.updateMany({
+    where: { userId, spaceId },
+    data: { lastSelectedAt: new Date() },
+  });
+  const space = await prisma.space.create({
+    data: {
+      name: "Second space",
+      ownerId: userId,
+      tier: "hobby",
+      members: {
+        create: { userId, role: "ADMIN", lastSelectedAt: new Date(0) },
+      },
+    },
+  });
+  await addContacts(space.id, people(4));
+  return space.id;
 }
 
 async function addContacts(
@@ -196,5 +222,90 @@ test.describe("Deleting contacts in bulk", () => {
 
     await expect(contactCheckbox(page, "Person 01")).toBeHidden();
     await expect(bulkActions(page)).toContainText("1 selected");
+  });
+
+  test("deletes nothing when another tab switched space", async ({ page }) => {
+    const { email, spaceId, userId } = await createContactsSpace(
+      "bulk-tabs",
+      people(3),
+    );
+    const secondSpaceId = await addSecondSpace({ userId, spaceId });
+    await gotoContacts(page, email);
+
+    await contactCheckbox(page, "Person 01").click();
+    await bulkActions(page)
+      .getByRole("button", { name: "Select all 3" })
+      .click();
+    await bulkActions(page).getByRole("button", { name: "Delete" }).click();
+
+    // What switching space in another tab does.
+    await prisma.spaceMember.updateMany({
+      where: { userId, spaceId: secondSpaceId },
+      data: { lastSelectedAt: new Date(Date.now() + 1000) },
+    });
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Delete" })
+      .click();
+
+    await expect(
+      page.getByText("You switched to another space. Nothing was deleted."),
+    ).toBeVisible();
+    await expect(bulkActions(page)).toBeHidden();
+    expect(await contactNames(spaceId)).toHaveLength(3);
+    expect(await contactNames(secondSpaceId)).toHaveLength(4);
+  });
+
+  test("clears the selection when the space changes", async ({ page }) => {
+    const { email, spaceId, userId } = await createContactsSpace(
+      "bulk-switch",
+      people(3),
+    );
+    await addSecondSpace({ userId, spaceId });
+    await gotoContacts(page, email);
+
+    await contactCheckbox(page, "Person 01").click();
+    await bulkActions(page)
+      .getByRole("button", { name: "Select all 3" })
+      .click();
+
+    await page.getByRole("button", { name: "Personal" }).click();
+    await page.getByRole("menuitemradio", { name: "Second space" }).click();
+    await expect(contactCheckbox(page, "Person 04")).toBeVisible();
+    await expect(contactCheckbox(page, "Person 04")).not.toBeChecked();
+    await expect(bulkActions(page)).toBeHidden();
+  });
+
+  test("asks again when more contacts match than were confirmed", async ({
+    page,
+  }) => {
+    const { email, spaceId } = await createContactsSpace("bulk-count", [
+      ...people(3),
+      { name: "Manual One", source: "manual" },
+      { name: "Manual Two", source: "manual" },
+    ]);
+    await loginWithEmail(page, { email });
+    await page.goto("/contacts?source=invite");
+
+    await contactCheckbox(page, "Person 01").click();
+    await bulkActions(page)
+      .getByRole("button", { name: "Select all 3" })
+      .click();
+    await bulkActions(page).getByRole("button", { name: "Delete" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("3 contacts");
+
+    // An older contact that only now matches the filter.
+    await prisma.contact.updateMany({
+      where: { spaceId, name: "Manual One" },
+      data: { source: "invite" },
+    });
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await expect(dialog).toContainText("4 contacts");
+    expect(await contactNames(spaceId)).toHaveLength(5);
+
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByText("4 contacts deleted")).toBeVisible();
+    expect(await contactNames(spaceId)).toEqual(["Manual Two"]);
   });
 });

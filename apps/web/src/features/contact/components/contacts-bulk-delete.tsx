@@ -26,16 +26,18 @@ import { useContactsNavigation } from "../client";
 import type { ContactSourceFilter, DeleteContactsInput } from "../schema";
 
 /**
- * The bulk action bar of the contacts list. The search, filter, total and
+ * The bulk action bar of the contacts list. The space, search, filter, total and
  * time all come from the same server read, never from the URL, which can be
  * ahead of the list on screen.
  */
 export function ContactsBulkDelete({
+  spaceId,
   query,
   source,
   total,
   asOf,
 }: {
+  spaceId: string;
   query?: string;
   source: ContactSourceFilter;
   total: number;
@@ -50,18 +52,45 @@ export function ContactsBulkDelete({
   const [confirming, setConfirming] = React.useState<{
     input: DeleteContactsInput;
     count: number;
+    /** The server found more than the last confirmation said. */
+    countChanged?: boolean;
   } | null>(null);
 
   const deleteContacts = useMutation(
     mutationOptions(deleteContactsAction, {
-      onSuccess: ({ count }) => {
+      onSuccess: (result) => {
+        if (!result.ok && result.reason === "count_changed") {
+          const { count } = result;
+          setConfirming((current) =>
+            current?.input.mode === "all"
+              ? {
+                  input: { ...current.input, confirmedCount: count },
+                  count,
+                  countChanged: true,
+                }
+              : current,
+          );
+          return;
+        }
+
         dialog.dismiss();
         clear();
+
+        if (!result.ok) {
+          toast.error(
+            t("contactsDeleteSpaceChanged", {
+              defaultValue:
+                "You switched to another space. Nothing was deleted.",
+            }),
+          );
+          return;
+        }
+
         toast.success(
           t("contactsDeleted", {
             defaultValue:
               "{count, plural, one {1 contact deleted} other {# contacts deleted}}",
-            count,
+            count: result.count,
           }),
         );
       },
@@ -79,12 +108,20 @@ export function ContactsBulkDelete({
           variant="actionBar"
           disabled={isNavigating}
           onClick={() => {
+            const count = getCount(total);
             setConfirming({
               input:
                 selection.mode === "all"
-                  ? { ...selection, query, source, asOf }
-                  : selection,
-              count: getCount(total),
+                  ? {
+                      ...selection,
+                      spaceId,
+                      query,
+                      source,
+                      asOf,
+                      confirmedCount: count,
+                    }
+                  : { ...selection, spaceId },
+              count,
             });
             dialog.trigger();
           }}
@@ -119,6 +156,16 @@ export function ContactsBulkDelete({
                 values={{ count: confirming?.count ?? 0 }}
               />
             </DialogDescription>
+            {/* Always mounted, so the change is announced */}
+            <output aria-live="polite" className="not-empty:mt-2 block text-sm">
+              {confirming?.countChanged ? (
+                <Trans
+                  i18nKey="deleteContactsCountChanged"
+                  defaults="The list has changed. {count, plural, one {1 contact now matches} other {# contacts now match}} your selection."
+                  values={{ count: confirming.count }}
+                />
+              ) : null}
+            </output>
           </DialogHeader>
           <DialogFooter>
             <Button

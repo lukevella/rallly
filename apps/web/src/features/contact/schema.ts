@@ -60,6 +60,9 @@ export const deleteContactSchema = z.object({
 
 const contactIdsSchema = z.array(z.string().min(1)).max(1000);
 
+/** The space whose list was on screen when the delete was confirmed. */
+const confirmedSpaceIdSchema = z.string().min(1);
+
 /**
  * Either ticked contacts, or everything matching the list's search and filter
  * except the ones unticked. Unlike the list's own params nothing here falls
@@ -68,15 +71,19 @@ const contactIdsSchema = z.array(z.string().min(1)).max(1000);
 export const deleteContactsSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("some"),
+    spaceId: confirmedSpaceIdSchema,
     ids: contactIdsSchema.min(1),
   }),
   z.object({
     mode: z.literal("all"),
+    spaceId: confirmedSpaceIdSchema,
     excludedIds: contactIdsSchema,
     query: z.string().min(1).optional(),
     source: contactSourceFilterValueSchema,
     /** When the list was read; contacts added since are kept. */
     asOf: z.date(),
+    /** The number the confirmation showed; never delete more than this. */
+    confirmedCount: z.number().int().min(1),
   }),
 ]);
 

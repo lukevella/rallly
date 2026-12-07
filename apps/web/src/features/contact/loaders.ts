@@ -29,12 +29,13 @@ export const loadContacts = cache(
     page: number,
   ) => {
     const space = await loadContactsSpace();
-    return listContacts({
+    const result = await listContacts({
       spaceId: space.id,
       query,
       source: source === "all" ? undefined : source,
       page,
       pageSize: CONTACTS_PAGE_SIZE,
     });
+    return { ...result, spaceId: space.id };
   },
 );

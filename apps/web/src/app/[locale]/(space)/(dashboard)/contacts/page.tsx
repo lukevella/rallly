@@ -93,7 +93,7 @@ async function ContactsPageContent({
     source,
     page,
   } = searchParamsSchema.parse(await searchParams);
-  const { contacts, hasNextPage, total, asOf } = await loadContacts(
+  const { spaceId, contacts, hasNextPage, total, asOf } = await loadContacts(
     query,
     source,
     page,
@@ -106,6 +106,7 @@ async function ContactsPageContent({
         hasNextPage={hasNextPage}
         bulkActions={
           <ContactsBulkDelete
+            spaceId={spaceId}
             query={query}
             source={source}
             total={total}

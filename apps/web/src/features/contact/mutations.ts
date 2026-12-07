@@ -91,31 +91,61 @@ export async function deleteContact({
   return { ok: true } as const;
 }
 
-/** Deletes ticked contacts, or everything matching a search and filter. */
+class MoreThanConfirmedError extends Error {
+  constructor(readonly count: number) {
+    super("More contacts match than were confirmed");
+  }
+}
+
+/**
+ * Deletes ticked contacts, or everything matching a search and filter. An
+ * edit can bring an older contact into the filter after the confirmation
+ * counted it, so deleting more than was confirmed rolls back and returns the
+ * real count to confirm instead.
+ */
 export async function deleteContacts({
   spaceId,
   selection,
 }: {
   spaceId: string;
-  selection: DeleteContactsInput;
+  selection:
+    | Omit<Extract<DeleteContactsInput, { mode: "some" }>, "spaceId">
+    | Omit<Extract<DeleteContactsInput, { mode: "all" }>, "spaceId">;
 }) {
-  const { count } = await prisma.contact.deleteMany({
-    where:
-      selection.mode === "some"
-        ? { spaceId, id: { in: selection.ids } }
-        : {
-            ...contactsWhere({
-              spaceId,
-              query: selection.query,
-              source: selection.source === "all" ? undefined : selection.source,
-            }),
-            id: { notIn: selection.excludedIds },
-            // A contact added since the list was read was never counted in
-            // the confirmation, so it stays.
-            createdAt: { lte: selection.asOf },
-          },
-  });
-  return { count };
+  if (selection.mode === "some") {
+    const { count } = await prisma.contact.deleteMany({
+      where: { spaceId, id: { in: selection.ids } },
+    });
+    return { ok: true, count } as const;
+  }
+
+  try {
+    const count = await prisma.$transaction(async (tx) => {
+      const deleted = await tx.contact.deleteMany({
+        where: {
+          ...contactsWhere({
+            spaceId,
+            query: selection.query,
+            source: selection.source === "all" ? undefined : selection.source,
+          }),
+          id: { notIn: selection.excludedIds },
+          // A contact added since the list was read was never counted in the
+          // confirmation, so it stays.
+          createdAt: { lte: selection.asOf },
+        },
+      });
+      if (deleted.count > selection.confirmedCount) {
+        throw new MoreThanConfirmedError(deleted.count);
+      }
+      return deleted.count;
+    });
+    return { ok: true, count } as const;
+  } catch (e) {
+    if (e instanceof MoreThanConfirmedError) {
+      return { ok: false, reason: "count_changed", count: e.count } as const;
+    }
+    throw e;
+  }
 }
 
 /**

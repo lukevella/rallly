@@ -75,15 +75,18 @@ describe("contactSourceFilterSchema", () => {
 describe("deleteContactsSchema", () => {
   const all = {
     mode: "all",
+    spaceId: "space-1",
+    confirmedCount: 3,
     excludedIds: [],
     source: "invite",
     asOf: new Date("2026-12-07T12:00:00Z"),
   };
+  const some = { mode: "some", spaceId: "space-1" };
   const ids = (count: number) =>
     Array.from({ length: count }, (_, i) => `contact-${i}`);
 
   it.each([
-    { name: "ticked contacts", input: { mode: "some", ids: ids(1000) } },
+    { name: "ticked contacts", input: { ...some, ids: ids(1000) } },
     { name: "everything from a source", input: all },
     {
       name: "everything matching a search, minus some",
@@ -95,12 +98,21 @@ describe("deleteContactsSchema", () => {
 
   // An unreadable filter must never widen to "delete everything".
   it.each([
-    { name: "no contacts", input: { mode: "some", ids: [] } },
-    { name: "too many contacts", input: { mode: "some", ids: ids(1001) } },
+    { name: "no contacts", input: { ...some, ids: [] } },
+    { name: "too many contacts", input: { ...some, ids: ids(1001) } },
     { name: "an unknown source", input: { ...all, source: "unknown" } },
     { name: "a missing source", input: { ...all, source: undefined } },
     { name: "a blank search", input: { ...all, query: "" } },
     { name: "no cutoff", input: { ...all, asOf: undefined } },
+    {
+      name: "no confirmed count",
+      input: { ...all, confirmedCount: undefined },
+    },
+    { name: "no space", input: { ...all, spaceId: undefined } },
+    {
+      name: "ticked contacts with no space",
+      input: { mode: "some", ids: ids(1) },
+    },
   ])("rejects $name", ({ input }) => {
     expect(deleteContactsSchema.safeParse(input).success).toBe(false);
   });

@@ -119,22 +119,31 @@ export const deleteContactsAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const space = await requireContactsSpace(ctx.user);
 
-    const { count } = await deleteContacts({
+    // The active space is shared by every tab, so it can change under a list
+    // that is still on screen. "All" names no contacts, so without this it
+    // would delete the other space's.
+    if (parsedInput.spaceId !== space.id) {
+      refresh();
+      return { ok: false, reason: "space_changed" } as const;
+    }
+
+    const result = await deleteContacts({
       spaceId: space.id,
       selection: parsedInput,
     });
 
-    track(ctx.user, {
-      event: "contacts:contacts_bulk_delete",
-      properties: {
-        count,
-        mode: parsedInput.mode,
-        ...(parsedInput.mode === "all" ? { source: parsedInput.source } : {}),
-      },
-      groups: { space: space.id },
-    });
+    if (result.ok) {
+      track(ctx.user, {
+        event: "contacts:contacts_bulk_delete",
+        properties: {
+          count: result.count,
+          mode: parsedInput.mode,
+          ...(parsedInput.mode === "all" ? { source: parsedInput.source } : {}),
+        },
+        groups: { space: space.id },
+      });
+      refresh();
+    }
 
-    refresh();
-
-    return { count };
+    return result;
   });

@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import React from "react";
 import { ListSelectionProvider } from "@/components/list-selection";
+import { useSpace } from "@/features/space/client";
 import type { ContactSourceFilter } from "./schema";
 import { contactSourceFilterSchema } from "./schema";
 
@@ -25,7 +26,7 @@ const ContactsNavigationContext =
  * the filter menu and the active filter pills always agree.
  *
  * Also holds the list's selection, which outlives a page change and clears
- * when the search or filter changes.
+ * when the search, filter or space changes.
  */
 export function ContactsNavigationProvider({
   children,
@@ -34,6 +35,7 @@ export function ContactsNavigationProvider({
 }) {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { data: space } = useSpace();
   const [isNavigating, startNavigation] = React.useTransition();
   // The URL only updates once the server render lands, so the picked source
   // shows for the duration of the navigation.
@@ -62,6 +64,7 @@ export function ContactsNavigationProvider({
     <ContactsNavigationContext.Provider value={value}>
       <ListSelectionProvider
         scope={JSON.stringify([
+          space.id,
           searchParams.get("q"),
           searchParams.get("source"),
         ])}
