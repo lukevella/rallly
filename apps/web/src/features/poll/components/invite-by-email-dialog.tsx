@@ -27,6 +27,7 @@ import { MAX_EMAIL_INVITES_PER_BATCH } from "@/features/poll/invite/constants";
 import { inviteeEmailSchema } from "@/features/poll/invite/schema";
 import type {
   EmailInviteUsage,
+  InviteeSource,
   PollInvitee,
 } from "@/features/poll/invite/types";
 import {
@@ -48,6 +49,7 @@ const csvTemplateUrl = `data:text/csv;charset=utf-8,${encodeURIComponent(
 )}`;
 
 type Recipient = PollInvitee & {
+  source: InviteeSource;
   /** Why the last send left them out. */
   failure: "alreadyInvited" | "alreadyResponded" | "notSent" | null;
 };
@@ -258,7 +260,7 @@ function InviteByEmailForm({
   );
 
   /** False when the list would outgrow what one send can carry. */
-  const addRecipients = (invitees: PollInvitee[]) => {
+  const addRecipients = (invitees: PollInvitee[], source: InviteeSource) => {
     const current = new Map(
       latestRecipients.current.map((recipient) => [recipient.email, recipient]),
     );
@@ -269,6 +271,7 @@ function InviteByEmailForm({
       next.set(email, {
         email,
         name: existing?.name ?? name,
+        source: existing?.source ?? source,
         failure: existing?.failure ?? null,
       });
     }
@@ -294,7 +297,7 @@ function InviteByEmailForm({
   /** Adds the addresses in the text and leaves the rest in the field to fix. */
   const addText = (text: string) => {
     const { invitees, invalid } = parseInviteeText(text);
-    if (invitees.length > 0 && !addRecipients(invitees)) {
+    if (invitees.length > 0 && !addRecipients(invitees, "manual")) {
       // A text field would drop the line breaks and join the addresses.
       setDraft(text.trim().replace(/\s*[\r\n]\s*/g, ", "));
       return;
@@ -331,7 +334,7 @@ function InviteByEmailForm({
       );
       return;
     }
-    addRecipients(invitees);
+    addRecipients(invitees, "csv");
   };
 
   const chooseFile = () => fileInputRef.current?.click();
@@ -347,7 +350,11 @@ function InviteByEmailForm({
     setError(null);
     sendInvites.mutate({
       pollId,
-      invitees: sendable.map(({ email, name }) => ({ email, name })),
+      invitees: sendable.map(({ email, name, source }) => ({
+        email,
+        name,
+        source,
+      })),
     });
   };
 

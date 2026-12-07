@@ -45,10 +45,22 @@ export const sendPollInvitesAction = authActionClient
 
     // One event per invite, so counts stay comparable whatever the batch
     // size. A refused batch sent nothing and is one event.
+    const sources = new Map(
+      invitees.map(({ email, source }) => [email, source]),
+    );
+    const batchSources = new Set(sources.values());
     const outcomes = result.ok
-      ? result.results.map(({ reason }) => reason)
-      : [result.reason];
-    for (const reason of outcomes) {
+      ? result.results.map(({ email, reason }) => ({
+          reason,
+          source: sources.get(email),
+        }))
+      : [
+          {
+            reason: result.reason,
+            source: batchSources.size > 1 ? "mixed" : [...batchSources][0],
+          },
+        ];
+    for (const { reason, source } of outcomes) {
       track(
         { id: ctx.user.id, isGuest: false },
         {
@@ -57,6 +69,7 @@ export const sendPollInvitesAction = authActionClient
             poll_id: pollId,
             ok: reason === null,
             reason: reason ?? undefined,
+            source,
             batch_size: invitees.length,
             tier: space?.tier === "pro" ? "pro" : "free",
             // Only where the free allowance applies.
