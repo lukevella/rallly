@@ -119,7 +119,10 @@ export function ListSelectionProvider({
   );
 }
 
-/** Wraps the list, its pager and the bar; takes focus when the bar closes. */
+/**
+ * Wraps the list, its pager and the bar; takes focus when the bar closes.
+ * Mount it where it outlives the rows, around any empty state.
+ */
 export function ListSelectionArea({
   className,
   ...props
@@ -128,6 +131,7 @@ export function ListSelectionArea({
   return (
     <div
       ref={areaRef}
+      data-slot="list-selection-area"
       tabIndex={-1}
       className={cn("outline-none", className)}
       {...props}
