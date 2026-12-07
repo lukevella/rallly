@@ -1,0 +1,244 @@
+"use client";
+
+import { cn } from "@rallly/ui";
+import { Button } from "@rallly/ui/button";
+import { Checkbox } from "@rallly/ui/checkbox";
+import { XIcon } from "lucide-react";
+import React from "react";
+import { useRequiredContext } from "@/components/use-required-context";
+import { Trans, useTranslation } from "@/i18n/client";
+
+/**
+ * What is selected, in the shape a server action needs. "all" means every row
+ * matching the list's search and filters, on every page, so the server
+ * applies the filter itself instead of receiving every id.
+ */
+export type ListSelection =
+  | { mode: "some"; ids: string[] }
+  | { mode: "all"; excludedIds: string[] };
+
+const emptySelection: ListSelection = { mode: "some", ids: [] };
+
+function withId(ids: string[], id: string, included: boolean) {
+  const others = ids.filter((other) => other !== id);
+  return included ? [...others, id] : others;
+}
+
+type ListSelectionContextValue = {
+  selection: ListSelection;
+  isSelected: (id: string) => boolean;
+  toggle: (id: string, selected: boolean) => void;
+  selectAll: () => void;
+  /** Deselects everything and moves focus to the list, since the bar closes. */
+  clear: () => void;
+  /** Deselects everything and leaves focus where it is. */
+  reset: () => void;
+  /** Drops a row that no longer exists, so it isn't counted. */
+  forget: (id: string) => void;
+  getCount: (total: number) => number;
+  areaRef: React.RefObject<HTMLDivElement | null>;
+};
+
+const ListSelectionContext =
+  React.createContext<ListSelectionContextValue | null>(null);
+ListSelectionContext.displayName = "ListSelectionContext";
+
+export function useListSelection() {
+  return useRequiredContext(ListSelectionContext);
+}
+
+/**
+ * Holds the selection of a list. Mount it above whatever is replaced when the
+ * page changes, so the selection survives paging. `scope` identifies the
+ * search and filters, without the page: when it changes the selection clears.
+ */
+export function ListSelectionProvider({
+  scope,
+  children,
+}: {
+  scope: string;
+  children: React.ReactNode;
+}) {
+  const areaRef = React.useRef<HTMLDivElement>(null);
+  const [selection, setSelection] =
+    React.useState<ListSelection>(emptySelection);
+
+  // Reset during render, so no frame shows the old selection on the new list.
+  const [selectionScope, setSelectionScope] = React.useState(scope);
+  if (selectionScope !== scope) {
+    setSelectionScope(scope);
+    setSelection(emptySelection);
+  }
+
+  const reset = React.useCallback(() => setSelection(emptySelection), []);
+
+  const value = React.useMemo<ListSelectionContextValue>(
+    () => ({
+      selection,
+      areaRef,
+      isSelected: (id) =>
+        selection.mode === "all"
+          ? !selection.excludedIds.includes(id)
+          : selection.ids.includes(id),
+      toggle: (id, selected) =>
+        setSelection((current) =>
+          current.mode === "all"
+            ? {
+                mode: "all",
+                excludedIds: withId(current.excludedIds, id, !selected),
+              }
+            : { mode: "some", ids: withId(current.ids, id, selected) },
+        ),
+      selectAll: () => setSelection({ mode: "all", excludedIds: [] }),
+      reset,
+      clear: () => {
+        reset();
+        areaRef.current?.focus({ preventScroll: true });
+      },
+      forget: (id) =>
+        setSelection((current) =>
+          current.mode === "all"
+            ? {
+                mode: "all",
+                excludedIds: withId(current.excludedIds, id, false),
+              }
+            : { mode: "some", ids: withId(current.ids, id, false) },
+        ),
+      getCount: (total) =>
+        selection.mode === "all"
+          ? Math.max(0, total - selection.excludedIds.length)
+          : selection.ids.length,
+    }),
+    [selection, reset],
+  );
+
+  return (
+    <ListSelectionContext.Provider value={value}>
+      {children}
+    </ListSelectionContext.Provider>
+  );
+}
+
+/** Wraps the list, its pager and the bar; takes focus when the bar closes. */
+export function ListSelectionArea({
+  className,
+  ...props
+}: React.ComponentProps<"div">) {
+  const { areaRef } = useListSelection();
+  return (
+    <div
+      ref={areaRef}
+      tabIndex={-1}
+      className={cn("outline-none", className)}
+      {...props}
+    />
+  );
+}
+
+/** A row's checkbox. Sits above a link that covers the whole row. */
+export function ListSelectionCheckbox({
+  id,
+  label,
+}: {
+  id: string;
+  label: string;
+}) {
+  const { isSelected, toggle } = useListSelection();
+  return (
+    <Checkbox
+      data-slot="list-selection-checkbox"
+      aria-label={label}
+      checked={isSelected(id)}
+      onCheckedChange={(checked) => toggle(id, checked)}
+      className="relative z-10 after:absolute after:-inset-3"
+    />
+  );
+}
+
+/**
+ * The bar shown while anything is selected. Pass the list's own actions as
+ * children and place it last in the area: it sticks to the bottom of the
+ * screen while the list scrolls and comes to rest below the pager.
+ */
+export function ListSelectionBar({
+  total,
+  children,
+}: {
+  /** Rows matching the search and filters, across all pages. */
+  total: number;
+  children: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  const { selection, selectAll, clear, reset, getCount } = useListSelection();
+  const barRef = React.useRef<HTMLDivElement>(null);
+  const count = getCount(total);
+
+  // Unticking every row after "select all" is the same as selecting nothing.
+  // Left as "all", a row added later would arrive selected.
+  const isAllUnticked = selection.mode === "all" && count === 0;
+  React.useEffect(() => {
+    if (isAllUnticked) {
+      reset();
+    }
+  }, [isAllUnticked, reset]);
+
+  const countLabel = (
+    <Trans
+      i18nKey="listSelectionCount"
+      defaults="{count, plural, one {1 selected} other {# selected}}"
+      values={{ count }}
+    />
+  );
+
+  return (
+    <>
+      {/* Always mounted: a live region added with its text isn't announced */}
+      <output aria-live="polite" className="sr-only">
+        {count > 0 ? countLabel : null}
+      </output>
+      {count > 0 ? (
+        <div className="pointer-events-none sticky bottom-4 z-20 flex justify-center px-4 pt-2">
+          {/* biome-ignore lint/a11y/useSemanticElements: a fieldset groups form fields, not actions */}
+          <div
+            ref={barRef}
+            role="group"
+            tabIndex={-1}
+            aria-label={t("listSelectionActions", {
+              defaultValue: "Bulk actions",
+            })}
+            className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-2xl border border-action-bar-border bg-action-bar p-1.5 text-action-bar-foreground text-sm shadow-lg outline-none"
+          >
+            <span className="px-3 tabular-nums">{countLabel}</span>
+            {count < total ? (
+              <Button
+                variant="actionBar"
+                onClick={() => {
+                  selectAll();
+                  // This button goes away, so keep focus in the bar.
+                  barRef.current?.focus({ preventScroll: true });
+                }}
+              >
+                <Trans
+                  i18nKey="listSelectionSelectAll"
+                  defaults="Select all {total, number}"
+                  values={{ total }}
+                />
+              </Button>
+            ) : null}
+            {children}
+            <Button
+              variant="actionBar"
+              size="icon"
+              aria-label={t("listSelectionClear", {
+                defaultValue: "Clear selection",
+              })}
+              onClick={clear}
+            >
+              <XIcon />
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
