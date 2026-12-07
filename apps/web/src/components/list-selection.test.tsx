@@ -1,5 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { domAnimation, LazyMotion } from "motion/react";
 import { I18nProvider } from "@/i18n/client";
 import app from "../../public/locales/en/app.json";
 import {
@@ -164,6 +165,38 @@ describe("list selection", () => {
     await user.click(button("Clear selection"));
     expect(bar()).not.toBeInTheDocument();
     expect(screen.getByTestId("area")).toHaveFocus();
+  });
+
+  it("leaves with its last count and can't be used on the way out", async () => {
+    const user = userEvent.setup();
+    render(
+      <LazyMotion features={domAnimation}>
+        <List />
+      </LazyMotion>,
+    );
+    await user.click(row("a"));
+    await user.click(row("b"));
+    await user.click(button("Clear selection"));
+
+    expect(bar()).toHaveTextContent("2 selected");
+    expect(bar()).toHaveAttribute("inert");
+    expect(screen.getByTestId("area")).toHaveFocus();
+    await waitFor(() => expect(bar()).not.toBeInTheDocument());
+  });
+
+  it("can be used again when a row is ticked on the way out", async () => {
+    const user = userEvent.setup();
+    render(
+      <LazyMotion features={domAnimation}>
+        <List />
+      </LazyMotion>,
+    );
+    await user.click(row("a"));
+    await user.click(button("Clear selection"));
+    await user.click(row("b"));
+
+    expect(bar()).toHaveTextContent("1 selected");
+    expect(bar()).not.toHaveAttribute("inert");
   });
 
   it("keeps focus in the bar when select all hides its own button", async () => {

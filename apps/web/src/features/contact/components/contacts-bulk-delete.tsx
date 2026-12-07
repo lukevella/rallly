@@ -47,6 +47,9 @@ export function ContactsBulkDelete({
   const { isNavigating } = useContactsNavigation();
   const { selection, getCount, clear, areaRef } = useListSelection();
   const dialog = useDialog();
+  // The bar stays mounted while it animates out, so the button existing
+  // doesn't mean it can take focus.
+  const isBarOpen = getCount(total) > 0;
   // Fixed when the dialog opens, so what is deleted is what was confirmed
   // even if the list refreshes underneath.
   const [confirming, setConfirming] = React.useState<{
@@ -105,7 +108,7 @@ export function ContactsBulkDelete({
       <ListSelectionBar total={total}>
         <Button
           ref={dialog.triggerProps.ref}
-          variant="actionBar"
+          variant="actionBarDestructive"
           disabled={isNavigating}
           onClick={() => {
             const count = getCount(total);
@@ -136,14 +139,16 @@ export function ContactsBulkDelete({
         onOpenChangeComplete={(open) => {
           // The button that opened the dialog went with the selection, and
           // the rows may be gone too.
-          if (!open && !dialog.triggerProps.ref.current) {
+          if (!open && !isBarOpen) {
             areaRef.current?.focus({ preventScroll: true });
           }
         }}
       >
         <DialogContent
           size="sm"
-          finalFocus={() => dialog.triggerProps.ref.current ?? false}
+          finalFocus={() =>
+            isBarOpen ? (dialog.triggerProps.ref.current ?? false) : false
+          }
         >
           <DialogHeader>
             <DialogTitle>

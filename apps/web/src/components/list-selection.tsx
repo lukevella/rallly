@@ -4,6 +4,8 @@ import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import { Checkbox } from "@rallly/ui/checkbox";
 import { XIcon } from "lucide-react";
+import { AnimatePresence, useIsPresent, useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 import React from "react";
 import { useRequiredContext } from "@/components/use-required-context";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -159,6 +161,37 @@ export function ListSelectionCheckbox({
   );
 }
 
+const easeOut = [0.23, 1, 0.32, 1] as const;
+
+/**
+ * Rises in and drops out. On the way out it keeps its last contents and is
+ * inert, so an action can't run on a selection that is already gone.
+ */
+function FloatingBar(props: React.ComponentProps<typeof m.div>) {
+  const isPresent = useIsPresent();
+  const reduceMotion = useReducedMotion();
+  const hidden = {
+    opacity: 0,
+    transform: reduceMotion ? "translateY(0px)" : "translateY(12px)",
+  };
+  return (
+    <div className="pointer-events-none sticky bottom-4 z-20 flex justify-center px-2 pt-2 sm:px-4">
+      <m.div
+        inert={!isPresent}
+        initial={hidden}
+        animate={{
+          opacity: 1,
+          transform: "translateY(0px)",
+          transition: { duration: 0.2, ease: easeOut },
+        }}
+        exit={{ ...hidden, transition: { duration: 0.15, ease: easeOut } }}
+        className="pointer-events-auto flex max-w-full flex-wrap items-center rounded-2xl border border-action-bar-border bg-action-bar p-1.5 text-action-bar-foreground text-sm shadow-lg outline-none sm:gap-1 max-sm:[&_button]:px-2.5"
+        {...props}
+      />
+    </div>
+  );
+}
+
 /**
  * The bar shown while anything is selected. Pass the list's own actions as
  * children and place it last in the area: it sticks to the bottom of the
@@ -200,17 +233,17 @@ export function ListSelectionBar({
       <output aria-live="polite" className="sr-only">
         {count > 0 ? countLabel : null}
       </output>
-      {count > 0 ? (
-        <div className="pointer-events-none sticky bottom-4 z-20 flex justify-center px-2 pt-2 sm:px-4">
-          {/* biome-ignore lint/a11y/useSemanticElements: a fieldset groups form fields, not actions */}
-          <div
+      {/* No entrance on mount: paging remounts the bar with rows selected */}
+      <AnimatePresence initial={false}>
+        {count > 0 ? (
+          <FloatingBar
+            key="bar"
             ref={barRef}
             role="group"
             tabIndex={-1}
             aria-label={t("listSelectionActions", {
               defaultValue: "Bulk actions",
             })}
-            className="pointer-events-auto flex max-w-full flex-wrap items-center rounded-2xl border border-action-bar-border bg-action-bar p-1.5 text-action-bar-foreground text-sm shadow-lg outline-none sm:gap-1 max-sm:[&_button]:px-2.5"
           >
             <span className="px-2.5 tabular-nums sm:px-3">{countLabel}</span>
             {count < total ? (
@@ -240,9 +273,9 @@ export function ListSelectionBar({
             >
               <XIcon />
             </Button>
-          </div>
-        </div>
-      ) : null}
+          </FloatingBar>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }
