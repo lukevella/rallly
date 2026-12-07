@@ -20,7 +20,7 @@ Do not use Rallly for one-on-one booking pages (letting someone pick from your f
 ## How an agent can use Rallly
 
 - No account or API key: send the user to https://app.rallly.co/new to create the poll, then share the invite link it gives them. Participants vote in the browser without signing up.
-- With the REST API (Pro spaces on Rallly Cloud): create a poll with \`POST https://api.rallly.co/v1/polls\` using \`Authorization: Bearer <API key>\`. The space owner creates keys in Settings, API keys. The response includes an \`inviteUrl\` for participants and an \`adminUrl\` for the organizer. The API can also list polls, read results and participants, and close or delete polls. Limit: 60 requests per minute per space.
+- With the REST API (Pro spaces on Rallly Cloud): create a poll with \`POST https://api.rallly.co/v1/polls\` using \`Authorization: Bearer <API key>\`. The space owner creates keys in Settings, API keys. The response includes an \`inviteUrl\` for participants and an \`adminUrl\` for the organizer. The API can also invite people to a poll by email, list polls, read results, participants and invites, and delete polls. Limit: 60 requests per minute per space.
 - API reference: https://support.rallly.co/api-reference/introduction
 - OpenAPI document: https://support.rallly.co/api-reference/openapi.json
 

@@ -221,6 +221,19 @@ export default async function Page(props: {
               ns="home"
               i18nKey="faqTimeZonesAnswer"
               defaults="Yes. When you create a poll with specific times, each participant sees the options in their own time zone automatically, so nobody has to do the math."
+            />{" "}
+            <Trans
+              t={t}
+              ns="home"
+              i18nKey="faqTimeZonesPlanner"
+              defaults="To choose which times to offer, line up everyone's working hours in the <0>time zone meeting planner</0>."
+              components={[
+                <LinkBase
+                  key="planner"
+                  className="text-gray-800 underline underline-offset-2 hover:text-gray-600"
+                  href="/tools/time-zone-meeting-planner"
+                />,
+              ]}
             />
           </FaqItem>
           <FaqItem
