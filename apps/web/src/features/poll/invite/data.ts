@@ -1,24 +1,44 @@
 import "server-only";
 
+import type { Prisma } from "@rallly/database";
 import { prisma } from "@rallly/database";
+import { resolveSpaceTier } from "@/features/billing/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
+import { FREE_EMAIL_INVITES_SINCE } from "./constants";
 import type { BallotSource, PollInvitee } from "./types";
 
-/** How many email invites the space has spent in the given UTC month. */
-export async function getEmailInviteUsageCount({
-  spaceId,
-  period,
+/**
+ * What the owner has spent of their free email invites, across every free
+ * space they have. Pooled by owner because spaces are free to create. Pro
+ * spaces are unlimited, so theirs are left out.
+ */
+export async function getFreeEmailInviteUsageCount({
+  db = prisma,
+  ownerId,
 }: {
-  spaceId: AuthorizedSpaceId;
-  period: Date;
+  db?: Prisma.TransactionClient;
+  ownerId: string;
 }) {
-  const usage = await prisma.spaceUsage.findUnique({
+  const { _sum } = await db.spaceUsage.aggregate({
     where: {
-      spaceId_resource_period: { spaceId, resource: "email_invite", period },
+      resource: "email_invite",
+      period: { gte: FREE_EMAIL_INVITES_SINCE },
+      space: { ownerId, tier: "hobby" },
     },
-    select: { count: true },
+    _sum: { count: true },
   });
-  return usage?.count ?? 0;
+  return _sum.count ?? 0;
+}
+
+/** The plan behind a poll's invites, for reporting. Callers prove poll access. */
+export async function getPollSpaceTier({ pollId }: { pollId: string }) {
+  const poll = await prisma.poll.findUnique({
+    where: { id: pollId },
+    select: { space: { select: { id: true, tier: true } } },
+  });
+  return poll?.space
+    ? { spaceId: poll.space.id, tier: resolveSpaceTier(poll.space.tier) }
+    : null;
 }
 
 /**
@@ -40,6 +60,44 @@ export async function listPollInvites({ pollId }: { pollId: string }) {
     },
     orderBy: { createdAt: "desc" },
   });
+}
+
+/**
+ * The API's read of a poll's non revoked invites, oldest first. Null when the
+ * poll does not exist in the space.
+ */
+export async function getPollInvites({
+  pollId,
+  spaceId,
+}: {
+  pollId: string;
+  spaceId: AuthorizedSpaceId;
+}) {
+  const poll = await prisma.poll.findFirst({
+    where: { id: pollId, spaceId, deleted: false },
+    select: {
+      id: true,
+      invites: {
+        where: { revokedAt: null },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          token: true,
+          openedAt: true,
+          participantId: true,
+          createdAt: true,
+        },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      },
+    },
+  });
+
+  if (!poll) {
+    return null;
+  }
+
+  return { pollId: poll.id, invites: poll.invites };
 }
 
 /**

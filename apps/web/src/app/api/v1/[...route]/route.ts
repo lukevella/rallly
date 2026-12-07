@@ -29,6 +29,7 @@ import {
   getPollWithOptions,
   listPolls,
 } from "@/features/poll/data";
+import { getPollInvites } from "@/features/poll/invite/data";
 import { sendPollInvite } from "@/features/poll/invite/mutations";
 import { getPollInvitePath } from "@/features/poll/invite/utils";
 import { createPoll, deletePoll } from "@/features/poll/mutations";
@@ -65,6 +66,7 @@ import {
   createPollInviteSuccessResponseSchema,
   deletePollSuccessResponseSchema,
   errorResponseSchema,
+  getPollInvitesSuccessResponseSchema,
   getPollParticipantSuccessResponseSchema,
   getPollParticipantsSuccessResponseSchema,
   getPollResultsSuccessResponseSchema,
@@ -356,7 +358,7 @@ async function buildOpenApiSpec() {
           "",
           "## Lists",
           "",
-          "List endpoints return the items in `data`. `GET /polls` is paginated: it returns a `nextCursor` beside `data`; pass it as the `cursor` query parameter to fetch the next page, and it is `null` on the last page. `GET /polls/:pollId/participants` returns every participant in one response.",
+          "List endpoints return the items in `data`. `GET /polls` is paginated: it returns a `nextCursor` beside `data`; pass it as the `cursor` query parameter to fetch the next page, and it is `null` on the last page. `GET /polls/:pollId/participants` and `GET /polls/:pollId/invites` return every item in one response.",
           "",
           "## Errors",
           "",
@@ -382,7 +384,7 @@ async function buildOpenApiSpec() {
           "| 409 | `ALREADY_RESPONDED` | Someone with the address has already responded to the poll |",
           "| 409 | `POLL_ALREADY_SCHEDULED` | The poll has already been scheduled |",
           "| 429 | `RATE_LIMIT_EXCEEDED` | A rate limit window is exhausted |",
-          "| 429 | `INVITE_LIMIT_EXCEEDED` | The space owner has sent the most invites allowed in 24 hours, or the space has used its monthly invites |",
+          "| 429 | `INVITE_LIMIT_EXCEEDED` | The space owner has sent the most invites allowed in 24 hours |",
           ...(isPollQuotaEnabled
             ? [
                 "| 429 | `POLL_QUOTA_EXCEEDED` | The space has used its monthly API poll quota |",
@@ -1092,7 +1094,7 @@ app.get(
   rateLimit,
   describeRoute({
     tags: ["Polls"],
-    summary: "List poll participants",
+    summary: "List participants",
     description: [
       "Lists every participant of a poll in one response, oldest response first, each with their availability. The poll must belong to the space associated with the API key.",
       "",
@@ -1158,7 +1160,7 @@ app.get(
   rateLimit,
   describeRoute({
     tags: ["Polls"],
-    summary: "Get a poll participant",
+    summary: "Get a participant",
     description:
       "Returns one participant of a poll with their availability. The poll must belong to the space associated with the API key. This is the endpoint to call from a `poll.participant.*` webhook.",
     security: [{ bearerAuth: [] }],
@@ -1259,10 +1261,10 @@ const inviteErrors = {
     code: "INVITE_LIMIT_EXCEEDED",
     message: "The space owner has sent the most invites allowed in 24 hours.",
   },
-  monthlyLimit: {
+  freeLimit: {
     status: 429,
     code: "INVITE_LIMIT_EXCEEDED",
-    message: "The space has used its invites for this month.",
+    message: "The space owner has used their free invites.",
   },
   sendFailed: {
     status: 502,
@@ -1277,13 +1279,13 @@ app.post(
   rateLimit,
   describeRoute({
     tags: ["Polls"],
-    summary: "Invite someone to a poll",
+    summary: "Create an invite",
     description: [
       "Invites one person to an open poll by email and responds with `201 Created` and the invite. The poll must belong to the space associated with the API key.",
       "",
       "Each invitee gets a personal `inviteUrl`. A response made through it is tied to the invite, and the form starts with the invitee's email and, when you pass one, their `name` filled in. They can still change both.",
       "",
-      "Rallly emails the link on the space owner's behalf and counts it against the space owner's daily invite limit and the space's monthly invites, as invites sent from the app are. When the space sends participant emails itself, nothing is emailed, neither limit applies, and you deliver `inviteUrl` yourself.",
+      "Rallly emails the link on the space owner's behalf and counts it against the space owner's daily invite limit, as invites sent from the app are. When the space sends participant emails itself, nothing is emailed, the limit does not apply, and you deliver `inviteUrl` yourself.",
       "",
       "An address gets one pending invite per poll: inviting it again fails with `ALREADY_INVITED`. An invite removed in the app can be sent again; it gets a new link and the old one stops working.",
     ].join("\n"),
@@ -1326,7 +1328,7 @@ app.post(
       },
       429: {
         description:
-          "Rate limit exceeded (`RATE_LIMIT_EXCEEDED`), or the space owner's daily invites or the space's monthly invites are used up (`INVITE_LIMIT_EXCEEDED`). Invite limits apply only when Rallly emails the invite.",
+          "Rate limit exceeded (`RATE_LIMIT_EXCEEDED`), or the space owner's daily invites are used up (`INVITE_LIMIT_EXCEEDED`). The invite limit applies only when Rallly emails the invite.",
         content: {
           "application/json": {
             schema: resolver(errorResponseSchema),
@@ -1378,6 +1380,77 @@ app.post(
         },
       }),
       201,
+    );
+  },
+);
+
+app.get(
+  "/polls/:pollId/invites",
+  spaceApiKeyAuth,
+  rateLimit,
+  describeRoute({
+    tags: ["Polls"],
+    summary: "List invites",
+    description: [
+      "Lists every invite to a poll in one response, oldest first, whether it was sent from the app or through the API. The poll must belong to the space associated with the API key and can have any status. Invites removed in the app are not included.",
+      "",
+      "An invite with a `participantId` has been answered; fetch the response with the participant endpoint. An invite without one is still pending.",
+    ].join("\n"),
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: {
+        description: "Successful response",
+        content: {
+          "application/json": {
+            schema: resolver(getPollInvitesSuccessResponseSchema),
+          },
+        },
+      },
+      401: unauthorizedResponse,
+      403: spaceNotProResponse,
+      429: rateLimitExceededResponse,
+      503: serviceUnavailableResponse,
+      404: {
+        description: "Poll not found",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+    },
+  }),
+  async (c) => {
+    const { pollId } = c.req.param();
+    const { spaceId } = c.get("apiAuth");
+
+    const data = await getPollInvites({ pollId, spaceId });
+
+    if (!data) {
+      return c.json(
+        apiError(
+          "POLL_NOT_FOUND",
+          "Poll not found or does not belong to this space.",
+        ),
+        404,
+      );
+    }
+
+    return c.json(
+      getPollInvitesSuccessResponseSchema.parse({
+        data: data.invites.map((invite) => ({
+          id: invite.id,
+          pollId: data.pollId,
+          email: invite.email,
+          name: invite.name,
+          inviteUrl: shortUrl(
+            getPollInvitePath({ pollId: data.pollId, token: invite.token }),
+          ),
+          createdAt: invite.createdAt.toISOString(),
+          openedAt: invite.openedAt?.toISOString() ?? null,
+          participantId: invite.participantId,
+        })),
+      }),
     );
   },
 );

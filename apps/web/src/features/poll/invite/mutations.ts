@@ -4,55 +4,66 @@ import { Prisma, prisma } from "@rallly/database";
 import { sendPollInviteEmail } from "@rallly/emails/templates/poll-invite";
 import { createLogger } from "@rallly/logger";
 import { shortUrl } from "@rallly/utils/absolute-url";
+import { after } from "next/server";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
 import { sendsParticipantEmails } from "@/emails/participants";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { startOfUtcMonth } from "@/features/api-keys/quota/utils";
 import { resolveSpaceTier } from "@/features/billing/utils";
-import {
-  isEmailInviteQuotaEnabled,
-  MAX_EMAIL_INVITES_PER_DAY,
-} from "@/features/poll/invite/constants";
+import { addContactFromInvite } from "@/features/contact/mutations";
+import { MAX_EMAIL_INVITES_PER_DAY } from "@/features/poll/invite/constants";
+import { getFreeEmailInviteUsageCount } from "@/features/poll/invite/data";
 import type { EmailInviteUsage } from "@/features/poll/invite/types";
 import {
-  getMonthlyEmailInviteLimit,
+  getEmailInviteLimit,
   getPollInvitePath,
   toEmailInviteUsage,
 } from "@/features/poll/invite/utils";
 import { generateAccessToken } from "@/features/poll/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
+import { runtime } from "@/lib/effect/runtime";
 
 const logger = createLogger("poll/invite/mutations");
 
 class InviteClaimedElsewhere extends Error {}
-class MonthlyLimitReached extends Error {}
+class FreeLimitReached extends Error {}
 
 function toPeriodDate(period: Date) {
   return period.toISOString().slice(0, 10);
 }
 
 /**
- * Counts one invite against the space's month. With a limit, the increment
- * and the check are one statement, so concurrent sends can never exceed it.
- * Returns the new count, or null when the limit is already reached.
+ * Counts one invite against the space's month. A limit is shared by all the
+ * owner's free spaces, so the check holds a lock on the owner until the
+ * transaction ends: concurrent sends can never exceed it.
+ * Returns the count the limit applies to, or null when it is already reached.
  */
 async function reserveEmailInviteSlot(
   tx: Prisma.TransactionClient,
   {
     spaceId,
+    ownerId,
     period,
     limit,
-  }: { spaceId: string; period: Date; limit: number | null },
+  }: { spaceId: string; ownerId: string; period: Date; limit: number | null },
 ) {
+  let pooled: number | null = null;
+  if (limit !== null) {
+    // $executeRaw because Prisma can't deserialize the void the lock returns.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`email_invites:${ownerId}`}))`;
+    pooled = await getFreeEmailInviteUsageCount({ db: tx, ownerId });
+    if (pooled >= limit) {
+      return null;
+    }
+  }
   const rows = await tx.$queryRaw<{ count: number }[]>`
     INSERT INTO space_usage (space_id, resource, period, count, updated_at)
     VALUES (${spaceId}, 'email_invite', ${toPeriodDate(period)}::date, 1, NOW())
     ON CONFLICT (space_id, resource, period) DO UPDATE
     SET count = space_usage.count + 1, updated_at = NOW()
-    WHERE ${limit}::int IS NULL OR space_usage.count < ${limit}::int
     RETURNING count
   `;
-  return rows[0]?.count ?? null;
+  return pooled === null ? rows[0].count : pooled + 1;
 }
 
 /**
@@ -84,7 +95,7 @@ export type SendPollInviteResult =
   | {
       ok: true;
       invite: SentPollInvite;
-      /** The space's allowance after this send; null when none was charged. */
+      /** The allowance after this send; null when there is no limit. */
       usage: EmailInviteUsage | null;
     }
   | {
@@ -94,10 +105,15 @@ export type SendPollInviteResult =
         | "pollClosed"
         | "paymentRequired"
         | "dailyLimit"
-        | "monthlyLimit"
         | "alreadyResponded"
         | "alreadyInvited"
         | "sendFailed";
+    }
+  | {
+      ok: false;
+      reason: "freeLimit";
+      /** The allowance as it stands: all of it used. */
+      usage: EmailInviteUsage | null;
     };
 
 export async function sendPollInvite({
@@ -128,6 +144,7 @@ export async function sendPollInvite({
         spaceId: true,
         space: {
           select: {
+            ownerId: true,
             tier: true,
             showBranding: true,
             hideAttribution: true,
@@ -152,7 +169,13 @@ export async function sendPollInvite({
     return { ok: false, reason: "pollClosed" };
   }
 
-  if (resolveSpaceTier(poll.space?.tier ?? "hobby") !== "pro") {
+  const inviteLimit = getEmailInviteLimit({
+    tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
+  });
+
+  // The allowance belongs to the space's owner, so a capped poll without a
+  // space has nothing to draw from.
+  if (inviteLimit !== null && !poll.spaceId) {
     return { ok: false, reason: "paymentRequired" };
   }
 
@@ -226,27 +249,26 @@ export async function sendPollInvite({
   // so the rollback below must only touch events from this attempt.
   const attemptStartedAt = new Date();
   const period = startOfUtcMonth(attemptStartedAt);
-  // Charged to the poll's space, pooled across its members. A poll without a
-  // space has nothing to charge and, with billing on, cannot reach here.
-  const spaceId = sendsEmail ? poll.spaceId : null;
-  const monthlyLimit = getMonthlyEmailInviteLimit({
-    enforced: isEmailInviteQuotaEnabled,
-    tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
-  });
+  // Charged to the poll's space, whoever in it sends. A space that
+  // sends its own invites is spared the meter only where nothing caps it: the
+  // free allowance is a plan limit, not a reputation guard.
+  const spaceId = sendsEmail || inviteLimit !== null ? poll.spaceId : null;
+  const ownerId = poll.space?.ownerId;
 
   let invite: SentPollInvite;
   let usage: EmailInviteUsage | null = null;
   try {
     ({ invite, usage } = await prisma.$transaction(async (tx) => {
       let used: number | null = null;
-      if (spaceId) {
+      if (spaceId && ownerId) {
         used = await reserveEmailInviteSlot(tx, {
           spaceId,
+          ownerId,
           period,
-          limit: monthlyLimit,
+          limit: inviteLimit,
         });
         if (used === null) {
-          throw new MonthlyLimitReached();
+          throw new FreeLimitReached();
         }
       }
 
@@ -297,12 +319,19 @@ export async function sendPollInvite({
         usage:
           used === null
             ? null
-            : toEmailInviteUsage({ used, limit: monthlyLimit, period }),
+            : toEmailInviteUsage({ used, limit: inviteLimit }),
       };
     }));
   } catch (error) {
-    if (error instanceof MonthlyLimitReached) {
-      return { ok: false, reason: "monthlyLimit" };
+    if (error instanceof FreeLimitReached) {
+      return {
+        ok: false,
+        reason: "freeLimit",
+        usage: toEmailInviteUsage({
+          used: inviteLimit ?? 0,
+          limit: inviteLimit,
+        }),
+      };
     }
     // A concurrent send for the same poll/email either claimed the revoked
     // row first or raced the unique index on create.
@@ -316,9 +345,34 @@ export async function sendPollInvite({
     throw error;
   }
 
+  // Saved once the response is sent, so the host never waits on it. The
+  // effect cannot fail, so the invite never depends on it.
+  const saveInviteeAsContact = () => {
+    const spaceId = poll.spaceId;
+    if (!spaceId) {
+      return;
+    }
+    const save = () =>
+      runtime.runPromise(
+        addContactFromInvite({
+          spaceId,
+          email: invite.email,
+          name: invite.name,
+          createdById: userId,
+        }),
+      );
+    try {
+      after(save);
+    } catch {
+      // No request scope, and nothing catches up later, so save now.
+      return save();
+    }
+  };
+
   // The space sends its own invites: the poll.invite.created webhook
   // carries the link.
   if (!sendsEmail) {
+    await saveInviteeAsContact();
     return { ok: true, invite, usage };
   }
 
@@ -379,6 +433,7 @@ export async function sendPollInvite({
     return { ok: false, reason: "sendFailed" };
   }
 
+  await saveInviteeAsContact();
   return { ok: true, invite, usage };
 }
 

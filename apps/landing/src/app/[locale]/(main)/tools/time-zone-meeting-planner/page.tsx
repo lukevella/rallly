@@ -645,7 +645,7 @@ export async function generateMetadata(props: {
     description: t("timeZonePlannerMetaDescription", {
       ns: "home",
       defaultValue:
-        "Free time zone meeting planner, calculator and world clock. Line up working hours across cities, drag to find a time that suits everyone, and share it with one link.",
+        "Free time zone meeting planner, calculator and world clock. Line up working hours across cities, find a time that suits everyone and share it with one link.",
     }),
   };
 }

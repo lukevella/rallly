@@ -215,7 +215,6 @@ function EmptyStateShareButton() {
       <SharePollDialog
         {...dialog.dialogProps}
         pollId={poll.id}
-        pollStatus={poll.status}
         inviteLink={poll.inviteLink}
       />
     </>

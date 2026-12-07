@@ -1,6 +1,7 @@
 "use server";
 
 import { hasPollAdminAccess } from "@/features/poll/data";
+import { getPollSpaceTier } from "@/features/poll/invite/data";
 import {
   recordPollInviteOpen,
   revokePollInvite,
@@ -31,6 +32,9 @@ export const sendPollInviteAction = authActionClient
       throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
     }
 
+    // Read before sending: a failure afterwards would report a delivered
+    // invite as an error.
+    const space = await getPollSpaceTier({ pollId });
     const result = await sendPollInvite({ pollId, userId: ctx.user.id, email });
 
     if (!result.ok && result.reason === "paymentRequired") {
@@ -40,6 +44,8 @@ export const sendPollInviteAction = authActionClient
       });
     }
 
+    const usage = "usage" in result ? result.usage : null;
+
     track(
       { id: ctx.user.id, isGuest: false },
       {
@@ -48,8 +54,15 @@ export const sendPollInviteAction = authActionClient
           poll_id: pollId,
           ok: result.ok,
           reason: result.ok ? undefined : result.reason,
+          tier: space?.tier === "pro" ? "pro" : "free",
+          // Only where the free allowance applies.
+          allowance_used: usage?.used,
+          allowance_limit: usage?.limit,
         },
-        groups: { poll: pollId },
+        groups: {
+          poll: pollId,
+          ...(space ? { space: space.spaceId } : {}),
+        },
       },
     );
 

@@ -107,7 +107,10 @@
               "DELETE /v1/polls/{pollId}",
               "GET /v1/polls/{pollId}/results",
               "GET /v1/polls/{pollId}/participants",
-              "GET /v1/polls/{pollId}/participants/{participantId}"
+              "GET /v1/polls/{pollId}/participants/{participantId}",
+              "POST /v1/polls/{pollId}/invites",
+              "GET /v1/polls/{pollId}/invites",
+              "POST /v1/polls/{pollId}/schedule"
             ]
           },
           {

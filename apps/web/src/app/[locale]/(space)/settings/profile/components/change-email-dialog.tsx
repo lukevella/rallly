@@ -128,7 +128,7 @@ function RequestEmailChangeForm({
           </DialogDescription>
         </DialogHeader>
 
-        <FieldGroup className="py-4">
+        <FieldGroup>
           <Controller
             control={form.control}
             name="email"
@@ -286,7 +286,7 @@ function VerifyEmailChangeForm({
           </DialogDescription>
         </DialogHeader>
 
-        <FieldGroup className="py-4">
+        <FieldGroup>
           <Controller
             control={form.control}
             name="otp"
