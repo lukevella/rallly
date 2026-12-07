@@ -46,7 +46,7 @@ Qualquer enquete de agendamento serve. Estas etapas usam o [Rallly](/scheduling-
 3. Clique em **Adicionar local** ou em **Adicionar videochamada** para que o Rallly crie um link do Google Meet, Zoom, Microsoft Teams ou Webex quando você finalizar. Primeiro, você precisará conectar esse serviço em **Configurações**.
 4. Clique em **Adicionar descrição** e informe a duração do evento e a data limite para responder. O Rallly não aplica essa data, então cabe a você fazer o acompanhamento.
 5. Defina a **Duração** e selecione suas opções no calendário.
-6. Deixe **Requerer e-mail** ativado para que todos possam receber o convite do calendário e mantenha **Opções de resposta** com as respostas sim, se for necessário e não.
+6. Deixe **Requerer e-mail** ativado para que todos possam receber o convite do calendário e mantenha **Opções de resposta** com as respostas Sim, Se for necessário e Não.
 7. Clique em **Criar enquete**.
 
 ![O novo formulário de enquete no Rallly com um título, duração de duas horas e três datas selecionadas](/static/images/thesis-defense/create-poll.png)
@@ -85,7 +85,7 @@ Veja como isso poderia funcionar para uma banca fictícia de cinco pessoas, com 
 
 A coordenadora consulta as regras no início de abril. Todos precisam participar, o examinador externo pode entrar por vídeo e a defesa precisa acontecer antes da metade de junho. Em 20 de abril, ela cria uma enquete com oito opções de duas horas distribuídas ao longo de duas semanas no fim de maio, metade delas pela manhã para que fiquem dentro do horário de trabalho do examinador externo. Ela pede respostas até 27 de abril.
 
-Quatro pessoas respondem em três dias, e ela envia um e-mail para a quinta. Nenhuma opção recebe cinco respostas “sim”, mas uma recebe quatro respostas “sim” e um “se for necessário” de um examinador interno. Ela confirma com esse examinador, finaliza a data e reserva a sala.
+Quatro pessoas respondem em três dias, e ela envia um e-mail para a quinta. Nenhuma opção recebe cinco respostas “Sim”, mas uma recebe quatro respostas “Sim” e um “Se for necessário” de um examinador interno. Ela confirma com esse examinador, finaliza a data e reserva a sala.
 
 ## Perguntas frequentes
 

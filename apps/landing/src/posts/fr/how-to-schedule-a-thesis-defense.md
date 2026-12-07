@@ -41,7 +41,7 @@ Répartissez vos options sur différents jours plutôt que de proposer chaque he
 
 N'importe quel sondage de planification convient. Ces étapes utilisent [Rallly](/scheduling-for/thesis-defense), qui est gratuit et ne demande pas aux membres de votre jury de créer un compte.
 
-1. Connectez-vous à Rallly et ouvrez [Créer un sondage](https://app.rallly.co/new). Un compte gratuit suffit, mais vous en aurez besoin pour finaliser la date.
+1. Connectez-vous à Rallly et ouvrez [Créer un Sondage](https://app.rallly.co/new). Un compte gratuit suffit, mais vous en aurez besoin pour finaliser la date.
 2. Ajoutez un titre tel que « Soutenance de doctorat, biologie, avril ». Toute personne disposant du lien peut voir le titre et la description : n'y indiquez donc pas le titre d'une thèse soumise à embargo.
 3. Cliquez sur **Ajouter un lieu**, ou sur **Ajouter un appel vidéo** pour que Rallly crée un lien Google Meet, Zoom, Microsoft Teams ou Webex au moment où vous finaliserez le sondage. Vous devrez d'abord connecter ce service dans **Paramètres**.
 4. Cliquez sur **Ajouter une description** et indiquez la durée de l'événement ainsi que la date limite de réponse. Rallly n'impose pas cette date : c'est donc à vous de faire les relances nécessaires.
