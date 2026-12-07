@@ -372,8 +372,15 @@ export function parseInviteeText(text: string) {
       add(entry, null);
       continue;
     }
+    // Quotes mark all of it as the name, even when it reads as an address.
+    if (quotedName !== undefined) {
+      const isOwnAddress =
+        quotedName.trim().toLowerCase() === address.trim().toLowerCase();
+      add(address, isOwnAddress ? null : toInviteeName(quotedName));
+      continue;
+    }
     // Addresses separated by spaces can precede a name: "a@b.co Sam <c@d.co>".
-    const words = (quotedName ?? name ?? "").split(/\s+/).filter(Boolean);
+    const words = (name ?? "").split(/\s+/).filter(Boolean);
     const nameWords = words.filter((word) => {
       const isAddress = inviteeEmailSchema.safeParse(word).success;
       if (isAddress && word.toLowerCase() !== address.trim().toLowerCase()) {
@@ -419,7 +426,9 @@ export function parseInviteesCsv(text: string): PollInvitee[] {
     nameColumn = 1 - emailColumn;
   }
 
-  const hasHeader = !isEmail(rows[0][emailColumn] ?? "");
+  // An "@" makes it someone's mistyped address, not a header in a language
+  // the lists above don't cover.
+  const hasHeader = !rows[0][emailColumn]?.includes("@");
   return rows.slice(hasHeader ? 1 : 0).flatMap((row) => {
     const email = row[emailColumn]?.toLowerCase();
     return email ? [{ email, name: toInviteeName(row[nameColumn]) }] : [];

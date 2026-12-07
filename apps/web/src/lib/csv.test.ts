@@ -68,6 +68,13 @@ describe("parseCsv", () => {
     ]);
   });
 
+  it("keeps an empty first field in a file separated by tabs", () => {
+    expect(parseCsv("\n\ta@b.co\nSam\tsam@b.co")).toEqual([
+      ["", "a@b.co"],
+      ["Sam", "sam@b.co"],
+    ]);
+  });
+
   it("returns nothing for an empty file", () => {
     expect(parseCsv("")).toEqual([]);
   });

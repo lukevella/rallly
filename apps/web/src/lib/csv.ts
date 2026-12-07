@@ -31,7 +31,8 @@ function detectDelimiter(text: string) {
  * rows dropped.
  */
 export function parseCsv(input: string) {
-  const text = input.replace(/^\uFEFF/, "").trimStart();
+  // Leading blank lines go, but not a leading tab: it can be an empty field.
+  const text = input.replace(/^\uFEFF/, "").replace(/^\s*[\r\n]/, "");
   const delimiter = detectDelimiter(text);
   const rows: string[][] = [];
   let row: string[] = [];

@@ -488,6 +488,17 @@ describe("parseInviteeText", () => {
     ]);
   });
 
+  it("keeps a quoted name that reads as an address", () => {
+    expect(
+      parseInviteeText(
+        '"team@example.com" <sam@example.com>, "b@example.com" <b@example.com>',
+      ).invitees,
+    ).toEqual([
+      { email: "sam@example.com", name: "team@example.com" },
+      { email: "b@example.com", name: null },
+    ]);
+  });
+
   it("returns what isn't an address", () => {
     expect(parseInviteeText("a@example.com, jessie@")).toEqual({
       invitees: [{ email: "a@example.com", name: null }],
@@ -528,6 +539,16 @@ describe("parseInviteesCsv", () => {
     ).toEqual([
       { email: "jessie@", name: "Jessie" },
       { email: "alex@example.com", name: "Alex" },
+    ]);
+  });
+
+  it("tells a mistyped first address from an unknown header", () => {
+    expect(parseInviteesCsv("Jessie,jessie@\nSam,sam@example.com")).toEqual([
+      { email: "jessie@", name: "Jessie" },
+      { email: "sam@example.com", name: "Sam" },
+    ]);
+    expect(parseInviteesCsv("Nombre,Correo\nSam,sam@example.com")).toEqual([
+      { email: "sam@example.com", name: "Sam" },
     ]);
   });
 

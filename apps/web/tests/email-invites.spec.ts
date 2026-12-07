@@ -450,6 +450,23 @@ test.describe("Email invites", () => {
     await addAddress(dialog, "csv-sam@rallly.co, csv-typed@rallly.co");
     await expect(dialog.getByRole("listitem")).toHaveCount(4);
 
+    // A pasted column keeps its lines apart, with what's wrong left to fix.
+    const field = dialog.getByLabel("Email addresses");
+    await field.evaluate((input) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData("text", "csv-typed@rallly.co\nbroken@");
+      input.dispatchEvent(
+        new ClipboardEvent("paste", {
+          clipboardData,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    await expect(field).toHaveValue("broken@");
+    await expect(dialog.getByRole("listitem")).toHaveCount(4);
+    await field.fill("");
+
     await dialog.getByRole("button", { name: "Send 3 invites" }).click();
     await expect(page.getByText("3 invites sent")).toBeVisible();
     await expect(dialog).toBeHidden();
@@ -519,6 +536,24 @@ test.describe("Email invites", () => {
     await dialog
       .getByRole("button", { name: "Remove email-invitee-3@rallly.co" })
       .click();
+
+    // Someone who answered through the shared link spends nothing.
+    const { id: pollId } = await prisma.poll.findFirstOrThrow({
+      where: { title: `${POLL_TITLE} Free` },
+    });
+    await prisma.participant.create({
+      data: {
+        pollId,
+        name: "Link Guest",
+        email: "Link-Guest@rallly.co",
+        token: "email-invites-link-guest",
+      },
+    });
+    await reopenInviteDialog(page);
+    await addAddress(dialog, `${SECOND_INVITEE}, link-guest@rallly.co`);
+    await expect(
+      dialog.getByRole("listitem").filter({ hasText: "link-guest@rallly.co" }),
+    ).toContainText("Already responded");
 
     // The last free invite goes out, then the form gives way.
     await dialog.getByRole("button", { name: "Send 1 invite" }).click();

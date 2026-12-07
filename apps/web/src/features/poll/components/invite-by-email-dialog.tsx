@@ -19,6 +19,7 @@ import { DownloadIcon, FileSpreadsheetIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React from "react";
 import { showPayWall } from "@/features/billing/client";
+import { useParticipants } from "@/features/poll/client";
 import { InviteEmailUsage } from "@/features/poll/components/invite-email-usage";
 import { InviteeIdentity } from "@/features/poll/components/invitee-list";
 import { sendPollInvitesAction } from "@/features/poll/invite/actions";
@@ -119,23 +120,35 @@ function InviteByEmailForm({
   const [draft, setDraft] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [recipients, setRecipients] = React.useState<Recipient[]>([]);
+  // The list as it is now, for an import that finishes after it has changed.
+  const latestRecipients = React.useRef(recipients);
+  const updateRecipients = (next: Recipient[]) => {
+    latestRecipients.current = next;
+    setRecipients(next);
+  };
   const [isDragging, setIsDragging] = React.useState(false);
-  // From a refusal: the allowance can be spent elsewhere while this is open.
-  const [refusedUsage, setRefusedUsage] =
-    React.useState<EmailInviteUsage | null>(null);
 
   const { data: invites = [] } = trpc.polls.invites.list.useQuery({ pollId });
+  const { participants } = useParticipants();
+  // Most people respond through the shared link, so have no invite.
+  const respondedEmails = new Set(
+    participants.map((participant) => participant.email?.toLowerCase()),
+  );
   const inviteStatuses = new Map(
     invites.map((invite) => [invite.email.toLowerCase(), invite.status]),
   );
 
-  const usage = refusedUsage ?? inviteUsage;
-  const remaining = usage ? Math.max(usage.limit - usage.used, 0) : null;
+  const remaining = inviteUsage
+    ? Math.max(inviteUsage.limit - inviteUsage.used, 0)
+    : null;
   const isOpen = pollStatus === "open";
 
   const getProblem = (recipient: Recipient): RecipientProblem | null => {
     if (!inviteeEmailSchema.safeParse(recipient.email).success) {
       return "invalid";
+    }
+    if (respondedEmails.has(recipient.email)) {
+      return "alreadyResponded";
     }
     const status = inviteStatuses.get(recipient.email);
     if (status) {
@@ -157,13 +170,14 @@ function InviteByEmailForm({
   const sendInvites = useMutation(
     mutationOptions(sendPollInvitesAction, {
       onSuccess: (data) => {
-        // The page's usage meter is server data.
+        // The allowance and the responses are the page's server data.
         router.refresh();
 
         if (!data.ok) {
           switch (data.reason) {
             case "freeLimit":
-              setRefusedUsage(data.usage);
+              // Spent elsewhere while this was open. The refresh brings the
+              // new count, and with it the reason.
               return;
             case "dailyLimit":
               setError(
@@ -219,8 +233,8 @@ function InviteByEmailForm({
           }),
         );
         const attempted = new Set(data.results.map(({ email }) => email));
-        setRecipients((prev) =>
-          prev.flatMap((recipient) => {
+        updateRecipients(
+          latestRecipients.current.flatMap((recipient) => {
             if (!attempted.has(recipient.email)) {
               return [recipient];
             }
@@ -246,7 +260,7 @@ function InviteByEmailForm({
   /** False when the list would outgrow what one send can carry. */
   const addRecipients = (invitees: PollInvitee[]) => {
     const current = new Map(
-      recipients.map((recipient) => [recipient.email, recipient]),
+      latestRecipients.current.map((recipient) => [recipient.email, recipient]),
     );
     // Newest first, so what was just added is in view in a long list.
     const next = new Map<string, Recipient>();
@@ -273,7 +287,7 @@ function InviteByEmailForm({
       return false;
     }
     setError(null);
-    setRecipients([...next.values()]);
+    updateRecipients([...next.values()]);
     return true;
   };
 
@@ -281,7 +295,8 @@ function InviteByEmailForm({
   const addText = (text: string) => {
     const { invitees, invalid } = parseInviteeText(text);
     if (invitees.length > 0 && !addRecipients(invitees)) {
-      setDraft(text);
+      // A text field would drop the line breaks and join the addresses.
+      setDraft(text.trim().replace(/\s*[\r\n]\s*/g, ", "));
       return;
     }
     setDraft(invalid.join(", "));
@@ -346,16 +361,16 @@ function InviteByEmailForm({
             defaults="Invite by email"
           />
         </DialogTitle>
-        {usage ? <InviteEmailUsage usage={usage} /> : null}
+        {inviteUsage ? <InviteEmailUsage usage={inviteUsage} /> : null}
       </div>
     </DialogHeader>
   );
 
-  if (usage && remaining === 0 && isOpen) {
+  if (inviteUsage && remaining === 0 && isOpen) {
     return (
       <>
         {header}
-        <InviteLimitReached usage={usage} pollId={pollId} />
+        <InviteLimitReached usage={inviteUsage} pollId={pollId} />
       </>
     );
   }
@@ -429,15 +444,20 @@ function InviteByEmailForm({
                 setError(null);
               }}
               onPaste={(event) => {
+                const text = event.clipboardData.getData("text").trim();
+                const { selectionStart, selectionEnd } = event.currentTarget;
                 // A text field drops line breaks, which would join the
                 // addresses of a pasted column into one.
-                const text = event.clipboardData.getData("text");
                 if (
-                  !draft.trim() &&
-                  parseInviteeText(text).invitees.length > 1
+                  /[\r\n]/.test(text) ||
+                  (!draft.trim() && parseInviteeText(text).invitees.length > 1)
                 ) {
                   event.preventDefault();
-                  addText(text);
+                  addText(
+                    draft.slice(0, selectionStart ?? draft.length) +
+                      text +
+                      draft.slice(selectionEnd ?? draft.length),
+                  );
                 }
               }}
             />
@@ -545,8 +565,10 @@ function InviteByEmailForm({
                 disabled={isDisabled}
                 onRemove={() => {
                   setError(null);
-                  setRecipients((prev) =>
-                    prev.filter((other) => other.email !== recipient.email),
+                  updateRecipients(
+                    latestRecipients.current.filter(
+                      (other) => other.email !== recipient.email,
+                    ),
                   );
                   // The button that had focus is gone with its row.
                   inputRef.current?.focus();

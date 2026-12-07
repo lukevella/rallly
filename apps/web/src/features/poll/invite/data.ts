@@ -54,6 +54,37 @@ export async function countEmailInvitesSentToday({
   });
 }
 
+/**
+ * How many of these addresses an invite would go out to: not those who have
+ * responded, through an invite or not, or whose invite is still live.
+ */
+export async function countUninvitedEmails({
+  pollId,
+  emails,
+}: {
+  pollId: string;
+  emails: string[];
+}) {
+  const [participants, invites] = await Promise.all([
+    prisma.participant.findMany({
+      where: { pollId, email: { in: emails, mode: "insensitive" } },
+      select: { email: true },
+    }),
+    prisma.pollInvite.findMany({
+      where: {
+        pollId,
+        email: { in: emails },
+        OR: [{ revokedAt: null }, { participantId: { not: null } }],
+      },
+      select: { email: true },
+    }),
+  ]);
+  const taken = new Set(
+    [...participants, ...invites].map(({ email }) => email?.toLowerCase()),
+  );
+  return emails.filter((email) => !taken.has(email.toLowerCase())).length;
+}
+
 /** The plan behind a poll's invites, for reporting. Callers prove poll access. */
 export async function getPollSpaceTier({ pollId }: { pollId: string }) {
   const poll = await prisma.poll.findUnique({

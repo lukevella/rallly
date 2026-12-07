@@ -17,6 +17,7 @@ import {
 } from "@/features/poll/invite/constants";
 import {
   countEmailInvitesSentToday,
+  countUninvitedEmails,
   getFreeEmailInviteUsageCount,
 } from "@/features/poll/invite/data";
 import type {
@@ -503,23 +504,27 @@ export async function sendPollInvites({
     return { ok: false, reason: "paymentRequired" };
   }
 
-  const readUsage = async () =>
+  // Anyone already invited or responded is refused below and spends nothing.
+  const newCount = await countUninvitedEmails({
+    pollId,
+    emails: unique.map(({ email }) => email),
+  });
+
+  const usage =
     limit !== null && ownerId
       ? toEmailInviteUsage({
           used: await getFreeEmailInviteUsageCount({ ownerId }),
           limit,
         })
       : null;
-
-  const usage = await readUsage();
-  if (usage && usage.used + unique.length > usage.limit) {
+  if (usage && usage.used + newCount > usage.limit) {
     return { ok: false, reason: "freeLimit", usage };
   }
 
   if (sendsParticipantEmails(poll.space)) {
     const sentToday = await countEmailInvitesSentToday({ userId });
     const remaining = Math.max(MAX_EMAIL_INVITES_PER_DAY - sentToday, 0);
-    if (unique.length > remaining) {
+    if (newCount > remaining) {
       return { ok: false, reason: "dailyLimit", remaining };
     }
   }
@@ -553,7 +558,16 @@ export async function sendPollInvites({
     );
   }
 
-  return { ok: true, results, usage: await readUsage() };
+  // Added up rather than read again: a failed read here would report delivered
+  // invites as an error.
+  const sentCount = results.filter(({ reason }) => reason === null).length;
+  return {
+    ok: true,
+    results,
+    usage:
+      usage &&
+      toEmailInviteUsage({ used: usage.used + sentCount, limit: usage.limit }),
+  };
 }
 
 /**
