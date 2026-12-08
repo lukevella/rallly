@@ -48,6 +48,14 @@ export async function loginWithEmail(
     await page.getByLabel("Password").fill(password);
     await page.getByRole("button", { name: "Login with password" }).click();
   } else {
+    // An account with a password gets the password step first. Submitting it
+    // blank asks for a code instead.
+    const loginWithCode = page.getByRole("button", {
+      name: "Login with email",
+    });
+    if (await loginWithCode.isVisible()) {
+      await loginWithCode.click();
+    }
     const code = await getCode(email);
     // /login/verify is a full page load, so the same streamed-copy window
     // as the heading above applies: getByLabel matches the hidden staging
