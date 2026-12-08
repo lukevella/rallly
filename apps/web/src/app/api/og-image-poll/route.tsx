@@ -20,7 +20,7 @@ const boldFont = fs.readFileSync(
   path.join(process.cwd(), "public/static/fonts/inter-bold.ttf"),
 );
 
-// The formats the image renderer can draw. Anything else fails the whole image.
+// The formats the image renderer can draw.
 const iconTypes = ["image/png", "image/jpeg", "image/svg+xml"];
 
 async function fetchIcon(url: string) {
@@ -48,21 +48,15 @@ async function getInstanceBrand() {
   return { name: appName, icon: await fetchIcon(logoIcon) };
 }
 
-export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-
-  const parsed = schema.safeParse({
-    title: searchParams.get("title"),
-    author: searchParams.get("author"),
-  });
-
-  if (!parsed.success) {
-    return new Response("Invalid parameters", { status: 400 });
-  }
-
-  const { title, author } = parsed.data;
-  const brand = await getInstanceBrand();
-
+function renderPreview({
+  title,
+  author,
+  brand,
+}: {
+  title: string;
+  author?: string | null;
+  brand: { name: string; icon: string | null } | null;
+}) {
   return new ImageResponse(
     <div tw="flex relative flex-col bg-gray-100 w-full h-full px-[80px] py-[70px] items-start justify-center">
       <div tw="h-full flex flex-col w-full justify-start">
@@ -149,4 +143,35 @@ export async function GET(req: NextRequest) {
       },
     },
   );
+}
+
+export async function GET(req: NextRequest) {
+  const { searchParams } = new URL(req.url);
+
+  const parsed = schema.safeParse({
+    title: searchParams.get("title"),
+    author: searchParams.get("author"),
+  });
+
+  if (!parsed.success) {
+    return new Response("Invalid parameters", { status: 400 });
+  }
+
+  const { title, author } = parsed.data;
+  const brand = await getInstanceBrand();
+
+  if (!brand?.icon) {
+    return renderPreview({ title, author, brand });
+  }
+
+  // A corrupt icon only fails while the body streams, after the response has
+  // been returned. Finish the image first so it can be drawn without the icon.
+  try {
+    const preview = renderPreview({ title, author, brand });
+    return new Response(await preview.arrayBuffer(), {
+      headers: preview.headers,
+    });
+  } catch {
+    return renderPreview({ title, author, brand: { ...brand, icon: null } });
+  }
 }
