@@ -32,7 +32,7 @@ export const sendPollInvitesAction = authActionClient
   .use(createRateLimitMiddleware({ requests: 30, duration: "1 m", by: "user" }))
   .inputSchema(sendPollInvitesSchema)
   .action(async ({ ctx, parsedInput }) => {
-    const { pollId, invitees } = parsedInput;
+    const { pollId, invitees, hasSuggestions } = parsedInput;
 
     if (!(await hasPollAdminAccess(pollId, ctx.user.id))) {
       throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
@@ -77,6 +77,9 @@ export const sendPollInvitesAction = authActionClient
           sent_count: sentEmails.size,
           csv_sent_count: countSentFrom("csv"),
           past_invitee_sent_count: countSentFrom("past_invitee"),
+          // First time senders have no one to suggest, so usage is only
+          // meaningful among those who do.
+          has_suggestions: hasSuggestions,
           tier: space?.tier === "pro" ? "pro" : "free",
           // Only where the free allowance applies.
           allowance_used: usage?.used,

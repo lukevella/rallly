@@ -24,6 +24,8 @@ export const sendPollInvitesSchema = z.object({
     )
     .min(1)
     .max(MAX_EMAIL_INVITES_PER_BATCH),
+  /** For reporting: whether there was anyone to suggest. Absent if unknown. */
+  hasSuggestions: z.boolean().optional(),
 });
 
 export const recordPollInviteOpenSchema = z.object({

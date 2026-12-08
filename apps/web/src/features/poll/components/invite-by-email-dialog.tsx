@@ -72,8 +72,8 @@ type RecipientProblem =
 
 /**
  * Invites people to a poll by email: typed, pasted, from a CSV file or picked
- * from those invited to other polls. Nothing
- * is sent until the host has seen the list. Open it with `useSharePollDialog`.
+ * from those invited to other polls. Nothing is sent until the host has seen
+ * the list. Open it with `useSharePollDialog`.
  */
 export function InviteByEmailDialog({
   pollId,
@@ -190,7 +190,7 @@ function InviteByEmailForm({
   const query = draft.trim();
   const debouncedQuery = useDebouncedValue(query, SUGGESTIONS_DEBOUNCE_MS);
   const isSearchable = debouncedQuery.length <= INVITEE_QUERY_MAX_LENGTH;
-  const { data: recentInvitees = [] } =
+  const { data: recentInvitees = [], isSuccess: isRecentLoaded } =
     trpc.polls.invites.pastInvitees.useQuery({ pollId, query: "" });
   const { data: foundInvitees = [], isPlaceholderData } =
     trpc.polls.invites.pastInvitees.useQuery(
@@ -402,6 +402,9 @@ function InviteByEmailForm({
         name,
         source,
       })),
+      hasSuggestions: isRecentLoaded
+        ? recentInvitees.some(({ email }) => !getExisting(email))
+        : undefined,
     });
   };
 
