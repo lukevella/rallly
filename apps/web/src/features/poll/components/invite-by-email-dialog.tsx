@@ -3,7 +3,13 @@
 import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { cn, passwordManagerIgnoreProps } from "@rallly/ui";
+import { Autocomplete, AutocompleteInput } from "@rallly/ui/autocomplete";
 import { Button } from "@rallly/ui/button";
+import {
+  ComboboxContent,
+  ComboboxItem,
+  ComboboxList,
+} from "@rallly/ui/combobox";
 import type { DialogProps } from "@rallly/ui/dialog";
 import {
   Dialog,
@@ -12,9 +18,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@rallly/ui/dialog";
-import { Input } from "@rallly/ui/input";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
+import { keepPreviousData, useMutation } from "@tanstack/react-query";
 import { DownloadIcon, FileSpreadsheetIcon, XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React from "react";
@@ -23,7 +28,10 @@ import { useParticipants } from "@/features/poll/client";
 import { InviteEmailUsage } from "@/features/poll/components/invite-email-usage";
 import { InviteeIdentity } from "@/features/poll/components/invitee-list";
 import { sendPollInvitesAction } from "@/features/poll/invite/actions";
-import { MAX_EMAIL_INVITES_PER_BATCH } from "@/features/poll/invite/constants";
+import {
+  INVITEE_QUERY_MAX_LENGTH,
+  MAX_EMAIL_INVITES_PER_BATCH,
+} from "@/features/poll/invite/constants";
 import { inviteeEmailSchema } from "@/features/poll/invite/schema";
 import type {
   EmailInviteUsage,
@@ -37,9 +45,11 @@ import {
 import type { PollStatus } from "@/features/poll/schema";
 import { Trans, useTranslation } from "@/i18n/client";
 import { toCsv } from "@/lib/csv";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { trpc } from "@/trpc/client";
 
 const MAX_CSV_FILE_SIZE = 1024 * 1024;
+const SUGGESTIONS_DEBOUNCE_MS = 150;
 
 const csvTemplateUrl = `data:text/csv;charset=utf-8,${encodeURIComponent(
   toCsv([
@@ -61,8 +71,9 @@ type RecipientProblem =
   | "notSent";
 
 /**
- * Invites people to a poll by email, typed, pasted or from a CSV file. Nothing
- * is sent until the host has seen the list. Open it with `useSharePollDialog`.
+ * Invites people to a poll by email: typed, pasted, from a CSV file or picked
+ * from the people in other polls. Nothing is sent until the host has seen
+ * the list. Open it with `useSharePollDialog`.
  */
 export function InviteByEmailDialog({
   pollId,
@@ -118,6 +129,7 @@ function InviteByEmailForm({
 }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const fieldRowRef = React.useRef<HTMLDivElement>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [draft, setDraft] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
@@ -145,18 +157,24 @@ function InviteByEmailForm({
     : null;
   const isOpen = pollStatus === "open";
 
+  const getExisting = (
+    email: string,
+  ): "alreadyInvited" | "alreadyResponded" | null => {
+    if (respondedEmails.has(email)) {
+      return "alreadyResponded";
+    }
+    const status = inviteStatuses.get(email);
+    if (status) {
+      return status === "responded" ? "alreadyResponded" : "alreadyInvited";
+    }
+    return null;
+  };
+
   const getProblem = (recipient: Recipient): RecipientProblem | null => {
     if (!inviteeEmailSchema.safeParse(recipient.email).success) {
       return "invalid";
     }
-    if (respondedEmails.has(recipient.email)) {
-      return "alreadyResponded";
-    }
-    const status = inviteStatuses.get(recipient.email);
-    if (status) {
-      return status === "responded" ? "alreadyResponded" : "alreadyInvited";
-    }
-    return recipient.failure;
+    return getExisting(recipient.email) ?? recipient.failure;
   };
 
   const rows = recipients.map((recipient) => ({
@@ -167,6 +185,35 @@ function InviteByEmailForm({
   const sendable = rows
     .filter(({ problem }) => problem === null || problem === "notSent")
     .map(({ recipient }) => recipient);
+
+  const [isSuggesting, setIsSuggesting] = React.useState(false);
+  const query = draft.trim();
+  const debouncedQuery = useDebouncedValue(query, SUGGESTIONS_DEBOUNCE_MS);
+  const isSearchable = debouncedQuery.length <= INVITEE_QUERY_MAX_LENGTH;
+  const { data: recentPeople = [], isSuccess: isRecentLoaded } =
+    trpc.polls.invites.suggestions.useQuery({ pollId, query: "" });
+  const { data: foundPeople = [], isPlaceholderData } =
+    trpc.polls.invites.suggestions.useQuery(
+      { pollId, query: debouncedQuery },
+      { enabled: isSearchable, placeholderData: keepPreviousData },
+    );
+  const isCurrent = debouncedQuery === query && !isPlaceholderData;
+  const listed = new Set(recipients.map(({ email }) => email));
+  const suggestions = (query ? foundPeople : recentPeople)
+    .filter(
+      ({ email, name }) =>
+        !listed.has(email) &&
+        // Until the search catches up, narrow what is already here.
+        (!query ||
+          isCurrent ||
+          `${name ?? ""}\n${email}`
+            .toLowerCase()
+            .includes(query.toLowerCase())),
+    )
+    .map((invitee) => ({ ...invitee, existing: getExisting(invitee.email) }))
+    // Someone who can't be invited is worth showing only when searched for.
+    .filter(({ existing }) => query || !existing);
+
   const isOverAllowance = remaining !== null && sendable.length > remaining;
 
   const sendInvites = useMutation(
@@ -355,6 +402,9 @@ function InviteByEmailForm({
         name,
         source,
       })),
+      hasSuggestions: isRecentLoaded
+        ? recentPeople.some(({ email }) => !getExisting(email))
+        : undefined,
     });
   };
 
@@ -414,6 +464,7 @@ function InviteByEmailForm({
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
+            setIsSuggesting(false);
             addText(draft);
             inputRef.current?.focus();
           }}
@@ -421,52 +472,119 @@ function InviteByEmailForm({
           <label htmlFor="invite-dialog-emails" className="sr-only">
             <Trans i18nKey="inviteDialogEmails" defaults="Email addresses" />
           </label>
-          <div className="flex min-w-0 gap-2">
-            <Input
-              ref={inputRef}
-              id="invite-dialog-emails"
-              className="flex-1"
-              // Not type="email", which rejects several addresses and names.
-              type="text"
-              inputMode="email"
-              autoCapitalize="none"
-              autoComplete="off"
-              spellCheck={false}
-              {...passwordManagerIgnoreProps}
-              placeholder={t("inviteDialogEmailsPlaceholder", {
-                defaultValue: "Paste or enter emails here",
-              })}
-              value={draft}
-              disabled={isDisabled}
-              aria-invalid={error && draft ? true : undefined}
-              aria-describedby={
-                !isOpen
-                  ? "invite-dialog-closed-reason"
-                  : error
-                    ? "invite-dialog-error"
-                    : undefined
-              }
-              onChange={(event) => {
-                setDraft(event.target.value);
-                setError(null);
-              }}
-              onPaste={(event) => {
-                const { selectionStart, selectionEnd } = event.currentTarget;
-                const text =
-                  draft.slice(0, selectionStart ?? draft.length) +
-                  event.clipboardData.getData("text") +
-                  draft.slice(selectionEnd ?? draft.length);
-                // A text field drops line breaks, which would join the
-                // addresses of a pasted column into one.
-                if (
-                  /[\r\n]/.test(text.trim()) ||
-                  (!draft.trim() && parseInviteeText(text).invitees.length > 1)
-                ) {
-                  event.preventDefault();
-                  addText(text);
+          <div ref={fieldRowRef} className="flex min-w-0 gap-2">
+            <Autocomplete
+              // Already filtered, and picking adds to the list below instead
+              // of filling the field.
+              mode="none"
+              items={suggestions}
+              itemToStringValue={({ email }) => email}
+              openOnInputClick
+              // So Enter adds what was typed unless a suggestion was chosen
+              // with the arrow keys.
+              highlightItemOnHover={false}
+              open={isSuggesting && suggestions.length > 0 && !isDisabled}
+              onOpenChange={(open, { reason }) => {
+                // Stays open after picking someone, to pick the next.
+                if (reason !== "item-press") {
+                  setIsSuggesting(open);
                 }
               }}
-            />
+              value={draft}
+              onValueChange={(value, { reason }) => {
+                if (reason === "item-press") {
+                  const invitee = suggestions.find(
+                    ({ email }) => email === value,
+                  );
+                  if (
+                    invitee &&
+                    addRecipients(
+                      [{ email: invitee.email, name: invitee.name }],
+                      invitee.source,
+                    )
+                  ) {
+                    setDraft("");
+                  }
+                  return;
+                }
+                setDraft(value);
+                setError(null);
+                if (reason === "input-change") {
+                  // Results can arrive after the keystroke that asked.
+                  setIsSuggesting(true);
+                }
+              }}
+            >
+              <AutocompleteInput
+                ref={inputRef}
+                id="invite-dialog-emails"
+                className="flex-1"
+                // Not type="email", which rejects several addresses and names.
+                type="text"
+                inputMode="email"
+                autoCapitalize="none"
+                autoComplete="off"
+                spellCheck={false}
+                {...passwordManagerIgnoreProps}
+                placeholder={
+                  recentPeople.length > 0
+                    ? t("inviteDialogPeoplePlaceholder", {
+                        defaultValue: "Enter a name or email",
+                      })
+                    : t("inviteDialogEmailsPlaceholder", {
+                        defaultValue: "Paste or enter emails here",
+                      })
+                }
+                disabled={isDisabled}
+                aria-invalid={error && draft ? true : undefined}
+                aria-describedby={
+                  !isOpen
+                    ? "invite-dialog-closed-reason"
+                    : error
+                      ? "invite-dialog-error"
+                      : undefined
+                }
+                onPaste={(event) => {
+                  const { selectionStart, selectionEnd } = event.currentTarget;
+                  const text =
+                    draft.slice(0, selectionStart ?? draft.length) +
+                    event.clipboardData.getData("text") +
+                    draft.slice(selectionEnd ?? draft.length);
+                  // A text field drops line breaks, which would join the
+                  // addresses of a pasted column into one.
+                  if (
+                    /[\r\n]/.test(text.trim()) ||
+                    (!draft.trim() &&
+                      parseInviteeText(text).invitees.length > 1)
+                  ) {
+                    event.preventDefault();
+                    addText(text);
+                  }
+                }}
+              />
+              {/* As wide as the list it covers. */}
+              <ComboboxContent anchor={fieldRowRef}>
+                <ComboboxList className="max-h-[min(--spacing(62),var(--available-height))]">
+                  {(invitee: (typeof suggestions)[number]) => (
+                    <ComboboxItem
+                      key={invitee.email}
+                      value={invitee}
+                      disabled={invitee.existing !== null}
+                      // Fades the person but not the reason they can't be picked.
+                      className="gap-3 px-2 hover:bg-popover-accent data-disabled:opacity-100 data-disabled:[&>:not(:last-child)]:opacity-50"
+                    >
+                      <InviteeIdentity
+                        email={invitee.email}
+                        name={invitee.name}
+                      />
+                      {invitee.existing ? (
+                        <RecipientProblemLabel problem={invitee.existing} />
+                      ) : null}
+                    </ComboboxItem>
+                  )}
+                </ComboboxList>
+              </ComboboxContent>
+            </Autocomplete>
             <Button type="submit" disabled={isDisabled || !draft.trim()}>
               <Trans i18nKey="inviteDialogAdd" defaults="Add" />
             </Button>
@@ -656,45 +774,7 @@ function RecipientRow({
   return (
     <li className="flex min-h-12 items-center gap-3 px-2 py-1.5">
       <InviteeIdentity email={email} name={name} />
-      {problem ? (
-        <span
-          className={cn(
-            "shrink-0 text-xs",
-            problem === "invalid" || problem === "notSent"
-              ? "text-destructive"
-              : "text-amber-700 dark:text-amber-400",
-          )}
-        >
-          {
-            {
-              invalid: (
-                <Trans
-                  i18nKey="inviteDialogProblemInvalid"
-                  defaults="Invalid email"
-                />
-              ),
-              alreadyInvited: (
-                <Trans
-                  i18nKey="inviteDialogProblemInvited"
-                  defaults="Already invited"
-                />
-              ),
-              alreadyResponded: (
-                <Trans
-                  i18nKey="inviteDialogProblemResponded"
-                  defaults="Already responded"
-                />
-              ),
-              notSent: (
-                <Trans
-                  i18nKey="inviteDialogProblemNotSent"
-                  defaults="Couldn't send"
-                />
-              ),
-            }[problem]
-          }
-        </span>
-      ) : null}
+      {problem ? <RecipientProblemLabel problem={problem} /> : null}
       <Button
         variant="ghost"
         size="icon-sm"
@@ -709,6 +789,48 @@ function RecipientRow({
         <XIcon aria-hidden="true" />
       </Button>
     </li>
+  );
+}
+
+function RecipientProblemLabel({ problem }: { problem: RecipientProblem }) {
+  return (
+    <span
+      className={cn(
+        "shrink-0 text-xs",
+        problem === "invalid" || problem === "notSent"
+          ? "text-destructive"
+          : "text-amber-700 dark:text-amber-400",
+      )}
+    >
+      {
+        {
+          invalid: (
+            <Trans
+              i18nKey="inviteDialogProblemInvalid"
+              defaults="Invalid email"
+            />
+          ),
+          alreadyInvited: (
+            <Trans
+              i18nKey="inviteDialogProblemInvited"
+              defaults="Already invited"
+            />
+          ),
+          alreadyResponded: (
+            <Trans
+              i18nKey="inviteDialogProblemResponded"
+              defaults="Already responded"
+            />
+          ),
+          notSent: (
+            <Trans
+              i18nKey="inviteDialogProblemNotSent"
+              defaults="Couldn't send"
+            />
+          ),
+        }[problem]
+      }
+    </span>
   );
 }
 

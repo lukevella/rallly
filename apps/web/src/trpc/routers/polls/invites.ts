@@ -1,9 +1,14 @@
 import { TRPCError } from "@trpc/server";
 import * as z from "zod";
 import { hasPollAdminAccess } from "@/features/poll/data";
-import { listPollInvites } from "@/features/poll/invite/data";
+import { INVITEE_QUERY_MAX_LENGTH } from "@/features/poll/invite/constants";
+import {
+  listInviteSuggestions,
+  listPollInvites,
+} from "@/features/poll/invite/data";
 import type { PollInviteListItem } from "@/features/poll/invite/types";
 import { toPollInviteListItem } from "@/features/poll/invite/utils";
+import { escapeLikePattern } from "@/lib/utils/escape-like-pattern";
 import { privateProcedure, router } from "../../trpc";
 
 export const invites = router({
@@ -19,5 +24,24 @@ export const invites = router({
       return invites.map((invite) =>
         toPollInviteListItem({ pollId: input.pollId, invite }),
       );
+    }),
+  // People to suggest when inviting to this poll.
+  suggestions: privateProcedure
+    .input(
+      z.object({
+        pollId: z.string(),
+        query: z.string().trim().max(INVITEE_QUERY_MAX_LENGTH),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      if (!(await hasPollAdminAccess(input.pollId, ctx.user.id))) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Poll not found" });
+      }
+
+      return listInviteSuggestions({
+        pollId: input.pollId,
+        user: { id: ctx.user.id, email: ctx.user.email },
+        query: escapeLikePattern(input.query) || undefined,
+      });
     }),
 });

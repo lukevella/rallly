@@ -25,8 +25,21 @@ export type PollInvitee = {
   name: string | null;
 };
 
-/** How the host added someone to the list: typed or pasted, or from a file. */
-export type InviteeSource = "manual" | "csv";
+/**
+ * How the host added someone to the list: typed or pasted, from a file, or
+ * from the suggestions.
+ */
+export type InviteeSource =
+  | "manual"
+  | "csv"
+  | "past_invitee"
+  | "past_participant";
+
+/** Someone from another poll the host may want to invite to this one. */
+export type InviteSuggestion = PollInvitee & {
+  /** `past_participant` when they responded without ever being invited. */
+  source: Extract<InviteeSource, "past_invitee" | "past_participant">;
+};
 
 export type BallotVote = "yes" | "ifNeedBe" | "no";
 

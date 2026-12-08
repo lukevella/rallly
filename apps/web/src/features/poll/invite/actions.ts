@@ -12,6 +12,7 @@ import {
   revokePollInviteSchema,
   sendPollInvitesSchema,
 } from "@/features/poll/invite/schema";
+import type { InviteeSource } from "@/features/poll/invite/types";
 import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
 import {
@@ -31,7 +32,7 @@ export const sendPollInvitesAction = authActionClient
   .use(createRateLimitMiddleware({ requests: 30, duration: "1 m", by: "user" }))
   .inputSchema(sendPollInvitesSchema)
   .action(async ({ ctx, parsedInput }) => {
-    const { pollId, invitees } = parsedInput;
+    const { pollId, invitees, hasSuggestions } = parsedInput;
 
     if (!(await hasPollAdminAccess(pollId, ctx.user.id))) {
       throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
@@ -52,11 +53,10 @@ export const sendPollInvitesAction = authActionClient
     const sentEmails = new Set(
       results.filter(({ reason }) => reason === null).map(({ email }) => email),
     );
-    const csvEmails = new Set(
-      invitees
-        .filter(({ source }) => source === "csv")
-        .map(({ email }) => email),
-    );
+    const countSentFrom = (from: InviteeSource) =>
+      invitees.filter(
+        ({ email, source }) => source === from && sentEmails.has(email),
+      ).length;
     const failureReasons = result.ok
       ? results.flatMap(({ reason }) => reason ?? [])
       : [result.reason];
@@ -75,9 +75,12 @@ export const sendPollInvitesAction = authActionClient
           source: sameOrMixed(invitees.map(({ source }) => source)),
           batch_size: invitees.length,
           sent_count: sentEmails.size,
-          csv_sent_count: [...sentEmails].filter((email) =>
-            csvEmails.has(email),
-          ).length,
+          csv_sent_count: countSentFrom("csv"),
+          past_invitee_sent_count: countSentFrom("past_invitee"),
+          past_participant_sent_count: countSentFrom("past_participant"),
+          // First time senders have no one to suggest, so usage is only
+          // meaningful among those who do.
+          has_suggestions: hasSuggestions,
           tier: space?.tier === "pro" ? "pro" : "free",
           // Only where the free allowance applies.
           allowance_used: usage?.used,

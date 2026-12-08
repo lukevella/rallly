@@ -2,9 +2,11 @@ import "server-only";
 
 import { Prisma, prisma } from "@rallly/database";
 import { resolveSpaceTier } from "@/features/billing/utils";
+import { getInstancePolicy } from "@/features/instance-policy/data";
 import type { AuthorizedSpaceId } from "@/features/space/types";
-import { FREE_EMAIL_INVITES_SINCE } from "./constants";
-import type { BallotSource, PollInvitee } from "./types";
+import { FREE_EMAIL_INVITES_SINCE, INVITE_SUGGESTION_LIMIT } from "./constants";
+import type { BallotSource, InviteSuggestion, PollInvitee } from "./types";
+import { rankEmails, toInviteSuggestions } from "./utils";
 
 /**
  * What the owner has spent of their free email invites, across every free
@@ -235,4 +237,128 @@ export async function getBallotSource({
       ),
     })),
   };
+}
+
+/**
+ * People invited to, or who left their email on, the other polls this user can
+ * see in the poll's space, most recent first. Without a query, those already
+ * in this poll are left out. Callers prove poll access before calling.
+ */
+export async function listInviteSuggestions({
+  pollId,
+  user,
+  query,
+}: {
+  pollId: string;
+  user: { id: string; email: string };
+  /** Escaped for LIKE. Matches any part of a name or the address. */
+  query?: string;
+}): Promise<InviteSuggestion[]> {
+  const [poll, { spacesAlwaysShared }] = await Promise.all([
+    prisma.poll.findUnique({
+      where: { id: pollId },
+      select: {
+        spaceId: true,
+        space: { select: { shared: true } },
+        invites: { where: { revokedAt: null }, select: { email: true } },
+        participants: {
+          where: { email: { not: null } },
+          select: { email: true },
+        },
+      },
+    }),
+    getInstancePolicy(),
+  ]);
+  if (!poll) {
+    return [];
+  }
+
+  // Members only see each other's polls, and so the people in them, in a
+  // shared space. A poll outside any space is its creator's.
+  const isShared = poll.space ? spacesAlwaysShared || poll.space.shared : false;
+  const visiblePoll = {
+    id: { not: pollId },
+    spaceId: poll.spaceId,
+    deleted: false,
+    ...(isShared ? {} : { userId: user.id }),
+  } satisfies Prisma.PollWhereInput;
+  // Removed invites are often mistyped addresses.
+  const visibleInvite = {
+    revokedAt: null,
+    poll: visiblePoll,
+  } satisfies Prisma.PollInviteWhereInput;
+  // Hosts often respond to their own polls. The null check is needed because
+  // SQL's `<>` also drops rows without a user.
+  const visibleParticipant = {
+    poll: visiblePoll,
+    AND: [{ OR: [{ userId: null }, { userId: { not: user.id } }] }],
+  } satisfies Prisma.ParticipantWhereInput;
+
+  const contains = { contains: query, mode: "insensitive" as const };
+  const existing = [...poll.invites, ...poll.participants].flatMap(
+    ({ email }) => email ?? [],
+  );
+  const [invited, responded] = await Promise.all([
+    prisma.pollInvite.groupBy({
+      by: ["email"],
+      where: {
+        ...visibleInvite,
+        ...(query
+          ? {
+              OR: [
+                { email: contains },
+                { name: contains },
+                { participant: { name: contains } },
+              ],
+            }
+          : { email: { notIn: existing } }),
+      },
+      _max: { createdAt: true },
+      orderBy: [{ _max: { createdAt: "desc" } }, { email: "asc" }],
+      take: INVITE_SUGGESTION_LIMIT,
+    }),
+    prisma.participant.groupBy({
+      by: ["email"],
+      where: {
+        ...visibleParticipant,
+        email: { not: null, ...(query ? {} : { notIn: existing }) },
+        ...(query ? { OR: [{ email: contains }, { name: contains }] } : {}),
+      },
+      _max: { createdAt: true },
+      orderBy: [{ _max: { createdAt: "desc" } }, { email: "asc" }],
+      take: INVITE_SUGGESTION_LIMIT,
+    }),
+  ]);
+  const emails = rankEmails(
+    [
+      ...invited,
+      // Also when they responded signed out.
+      ...responded.filter(
+        ({ email }) => email?.toLowerCase() !== user.email.toLowerCase(),
+      ),
+    ].flatMap(({ email, _max }) =>
+      email && _max.createdAt ? [{ email, lastSeenAt: _max.createdAt }] : [],
+    ),
+  ).slice(0, INVITE_SUGGESTION_LIMIT);
+
+  const [invites, participants] = await Promise.all([
+    prisma.pollInvite.findMany({
+      where: { ...visibleInvite, email: { in: emails } },
+      select: {
+        email: true,
+        name: true,
+        participant: { select: { name: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.participant.findMany({
+      where: {
+        ...visibleParticipant,
+        email: { in: emails, mode: "insensitive" },
+      },
+      select: { email: true, name: true },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+  return toInviteSuggestions({ emails, invites, participants });
 }

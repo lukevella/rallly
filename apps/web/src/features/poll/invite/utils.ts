@@ -14,6 +14,7 @@ import type {
   BallotViewer,
   BallotVote,
   EmailInviteUsage,
+  InviteSuggestion,
   PollInvitee,
   PollInviteListItem,
 } from "./types";
@@ -391,6 +392,55 @@ export function parseInviteeText(text: string) {
     add(address, toInviteeName(nameWords.join(" ")));
   }
   return { invitees, invalid };
+}
+
+/**
+ * Valid addresses, normalized, most recently seen first. Participants type
+ * theirs in any case, and older responses hold some that aren't addresses.
+ */
+export function rankEmails(entries: { email: string; lastSeenAt: Date }[]) {
+  const emails = entries
+    .toSorted((a, b) => b.lastSeenAt.getTime() - a.lastSeenAt.getTime())
+    .flatMap(({ email }) => inviteeEmailSchema.safeParse(email).data ?? []);
+  return [...new Set(emails)];
+}
+
+/**
+ * One entry per address, in the order given. `invites` and `participants` are
+ * newest first: the latest name a host gave wins, then the latest one on a
+ * response.
+ */
+export function toInviteSuggestions({
+  emails,
+  invites,
+  participants,
+}: {
+  emails: string[];
+  invites: {
+    email: string;
+    name: string | null;
+    participant: { name: string } | null;
+  }[];
+  participants: { email: string | null; name: string }[];
+}): InviteSuggestion[] {
+  const invitesByEmail = Map.groupBy(invites, ({ email }) =>
+    email.toLowerCase(),
+  );
+  const participantsByEmail = Map.groupBy(participants, ({ email }) =>
+    email?.toLowerCase(),
+  );
+  return emails.map((email) => {
+    const own = invitesByEmail.get(email) ?? [];
+    const name =
+      own.find((invite) => invite.name)?.name ??
+      participantsByEmail.get(email)?.[0]?.name ??
+      own.find((invite) => invite.participant)?.participant?.name;
+    return {
+      email,
+      name: toInviteeName(name),
+      source: own.length > 0 ? "past_invitee" : "past_participant",
+    };
+  });
 }
 
 const emailHeaders = ["email", "emailaddress", "mail"];

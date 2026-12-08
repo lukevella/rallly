@@ -19,11 +19,13 @@ export const sendPollInvitesSchema = z.object({
       z.object({
         email: inviteeEmailSchema,
         name: z.string().trim().min(1).max(INVITEE_NAME_MAX_LENGTH).nullable(),
-        source: z.enum(["manual", "csv"]),
+        source: z.enum(["manual", "csv", "past_invitee", "past_participant"]),
       }),
     )
     .min(1)
     .max(MAX_EMAIL_INVITES_PER_BATCH),
+  /** For reporting: whether there was anyone to suggest. Absent if unknown. */
+  hasSuggestions: z.boolean().optional(),
 });
 
 export const recordPollInviteOpenSchema = z.object({
