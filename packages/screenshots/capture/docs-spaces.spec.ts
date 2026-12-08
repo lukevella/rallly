@@ -1,5 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { expect, test } from "@playwright/test";
+import type { Subscription } from "@rallly/database";
 import { prisma } from "@rallly/database";
 import { deleteAllMessages, loginWithEmail } from "@rallly/test-helpers";
 import { docsImagePath } from "./helpers";
@@ -79,6 +80,112 @@ test.afterAll(async () => {
   await prisma.poll.delete({ where: { id: pollId } }).catch(() => {});
 });
 
+// The seeded subscription is on an old price with a renewal date that goes
+// stale. Billing is captured on the current yearly list price, because a
+// monthly plan also offers a switch to yearly that needs live Stripe prices.
+test.describe("billing", () => {
+  const subscriptionId = "sub-1";
+  const paymentMethodId = "docs-payment-method";
+  let savedCustomerId: string | null;
+  let savedSubscription: Pick<
+    Subscription,
+    "amount" | "interval" | "periodStart" | "periodEnd"
+  >;
+
+  test.beforeAll(async () => {
+    ({ customerId: savedCustomerId } = await prisma.user.findUniqueOrThrow({
+      where: { id: "user-1" },
+      select: { customerId: true },
+    }));
+    savedSubscription = await prisma.subscription.findUniqueOrThrow({
+      where: { id: subscriptionId },
+      select: {
+        amount: true,
+        interval: true,
+        periodStart: true,
+        periodEnd: true,
+      },
+    });
+    await prisma.user.update({
+      where: { id: "user-1" },
+      data: { customerId: "cus_docs_screenshots" },
+    });
+    await prisma.subscription.update({
+      where: { id: subscriptionId },
+      data: {
+        amount: 7200,
+        interval: "year",
+        periodStart: new Date(Date.now() - 65 * 864e5),
+        periodEnd: new Date(Date.now() + 300 * 864e5),
+      },
+    });
+    await prisma.paymentMethod.deleteMany({ where: { id: paymentMethodId } });
+    await prisma.paymentMethod.create({
+      data: {
+        id: paymentMethodId,
+        userId: "user-1",
+        type: "card",
+        data: {
+          brand: "visa",
+          last4: "4242",
+          exp_month: 8,
+          exp_year: new Date().getFullYear() + 3,
+        },
+      },
+    });
+  });
+
+  test.afterAll(async () => {
+    await prisma.paymentMethod.deleteMany({ where: { id: paymentMethodId } });
+    await prisma.subscription.update({
+      where: { id: subscriptionId },
+      data: savedSubscription,
+    });
+    await prisma.user.update({
+      where: { id: "user-1" },
+      data: { customerId: savedCustomerId },
+    });
+  });
+
+  test("billing and seats screenshots", async ({ page }) => {
+    await deleteAllMessages();
+    await loginWithEmail(page, { email: "dev@rallly.co" });
+
+    await page.goto("/settings/billing");
+    await page.waitForLoadState("networkidle");
+    await page.screenshot({
+      path: docsImagePath("spaces/billing"),
+      clip: { x: 0, y: 0, width: 1280, height: 600 },
+    });
+
+    await page.getByRole("button", { name: "Manage seats" }).click();
+    const seatsDialog = page.getByRole("dialog");
+    const seatsBox = await settledBox(seatsDialog);
+    // The backdrop fades in separately from the dialog.
+    await page
+      .locator('[data-slot="dialog-overlay"]')
+      .evaluate((el) =>
+        Promise.all(el.getAnimations().map((animation) => animation.finished)),
+      );
+    // Chromium leaves out the backdrop's blur when it captures a clipped
+    // region, so the whole viewport is captured and cropped on a blank page.
+    const viewport = (await page.screenshot()).toString("base64");
+    const cropPage = await page.context().newPage();
+    await cropPage.setContent(
+      `<body style="margin:0"><img style="display:block;width:1280px" src="data:image/png;base64,${viewport}"></body>`,
+    );
+    await cropPage.screenshot({
+      path: docsImagePath("spaces/manage-seats"),
+      clip: {
+        x: seatsBox.x - 40,
+        y: seatsBox.y - 40,
+        width: seatsBox.width + 80,
+        height: seatsBox.height + 80,
+      },
+    });
+  });
+});
+
 test("spaces and poll admin screenshots", async ({ page }) => {
   await deleteAllMessages();
   await loginWithEmail(page, { email: "dev@rallly.co" });
@@ -88,26 +195,6 @@ test("spaces and poll admin screenshots", async ({ page }) => {
   await page.screenshot({
     path: docsImagePath("spaces/members"),
     clip: { x: 0, y: 0, width: 1280, height: 360 },
-  });
-
-  await page.goto("/settings/billing");
-  await page.waitForLoadState("networkidle");
-  await page.screenshot({
-    path: docsImagePath("spaces/billing"),
-    clip: { x: 0, y: 0, width: 1280, height: 600 },
-  });
-
-  await page.getByRole("button", { name: "Manage seats" }).click();
-  const seatsDialog = page.getByRole("dialog");
-  const seatsBox = await settledBox(seatsDialog);
-  await page.screenshot({
-    path: docsImagePath("spaces/manage-seats"),
-    clip: {
-      x: seatsBox.x - 40,
-      y: seatsBox.y - 40,
-      width: seatsBox.width + 80,
-      height: seatsBox.height + 80,
-    },
   });
 
   await page.goto("/settings/general");
