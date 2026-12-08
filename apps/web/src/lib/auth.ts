@@ -165,6 +165,13 @@ const isMultiTenantMicrosoft = [
   "consumers",
 ].includes(env.MICROSOFT_TENANT_ID);
 
+// Login only needs the provider's tokens during the callback. Integrations
+// keep their own in `credentials`. The id token stays: the linked accounts
+// list takes each account's email from it.
+const dropProviderTokens = async () => ({
+  data: { accessToken: null, refreshToken: null },
+});
+
 export const authLib = betterAuth({
   appName: env.APP_NAME,
   secret: env.SECRET_PASSWORD,
@@ -303,6 +310,9 @@ export const authLib = betterAuth({
             clientId: env.GOOGLE_CLIENT_ID,
             clientSecret: env.GOOGLE_CLIENT_SECRET,
             redirectURI: absoluteUrl("/api/auth/callback/google"),
+            // Integrations share this client, so login tokens would otherwise
+            // also carry any calendar access the user has granted.
+            includeGrantedScopes: false,
           }
         : undefined,
     microsoft:
@@ -419,9 +429,6 @@ export const authLib = betterAuth({
     },
   },
   account: {
-    // Covers access and refresh tokens only. The id token must stay readable:
-    // the linked accounts list takes each account's email from it.
-    encryptOAuthTokens: true,
     accountLinking: {
       enabled: true,
       // The OIDC provider is the instance's own directory, and many omit the
@@ -647,6 +654,10 @@ export const authLib = betterAuth({
     }),
   },
   databaseHooks: {
+    account: {
+      create: { before: dropProviderTokens },
+      update: { before: dropProviderTokens },
+    },
     user: {
       create: {
         // On a multi-tenant Microsoft endpoint any tenant admin can put any
