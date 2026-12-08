@@ -419,6 +419,9 @@ export const authLib = betterAuth({
     },
   },
   account: {
+    // Covers access and refresh tokens only. The id token must stay readable:
+    // the linked accounts list takes each account's email from it.
+    encryptOAuthTokens: true,
     accountLinking: {
       enabled: true,
       // The OIDC provider is the instance's own directory, and many omit the
