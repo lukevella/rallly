@@ -72,7 +72,7 @@ type RecipientProblem =
 
 /**
  * Invites people to a poll by email: typed, pasted, from a CSV file or picked
- * from those invited to other polls. Nothing is sent until the host has seen
+ * from the people in other polls. Nothing is sent until the host has seen
  * the list. Open it with `useSharePollDialog`.
  */
 export function InviteByEmailDialog({
@@ -190,16 +190,16 @@ function InviteByEmailForm({
   const query = draft.trim();
   const debouncedQuery = useDebouncedValue(query, SUGGESTIONS_DEBOUNCE_MS);
   const isSearchable = debouncedQuery.length <= INVITEE_QUERY_MAX_LENGTH;
-  const { data: recentInvitees = [], isSuccess: isRecentLoaded } =
-    trpc.polls.invites.pastInvitees.useQuery({ pollId, query: "" });
-  const { data: foundInvitees = [], isPlaceholderData } =
-    trpc.polls.invites.pastInvitees.useQuery(
+  const { data: recentPeople = [], isSuccess: isRecentLoaded } =
+    trpc.polls.invites.suggestions.useQuery({ pollId, query: "" });
+  const { data: foundPeople = [], isPlaceholderData } =
+    trpc.polls.invites.suggestions.useQuery(
       { pollId, query: debouncedQuery },
       { enabled: isSearchable, placeholderData: keepPreviousData },
     );
   const isCurrent = debouncedQuery === query && !isPlaceholderData;
   const listed = new Set(recipients.map(({ email }) => email));
-  const suggestions = (query ? foundInvitees : recentInvitees)
+  const suggestions = (query ? foundPeople : recentPeople)
     .filter(
       ({ email, name }) =>
         !listed.has(email) &&
@@ -403,7 +403,7 @@ function InviteByEmailForm({
         source,
       })),
       hasSuggestions: isRecentLoaded
-        ? recentInvitees.some(({ email }) => !getExisting(email))
+        ? recentPeople.some(({ email }) => !getExisting(email))
         : undefined,
     });
   };
@@ -500,7 +500,7 @@ function InviteByEmailForm({
                     invitee &&
                     addRecipients(
                       [{ email: invitee.email, name: invitee.name }],
-                      "past_invitee",
+                      invitee.source,
                     )
                   ) {
                     setDraft("");
@@ -527,7 +527,7 @@ function InviteByEmailForm({
                 spellCheck={false}
                 {...passwordManagerIgnoreProps}
                 placeholder={
-                  recentInvitees.length > 0
+                  recentPeople.length > 0
                     ? t("inviteDialogPeoplePlaceholder", {
                         defaultValue: "Enter a name or email",
                       })

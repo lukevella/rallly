@@ -77,6 +77,7 @@ export const sendPollInvitesAction = authActionClient
           sent_count: sentEmails.size,
           csv_sent_count: countSentFrom("csv"),
           past_invitee_sent_count: countSentFrom("past_invitee"),
+          past_participant_sent_count: countSentFrom("past_participant"),
           // First time senders have no one to suggest, so usage is only
           // meaningful among those who do.
           has_suggestions: hasSuggestions,

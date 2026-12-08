@@ -14,8 +14,9 @@ import {
   parseInviteesCsv,
   parseInviteeText,
   projectBallot,
+  rankEmails,
   toEmailInviteUsage,
-  toPastInvitees,
+  toInviteSuggestions,
 } from "./utils";
 
 describe("derivePollInviteStatus", () => {
@@ -559,7 +560,40 @@ describe("parseInviteesCsv", () => {
   });
 });
 
-describe("toPastInvitees", () => {
+describe("rankEmails", () => {
+  const seen = (email: string, day: number) => ({
+    email,
+    lastSeenAt: new Date(Date.UTC(2026, 10, day)),
+  });
+
+  it("orders addresses by when they were last seen", () => {
+    expect(
+      rankEmails([
+        seen("a@example.com", 1),
+        seen("b@example.com", 3),
+        seen("c@example.com", 2),
+      ]),
+    ).toEqual(["b@example.com", "c@example.com", "a@example.com"]);
+  });
+
+  it("lists an address once, whatever its case, by its latest use", () => {
+    expect(
+      rankEmails([
+        seen("jessie@example.com", 1),
+        seen("a@example.com", 2),
+        seen("Jessie@Example.com", 3),
+      ]),
+    ).toEqual(["jessie@example.com", "a@example.com"]);
+  });
+
+  it("leaves out what participants entered that isn't an address", () => {
+    expect(
+      rankEmails([seen("", 3), seen("jessie", 2), seen("a@example.com", 1)]),
+    ).toEqual(["a@example.com"]);
+  });
+});
+
+describe("toInviteSuggestions", () => {
   const invite = (
     email: string,
     name: string | null,
@@ -572,50 +606,75 @@ describe("toPastInvitees", () => {
 
   it("keeps the order of the addresses", () => {
     expect(
-      toPastInvitees({
+      toInviteSuggestions({
         emails: ["b@example.com", "a@example.com"],
         invites: [invite("a@example.com", "A"), invite("b@example.com", "B")],
+        participants: [],
       }),
     ).toEqual([
-      { email: "b@example.com", name: "B" },
-      { email: "a@example.com", name: "A" },
+      { email: "b@example.com", name: "B", source: "past_invitee" },
+      { email: "a@example.com", name: "A", source: "past_invitee" },
     ]);
   });
 
-  it("uses the latest name a host gave, whatever the address's case", () => {
+  it("prefers the latest name a host gave, whatever the address's case", () => {
     expect(
-      toPastInvitees({
-        emails: ["Jessie@example.com"],
+      toInviteSuggestions({
+        emails: ["jessie@example.com"],
         invites: [
           invite("jessie@example.com", null, "jess"),
           invite("JESSIE@example.com", "Jessie Smith"),
           invite("jessie@example.com", "Old Name"),
         ],
+        participants: [{ email: "Jessie@example.com", name: "J" }],
       }),
-    ).toEqual([{ email: "jessie@example.com", name: "Jessie Smith" }]);
+    ).toEqual([
+      {
+        email: "jessie@example.com",
+        name: "Jessie Smith",
+        source: "past_invitee",
+      },
+    ]);
   });
 
   it("falls back to the name on a response, then to none", () => {
     expect(
-      toPastInvitees({
+      toInviteSuggestions({
         emails: ["a@example.com", "b@example.com"],
         invites: [
           invite("a@example.com", null),
           invite("a@example.com", null, "Alex"),
           invite("b@example.com", null),
         ],
+        participants: [],
       }),
     ).toEqual([
-      { email: "a@example.com", name: "Alex" },
-      { email: "b@example.com", name: null },
+      { email: "a@example.com", name: "Alex", source: "past_invitee" },
+      { email: "b@example.com", name: null, source: "past_invitee" },
+    ]);
+  });
+
+  it("takes someone who was never invited from their latest response", () => {
+    expect(
+      toInviteSuggestions({
+        emails: ["a@example.com"],
+        invites: [],
+        participants: [
+          { email: "A@example.com", name: "Alex Kim" },
+          { email: "a@example.com", name: "alex" },
+        ],
+      }),
+    ).toEqual([
+      { email: "a@example.com", name: "Alex Kim", source: "past_participant" },
     ]);
   });
 
   it("shortens a response's name to what an invite can hold", () => {
-    const [invitee] = toPastInvitees({
+    const [suggestion] = toInviteSuggestions({
       emails: ["a@example.com"],
-      invites: [invite("a@example.com", null, "x".repeat(150))],
+      invites: [],
+      participants: [{ email: "a@example.com", name: "x".repeat(150) }],
     });
-    expect(invitee?.name).toHaveLength(100);
+    expect(suggestion?.name).toHaveLength(100);
   });
 });

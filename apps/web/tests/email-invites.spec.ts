@@ -498,9 +498,7 @@ test.describe("Email invites", () => {
     ]);
   });
 
-  test("suggests people invited to the host's other polls", async ({
-    page,
-  }) => {
+  test("suggests people from the host's other polls", async ({ page }) => {
     const user = await createUserInDb({
       email: SUGGESTIONS_HOST,
       name: "Suggestions Host",
@@ -528,13 +526,15 @@ test.describe("Email invites", () => {
       userId = user.id,
       spaceId = space.id,
       deleted = false,
-      invites,
+      invites = [],
+      participants = [],
     }: {
       key: string;
       userId?: string;
       spaceId?: string;
       deleted?: boolean;
-      invites: { email: string; name?: string; revokedAt?: Date }[];
+      invites?: { email: string; name?: string; revokedAt?: Date }[];
+      participants?: { email?: string; name: string; userId?: string }[];
     }) =>
       prisma.poll.create({
         data: {
@@ -550,6 +550,12 @@ test.describe("Email invites", () => {
               token: `suggestions-${key}-${index}`,
             })),
           },
+          participants: {
+            create: participants.map((participant, index) => ({
+              ...participant,
+              token: `suggestions-${key}-response-${index}`,
+            })),
+          },
         },
       });
     await createPastPoll({
@@ -560,21 +566,42 @@ test.describe("Email invites", () => {
         { email: "past-nameless@rallly.co" },
         { email: "past-removed@rallly.co", revokedAt: new Date() },
       ],
+      participants: [
+        { email: "Past-Robin@rallly.co", name: "Robin Lee" },
+        // Invited too, so listed once, under the name the host gave.
+        { email: "Past-Jessie@rallly.co", name: "jess" },
+        { name: "No Email" },
+        { email: SUGGESTIONS_HOST, name: "Host as a guest" },
+        {
+          email: "past-host-alias@rallly.co",
+          name: "Host",
+          userId: user.id,
+        },
+      ],
     });
     await createPastPoll({
       key: "deleted",
       deleted: true,
       invites: [{ email: "past-deleted@rallly.co" }],
+      participants: [
+        { email: "past-deleted-response@rallly.co", name: "Deleted" },
+      ],
     });
     await createPastPoll({
       key: "member",
       userId: member.id,
       invites: [{ email: "past-member@rallly.co" }],
+      participants: [
+        { email: "past-member-response@rallly.co", name: "Member's" },
+      ],
     });
     await createPastPoll({
       key: "other-space",
       spaceId: otherSpace.id,
       invites: [{ email: "past-other-space@rallly.co" }],
+      participants: [
+        { email: "past-other-space-response@rallly.co", name: "Other space" },
+      ],
     });
 
     await loginWithEmail(page, { email: SUGGESTIONS_HOST });
@@ -586,27 +613,34 @@ test.describe("Email invites", () => {
     const options = page.getByRole("option");
 
     // Not from deleted polls, other spaces or, as this space isn't shared,
-    // other members. Nor anyone whose invite was removed.
+    // other members. Nor anyone whose invite was removed, nor the host.
     await field.click();
-    await expect(options).toHaveCount(3);
+    await expect(options).toHaveCount(4);
 
     // Picking several keeps the suggestions open, without those picked.
     await field.pressSequentially("smith");
     await expect(options).toHaveCount(1);
     await options.filter({ hasText: "Jessie Smith" }).click();
     await expect(field).toHaveValue("");
-    await expect(options).toHaveCount(2);
+    await expect(options).toHaveCount(3);
     await field.pressSequentially("past-al");
     await expect(options).toHaveCount(1);
     await field.press("ArrowDown");
     await field.press("Enter");
+    await expect(field).toHaveValue("");
+    await expect(options).toHaveCount(2);
+
+    // Someone who responded without ever being invited.
+    await field.pressSequentially("robin");
+    await expect(options).toHaveCount(1);
+    await options.filter({ hasText: "Robin Lee" }).click();
     await expect(field).toHaveValue("");
     await expect(options).toHaveCount(1);
 
     // Enter without choosing a suggestion adds what was typed.
     await field.pressSequentially("past-nameless@rallly.com");
     await field.press("Enter");
-    await expect(dialog.getByRole("listitem")).toHaveCount(3);
+    await expect(dialog.getByRole("listitem")).toHaveCount(4);
 
     // Escape closes the suggestions, not the dialog.
     await field.click();
@@ -618,7 +652,7 @@ test.describe("Email invites", () => {
       .getByRole("button", { name: "Remove past-nameless@rallly.com" })
       .click();
 
-    await dialog.getByRole("button", { name: "Send 2 invites" }).click();
+    await dialog.getByRole("button", { name: "Send 3 invites" }).click();
     await expect(dialog).toBeHidden();
     expect(
       await prisma.pollInvite.findMany({
@@ -629,6 +663,7 @@ test.describe("Email invites", () => {
     ).toEqual([
       { email: "past-alex@rallly.co", name: "Alex Kim" },
       { email: "past-jessie@rallly.co", name: "Jessie Smith" },
+      { email: "past-robin@rallly.co", name: "Robin Lee" },
     ]);
 
     // People already invited are only found by searching, and can't be picked.
@@ -640,7 +675,31 @@ test.describe("Email invites", () => {
     await expect(options).toContainText("Already invited");
     await expect(options).toBeDisabled();
 
-    // Once members share their polls, they share who was invited to them.
+    // The same goes for someone who responded through the shared link.
+    await prisma.participant.create({
+      data: {
+        name: "Nameless",
+        email: "Past-Nameless@rallly.co",
+        token: "suggestions-current-response",
+        poll: {
+          connect: {
+            id: (
+              await prisma.poll.findFirstOrThrow({
+                where: { title: `${POLL_TITLE} Suggestions` },
+              })
+            ).id,
+          },
+        },
+      },
+    });
+    await reopenInviteDialog(page);
+    await field.click();
+    await field.pressSequentially("past-nameless");
+    await expect(options).toHaveCount(1);
+    await expect(options).toContainText("Already responded");
+    await expect(options).toBeDisabled();
+
+    // Once members share their polls, they share the people in them.
     await prisma.space.update({
       where: { id: space.id },
       data: { shared: true },
@@ -648,7 +707,12 @@ test.describe("Email invites", () => {
     await reopenInviteDialog(page);
     await field.click();
     await expect(options).toHaveCount(2);
-    await expect(options.filter({ hasText: "past-member" })).toBeVisible();
+    await expect(
+      options.filter({ hasText: "past-member@rallly.co" }),
+    ).toBeVisible();
+    await expect(
+      options.filter({ hasText: "past-member-response@rallly.co" }),
+    ).toBeVisible();
   });
 
   test("free host sends from the free allowance until it runs out", async ({

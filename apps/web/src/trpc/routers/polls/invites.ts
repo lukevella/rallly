@@ -2,7 +2,10 @@ import { TRPCError } from "@trpc/server";
 import * as z from "zod";
 import { hasPollAdminAccess } from "@/features/poll/data";
 import { INVITEE_QUERY_MAX_LENGTH } from "@/features/poll/invite/constants";
-import { listPastInvitees, listPollInvites } from "@/features/poll/invite/data";
+import {
+  listInviteSuggestions,
+  listPollInvites,
+} from "@/features/poll/invite/data";
 import type { PollInviteListItem } from "@/features/poll/invite/types";
 import { toPollInviteListItem } from "@/features/poll/invite/utils";
 import { escapeLikePattern } from "@/lib/utils/escape-like-pattern";
@@ -23,7 +26,7 @@ export const invites = router({
       );
     }),
   // People to suggest when inviting to this poll.
-  pastInvitees: privateProcedure
+  suggestions: privateProcedure
     .input(
       z.object({
         pollId: z.string(),
@@ -35,9 +38,9 @@ export const invites = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Poll not found" });
       }
 
-      return listPastInvitees({
+      return listInviteSuggestions({
         pollId: input.pollId,
-        userId: ctx.user.id,
+        user: { id: ctx.user.id, email: ctx.user.email },
         query: escapeLikePattern(input.query) || undefined,
       });
     }),
