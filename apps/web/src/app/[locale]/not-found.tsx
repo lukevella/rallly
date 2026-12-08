@@ -3,7 +3,7 @@ import { GithubIcon, HomeIcon, LifeBuoyIcon, PlusIcon } from "lucide-react";
 import { ErrorPage, ErrorPageLinkItem } from "@/components/error-page";
 import { InstanceFooterLinks } from "@/components/instance-footer-links";
 import { Link } from "@/components/link";
-import { DefaultLogo } from "@/features/branding/components/default-logo";
+import { Logo } from "@/features/branding/components/logo";
 import { loadFooterLinks } from "@/features/instance-settings/loaders";
 import { getTranslation } from "@/i18n/server";
 import { githubRepoUrl } from "@/lib/constants";
@@ -18,7 +18,7 @@ export default async function NotFoundPage() {
 
   return (
     <ErrorPage
-      logo={<DefaultLogo />}
+      logo={<Logo size="fit" />}
       label={t("notFoundLabel", { defaultValue: "404" })}
       title={t("notFoundTitle", { defaultValue: "Page not found" })}
       description={t("notFoundDescription", {

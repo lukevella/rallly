@@ -11,7 +11,7 @@ import {
 } from "@/components/empty-state";
 import { InstanceFooterLinks } from "@/components/instance-footer-links";
 import { Link } from "@/components/link";
-import { DefaultLogo } from "@/features/branding/components/default-logo";
+import { Logo } from "@/features/branding/components/logo";
 import type { PollUnavailableReason } from "@/features/poll/types";
 import { getTranslation } from "@/i18n/server";
 
@@ -29,7 +29,7 @@ function PollUnavailableShell({
         tabIndex={-1}
         className="flex flex-1 flex-col p-4 pt-10"
       >
-        <DefaultLogo className="mx-auto" />
+        <Logo size="fit" className="mx-auto" />
         <EmptyState className="flex-1 py-12">{children}</EmptyState>
       </main>
       {footerLinks.length > 0 ? (
