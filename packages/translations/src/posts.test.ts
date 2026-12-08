@@ -1,5 +1,4 @@
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -148,9 +147,18 @@ describe("runPosts", () => {
     await go();
     const oldHash = readLock("de").beta;
     put(en("beta"), post("Beta v2"));
-    chmodSync(tr("de", "beta"), 0o444);
-    const [report] = await go();
-    chmodSync(tr("de", "beta"), 0o644);
+    // Swap the translation for a directory once the previous text has been
+    // read, so the write fails with EISDIR. A read-only file would not do:
+    // root ignores file permissions and the write would succeed.
+    const complete: Complete = async (params) => {
+      const result = await translator()(params);
+      if (calls.at(-1)?.title === "Beta v2") {
+        rmSync(tr("de", "beta"));
+        mkdirSync(tr("de", "beta"));
+      }
+      return result;
+    };
+    const [report] = await go({ complete });
     expect(readLock("de").beta).toBe(oldHash);
     expect(report?.failed.map((f) => f.key)).toContain("beta");
   });
