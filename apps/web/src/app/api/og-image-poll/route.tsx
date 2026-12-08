@@ -3,7 +3,8 @@ import path from "node:path";
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import * as z from "zod";
-
+import { getInstanceBrandingConfig } from "@/features/branding/data";
+import { getInstancePolicy } from "@/features/instance-policy/data";
 import Logo from "./logo-color.svg";
 
 const schema = z.object({
@@ -19,6 +20,34 @@ const boldFont = fs.readFileSync(
   path.join(process.cwd(), "public/static/fonts/inter-bold.ttf"),
 );
 
+// The formats the image renderer can draw. Anything else fails the whole image.
+const iconTypes = ["image/png", "image/jpeg", "image/svg+xml"];
+
+async function fetchIcon(url: string) {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(2500) });
+    const type = res.headers.get("content-type")?.split(";")[0].trim() ?? "";
+    if (!res.ok || !iconTypes.includes(type)) {
+      return null;
+    }
+    const data = Buffer.from(await res.arrayBuffer()).toString("base64");
+    return `data:${type};base64,${data}`;
+  } catch {
+    // The preview still names the instance without its icon.
+    return null;
+  }
+}
+
+/** The instance's identity under white label, or null to show the default logo. */
+async function getInstanceBrand() {
+  const { spaceBrandingAllowed } = await getInstancePolicy();
+  if (spaceBrandingAllowed) {
+    return null;
+  }
+  const { appName, logoIcon } = await getInstanceBrandingConfig();
+  return { name: appName, icon: await fetchIcon(logoIcon) };
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
 
@@ -32,12 +61,41 @@ export async function GET(req: NextRequest) {
   }
 
   const { title, author } = parsed.data;
+  const brand = await getInstanceBrand();
 
   return new ImageResponse(
     <div tw="flex relative flex-col bg-gray-100 w-full h-full px-[80px] py-[70px] items-start justify-center">
       <div tw="h-full flex flex-col w-full justify-start">
         <div tw="flex justify-between items-center w-full">
-          <Logo height={81} width={370} />
+          {brand ? (
+            <div tw="flex items-center">
+              {brand.icon ? (
+                // biome-ignore lint/performance/noImgElement: rendered to a PNG, not the DOM
+                <img
+                  src={brand.icon}
+                  alt=""
+                  width={81}
+                  height={81}
+                  tw="mr-6 rounded-xl"
+                  style={{ objectFit: "contain" }}
+                />
+              ) : null}
+              <div
+                tw="text-gray-800 text-[44px] font-semibold tracking-tight"
+                style={{
+                  display: "block",
+                  maxWidth: 700,
+                  overflow: "hidden",
+                  whiteSpace: "nowrap",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {brand.name}
+              </div>
+            </div>
+          ) : (
+            <Logo height={81} width={370} />
+          )}
           <div tw="flex text-gray-800 text-3xl tracking-tight font-semibold">
             <span tw="bg-gray-200 px-6 py-3 rounded-full">Invite</span>
           </div>
@@ -83,7 +141,10 @@ export async function GET(req: NextRequest) {
         },
       ],
       headers: {
-        "Cache-Control": "public, max-age=31536000, immutable",
+        // An operator can change their branding, and the URL stays the same.
+        "Cache-Control": brand
+          ? "public, max-age=3600"
+          : "public, max-age=31536000, immutable",
         "Content-Type": "image/png",
       },
     },
