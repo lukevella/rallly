@@ -20,6 +20,11 @@ import {
   createRateLimitMiddleware,
 } from "@/lib/safe-action/server";
 
+/** The value they all share, "mixed" when they differ, undefined when empty. */
+function sameOrMixed(values: string[]) {
+  return new Set(values).size > 1 ? "mixed" : values[0];
+}
+
 export const sendPollInvitesAction = authActionClient
   .metadata({ actionName: "send_poll_invites" })
   // How many people can be invited is capped in the mutation.
@@ -43,33 +48,47 @@ export const sendPollInvitesAction = authActionClient
 
     const usage = "usage" in result ? result.usage : null;
 
-    // One event per invite, so counts stay comparable whatever the batch
-    // size. A refused batch sent nothing and is one event.
-    const outcomes = result.ok
-      ? result.results.map(({ reason }) => reason)
+    const results = result.ok ? result.results : [];
+    const sentEmails = new Set(
+      results.filter(({ reason }) => reason === null).map(({ email }) => email),
+    );
+    const csvEmails = new Set(
+      invitees
+        .filter(({ source }) => source === "csv")
+        .map(({ email }) => email),
+    );
+    const failureReasons = result.ok
+      ? results.flatMap(({ reason }) => reason ?? [])
       : [result.reason];
-    for (const reason of outcomes) {
-      track(
-        { id: ctx.user.id, isGuest: false },
-        {
-          event: "poll_share:invite_send",
-          properties: {
-            poll_id: pollId,
-            ok: reason === null,
-            reason: reason ?? undefined,
-            batch_size: invitees.length,
-            tier: space?.tier === "pro" ? "pro" : "free",
-            // Only where the free allowance applies.
-            allowance_used: usage?.used,
-            allowance_limit: usage?.limit,
-          },
-          groups: {
-            poll: pollId,
-            ...(space ? { space: space.spaceId } : {}),
-          },
+
+    // One event per send, however many people it invites. Sum `sent_count` to
+    // count invites.
+    track(
+      { id: ctx.user.id, isGuest: false },
+      {
+        event: "poll_share:invite_send",
+        properties: {
+          poll_id: pollId,
+          ok: sentEmails.size > 0,
+          // Also set when only some of the batch failed.
+          reason: sameOrMixed(failureReasons),
+          source: sameOrMixed(invitees.map(({ source }) => source)),
+          batch_size: invitees.length,
+          sent_count: sentEmails.size,
+          csv_sent_count: [...sentEmails].filter((email) =>
+            csvEmails.has(email),
+          ).length,
+          tier: space?.tier === "pro" ? "pro" : "free",
+          // Only where the free allowance applies.
+          allowance_used: usage?.used,
+          allowance_limit: usage?.limit,
         },
-      );
-    }
+        groups: {
+          poll: pollId,
+          ...(space ? { space: space.spaceId } : {}),
+        },
+      },
+    );
 
     if (!result.ok && result.reason === "paymentRequired") {
       throw new AppError({
