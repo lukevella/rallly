@@ -541,6 +541,7 @@
   "inviteDialogImportCsvHint": "Drop a file or click here to choose one.",
   "inviteDialogInvalidEmail": "Enter a valid email address",
   "inviteDialogOverAllowance": "{remaining, plural, one {You have 1 free invite left.} other {You have # free invites left.}} Remove {excess, plural, one {1 person} other {# people}} or upgrade for unlimited invites.",
+  "inviteDialogPeoplePlaceholder": "Enter a name or email",
   "inviteDialogProblemInvalid": "Invalid email",
   "inviteDialogProblemInvited": "Already invited",
   "inviteDialogProblemNotSent": "Couldn't send",

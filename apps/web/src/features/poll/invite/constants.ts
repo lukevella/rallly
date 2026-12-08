@@ -7,6 +7,12 @@ export const MAX_EMAIL_INVITES_PER_DAY = 100;
 // also bounds how long the host waits.
 export const MAX_EMAIL_INVITES_PER_BATCH = 100;
 
+// As long as an address can be.
+export const INVITEE_QUERY_MAX_LENGTH = 254;
+
+// Enough that some are left to suggest once a full batch has been picked.
+export const PAST_INVITEE_LIMIT = MAX_EMAIL_INVITES_PER_BATCH + 50;
+
 // Invites of a batch sent at once. The SES send rate is shared with every
 // other email, login codes included, so a batch must not take all of it.
 export const EMAIL_INVITE_BATCH_CONCURRENCY = 5;

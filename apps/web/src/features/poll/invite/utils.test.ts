@@ -15,6 +15,7 @@ import {
   parseInviteeText,
   projectBallot,
   toEmailInviteUsage,
+  toPastInvitees,
 } from "./utils";
 
 describe("derivePollInviteStatus", () => {
@@ -555,5 +556,66 @@ describe("parseInviteesCsv", () => {
   it("returns no one when no column holds addresses", () => {
     expect(parseInviteesCsv("name,phone\nJessie,123")).toEqual([]);
     expect(parseInviteesCsv("")).toEqual([]);
+  });
+});
+
+describe("toPastInvitees", () => {
+  const invite = (
+    email: string,
+    name: string | null,
+    respondedAs: string | null = null,
+  ) => ({
+    email,
+    name,
+    participant: respondedAs ? { name: respondedAs } : null,
+  });
+
+  it("keeps the order of the addresses", () => {
+    expect(
+      toPastInvitees({
+        emails: ["b@example.com", "a@example.com"],
+        invites: [invite("a@example.com", "A"), invite("b@example.com", "B")],
+      }),
+    ).toEqual([
+      { email: "b@example.com", name: "B" },
+      { email: "a@example.com", name: "A" },
+    ]);
+  });
+
+  it("uses the latest name a host gave, whatever the address's case", () => {
+    expect(
+      toPastInvitees({
+        emails: ["Jessie@example.com"],
+        invites: [
+          invite("jessie@example.com", null, "jess"),
+          invite("JESSIE@example.com", "Jessie Smith"),
+          invite("jessie@example.com", "Old Name"),
+        ],
+      }),
+    ).toEqual([{ email: "jessie@example.com", name: "Jessie Smith" }]);
+  });
+
+  it("falls back to the name on a response, then to none", () => {
+    expect(
+      toPastInvitees({
+        emails: ["a@example.com", "b@example.com"],
+        invites: [
+          invite("a@example.com", null),
+          invite("a@example.com", null, "Alex"),
+          invite("b@example.com", null),
+        ],
+      }),
+    ).toEqual([
+      { email: "a@example.com", name: "Alex" },
+      { email: "b@example.com", name: null },
+    ]);
+  });
+
+  it("shortens a response's name to what an invite can hold", () => {
+    const [invitee] = toPastInvitees({
+      emails: ["a@example.com"],
+      invites: [invite("a@example.com", null, "x".repeat(150))],
+    });
+    expect(invitee?.name).toHaveLength(100);
   });
 });

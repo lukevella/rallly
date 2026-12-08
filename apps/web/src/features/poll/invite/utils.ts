@@ -393,6 +393,33 @@ export function parseInviteeText(text: string) {
   return { invitees, invalid };
 }
 
+/**
+ * One entry per address, in the order given. `invites` are newest first: the
+ * latest name a host gave wins, then the latest one on a response.
+ */
+export function toPastInvitees({
+  emails,
+  invites,
+}: {
+  emails: string[];
+  invites: {
+    email: string;
+    name: string | null;
+    participant: { name: string } | null;
+  }[];
+}): PollInvitee[] {
+  return emails.map((address) => {
+    const email = address.toLowerCase();
+    const own = invites.filter(
+      (invite) => invite.email.toLowerCase() === email,
+    );
+    const name =
+      own.find((invite) => invite.name)?.name ??
+      own.find((invite) => invite.participant)?.participant?.name;
+    return { email, name: toInviteeName(name) };
+  });
+}
+
 const emailHeaders = ["email", "emailaddress", "mail"];
 const nameHeaders = ["name", "fullname", "displayname"];
 

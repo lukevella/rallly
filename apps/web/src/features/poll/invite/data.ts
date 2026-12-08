@@ -2,9 +2,11 @@ import "server-only";
 
 import { Prisma, prisma } from "@rallly/database";
 import { resolveSpaceTier } from "@/features/billing/utils";
+import { getInstancePolicy } from "@/features/instance-policy/data";
 import type { AuthorizedSpaceId } from "@/features/space/types";
-import { FREE_EMAIL_INVITES_SINCE } from "./constants";
+import { FREE_EMAIL_INVITES_SINCE, PAST_INVITEE_LIMIT } from "./constants";
 import type { BallotSource, PollInvitee } from "./types";
+import { toPastInvitees } from "./utils";
 
 /**
  * What the owner has spent of their free email invites, across every free
@@ -235,4 +237,80 @@ export async function getBallotSource({
       ),
     })),
   };
+}
+
+/**
+ * People invited to the other polls this user can see in the poll's space,
+ * most recently invited first. Without a query, those already invited to this
+ * poll are left out. Callers prove poll access before calling.
+ */
+export async function listPastInvitees({
+  pollId,
+  userId,
+  query,
+}: {
+  pollId: string;
+  userId: string;
+  /** Escaped for LIKE. Matches any part of a name or the address. */
+  query?: string;
+}): Promise<PollInvitee[]> {
+  const [poll, { spacesAlwaysShared }] = await Promise.all([
+    prisma.poll.findUnique({
+      where: { id: pollId },
+      select: {
+        spaceId: true,
+        space: { select: { shared: true } },
+        invites: { where: { revokedAt: null }, select: { email: true } },
+      },
+    }),
+    getInstancePolicy(),
+  ]);
+  if (!poll) {
+    return [];
+  }
+
+  // Members only see each other's polls, and so their invitees, in a shared
+  // space. A poll outside any space is its creator's.
+  const isShared = poll.space ? spacesAlwaysShared || poll.space.shared : false;
+  const visible = {
+    // Removed invites are often mistyped addresses.
+    revokedAt: null,
+    poll: {
+      id: { not: pollId },
+      spaceId: poll.spaceId,
+      deleted: false,
+      ...(isShared ? {} : { userId }),
+    },
+  } satisfies Prisma.PollInviteWhereInput;
+
+  const contains = { contains: query, mode: "insensitive" as const };
+  const people = await prisma.pollInvite.groupBy({
+    by: ["email"],
+    where: {
+      ...visible,
+      ...(query
+        ? {
+            OR: [
+              { email: contains },
+              { name: contains },
+              { participant: { name: contains } },
+            ],
+          }
+        : { email: { notIn: poll.invites.map(({ email }) => email) } }),
+    },
+    orderBy: [{ _max: { createdAt: "desc" } }, { email: "asc" }],
+    take: PAST_INVITEE_LIMIT,
+  });
+  const emails = people.map(({ email }) => email);
+
+  const invites = await prisma.pollInvite.findMany({
+    where: { ...visible, email: { in: emails } },
+    select: {
+      email: true,
+      name: true,
+      participant: { select: { name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  return toPastInvitees({ emails, invites });
 }

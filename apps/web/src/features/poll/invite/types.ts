@@ -25,8 +25,11 @@ export type PollInvitee = {
   name: string | null;
 };
 
-/** How the host added someone to the list: typed or pasted, or from a file. */
-export type InviteeSource = "manual" | "csv";
+/**
+ * How the host added someone to the list: typed or pasted, from a file, or
+ * from the suggestions.
+ */
+export type InviteeSource = "manual" | "csv" | "past_invitee";
 
 export type BallotVote = "yes" | "ifNeedBe" | "no";
 

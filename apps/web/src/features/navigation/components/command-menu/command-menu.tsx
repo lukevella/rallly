@@ -41,6 +41,7 @@ import { useSpace } from "@/features/space/client";
 import { SpaceIcon } from "@/features/space/components/space-icon";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTime } from "@/lib/datetime/client";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import { trpc } from "@/trpc/client";
 import type { AppRouter } from "@/trpc/routers";
@@ -54,15 +55,6 @@ type SwitchableSpace = {
   name: string;
   image?: string;
 };
-
-function useDebouncedValue<T>(value: T, delay: number) {
-  const [debounced, setDebounced] = React.useState(value);
-  React.useEffect(() => {
-    const timeout = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(timeout);
-  }, [value, delay]);
-  return debounced;
-}
 
 function NavigationCommandLabel({ label }: { label: string }) {
   return (
