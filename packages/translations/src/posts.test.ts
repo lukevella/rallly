@@ -152,7 +152,7 @@ describe("runPosts", () => {
     // root ignores file permissions and the write would succeed.
     const complete: Complete = async (params) => {
       const result = await translator()(params);
-      if (calls.at(-1)?.title === "Beta v2") {
+      if (calls[calls.length - 1]?.title === "Beta v2") {
         rmSync(tr("de", "beta"));
         mkdirSync(tr("de", "beta"));
       }
