@@ -458,6 +458,7 @@
   "finalizeEmailSpecificParticipants": "Email specific participants…",
   "finalizeEventDetails": "Event details",
   "finalizeNotifyBudgetSkipped": "{count, plural, one {# participant wasn't emailed} other {# participants weren't emailed}} because this account reached its daily email limit. Share the poll link with them instead.",
+  "finalizeNotifyMissingEmails": "{count, plural, one {# participant has no email and won't be notified.} other {# participants have no email and won't be notified.}}",
   "finalizeNotifyStepDescription": "Choose who gets the final date and a calendar invite.",
   "finalizePoll": "Finalize poll",
   "finalizePollDescription": "Pick the date that works best.",

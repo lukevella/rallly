@@ -571,6 +571,7 @@ export function NotifyField({
   const { t } = useTranslation();
   const poll = usePoll();
   const { participants } = useParticipants();
+  const withoutEmailCount = participants.filter((p) => !p.email).length;
   const items: Record<NotifyMode, React.ReactNode> = {
     all: (
       <Trans
@@ -620,6 +621,18 @@ export function NotifyField({
           ))}
         </SelectContent>
       </Select>
+      {mode === "all" && withoutEmailCount > 0 ? (
+        <Alert variant="warning">
+          <AlertTriangleIcon />
+          <AlertDescription>
+            <Trans
+              i18nKey="finalizeNotifyMissingEmails"
+              defaults="{count, plural, one {# participant has no email and won't be notified.} other {# participants have no email and won't be notified.}}"
+              values={{ count: withoutEmailCount }}
+            />
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {mode === "selected" ? (
         <NotifyStep
           compact={compact}
