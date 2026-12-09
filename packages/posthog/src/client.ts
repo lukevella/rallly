@@ -1,12 +1,14 @@
 "use client";
 // The slim build leaves out every extension (replay, surveys, flags,
 // exception capture, history autocapture), roughly halving the SDK. Browser
-// errors go to Sentry, and trackHistoryPageviews below replaces the one
-// extension we used.
+// errors go to Sentry, and trackHistoryPageviews below replaces history
+// autocapture. Replay is added back on its own: the wrapper is small and the
+// recorder script only loads for a sampled user.
+import { SessionReplayExtensions } from "posthog-js/dist/extension-bundles";
 import posthog from "posthog-js/dist/module.slim";
 import type React from "react";
 
-import { getPostHogInitOptions } from "./client-config";
+import { getPostHogInitOptions, isInReplaySample } from "./client-config";
 
 let initialized = false;
 let syncedDistinctId: string | null | undefined;
@@ -62,6 +64,24 @@ function syncIdentity(distinctId: string | null | undefined) {
   ) {
     posthog.reset();
   }
+
+  syncSessionRecording(distinctId);
+}
+
+/**
+ * Records signed-in users in the replay sample and nobody else. undefined
+ * (the landing site) never starts a recording.
+ */
+function syncSessionRecording(distinctId: string | null | undefined) {
+  const shouldRecord = !!distinctId && isInReplaySample(distinctId);
+  const isRecording = posthog.sessionRecordingStarted();
+  if (shouldRecord && !isRecording) {
+    // The sample is chosen here, so skip the project's own sampling and
+    // linked flag; minimum duration still applies
+    posthog.startSessionRecording(true);
+  } else if (!shouldRecord && isRecording) {
+    posthog.stopSessionRecording();
+  }
 }
 
 /**
@@ -102,6 +122,7 @@ export function initPostHog({
       web_vitals: false,
     },
     ...getPostHogInitOptions(),
+    __extensionClasses: SessionReplayExtensions,
   });
 
   trackHistoryPageviews();
