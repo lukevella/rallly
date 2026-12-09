@@ -1,7 +1,7 @@
 "use client";
 
 import { buttonVariants } from "@rallly/ui";
-import { CircleStopIcon, InboxIcon } from "lucide-react";
+import { CircleStopIcon, InboxIcon, SearchXIcon } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import React from "react";
 import {
@@ -89,6 +89,35 @@ export function PollsEmptyState() {
       <EmptyStateFooter>
         <Link href="/new" className={buttonVariants()}>
           <Trans i18nKey="createPoll" defaults="Create poll" />
+        </Link>
+      </EmptyStateFooter>
+    </EmptyState>
+  );
+}
+
+export function NoMatchingPollsEmptyState() {
+  return (
+    <EmptyState className="h-96">
+      <EmptyStateIcon>
+        <SearchXIcon />
+      </EmptyStateIcon>
+      <EmptyStateTitle>
+        <Trans i18nKey="noMatchingPolls" defaults="No polls found" />
+      </EmptyStateTitle>
+      <EmptyStateDescription>
+        <Trans
+          i18nKey="noMatchingPollsDescription"
+          defaults="No polls match your search and filters."
+        />
+      </EmptyStateDescription>
+      <EmptyStateFooter>
+        <Link
+          href="?status=all"
+          replace
+          scroll={false}
+          className={buttonVariants()}
+        >
+          <Trans i18nKey="clearFilters" defaults="Clear filters" />
         </Link>
       </EmptyStateFooter>
     </EmptyState>

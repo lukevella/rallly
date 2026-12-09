@@ -8,6 +8,7 @@ import { loadActiveSpace } from "@/features/space/loaders";
 import { loadSpaceMembers } from "@/features/space/member/loaders";
 import { getTranslation } from "@/i18n/server";
 import {
+  NoMatchingPollsEmptyState,
   NoOpenPollsEmptyState,
   PollsEmptyState,
   PollsPage,
@@ -46,8 +47,15 @@ export default async function Page(props: {
   ]);
 
   const hasFilters = Boolean(q || visibleMember);
-  const showClosedPollsPointer =
-    status === "open" && !hasFilters && counts.closed > 0;
+  const hasPolls = Object.values(counts).some((count) => count > 0);
+
+  const emptyState = !hasPolls ? (
+    <PollsEmptyState />
+  ) : status === "open" && !hasFilters && counts.closed > 0 ? (
+    <NoOpenPollsEmptyState closedCount={counts.closed} />
+  ) : (
+    <NoMatchingPollsEmptyState />
+  );
 
   return (
     <PollsPage
@@ -61,18 +69,7 @@ export default async function Page(props: {
           <OpenPollUsageSlot />
         </Suspense>
       }
-      list={
-        <PollsList
-          polls={result.polls}
-          emptyState={
-            showClosedPollsPointer ? (
-              <NoOpenPollsEmptyState closedCount={counts.closed} />
-            ) : (
-              <PollsEmptyState />
-            )
-          }
-        />
-      }
+      list={<PollsList polls={result.polls} emptyState={emptyState} />}
       page={page}
       hasNextPage={result.hasNextPage}
       selection={{
