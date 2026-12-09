@@ -252,6 +252,19 @@ export const Footer = async ({ locale }: { locale: string }) => {
                 />
               </LinkBase>
             </li>
+            <li>
+              <LinkBase
+                className="inline-block font-normal text-gray-600 hover:text-gray-800 hover:no-underline"
+                href="/scheduling-for/iep-meetings"
+              >
+                <Trans
+                  t={t}
+                  ns="common"
+                  i18nKey="iepMeetings"
+                  defaults="IEP meetings"
+                />
+              </LinkBase>
+            </li>
           </ul>
         </div>
         <div className="space-y-8">

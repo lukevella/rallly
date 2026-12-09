@@ -27,7 +27,8 @@ export type DemoPresetName =
   | "committee"
   | "sportsClub"
   | "thesisDefense"
-  | "legal";
+  | "legal"
+  | "iepMeeting";
 
 // Votes are indexed against the flattened option list — four Thursdays, two
 // slots each — so every participant needs exactly eight, or the scores and the
@@ -161,6 +162,30 @@ export function getDemoPreset(
       conferencing: "zoom",
       spacing: "weekly",
       participants: legalParticipants,
+    };
+  }
+
+  if (preset === "iepMeeting") {
+    return {
+      title: t("heroDemoIepMeetingTitle", {
+        ns: "home",
+        defaultValue: "Annual IEP review for J.M.",
+      }),
+      description: t("heroDemoIepMeetingDescription", {
+        ns: "home",
+        defaultValue:
+          "Please mark every time you could attend. Parents, if none of these work for you, let me know and I will offer more times.",
+      }),
+      organizer: t("heroDemoIepMeetingOrganizer", {
+        ns: "home",
+        defaultValue: "Organized by Sofia Almeida",
+      }),
+      location: t("heroDemoIepMeetingLocation", {
+        ns: "home",
+        defaultValue: "Conference room, main office",
+      }),
+      spacing: "consecutive",
+      participants: iepMeetingParticipants,
     };
   }
 
@@ -333,5 +358,32 @@ const legalParticipants: DemoPreset["participants"] = [
   {
     name: "Miriam Hassan",
     votes: ["no", "ifNeedBe", "no", "yes", "yes", "yes", "ifNeedBe", "yes"],
+  },
+];
+
+// An IEP team: a parent who can only make times around work, plus the teacher,
+// related service providers and the district representative. The parent's
+// column of "no"s is what rules out most of the week, which is the scheduling
+// problem the page is about. The title uses initials, as the page advises.
+const iepMeetingParticipants: DemoPreset["participants"] = [
+  {
+    name: "Laura Mendoza",
+    votes: ["no", "no", "yes", "no", "yes", "no", "ifNeedBe", "no"],
+  },
+  {
+    name: "David Chen",
+    votes: ["yes", "no", "no", "yes", "yes", "yes", "no", "yes"],
+  },
+  {
+    name: "Priya Natarajan",
+    votes: ["ifNeedBe", "yes", "no", "yes", "yes", "no", "yes", "yes"],
+  },
+  {
+    name: "Marcus Holloway",
+    votes: ["no", "yes", "yes", "no", "yes", "yes", "no", "ifNeedBe"],
+  },
+  {
+    name: "Angela Brooks",
+    votes: ["yes", "ifNeedBe", "yes", "ifNeedBe", "yes", "no", "yes", "no"],
   },
 ];
