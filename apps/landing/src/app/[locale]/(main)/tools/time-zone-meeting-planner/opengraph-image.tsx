@@ -21,8 +21,6 @@ const rows = [
   { city: "New York", offset: -5 },
   { city: "London", offset: 0 },
   { city: "Berlin", offset: 1 },
-  // Cut off by the bottom edge
-  { city: "Lisbon", offset: 0 },
 ];
 const SLOT_HOUR = 9;
 const ANCHOR_OFFSET = -5;
@@ -65,6 +63,10 @@ export default async function Image(props: {
     worksForEveryone = englishCopy.worksForEveryone;
     fonts = latinOgFonts();
   }
+
+  // Longer translations take two lines at a smaller size, so the gaps around
+  // the title shrink to keep the last row above the bottom edge
+  const longTitle = title.length > 30;
 
   const time = new Intl.DateTimeFormat(locale, {
     hour: "numeric",
@@ -130,9 +132,8 @@ export default async function Image(props: {
         </div>
         <div
           style={{
-            marginTop: 56,
-            // Longer translations take two lines at the smaller size
-            fontSize: title.length > 30 ? 44 : 56,
+            marginTop: longTitle ? 48 : 76,
+            fontSize: longTitle ? 44 : 56,
             fontWeight: 700,
             color: "#27272a",
             letterSpacing: "-0.025em",
@@ -147,8 +148,10 @@ export default async function Image(props: {
             flexDirection: "column",
             // Keeps its full height so the edge crops it instead of squashing it
             flexShrink: 0,
-            marginTop: 32,
-            padding: "28px 32px",
+            marginTop: longTitle ? 32 : 56,
+            // Extra room below the last row puts the card's bottom edge
+            // outside the image
+            padding: "28px 32px 160px",
             backgroundColor: "#ffffff",
             border: "1px solid #e4e4e7",
             borderRadius: 24,
@@ -184,7 +187,8 @@ export default async function Image(props: {
                   </div>
                   <div
                     style={{
-                      fontSize: 30,
+                      fontSize: 28,
+                      fontWeight: 600,
                       color: "#27272a",
                       letterSpacing: "-0.02em",
                     }}

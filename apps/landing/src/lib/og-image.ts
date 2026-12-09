@@ -8,8 +8,9 @@ type Fonts = NonNullable<
 
 const publicDir = join(process.cwd(), "public");
 
-const [regularFont, boldFont, logo] = await Promise.all([
+const [regularFont, semiboldFont, boldFont, logo] = await Promise.all([
   readFile(join(publicDir, "static/fonts/inter-regular.ttf")),
+  readFile(join(publicDir, "static/fonts/inter-semibold.ttf")),
   readFile(join(publicDir, "static/fonts/inter-bold.ttf")),
   readFile(join(publicDir, "static/images/logo-color.svg")),
 ]);
@@ -71,6 +72,7 @@ export async function loadOgFonts(text: string): Promise<Fonts | null> {
 export function latinOgFonts(): Fonts {
   return [
     { name: "Inter", data: regularFont, weight: 400 },
+    { name: "Inter", data: semiboldFont, weight: 600 },
     { name: "Inter", data: boldFont, weight: 700 },
   ];
 }
