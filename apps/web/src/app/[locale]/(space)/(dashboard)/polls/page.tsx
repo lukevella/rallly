@@ -69,6 +69,14 @@ export default async function Page(props: {
       }
       page={page}
       hasNextPage={result.hasNextPage}
+      selection={{
+        spaceId: space.id,
+        status,
+        q,
+        member: visibleMember,
+        total: result.total,
+        asOf: result.asOf,
+      }}
     />
   );
 }

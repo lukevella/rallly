@@ -11,8 +11,13 @@ import {
   countAdoptableOpenPolls,
   reportAdoptionOverLimit,
 } from "@/features/poll/limit/mutations";
-import type { AuthorizedSpaceId } from "@/features/space/types";
+import type {
+  AuthorizedSpaceId,
+  SpaceContentScope,
+} from "@/features/space/types";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
+import { pollsWhere } from "./data";
+import type { DeletePollsInput } from "./schema";
 
 export type PollOption = {
   startTime: Date;
@@ -274,6 +279,88 @@ export const deletePoll = async (
     return { id: pollId };
   });
 };
+
+class MoreThanConfirmedError extends Error {
+  constructor(readonly count: number) {
+    super("More polls match than were confirmed");
+  }
+}
+
+/**
+ * Deletes ticked polls, or everything matching the list's filters. The scope
+ * is what the actor can manage, so neither mode reaches a poll they can't.
+ * The cutoff compares clocks of different servers, so it can let a late poll
+ * through: deleting more than was confirmed rolls back and returns the real
+ * count to confirm instead.
+ */
+export async function deletePolls({
+  scope,
+  userId,
+  selection,
+}: {
+  scope: SpaceContentScope;
+  userId: string;
+  selection:
+    | Omit<Extract<DeletePollsInput, { mode: "some" }>, "spaceId">
+    | Omit<Extract<DeletePollsInput, { mode: "all" }>, "spaceId">;
+}) {
+  const where =
+    selection.mode === "some"
+      ? { ...pollsWhere({ scope }), id: { in: selection.ids } }
+      : {
+          ...pollsWhere({
+            scope,
+            status: selection.status,
+            q: selection.q,
+            member: selection.member,
+          }),
+          id: { notIn: selection.excludedIds },
+          // A poll changed since the list was read may never have been on
+          // it, so it stays.
+          updatedAt: { lte: selection.asOf },
+        };
+
+  try {
+    const pollIds = await prisma.$transaction(async (tx) => {
+      const polls = await tx.poll.findMany({ where, select: { id: true } });
+      if (selection.mode === "all" && polls.length > selection.confirmedCount) {
+        throw new MoreThanConfirmedError(polls.length);
+      }
+      const ids = polls.map(({ id }) => id);
+      if (ids.length === 0) {
+        return ids;
+      }
+      // Conditional, so a poll deleted concurrently records one transition.
+      await tx.poll.updateMany({
+        where: { id: { in: ids }, deletedAt: null },
+        data: { deleted: true, deletedAt: new Date() },
+      });
+      await recordPollActivities(
+        tx,
+        ids.map((pollId) => ({
+          pollId,
+          type: "poll_deleted" as const,
+          userId,
+          payload: {},
+        })),
+      );
+      return ids;
+    });
+
+    // Delivery is scoped to the space, so one dispatch covers every poll.
+    const [firstPollId] = pollIds;
+    if (firstPollId) {
+      scheduleWebhookDispatch({ pollId: firstPollId });
+    }
+
+    return { ok: true, count: pollIds.length } as const;
+  } catch (e) {
+    if (e instanceof MoreThanConfirmedError) {
+      return { ok: false, reason: "count_changed", count: e.count } as const;
+    }
+    throw e;
+  }
+}
 
 /**
  * Assigns a user's space-less polls to the given space. Guest linking can

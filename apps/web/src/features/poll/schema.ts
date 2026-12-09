@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { POLLS_BULK_DELETE_MAX_IDS } from "./constants";
 
 // Descriptions are Markdown pushed raw into the iCal DESCRIPTION. RFC 5545 sets
 // no length limit; the binding constraint is Google Calendar, which caps the
@@ -39,3 +40,33 @@ export const setPollMutedSchema = z.object({
   pollId: z.string(),
   muted: z.boolean(),
 });
+
+const pollIdsSchema = z.array(z.string().min(1)).max(POLLS_BULK_DELETE_MAX_IDS);
+
+/**
+ * Either ticked polls, or everything matching the list's filters except the
+ * ones unticked. Unlike the list's own params nothing here falls back: a
+ * malformed filter is rejected rather than widened.
+ */
+export const deletePollsSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("some"),
+    /** The space whose list was on screen when the delete was confirmed. */
+    spaceId: z.string().min(1),
+    ids: pollIdsSchema.min(1),
+  }),
+  z.object({
+    mode: z.literal("all"),
+    spaceId: z.string().min(1),
+    excludedIds: pollIdsSchema,
+    status: pollStatusSchema,
+    q: z.string().min(1).optional(),
+    member: z.string().min(1).optional(),
+    /** When the list was read; polls changed since are kept. */
+    asOf: z.date(),
+    /** The number the confirmation showed; never delete more than this. */
+    confirmedCount: z.number().int().min(1),
+  }),
+]);
+
+export type DeletePollsInput = z.infer<typeof deletePollsSchema>;

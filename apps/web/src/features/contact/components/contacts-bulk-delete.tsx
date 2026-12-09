@@ -189,6 +189,12 @@ export function ContactsBulkDelete({
             </output>
           </DialogHeader>
           <DialogFooter>
+            <DialogClose
+              render={<Button />}
+              disabled={deleteContacts.isPending}
+            >
+              <Trans i18nKey="cancel" defaults="Cancel" />
+            </DialogClose>
             <Button
               variant="destructive"
               loading={deleteContacts.isPending}
@@ -200,12 +206,6 @@ export function ContactsBulkDelete({
             >
               <Trans i18nKey="delete" defaults="Delete" />
             </Button>
-            <DialogClose
-              render={<Button />}
-              disabled={deleteContacts.isPending}
-            >
-              <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -16,3 +16,6 @@ export const getVoteTypes = (
   allowTentativeVotes: boolean,
 ): readonly VoteType[] =>
   allowTentativeVotes ? VOTE_TYPES : YES_NO_VOTE_TYPES;
+
+/** The most polls one bulk delete can name, ticked or unticked. */
+export const POLLS_BULK_DELETE_MAX_IDS = 1000;

@@ -43,6 +43,10 @@ import { CopyLinkButton } from "@/components/copy-link-button";
 import { DataList } from "@/components/data-list";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { Link } from "@/components/link";
+import {
+  ListSelectionCheckbox,
+  useListSelection,
+} from "@/components/list-selection";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { showPayWall, useIsFree } from "@/features/billing/client";
 import { ProBadge } from "@/features/billing/components/pro-badge";
@@ -123,11 +127,17 @@ function PollRowActions({
   const { t } = useTranslation();
   const router = useRouter();
   const isFree = useIsFree();
+  const { forget } = useListSelection();
   const deletePollDialog = useDialog();
   const duplicateDialog = useDialog();
   // The list and the status counts are server rendered, so refresh them.
   const refresh = { onSuccess: () => router.refresh() };
-  const deletePoll = trpc.polls.markAsDeleted.useMutation(refresh);
+  const deletePoll = trpc.polls.markAsDeleted.useMutation({
+    onSuccess: () => {
+      forget(id);
+      router.refresh();
+    },
+  });
   const closePoll = trpc.polls.close.useMutation(refresh);
   const reopenPoll = trpc.polls.reopen.useMutation();
   return (
@@ -292,9 +302,29 @@ function PollRowActions({
   );
 }
 
+function PollCheckbox({ id, title }: { id: string; title: string }) {
+  const { t } = useTranslation();
+  return (
+    <ListSelectionCheckbox
+      id={id}
+      label={t("pollsListSelectPoll", {
+        defaultValue: "Select {title}",
+        title,
+      })}
+    />
+  );
+}
+
 const columnHelper = createColumnHelper<PollRow>();
 
 const columns = [
+  columnHelper.display({
+    id: "select",
+    header: () => <Trans i18nKey="pollsListSelect" defaults="Select" />,
+    cell: ({ row }) => (
+      <PollCheckbox id={row.original.id} title={row.original.title} />
+    ),
+  }),
   columnHelper.accessor("status", {
     header: () => <Trans i18nKey="pollsListStatus" defaults="Status" />,
     cell: ({ getValue }) => (
@@ -401,7 +431,7 @@ export function PollsList({
   return (
     <DataList
       table={table}
-      className="grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]"
+      className="grid-cols-[auto_auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto_auto]"
     />
   );
 }
