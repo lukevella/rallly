@@ -31,6 +31,7 @@ import {
 import {
   CircleStopIcon,
   CopyIcon,
+  LinkIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PlayIcon,
@@ -39,7 +40,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type React from "react";
-import { CopyLinkButton } from "@/components/copy-link-button";
+import { useCopyToClipboard } from "react-use";
 import { DataList } from "@/components/data-list";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { Link } from "@/components/link";
@@ -128,6 +129,7 @@ function PollRowActions({
   const router = useRouter();
   const isFree = useIsFree();
   const { forget } = useListSelection();
+  const [, copy] = useCopyToClipboard();
   const deletePollDialog = useDialog();
   const duplicateDialog = useDialog();
   // The list and the status counts are server rendered, so refresh them.
@@ -142,10 +144,6 @@ function PollRowActions({
   const reopenPoll = trpc.polls.reopen.useMutation();
   return (
     <div className="relative z-10 flex items-center gap-x-1">
-      <CopyLinkButton
-        href={shortUrl(`/invite/${id}`)}
-        className="size-8 rounded-control-sm"
-      />
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
@@ -162,14 +160,27 @@ function PollRowActions({
           <MoreHorizontalIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {/* Same grouping as the poll page's menu */}
           {status === "scheduled" ? null : (
-            <DropdownMenuItem
-              render={<Link href={`/poll/${id}/edit?from=admin`} />}
-            >
-              <PencilIcon />
-              <Trans i18nKey="edit" defaults="Edit" />
-            </DropdownMenuItem>
+            <>
+              <DropdownMenuItem
+                render={<Link href={`/poll/${id}/edit?from=admin`} />}
+              >
+                <PencilIcon />
+                <Trans i18nKey="edit" defaults="Edit" />
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
           )}
+          <DropdownMenuItem
+            onClick={() => {
+              copy(shortUrl(`/invite/${id}`));
+              toast.success(t("linkCopied", { defaultValue: "Link copied" }));
+            }}
+          >
+            <LinkIcon />
+            <Trans i18nKey="copyLink" defaults="Copy link" />
+          </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => {
               if (isFree) {
