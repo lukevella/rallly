@@ -14,10 +14,15 @@ With the Google Meet integration, Rallly creates a Google Meet link on your Goog
 
 The meeting space belongs to the Google account you connected, so it follows that account's Meet settings, such as who can join without asking. Rallly does not change those settings.
 
+<Note>
+Google Meet only needs the connection in **Conferencing** settings. You do not need to connect Google Calendar.
+</Note>
+
 ## Requirements
 
 - A Google account. A personal Google account or a Google Workspace account both work. On Google Workspace, your administrator must allow Google Meet and let you connect third party apps.
 - Google Meet works on every plan; the link is created when the poll is finalized.
+- Google Calendar is not required. Google Meet does not use it.
 
 ## Adding the app
 
@@ -43,11 +48,11 @@ The meeting space belongs to the Google account you connected, so it follows tha
 
 You can connect one Google account for Google Meet. To switch to a different Google account, disconnect the current one, then connect the new one.
 
-### If Google Calendar is already connected
+### Accounts that already have a Google Calendar connection
 
-Google Calendar and Google Meet are separate connections in Rallly, but they use the same Google sign in. If you connect Google Meet with the Google account you already connected for Google Calendar, Google asks you to approve the Meet permission, and the calendar access you approved earlier is kept. Rallly keeps a single set of tokens for that Google account, covering both the calendar access you approved earlier and the new Meet permission. Your calendar connection is not affected.
+Most Rallly accounts have no Google Calendar connection, and this section does not apply to them. Skip it unless your Rallly account already shows a Google Calendar connection.
 
-You can also connect Google Meet with a different Google account from the one you use for Google Calendar. Each Google account then has its own connection and its own tokens.
+If it does, and you connect Google Meet with the same Google account, Google asks you to approve only the Meet permission. Rallly keeps one set of tokens for that Google account, covering both the calendar access and the Meet permission. Your calendar connection is not affected. If you connect Google Meet with a different Google account, each account has its own connection and its own tokens.
 
 ## Using the integration
 
@@ -106,7 +111,7 @@ The `meetings.space.created` permission only lets Rallly create meeting spaces a
 For a connected Google account, Rallly stores:
 
 - Your Google account id and email address, to identify the connection and show it in your settings.
-- The access token and refresh token Google issues, encrypted at rest, so Rallly can create meeting spaces on your behalf without asking you to sign in each time. If the same Google account is also connected for Google Calendar, both connections share these tokens.
+- The access token and refresh token Google issues, encrypted at rest, so Rallly can create meeting spaces on your behalf without asking you to sign in each time. If your Rallly account also has a Google Calendar connection on the same Google account, both connections share these tokens.
 
 For each finalized poll, Rallly stores the link and meeting code of the meeting space it created, as part of the event.
 
@@ -123,12 +128,9 @@ Rallly does not store the content of any meeting.
   <img src="/images/integrations/google-meet/disconnect-menu.png" alt="The connected Google Meet row with its menu open, showing Disconnect" />
 </Frame>
 
-The connection is removed immediately and Rallly stops creating Google Meet links for you. What happens to the tokens depends on whether the same Google account is connected for Google Calendar:
+The connection is removed immediately and Rallly stops creating Google Meet links for you. Rallly deletes the tokens it stored for that Google account. The one exception is an account that also has a Google Calendar connection on the same Google account: Rallly then keeps the tokens, because that calendar connection still needs them.
 
-- If it is not, Rallly deletes the tokens it stored for that Google account.
-- If it is, Rallly keeps the tokens, because your calendar connection still needs them.
-
-Disconnecting in Rallly does not revoke the access you granted in your Google account, because the same Google access can also serve your calendar connection. To revoke it, remove Rallly from your Google account as described below.
+Disconnecting in Rallly does not revoke the access you granted in your Google account. To revoke it, remove Rallly from your Google account as described below.
 
 Polls that already chose Google Meet keep that choice but can no longer be finalized with a Google Meet link until an account is connected again. Links Rallly already created keep working.
 
@@ -140,7 +142,7 @@ To revoke Rallly's access on the Google side:
 2. Select **Rallly**.
 3. Click **Delete all connections you have with Rallly** and confirm.
 
-This revokes every permission Rallly holds on that Google account, including Google Calendar access if you connected it. Google does not tell Rallly, so the connections still appear in your settings until you disconnect them in Rallly as well; Rallly can no longer use them. If you sign in to Rallly with Google, you can still do so; Google asks you to approve Rallly again the next time.
+This revokes every permission Rallly holds on that Google account, including Google Calendar access if your Rallly account has a calendar connection. Google does not tell Rallly, so the connections still appear in your settings until you disconnect them in Rallly as well; Rallly can no longer use them. If you sign in to Rallly with Google, you can still do so; Google asks you to approve Rallly again the next time.
 
 ## Troubleshooting
 
