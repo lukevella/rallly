@@ -22,5 +22,41 @@ export function getPostHogInitOptions(): Partial<PostHogConfig> {
     // copy that goes stale when the other signs in or out. The shared cookie
     // is the one source both see.
     cookieWinsOnConflict: true,
+    // Off until initPostHog starts it for a sampled user, so turning replay
+    // on in the project settings never records everyone
+    disable_session_recording: true,
+    session_recording: {
+      maskAllInputs: true,
+      // maskTextFn only sees text matched by maskTextSelector, so match all
+      // text; maskEmails returns everything but email addresses unchanged
+      maskTextSelector: "*",
+      maskTextFn: maskEmails,
+    },
   };
+}
+
+const emailPattern = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
+
+export function maskEmails(text: string) {
+  return text.replace(emailPattern, (match) => "*".repeat(match.length));
+}
+
+/**
+ * Share of signed-in users whose sessions are recorded. Sized to about 20k
+ * recordings a month against roughly 12k signed-in app sessions a day.
+ */
+export const REPLAY_SAMPLE_PERCENT = 5;
+
+/**
+ * Deterministic per user, so a sampled user is recorded on every visit and
+ * replays show whole journeys rather than one session from many users.
+ */
+export function isInReplaySample(userId: string) {
+  // FNV-1a
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < userId.length; i++) {
+    hash ^= userId.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0) % 100 < REPLAY_SAMPLE_PERCENT;
 }
