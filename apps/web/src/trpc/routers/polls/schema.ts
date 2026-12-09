@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { normalizeTimeZone } from "@/lib/datetime/utils";
+import { isWallTime } from "@/lib/datetime/wall-time";
 
 // A falsy poll timeZone means "floating". Clients historically sent "" for
 // floating time polls; normalize it to null at the boundary so it can never
@@ -27,3 +28,19 @@ export const timeZoneInput = z
     return value;
   })
   .nullish();
+
+const wallTimeMessage = "Must be YYYY-MM-DD or YYYY-MM-DDTHH:mm[:ss]";
+
+// An unreadable option date would otherwise reach Prisma as an Invalid Date
+// and fail the request with a 500 instead of a 400.
+export const wallTimeInput = z.string().refine(isWallTime, wallTimeMessage);
+
+// An option added in `modify`: a date, or a time slot as "start/end".
+export const encodedOptionInput = z.string().refine((value) => {
+  const [start, end, ...rest] = value.split("/");
+  return (
+    rest.length === 0 &&
+    isWallTime(start) &&
+    (end === undefined || isWallTime(end))
+  );
+}, wallTimeMessage);
