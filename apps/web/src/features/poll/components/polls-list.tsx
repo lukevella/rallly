@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@rallly/ui";
 import { Badge } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
 import {
@@ -41,7 +42,12 @@ import {
 import { useRouter } from "next/navigation";
 import type React from "react";
 import { useCopyToClipboard } from "react-use";
-import { DataList } from "@/components/data-list";
+import {
+  DataList,
+  DataListCell,
+  DataListRoot,
+  DataListRow,
+} from "@/components/data-list";
 import { HoverPrefetchLink } from "@/components/hover-prefetch-link";
 import { Link } from "@/components/link";
 import {
@@ -402,20 +408,38 @@ const columns = [
   }),
 ];
 
+const gridClassName =
+  "grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto]";
+
+const skeletonTitleWidths = ["w-56", "w-40", "w-64", "w-48", "w-36", "w-52"];
+
 export function PollsListSkeleton() {
   return (
-    <div aria-hidden className="py-2">
-      {Array.from({ length: 6 }).map((_, i) => (
-        <div
-          // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
-          key={i}
-          className="flex h-12 items-center gap-3 px-8"
-        >
-          <Skeleton className="size-4 rounded-full" />
-          <Skeleton className="h-4 w-48" />
-        </div>
+    <DataListRoot aria-hidden className={gridClassName}>
+      {skeletonTitleWidths.map((width) => (
+        <DataListRow key={width} className="hover:bg-transparent">
+          <DataListCell>
+            <Skeleton className="size-4 rounded-[4px]" />
+          </DataListCell>
+          <DataListCell>
+            <Skeleton className={cn("h-4 max-w-full", width)} />
+          </DataListCell>
+          <DataListCell className="gap-2">
+            <Skeleton className="size-1.5 rounded-full" />
+            <Skeleton className="h-3.5 w-10" />
+          </DataListCell>
+          <DataListCell className="hidden justify-end sm:flex">
+            <Skeleton className="h-3.5 w-8" />
+          </DataListCell>
+          <DataListCell className="hidden sm:flex">
+            <Skeleton className="size-6 rounded-full" />
+          </DataListCell>
+          <DataListCell>
+            <div className="size-8" />
+          </DataListCell>
+        </DataListRow>
       ))}
-    </div>
+    </DataListRoot>
   );
 }
 
@@ -437,10 +461,5 @@ export function PollsList({
     return emptyState;
   }
 
-  return (
-    <DataList
-      table={table}
-      className="grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto]"
-    />
-  );
+  return <DataList table={table} className={gridClassName} />;
 }
