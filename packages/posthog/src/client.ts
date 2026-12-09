@@ -74,12 +74,15 @@ function syncIdentity(distinctId: string | null | undefined) {
  */
 function syncSessionRecording(distinctId: string | null | undefined) {
   const shouldRecord = !!distinctId && isInReplaySample(distinctId);
-  const isRecording = posthog.sessionRecordingStarted();
-  if (shouldRecord && !isRecording) {
-    // The sample is chosen here, so skip the project's own sampling and
-    // linked flag; minimum duration still applies
-    posthog.startSessionRecording(true);
-  } else if (!shouldRecord && isRecording) {
+  if (shouldRecord) {
+    if (!posthog.sessionRecordingStarted()) {
+      // The sample is chosen here, so skip the project's own sampling and
+      // linked flag; minimum duration still applies
+      posthog.startSessionRecording(true);
+    }
+  } else {
+    // Unconditional: a recorder still loading reports not started, and
+    // stopping also keeps it from starting once it loads
     posthog.stopSessionRecording();
   }
 }

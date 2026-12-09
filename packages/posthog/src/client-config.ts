@@ -27,6 +27,9 @@ export function getPostHogInitOptions(): Partial<PostHogConfig> {
     disable_session_recording: true,
     session_recording: {
       maskAllInputs: true,
+      // maskTextFn only sees text matched by maskTextSelector, so match all
+      // text; maskEmails returns everything but email addresses unchanged
+      maskTextSelector: "*",
       maskTextFn: maskEmails,
     },
   };
