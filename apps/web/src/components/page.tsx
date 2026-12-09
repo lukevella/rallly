@@ -5,7 +5,7 @@
 import { cn } from "@rallly/ui";
 import { SidebarTrigger } from "@rallly/ui/sidebar";
 import { Skeleton } from "@rallly/ui/skeleton";
-import { MenuIcon, SearchIcon } from "lucide-react";
+import { ListFilterIcon, MenuIcon, SearchIcon } from "lucide-react";
 import { PageScrollFrame } from "./page-scroll-frame";
 
 // Opens the sidebar on small screens, at the trailing edge of the page title.
@@ -122,9 +122,12 @@ export function PageTitleSkeleton({
 // first row and the tabs take the full second row.
 export function PageToolbarSkeleton({
   tabs = true,
+  filter = false,
   action = false,
 }: {
   tabs?: boolean;
+  /** An icon button beside the search that opens a filter menu. */
+  filter?: boolean;
   action?: boolean;
 }) {
   return (
@@ -132,9 +135,16 @@ export function PageToolbarSkeleton({
       aria-hidden
       className="flex flex-wrap items-center gap-x-2 gap-y-4 px-4 pt-6 pb-3"
     >
-      <div className="flex h-9 min-w-40 flex-1 items-center gap-2 rounded-control border border-input bg-white px-3 max-sm:order-first sm:min-w-48 dark:bg-input/30">
-        <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
-        <Skeleton className="h-3.5 w-32" />
+      <div className="flex min-w-40 flex-1 items-center gap-2 max-sm:order-first sm:min-w-48">
+        <div className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-control border border-input bg-white px-3 dark:bg-input/30">
+          <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
+          <Skeleton className="h-3.5 w-32" />
+        </div>
+        {filter ? (
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-control border border-input bg-white dark:bg-input/30">
+            <ListFilterIcon className="size-4 text-muted-foreground" />
+          </div>
+        ) : null}
       </div>
       {tabs ? (
         <div className="flex items-center gap-2 max-sm:w-full">
