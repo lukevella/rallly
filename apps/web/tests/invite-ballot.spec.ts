@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
+import { NewPollPage } from "./new-poll-page";
 import { createUserInDb, loginWithEmail } from "./test-utils";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -552,7 +553,7 @@ test.describe("invite ballot", () => {
     await context.close();
   });
 
-  test("only someone who can manage the poll gets a link to manage it", async ({
+  test("only someone who can manage the poll gets the organizer bar", async ({
     browser,
   }) => {
     const email = "ballot-spec-host@example.com";
@@ -571,19 +572,41 @@ test.describe("invite ballot", () => {
     await participant.page.goto("/invite/ballot-spec-manage");
     await expect(options(participant.page).first()).toBeVisible();
     await expect(
-      participant.page.getByRole("link", { name: "Manage poll" }),
+      participant.page.getByRole("complementary", { name: "Manage access" }),
     ).toHaveCount(0);
     await participant.context.close();
 
     const creator = await freshPage(browser);
     await loginWithEmail(creator.page, { email });
     await creator.page.goto("/invite/ballot-spec-manage");
-    const manage = creator.page.getByRole("link", { name: "Manage poll" });
-    await expect(manage).toHaveAttribute("href", "/polls/ballot-spec-manage");
-    await manage.click();
+    const bar = creator.page.getByRole("complementary", {
+      name: "Manage access",
+    });
+    await expect(bar.getByRole("link", { name: "Manage" })).toHaveAttribute(
+      "href",
+      "/polls/ballot-spec-manage",
+    );
+    await bar.getByRole("link", { name: "Manage" }).click();
     await expect(creator.page).toHaveURL(/\/polls\/ballot-spec-manage$/);
     await creator.context.close();
     await prisma.user.deleteMany({ where: { email } });
+  });
+
+  test("a guest who created the poll is asked to log in to manage it", async ({
+    page,
+  }) => {
+    const newPollPage = new NewPollPage(page);
+    await newPollPage.goto();
+    await newPollPage.create({ name: "Guest Organizer Bar" });
+    await expect(page).toHaveURL(/\/poll\/[^/?]+/);
+    const pollId = page.url().match(/\/poll\/([^/?]+)/)?.[1];
+
+    await page.goto(`/invite/${pollId}`);
+    const bar = page.getByRole("complementary", { name: "Manage access" });
+    await expect(
+      bar.getByRole("link", { name: "Log in to manage" }),
+    ).toHaveAttribute("href", `/polls/${pollId}`);
+    await prisma.poll.deleteMany({ where: { id: pollId } });
   });
 
   test("an invite open is recorded on interaction, not on load", async ({

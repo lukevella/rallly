@@ -28,11 +28,11 @@ import {
 } from "@/features/poll/vote/loaders";
 import { getTranslation } from "@/i18n/server";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
+import { AdminBar } from "./components/admin-bar";
 import { CollapsibleDescription } from "./components/collapsible-description";
 import { EventLockup } from "./components/event-lockup";
 import { InviteHelp } from "./components/help/invite-help";
 import { InviteHelpSheet } from "./components/help/invite-help-sheet";
-import { ManagePollLink } from "./components/manage-poll-link";
 import { VoteComments, VoteCommentsSheet } from "./components/vote-comments";
 import { VoteLanguageSelect } from "./components/vote-language-select";
 
@@ -152,121 +152,121 @@ async function PageContent({ params, searchParams }: PageProps) {
     <>
       <SessionRefresher />
       {token ? <InviteOpenRecorder pollId={poll.id} token={token} /> : null}
-      {/* First in the reading order, and outside the card from lg. */}
-      <header
-        className={cn(
-          "shrink-0 pt-4 lg:flex lg:h-16 lg:items-center lg:pt-0",
-          // Only the toggles: beside the brand's icon rather than a row of their own.
-          brand && "max-lg:absolute max-lg:top-0 max-lg:right-0",
-        )}
-      >
-        <div className="flex flex-wrap items-start gap-x-3 px-4 lg:w-full lg:flex-nowrap lg:items-center lg:gap-x-4 lg:px-4">
-          <div className="ml-auto flex h-12 shrink-0 items-center gap-1">
-            {canManage ? (
-              <ManagePollLink pollId={poll.id} loggedIn={!!responder}>
-                {t("managePoll", { defaultValue: "Manage poll" })}
-              </ManagePollLink>
-            ) : null}
-            {poll.disableComments ? null : (
-              <VoteCommentsSheet pollId={poll.id} count={comments.length}>
-                <VoteComments
-                  pollId={poll.id}
-                  comments={comments}
-                  canComment={!poll.event}
-                  signedInName={responder?.name}
-                  defaultName={ballot.ownResponses[0]?.name}
-                />
-              </VoteCommentsSheet>
-            )}
-            <VoteLanguageSelect pollId={poll.id} />
-            <InviteHelpSheet pollId={poll.id}>
-              <Suspense
-                fallback={
-                  <div className="flex flex-1 items-center justify-center">
-                    <Spinner />
-                  </div>
-                }
-              >
-                <InviteHelp poll={poll} />
-              </Suspense>
-            </InviteHelpSheet>
-            <ThemeToggle />
-          </div>
-          {/* Below lg the title lives here, unless a brand heads the sidebar. */}
-          {brand ? null : (
-            <h1 className="order-last mt-2 basis-full text-balance font-semibold text-xl tracking-tight lg:hidden">
-              {poll.title}
-            </h1>
+      {canManage ? <AdminBar pollId={poll.id} loggedIn={!!responder} /> : null}
+      {/* Positioned so the phone header pins to it, below the host's bar. From
+          lg the card and ballot size to the screen, less the bar's height. */}
+      <div className="relative flex min-h-0 flex-1 flex-col lg:[[data-admin-bar]+&]:[--admin-bar:3rem]">
+        {/* First in the reading order, and outside the card from lg. */}
+        <header
+          className={cn(
+            "shrink-0 pt-4 lg:flex lg:h-16 lg:items-center lg:pt-0",
+            // Only the toggles: beside the brand's icon rather than a row of their own.
+            brand && "max-lg:absolute max-lg:top-0 max-lg:right-0",
           )}
-        </div>
-      </header>
-      {/* From lg the sidebar and answers sit in a card. Main sets its size: as
-          tall as the screen, and never taller than it is wide. */}
-      <div
-        data-invite-card
-        className="flex flex-col lg:mx-auto lg:my-auto lg:max-h-[calc(100dvh-9rem)] lg:w-fit lg:max-w-[calc(100%-2rem)] lg:flex-none lg:shrink lg:overflow-hidden lg:rounded-2xl lg:border lg:bg-card lg:shadow-xs"
-      >
-        <PollTimeZoneProvider
-          floating={ballot.floating}
-          displayTimeZone={ballot.displayTimeZone}
         >
-          <AccessibleBallot
-            poll={poll}
-            ballot={ballot}
-            // The link names its invitee, who may not be the signed in user.
-            defaultName={invitee?.name ?? responder?.name}
-            defaultEmail={invitee?.email ?? responder?.email}
-            showCreatePollPrompt={
-              !hideAttribution && isFeatureEnabled("createPollPrompt")
-            }
-            sidebarFooter={
-              hideAttribution ? null : (
-                <PoweredByLink
-                  pollId={poll.id}
-                  spaceId={poll.spaceId}
-                  placement="sidebar"
-                />
-              )
-            }
-            lockup={
-              brand ? (
-                <EventLockup
-                  name={brand.name}
-                  image={brand.image}
-                  title={poll.title}
-                />
-              ) : null
-            }
-            description={
-              poll.description ? (
-                <CollapsibleDescription pollId={poll.id}>
-                  <EventMetaDescription
-                    className="mt-6 text-base/7 text-muted-foreground lg:text-sm/6"
-                    content={poll.description}
+          <div className="flex flex-wrap items-start gap-x-3 px-4 lg:w-full lg:flex-nowrap lg:items-center lg:gap-x-4 lg:px-4">
+            <div className="ml-auto flex h-12 shrink-0 items-center gap-1">
+              {poll.disableComments ? null : (
+                <VoteCommentsSheet pollId={poll.id} count={comments.length}>
+                  <VoteComments
+                    pollId={poll.id}
+                    comments={comments}
+                    canComment={!poll.event}
+                    signedInName={responder?.name}
+                    defaultName={ballot.ownResponses[0]?.name}
                   />
-                </CollapsibleDescription>
-              ) : null
-            }
-          />
-        </PollTimeZoneProvider>
-      </div>
-      {/* Last in the reading order, and outside the card from lg. On a phone the
-          attribution comes first; from lg it moves to the foot of the sidebar. */}
-      <footer className="flex w-full shrink-0 flex-col items-center gap-6 px-4 pt-4 pb-10 text-xs lg:h-20 lg:flex-row lg:justify-center lg:py-0">
-        {hideAttribution ? null : (
-          <div className="lg:hidden">
-            <PoweredByLink
-              pollId={poll.id}
-              spaceId={poll.spaceId}
-              placement="footer"
-            />
+                </VoteCommentsSheet>
+              )}
+              <VoteLanguageSelect pollId={poll.id} />
+              <InviteHelpSheet pollId={poll.id}>
+                <Suspense
+                  fallback={
+                    <div className="flex flex-1 items-center justify-center">
+                      <Spinner />
+                    </div>
+                  }
+                >
+                  <InviteHelp poll={poll} />
+                </Suspense>
+              </InviteHelpSheet>
+              <ThemeToggle />
+            </div>
+            {/* Below lg the title lives here, unless a brand heads the sidebar. */}
+            {brand ? null : (
+              <h1 className="order-last mt-2 basis-full text-balance font-semibold text-xl tracking-tight lg:hidden">
+                {poll.title}
+              </h1>
+            )}
           </div>
-        )}
-        <InstanceFooterLinks
-          links={links}
-          className="justify-center gap-y-0 [&_a]:inline-flex [&_a]:h-6 [&_a]:items-center [&_a]:text-xs"
-        />
-      </footer>
+        </header>
+        {/* From lg the sidebar and answers sit in a card. Main sets its size: as
+          tall as the screen, and never taller than it is wide. */}
+        <div
+          data-invite-card
+          className="flex flex-col lg:mx-auto lg:my-auto lg:max-h-[calc(100dvh_-_9rem_-_var(--admin-bar,0px))] lg:w-fit lg:max-w-[calc(100%-2rem)] lg:flex-none lg:shrink lg:overflow-hidden lg:rounded-2xl lg:border lg:bg-card lg:shadow-xs"
+        >
+          <PollTimeZoneProvider
+            floating={ballot.floating}
+            displayTimeZone={ballot.displayTimeZone}
+          >
+            <AccessibleBallot
+              poll={poll}
+              ballot={ballot}
+              // The link names its invitee, who may not be the signed in user.
+              defaultName={invitee?.name ?? responder?.name}
+              defaultEmail={invitee?.email ?? responder?.email}
+              showCreatePollPrompt={
+                !hideAttribution && isFeatureEnabled("createPollPrompt")
+              }
+              sidebarFooter={
+                hideAttribution ? null : (
+                  <PoweredByLink
+                    pollId={poll.id}
+                    spaceId={poll.spaceId}
+                    placement="sidebar"
+                  />
+                )
+              }
+              lockup={
+                brand ? (
+                  <EventLockup
+                    name={brand.name}
+                    image={brand.image}
+                    title={poll.title}
+                  />
+                ) : null
+              }
+              description={
+                poll.description ? (
+                  <CollapsibleDescription pollId={poll.id}>
+                    <EventMetaDescription
+                      className="mt-6 text-base/7 text-muted-foreground lg:text-sm/6"
+                      content={poll.description}
+                    />
+                  </CollapsibleDescription>
+                ) : null
+              }
+            />
+          </PollTimeZoneProvider>
+        </div>
+        {/* Last in the reading order, and outside the card from lg. On a phone the
+          attribution comes first; from lg it moves to the foot of the sidebar. */}
+        <footer className="flex w-full shrink-0 flex-col items-center gap-6 px-4 pt-4 pb-10 text-xs lg:h-20 lg:flex-row lg:justify-center lg:py-0">
+          {hideAttribution ? null : (
+            <div className="lg:hidden">
+              <PoweredByLink
+                pollId={poll.id}
+                spaceId={poll.spaceId}
+                placement="footer"
+              />
+            </div>
+          )}
+          <InstanceFooterLinks
+            links={links}
+            className="justify-center gap-y-0 [&_a]:inline-flex [&_a]:h-6 [&_a]:items-center [&_a]:text-xs"
+          />
+        </footer>
+      </div>
     </>
   );
 }
