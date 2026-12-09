@@ -198,6 +198,8 @@ export function ContactsBulkDelete({
             <Button
               variant="destructive"
               loading={deleteContacts.isPending}
+              // loading only blocks the pointer; Enter would submit again
+              disabled={deleteContacts.isPending}
               onClick={() => {
                 if (confirming) {
                   deleteContacts.mutate(confirming.input);

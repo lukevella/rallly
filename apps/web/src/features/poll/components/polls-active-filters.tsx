@@ -7,7 +7,7 @@ import { Trans, useTranslation } from "@/i18n/client";
 import type { PollStatus } from "../schema";
 import { PollStatusLabel } from "./poll-status-label";
 
-export type PollsStatusFilter = PollStatus | "all";
+export type PollsStatusFilter = Exclude<PollStatus, "canceled"> | "all";
 
 function FilterPill({
   label,
@@ -53,7 +53,7 @@ export function PollsActiveFilters({
 }) {
   const { t } = useTranslation();
 
-  if ((status === "all" || status === "canceled") && !member) {
+  if (status === "all" && !member) {
     return null;
   }
 
@@ -62,7 +62,7 @@ export function PollsActiveFilters({
       aria-label={t("pollsActiveFilters", { defaultValue: "Active filters" })}
       className="flex flex-wrap gap-2 px-4 pb-3"
     >
-      {status === "all" || status === "canceled" ? null : (
+      {status === "all" ? null : (
         <FilterPill
           label={<Trans i18nKey="pollsFilterStatus" defaults="Status" />}
           removeLabel={t("pollsRemoveStatusFilter", {

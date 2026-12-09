@@ -326,15 +326,21 @@ export async function deletePolls({
       if (selection.mode === "all" && polls.length > selection.confirmedCount) {
         throw new MoreThanConfirmedError(polls.length);
       }
-      const ids = polls.map(({ id }) => id);
+      if (polls.length === 0) {
+        return [];
+      }
+      // The write rechecks the whole filter, so a poll closed, edited or
+      // deleted by another request since the read stays as it is, and only
+      // the rows this request changed get an activity.
+      const deleted = await tx.poll.updateManyAndReturn({
+        where: { AND: [where, { id: { in: polls.map(({ id }) => id) } }] },
+        data: { deleted: true, deletedAt: new Date() },
+        select: { id: true },
+      });
+      const ids = deleted.map(({ id }) => id);
       if (ids.length === 0) {
         return ids;
       }
-      // Conditional, so a poll deleted concurrently records one transition.
-      await tx.poll.updateMany({
-        where: { id: { in: ids }, deletedAt: null },
-        data: { deleted: true, deletedAt: new Date() },
-      });
       await recordPollActivities(
         tx,
         ids.map((pollId) => ({

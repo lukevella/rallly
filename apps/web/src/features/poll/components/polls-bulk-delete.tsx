@@ -201,6 +201,8 @@ export function PollsBulkDelete({
             <Button
               variant="destructive"
               loading={deletePolls.isPending}
+              // loading only blocks the pointer; Enter would submit again
+              disabled={deletePolls.isPending}
               onClick={() => {
                 if (confirming) {
                   deletePolls.mutate(confirming.input);
