@@ -123,7 +123,9 @@ export function ListSelectionProvider({
 
 /**
  * Wraps the list, its pager and the bar; takes focus when the bar closes.
- * Mount it where it outlives the rows, around any empty state.
+ * Mount it where it outlives the rows, around any empty state. It grows to
+ * fill a flex column, so the bar rests at the bottom of the page even when
+ * the list is short.
  */
 export function ListSelectionArea({
   className,
@@ -135,7 +137,7 @@ export function ListSelectionArea({
       ref={areaRef}
       data-slot="list-selection-area"
       tabIndex={-1}
-      className={cn("outline-none", className)}
+      className={cn("flex flex-1 flex-col outline-none", className)}
       {...props}
     />
   );
@@ -175,7 +177,9 @@ function FloatingBar(props: React.ComponentProps<typeof m.div>) {
     transform: reduceMotion ? "translateY(0px)" : "translateY(12px)",
   };
   return (
-    <div className="pointer-events-none sticky bottom-4 z-20 flex justify-center px-2 pt-2 sm:px-4">
+    // bottom-8 matches the page column's bottom padding, so the bar sits at
+    // the same height whether it is stuck while scrolling or at rest
+    <div className="pointer-events-none sticky bottom-8 z-20 mt-auto flex justify-center px-2 pt-2 sm:px-4">
       <m.div
         inert={!isPresent}
         initial={hidden}

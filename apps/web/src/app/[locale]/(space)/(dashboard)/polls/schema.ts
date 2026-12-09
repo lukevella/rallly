@@ -1,5 +1,4 @@
 import * as z from "zod";
-import { pollStatusSchema } from "@/features/poll/schema";
 
 export const DEFAULT_PAGE_SIZE = 50;
 
@@ -10,7 +9,11 @@ export const querySchema = z
   .optional()
   .transform((val) => val?.trim() || undefined);
 
-export const statusSchema = pollStatusSchema
+// "all" is explicit because no status means the default, open. Canceled
+// is left out: the filter menu doesn't offer it, so a URL asking for it
+// would filter the list with no pill to show or clear it.
+export const statusSchema = z
+  .enum(["open", "closed", "scheduled", "all"])
   .optional()
   .catch("open")
   .default("open");

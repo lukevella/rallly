@@ -58,7 +58,11 @@ import {
   spaceProcedure,
 } from "../trpc";
 import { invites } from "./polls/invites";
-import { timeZoneInput } from "./polls/schema";
+import {
+  encodedOptionInput,
+  timeZoneInput,
+  wallTimeInput,
+} from "./polls/schema";
 
 const collapseNewlines = (s: string) => s.replace(/\n{3,}/g, "\n\n");
 
@@ -128,8 +132,8 @@ export const polls = router({
         requireParticipantEmail: z.boolean().optional(),
         options: z
           .object({
-            startDate: z.string(),
-            endDate: z.string().optional(),
+            startDate: wallTimeInput,
+            endDate: wallTimeInput.optional(),
           })
           .array()
           .min(1),
@@ -386,7 +390,7 @@ export const polls = router({
           .transform(collapseNewlines)
           .optional(),
         optionsToDelete: z.string().array().optional(),
-        optionsToAdd: z.string().array().optional(),
+        optionsToAdd: encodedOptionInput.array().optional(),
         hideParticipants: z.boolean().optional(),
         disableComments: z.boolean().optional(),
         allowTentativeVotes: z.boolean().optional(),

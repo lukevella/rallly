@@ -66,8 +66,8 @@ export default function Page({ searchParams }: { searchParams: SearchParams }) {
             </PageToolbar>
           </PageColumn>
         </PageHeader>
-        <PageContent className="pt-2">
-          <PageColumn className="pb-8">
+        <PageContent className="flex flex-col pt-2">
+          <PageColumn className="flex flex-1 flex-col pb-8">
             {/* Around the empty states too, so deleting every contact
                 doesn't drop focus */}
             <ListSelectionArea>
