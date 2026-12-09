@@ -91,6 +91,9 @@ export function ContactActions({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
+            <DialogClose render={<Button />}>
+              <Trans i18nKey="cancel" defaults="Cancel" />
+            </DialogClose>
             <Button
               variant="destructive"
               loading={deleteContact.isPending}
@@ -98,9 +101,6 @@ export function ContactActions({
             >
               <Trans i18nKey="delete" defaults="Delete" />
             </Button>
-            <DialogClose render={<Button />}>
-              <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>

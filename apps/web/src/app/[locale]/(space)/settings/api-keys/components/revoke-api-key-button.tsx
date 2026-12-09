@@ -88,6 +88,9 @@ export function RevokeApiKeyButton({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
+            <DialogClose render={<Button />}>
+              <Trans i18nKey="cancel" defaults="Cancel" />
+            </DialogClose>
             <Button
               variant="destructive"
               loading={revokeApiKey.isPending}
@@ -97,9 +100,6 @@ export function RevokeApiKeyButton({
             >
               <Trans i18nKey="revoke" defaults="Revoke" />
             </Button>
-            <DialogClose render={<Button />}>
-              <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>

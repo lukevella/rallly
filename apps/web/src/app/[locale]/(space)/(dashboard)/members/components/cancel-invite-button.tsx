@@ -69,6 +69,9 @@ export function CancelInviteButton({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
+            <DialogClose render={<Button />}>
+              <Trans i18nKey="cancel" defaults="Cancel" />
+            </DialogClose>
             <Button
               variant="destructive"
               loading={cancelInvite.isPending}
@@ -78,9 +81,6 @@ export function CancelInviteButton({
             >
               <Trans i18nKey="confirm" defaults="Confirm" />
             </Button>
-            <DialogClose render={<Button />}>
-              <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>

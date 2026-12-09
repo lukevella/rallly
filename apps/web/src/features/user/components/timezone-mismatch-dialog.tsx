@@ -74,6 +74,16 @@ export function TimeZoneMismatchDialog({
         </p>
         <DialogFooter>
           <Button
+            onClick={() => {
+              setPrompt(undefined);
+            }}
+          >
+            <Trans
+              i18nKey="noKeepCurrentTimezone"
+              defaults="No, keep the current time zone"
+            />
+          </Button>
+          <Button
             variant="primary"
             onClick={() => {
               updateLocalization.mutate({
@@ -85,16 +95,6 @@ export function TimeZoneMismatchDialog({
             <Trans
               i18nKey="yesUpdateTimezone"
               defaults="Yes, update my time zone"
-            />
-          </Button>
-          <Button
-            onClick={() => {
-              setPrompt(undefined);
-            }}
-          >
-            <Trans
-              i18nKey="noKeepCurrentTimezone"
-              defaults="No, keep the current time zone"
             />
           </Button>
         </DialogFooter>
