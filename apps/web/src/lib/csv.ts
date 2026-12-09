@@ -76,3 +76,47 @@ export function parseCsv(input: string) {
   endRow();
   return rows;
 }
+
+const emailHeaders = ["email", "emailaddress", "mail"];
+const nameHeaders = ["name", "fullname", "displayname"];
+
+/**
+ * The people in a CSV file, one per row, as written. Columns are found by
+ * their header; without one, the email column is the first that holds an
+ * address, and the other of two columns is the name. Fields are trimmed but
+ * not validated, so callers can show what is wrong with a row.
+ */
+export function parsePeopleCsv(
+  text: string,
+  { isEmail }: { isEmail: (value: string) => boolean },
+) {
+  const rows = parseCsv(text);
+  const headers = (rows[0] ?? []).map((header) =>
+    header.toLowerCase().replace(/[^\p{L}]/gu, ""),
+  );
+
+  let emailColumn = headers.findIndex((header) =>
+    emailHeaders.includes(header),
+  );
+  if (emailColumn === -1) {
+    emailColumn =
+      rows.find((row) => row.some(isEmail))?.findIndex(isEmail) ?? -1;
+  }
+  if (emailColumn === -1) {
+    return [];
+  }
+
+  let nameColumn = headers.findIndex((header) => nameHeaders.includes(header));
+  if (nameColumn === -1 && headers.length === 2) {
+    nameColumn = 1 - emailColumn;
+  }
+
+  // An "@" makes it someone's mistyped address, not a header in a language
+  // the lists above don't cover.
+  const hasHeader = !rows[0][emailColumn]?.includes("@");
+  return rows.slice(hasHeader ? 1 : 0).flatMap((row) => {
+    const email = row[emailColumn] ?? "";
+    const name = row[nameColumn] ?? "";
+    return email || name ? [{ email, name }] : [];
+  });
+}

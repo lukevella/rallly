@@ -123,6 +123,50 @@ test("a contact can't be added or saved without a name", async ({ page }) => {
   expect(await contactNames(spaceId)).toEqual(["Jessie Smith"]);
 });
 
+test("imports contacts from a CSV file, flagging rows without a name", async ({
+  page,
+}) => {
+  const { email, spaceId } = await createContactsSpace("csv-import", [
+    "Existing Person",
+  ]);
+  await gotoContacts(page, email);
+
+  await page.getByRole("button", { name: "Import" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Import contacts" });
+  await dialog.getByTestId("import-contacts-input").setInputFiles({
+    name: "contacts.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      [
+        "name,email",
+        "Jessie Smith,jessie-import@example.com",
+        ",nameless@example.com",
+        "Existing Again,existing-person@example.com",
+      ].join("\n"),
+    ),
+  });
+
+  await expect(dialog.getByText("1 row won't be imported")).toBeVisible();
+  await expect(
+    dialog.getByRole("listitem").filter({ hasText: "nameless@example.com" }),
+  ).toContainText("Name is missing");
+  expect(await contactNames(spaceId)).toEqual(["Existing Person"]);
+
+  await dialog.getByRole("button", { name: "Import 2 contacts" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Imported 1 contact")).toBeVisible();
+
+  // The existing contact keeps the name someone gave it.
+  expect(await contactNames(spaceId)).toEqual([
+    "Existing Person",
+    "Jessie Smith",
+  ]);
+  const imported = await prisma.contact.findFirstOrThrow({
+    where: { spaceId, email: "jessie-import@example.com" },
+  });
+  expect(imported.source).toBe("import");
+});
+
 test.describe("Deleting contacts in bulk", () => {
   test("deletes ticked contacts across pages", async ({ page }) => {
     const { email, spaceId } = await createContactsSpace(

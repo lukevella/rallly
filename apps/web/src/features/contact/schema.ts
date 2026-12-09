@@ -1,5 +1,8 @@
 import * as z from "zod";
-import { CONTACTS_BULK_DELETE_MAX_IDS } from "./constants";
+import {
+  CONTACTS_BULK_DELETE_MAX_IDS,
+  CONTACTS_IMPORT_MAX_ROWS,
+} from "./constants";
 
 export const CONTACT_NAME_MAX_LENGTH = 100;
 
@@ -20,6 +23,10 @@ export const contactNameSchema = z
 export const createContactSchema = z.object({
   email: contactEmailSchema,
   name: contactNameSchema,
+});
+
+export const importContactsSchema = z.object({
+  contacts: z.array(createContactSchema).min(1).max(CONTACTS_IMPORT_MAX_ROWS),
 });
 
 export const updateContactSchema = z.object({
