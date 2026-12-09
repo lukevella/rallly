@@ -52,6 +52,8 @@ export function useBallotState({ ballot }: { ballot: Ballot }) {
   const [savedAnswers, setSavedAnswers] = React.useState<
     Record<string, BallotVote>
   >(() => ballot.ownResponses[0]?.votes ?? {});
+  // A response just created, until the page comes back with it.
+  const [created, setCreated] = React.useState<OwnResponse | null>(null);
 
   const findResponse = (id: string | null): OwnResponse | undefined =>
     ballot.ownResponses.find((response) => response.id === id);
@@ -65,6 +67,7 @@ export function useBallotState({ ballot }: { ballot: Ballot }) {
     setAnswers(active?.votes ?? {});
     setSavedAnswers(active?.votes ?? {});
     setMode(initialMode(ballot));
+    setCreated(null);
   }
 
   const canChange = ballot.canRespond;
@@ -102,11 +105,17 @@ export function useBallotState({ ballot }: { ballot: Ballot }) {
         (answers[option.id] ?? "no") !== (savedAnswers[option.id] ?? "no"),
     );
 
+  const active =
+    findResponse(activeResponseId) ??
+    (created?.id === activeResponseId ? created : undefined);
+
   return {
     mode,
     canChange,
     hasChanges,
     activeResponseId,
+    /** The response being answered, or undefined for a new one. */
+    active,
     answers,
     setActiveResponseId: (id: string) => {
       const votes = findResponse(id)?.votes ?? {};
@@ -121,9 +130,11 @@ export function useBallotState({ ballot }: { ballot: Ballot }) {
     /**
      * After a new response is created. The ballot leaves `new` at once rather
      * than waiting for the page to come back with the response, so submitting
-     * again cannot create a second one.
+     * again cannot create a second one. It stands in for the page's copy
+     * until that arrives, so the thanks shows at once.
      */
-    markCreated: (id: string) => {
+    markCreated: ({ id, name }: { id: string; name: string }) => {
+      setCreated({ id, name, votes: answers });
       setActiveResponseIdState(id);
       setSavedAnswers(answers);
       setMode("saved");

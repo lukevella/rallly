@@ -25,6 +25,28 @@ function ballot(overrides: Partial<Ballot> = {}): Ballot {
 }
 
 describe("useBallotState", () => {
+  it("has the created response before the page comes back with it", () => {
+    const { result, rerender } = renderHook(
+      ({ data }) => useBallotState({ ballot: data }),
+      { initialProps: { data: ballot() } },
+    );
+    act(() => result.current.setVote("o1", "yes"));
+    act(() => result.current.markCreated({ id: "r1", name: "Ann" }));
+    expect(result.current.mode).toBe("saved");
+    expect(result.current.active).toEqual({
+      id: "r1",
+      name: "Ann",
+      votes: { o1: "yes" },
+    });
+
+    rerender({
+      data: ballot({
+        ownResponses: [{ id: "r1", name: "Ann B", votes: { o1: "yes" } }],
+      }),
+    });
+    expect(result.current.active?.name).toBe("Ann B");
+  });
+
   it("has nothing to save once a change is saved or discarded", () => {
     const saved = ballot({
       ownResponses: [{ id: "r1", name: "Ann", votes: { o1: "yes" } }],
