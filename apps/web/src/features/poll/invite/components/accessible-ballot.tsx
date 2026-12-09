@@ -653,7 +653,7 @@ export function AccessibleBallot({
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (pending || stepExit || noChangesToSave) return;
+    if (pendingRef.current || stepExit || noChangesToSave) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const nextErrors: FieldError[] = [];
@@ -729,7 +729,7 @@ export function AccessibleBallot({
       | { ok: false; reason: string; detail?: FailureDetail };
     if (isNew) {
       const session = await ensureSession();
-      result = session.ok
+      const created = session.ok
         ? await runBallotAction(() =>
             addParticipantAction({
               pollId: ballot.pollId,
@@ -742,6 +742,8 @@ export function AccessibleBallot({
             }),
           )
         : session;
+      if (created.ok) state.markCreated(created.participant.id);
+      result = created;
     } else {
       const participantId = state.activeResponseId;
       result = participantId
