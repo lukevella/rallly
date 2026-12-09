@@ -16,11 +16,13 @@ const englishCopy = {
   worksForEveryone: "Works for everyone",
 };
 
-// A slot inside working hours in all three cities, read off New York's day
+// A slot inside working hours in every city, read off New York's day
 const rows = [
   { city: "New York", offset: -5 },
   { city: "London", offset: 0 },
   { city: "Berlin", offset: 1 },
+  // Cut off by the bottom edge
+  { city: "Lisbon", offset: 0 },
 ];
 const SLOT_HOUR = 9;
 const ANCHOR_OFFSET = -5;
@@ -92,8 +94,9 @@ export default async function Image(props: {
           display: "flex",
           flexDirection: "column",
           flexGrow: 1,
-          justifyContent: "center",
-          padding: "36px 64px",
+          // The card runs off the bottom edge, like a crop of the real planner
+          padding: "44px 64px 0",
+          overflow: "hidden",
         }}
       >
         <div
@@ -127,7 +130,7 @@ export default async function Image(props: {
         </div>
         <div
           style={{
-            marginTop: 28,
+            marginTop: 56,
             // Longer translations take two lines at the smaller size
             fontSize: title.length > 30 ? 44 : 56,
             fontWeight: 700,
@@ -142,8 +145,10 @@ export default async function Image(props: {
           style={{
             display: "flex",
             flexDirection: "column",
-            marginTop: 28,
-            padding: "24px 32px",
+            // Keeps its full height so the edge crops it instead of squashing it
+            flexShrink: 0,
+            marginTop: 32,
+            padding: "28px 32px",
             backgroundColor: "#ffffff",
             border: "1px solid #e4e4e7",
             borderRadius: 24,
@@ -179,8 +184,7 @@ export default async function Image(props: {
                   </div>
                   <div
                     style={{
-                      fontSize: 28,
-                      fontWeight: 700,
+                      fontSize: 30,
                       color: "#27272a",
                       letterSpacing: "-0.02em",
                     }}
