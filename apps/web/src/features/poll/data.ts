@@ -328,6 +328,33 @@ type PollFilters = {
   scope: SpaceContentScope;
 };
 
+/**
+ * The polls the list's filters match. Shared with bulk delete, so "select
+ * all" deletes exactly what the list shows.
+ */
+export function pollsWhere({
+  status,
+  q,
+  member,
+  scope,
+}: Pick<PollFilters, "status" | "q" | "member" | "scope">) {
+  // The scope restriction and the member filter both apply: a restricted
+  // member asking for someone else's polls gets an empty result.
+  const creatorIds = [scope.createdBy, member].filter((id): id is string =>
+    Boolean(id),
+  );
+
+  return {
+    spaceId: scope.spaceId,
+    deletedAt: null,
+    ...(status && { status }),
+    ...(q && { title: { contains: q, mode: "insensitive" } }),
+    ...(creatorIds.length > 0 && {
+      AND: creatorIds.map((userId) => ({ userId })),
+    }),
+  } satisfies Prisma.PollWhereInput;
+}
+
 export const getPolls = async ({
   status,
   q,
@@ -336,22 +363,9 @@ export const getPolls = async ({
   pageSize = 20,
   scope,
 }: PollFilters) => {
-  // The scope restriction and the member filter both apply: a restricted
-  // member asking for someone else's polls gets an empty result.
-  const creatorIds = [scope.createdBy, member].filter((id): id is string =>
-    Boolean(id),
-  );
-
-  // Build the where clause based on filters
-  const where: Prisma.PollWhereInput = {
-    spaceId: scope.spaceId,
-    deletedAt: null,
-    ...(status && { status }),
-    ...(q && { title: { contains: q, mode: "insensitive" } }),
-    ...(creatorIds.length > 0 && {
-      AND: creatorIds.map((userId) => ({ userId })),
-    }),
-  };
+  const where = pollsWhere({ status, q, member, scope });
+  // Taken before the count, so a poll the count missed is never older.
+  const asOf = new Date();
 
   // Get total count and paginated polls in a transaction
   const [totalCount, polls] = await prisma.$transaction([
@@ -416,6 +430,8 @@ export const getPolls = async ({
   return {
     polls: transformedPolls,
     total: totalCount,
+    /** When the list was read. */
+    asOf,
     totalPages,
     hasNextPage,
     currentPage: page,

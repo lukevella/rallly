@@ -189,9 +189,17 @@ export function ContactsBulkDelete({
             </output>
           </DialogHeader>
           <DialogFooter>
+            <DialogClose
+              render={<Button />}
+              disabled={deleteContacts.isPending}
+            >
+              <Trans i18nKey="cancel" defaults="Cancel" />
+            </DialogClose>
             <Button
               variant="destructive"
               loading={deleteContacts.isPending}
+              // loading only blocks the pointer; Enter would submit again
+              disabled={deleteContacts.isPending}
               onClick={() => {
                 if (confirming) {
                   deleteContacts.mutate(confirming.input);
@@ -200,12 +208,6 @@ export function ContactsBulkDelete({
             >
               <Trans i18nKey="delete" defaults="Delete" />
             </Button>
-            <DialogClose
-              render={<Button />}
-              disabled={deleteContacts.isPending}
-            >
-              <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>

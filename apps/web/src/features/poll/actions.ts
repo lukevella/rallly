@@ -2,9 +2,14 @@
 
 import { refresh } from "next/cache";
 
-import { adoptOrphanedPolls, setPollMuted } from "@/features/poll/mutations";
-import { setPollMutedSchema } from "@/features/poll/schema";
+import {
+  adoptOrphanedPolls,
+  deletePolls,
+  setPollMuted,
+} from "@/features/poll/mutations";
+import { deletePollsSchema, setPollMutedSchema } from "@/features/poll/schema";
 import { getActiveSpaceForUser } from "@/features/space/data";
+import { createSpaceContentScope } from "@/features/space/utils";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
@@ -65,4 +70,46 @@ export const adoptOrphanedPollsAction = authActionClient
     });
 
     refresh();
+  });
+
+export const deletePollsAction = authActionClient
+  .metadata({ actionName: "delete_polls" })
+  .inputSchema(deletePollsSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const space = await getActiveSpaceForUser(ctx.user.id);
+
+    if (!space) {
+      throw new AppError({ code: "NOT_FOUND", message: "No active space" });
+    }
+
+    // The active space is shared by every tab, so it can change under a list
+    // that is still on screen. "All" names no polls, so without this it would
+    // delete the other space's.
+    if (parsedInput.spaceId !== space.id) {
+      refresh();
+      return { ok: false, reason: "space_changed" } as const;
+    }
+
+    const { spaceId: _, ...selection } = parsedInput;
+    const result = await deletePolls({
+      // What this member can manage, which is also what the list shows
+      scope: createSpaceContentScope({ space, userId: ctx.user.id }),
+      userId: ctx.user.id,
+      selection:
+        // The list ignores the member filter where it is hidden
+        selection.mode === "all" && !space.shared
+          ? { ...selection, member: undefined }
+          : selection,
+    });
+
+    if (result.ok) {
+      track(ctx.user, {
+        event: "polls_list:polls_bulk_delete",
+        properties: { count: result.count, mode: parsedInput.mode },
+        groups: { space: space.id },
+      });
+      refresh();
+    }
+
+    return result;
   });

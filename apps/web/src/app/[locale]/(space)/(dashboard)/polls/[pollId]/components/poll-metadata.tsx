@@ -3,11 +3,11 @@ import { ClockIcon, MapPinIcon } from "lucide-react";
 import type React from "react";
 import { Trans } from "react-i18next/TransWithoutContext";
 import { PollConferencingSummary } from "@/features/conferencing/components/poll-conferencing-summary";
+import { PollStatusLabel } from "@/features/poll/components/poll-status-label";
 import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
 import type { PollDetails as Poll } from "@/features/poll/types";
 import { getTranslation } from "@/i18n/server";
 import { formatDuration } from "@/lib/datetime/format";
-import { PollStatusLabel } from "./poll-status-label";
 
 const iconClassName = "size-4 shrink-0";
 
