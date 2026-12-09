@@ -25,7 +25,9 @@ import { ContactsBulkDelete } from "@/features/contact/components/contacts-bulk-
 import { ContactsList } from "@/features/contact/components/contacts-list";
 import { ContactsResults } from "@/features/contact/components/contacts-results";
 import { ContactsSearch } from "@/features/contact/components/contacts-search";
+import { ImportContactsButton } from "@/features/contact/components/import-contacts-button";
 import { loadContacts } from "@/features/contact/loaders";
+import { loadActiveSpace } from "@/features/space/loaders";
 import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
@@ -58,6 +60,7 @@ export default function Page({ searchParams }: { searchParams: SearchParams }) {
             <PageToolbar className="pt-6">
               <ContactsSearch />
               <PageActions>
+                <ToolbarImportButton />
                 <AddContactButton />
               </PageActions>
             </PageToolbar>
@@ -75,6 +78,11 @@ export default function Page({ searchParams }: { searchParams: SearchParams }) {
       </PageShell>
     </ContactsNavigationProvider>
   );
+}
+
+async function ToolbarImportButton() {
+  const space = await loadActiveSpace();
+  return <ImportContactsButton spaceId={space.id} />;
 }
 
 async function ContactsPageContent({
@@ -150,10 +158,11 @@ async function ContactsPageContent({
       <EmptyStateDescription>
         <Trans
           i18nKey="contactsEmptyStateDescription"
-          defaults="Save the people you schedule with so you can invite them to a poll in a couple of clicks. Contacts are shared with everyone in this space."
+          defaults="Save the people you schedule with. Contacts are shared with everyone in this space."
         />
       </EmptyStateDescription>
-      <EmptyStateFooter>
+      <EmptyStateFooter className="flex gap-2">
+        <ImportContactsButton spaceId={spaceId} />
         <AddContactButton variant="default" />
       </EmptyStateFooter>
     </EmptyState>

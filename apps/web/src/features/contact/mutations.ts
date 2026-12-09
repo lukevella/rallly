@@ -138,3 +138,34 @@ export async function deleteContacts({
     throw e;
   }
 }
+
+/**
+ * Saves imported contacts. An address already in the space is left as it is:
+ * an import never overwrites a name someone chose.
+ */
+export async function importContacts({
+  spaceId,
+  contacts,
+  createdById,
+}: {
+  spaceId: string;
+  contacts: { email: string; name: string }[];
+  createdById: string | null;
+}) {
+  const source: ContactSource = "import";
+  const { count } = await prisma.contact.createMany({
+    data: contacts.map(({ email, name }) => ({
+      spaceId,
+      email,
+      name,
+      source,
+      createdById,
+    })),
+    skipDuplicates: true,
+  });
+  return {
+    ok: true,
+    created: count,
+    skipped: contacts.length - count,
+  } as const;
+}

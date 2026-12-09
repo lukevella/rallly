@@ -10,12 +10,14 @@ import {
   createContact,
   deleteContact,
   deleteContacts,
+  importContacts,
   updateContact,
 } from "./mutations";
 import {
   createContactSchema,
   deleteContactSchema,
   deleteContactsSchema,
+  importContactsSchema,
   updateContactSchema,
 } from "./schema";
 import { canUseContacts } from "./utils";
@@ -61,6 +63,35 @@ export const createContactAction = authActionClient
       });
       refresh();
     }
+
+    return result;
+  });
+
+export const importContactsAction = authActionClient
+  .metadata({ actionName: "import_contacts" })
+  .inputSchema(importContactsSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const space = await requireContactsSpace(ctx.user);
+
+    // The active space is shared by every tab, so it can change while a file
+    // is under review; its contacts must not land in the other space.
+    if (parsedInput.spaceId !== space.id) {
+      refresh();
+      return { ok: false, reason: "space_changed" } as const;
+    }
+
+    const result = await importContacts({
+      spaceId: space.id,
+      contacts: parsedInput.contacts,
+      createdById: ctx.user.id,
+    });
+
+    track(ctx.user, {
+      event: "contacts:contacts_import",
+      properties: { created: result.created, skipped: result.skipped },
+      groups: { space: space.id },
+    });
+    refresh();
 
     return result;
   });

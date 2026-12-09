@@ -4,7 +4,7 @@ import {
   INVITEE_NAME_MAX_LENGTH,
 } from "@/features/poll/invite/constants";
 import { inviteeEmailSchema } from "@/features/poll/invite/schema";
-import { parseCsv } from "@/lib/csv";
+import { parsePeopleCsv } from "@/lib/csv";
 import { instantToWallTime } from "@/lib/datetime/wall-time";
 import type {
   Ballot,
@@ -443,44 +443,14 @@ export function toInviteSuggestions({
   });
 }
 
-const emailHeaders = ["email", "emailaddress", "mail"];
-const nameHeaders = ["name", "fullname", "displayname"];
-
 /**
- * The people in a CSV file, one per row. Columns are found by their header;
- * without one, the email column is the first that holds an address, and the
- * other of two columns is the name. Addresses are normalized but not all are
- * valid: the host sees the bad ones rather than losing them silently.
+ * The people in a CSV file, one per row. Addresses are normalized but not all
+ * are valid: the host sees the bad ones rather than losing them silently.
  */
 export function parseInviteesCsv(text: string): PollInvitee[] {
-  const rows = parseCsv(text);
-  const isEmail = (value: string) =>
-    inviteeEmailSchema.safeParse(value).success;
-  const headers = (rows[0] ?? []).map((header) =>
-    header.toLowerCase().replace(/[^\p{L}]/gu, ""),
+  return parsePeopleCsv(text, {
+    isEmail: (value) => inviteeEmailSchema.safeParse(value).success,
+  }).flatMap(({ email, name }) =>
+    email ? [{ email: email.toLowerCase(), name: toInviteeName(name) }] : [],
   );
-
-  let emailColumn = headers.findIndex((header) =>
-    emailHeaders.includes(header),
-  );
-  if (emailColumn === -1) {
-    emailColumn =
-      rows.find((row) => row.some(isEmail))?.findIndex(isEmail) ?? -1;
-  }
-  if (emailColumn === -1) {
-    return [];
-  }
-
-  let nameColumn = headers.findIndex((header) => nameHeaders.includes(header));
-  if (nameColumn === -1 && headers.length === 2) {
-    nameColumn = 1 - emailColumn;
-  }
-
-  // An "@" makes it someone's mistyped address, not a header in a language
-  // the lists above don't cover.
-  const hasHeader = !rows[0][emailColumn]?.includes("@");
-  return rows.slice(hasHeader ? 1 : 0).flatMap((row) => {
-    const email = row[emailColumn]?.toLowerCase();
-    return email ? [{ email, name: toInviteeName(row[nameColumn]) }] : [];
-  });
 }
