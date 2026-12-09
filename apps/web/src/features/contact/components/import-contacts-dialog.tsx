@@ -60,7 +60,10 @@ export function ImportContactsDialog({
           </DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so every opening starts afresh. */}
+        {/* Keyed by space, so a file reviewed for one space can't be
+            imported into the space switched to while the dialog is open. */}
         <ImportContactsForm
+          key={spaceId}
           spaceId={spaceId}
           onDone={() => dialogProps.onOpenChange?.(false)}
         />

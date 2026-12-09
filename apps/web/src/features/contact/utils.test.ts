@@ -73,6 +73,13 @@ describe("reviewContactsCsv", () => {
     });
   });
 
+  it("flags a first row missing its address in a file without a header", () => {
+    expect(reviewContactsCsv("Jessie,\nSam,sam@example.com")).toEqual({
+      contacts: [{ email: "sam@example.com", name: "Sam" }],
+      flagged: [{ email: "", name: "Jessie", problem: "invalidEmail" }],
+    });
+  });
+
   it("finds no one in a file without addresses", () => {
     expect(reviewContactsCsv("name,phone\nJessie,123")).toEqual({
       contacts: [],

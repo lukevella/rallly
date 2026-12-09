@@ -114,9 +114,11 @@ export function parsePeopleCsv(
     nameColumn = 1 - emailColumn;
   }
 
-  // An "@" makes it someone's mistyped address, not a header in a language
-  // the lists above don't cover.
-  const hasHeader = !rows[0][emailColumn]?.includes("@");
+  // An "@" makes it someone's mistyped address, and an empty one a row
+  // missing its address, not a header in a language the lists don't cover.
+  const firstEmail = rows[0][emailColumn] ?? "";
+  const hasHeader =
+    hasKnownHeaders || (firstEmail !== "" && !firstEmail.includes("@"));
   return rows.slice(hasHeader ? 1 : 0).flatMap((row) => {
     const email = row[emailColumn] ?? "";
     const name = row[nameColumn] ?? "";
