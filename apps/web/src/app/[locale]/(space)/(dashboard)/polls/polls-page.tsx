@@ -217,8 +217,8 @@ export function PollsPage({
             />
           </PageColumn>
         </PageHeader>
-        <PageContent>
-          <PageColumn className="pb-8">
+        <PageContent className="flex flex-col">
+          <PageColumn className="flex flex-1 flex-col pb-8">
             {/* Around the empty states too, so deleting every poll doesn't
               drop focus */}
             <ListSelectionArea>
