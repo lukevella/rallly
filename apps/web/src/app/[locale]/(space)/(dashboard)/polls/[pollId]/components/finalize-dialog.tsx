@@ -191,7 +191,14 @@ function FinalizeContent({
           <Trans i18nKey="finalizePoll" defaults="Finalize poll" />
         </DialogTitle>
       </DialogHeader>
-      <SummaryStep option={option} showPendingLink />
+      <div className="flex flex-col gap-3">
+        <h3 className="font-medium text-sm">
+          <Trans i18nKey="finalizeEventDetails" defaults="Event details" />
+        </h3>
+        <div className="rounded-xl border border-card-border bg-card p-4">
+          <SummaryStep option={option} showPendingLink />
+        </div>
+      </div>
       <div className="flex flex-col gap-3">
         <h3 className="font-medium text-sm">
           <Trans
