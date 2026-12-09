@@ -13,6 +13,7 @@ const seoPages = [
   "/scheduling-for/sports-clubs",
   "/scheduling-for/thesis-defense",
   "/scheduling-for/legal",
+  "/scheduling-for/iep-meetings",
   "/free-scheduling-poll",
   "/when2meet-alternative",
   "/tools/time-zone-meeting-planner",
