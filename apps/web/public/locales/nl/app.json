@@ -526,7 +526,7 @@
   "importContactsMissingName": "Naam ontbreekt",
   "importContactsNameTooLong": "Naam is langer dan {max} tekens",
   "importContactsReady": "{count, plural, =0 {Geen contacten klaar om te importeren.} one {# contact klaar om te importeren.} other {# contacten klaar om te importeren.}}",
-  "importContactsSkipped": "{count, plural, one {Stond al in je contacten} other {Stonden al in je contacten}}",
+  "importContactsSkipped": "{count, plural, one {# stond al in je contacten} other {# stonden al in je contacten}}",
   "importContactsSpaceChanged": "Je bent overgeschakeld naar een andere ruimte. Er is niets geïmporteerd.",
   "importContactsSubmit": "{count, plural, one {# contact importeren} other {# contacten importeren}}",
   "importContactsSuccess": "{count, plural, =0 {Geen nieuwe contacten geïmporteerd} one {# contact geïmporteerd} other {# contacten geïmporteerd}}",

@@ -526,7 +526,7 @@
   "importContactsMissingName": "Manca il nome",
   "importContactsNameTooLong": "Il nome supera i {max} caratteri",
   "importContactsReady": "{count, plural, =0 {Nessun contatto è pronto per l'importazione.} one {# contatto è pronto per l'importazione.} other {# contatti sono pronti per l'importazione.}}",
-  "importContactsSkipped": "{count, plural, one {Era già presente nei tuoi contatti} other {Erano già presenti nei tuoi contatti}}",
+  "importContactsSkipped": "{count, plural, one {# era già presente nei tuoi contatti} other {# erano già presenti nei tuoi contatti}}",
   "importContactsSpaceChanged": "Hai cambiato spazio. Non è stato importato nulla.",
   "importContactsSubmit": "{count, plural, one {Importa # contatto} other {Importa # contatti}}",
   "importContactsSuccess": "{count, plural, =0 {Nessun nuovo contatto importato} one {# contatto importato} other {# contatti importati}}",
