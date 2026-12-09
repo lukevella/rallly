@@ -41,7 +41,10 @@ const csvTemplateUrl = `data:text/csv;charset=utf-8,${encodeURIComponent(
 )}`;
 
 /** Imports contacts from a CSV file, showing the rows it can't save first. */
-export function ImportContactsDialog(dialogProps: DialogProps) {
+export function ImportContactsDialog({
+  spaceId,
+  ...dialogProps
+}: DialogProps & { spaceId: string }) {
   return (
     <Dialog {...dialogProps}>
       <DialogContent size="md">
@@ -57,29 +60,56 @@ export function ImportContactsDialog(dialogProps: DialogProps) {
           </DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so every opening starts afresh. */}
-        <ImportContactsForm onDone={() => dialogProps.onOpenChange?.(false)} />
+        <ImportContactsForm
+          spaceId={spaceId}
+          onDone={() => dialogProps.onOpenChange?.(false)}
+        />
       </DialogContent>
     </Dialog>
   );
 }
 
-function ImportContactsForm({ onDone }: { onDone: () => void }) {
+function ImportContactsForm({
+  spaceId,
+  onDone,
+}: {
+  spaceId: string;
+  onDone: () => void;
+}) {
   const { t } = useTranslation();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [review, setReview] = React.useState<ContactImportReview | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
+  const [isReading, setIsReading] = React.useState(false);
+  // Only the file chosen last may set the review: an earlier, larger one can
+  // finish reading after it.
+  const latestRead = React.useRef(0);
   const importContacts = useMutation(mutationOptions(importContactsAction));
 
   const readFile = async (file: File) => {
-    let next: ContactImportReview = { contacts: [], flagged: [] };
-    if (file.size <= CONTACTS_IMPORT_MAX_FILE_SIZE) {
-      try {
-        next = reviewContactsCsv(await file.text());
-      } catch {
-        // Unreadable, so there is no one to import.
-      }
+    const read = ++latestRead.current;
+    if (file.size > CONTACTS_IMPORT_MAX_FILE_SIZE) {
+      setReview(null);
+      setError(
+        t("importContactsFileTooLarge", {
+          defaultValue:
+            "This file is larger than 1 MB. Split it into smaller files and import them one at a time.",
+        }),
+      );
+      return;
     }
+    let next: ContactImportReview = { contacts: [], flagged: [] };
+    setIsReading(true);
+    try {
+      next = reviewContactsCsv(await file.text());
+    } catch {
+      // Unreadable, so there is no one to import.
+    }
+    if (read !== latestRead.current) {
+      return;
+    }
+    setIsReading(false);
     if (next.contacts.length === 0 && next.flagged.length === 0) {
       setReview(null);
       setError(
@@ -100,13 +130,24 @@ function ImportContactsForm({ onDone }: { onDone: () => void }) {
     review !== null && review.contacts.length > CONTACTS_IMPORT_MAX_ROWS;
 
   const submit = async () => {
-    if (!review || review.contacts.length === 0 || isTooLarge) {
+    if (!review || review.contacts.length === 0 || isTooLarge || isReading) {
       return;
     }
     try {
       const result = await importContacts.mutateAsync({
+        spaceId,
         contacts: review.contacts,
       });
+      if (!result.ok) {
+        toast.error(
+          t("importContactsSpaceChanged", {
+            defaultValue:
+              "You switched to another space. Nothing was imported.",
+          }),
+        );
+        onDone();
+        return;
+      }
       const description =
         result.skipped > 0
           ? t("importContactsSkipped", {
@@ -233,7 +274,7 @@ function ImportContactsForm({ onDone }: { onDone: () => void }) {
               variant="primary"
               onClick={submit}
               loading={importContacts.isPending}
-              disabled={review.contacts.length === 0 || isTooLarge}
+              disabled={review.contacts.length === 0 || isTooLarge || isReading}
             >
               <Trans
                 i18nKey="importContactsSubmit"

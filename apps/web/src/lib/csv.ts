@@ -98,6 +98,7 @@ export function parsePeopleCsv(
   let emailColumn = headers.findIndex((header) =>
     emailHeaders.includes(header),
   );
+  const hasKnownHeaders = emailColumn !== -1;
   if (emailColumn === -1) {
     emailColumn =
       rows.find((row) => row.some(isEmail))?.findIndex(isEmail) ?? -1;
@@ -107,7 +108,9 @@ export function parsePeopleCsv(
   }
 
   let nameColumn = headers.findIndex((header) => nameHeaders.includes(header));
-  if (nameColumn === -1 && headers.length === 2) {
+  // Recognized headers without a name header mean the other column holds
+  // something else, such as a phone number.
+  if (nameColumn === -1 && !hasKnownHeaders && headers.length === 2) {
     nameColumn = 1 - emailColumn;
   }
 

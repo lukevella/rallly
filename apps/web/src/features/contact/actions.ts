@@ -73,6 +73,13 @@ export const importContactsAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const space = await requireContactsSpace(ctx.user);
 
+    // The active space is shared by every tab, so it can change while a file
+    // is under review; its contacts must not land in the other space.
+    if (parsedInput.spaceId !== space.id) {
+      refresh();
+      return { ok: false, reason: "space_changed" } as const;
+    }
+
     const result = await importContacts({
       spaceId: space.id,
       contacts: parsedInput.contacts,

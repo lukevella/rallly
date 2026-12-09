@@ -25,7 +25,12 @@ export const createContactSchema = z.object({
   name: contactNameSchema,
 });
 
+/** The space whose page was on screen when the action was confirmed. */
+const confirmedSpaceIdSchema = z.string().min(1);
+
 export const importContactsSchema = z.object({
+  /** The space whose contacts page the file was reviewed on. */
+  spaceId: confirmedSpaceIdSchema,
   contacts: z.array(createContactSchema).min(1).max(CONTACTS_IMPORT_MAX_ROWS),
 });
 
@@ -42,9 +47,6 @@ export const deleteContactSchema = z.object({
 const contactIdsSchema = z
   .array(z.string().min(1))
   .max(CONTACTS_BULK_DELETE_MAX_IDS);
-
-/** The space whose list was on screen when the delete was confirmed. */
-const confirmedSpaceIdSchema = z.string().min(1);
 
 /**
  * Either ticked contacts, or everything matching the list's search except the

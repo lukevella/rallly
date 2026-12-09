@@ -6,7 +6,7 @@ import { UploadIcon } from "lucide-react";
 import { Trans } from "@/i18n/client";
 import { ImportContactsDialog } from "./import-contacts-dialog";
 
-export function ImportContactsButton() {
+export function ImportContactsButton({ spaceId }: { spaceId: string }) {
   const dialog = useDialog();
 
   return (
@@ -15,7 +15,7 @@ export function ImportContactsButton() {
         <UploadIcon data-icon="inline-start" />
         <Trans i18nKey="importContactsButton" defaults="Import" />
       </Button>
-      <ImportContactsDialog {...dialog.dialogProps} />
+      <ImportContactsDialog spaceId={spaceId} {...dialog.dialogProps} />
     </>
   );
 }

@@ -66,6 +66,13 @@ describe("reviewContactsCsv", () => {
     });
   });
 
+  it("doesn't take another headed column as the name", () => {
+    expect(reviewContactsCsv("email,phone\nsam@example.com,123456")).toEqual({
+      contacts: [],
+      flagged: [{ email: "sam@example.com", name: "", problem: "missingName" }],
+    });
+  });
+
   it("finds no one in a file without addresses", () => {
     expect(reviewContactsCsv("name,phone\nJessie,123")).toEqual({
       contacts: [],
