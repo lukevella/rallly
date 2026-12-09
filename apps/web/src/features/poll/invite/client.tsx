@@ -118,6 +118,16 @@ export function useBallotState({ ballot }: { ballot: Ballot }) {
     setVotes,
     /** After a successful save: what is chosen is now what is saved. */
     markSaved: () => setSavedAnswers(answers),
+    /**
+     * After a new response is created. The ballot leaves `new` at once rather
+     * than waiting for the page to come back with the response, so submitting
+     * again cannot create a second one.
+     */
+    markCreated: (id: string) => {
+      setActiveResponseIdState(id);
+      setSavedAnswers(answers);
+      setMode("saved");
+    },
     discardChanges: () => setAnswers(savedAnswers),
   };
 }
