@@ -21,10 +21,12 @@ import React from "react";
 import { primePayWall, usePayWallStore } from "@/features/billing/client";
 import { PayWallDialog } from "@/features/billing/components/pay-wall-dialog";
 import { useParticipants, usePoll } from "@/features/poll/client";
+import type { NotifyMode } from "@/features/poll/components/finalize-poll-dialog";
 import {
-  NotifyStep,
+  NotifyField,
   PickedDateText,
   SummaryStep,
+  useNotifyRequest,
 } from "@/features/poll/components/finalize-poll-dialog";
 import {
   pollEventProperties,
@@ -76,8 +78,7 @@ export function FinalizeDialog({
   );
 }
 
-// Mounted fresh with each open, so the selection starts from everyone with
-// an email.
+// Mounted fresh with each open, so the notify choice starts from everyone.
 function FinalizeContent({
   optionId,
   done,
@@ -102,9 +103,12 @@ function FinalizeContent({
       ),
     [poll.options, participants, optionId],
   );
-  const [notifyIds, setNotifyIds] = React.useState(
-    () => new Set(participants.filter((p) => p.email).map((p) => p.id)),
-  );
+  const [notifyMode, setNotifyMode] = React.useState<NotifyMode>("all");
+  const [notifyIds, setNotifyIds] = React.useState(() => new Set<string>());
+  const notifyRequest = useNotifyRequest({
+    mode: notifyMode,
+    selectedIds: notifyIds,
+  });
   const [skippedNotifications, setSkippedNotifications] = React.useState(0);
 
   const finalize = trpc.polls.book.useMutation({
@@ -187,20 +191,26 @@ function FinalizeContent({
           <Trans i18nKey="finalizePoll" defaults="Finalize poll" />
         </DialogTitle>
       </DialogHeader>
-      <SummaryStep option={option} showPendingLink />
       <div className="flex flex-col gap-3">
         <h3 className="font-medium text-sm">
-          <Trans
-            i18nKey="finalizeSelectWhoToNotify"
-            defaults="Select who to notify"
-          />
+          <Trans i18nKey="finalizeEventDetails" defaults="Event details" />
+        </h3>
+        <div className="rounded-xl border border-card-border bg-card p-4">
+          <SummaryStep option={option} showPendingLink />
+        </div>
+      </div>
+      <div className="flex flex-col gap-3">
+        <h3 className="font-medium text-sm">
+          <Trans i18nKey="notifyParticipants" defaults="Notify participants" />
         </h3>
         {participants.length > 0 ? (
-          <NotifyStep
+          <NotifyField
             compact
             optionId={option.id}
+            mode={notifyMode}
+            onModeChange={setNotifyMode}
             selectedIds={notifyIds}
-            onChange={setNotifyIds}
+            onSelectedIdsChange={setNotifyIds}
           />
         ) : (
           <p className="rounded-xl border border-card-border p-4 text-muted-foreground text-sm">
@@ -227,14 +237,14 @@ function FinalizeContent({
             finalize.mutate({
               pollId: poll.id,
               optionId: option.id,
-              notifyParticipantIds: Array.from(notifyIds),
+              notify: notifyRequest.notify,
             });
           }}
         >
           <Trans
             i18nKey="finalizeAndNotify"
             defaults="{count, plural, =0 {Finalize} one {Finalize and notify # participant} other {Finalize and notify # participants}}"
-            values={{ count: notifyIds.size }}
+            values={{ count: notifyRequest.count }}
           />
         </Button>
       </DialogFooter>

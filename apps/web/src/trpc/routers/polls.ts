@@ -1108,11 +1108,30 @@ export const polls = router({
     }),
   book: spaceProcedure
     .input(
-      z.object({
-        pollId: z.string(),
-        optionId: z.string(),
-        notifyParticipantIds: z.array(z.string()),
-      }),
+      z
+        .object({
+          pollId: z.string(),
+          optionId: z.string(),
+          notify: z
+            .discriminatedUnion("mode", [
+              z.object({ mode: z.literal("all") }),
+              z.object({ mode: z.literal("none") }),
+              z.object({
+                mode: z.literal("selected"),
+                participantIds: z.array(z.string()),
+              }),
+            ])
+            .optional(),
+          // Sent by pages loaded before `notify` replaced it. Remove once
+          // no open page can still be on that build.
+          notifyParticipantIds: z.array(z.string()).optional(),
+        })
+        .refine(
+          (input) =>
+            input.notify !== undefined ||
+            input.notifyParticipantIds !== undefined,
+          { message: "notify is required" },
+        ),
     )
     .mutation(async ({ input, ctx }) => {
       const hasAccess = await hasPollAdminAccess(input.pollId, ctx.user.id);
@@ -1128,9 +1147,9 @@ export const polls = router({
         pollId: input.pollId,
         optionId: input.optionId,
         userId: ctx.user.id,
-        notify: {
+        notify: input.notify ?? {
           mode: "selected",
-          participantIds: input.notifyParticipantIds,
+          participantIds: input.notifyParticipantIds ?? [],
         },
         source: "app",
       });
