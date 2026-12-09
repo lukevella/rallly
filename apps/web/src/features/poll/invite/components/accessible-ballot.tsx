@@ -415,9 +415,7 @@ export function AccessibleBallot({
   const answeredCount = votable.filter(
     (option) => state.answers[option.id],
   ).length;
-  const active = ballot.ownResponses.find(
-    (response) => response.id === state.activeResponseId,
-  );
+  const active = state.active;
   const isNew = state.mode === "new";
   const hasChanges = state.hasChanges;
 
@@ -751,7 +749,10 @@ export function AccessibleBallot({
         : session;
       if (created.ok) {
         createdRef.current = true;
-        state.markCreated(created.participant.id);
+        state.markCreated({
+          id: created.participant.id,
+          name: String(data.get("name") ?? "").trim(),
+        });
       }
       result = created;
     } else {
