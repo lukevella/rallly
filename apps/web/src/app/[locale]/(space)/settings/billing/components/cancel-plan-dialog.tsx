@@ -150,6 +150,9 @@ export function CancelPlanDialog({
           />
         </Field>
         <DialogFooter>
+          <DialogClose render={<Button />}>
+            <Trans i18nKey="keepPlan" defaults="Keep plan" />
+          </DialogClose>
           <Button
             variant="destructive"
             disabled={!reason}
@@ -162,9 +165,6 @@ export function CancelPlanDialog({
           >
             <Trans i18nKey="cancelPlan" defaults="Cancel plan" />
           </Button>
-          <DialogClose render={<Button />}>
-            <Trans i18nKey="keepPlan" defaults="Keep plan" />
-          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>

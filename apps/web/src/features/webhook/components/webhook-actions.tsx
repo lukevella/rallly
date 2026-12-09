@@ -146,6 +146,9 @@ export function WebhookActions({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
+            <DialogClose render={<Button />}>
+              <Trans i18nKey="cancel" defaults="Cancel" />
+            </DialogClose>
             <Button
               variant="destructive"
               loading={deleteWebhook.isPending}
@@ -155,9 +158,6 @@ export function WebhookActions({
             >
               <Trans i18nKey="delete" defaults="Delete" />
             </Button>
-            <DialogClose render={<Button />}>
-              <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -101,6 +101,9 @@ export function UnlinkSignInAccountButton({
           </Alert>
         ) : null}
         <DialogFooter>
+          <DialogClose render={<Button />}>
+            <Trans i18nKey="cancel" defaults="Cancel" />
+          </DialogClose>
           {needsFreshSession ? (
             <Button
               variant="primary"
@@ -127,9 +130,6 @@ export function UnlinkSignInAccountButton({
               <Trans i18nKey="remove" defaults="Remove" />
             </Button>
           )}
-          <DialogClose render={<Button />}>
-            <Trans i18nKey="cancel" defaults="Cancel" />
-          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>

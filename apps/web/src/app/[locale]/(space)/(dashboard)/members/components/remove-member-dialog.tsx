@@ -246,6 +246,9 @@ export function RemoveMemberDialog({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
+            <DialogClose render={<Button />}>
+              <Trans i18nKey="cancel" defaults="Cancel" />
+            </DialogClose>
             <Button
               variant="destructive"
               loading={pending}
@@ -253,9 +256,6 @@ export function RemoveMemberDialog({
             >
               <Trans i18nKey="confirm" defaults="Confirm" />
             </Button>
-            <DialogClose render={<Button />}>
-              <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -368,6 +368,9 @@ export function RemoveMemberDialog({
           </Alert>
         ) : null}
         <DialogFooter>
+          <DialogClose render={<Button />}>
+            <Trans i18nKey="cancel" defaults="Cancel" />
+          </DialogClose>
           <Button
             variant={reassigning ? "primary" : "destructive"}
             loading={pending}
@@ -380,9 +383,6 @@ export function RemoveMemberDialog({
           >
             <Trans i18nKey="removeMember" defaults="Remove member" />
           </Button>
-          <DialogClose render={<Button />}>
-            <Trans i18nKey="cancel" defaults="Cancel" />
-          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>
