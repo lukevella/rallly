@@ -36,7 +36,13 @@ export default async function Page(props: {
   const [counts, members, result] = await Promise.all([
     loadPollStatusCounts(),
     loadSpaceMembers(),
-    loadPolls({ status, q, member: visibleMember, page, pageSize }),
+    loadPolls({
+      status: status === "all" ? undefined : status,
+      q,
+      member: visibleMember,
+      page,
+      pageSize,
+    }),
   ]);
 
   const hasFilters = Boolean(q || visibleMember);
@@ -71,7 +77,7 @@ export default async function Page(props: {
       hasNextPage={result.hasNextPage}
       selection={{
         spaceId: space.id,
-        status,
+        status: status === "all" ? undefined : status,
         q,
         member: visibleMember,
         total: result.total,

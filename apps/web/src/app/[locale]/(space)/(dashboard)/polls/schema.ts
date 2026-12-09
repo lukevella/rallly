@@ -10,7 +10,9 @@ export const querySchema = z
   .optional()
   .transform((val) => val?.trim() || undefined);
 
+// "all" is explicit because no status means the default, open.
 export const statusSchema = pollStatusSchema
+  .or(z.literal("all"))
   .optional()
   .catch("open")
   .default("open");

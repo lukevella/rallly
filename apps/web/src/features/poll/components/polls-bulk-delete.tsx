@@ -40,7 +40,7 @@ export function PollsBulkDelete({
   isNavigating,
 }: {
   spaceId: string;
-  status: PollStatus;
+  status?: PollStatus;
   q?: string;
   member?: string;
   total: number;

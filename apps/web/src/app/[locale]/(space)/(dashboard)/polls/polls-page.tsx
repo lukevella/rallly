@@ -2,7 +2,7 @@
 
 import { buttonVariants } from "@rallly/ui";
 import { CircleStopIcon, InboxIcon } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import React from "react";
 import {
   EmptyState,
@@ -11,13 +11,11 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
 } from "@/components/empty-state";
-import { FilterTabs } from "@/components/filter-tabs";
 import { Link } from "@/components/link";
 import {
   ListSelectionArea,
   ListSelectionProvider,
 } from "@/components/list-selection";
-import { MemberSelector } from "@/components/member-selector";
 import {
   PageActions,
   PageColumn,
@@ -29,7 +27,10 @@ import {
 } from "@/components/page";
 import { PagePagination } from "@/components/page-pagination";
 import { SearchInput } from "@/components/search-input";
+import type { PollsStatusFilter } from "@/features/poll/components/polls-active-filters";
+import { PollsActiveFilters } from "@/features/poll/components/polls-active-filters";
 import { PollsBulkDelete } from "@/features/poll/components/polls-bulk-delete";
+import { PollsFilterMenu } from "@/features/poll/components/polls-filter-menu";
 import type { PollStatus } from "@/features/poll/schema";
 import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -110,7 +111,7 @@ export function PollsPage({
   /** The server read the list came from, for the bulk actions. */
   selection: {
     spaceId: string;
-    status: PollStatus;
+    status?: PollStatus;
     q?: string;
     member?: string;
     total: number;
@@ -118,6 +119,7 @@ export function PollsPage({
   };
 }) {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const { t } = useTranslation();
   // Filter and page changes are server navigations inside a transition, so
   // the current list stays on screen until the new one is rendered.
@@ -130,6 +132,37 @@ export function PollsPage({
   const { status, q, member } = searchParamsSchema.parse(
     Object.fromEntries(searchParams.entries()),
   );
+  // The URL only updates once the server render lands, so the menu and the
+  // pills show the picked filters for the duration of the navigation.
+  const [filters, setOptimisticFilters] = React.useOptimistic({
+    status,
+    member,
+  });
+  const setFilters = (next: {
+    status: PollsStatusFilter;
+    member: string | undefined;
+  }) => {
+    const params = new URLSearchParams(searchParams);
+    // No status means open, so "all" has to be spelled out.
+    if (next.status === "open") {
+      params.delete("status");
+    } else {
+      params.set("status", next.status);
+    }
+    if (next.member) {
+      params.set("member", next.member);
+    } else {
+      params.delete("member");
+    }
+    params.delete("page");
+    startNavigation(() => {
+      setOptimisticFilters(next);
+      router.replace(`?${params}`, { scroll: false });
+    });
+  };
+  const selectedMember = showMemberFilter
+    ? members.find(({ userId }) => userId === filters.member)
+    : undefined;
 
   return (
     // The selection outlives a page change and clears when the space or a
@@ -144,54 +177,27 @@ export function PollsPage({
               <Trans i18nKey="polls" defaults="Polls" />
             </PageTitle>
             <PageToolbar className="pt-6">
-              {/* Below sm, search and the CTA share the first row and the
-                filters take the full second row whatever the width. */}
-              <SearchInput
-                className="min-w-40 flex-1 max-sm:order-first sm:min-w-48"
-                placeholder={t("searchPollsPlaceholder", {
-                  defaultValue: "Search polls by title...",
-                })}
-                startTransition={startNavigation}
-              />
-              <div className="flex min-w-0 items-center gap-2 max-sm:w-full">
-                <FilterTabs
-                  param="status"
-                  value={status}
-                  label={t("pollsListStatusFilter", {
-                    defaultValue: "Filter by status",
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <SearchInput
+                  className="min-w-40 flex-1 sm:min-w-48"
+                  placeholder={t("searchPollsPlaceholder", {
+                    defaultValue: "Search polls by title...",
                   })}
-                  options={[
-                    {
-                      value: "open",
-                      label: <Trans i18nKey="pollStatusOpen" defaults="Open" />,
-                    },
-                    {
-                      value: "closed",
-                      label: (
-                        <Trans i18nKey="pollStatusClosed" defaults="Closed" />
-                      ),
-                    },
-                    {
-                      value: "scheduled",
-                      label: (
-                        <Trans
-                          i18nKey="pollStatusScheduled"
-                          defaults="Scheduled"
-                        />
-                      ),
-                    },
-                  ]}
                   startTransition={startNavigation}
                 />
-                {showMemberFilter ? (
-                  <MemberSelector
-                    members={members}
-                    className="min-w-0 sm:min-w-40"
-                    startTransition={startNavigation}
-                  />
-                ) : null}
+                <PollsFilterMenu
+                  status={filters.status}
+                  onStatusChange={(next) =>
+                    setFilters({ ...filters, status: next })
+                  }
+                  member={filters.member}
+                  onMemberChange={(next) =>
+                    setFilters({ ...filters, member: next })
+                  }
+                  members={showMemberFilter ? members : undefined}
+                />
               </div>
-              <PageActions className="max-sm:order-first">
+              <PageActions>
                 {usageMeter}
                 <Link
                   href="/new"
@@ -201,6 +207,14 @@ export function PollsPage({
                 </Link>
               </PageActions>
             </PageToolbar>
+            <PollsActiveFilters
+              status={filters.status}
+              onStatusClear={() => setFilters({ ...filters, status: "all" })}
+              member={selectedMember}
+              onMemberClear={() =>
+                setFilters({ ...filters, member: undefined })
+              }
+            />
           </PageColumn>
         </PageHeader>
         <PageContent>

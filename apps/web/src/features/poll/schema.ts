@@ -59,7 +59,8 @@ export const deletePollsSchema = z.discriminatedUnion("mode", [
     mode: z.literal("all"),
     spaceId: z.string().min(1),
     excludedIds: pollIdsSchema,
-    status: pollStatusSchema,
+    /** Absent when the list shows every status. */
+    status: pollStatusSchema.optional(),
     q: z.string().min(1).optional(),
     member: z.string().min(1).optional(),
     /** When the list was read; polls changed since are kept. */

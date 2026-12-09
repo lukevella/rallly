@@ -32,7 +32,7 @@ export const loadPolls = cache(
     page,
     pageSize,
   }: {
-    status: PollStatus;
+    status?: PollStatus;
     q?: string;
     member?: string;
     page: number;
