@@ -25,6 +25,11 @@ const parseWallTime = (wallTime: string) => {
   );
 };
 
+/** Whether `value` is a wall time the helpers here can read. */
+export function isWallTime(value: string) {
+  return !Number.isNaN(parseWallTime(value));
+}
+
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
 const getFormatter = (timeZone: string) => {
