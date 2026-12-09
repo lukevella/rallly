@@ -42,7 +42,6 @@ export type BallotVoteSource = "row" | "radio";
 export const BallotVoteRow = React.memo(function BallotVoteRow({
   option,
   vote,
-  isPast,
   allowTentativeVotes,
   legend,
   label,
@@ -56,7 +55,6 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
 }: {
   option: Ballot["options"][number];
   vote: BallotVote | undefined;
-  isPast: boolean;
   allowTentativeVotes: boolean;
   /** The full date and time, for assistive technology. */
   legend: string;
@@ -96,22 +94,16 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
     // biome-ignore lint/a11y/useKeyWithClickEvents: a click and tap shortcut; the radios inside are the keyboard path
     <fieldset
       aria-describedby={liveCount !== null ? countId : undefined}
-      disabled={isPast}
       onClick={(event) => {
         // A click or a tap, never for the radios themselves:
         // assistive technology activates those directly.
-        if (isPast || (event.target as Element).closest("label, button"))
-          return;
+        if ((event.target as Element).closest("label, button")) return;
         onVote(optionId, nextVote(vote, allowTentativeVotes), "row");
       }}
       className={cn(
         "group relative isolate flex min-h-12.5 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 overflow-hidden rounded-control-lg border bg-card py-1.5 pr-3.5 pl-3 lg:[@media(pointer:fine)]:min-h-10 lg:[@media(pointer:fine)]:py-0",
-        isPast
-          ? "opacity-60"
-          : [
-              "cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]",
-              rowHoverClassName[vote ?? "none"],
-            ],
+        "cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]",
+        rowHoverClassName[vote ?? "none"],
         vote === "yes" && "border-green-400 dark:border-green-500/60",
         vote === "ifNeedBe" && "border-amber-400 dark:border-amber-500/60",
       )}

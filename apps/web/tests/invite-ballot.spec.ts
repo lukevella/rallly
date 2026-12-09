@@ -201,6 +201,37 @@ test.describe("invite ballot", () => {
     await context.close();
   });
 
+  test("a saved answer to a past time can be corrected", async ({
+    browser,
+  }) => {
+    await seedPoll({ id: "ballot-spec-past-edit", withPastOption: true });
+    const participant = await prisma.participant.findUniqueOrThrow({
+      where: { id: "ballot-spec-past-edit-other" },
+    });
+
+    const { context, page } = await freshPage(browser);
+    await page.goto(`/invite/ballot-spec-past-edit?token=${participant.token}`);
+    await expect(responseBar(page)).toContainText("Other Person");
+
+    await page.getByRole("button", { name: "Show 1 past time" }).click();
+    await answer(options(page).first(), "Yes");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(changesSaved(page)).toBeVisible();
+
+    await expect
+      .poll(() =>
+        prisma.vote.findFirst({
+          where: {
+            participantId: participant.id,
+            optionId: "ballot-spec-past-edit-o3",
+          },
+          select: { type: true },
+        }),
+      )
+      .toEqual({ type: "yes" });
+    await context.close();
+  });
+
   test("discarding changes restores the saved answers and counts", async ({
     browser,
   }) => {
@@ -324,10 +355,10 @@ test.describe("invite ballot", () => {
 
     await page.getByRole("button", { name: "Show 1 past time" }).click();
     await expect(options(page)).toHaveCount(4);
-    // The past option sorts first and cannot be voted on.
-    await expect(
-      options(page).first().getByRole("radio").first(),
-    ).toBeDisabled();
+    // The past option sorts first and stays open to change.
+    const pastOption = options(page).first();
+    await answer(pastOption, "Yes");
+    await expect(radio(pastOption, "Yes")).toBeChecked();
 
     await page.getByRole("button", { name: "Show 1 past time" }).click();
     await expect(options(page)).toHaveCount(3);

@@ -1783,7 +1783,8 @@ export function AccessibleBallot({
                       {group.optionIds.map((optionId) => {
                         const option = optionsById.get(optionId);
                         if (!option) return null;
-                        // Past times cannot be attended, so they only show here.
+                        // Past times stay open to change, so a response
+                        // can be corrected after the fact.
                         const isPast = past.ids.has(optionId);
                         const timeLabel = rowTimeLabel(option);
                         return (
@@ -1791,7 +1792,6 @@ export function AccessibleBallot({
                             key={optionId}
                             option={option}
                             vote={state.answers[optionId]}
-                            isPast={isPast}
                             allowTentativeVotes={ballot.allowTentativeVotes}
                             legend={
                               isPast
