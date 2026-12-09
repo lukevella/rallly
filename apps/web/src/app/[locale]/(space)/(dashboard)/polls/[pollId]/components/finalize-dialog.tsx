@@ -237,10 +237,7 @@ function FinalizeContent({
             finalize.mutate({
               pollId: poll.id,
               optionId: option.id,
-              notify:
-                participants.length > 0
-                  ? notifyRequest.notify
-                  : { mode: "none" },
+              notify: notifyRequest.notify,
             });
           }}
         >
