@@ -365,9 +365,9 @@ test.describe("Booking a poll", () => {
     const dialog = page.getByRole("dialog");
 
     // Notify only the first Alice.
-    await dialog.getByRole("combobox", { name: "Confirmation email" }).click();
+    await dialog.getByRole("combobox", { name: "Notify participants" }).click();
     await page
-      .getByRole("option", { name: "Email specific participants" })
+      .getByRole("option", { name: "Email specific participants…" })
       .click();
     await dialog.getByLabel(/Alice$/).check();
     await dialog

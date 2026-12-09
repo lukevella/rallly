@@ -581,7 +581,7 @@ export function NotifyField({
     selected: (
       <Trans
         i18nKey="finalizeEmailSpecificParticipants"
-        defaults="Email specific participants"
+        defaults="Email specific participants…"
       />
     ),
     none: <Trans i18nKey="finalizeEmailNoOne" defaults="Don't email anyone" />,
@@ -606,8 +606,8 @@ export function NotifyField({
       >
         <SelectTrigger
           className="w-full"
-          aria-label={t("finalizeConfirmationEmail", {
-            defaultValue: "Confirmation email",
+          aria-label={t("notifyParticipants", {
+            defaultValue: "Notify participants",
           })}
         >
           <SelectValue />

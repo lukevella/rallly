@@ -112,19 +112,19 @@ test.describe("poll admin page", () => {
     await pickBest.click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Confirmation email" }),
+      dialog.getByRole("heading", { name: "Notify participants" }),
     ).toBeVisible();
 
     // Emailing everyone is the default; the list shows only for specific
     // participants and starts empty. Carol has no email to send to.
     const notifyMode = dialog.getByRole("combobox", {
-      name: "Confirmation email",
+      name: "Notify participants",
     });
     await expect(notifyMode).toContainText("Email all participants");
     await expect(dialog.getByLabel("Alice")).toHaveCount(0);
     await notifyMode.click();
     await page
-      .getByRole("option", { name: "Email specific participants" })
+      .getByRole("option", { name: "Email specific participants…" })
       .click();
     await expect(dialog.getByLabel("Carol")).toBeDisabled();
     await dialog.getByLabel("Alice").check();

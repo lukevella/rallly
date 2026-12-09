@@ -201,10 +201,7 @@ function FinalizeContent({
       </div>
       <div className="flex flex-col gap-3">
         <h3 className="font-medium text-sm">
-          <Trans
-            i18nKey="finalizeConfirmationEmail"
-            defaults="Confirmation email"
-          />
+          <Trans i18nKey="notifyParticipants" defaults="Notify participants" />
         </h3>
         {participants.length > 0 ? (
           <NotifyField
