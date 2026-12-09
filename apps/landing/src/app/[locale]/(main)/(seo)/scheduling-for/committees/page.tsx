@@ -39,7 +39,7 @@ export default async function Page(props: {
           description={t("committeesDescription", {
             ns: "home",
             defaultValue:
-              "Find a date the whole committee can make without a chain of reply-all emails. Share one link, watch the responses come in, and confirm the meeting once you know you have quorum. Free, and members do not need an account.",
+              "Find a date the whole committee can make without a chain of reply-all emails. Share one link, watch the responses come in, and confirm the meeting once you know you have quorum. Participants do not need an account to vote.",
           })}
         >
           <HeroDemo locale={locale} preset="committee" />
