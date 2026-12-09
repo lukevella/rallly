@@ -42,6 +42,19 @@ function formatUtcOffset(offset: number) {
   return `UTC${offset > 0 ? "+" : "−"}${Math.abs(offset)}`;
 }
 
+function formatSlotTimes(locale: string) {
+  const format = new Intl.DateTimeFormat(locale, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
+  return rows.map(({ offset }) =>
+    format.format(
+      new Date(Date.UTC(2027, 0, 12, SLOT_HOUR + offset - ANCHOR_OFFSET)),
+    ),
+  );
+}
+
 export default async function Image(props: {
   params: Promise<{ locale: string }>;
 }) {
@@ -57,22 +70,21 @@ export default async function Image(props: {
     defaultValue: englishCopy.worksForEveryone,
   });
 
-  let fonts = await loadOgFonts(title + worksForEveryone);
+  // Formatted up front: some locales put words in the time (上午 in zh-Hant),
+  // so the font subset has to cover them too
+  let times = formatSlotTimes(locale);
+
+  let fonts = await loadOgFonts(title + worksForEveryone + times.join(""));
   if (!fonts) {
     title = englishCopy.title;
     worksForEveryone = englishCopy.worksForEveryone;
+    times = formatSlotTimes("en");
     fonts = latinOgFonts();
   }
 
   // Longer translations take two lines at a smaller size, so the gaps around
   // the title shrink to keep the last row above the bottom edge
   const longTitle = title.length > 30;
-
-  const time = new Intl.DateTimeFormat(locale, {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
 
   return new ImageResponse(
     <div
@@ -193,9 +205,7 @@ export default async function Image(props: {
                       letterSpacing: "-0.02em",
                     }}
                   >
-                    {time.format(
-                      new Date(Date.UTC(2027, 0, 12, SLOT_HOUR + shift)),
-                    )}
+                    {times[index]}
                   </div>
                 </div>
                 <div style={{ display: "flex", position: "relative" }}>
