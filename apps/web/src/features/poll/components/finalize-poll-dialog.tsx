@@ -16,6 +16,13 @@ import {
   useDialog,
 } from "@rallly/ui/dialog";
 import { Label } from "@rallly/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@rallly/ui/select";
 import { toast } from "@rallly/ui/sonner";
 import { SuccessCheck, SuccessCheckIcon } from "@rallly/ui/success-check";
 import {
@@ -516,6 +523,115 @@ export function NotifyStep({
   );
 }
 
+export type NotifyMode = "all" | "selected" | "none";
+
+/** The request a notify choice makes, and how many it emails today. */
+export function useNotifyRequest({
+  mode,
+  selectedIds,
+}: {
+  mode: NotifyMode;
+  selectedIds: Set<string>;
+}) {
+  const { participants } = useParticipants();
+  const notifiableIds = participants.filter((p) => p.email).map((p) => p.id);
+  if (mode === "all") {
+    return { notify: { mode: "all" as const }, count: notifiableIds.length };
+  }
+  if (mode === "none") {
+    return { notify: { mode: "none" as const }, count: 0 };
+  }
+  const participantIds = notifiableIds.filter((id) => selectedIds.has(id));
+  return {
+    notify: { mode: "selected" as const, participantIds },
+    count: participantIds.length,
+  };
+}
+
+/**
+ * Who to email the final date, each choice a sentence of its own. The list
+ * to pick from shows only for specific participants.
+ */
+export function NotifyField({
+  optionId,
+  mode,
+  onModeChange,
+  selectedIds,
+  onSelectedIdsChange,
+  compact = false,
+}: {
+  optionId: string;
+  mode: NotifyMode;
+  onModeChange: (mode: NotifyMode) => void;
+  selectedIds: Set<string>;
+  onSelectedIdsChange: (next: Set<string>) => void;
+  /** Tighter side insets, for narrower dialogs. */
+  compact?: boolean;
+}) {
+  const { t } = useTranslation();
+  const poll = usePoll();
+  const { participants } = useParticipants();
+  const items: Record<NotifyMode, React.ReactNode> = {
+    all: (
+      <Trans
+        i18nKey="finalizeEmailAllParticipants"
+        defaults="Email all participants"
+      />
+    ),
+    selected: (
+      <Trans
+        i18nKey="finalizeEmailSpecificParticipants"
+        defaults="Email specific participants"
+      />
+    ),
+    none: <Trans i18nKey="finalizeEmailNoOne" defaults="Don't email anyone" />,
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <Select
+        items={items}
+        value={mode}
+        onValueChange={(value) => {
+          if (value === "all" || value === "selected" || value === "none") {
+            posthog?.capture("poll_finalize:notify_mode_change", {
+              mode: value,
+              ...pollEventProperties({
+                pollId: poll.id,
+                spaceId: poll.spaceId,
+              }),
+            });
+            onModeChange(value);
+          }
+        }}
+      >
+        <SelectTrigger
+          className="w-full"
+          aria-label={t("finalizeConfirmationEmail", {
+            defaultValue: "Confirmation email",
+          })}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {(["all", "selected", "none"] as const).map((value) => (
+            <SelectItem key={value} value={value}>
+              {items[value]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {mode === "selected" ? (
+        <NotifyStep
+          compact={compact}
+          optionId={optionId}
+          selectedIds={selectedIds}
+          onChange={onSelectedIdsChange}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 type Step = "date" | "notify" | "summary" | "done";
 
 // Each step sets its own width and the dialog eases between them. The wide
@@ -665,9 +781,12 @@ function FinalizeWizard({
   const [optionId, setOptionId] = React.useState<string | null>(
     initialOptionId ?? null,
   );
-  const [notifyIds, setNotifyIds] = React.useState(
-    () => new Set(participants.filter((p) => p.email).map((p) => p.id)),
-  );
+  const [notifyMode, setNotifyMode] = React.useState<NotifyMode>("all");
+  const [notifyIds, setNotifyIds] = React.useState(() => new Set<string>());
+  const notifyRequest = useNotifyRequest({
+    mode: notifyMode,
+    selectedIds: notifyIds,
+  });
   const option = options.find((o) => o.id === optionId);
   const [skippedNotifications, setSkippedNotifications] = React.useState(0);
   const goTo = (next: Step) => {
@@ -797,14 +916,14 @@ function FinalizeWizard({
               finalize.mutate({
                 pollId: poll.id,
                 optionId: option.id,
-                notifyParticipantIds: Array.from(notifyIds),
+                notify: notifyRequest.notify,
               });
             }}
           >
             <Trans
               i18nKey="finalizeAndNotify"
               defaults="{count, plural, =0 {Finalize} one {Finalize and notify # participant} other {Finalize and notify # participants}}"
-              values={{ count: notifyIds.size }}
+              values={{ count: notifyRequest.count }}
             />
           </Button>
         </DialogFooter>
@@ -820,15 +939,17 @@ function FinalizeWizard({
         </DialogTitle>
         <DialogDescription>
           <Trans
-            i18nKey="notifyParticipantsDescription"
-            defaults="Email the final date and a calendar invite to the people you select."
+            i18nKey="finalizeNotifyStepDescription"
+            defaults="Choose who gets the final date and a calendar invite."
           />
         </DialogDescription>
       </DialogHeader>
-      <NotifyStep
+      <NotifyField
         optionId={option.id}
+        mode={notifyMode}
+        onModeChange={setNotifyMode}
         selectedIds={notifyIds}
-        onChange={setNotifyIds}
+        onSelectedIdsChange={setNotifyIds}
       />
       <DialogFooter>
         <Button onClick={() => goTo("date")}>
