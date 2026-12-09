@@ -51,7 +51,7 @@ import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { showPayWall, useIsFree } from "@/features/billing/client";
 import { ProBadge } from "@/features/billing/components/pro-badge";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
-import { PollStatusIcon } from "@/features/poll/components/poll-status-icon";
+import { PollStatusLabel } from "@/features/poll/components/poll-status-label";
 import {
   getOpenPollLimitRefusal,
   showOpenPollLimit,
@@ -325,12 +325,6 @@ const columns = [
       <PollCheckbox id={row.original.id} title={row.original.title} />
     ),
   }),
-  columnHelper.accessor("status", {
-    header: () => <Trans i18nKey="pollsListStatus" defaults="Status" />,
-    cell: ({ getValue }) => (
-      <PollStatusIcon status={getValue()} showTooltip={false} />
-    ),
-  }),
   columnHelper.accessor("title", {
     header: () => <Trans i18nKey="title" defaults="Title" />,
     cell: ({ row }) => (
@@ -341,6 +335,10 @@ const columns = [
         closedReason={row.original.closedReason}
       />
     ),
+  }),
+  columnHelper.accessor("status", {
+    header: () => <Trans i18nKey="pollsListStatus" defaults="Status" />,
+    cell: ({ getValue }) => <PollStatusLabel status={getValue()} />,
   }),
   columnHelper.accessor("participantCount", {
     header: () => <Trans i18nKey="participants" defaults="Participants" />,
@@ -431,7 +429,7 @@ export function PollsList({
   return (
     <DataList
       table={table}
-      className="grid-cols-[auto_auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto_auto]"
+      className="grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto]"
     />
   );
 }
