@@ -1063,7 +1063,7 @@ function ResultsTable({
   return (
     // Scrolls both ways inside a bounded height, so the header rows can stay
     // pinned while the participants scroll under them.
-    <div className="relative max-h-[70vh] overflow-auto overscroll-x-none">
+    <div className="relative isolate max-h-[70vh] overflow-auto overscroll-x-none">
       <table
         onMouseLeave={() => setHoveredId(null)}
         className="w-full border-separate border-spacing-0 text-sm [&_tbody_tr:last-child>*]:border-b-0 [&_td]:border-button-outline [&_th]:border-button-outline [&_th]:font-normal"
