@@ -236,6 +236,7 @@ function DateRows({
             <AvailabilityBar
               yes={option.votes.yes}
               ifNeedBe={option.votes.ifNeedBe}
+              no={option.votes.no}
               total={participants.length}
               participantsById={participantsById}
             />
@@ -279,6 +280,7 @@ function AvailabilityRow({
         <AvailabilityBar
           yes={option.votes.yes}
           ifNeedBe={option.votes.ifNeedBe}
+          no={option.votes.no}
           total={participants.length}
           participantsById={participantsById}
         />
