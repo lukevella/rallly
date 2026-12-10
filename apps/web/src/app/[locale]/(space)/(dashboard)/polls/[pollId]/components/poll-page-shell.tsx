@@ -42,7 +42,11 @@ export function PollPageShell({
       navActions={
         <PollAdminProvider data={data}>
           <div className="flex items-center gap-2">
-            <ViewInvitePageButton inviteLink={poll.inviteLink} />
+            {/* The overview already links to the invite page; on a phone the
+                bar keeps its width for the title. */}
+            <div className="max-md:hidden">
+              <ViewInvitePageButton inviteLink={poll.inviteLink} />
+            </div>
             <PollAdminMenu />
           </div>
         </PollAdminProvider>

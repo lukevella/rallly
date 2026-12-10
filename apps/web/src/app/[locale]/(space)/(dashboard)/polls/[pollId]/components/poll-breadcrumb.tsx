@@ -37,19 +37,24 @@ export function PollBreadcrumb({
       <BreadcrumbList className="flex-nowrap">
         <BreadcrumbItem className="shrink-0">
           <BreadcrumbLink
-            className="flex items-center gap-x-2"
+            // A 36px tap target on a phone, where only the arrow shows.
+            className="flex items-center gap-x-2 max-md:-m-2.5 max-md:p-2.5"
             render={<Link href="/polls" />}
           >
             <ArrowLeftIcon aria-hidden="true" className="size-4" />
-            <Trans i18nKey="polls" defaults="Polls" />
+            <span className="max-md:sr-only">
+              <Trans i18nKey="polls" defaults="Polls" />
+            </span>
           </BreadcrumbLink>
         </BreadcrumbItem>
         {title ? (
           <>
-            <BreadcrumbSeparator className={cn("shrink-0", fade)} />
+            <BreadcrumbSeparator
+              className={cn("shrink-0 max-md:hidden", fade)}
+            />
             <BreadcrumbItem className={cn("min-w-0 gap-3", fade)}>
               <BreadcrumbPage className="truncate">{title}</BreadcrumbPage>
-              {status}
+              {status ? <span className="max-md:hidden">{status}</span> : null}
             </BreadcrumbItem>
           </>
         ) : null}

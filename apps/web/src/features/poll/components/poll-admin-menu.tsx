@@ -1,5 +1,6 @@
 "use client";
 
+import { posthog } from "@rallly/posthog/client";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
@@ -12,6 +13,7 @@ import {
 import {
   CircleStopIcon,
   CopyIcon,
+  ExternalLinkIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PlayIcon,
@@ -30,6 +32,7 @@ import {
   getOpenPollLimitRefusal,
   showOpenPollLimit,
 } from "@/features/poll/limit/client";
+import { pollEventProperties } from "@/features/poll/utils";
 import { Trans, useTranslation } from "@/i18n/client";
 import { trpc } from "@/trpc/client";
 
@@ -70,6 +73,30 @@ export function PollAdminMenu() {
           <MoreHorizontalIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {/* The header's invite page button is hidden on a phone. */}
+          <DropdownMenuItem
+            className="md:hidden"
+            render={
+              <a
+                href={poll.inviteLink}
+                target="_blank"
+                rel="noopener noreferrer"
+              />
+            }
+            onClick={() =>
+              posthog?.capture("poll_page:invite_page_open", {
+                source: "admin_menu",
+                ...pollEventProperties({
+                  pollId: poll.id,
+                  spaceId: poll.spaceId,
+                }),
+              })
+            }
+          >
+            <ExternalLinkIcon />
+            <Trans i18nKey="invitePage" defaults="Invite page" />
+          </DropdownMenuItem>
+          <DropdownMenuSeparator className="md:hidden" />
           {poll.status === "scheduled" ? null : (
             <>
               <DropdownMenuItem
