@@ -87,12 +87,13 @@ export function InviteByEmailDialog({
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null);
   return (
-    <Dialog {...dialogProps}>
+    // A click outside would throw away the list being built; the close button
+    // and Escape still close it.
+    <Dialog {...dialogProps} disablePointerDismissal>
       <DialogContent
         size="lg"
-        // A fixed height while the form is shown, so adding people scrolls the
-        // list instead of growing the dialog.
-        className="max-h-full has-data-[slot=invite-form]:h-140 *:data-[slot=dialog-scroller]:min-h-0 *:data-[slot=dialog-scroller]:flex-1 has-data-[slot=invite-form]:*:data-[slot=dialog-scroller]:grid-rows-[auto_minmax(0,1fr)_auto]"
+        // Grows with the list up to a cap, then the list scrolls.
+        className="max-h-[min(100%,--spacing(140))] *:data-[slot=dialog-scroller]:min-h-0 *:data-[slot=dialog-scroller]:flex-1 has-data-[slot=invite-form]:*:data-[slot=dialog-scroller]:grid-rows-[auto_minmax(0,1fr)_auto]"
         // Start in the email field, not on the usage meter in the header. A
         // closed poll disables the field, so focus falls back to the default.
         initialFocus={() =>
@@ -675,8 +676,9 @@ function InviteByEmailForm({
             })}
             className={cn(
               "-mx-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2",
-              // Scrolls under the footer's edge, past the gap above it.
-              "last:-mb-6 last:pb-2",
+              // Runs into the gap above the footer so rows scroll under its
+              // edge; the padding keeps that gap when the list is short.
+              "last:-mb-6 last:pb-6",
               isDragging && "bg-accent",
             )}
           >
