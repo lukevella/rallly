@@ -255,14 +255,25 @@ export const setPollMuted = async ({
   return { ok: true as const };
 };
 
-export const deletePoll = async (
-  pollId: string,
-  spaceId: AuthorizedSpaceId,
-) => {
+export const deletePoll = async ({
+  pollId,
+  spaceId,
+  userId,
+}: {
+  pollId: string;
+  /**
+   * Required by callers that proved only the space (API keys). Callers that
+   * authorized the poll itself omit it, which also reaches polls outside
+   * any space.
+   */
+  spaceId?: AuthorizedSpaceId;
+  /** The actor, or null when it is unknown (API keys are not a person). */
+  userId: string | null;
+}) => {
   return prisma.$transaction(async (tx) => {
     // Conditional so two concurrent deletes record one transition, not two.
     const { count } = await tx.poll.updateMany({
-      where: { id: pollId, spaceId, deletedAt: null },
+      where: { id: pollId, deletedAt: null, ...(spaceId ? { spaceId } : {}) },
       data: { deleted: true, deletedAt: new Date() },
     });
 
@@ -270,9 +281,8 @@ export const deletePoll = async (
       return null;
     }
 
-    // API keys are space credentials, not a person, so the actor is unknown.
     await recordPollActivities(tx, [
-      { pollId, type: "poll_deleted", userId: null, payload: {} },
+      { pollId, type: "poll_deleted", userId, payload: {} },
     ]);
     scheduleWebhookDispatch({ pollId: pollId });
 

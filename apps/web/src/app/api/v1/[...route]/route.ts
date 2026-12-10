@@ -1642,7 +1642,8 @@ app.delete(
     const { pollId } = c.req.param();
     const { spaceId } = c.get("apiAuth");
 
-    const result = await deletePoll(pollId, spaceId);
+    // API keys are space credentials, not a person, so the actor is unknown.
+    const result = await deletePoll({ pollId, spaceId, userId: null });
 
     if (!result) {
       return c.json(

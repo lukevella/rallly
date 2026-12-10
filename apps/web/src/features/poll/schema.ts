@@ -41,6 +41,12 @@ export const setPollMutedSchema = z.object({
   muted: z.boolean(),
 });
 
+export const deletePollSchema = z.object({
+  pollId: z.string().min(1),
+  /** Where to go once the poll is gone, when the page showed that poll. */
+  redirectTo: z.literal("/polls").optional(),
+});
+
 const pollIdsSchema = z.array(z.string().min(1)).max(POLLS_BULK_DELETE_MAX_IDS);
 
 /**
