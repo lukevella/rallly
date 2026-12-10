@@ -278,6 +278,7 @@ export async function listPolls({
       disableComments: true,
       allowTentativeVotes: true,
       deadline: true,
+      maxParticipantsPerOption: true,
       user: {
         select: {
           id: true,
@@ -679,6 +680,7 @@ export async function getPollWithOptions({
       disableComments: true,
       allowTentativeVotes: true,
       deadline: true,
+      maxParticipantsPerOption: true,
       user: {
         select: {
           id: true,
@@ -764,6 +766,7 @@ export async function getPollWithAvailability({
       disableComments: true,
       allowTentativeVotes: true,
       deadline: true,
+      maxParticipantsPerOption: true,
       hideScores: true,
       requireParticipantEmail: true,
       muted: true,

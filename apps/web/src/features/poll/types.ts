@@ -19,6 +19,8 @@ export type PollDetails = {
   allowTentativeVotes: boolean;
   /** Voting ends at this instant; null: no expiry. */
   deadline: Date | null;
+  /** Yes answers an option can hold; null: unlimited. */
+  maxParticipantsPerOption: number | null;
   hideScores: boolean;
   requireParticipantEmail: boolean;
   muted: boolean;

@@ -28,6 +28,8 @@ export type PollSettingsFormData = {
   allowTentativeVotes: boolean;
   /** Local date and time as `YYYY-MM-DDTHH:mm`; empty string: no expiry. */
   deadline: string;
+  /** Empty string: unlimited. */
+  maxParticipantsPerOption: string;
 };
 
 export type NewEventData = PollDetailsData &

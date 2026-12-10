@@ -164,6 +164,7 @@ export const CreatePoll = ({
       enableComments: false,
       allowTentativeVotes: true,
       deadline: "",
+      maxParticipantsPerOption: "",
       duration: 60,
       displayTimeZone: null,
     },
@@ -302,6 +303,9 @@ export const CreatePoll = ({
               requireParticipantEmail: formData?.requireParticipantEmail,
               deadline: formData?.deadline
                 ? new Date(formData.deadline)
+                : undefined,
+              maxParticipantsPerOption: formData?.maxParticipantsPerOption
+                ? Number(formData.maxParticipantsPerOption)
                 : undefined,
               options: required(formData?.options).map((option) => ({
                 startDate: option.type === "date" ? option.date : option.start,

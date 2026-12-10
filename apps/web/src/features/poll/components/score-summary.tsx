@@ -18,6 +18,8 @@ export interface PopularityScoreProps {
    * before the poll turned the option off still count toward the total.
    */
   showTentative?: boolean;
+  /** Seats per option; the count is shown against it. Null: unlimited. */
+  maxSeats?: number | null;
 }
 
 export const ConnectedScoreSummary: React.FunctionComponent<{
@@ -35,6 +37,7 @@ export const ConnectedScoreSummary: React.FunctionComponent<{
         highScore={highScore}
         highlight={highlight}
         showTentative={poll.allowTentativeVotes}
+        maxSeats={poll.maxParticipantsPerOption}
       />
     </IfScoresVisible>
   );
@@ -73,6 +76,7 @@ const ScoreSummary: React.FunctionComponent<PopularityScoreProps> = React.memo(
     highlight,
     highScore,
     showTentative = true,
+    maxSeats = null,
   }) {
     const score = yesScore + ifNeedBeScore;
 
@@ -90,6 +94,15 @@ const ScoreSummary: React.FunctionComponent<PopularityScoreProps> = React.memo(
       >
         <User2Icon className="size-4 opacity-75" />
         <AnimatedNumber score={score} />
+        {maxSeats ? (
+          <span
+            className={cn(
+              yesScore >= maxSeats && "font-medium text-destructive",
+            )}
+          >
+            {`/${maxSeats}`}
+          </span>
+        ) : null}
         {highlight && showTentative ? (
           ifNeedBeScore > 0 ? (
             <span className="inline-block size-1.5 rounded-full bg-amber-400" />

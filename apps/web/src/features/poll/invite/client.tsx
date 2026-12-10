@@ -331,6 +331,11 @@ export function useBallotErrorMessage() {
           defaultValue:
             "The organizer has turned off if need be. Change those answers and try again.",
         });
+      case "optionFull":
+        return t("ballotErrorOptionFull", {
+          defaultValue:
+            "One of the options you chose is now full. Change your answer and try again.",
+        });
       case "tooManyRequests":
         return t("newParticipantFormErrorTooManyRequests", {
           defaultValue:

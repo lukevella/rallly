@@ -28,6 +28,7 @@ import {
   ListChecksIcon,
   MailIcon,
   MessageCircleIcon,
+  UsersIcon,
   VenetianMaskIcon,
 } from "lucide-react";
 import { useFormContext } from "react-hook-form";
@@ -147,6 +148,45 @@ export const PollSettingsForm = ({
                   id="poll-deadline"
                   type="datetime-local"
                   className="w-auto"
+                  value={field.value ?? ""}
+                  onChange={(e) => field.onChange(e.target.value)}
+                />
+              </Field>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="maxParticipantsPerOption"
+            render={({ field }) => (
+              <Field
+                orientation="responsive"
+                className="@md/field-group:gap-2 gap-4"
+              >
+                <SettingIcon>
+                  <UsersIcon />
+                </SettingIcon>
+                <FieldContent>
+                  <FieldLabel htmlFor="max-participants-per-option">
+                    <Trans
+                      i18nKey="maxParticipantsPerOptionTitle"
+                      defaults="Participant limit per option"
+                    />
+                  </FieldLabel>
+                  <FieldDescription>
+                    <Trans
+                      i18nKey="maxParticipantsPerOptionDescription"
+                      defaults="Once an option has this many yes answers, nobody else can answer yes to it. Leave empty for no limit."
+                    />
+                  </FieldDescription>
+                </FieldContent>
+                <Input
+                  id="max-participants-per-option"
+                  type="number"
+                  min={1}
+                  max={10000}
+                  step={1}
+                  inputMode="numeric"
+                  className="w-24"
                   value={field.value ?? ""}
                   onChange={(e) => field.onChange(e.target.value)}
                 />

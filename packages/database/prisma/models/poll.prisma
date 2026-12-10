@@ -66,6 +66,8 @@ model Poll {
   /// negative. Turning it off only blocks new tentative votes; existing ones
   /// are kept and stay visible.
   allowTentativeVotes     Boolean           @default(true) @map("allow_tentative_votes")
+  /// Seats per option: a participant cannot answer yes to an option that already has this many yes answers. Null: unlimited. Enforced under the poll row lock in participant writes.
+  maxParticipantsPerOption Int?             @map("max_participants_per_option")
   muted                   Boolean           @default(false)
 
   user           User?           @relation(fields: [userId], references: [id], onDelete: Cascade)

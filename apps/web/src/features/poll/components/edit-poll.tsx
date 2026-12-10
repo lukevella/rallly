@@ -96,6 +96,9 @@ function getDefaultValues({
     allowTentativeVotes: poll.allowTentativeVotes,
     requireParticipantEmail: poll.requireParticipantEmail,
     deadline: poll.deadline ? toLocalInputValue(poll.deadline) : "",
+    maxParticipantsPerOption: poll.maxParticipantsPerOption
+      ? String(poll.maxParticipantsPerOption)
+      : "",
   };
 }
 
@@ -171,6 +174,7 @@ const settingFields = [
   "allowTentativeVotes",
   "requireParticipantEmail",
   "deadline",
+  "maxParticipantsPerOption",
 ] as const;
 
 /** A date as the `YYYY-MM-DDTHH:mm` value of a datetime-local input, in the browser's zone. */
@@ -254,6 +258,9 @@ export function EditPoll({
       input.allowTentativeVotes = data.allowTentativeVotes;
       input.requireParticipantEmail = data.requireParticipantEmail;
       input.deadline = data.deadline ? new Date(data.deadline) : null;
+      input.maxParticipantsPerOption = data.maxParticipantsPerOption
+        ? Number(data.maxParticipantsPerOption)
+        : null;
     }
 
     if (!detailsChanged && !dateChanges && !settingsChanged) {

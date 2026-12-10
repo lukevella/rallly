@@ -15,9 +15,13 @@ vi.mock("@/features/webhook/mutations", () => ({
   scheduleWebhookDispatch: vi.fn(),
 }));
 
-import { addParticipant } from "./mutations";
+import { addParticipant, updateParticipantVotes } from "./mutations";
 
-const { mockQueryRaw } = vi.hoisted(() => ({ mockQueryRaw: vi.fn() }));
+const { mockQueryRaw, mockGroupBy, mockVoteDeleteMany } = vi.hoisted(() => ({
+  mockQueryRaw: vi.fn(),
+  mockGroupBy: vi.fn(),
+  mockVoteDeleteMany: vi.fn(),
+}));
 
 vi.mock("@rallly/database", () => {
   const tx = {
@@ -25,6 +29,7 @@ vi.mock("@rallly/database", () => {
     option: {
       findMany: vi.fn().mockResolvedValue([{ id: "a" }, { id: "b" }]),
     },
+    vote: { groupBy: mockGroupBy, deleteMany: mockVoteDeleteMany },
     participant: { count: vi.fn().mockResolvedValue(0), findFirst: vi.fn() },
   };
   return {
@@ -43,6 +48,7 @@ const pollRow = (overrides: Record<string, unknown> = {}) => [
     deleted: false,
     allow_tentative_votes: true,
     deadline: null,
+    max_participants_per_option: null,
     expired: false,
     ...overrides,
   },
@@ -67,5 +73,59 @@ describe("poll expiry", () => {
       ok: false,
       reason: "closed",
     });
+  });
+});
+
+describe("participant limit per option", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("refuses a yes on an option that has reached the limit", async () => {
+    mockQueryRaw.mockResolvedValue(pollRow({ max_participants_per_option: 2 }));
+    mockGroupBy.mockResolvedValue([{ optionId: "a", _count: { _all: 2 } }]);
+
+    await expect(add([{ optionId: "a", type: "yes" }])).resolves.toEqual({
+      ok: false,
+      reason: "optionFull",
+    });
+  });
+
+  it("only counts yes answers, so if need be and no never need a seat", async () => {
+    mockQueryRaw.mockResolvedValue(pollRow({ max_participants_per_option: 1 }));
+
+    await add([
+      { optionId: "a", type: "ifNeedBe" },
+      { optionId: "b", type: "no" },
+    ]).catch(() => undefined);
+
+    expect(mockGroupBy).not.toHaveBeenCalled();
+  });
+
+  it("leaves the response being edited out of the count", async () => {
+    mockQueryRaw.mockResolvedValue(pollRow({ max_participants_per_option: 1 }));
+    mockGroupBy.mockResolvedValue([]);
+
+    await updateParticipantVotes({
+      participantId: "me",
+      pollId: "p",
+      actorUserId: "u",
+      votes: [{ optionId: "a", type: "yes" }],
+    }).catch(() => undefined);
+
+    expect(mockGroupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          participantId: { not: "me" },
+          type: "yes",
+        }),
+      }),
+    );
+  });
+
+  it("does not check seats when the poll has no limit", async () => {
+    mockQueryRaw.mockResolvedValue(pollRow());
+
+    await add([{ optionId: "a", type: "yes" }]).catch(() => undefined);
+
+    expect(mockGroupBy).not.toHaveBeenCalled();
   });
 });

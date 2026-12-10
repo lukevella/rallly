@@ -163,6 +163,11 @@ export const NewParticipantForm = (props: NewParticipantModalProps) => {
         return t("newParticipantFormErrorPollFull", {
           defaultValue: "This poll is no longer accepting responses.",
         });
+      case "optionFull":
+        return t("ballotErrorOptionFull", {
+          defaultValue:
+            "One of the options you chose is now full. Change your answer and try again.",
+        });
       case "tooManyRequests":
         return t("newParticipantFormErrorTooManyRequests", {
           defaultValue:

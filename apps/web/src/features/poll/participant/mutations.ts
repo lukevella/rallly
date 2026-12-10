@@ -14,7 +14,12 @@ import { generateAccessToken } from "@/features/poll/utils";
 import type { SpaceTier } from "@/features/space/schema";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
 
-type WriteRefusal = "notFound" | "closed" | "full" | "tentativeVotesNotAllowed";
+type WriteRefusal =
+  | "notFound"
+  | "closed"
+  | "full"
+  | "tentativeVotesNotAllowed"
+  | "optionFull";
 
 class WriteRefusedError extends Error {
   constructor(public readonly reason: WriteRefusal) {
@@ -34,7 +39,10 @@ class WriteRefusedError extends Error {
 async function lockOpenPoll(
   tx: Prisma.TransactionClient,
   pollId: string,
-  votes: { type: VoteType }[],
+  votes: { optionId?: string; type: VoteType }[],
+  // The response being rewritten, whose own yes answers do not take a seat
+  // from itself.
+  participantId?: string,
 ) {
   const [poll] = await tx.$queryRaw<
     {
@@ -42,10 +50,12 @@ async function lockOpenPoll(
       deleted: boolean;
       allow_tentative_votes: boolean;
       deadline: Date | null;
+      max_participants_per_option: number | null;
       expired: boolean;
     }[]
   >`
     SELECT status, deleted, allow_tentative_votes, deadline,
+      max_participants_per_option,
       (deadline IS NOT NULL AND deadline <= (now() AT TIME ZONE 'UTC')) AS expired
     FROM polls WHERE id = ${pollId} FOR UPDATE
   `;
@@ -68,11 +78,65 @@ async function lockOpenPoll(
     throw new WriteRefusedError("closed");
   }
 
+  if (poll.max_participants_per_option !== null) {
+    await assertSeatsAvailable(tx, {
+      pollId,
+      participantId,
+      max: poll.max_participants_per_option,
+      votes,
+    });
+  }
+
   if (
     !poll.allow_tentative_votes &&
     votes.some((vote) => vote.type === "ifNeedBe")
   ) {
     throw new WriteRefusedError("tentativeVotesNotAllowed");
+  }
+}
+
+/**
+ * Refuses a "yes" on an option whose seats are taken. Only "yes" takes a
+ * seat: "if need be" is tentative and "no" is a refusal. Counted under the
+ * poll row lock, so two responses cannot both take the last seat. The
+ * response being rewritten is left out of the count, so keeping a seat it
+ * already holds always succeeds.
+ */
+async function assertSeatsAvailable(
+  tx: Prisma.TransactionClient,
+  {
+    pollId,
+    participantId,
+    max,
+    votes,
+  }: {
+    pollId: string;
+    participantId?: string;
+    max: number;
+    votes: { optionId?: string; type: VoteType }[];
+  },
+) {
+  const wanted = votes.flatMap((vote) =>
+    vote.type === "yes" && vote.optionId ? [vote.optionId] : [],
+  );
+
+  if (wanted.length === 0) {
+    return;
+  }
+
+  const taken = await tx.vote.groupBy({
+    by: ["optionId"],
+    where: {
+      pollId,
+      type: "yes",
+      optionId: { in: wanted },
+      ...(participantId && { participantId: { not: participantId } }),
+    },
+    _count: { _all: true },
+  });
+
+  if (taken.some((row) => row._count._all >= max)) {
+    throw new WriteRefusedError("optionFull");
   }
 }
 
@@ -309,7 +373,7 @@ export async function updateParticipantVotes({
 }): Promise<EditParticipantResult> {
   try {
     await prisma.$transaction(async (tx) => {
-      await lockOpenPoll(tx, pollId, votes);
+      await lockOpenPoll(tx, pollId, votes, participantId);
       await assertParticipantInPoll(tx, participantId, pollId);
 
       await tx.vote.deleteMany({ where: { participantId } });

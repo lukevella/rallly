@@ -137,6 +137,7 @@ export const polls = router({
             "Deadline is in the past",
           )
           .optional(),
+        maxParticipantsPerOption: z.number().int().min(1).max(10000).optional(),
         options: z
           .object({
             startDate: wallTimeInput,
@@ -273,6 +274,7 @@ export const polls = router({
               hideScores: input.hideScores,
               requireParticipantEmail: input.requireParticipantEmail,
               deadline: input.deadline,
+              maxParticipantsPerOption: input.maxParticipantsPerOption,
               spaceId,
             },
           });
@@ -404,8 +406,15 @@ export const polls = router({
         allowTentativeVotes: z.boolean().optional(),
         hideScores: z.boolean().optional(),
         requireParticipantEmail: z.boolean().optional(),
-        // null clears the deadline
+        // null clears the deadline / the cap
         deadline: z.date().nullable().optional(),
+        maxParticipantsPerOption: z
+          .number()
+          .int()
+          .min(1)
+          .max(10000)
+          .nullable()
+          .optional(),
       }),
     )
     .use(requireUserMiddleware)
@@ -727,6 +736,7 @@ export const polls = router({
             allowTentativeVotes: input.allowTentativeVotes,
             requireParticipantEmail: input.requireParticipantEmail,
             deadline: input.deadline,
+            maxParticipantsPerOption: input.maxParticipantsPerOption,
             kind,
           },
         });
