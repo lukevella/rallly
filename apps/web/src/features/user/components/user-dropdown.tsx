@@ -34,7 +34,13 @@ import { Trans, useTranslation } from "@/i18n/client";
 import { signOut } from "@/lib/auth-client";
 import { useTheme } from "@/lib/theme";
 
-export const UserDropdown = ({ className }: { className?: string }) => {
+export const UserDropdown = ({
+  className,
+  redirectTo = "/new",
+}: {
+  className?: string;
+  redirectTo?: string;
+}) => {
   const { t } = useTranslation();
   const { user } = useUser();
   const router = useRouter();
@@ -43,7 +49,7 @@ export const UserDropdown = ({ className }: { className?: string }) => {
   if (!user || user.isGuest) {
     return (
       <Link
-        href={`/login?redirectTo=${encodeURIComponent("/new")}`}
+        href={`/login?redirectTo=${encodeURIComponent(redirectTo)}`}
         className={buttonVariants({ variant: "ghost" })}
       >
         <Trans i18nKey="login" defaults="Login" />
