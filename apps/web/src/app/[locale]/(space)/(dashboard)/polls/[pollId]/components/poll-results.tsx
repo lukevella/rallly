@@ -450,25 +450,31 @@ function SegmentNames({
 }
 
 /**
- * Share of respondents available: yes first, then if need be. Hovering a
- * segment names who answered that way; the counts popover is the accessible
- * route to the same list, so the bar stays hidden from assistive technology.
+ * Share of respondents available: yes first, then if need be, with the
+ * empty track standing for no. Hovering a segment names who answered that
+ * way; the counts popover is the accessible route to the same list, so the
+ * bar stays hidden from assistive technology.
  */
 export function AvailabilityBar({
   yes,
   ifNeedBe,
+  no,
   total,
   participantsById,
 }: {
   yes: string[];
   ifNeedBe: string[];
+  no: string[];
   total: number;
   participantsById: Map<string, { name: string; image: string | null }>;
 }) {
   const available = yes.length + ifNeedBe.length;
   return (
-    <StackedProgress aria-hidden="true">
-      <StackedProgressFill value={total > 0 ? available / total : 0}>
+    <StackedProgress aria-hidden="true" className="flex">
+      <StackedProgressFill
+        value={total > 0 ? available / total : 0}
+        className="shrink-0"
+      >
         {yes.length > 0 ? (
           <SegmentNames
             ids={yes}
@@ -491,6 +497,14 @@ export function AvailabilityBar({
           />
         ) : null}
       </StackedProgressFill>
+      {no.length > 0 ? (
+        <SegmentNames
+          ids={no}
+          type="no"
+          participantsById={participantsById}
+          segment={<div className="h-full grow" />}
+        />
+      ) : null}
     </StackedProgress>
   );
 }
@@ -704,6 +718,7 @@ function ResultsList({
           <AvailabilityBar
             yes={option.votes.yes}
             ifNeedBe={option.votes.ifNeedBe}
+            no={option.votes.no}
             total={total}
             participantsById={participantsById}
           />
