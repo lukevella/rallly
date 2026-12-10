@@ -16,6 +16,7 @@ import ManagePoll from "@/features/poll/components/manage-poll";
 import { LegacyPollContextProvider } from "@/features/poll/components/poll-context-provider";
 import { PollPageShell } from "@/features/poll/components/poll-page-shell";
 import { PollPrimaryActions } from "@/features/poll/components/poll-primary-actions";
+import { UserDropdown } from "@/features/user/components/user-dropdown";
 import { Trans } from "@/i18n/client";
 
 const AdminControls = () => {
@@ -30,6 +31,7 @@ const AdminControls = () => {
 const Layout = ({ children }: React.PropsWithChildren) => {
   const poll = usePoll();
   const pollLink = `/poll/${poll.id}`;
+  const editLink = `${pollLink}/edit`;
   const pathname = usePathname();
   return (
     <PollPageShell
@@ -63,7 +65,13 @@ const Layout = ({ children }: React.PropsWithChildren) => {
           </BreadcrumbList>
         </Breadcrumb>
       }
-      actions={<AdminControls />}
+      actions={
+        pathname === editLink ? (
+          <UserDropdown redirectTo={editLink} />
+        ) : (
+          <AdminControls />
+        )
+      }
     >
       {children}
     </PollPageShell>
