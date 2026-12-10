@@ -130,6 +130,13 @@ export const polls = router({
         disableComments: z.boolean().optional(),
         allowTentativeVotes: z.boolean().optional(),
         requireParticipantEmail: z.boolean().optional(),
+        deadline: z
+          .date()
+          .refine(
+            (date) => date.getTime() > Date.now(),
+            "Deadline is in the past",
+          )
+          .optional(),
         options: z
           .object({
             startDate: wallTimeInput,
@@ -265,6 +272,7 @@ export const polls = router({
               allowTentativeVotes: input.allowTentativeVotes,
               hideScores: input.hideScores,
               requireParticipantEmail: input.requireParticipantEmail,
+              deadline: input.deadline,
               spaceId,
             },
           });
@@ -396,6 +404,8 @@ export const polls = router({
         allowTentativeVotes: z.boolean().optional(),
         hideScores: z.boolean().optional(),
         requireParticipantEmail: z.boolean().optional(),
+        // null clears the deadline
+        deadline: z.date().nullable().optional(),
       }),
     )
     .use(requireUserMiddleware)
@@ -512,6 +522,7 @@ export const polls = router({
             disableComments: true,
             allowTentativeVotes: true,
             requireParticipantEmail: true,
+            deadline: true,
             status: true,
             closedReason: true,
             userId: true,
@@ -575,9 +586,17 @@ export const polls = router({
         // transition is conditional so concurrent modifies can't both record
         // a poll_reopened event. An organizer at the active poll limit keeps
         // the edit but not the reopen; reopening by hand explains the limit.
+        // The same goes for a poll closed by its deadline when the organizer
+        // moves the deadline into the future. New dates do not reopen a poll
+        // whose deadline has passed: the cron job would close it again.
+        const now = new Date();
+        const deadlinePassed = !!prior.deadline && prior.deadline <= now;
+        const deadlineExtended =
+          deadlinePassed && !!input.deadline && input.deadline > now;
         let reopened = false;
         if (
-          newOptions.some(optionEndsInFuture) &&
+          (deadlineExtended ||
+            (newOptions.some(optionEndsInFuture) && !deadlinePassed)) &&
           prior.status === "closed" &&
           prior.closedReason === "auto" &&
           (!prior.userId ||
@@ -707,6 +726,7 @@ export const polls = router({
             disableComments: input.disableComments,
             allowTentativeVotes: input.allowTentativeVotes,
             requireParticipantEmail: input.requireParticipantEmail,
+            deadline: input.deadline,
             kind,
           },
         });

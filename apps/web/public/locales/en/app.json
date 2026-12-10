@@ -969,6 +969,8 @@
   "pollCreatedDialogManagePoll": "Manage poll",
   "pollCreatedDialogTitle": "Poll created",
   "pollCreatedDialogViewInvitePage": "View invite page",
+  "pollDeadlineDescription": "The poll closes automatically at this date and time. Leave empty to keep it open.",
+  "pollDeadlineTitle": "Expiry",
   "pollDeleted": "Poll deleted",
   "pollDeletedDescription": "It may have been deleted by its creator or removed after a period of inactivity.",
   "pollDeletedTitle": "This poll has been deleted",

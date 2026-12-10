@@ -26,6 +26,8 @@ export type PollSettingsFormData = {
   hideScores: boolean;
   enableComments: boolean;
   allowTentativeVotes: boolean;
+  /** Local date and time as `YYYY-MM-DDTHH:mm`; empty string: no expiry. */
+  deadline: string;
 };
 
 export type NewEventData = PollDetailsData &

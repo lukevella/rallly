@@ -277,6 +277,7 @@ export async function listPolls({
       hideScores: true,
       disableComments: true,
       allowTentativeVotes: true,
+      deadline: true,
       user: {
         select: {
           id: true,
@@ -677,6 +678,7 @@ export async function getPollWithOptions({
       hideScores: true,
       disableComments: true,
       allowTentativeVotes: true,
+      deadline: true,
       user: {
         select: {
           id: true,
@@ -761,6 +763,7 @@ export async function getPollWithAvailability({
       hideParticipants: true,
       disableComments: true,
       allowTentativeVotes: true,
+      deadline: true,
       hideScores: true,
       requireParticipantEmail: true,
       muted: true,

@@ -37,9 +37,16 @@ async function lockOpenPoll(
   votes: { type: VoteType }[],
 ) {
   const [poll] = await tx.$queryRaw<
-    { status: string; deleted: boolean; allow_tentative_votes: boolean }[]
+    {
+      status: string;
+      deleted: boolean;
+      allow_tentative_votes: boolean;
+      deadline: Date | null;
+      expired: boolean;
+    }[]
   >`
-    SELECT status, deleted, allow_tentative_votes
+    SELECT status, deleted, allow_tentative_votes, deadline,
+      (deadline IS NOT NULL AND deadline <= (now() AT TIME ZONE 'UTC')) AS expired
     FROM polls WHERE id = ${pollId} FOR UPDATE
   `;
 
@@ -51,6 +58,13 @@ async function lockOpenPoll(
   // and not only in the client, which hides the form via
   // `canAddNewParticipant` and `canEditParticipant`.
   if (poll.status !== "open") {
+    throw new WriteRefusedError("closed");
+  }
+
+  // The cron job closes expired polls only every so often, so the deadline
+  // is enforced here too: a write after it is refused even while the poll
+  // still reads as open.
+  if (poll.expired) {
     throw new WriteRefusedError("closed");
   }
 

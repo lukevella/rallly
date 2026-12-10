@@ -163,6 +163,7 @@ export const CreatePoll = ({
       requireParticipantEmail: true,
       enableComments: false,
       allowTentativeVotes: true,
+      deadline: "",
       duration: 60,
       displayTimeZone: null,
     },
@@ -299,6 +300,9 @@ export const CreatePoll = ({
               hideScores: formData?.hideScores,
               allowTentativeVotes: formData?.allowTentativeVotes,
               requireParticipantEmail: formData?.requireParticipantEmail,
+              deadline: formData?.deadline
+                ? new Date(formData.deadline)
+                : undefined,
               options: required(formData?.options).map((option) => ({
                 startDate: option.type === "date" ? option.date : option.start,
                 endDate: option.type === "timeSlot" ? option.end : undefined,

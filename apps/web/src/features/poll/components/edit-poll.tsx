@@ -95,6 +95,7 @@ function getDefaultValues({
     enableComments: !poll.disableComments,
     allowTentativeVotes: poll.allowTentativeVotes,
     requireParticipantEmail: poll.requireParticipantEmail,
+    deadline: poll.deadline ? toLocalInputValue(poll.deadline) : "",
   };
 }
 
@@ -169,7 +170,14 @@ const settingFields = [
   "enableComments",
   "allowTentativeVotes",
   "requireParticipantEmail",
+  "deadline",
 ] as const;
+
+/** A date as the `YYYY-MM-DDTHH:mm` value of a datetime-local input, in the browser's zone. */
+function toLocalInputValue(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 /**
  * The whole poll as one form, laid out like the create page and filled with
@@ -245,6 +253,7 @@ export function EditPoll({
       input.disableComments = !data.enableComments;
       input.allowTentativeVotes = data.allowTentativeVotes;
       input.requireParticipantEmail = data.requireParticipantEmail;
+      input.deadline = data.deadline ? new Date(data.deadline) : null;
     }
 
     if (!detailsChanged && !dateChanges && !settingsChanged) {

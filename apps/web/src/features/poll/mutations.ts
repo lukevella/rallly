@@ -494,16 +494,23 @@ export async function autoClosePolls({
   const startedAt = Date.now();
   let totalClosed = 0;
 
+  // Due when the organizer's deadline has passed, or when every option has
+  // ended. Both close with reason "auto".
   const isDue = Prisma.sql`
     p.status = 'open'
     AND p.deleted = false
-    AND EXISTS (SELECT 1 FROM options o WHERE o.poll_id = p.id)
-    AND NOT EXISTS (
-      SELECT 1 FROM options o
-      WHERE o.poll_id = p.id
-        AND o.start_time + (CASE WHEN o.duration_minutes = 0
-              THEN interval '24 hours'
-              ELSE make_interval(mins => o.duration_minutes) END) > (now() AT TIME ZONE 'UTC')
+    AND (
+      (p.deadline IS NOT NULL AND p.deadline <= (now() AT TIME ZONE 'UTC'))
+      OR (
+        EXISTS (SELECT 1 FROM options o WHERE o.poll_id = p.id)
+        AND NOT EXISTS (
+          SELECT 1 FROM options o
+          WHERE o.poll_id = p.id
+            AND o.start_time + (CASE WHEN o.duration_minutes = 0
+                  THEN interval '24 hours'
+                  ELSE make_interval(mins => o.duration_minutes) END) > (now() AT TIME ZONE 'UTC')
+        )
+      )
     )
   `;
 

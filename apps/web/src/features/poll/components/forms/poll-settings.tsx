@@ -12,6 +12,7 @@ import {
   FieldSet,
 } from "@rallly/ui/field";
 import { FormField } from "@rallly/ui/form";
+import { Input } from "@rallly/ui/input";
 import {
   Select,
   SelectContent,
@@ -23,6 +24,7 @@ import { Switch } from "@rallly/ui/switch";
 import { VoteIcon } from "@rallly/ui/vote-icon";
 import {
   BarChart2Icon,
+  CalendarClockIcon,
   ListChecksIcon,
   MailIcon,
   MessageCircleIcon,
@@ -115,6 +117,38 @@ export const PollSettingsForm = ({
                   id="require-participant-email"
                   checked={!!field.value}
                   onCheckedChange={field.onChange}
+                />
+              </Field>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="deadline"
+            render={({ field }) => (
+              <Field
+                orientation="responsive"
+                className="@md/field-group:gap-2 gap-4"
+              >
+                <SettingIcon>
+                  <CalendarClockIcon />
+                </SettingIcon>
+                <FieldContent>
+                  <FieldLabel htmlFor="poll-deadline">
+                    <Trans i18nKey="pollDeadlineTitle" defaults="Expiry" />
+                  </FieldLabel>
+                  <FieldDescription>
+                    <Trans
+                      i18nKey="pollDeadlineDescription"
+                      defaults="The poll closes automatically at this date and time. Leave empty to keep it open."
+                    />
+                  </FieldDescription>
+                </FieldContent>
+                <Input
+                  id="poll-deadline"
+                  type="datetime-local"
+                  className="w-auto"
+                  value={field.value ?? ""}
+                  onChange={(e) => field.onChange(e.target.value)}
                 />
               </Field>
             )}

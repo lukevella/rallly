@@ -17,6 +17,8 @@ export type PollDetails = {
   hideParticipants: boolean;
   disableComments: boolean;
   allowTentativeVotes: boolean;
+  /** Voting ends at this instant; null: no expiry. */
+  deadline: Date | null;
   hideScores: boolean;
   requireParticipantEmail: boolean;
   muted: boolean;

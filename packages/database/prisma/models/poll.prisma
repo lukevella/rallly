@@ -33,6 +33,7 @@ model Poll {
   id                      String            @id @unique @map("id")
   createdAt               DateTime          @default(now()) @map("created_at")
   updatedAt               DateTime          @updatedAt @map("updated_at")
+  /// Voting stops at this instant: the cron job closes the poll (closedReason auto) and participant writes are refused from then on. Null: no expiry.
   deadline                DateTime?
   title                   String
   description             String?
