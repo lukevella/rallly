@@ -48,10 +48,7 @@ export function AdminBar({
         {loggedIn ? (
           <Trans i18nKey="manage" defaults="Manage" />
         ) : (
-          <Trans
-            i18nKey="voteAdminBarLogInToManage"
-            defaults="Log in to manage"
-          />
+          <Trans i18nKey="logInToManage" defaults="Log in to manage" />
         )}
       </Link>
     </aside>

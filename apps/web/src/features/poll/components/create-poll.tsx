@@ -132,6 +132,9 @@ export const CreatePoll = ({
   const { user, createGuestIfNeeded } = useUser();
   const isLoggedIn = !!user && !user.isGuest;
   const [createdPollId, setCreatedPollId] = React.useState<string | null>(null);
+  const [createdPollDetails, setCreatedPollDetails] = React.useState<
+    React.ComponentProps<typeof PollCreatedDialog>["details"] | null
+  >(null);
   // There is no CSS selector for "sticky element is stuck": a sentinel after
   // the bar tells us when it has settled into its natural resting position.
   const [isDocked, setIsDocked] = React.useState(false);
@@ -283,17 +286,18 @@ export const CreatePoll = ({
               );
               return;
             }
+            const zones = toPollTimeZones({
+              options: formData?.options ?? [],
+              timeZone:
+                formData?.timeZone || user?.timeZone || getBrowserTimeZone(),
+              displayTimeZone: formData?.displayTimeZone ?? null,
+            });
             const res = await makePoll.mutateAsync({
               title: title,
               location: formData?.location?.trim(),
               conferencing: toPollConferencing(formData),
               description: formData?.description?.trim(),
-              ...toPollTimeZones({
-                options: formData?.options ?? [],
-                timeZone:
-                  formData?.timeZone || user?.timeZone || getBrowserTimeZone(),
-                displayTimeZone: formData?.displayTimeZone ?? null,
-              }),
+              ...zones,
               hideParticipants: formData?.hideParticipants,
               disableComments: !formData?.enableComments,
               hideScores: formData?.hideScores,
@@ -310,6 +314,15 @@ export const CreatePoll = ({
               // alone is not enough — reset the form so defaults get persisted
               clear();
               form.reset();
+              setCreatedPollDetails({
+                allowTentativeVotes: formData.allowTentativeVotes,
+                requireParticipantEmail: formData.requireParticipantEmail,
+                disableComments: !formData.enableComments,
+                hideParticipants: formData.hideParticipants,
+                hideScores: formData.hideScores,
+                convertsTimeZones:
+                  zones.timeZone !== null && !zones.displayTimeZone,
+              });
               setCreatedPollId(res.data.id);
               if (isLoggedIn) {
                 // The poll's page carries the invite link and the ways to
@@ -386,8 +399,11 @@ export const CreatePoll = ({
             scaling, so give it height inside the resting zone. */}
         <div ref={sentinelRef} className="-mt-6 h-6" aria-hidden="true" />
       </main>
-      {createdPollId && !isLoggedIn ? (
-        <PollCreatedDialog pollId={createdPollId} />
+      {createdPollId && createdPollDetails && !isLoggedIn ? (
+        <PollCreatedDialog
+          pollId={createdPollId}
+          details={createdPollDetails}
+        />
       ) : null}
     </Form>
   );

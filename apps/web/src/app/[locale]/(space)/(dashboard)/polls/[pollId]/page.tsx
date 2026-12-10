@@ -1,5 +1,7 @@
 import { cookies } from "next/headers";
 import { Trans } from "react-i18next/TransWithoutContext";
+import { InvitePagePreview } from "@/features/poll/components/invite-page-preview";
+import { PollDetails } from "@/features/poll/components/poll-details";
 import {
   loadEmailInviteUsage,
   loadPollInvites,
@@ -8,8 +10,6 @@ import { toPollInviteListItem } from "@/features/poll/invite/utils";
 import { loadManagedPoll } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { getTranslation } from "@/i18n/server";
-import { InvitePagePreview } from "./components/invite-page-preview";
-import { PollDetails } from "./components/poll-details";
 import { PollInvitees } from "./components/poll-invitees";
 import { PollAdminProvider } from "./components/poll-page-shell";
 import { PollParticipants } from "./components/poll-participants";
@@ -79,7 +79,20 @@ export default async function Page({
           inviteLink={poll.inviteLink}
           event={poll.event}
           floating={poll.floating}
-          details={<PollDetails poll={poll} />}
+          details={
+            <PollDetails
+              allowTentativeVotes={poll.allowTentativeVotes}
+              requireParticipantEmail={poll.requireParticipantEmail}
+              disableComments={poll.disableComments}
+              hideParticipants={poll.hideParticipants}
+              hideScores={poll.hideScores}
+              convertsTimeZones={
+                poll.options.some((option) => option.duration > 0) &&
+                !poll.floating &&
+                !poll.displayTimeZone
+              }
+            />
+          }
           preview={<InvitePagePreview inviteLink={poll.inviteLink} />}
         />
       </div>
