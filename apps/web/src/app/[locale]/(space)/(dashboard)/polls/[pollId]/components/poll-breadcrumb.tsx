@@ -41,15 +41,19 @@ export function PollBreadcrumb({
             render={<Link href="/polls" />}
           >
             <ArrowLeftIcon aria-hidden="true" className="size-4" />
-            <Trans i18nKey="polls" defaults="Polls" />
+            <span className="max-md:sr-only">
+              <Trans i18nKey="polls" defaults="Polls" />
+            </span>
           </BreadcrumbLink>
         </BreadcrumbItem>
         {title ? (
           <>
-            <BreadcrumbSeparator className={cn("shrink-0", fade)} />
+            <BreadcrumbSeparator
+              className={cn("shrink-0 max-md:hidden", fade)}
+            />
             <BreadcrumbItem className={cn("min-w-0 gap-3", fade)}>
               <BreadcrumbPage className="truncate">{title}</BreadcrumbPage>
-              {status}
+              {status ? <span className="max-md:hidden">{status}</span> : null}
             </BreadcrumbItem>
           </>
         ) : null}
