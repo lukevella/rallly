@@ -1,5 +1,6 @@
 "use client";
 
+import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { cn } from "@rallly/ui";
 import { Badge } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
@@ -24,6 +25,7 @@ import { Skeleton } from "@rallly/ui/skeleton";
 import { toast } from "@rallly/ui/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import { shortUrl } from "@rallly/utils/absolute-url";
+import { useMutation } from "@tanstack/react-query";
 import {
   createColumnHelper,
   getCoreRowModel,
@@ -57,6 +59,7 @@ import {
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { showPayWall, useIsFree } from "@/features/billing/client";
 import { ProBadge } from "@/features/billing/components/pro-badge";
+import { deletePollAction } from "@/features/poll/actions";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
 import { PollStatusLabel } from "@/features/poll/components/poll-status-label";
 import {
@@ -140,12 +143,12 @@ function PollRowActions({
   const duplicateDialog = useDialog();
   // The list and the status counts are server rendered, so refresh them.
   const refresh = { onSuccess: () => router.refresh() };
-  const deletePoll = trpc.polls.markAsDeleted.useMutation({
-    onSuccess: () => {
-      forget(id);
-      router.refresh();
-    },
-  });
+  // The action refreshes the server rendered list itself.
+  const deletePoll = useMutation(
+    mutationOptions(deletePollAction, {
+      onSuccess: () => forget(id),
+    }),
+  );
   const closePoll = trpc.polls.close.useMutation(refresh);
   const reopenPoll = trpc.polls.reopen.useMutation();
   return (

@@ -931,51 +931,6 @@ export const polls = router({
 
       return { ok: true as const };
     }),
-  markAsDeleted: possiblyPublicProcedure
-    .input(
-      z.object({
-        pollId: z.string(),
-      }),
-    )
-    .use(requireUserMiddleware)
-    .mutation(async ({ input: { pollId }, ctx }) => {
-      const hasAccess = await hasPollAdminAccess(pollId, ctx.user.id);
-
-      if (!hasAccess) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "You are not allowed to mark this poll as deleted",
-        });
-      }
-
-      await prisma.$transaction(async (tx) => {
-        // Guarded so a repeated delete records one transition, not two.
-        const { count } = await tx.poll.updateMany({
-          where: { id: pollId, deleted: false },
-          data: { deleted: true, deletedAt: new Date() },
-        });
-        if (count === 0) {
-          return;
-        }
-        await recordPollActivities(tx, [
-          {
-            pollId,
-            type: "poll_deleted",
-            userId: ctx.user.id,
-            payload: {},
-          },
-        ]);
-        scheduleWebhookDispatch({ pollId: pollId });
-      });
-
-      // Track poll deletion analytics
-      track(ctx.user, {
-        event: "poll_delete",
-        groups: {
-          poll: pollId,
-        },
-      });
-    }),
   // END LEGACY ROUTES
   get: publicProcedure
     .input(

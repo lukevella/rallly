@@ -1,18 +1,28 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 
+import { hasPollAdminAccess } from "@/features/poll/data";
 import {
   adoptOrphanedPolls,
+  deletePoll,
   deletePolls,
   setPollMuted,
 } from "@/features/poll/mutations";
-import { deletePollsSchema, setPollMutedSchema } from "@/features/poll/schema";
+import {
+  deletePollSchema,
+  deletePollsSchema,
+  setPollMutedSchema,
+} from "@/features/poll/schema";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { createSpaceContentScope } from "@/features/space/utils";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
-import { authActionClient } from "@/lib/safe-action/server";
+import {
+  anyUserActionClient,
+  authActionClient,
+} from "@/lib/safe-action/server";
 
 export const setPollMutedAction = authActionClient
   .metadata({ actionName: "set_poll_muted" })
@@ -68,6 +78,39 @@ export const adoptOrphanedPollsAction = authActionClient
       spaceId: space.id,
       source: "poll_page",
     });
+
+    refresh();
+  });
+
+// Guests own the polls they created outside any space, so they can delete
+// them too.
+export const deletePollAction = anyUserActionClient
+  .metadata({ actionName: "delete_poll" })
+  .inputSchema(deletePollSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const { pollId, redirectTo } = parsedInput;
+
+    if (!(await hasPollAdminAccess(pollId, ctx.user.id))) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "You are not allowed to delete this poll",
+      });
+    }
+
+    const deleted = await deletePoll({ pollId, userId: ctx.user.id });
+
+    if (deleted) {
+      track(ctx.user, {
+        event: "poll_delete",
+        groups: { poll: pollId },
+      });
+    }
+
+    // Leaving on the server: the action's response would otherwise re-render
+    // the page of the poll that no longer exists.
+    if (redirectTo) {
+      redirect(redirectTo);
+    }
 
     refresh();
   });
