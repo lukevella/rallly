@@ -19,7 +19,10 @@ import { getActiveSpaceForUser } from "@/features/space/data";
 import { createSpaceContentScope } from "@/features/space/utils";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
-import { authActionClient } from "@/lib/safe-action/server";
+import {
+  anyUserActionClient,
+  authActionClient,
+} from "@/lib/safe-action/server";
 
 export const setPollMutedAction = authActionClient
   .metadata({ actionName: "set_poll_muted" })
@@ -79,7 +82,9 @@ export const adoptOrphanedPollsAction = authActionClient
     refresh();
   });
 
-export const deletePollAction = authActionClient
+// Guests own the polls they created outside any space, so they can delete
+// them too.
+export const deletePollAction = anyUserActionClient
   .metadata({ actionName: "delete_poll" })
   .inputSchema(deletePollSchema)
   .action(async ({ ctx, parsedInput }) => {
