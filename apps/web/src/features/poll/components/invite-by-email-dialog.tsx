@@ -92,8 +92,9 @@ export function InviteByEmailDialog({
     <Dialog {...dialogProps} disablePointerDismissal>
       <DialogContent
         size="lg"
-        // Grows with the list up to a cap, then the list scrolls.
-        className="max-h-[min(100%,--spacing(140))] *:data-[slot=dialog-scroller]:min-h-0 *:data-[slot=dialog-scroller]:flex-1 has-data-[slot=invite-form]:*:data-[slot=dialog-scroller]:grid-rows-[auto_minmax(0,1fr)_auto]"
+        // The form grows with the list up to a cap, then the list scrolls.
+        // Other states (the limit view) only stop at the viewport.
+        className="max-h-full has-data-[slot=invite-form]:max-h-[min(100%,--spacing(140))] *:data-[slot=dialog-scroller]:min-h-0 *:data-[slot=dialog-scroller]:flex-1 has-data-[slot=invite-form]:*:data-[slot=dialog-scroller]:grid-rows-[auto_minmax(0,1fr)_auto]"
         // Start in the email field, not on the usage meter in the header. A
         // closed poll disables the field, so focus falls back to the default.
         initialFocus={() =>

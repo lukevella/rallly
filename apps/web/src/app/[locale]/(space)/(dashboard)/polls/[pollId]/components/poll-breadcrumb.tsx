@@ -37,7 +37,8 @@ export function PollBreadcrumb({
       <BreadcrumbList className="flex-nowrap">
         <BreadcrumbItem className="shrink-0">
           <BreadcrumbLink
-            className="flex items-center gap-x-2"
+            // A 36px tap target on a phone, where only the arrow shows.
+            className="flex items-center gap-x-2 max-md:-m-2.5 max-md:p-2.5"
             render={<Link href="/polls" />}
           >
             <ArrowLeftIcon aria-hidden="true" className="size-4" />
