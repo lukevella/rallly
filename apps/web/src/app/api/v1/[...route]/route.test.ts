@@ -2596,10 +2596,11 @@ describe("API v1 - /polls", () => {
       expect(json.data.id).toBe("test-poll-id");
       expect(json.data.deleted).toBe(true);
 
-      expect(mockDeletePoll).toHaveBeenCalledWith(
-        "test-poll-id",
-        "test-space-id",
-      );
+      expect(mockDeletePoll).toHaveBeenCalledWith({
+        pollId: "test-poll-id",
+        spaceId: "test-space-id",
+        userId: null,
+      });
     });
 
     it("should return 404 when poll not found", async () => {
