@@ -40,6 +40,7 @@ import { isAtOpenPollLimit } from "@/features/poll/limit/utils";
 import { useUser } from "@/features/user/client";
 import { UserDropdown } from "@/features/user/components/user-dropdown";
 import { Trans, useTranslation } from "@/i18n/client";
+import { wallTimeDiffInMinutes } from "@/lib/datetime/wall-time";
 import { createSessionStorage } from "@/lib/session-storage";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import { trpc } from "@/trpc/client";
@@ -320,8 +321,16 @@ export const CreatePoll = ({
                 disableComments: !formData.enableComments,
                 hideParticipants: formData.hideParticipants,
                 hideScores: formData.hideScores,
+                // As the poll's page decides it: a time poll is one with an
+                // option that lasts, and a floating poll never converts.
                 convertsTimeZones:
-                  zones.timeZone !== null && !zones.displayTimeZone,
+                  formData.options.some(
+                    (option) =>
+                      option.type === "timeSlot" &&
+                      wallTimeDiffInMinutes(option.start, option.end) > 0,
+                  ) &&
+                  zones.timeZone !== null &&
+                  !zones.displayTimeZone,
               });
               setCreatedPollId(res.data.id);
               if (isLoggedIn) {

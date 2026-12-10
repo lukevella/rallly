@@ -81,8 +81,8 @@ export function CopyInviteLinkButton({
               defaultValue: "Copy invite link",
             })}
             onClick={() => {
-              onCopy?.();
               if (copy(inviteLink)) {
+                onCopy?.();
                 setCopied(true);
                 clearTimeout(timeout.current);
                 timeout.current = setTimeout(() => setCopied(false), 2000);
