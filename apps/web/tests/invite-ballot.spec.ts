@@ -592,7 +592,7 @@ test.describe("invite ballot", () => {
     await prisma.user.deleteMany({ where: { email } });
   });
 
-  test("a guest who created the poll is asked to log in to manage it", async ({
+  test("a guest who created the poll manages it from the legacy page", async ({
     page,
   }) => {
     const newPollPage = new NewPollPage(page);
@@ -604,8 +604,8 @@ test.describe("invite ballot", () => {
     await page.goto(`/invite/${pollId}`);
     const bar = page.getByRole("complementary", { name: "Manage access" });
     await expect(
-      bar.getByRole("link", { name: "Log in to manage" }),
-    ).toHaveAttribute("href", `/polls/${pollId}`);
+      bar.getByRole("link", { name: "Manage", exact: true }),
+    ).toHaveAttribute("href", `/poll/${pollId}`);
     await prisma.poll.deleteMany({ where: { id: pollId } });
   });
 

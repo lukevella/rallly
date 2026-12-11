@@ -695,7 +695,6 @@
   "logInOrSignUp": "Log in or sign up",
   "loginOrSignUpDescription": "Log in to your account or create a new one",
   "loginTitle": "Welcome",
-  "logInToManage": "Log in to manage",
   "loginVerifyCheckEmail": "If an account exists with this email, you will receive a verification code at <b>{email}</b>",
   "loginWithAnotherAccount": "Login with another account",
   "loginWithEmail": "Login with email",

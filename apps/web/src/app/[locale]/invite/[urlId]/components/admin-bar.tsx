@@ -33,11 +33,10 @@ export function AdminBar({
           />
         </span>
       </p>
-      {/* A guest is sent to log in first, which moves the poll to their
-          account. */}
+      {/* Guests manage from the legacy admin page until it is retired. */}
       <Link
         className={buttonVariants()}
-        href={`/polls/${pollId}`}
+        href={loggedIn ? `/polls/${pollId}` : `/poll/${pollId}`}
         onClick={() =>
           posthog?.capture("poll_vote:admin_bar_manage_click", {
             poll_id: pollId,
@@ -45,11 +44,7 @@ export function AdminBar({
           })
         }
       >
-        {loggedIn ? (
-          <Trans i18nKey="manage" defaults="Manage" />
-        ) : (
-          <Trans i18nKey="logInToManage" defaults="Log in to manage" />
-        )}
+        <Trans i18nKey="manage" defaults="Manage" />
       </Link>
     </aside>
   );
