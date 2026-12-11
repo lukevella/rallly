@@ -12,24 +12,37 @@ import {
 } from "@rallly/ui/dialog";
 import { shortUrl } from "@rallly/utils/absolute-url";
 import { ExternalLinkIcon } from "lucide-react";
+import type React from "react";
 import { Link } from "@/components/link";
-import { InviteLinkRow } from "@/features/poll/components/invite-link-row";
+import {
+  CopyInviteLinkButton,
+  InvitePageCard,
+} from "@/features/poll/components/invite-page-card";
+import { InvitePagePreview } from "@/features/poll/components/invite-page-preview";
+import { PollDetails } from "@/features/poll/components/poll-details";
 import { Trans } from "@/i18n/client";
 
 /**
  * Shown to a guest once their poll is created: the invite link to share, the
- * page participants see, and the way to manage the poll. Guests manage on
- * the legacy page, which doesn't need an account. It can't be dismissed: the
- * only ways on are its links. Signed in hosts go straight to the poll's page
- * instead.
+ * page participants see, and the way to manage the poll, which for a guest
+ * is the legacy admin page. It can't be dismissed:
+ * the only ways on are its links. Signed in hosts go straight to the poll's
+ * page instead.
  */
-export function PollCreatedDialog({ pollId }: { pollId: string }) {
+export function PollCreatedDialog({
+  pollId,
+  details,
+}: {
+  pollId: string;
+  /** The settings just chosen on the form, as the poll's page lists them. */
+  details: React.ComponentProps<typeof PollDetails>;
+}) {
   const inviteLink = shortUrl(`/invite/${pollId}`);
 
   return (
     <Dialog open disablePointerDismissal onOpenChange={() => {}}>
       <DialogContent
-        size="lg"
+        size="2xl"
         showCloseButton={false}
         data-testid="poll-created-dialog"
       >
@@ -44,7 +57,22 @@ export function PollCreatedDialog({ pollId }: { pollId: string }) {
             />
           </DialogDescription>
         </DialogHeader>
-        <InviteLinkRow pollId={pollId} inviteLink={inviteLink} />
+        <InvitePageCard
+          inviteLink={inviteLink}
+          actions={
+            <CopyInviteLinkButton
+              inviteLink={inviteLink}
+              onCopy={() =>
+                posthog?.capture("poll_share:invite_link_copy", {
+                  poll_id: pollId,
+                })
+              }
+            />
+          }
+          preview={<InvitePagePreview inviteLink={inviteLink} />}
+          details={<PollDetails {...details} />}
+          className="min-w-0 rounded-xl border border-card-border bg-card p-4"
+        />
         <DialogFooter>
           <a
             href={inviteLink}
@@ -68,10 +96,7 @@ export function PollCreatedDialog({ pollId }: { pollId: string }) {
               })
             }
           >
-            <Trans
-              i18nKey="pollCreatedDialogManagePoll"
-              defaults="Manage poll"
-            />
+            <Trans i18nKey="manage" defaults="Manage" />
           </Link>
         </DialogFooter>
       </DialogContent>

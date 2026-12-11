@@ -1,7 +1,7 @@
 "use client";
 
 import { posthog } from "@rallly/posthog/client";
-import { buttonVariants } from "@rallly/ui";
+import { buttonVariants, cn } from "@rallly/ui";
 import {
   Alert,
   AlertAction,
@@ -9,30 +9,30 @@ import {
   AlertTitle,
 } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
-import copy from "copy-to-clipboard";
 import {
   CalendarCheckIcon,
-  CheckIcon,
-  CopyIcon,
   ExternalLinkIcon,
   LockIcon,
   PlayIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import React from "react";
+import type React from "react";
 import { AddToCalendarButton } from "@/features/calendars/components/add-to-calendar-button";
 import { PollTimesScope, usePoll } from "@/features/poll/client";
+import {
+  CopyInviteLinkButton,
+  InvitePageCard,
+} from "@/features/poll/components/invite-page-card";
 import {
   getOpenPollLimitRefusal,
   showOpenPollLimit,
 } from "@/features/poll/limit/client";
 import type { PollStatus } from "@/features/poll/schema";
 import { pollEventProperties } from "@/features/poll/utils";
-import { Trans, useTranslation } from "@/i18n/client";
+import { Trans } from "@/i18n/client";
 import { useDateTime } from "@/lib/datetime/client";
 import { trpc } from "@/trpc/client";
-import { alertBleedClassName, PollPanel } from "./poll-section";
+import { alertBleedClassName, panelClassName } from "./poll-section";
 
 /** The vote page link and the ways to share it, under an alert when the poll is closed or scheduled. */
 export function PollStatusCard({
@@ -108,58 +108,15 @@ export function PollStatusCard({
         </Alert>
       ) : null}
       {showInviteLink ? (
-        <StatusCard
+        <InvitePageCard
           inviteLink={inviteLink}
           actions={<CopyLinkButton inviteLink={inviteLink} />}
           preview={preview}
           details={details}
+          className={cn(panelClassName, "p-(--panel-inset) sm:p-4")}
         />
       ) : null}
     </div>
-  );
-}
-
-/**
- * The invite page preview beside the invite link, its copy button and the
- * event facts.
- */
-function StatusCard({
-  inviteLink,
-  actions,
-  preview,
-  details,
-}: {
-  inviteLink: string;
-  actions: React.ReactNode;
-  preview?: React.ReactNode;
-  details?: React.ReactNode;
-}) {
-  return (
-    <PollPanel className="flex items-stretch gap-6 p-(--panel-inset) sm:p-4 *:[--card:inherit]">
-      {preview}
-      <div className="flex min-w-0 flex-1 flex-col gap-5">
-        <div className="text-sm">
-          <p className="text-muted-foreground">
-            <Trans i18nKey="invitePage" defaults="Invite page" />
-          </p>
-          <div className="mt-2 flex min-w-0 items-center gap-2">
-            <a
-              href={inviteLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-w-0 truncate hover:underline"
-            >
-              {inviteLink.replace(/^https?:\/\//, "")}
-            </a>
-            {/* Pulled into the line's height, so the link spaces like the facts. */}
-            <div className="-my-1 flex shrink-0 items-center gap-2">
-              {actions}
-            </div>
-          </div>
-        </div>
-        {details}
-      </div>
-    </PollPanel>
   );
 }
 
@@ -211,58 +168,19 @@ function ReopenButton({ pollId }: { pollId: string }) {
   );
 }
 
-/** An icon button; its tooltip reads Copied for two seconds after a copy. */
-export function CopyLinkButton({ inviteLink }: { inviteLink: string }) {
-  const { t } = useTranslation();
+/** Copies the invite link, counted as a copy from the status card. */
+function CopyLinkButton({ inviteLink }: { inviteLink: string }) {
   const poll = usePoll();
-  const [copied, setCopied] = React.useState(false);
-  const timeout = React.useRef<ReturnType<typeof setTimeout>>(undefined);
-  React.useEffect(() => () => clearTimeout(timeout.current), []);
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("copyInviteLink", {
-              defaultValue: "Copy invite link",
-            })}
-            onClick={() => {
-              posthog?.capture("poll_page:invite_link_copy", {
-                source: "status_card",
-                ...pollEventProperties({
-                  pollId: poll.id,
-                  spaceId: poll.spaceId,
-                }),
-              });
-              if (copy(inviteLink)) {
-                setCopied(true);
-                clearTimeout(timeout.current);
-                timeout.current = setTimeout(() => setCopied(false), 2000);
-              }
-            }}
-          />
-        }
-      >
-        {copied ? (
-          <CheckIcon aria-hidden="true" />
-        ) : (
-          <CopyIcon aria-hidden="true" />
-        )}
-        {/* The aria-label names the button, so the copy is announced here. */}
-        <span className="sr-only" aria-live="polite">
-          {copied ? t("linkCopied", { defaultValue: "Link copied" }) : null}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>
-        {copied ? (
-          <Trans i18nKey="copied" defaults="Copied" />
-        ) : (
-          <Trans i18nKey="copyInviteLink" defaults="Copy invite link" />
-        )}
-      </TooltipContent>
-    </Tooltip>
+    <CopyInviteLinkButton
+      inviteLink={inviteLink}
+      onCopy={() =>
+        posthog?.capture("poll_page:invite_link_copy", {
+          source: "status_card",
+          ...pollEventProperties({ pollId: poll.id, spaceId: poll.spaceId }),
+        })
+      }
+    />
   );
 }
 

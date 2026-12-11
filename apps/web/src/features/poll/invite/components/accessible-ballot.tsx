@@ -1161,8 +1161,8 @@ export function AccessibleBallot({
         // card's border.
         "lg:flex-none",
         compactCard
-          ? "lg:h-[min(31rem,calc(100dvh-9rem-2px))] lg:w-auto lg:grid-cols-[20rem_28rem] xl:grid-cols-[24rem_28rem]"
-          : "lg:h-[min(calc(100dvh-9rem-2px),min(100vw-2rem,64rem))] lg:w-[calc(100vw-2rem)] lg:max-w-5xl lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]",
+          ? "lg:h-[min(31rem,calc(100dvh_-_9rem_-_2px_-_var(--admin-bar,0px)))] lg:w-auto lg:grid-cols-[20rem_28rem] xl:grid-cols-[24rem_28rem]"
+          : "lg:h-[min(calc(100dvh_-_9rem_-_2px_-_var(--admin-bar,0px)),min(100vw-2rem,64rem))] lg:w-[calc(100vw-2rem)] lg:max-w-5xl lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]",
         compactOnPhone ? "max-lg:gap-y-4" : "max-lg:gap-y-6",
         // Below lg the title sits in the header, so the description that
         // follows it keeps the same gap it has under the title from lg.
