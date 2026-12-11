@@ -162,6 +162,44 @@ test.describe("free organizer", () => {
     ).toBe("closed");
   });
 
+  test("cannot reopen a scheduled poll while at the limit", async () => {
+    const scheduledId = `limit-${runId}-${userId}-scheduled`;
+    const event = await prisma.scheduledEvent.create({
+      data: {
+        userId,
+        spaceId,
+        title: scheduledId,
+        uid: `${scheduledId}@rallly.co`,
+        start: new Date("2099-01-01T10:00:00Z"),
+        end: new Date("2099-01-01T11:00:00Z"),
+      },
+    });
+    await prisma.poll.create({
+      data: {
+        id: scheduledId,
+        title: scheduledId,
+        userId,
+        spaceId,
+        status: "scheduled",
+        scheduledEventId: event.id,
+      },
+    });
+
+    expect(await reopenPoll(page, scheduledId)).toMatchObject({
+      ok: false,
+      error: { code: "OPEN_POLL_LIMIT_REACHED" },
+    });
+    // A refused reopen leaves the booking alone: the event is not canceled.
+    expect(
+      await prisma.poll.findUniqueOrThrow({ where: { id: scheduledId } }),
+    ).toMatchObject({ status: "scheduled", scheduledEventId: event.id });
+    expect(
+      await prisma.scheduledEvent.findUniqueOrThrow({
+        where: { id: event.id },
+      }),
+    ).toMatchObject({ status: "confirmed", sequence: 0 });
+  });
+
   test("is shown the limit with the open polls and an upgrade", async () => {
     await page.goto("/new");
     const dialog = page.getByRole("dialog", {
