@@ -5,6 +5,7 @@ import { Button } from "@rallly/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
 import { CalendarCheckIcon, ChevronDownIcon } from "lucide-react";
 import React from "react";
+import { usePoll } from "@/features/poll/client";
 import type { VoteBreakdownEntry } from "@/features/poll/components/vote-breakdown";
 import { VoteBreakdown } from "@/features/poll/components/vote-breakdown";
 import type { VoteType } from "@/features/poll/constants";
@@ -39,7 +40,13 @@ export function AvailabilityPopover({
   onFinalize?: () => void;
 }) {
   const [open, setOpen] = React.useState(false);
-  const count = option.votes.yes.length + option.votes.ifNeedBe.length;
+  const poll = usePoll();
+  const maxSeats = poll.maxParticipantsPerOption;
+  const yesCount = option.votes.yes.length;
+  // With a seat limit the count is the yes votes against it, as the server
+  // counts them; otherwise everyone available against the participants.
+  const count = maxSeats ? yesCount : yesCount + option.votes.ifNeedBe.length;
+  const denominator = maxSeats ?? participants.length;
   const entries = React.useMemo(
     () =>
       breakdownEntries({
@@ -53,15 +60,22 @@ export function AvailabilityPopover({
     <>
       <span aria-hidden="true">
         {count}
-        <span className="text-muted-foreground text-xs">
-          /{participants.length}
+        <span
+          className={cn(
+            "text-xs",
+            maxSeats && yesCount >= maxSeats
+              ? "font-bold text-destructive"
+              : "text-muted-foreground",
+          )}
+        >
+          /{denominator}
         </span>
       </span>
       <span className="sr-only">
         <Trans
           i18nKey="pollResultsAvailableCount"
           defaults="{count} of {total} available"
-          values={{ count, total: participants.length }}
+          values={{ count, total: denominator }}
         />
       </span>
     </>
