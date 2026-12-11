@@ -9,6 +9,7 @@ import {
   AlertTitle,
 } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
 import {
   CalendarCheckIcon,
   ExternalLinkIcon,
@@ -23,6 +24,7 @@ import {
   CopyInviteLinkButton,
   InvitePageCard,
 } from "@/features/poll/components/invite-page-card";
+import { ReopenScheduledPollDialog } from "@/features/poll/components/reopen-scheduled-poll-dialog";
 import {
   getOpenPollLimitRefusal,
   showOpenPollLimit,
@@ -102,8 +104,9 @@ export function PollStatusCard({
               defaults="Participants can no longer change their responses."
             />
           </AlertDescription>
-          <AlertAction>
+          <AlertAction className="flex gap-2">
             <AddToCalendarButton eventId={event.id} />
+            <ReopenScheduledButton pollId={pollId} />
           </AlertAction>
         </Alert>
       ) : null}
@@ -165,6 +168,19 @@ function ReopenButton({ pollId }: { pollId: string }) {
       <PlayIcon data-icon="inline-start" aria-hidden="true" />
       <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
     </Button>
+  );
+}
+
+function ReopenScheduledButton({ pollId }: { pollId: string }) {
+  const dialog = useDialog();
+  return (
+    <>
+      <Button onClick={() => dialog.trigger()}>
+        <PlayIcon data-icon="inline-start" aria-hidden="true" />
+        <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
+      </Button>
+      <ReopenScheduledPollDialog pollId={pollId} {...dialog.dialogProps} />
+    </>
   );
 }
 

@@ -33,6 +33,7 @@ import {
   toCreatedPollTimes,
 } from "@/features/poll/utils";
 import { queueReviewRequest } from "@/features/review-request/mutations";
+import { sendScheduledEventCanceledEmails } from "@/features/scheduled-event/mutations";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import type { SpaceTier } from "@/features/space/schema";
 import {
@@ -1163,6 +1164,8 @@ export const polls = router({
     .input(
       z.object({
         pollId: z.string(),
+        /** Email the event's attendees that it's canceled, when the poll was scheduled. */
+        notifyParticipants: z.boolean().default(true),
       }),
     )
     .mutation(async ({ input, ctx }) => {
@@ -1175,7 +1178,7 @@ export const polls = router({
         });
       }
 
-      const refusal = await prisma.$transaction(async (tx) => {
+      const result = await prisma.$transaction(async (tx) => {
         // Row lock before the capacity check's advisory lock, the order
         // modify takes them in, so the two can't deadlock.
         await tx.$queryRaw`SELECT id FROM polls WHERE id = ${input.pollId} FOR UPDATE`;
@@ -1184,65 +1187,57 @@ export const polls = router({
         // member reopening it.
         const target = await tx.poll.findUnique({
           where: { id: input.pollId },
-          select: { status: true, userId: true, spaceId: true },
+          select: {
+            status: true,
+            userId: true,
+            spaceId: true,
+            scheduledEventId: true,
+          },
         });
 
-        if (
-          target?.userId &&
-          target.status !== "open" &&
-          target.status !== "scheduled"
-        ) {
+        if (target?.userId && target.status !== "open") {
           const capacity = await checkOpenPollCapacity(tx, {
             userId: target.userId,
             spaceId: target.spaceId,
           });
           if (!capacity.ok) {
-            return capacity.usage;
+            return { refusal: capacity.usage, canceledEventId: null };
           }
         }
 
         // Conditional transition: only the call that actually flips the
         // status appends a lifecycle event, so repeated or concurrent calls
-        // can't record a reopen that didn't happen. Scheduling is final: the
-        // booked event has already gone out to attendees.
+        // can't record a reopen that didn't happen.
         const { count } = await tx.poll.updateMany({
           where: {
             id: input.pollId,
-            status: { notIn: ["open", "scheduled"] },
+            status: { not: "open" },
           },
           data: {
             status: "open",
             closedReason: null,
+            scheduledEventId: null,
           },
         });
 
         if (count === 0) {
-          const current = await tx.poll.findUnique({
-            where: { id: input.pollId },
-            select: { status: true },
-          });
-          if (current?.status === "scheduled") {
-            throw new TRPCError({
-              code: "CONFLICT",
-              message: "A scheduled poll cannot be reopened",
-            });
-          }
-          return null;
+          return { refusal: null, canceledEventId: null };
         }
 
-        const poll = await tx.poll.findUnique({
-          where: {
-            id: input.pollId,
-          },
-          select: { scheduledEventId: true },
-        });
-
-        if (poll?.scheduledEventId) {
-          await tx.scheduledEvent.delete({
+        // The event is canceled, not deleted: attendees may already hold it
+        // in their calendars, and a cancellation is what removes it there.
+        let canceledEventId: string | null = null;
+        if (target?.scheduledEventId) {
+          const canceled = await tx.scheduledEvent.updateMany({
             where: {
-              id: poll.scheduledEventId,
+              id: target.scheduledEventId,
+              status: { not: "canceled" },
             },
+            data: { status: "canceled", sequence: { increment: 1 } },
           });
+          if (canceled.count > 0) {
+            canceledEventId = target.scheduledEventId;
+          }
         }
 
         await recordPollActivities(tx, [
@@ -1254,8 +1249,17 @@ export const polls = router({
           },
         ]);
         scheduleWebhookDispatch({ pollId: input.pollId });
-        return null;
+        return { refusal: null, canceledEventId };
       });
+
+      const { refusal, canceledEventId } = result;
+
+      if (canceledEventId && input.notifyParticipants) {
+        await sendScheduledEventCanceledEmails({
+          eventId: canceledEventId,
+          organizer: { name: ctx.user.name, email: ctx.user.email },
+        });
+      }
 
       if (refusal) {
         return {
@@ -1266,6 +1270,12 @@ export const polls = router({
 
       track(ctx.user, {
         event: "poll_reopen",
+        properties: {
+          canceled_event: canceledEventId !== null,
+          ...(canceledEventId
+            ? { notify_participants: input.notifyParticipants }
+            : {}),
+        },
         groups: {
           poll: input.pollId,
         },

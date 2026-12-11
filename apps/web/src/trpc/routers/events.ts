@@ -8,7 +8,13 @@ import { router, spaceProcedure } from "../trpc";
 
 export const events = router({
   cancel: spaceProcedure
-    .input(z.object({ eventId: z.string() }))
+    .input(
+      z.object({
+        eventId: z.string(),
+        /** Email the attendees that the event is canceled. */
+        notifyParticipants: z.boolean().default(true),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       const memberAbility = defineAbilityForMember({
         user: ctx.user,
@@ -46,7 +52,7 @@ export const events = router({
       });
 
       // Already canceled — skip notifications
-      if (count === 0) {
+      if (count === 0 || !input.notifyParticipants) {
         return;
       }
 

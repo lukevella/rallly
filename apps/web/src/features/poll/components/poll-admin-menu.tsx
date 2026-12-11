@@ -28,6 +28,7 @@ import { ClosePollDialog } from "@/features/poll/components/close-poll-dialog";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
 import { DeletePollDialog } from "@/features/poll/components/manage-poll/delete-poll-dialog";
 import { NotificationMenuItem } from "@/features/poll/components/poll-notifications";
+import { ReopenScheduledPollDialog } from "@/features/poll/components/reopen-scheduled-poll-dialog";
 import {
   getOpenPollLimitRefusal,
   showOpenPollLimit,
@@ -45,6 +46,7 @@ export function PollAdminMenu() {
   const duplicateDialog = useDialog();
   const deleteDialog = useDialog();
   const closeDialog = useDialog();
+  const reopenScheduledDialog = useDialog();
   // These pages are server rendered, so a status change shows once they are
   // fetched again.
   const reopenPoll = trpc.polls.reopen.useMutation({
@@ -139,6 +141,12 @@ export function PollAdminMenu() {
               <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
             </DropdownMenuItem>
           ) : null}
+          {poll.status === "scheduled" ? (
+            <DropdownMenuItem onClick={() => reopenScheduledDialog.trigger()}>
+              <PlayIcon />
+              <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
+            </DropdownMenuItem>
+          ) : null}
           <NotificationMenuItem />
           <DropdownMenuSeparator />
           <DropdownMenuItem
@@ -157,6 +165,10 @@ export function PollAdminMenu() {
       />
       <DeletePollDialog urlId={poll.id} {...deleteDialog.dialogProps} />
       <ClosePollDialog pollId={poll.id} {...closeDialog.dialogProps} />
+      <ReopenScheduledPollDialog
+        pollId={poll.id}
+        {...reopenScheduledDialog.dialogProps}
+      />
     </>
   );
 }
