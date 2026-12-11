@@ -9,7 +9,7 @@ import {
 import { loadPollDetails } from "@/features/poll/loaders";
 import { filterCommentsForViewer, normalizeEmail } from "@/features/poll/utils";
 import { getActiveSpaceForUser } from "@/features/space/data";
-import { getUser } from "@/features/user/data";
+import { loadOptionalUser } from "@/features/user/loaders";
 import { getSession } from "@/lib/auth";
 
 /**
@@ -96,24 +96,16 @@ export const loadOptionalInviteViewerAccess = cache(async (pollId: string) => {
     return "manage" as const;
   }
 
-  const [claim, session] = await Promise.all([
-    getGuestPollClaim(pollId),
-    getSession(),
-  ]);
+  const claim = await getGuestPollClaim(pollId);
 
   if (!claim?.ownerIsGuest || !claim.recoveryEmail) {
     return null;
   }
 
   // The session snapshot has no verification state, so read the account.
-  const user =
-    session?.user && !session.user.isGuest
-      ? await getUser(session.user.id)
-      : null;
+  const user = await loadOptionalUser();
   if (
-    user &&
-    !user.banned &&
-    user.emailVerified &&
+    user?.emailVerified &&
     normalizeEmail(user.email) === normalizeEmail(claim.recoveryEmail) &&
     // The claim moves the poll into a space; without one it cannot succeed.
     (await getActiveSpaceForUser(user.id))

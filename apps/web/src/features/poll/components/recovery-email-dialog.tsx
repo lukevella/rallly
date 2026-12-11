@@ -12,17 +12,31 @@ import {
 } from "@rallly/ui/dialog";
 import {
   Form,
+  FormControl,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
+  useFormField,
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
 import * as React from "react";
 import { useForm } from "react-hook-form";
+import * as z from "zod";
 import { Link } from "@/components/link";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useFormValidation } from "@/lib/utils/form-validation";
+
+// FormControl points aria-describedby at a FormDescription this field does
+// not have, so describe the input by its error only.
+function RecoveryEmailInput(props: React.ComponentProps<typeof Input>) {
+  const { error, formMessageId } = useFormField();
+  return (
+    <FormControl aria-describedby={error ? formMessageId : undefined}>
+      <Input {...props} />
+    </FormControl>
+  );
+}
 
 /**
  * Asks a guest for the email they can log in with to get their poll back,
@@ -33,7 +47,7 @@ export function RecoveryEmailDialog({
   ...props
 }: DialogProps & { onSubmit: (recoveryEmail: string) => Promise<void> }) {
   const { t } = useTranslation();
-  const { requiredString, validEmail } = useFormValidation();
+  const { requiredString } = useFormValidation();
   const form = useForm<{ recoveryEmail: string }>({
     defaultValues: { recoveryEmail: "" },
   });
@@ -82,17 +96,22 @@ export function RecoveryEmailDialog({
                 validate: (value) =>
                   requiredString(
                     t("recoveryEmail", { defaultValue: "Recovery email" }),
-                  )(value) ?? validEmail(value.trim()),
+                  )(value) ??
+                  // The server checks with z.email(), so match it here.
+                  (z.email().safeParse(value.trim()).success
+                    ? undefined
+                    : t("validEmail", {
+                        defaultValue: "Please enter a valid email",
+                      })),
               }}
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel htmlFor="recoveryEmail">
+                  <FormLabel>
                     <Trans i18nKey="recoveryEmail" defaults="Recovery email" />
                   </FormLabel>
-                  <Input
+                  <RecoveryEmailInput
                     {...field}
                     type="email"
-                    id="recoveryEmail"
                     autoComplete="email"
                     autoFocus
                     className="w-full"

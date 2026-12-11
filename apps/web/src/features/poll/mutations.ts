@@ -639,11 +639,12 @@ export async function claimGuestPoll({
   spaceId: string;
 }) {
   // A claim already made, from another tab or a back navigation, succeeds.
-  const alreadyClaimed = await prisma.poll.findFirst({
-    where: { id: pollId, deleted: false, userId },
-    select: { id: true },
-  });
-  if (alreadyClaimed) {
+  const ownsPoll = async () =>
+    !!(await prisma.poll.findFirst({
+      where: { id: pollId, deleted: false, userId },
+      select: { id: true },
+    }));
+  if (await ownsPoll()) {
     return true;
   }
 
@@ -692,7 +693,8 @@ export async function claimGuestPoll({
   });
 
   if (!claimed) {
-    return false;
+    // Another tab's claim may have landed between the check and the move.
+    return ownsPoll();
   }
 
   await reportAdoptionOverLimit({

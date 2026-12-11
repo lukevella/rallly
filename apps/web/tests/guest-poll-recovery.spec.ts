@@ -42,8 +42,20 @@ test.describe("guest poll recovery", () => {
     });
     await expect(recovery).toBeVisible();
     await recovery.getByRole("button", { name: "Create poll" }).click();
+    const error = recovery.getByText("“Recovery email” is required");
+    await expect(error).toBeVisible();
+    const input = recovery.getByLabel("Recovery email");
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(input).toHaveAttribute(
+      "aria-describedby",
+      (await error.getAttribute("id")) ?? "",
+    );
+
+    // The server's z.email() rejects this, so the dialog must too.
+    await input.fill("jane/doe@example.com");
+    await recovery.getByRole("button", { name: "Create poll" }).click();
     await expect(
-      recovery.getByText("“Recovery email” is required"),
+      recovery.getByText("Please enter a valid email"),
     ).toBeVisible();
 
     await recovery
