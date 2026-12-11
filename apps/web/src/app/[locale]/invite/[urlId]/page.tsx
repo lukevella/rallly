@@ -22,7 +22,7 @@ import {
 import { loadPollAvailability, loadPollDetails } from "@/features/poll/loaders";
 import { PoweredByLink } from "@/features/poll/vote/components/powered-by-link";
 import {
-  loadCanManagePoll,
+  loadInviteViewerAccess,
   loadOptionalResponder,
   loadVoteComments,
 } from "@/features/poll/vote/loaders";
@@ -77,7 +77,7 @@ async function PageContent({ params, searchParams }: PageProps) {
       tokenRead.then((token) => loadOptionalInvitee(urlId, token)),
       loadInstanceBranding(),
       loadInstancePolicy(),
-      loadCanManagePoll(urlId),
+      loadInviteViewerAccess(urlId),
       getTranslation(),
       loadVoteComments(urlId),
     ]),
@@ -105,7 +105,7 @@ async function PageContent({ params, searchParams }: PageProps) {
       invitee,
       instanceBranding,
       instancePolicy,
-      canManage,
+      viewerAccess,
       { t },
       comments,
     ],
@@ -171,7 +171,11 @@ async function PageContent({ params, searchParams }: PageProps) {
     <>
       <SessionRefresher />
       {token ? <InviteOpenRecorder pollId={poll.id} token={token} /> : null}
-      {canManage ? <AdminBar pollId={poll.id} loggedIn={!!responder} /> : null}
+      {viewerAccess === "claim" ? (
+        <AdminBar pollId={poll.id} mode="claim" />
+      ) : viewerAccess === "manage" ? (
+        <AdminBar pollId={poll.id} mode={responder ? "member" : "guest"} />
+      ) : null}
       {/* Positioned so the phone header pins to it, below the host's bar. From
           lg the card and ballot size to the screen, less the bar's height. */}
       <div className="relative flex min-h-0 flex-1 flex-col lg:[[data-admin-bar]+&]:[--admin-bar:3rem]">

@@ -1,9 +1,14 @@
 import "server-only";
 
 import { cache } from "react";
-import { canUserManagePoll, listPollComments } from "@/features/poll/data";
+import {
+  canUserManagePoll,
+  getGuestPollClaim,
+  listPollComments,
+} from "@/features/poll/data";
 import { loadPollDetails } from "@/features/poll/loaders";
-import { filterCommentsForViewer } from "@/features/poll/utils";
+import { filterCommentsForViewer, normalizeEmail } from "@/features/poll/utils";
+import { getUser } from "@/features/user/data";
 import { getSession } from "@/lib/auth";
 
 /**
@@ -76,4 +81,42 @@ export const loadCanManagePoll = cache(async (pollId: string) => {
   }
 
   return canUserManagePoll(user, poll);
+});
+
+/**
+ * What the invite page offers this viewer for managing the poll: "manage"
+ * when they can, "claim" when a guest owns it and they are signed in with its
+ * recovery email, verified, "recover" when a guest owns it and it has a
+ * recovery email they might log in with, otherwise null. Never returns the
+ * email itself; the claim action re-checks against the database.
+ */
+export const loadInviteViewerAccess = cache(async (pollId: string) => {
+  if (await loadCanManagePoll(pollId)) {
+    return "manage" as const;
+  }
+
+  const [claim, session] = await Promise.all([
+    getGuestPollClaim(pollId),
+    getSession(),
+  ]);
+
+  if (!claim?.ownerIsGuest || !claim.recoveryEmail) {
+    return null;
+  }
+
+  // The session snapshot has no verification state, so read the account.
+  const user =
+    session?.user && !session.user.isGuest
+      ? await getUser(session.user.id)
+      : null;
+  if (
+    user &&
+    !user.banned &&
+    user.emailVerified &&
+    normalizeEmail(user.email) === normalizeEmail(claim.recoveryEmail)
+  ) {
+    return "claim" as const;
+  }
+
+  return "recover" as const;
 });

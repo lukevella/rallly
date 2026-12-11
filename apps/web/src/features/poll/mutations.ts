@@ -620,3 +620,78 @@ export function revalidatePollPages() {
   revalidatePath("/[locale]/invite/[urlId]", "layout");
   revalidatePath("/[locale]/(optional-space)/poll/[urlId]", "layout");
 }
+
+/**
+ * Moves a guest's poll to the account that proved its recovery email, into
+ * that account's space, with the guest's own response, comments and activity
+ * on it. False when the poll is gone, already in an account, or was created
+ * with another email, so a second claim finds nothing to move.
+ */
+export async function claimGuestPoll({
+  pollId,
+  userId,
+  email,
+  spaceId,
+}: {
+  pollId: string;
+  userId: string;
+  email: string;
+  spaceId: string;
+}) {
+  const claimed = await prisma.$transaction(async (tx) => {
+    const poll = await tx.poll.findFirst({
+      where: {
+        id: pollId,
+        deleted: false,
+        user: { isAnonymous: true },
+        recoveryEmail: { equals: email, mode: "insensitive" },
+      },
+      select: { userId: true, status: true },
+    });
+
+    if (!poll?.userId) {
+      return null;
+    }
+    const guestId = poll.userId;
+
+    // Guarded on the guest still owning it, so a concurrent claim moves
+    // nothing twice.
+    const { count } = await tx.poll.updateMany({
+      where: { id: pollId, userId: guestId },
+      data: { userId, spaceId },
+    });
+    if (count === 0) {
+      return null;
+    }
+
+    await Promise.all([
+      tx.participant.updateMany({
+        where: { pollId, userId: guestId },
+        data: { userId },
+      }),
+      tx.comment.updateMany({
+        where: { pollId, userId: guestId },
+        data: { userId },
+      }),
+      tx.pollActivity.updateMany({
+        where: { pollId, userId: guestId },
+        data: { userId },
+      }),
+    ]);
+
+    return { adoptedOpenCount: poll.status === "open" ? 1 : 0 };
+  });
+
+  if (!claimed) {
+    return false;
+  }
+
+  await reportAdoptionOverLimit({
+    userId,
+    spaceId,
+    adoptedOpenCount: claimed.adoptedOpenCount,
+    source: "claim",
+  });
+
+  return true;
+}

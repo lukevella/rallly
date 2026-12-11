@@ -6,11 +6,13 @@ import { redirect } from "next/navigation";
 import { hasPollAdminAccess } from "@/features/poll/data";
 import {
   adoptOrphanedPolls,
+  claimGuestPoll,
   deletePoll,
   deletePolls,
   setPollMuted,
 } from "@/features/poll/mutations";
 import {
+  claimGuestPollSchema,
   deletePollSchema,
   deletePollsSchema,
   setPollMutedSchema,
@@ -80,6 +82,45 @@ export const adoptOrphanedPollsAction = authActionClient
     });
 
     refresh();
+  });
+
+/**
+ * Adds a guest's poll to the signed in account whose verified email is the
+ * poll's recovery email. Checked against the database, not the session.
+ */
+export const claimGuestPollAction = authActionClient
+  .metadata({ actionName: "claim_guest_poll" })
+  .inputSchema(claimGuestPollSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    if (ctx.user.isGuest) {
+      return { ok: false as const, reason: "not_claimable" as const };
+    }
+    if (!ctx.user.emailVerified) {
+      return { ok: false as const, reason: "email_not_verified" as const };
+    }
+
+    const space = await getActiveSpaceForUser(ctx.user.id);
+    if (!space) {
+      return { ok: false as const, reason: "no_space" as const };
+    }
+
+    const claimed = await claimGuestPoll({
+      pollId: parsedInput.pollId,
+      userId: ctx.user.id,
+      email: ctx.user.email,
+      spaceId: space.id,
+    });
+    if (!claimed) {
+      return { ok: false as const, reason: "not_claimable" as const };
+    }
+
+    track(ctx.user, {
+      event: "poll_recovery:poll_claim",
+      properties: { poll_id: parsedInput.pollId },
+      groups: { poll: parsedInput.pollId, space: space.id },
+    });
+
+    return { ok: true as const };
   });
 
 // Guests own the polls they created outside any space, so they can delete
