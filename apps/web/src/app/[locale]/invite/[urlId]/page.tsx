@@ -172,8 +172,8 @@ async function PageContent({ params, searchParams }: PageProps) {
     <>
       <SessionRefresher />
       {token ? <InviteOpenRecorder pollId={poll.id} token={token} /> : null}
-      {viewerAccess === "claim" ? (
-        <AdminBar pollId={poll.id} mode="claim" />
+      {viewerAccess === "claim" || viewerAccess === "login" ? (
+        <AdminBar pollId={poll.id} mode={viewerAccess} />
       ) : viewerAccess === "manage" ? (
         <AdminBar pollId={poll.id} mode={responder ? "member" : "guest"} />
       ) : null}
