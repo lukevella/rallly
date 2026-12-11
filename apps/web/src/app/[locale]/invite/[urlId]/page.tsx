@@ -148,6 +148,25 @@ async function PageContent({ params, searchParams }: PageProps) {
           },
         ];
 
+  // In the header from lg, at the foot of the page below it.
+  const pageControls = (
+    <>
+      <VoteLanguageSelect pollId={poll.id} />
+      <InviteHelpSheet pollId={poll.id}>
+        <Suspense
+          fallback={
+            <div className="flex flex-1 items-center justify-center">
+              <Spinner />
+            </div>
+          }
+        >
+          <InviteHelp poll={poll} />
+        </Suspense>
+      </InviteHelpSheet>
+      <ThemeToggle />
+    </>
+  );
+
   return (
     <>
       <SessionRefresher />
@@ -164,8 +183,21 @@ async function PageContent({ params, searchParams }: PageProps) {
             brand && "max-lg:absolute max-lg:top-0 max-lg:right-0",
           )}
         >
-          <div className="flex flex-wrap items-start gap-x-3 px-4 lg:w-full lg:flex-nowrap lg:items-center lg:gap-x-4 lg:px-4">
-            <div className="ml-auto flex h-12 shrink-0 items-center gap-1">
+          <div className="flex items-start gap-x-3 px-4 lg:w-full lg:items-center lg:gap-x-4 lg:px-4">
+            {/* Below lg the title lives here, unless a brand heads the sidebar. */}
+            {brand ? null : (
+              <h1 className="min-w-0 flex-1 text-balance py-0.5 font-semibold text-xl tracking-tight lg:hidden">
+                {poll.title}
+              </h1>
+            )}
+            {/* Beside the title, only as tall as its buttons, so the row adds no
+                space under a one line title. */}
+            <div
+              className={cn(
+                "ml-auto flex h-12 shrink-0 items-center gap-1",
+                !brand && "max-lg:h-9",
+              )}
+            >
               {poll.disableComments ? null : (
                 <VoteCommentsSheet pollId={poll.id} count={comments.length}>
                   <VoteComments
@@ -177,26 +209,10 @@ async function PageContent({ params, searchParams }: PageProps) {
                   />
                 </VoteCommentsSheet>
               )}
-              <VoteLanguageSelect pollId={poll.id} />
-              <InviteHelpSheet pollId={poll.id}>
-                <Suspense
-                  fallback={
-                    <div className="flex flex-1 items-center justify-center">
-                      <Spinner />
-                    </div>
-                  }
-                >
-                  <InviteHelp poll={poll} />
-                </Suspense>
-              </InviteHelpSheet>
-              <ThemeToggle />
+              <div className="flex items-center gap-1 max-lg:hidden">
+                {pageControls}
+              </div>
             </div>
-            {/* Below lg the title lives here, unless a brand heads the sidebar. */}
-            {brand ? null : (
-              <h1 className="order-last mt-2 basis-full text-balance font-semibold text-xl tracking-tight lg:hidden">
-                {poll.title}
-              </h1>
-            )}
           </div>
         </header>
         {/* From lg the sidebar and answers sit in a card. Main sets its size: as
@@ -252,6 +268,10 @@ async function PageContent({ params, searchParams }: PageProps) {
         {/* Last in the reading order, and outside the card from lg. On a phone the
           attribution comes first; from lg it moves to the foot of the sidebar. */}
         <footer className="flex w-full shrink-0 flex-col items-center gap-6 px-4 pt-4 pb-10 text-xs lg:h-20 lg:flex-row lg:justify-center lg:py-0">
+          {/* Below lg the page's own controls leave the header to the poll. */}
+          <div className="flex items-center gap-1 lg:hidden">
+            {pageControls}
+          </div>
           {hideAttribution ? null : (
             <div className="lg:hidden">
               <PoweredByLink
