@@ -904,13 +904,15 @@ export async function listPollParticipants({ pollId }: { pollId: string }) {
       token: true,
       createdAt: true,
       votes: { select: { optionId: true, type: true } },
+      waitlistEntries: { select: { optionId: true } },
       user: { select: { image: true } },
     },
     orderBy: [{ createdAt: "desc" }, { name: "desc" }],
   });
 
-  return participants.map(({ user, ...participant }) => ({
+  return participants.map(({ user, waitlistEntries, ...participant }) => ({
     ...participant,
+    waitlistOptionIds: waitlistEntries.map((entry) => entry.optionId),
     image: user?.image ?? null,
   }));
 }

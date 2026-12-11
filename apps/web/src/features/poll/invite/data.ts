@@ -192,6 +192,8 @@ export async function getBallotSource({
     select: {
       id: true,
       status: true,
+      deadline: true,
+      maxParticipantsPerOption: true,
       displayTimeZone: true,
       floating: true,
       hideParticipants: true,
@@ -210,6 +212,7 @@ export async function getBallotSource({
           userId: true,
           createdAt: true,
           votes: { select: { optionId: true, type: true } },
+          waitlistEntries: { select: { optionId: true } },
         },
         orderBy: [{ createdAt: "desc" }, { name: "desc" }],
       },
@@ -223,6 +226,8 @@ export async function getBallotSource({
   return {
     pollId: poll.id,
     status: poll.status,
+    deadline: poll.deadline,
+    maxParticipantsPerOption: poll.maxParticipantsPerOption,
     displayTimeZone: poll.displayTimeZone,
     floating: poll.floating,
     hideParticipants: poll.hideParticipants,
@@ -230,12 +235,15 @@ export async function getBallotSource({
     allowTentativeVotes: poll.allowTentativeVotes,
     requireParticipantEmail: poll.requireParticipantEmail,
     options: poll.options,
-    responses: poll.participants.map(({ votes, ...response }) => ({
-      ...response,
-      votes: Object.fromEntries(
-        votes.map((vote) => [vote.optionId, vote.type]),
-      ),
-    })),
+    responses: poll.participants.map(
+      ({ votes, waitlistEntries, ...response }) => ({
+        ...response,
+        waitlistOptionIds: waitlistEntries.map((entry) => entry.optionId),
+        votes: Object.fromEntries(
+          votes.map((vote) => [vote.optionId, vote.type]),
+        ),
+      }),
+    ),
   };
 }
 

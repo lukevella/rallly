@@ -50,6 +50,8 @@ export type BallotVote = "yes" | "ifNeedBe" | "no";
 export type BallotSource = {
   pollId: string;
   status: "open" | "closed" | "scheduled" | "canceled";
+  deadline?: Date | null;
+  maxParticipantsPerOption?: number | null;
   /** Set when the organizer pinned the zone every viewer starts in. */
   displayTimeZone: string | null;
   /** Legacy wall times, shown as stored and never converted. */
@@ -67,6 +69,7 @@ export type BallotSource = {
     userId: string | null;
     createdAt: Date;
     votes: Record<string, BallotVote>;
+    waitlistOptionIds?: string[];
   }[];
 };
 
@@ -105,6 +108,7 @@ export type Ballot = {
   /** Other people's names are withheld, so there is no one to list. */
   hideParticipants: boolean;
   canRespond: boolean;
+  maxParticipantsPerOption?: number | null;
   options: { id: string; startTime: string; duration: number }[];
   /** Null when the poll hides scores from this viewer. */
   tallies: BallotTallies | null;
@@ -115,5 +119,6 @@ export type Ballot = {
     id: string;
     name: string;
     votes: Record<string, BallotVote>;
+    waitlistOptionIds?: string[];
   }[];
 };

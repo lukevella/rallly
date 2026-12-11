@@ -60,6 +60,7 @@ export type PollParticipant = {
   image: string | null;
   createdAt: Date;
   votes: Vote[];
+  waitlistOptionIds?: string[];
   /** Identity withheld from this viewer (hidden participants setting). */
   hidden: boolean;
   /** The response's edit link; only the host's list carries it. */

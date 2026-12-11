@@ -255,6 +255,7 @@ export async function runBallotAction<T extends { ok: boolean }>(
         case "TOO_MANY_REQUESTS":
           return { ok: false, reason: "tooManyRequests", detail };
         case "UNAUTHORIZED":
+        case "FORBIDDEN":
           return { ok: false, reason: "unauthorized", detail };
         default:
           return { ok: false, reason: "unknown", detail };
@@ -335,6 +336,15 @@ export function useBallotErrorMessage() {
         return t("ballotErrorOptionFull", {
           defaultValue:
             "One of the options you chose is now full. Change your answer and try again.",
+        });
+      case "optionNotFull":
+        return t("waitlistOptionAvailable", {
+          defaultValue:
+            "This option has a free place now. Refresh and vote yes instead.",
+        });
+      case "alreadyConfirmed":
+        return t("waitlistAlreadyConfirmed", {
+          defaultValue: "You already have a place for this option.",
         });
       case "tooManyRequests":
         return t("newParticipantFormErrorTooManyRequests", {

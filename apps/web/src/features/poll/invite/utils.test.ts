@@ -96,6 +96,24 @@ function ballotSource(overrides: Partial<BallotSource> = {}): BallotSource {
 const anonymous = { userId: null, linkedResponseIds: [] };
 
 describe("projectBallot", () => {
+  it("only sends waitlist entries belonging to the viewer", () => {
+    const source = ballotSource();
+    const [first, second] = source.responses;
+    if (!first || !second) throw new Error("expected responses");
+    first.waitlistOptionIds = ["o1"];
+    second.waitlistOptionIds = ["o2"];
+    const ballot = projectBallot({
+      source,
+      viewer: { userId: "u1", linkedResponseIds: [] },
+    });
+    expect(ballot.ownResponses[0]?.waitlistOptionIds).toEqual(["o1"]);
+    expect(JSON.stringify(ballot)).not.toContain('"waitlistOptionIds":["o2"]');
+  });
+
+  it("does not offer responses on an expired poll", () => {
+    const source = ballotSource({ deadline: new Date(0) });
+    expect(projectBallot({ source, viewer: anonymous }).canRespond).toBe(false);
+  });
   it("marks responses owned by session user", () => {
     const ballot = projectBallot({
       source: ballotSource(),

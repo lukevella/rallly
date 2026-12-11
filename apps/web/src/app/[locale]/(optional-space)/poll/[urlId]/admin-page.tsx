@@ -1,6 +1,7 @@
 "use client";
 import { useInstancePolicy } from "@/features/instance-policy/client";
 import { usePoll } from "@/features/poll/client";
+import { AdminWaitlists } from "@/features/poll/components/admin-waitlists";
 import { CommentsSheet } from "@/features/poll/components/comments-sheet";
 import { EventCard } from "@/features/poll/components/event-card";
 import { EventMetaDescription } from "@/features/poll/components/event-meta-description";
@@ -39,6 +40,7 @@ export function AdminPage({
       <VotingForm>
         <ResponsiveResults />
       </VotingForm>
+      <AdminWaitlists />
       <div className="fixed right-4 bottom-15 z-40 lg:right-6 lg:bottom-6">
         <CommentsSheet className="shadow-lg" />
       </div>

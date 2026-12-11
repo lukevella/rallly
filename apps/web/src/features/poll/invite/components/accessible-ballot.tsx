@@ -51,6 +51,7 @@ import { PollConferencingSummary } from "@/features/conferencing/components/poll
 import { PollTimesScope, usePollTimeZone } from "@/features/poll/client";
 import { PollTimeZoneNote } from "@/features/poll/components/poll-time-zone-note";
 import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
+import { WaitlistControls } from "@/features/poll/components/waitlist-controls";
 import type { FailureDetail } from "@/features/poll/invite/client";
 import {
   ensureSession,
@@ -1434,6 +1435,30 @@ export function AccessibleBallot({
 
         {/* The times depend on the viewer's clock and zone, so they wait for the
               browser. The room they will take stops the card jumping when they land. */}
+        {(poll.maxParticipantsPerOption || active?.waitlistOptionIds?.length) &&
+        !onDetailsStep &&
+        past.ready ? (
+          <div className="mb-4">
+            <WaitlistControls
+              participantId={active?.id}
+              token={token}
+              deadline={poll.deadline}
+              canRespond={ballot.canRespond}
+              waitingOptionIds={active?.waitlistOptionIds ?? []}
+              options={ballot.options.map((option) => ({
+                id: option.id,
+                label: optionLabel(option),
+                confirmed: active?.votes[option.id] === "yes",
+                full:
+                  poll.maxParticipantsPerOption !== null &&
+                  ballot.tallies !== null &&
+                  (ballot.tallies.votes[option.id] ?? []).filter(
+                    (vote) => vote === "yes",
+                  ).length >= poll.maxParticipantsPerOption,
+              }))}
+            />
+          </div>
+        ) : null}
         {!past.ready ? (
           <output
             className="flex justify-center pt-8"

@@ -110,7 +110,12 @@ export function projectBallot({
   const ownResponses = source.responses
     .filter(isOwn)
     .sort((a, b) => Number(linked.has(b.id)) - Number(linked.has(a.id)))
-    .map(({ id, name, votes }) => ({ id, name, votes }));
+    .map(({ id, name, votes, waitlistOptionIds }) => ({
+      id,
+      name,
+      votes,
+      waitlistOptionIds: waitlistOptionIds ?? [],
+    }));
 
   const showScores = !source.hideScores || ownResponses.length > 0;
 
@@ -140,7 +145,10 @@ export function projectBallot({
     allowTentativeVotes: source.allowTentativeVotes,
     requireParticipantEmail: source.requireParticipantEmail,
     hideParticipants: source.hideParticipants,
-    canRespond: source.status === "open",
+    canRespond:
+      source.status === "open" &&
+      (!source.deadline || source.deadline.getTime() > Date.now()),
+    maxParticipantsPerOption: source.maxParticipantsPerOption ?? null,
     options: source.options.map((option) => ({
       id: option.id,
       startTime: option.startTime.toISOString(),
