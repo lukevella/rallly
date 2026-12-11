@@ -24,8 +24,10 @@ import {
 import { shortUrl } from "@rallly/utils/absolute-url";
 import { CalendarPlusIcon, MoreHorizontalIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
+import React from "react";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { AddToCalendarMenuItems } from "@/features/calendars/components/add-to-calendar-menu-items";
+import { NotifyCancellationField } from "@/features/scheduled-event/components/notify-cancellation-field";
 import { isScheduledEventEnabled } from "@/features/scheduled-event/constants";
 import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -41,6 +43,7 @@ export function ScheduledEventRowActions({
   const { t } = useTranslation();
   const dialog = useDialog();
   const router = useRouter();
+  const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   const cancelEvent = trpc.events.cancel.useMutation({
     onSuccess: () => {
       dialog.dismiss();
@@ -108,6 +111,10 @@ export function ScheduledEventRowActions({
               />
             </DialogDescription>
           </DialogHeader>
+          <NotifyCancellationField
+            checked={notifyParticipants}
+            onCheckedChange={setNotifyParticipants}
+          />
           <DialogFooter>
             <DialogClose render={<Button variant="default" />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
@@ -118,6 +125,7 @@ export function ScheduledEventRowActions({
               onClick={() =>
                 cancelEvent.mutate({
                   eventId,
+                  notifyParticipants,
                 })
               }
             >
