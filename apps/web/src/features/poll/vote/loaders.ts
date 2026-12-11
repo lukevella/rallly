@@ -8,6 +8,7 @@ import {
 } from "@/features/poll/data";
 import { loadPollDetails } from "@/features/poll/loaders";
 import { filterCommentsForViewer, normalizeEmail } from "@/features/poll/utils";
+import { getActiveSpaceForUser } from "@/features/space/data";
 import { getUser } from "@/features/user/data";
 import { getSession } from "@/lib/auth";
 
@@ -113,7 +114,9 @@ export const loadInviteViewerAccess = cache(async (pollId: string) => {
     user &&
     !user.banned &&
     user.emailVerified &&
-    normalizeEmail(user.email) === normalizeEmail(claim.recoveryEmail)
+    normalizeEmail(user.email) === normalizeEmail(claim.recoveryEmail) &&
+    // The claim moves the poll into a space; without one it cannot succeed.
+    (await getActiveSpaceForUser(user.id))
   ) {
     return "claim" as const;
   }

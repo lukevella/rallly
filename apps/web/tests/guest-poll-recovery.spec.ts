@@ -216,4 +216,52 @@ test.describe("guest poll recovery", () => {
     await prisma.poll.deleteMany({ where: { id: pollId } });
     await prisma.user.deleteMany({ where: { email } });
   });
+
+  test("claiming from a second tab after the first goes to the poll", async ({
+    browser,
+  }) => {
+    const email = `two-tabs-${randomUUID()}@example.com`;
+    await createUserInDb({ email, name: "Two Tab Host" });
+    const guest = await createGuestPoll(browser, email);
+    const host = await signedIn(browser, email);
+    const secondTab = await host.context.newPage();
+
+    await host.page.goto(`/invite/${guest.pollId}`);
+    await secondTab.goto(`/invite/${guest.pollId}`);
+    const addButton = (page: typeof secondTab) =>
+      page
+        .getByRole("complementary", { name: "Manage access" })
+        .getByRole("button", { name: "Add to your account" });
+
+    await addButton(host.page).click();
+    await expect(host.page).toHaveURL(new RegExp(`/polls/${guest.pollId}$`));
+    await addButton(secondTab).click();
+    await expect(secondTab).toHaveURL(new RegExp(`/polls/${guest.pollId}$`));
+
+    await guest.context.close();
+    await host.context.close();
+    await prisma.poll.deleteMany({ where: { id: guest.pollId } });
+    await prisma.user.deleteMany({ where: { email } });
+  });
+
+  test("a matching account with no space is not offered the claim", async ({
+    browser,
+  }) => {
+    const email = `no-space-${randomUUID()}@example.com`;
+    const user = await createUserInDb({ email, name: "Spaceless Host" });
+    const guest = await createGuestPoll(browser, email);
+    const host = await signedIn(browser, email);
+    await prisma.space.deleteMany({ where: { ownerId: user.id } });
+
+    await host.page.goto(`/invite/${guest.pollId}`);
+    await expect(host.page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(
+      host.page.getByRole("button", { name: "Add to your account" }),
+    ).toHaveCount(0);
+
+    await guest.context.close();
+    await host.context.close();
+    await prisma.poll.deleteMany({ where: { id: guest.pollId } });
+    await prisma.user.deleteMany({ where: { email } });
+  });
 });

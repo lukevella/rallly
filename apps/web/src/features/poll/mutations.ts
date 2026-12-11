@@ -624,8 +624,8 @@ export function revalidatePollPages() {
 /**
  * Moves a guest's poll to the account that proved its recovery email, into
  * that account's space, with the guest's own response, comments and activity
- * on it. False when the poll is gone, already in an account, or was created
- * with another email, so a second claim finds nothing to move.
+ * on it. True when the poll already belongs to that account. False when it is
+ * gone, in another account, or was created with another email.
  */
 export async function claimGuestPoll({
   pollId,
@@ -638,6 +638,15 @@ export async function claimGuestPoll({
   email: string;
   spaceId: string;
 }) {
+  // A claim already made, from another tab or a back navigation, succeeds.
+  const alreadyClaimed = await prisma.poll.findFirst({
+    where: { id: pollId, deleted: false, userId },
+    select: { id: true },
+  });
+  if (alreadyClaimed) {
+    return true;
+  }
+
   const claimed = await prisma.$transaction(async (tx) => {
     const poll = await tx.poll.findFirst({
       where: {

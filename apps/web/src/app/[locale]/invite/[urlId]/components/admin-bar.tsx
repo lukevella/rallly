@@ -8,6 +8,7 @@ import { toast } from "@rallly/ui/sonner";
 import { useMutation } from "@tanstack/react-query";
 import { KeyRoundIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
+import * as React from "react";
 import { Link } from "@/components/link";
 import { claimGuestPollAction } from "@/features/poll/actions";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -15,10 +16,12 @@ import { Trans, useTranslation } from "@/i18n/client";
 function ClaimButton({ pollId }: { pollId: string }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const [navigating, setNavigating] = React.useState(false);
   const claim = useMutation(
     mutationOptions(claimGuestPollAction, {
       onSuccess: (data) => {
         if (data.ok) {
+          setNavigating(true);
           router.push(`/polls/${pollId}`);
           return;
         }
@@ -40,7 +43,7 @@ function ClaimButton({ pollId }: { pollId: string }) {
 
   return (
     <Button
-      loading={claim.isPending || claim.isSuccess}
+      loading={claim.isPending || navigating}
       onClick={() => {
         posthog?.capture("poll_vote:admin_bar_claim_click", {
           poll_id: pollId,
