@@ -46,6 +46,7 @@ test.describe("guest poll recovery", () => {
     await expect(error).toBeVisible();
     const input = recovery.getByLabel("Recovery email");
     await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(input).toHaveAttribute("aria-required", "true");
     await expect(input).toHaveAttribute(
       "aria-describedby",
       (await error.getAttribute("id")) ?? "",

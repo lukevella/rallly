@@ -112,6 +112,7 @@ export function RecoveryEmailDialog({
                   <RecoveryEmailInput
                     {...field}
                     type="email"
+                    aria-required="true"
                     autoComplete="email"
                     autoFocus
                     className="w-full"
