@@ -30,6 +30,18 @@ export type DemoPresetName =
   | "legal"
   | "iepMeeting";
 
+// The space each poll sits in, named as the organization that would run it.
+// Proper nouns, so they stay untranslated.
+export const demoSpaceNames: Record<DemoPresetName, string> = {
+  default: "Brightwater Foundation",
+  assistants: "Halden Logistics",
+  committee: "Ashford Community Trust",
+  sportsClub: "Riverside Rovers FC",
+  thesisDefense: "Westbrook University",
+  legal: "Mercer Lowe LLP",
+  iepMeeting: "Maplewood Elementary",
+};
+
 // Votes are indexed against the flattened option list — four Thursdays, two
 // slots each — so every participant needs exactly eight, or the scores and the
 // winning-column highlight fall out of alignment.

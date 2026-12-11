@@ -68,35 +68,12 @@ export function getInitials(name: string) {
     .join("");
 }
 
-// The count badge in the app includes both yes and if-need-be votes.
-export function getScores(
-  days: DemoDay[],
-  participants: { votes: DemoVote[] }[],
-) {
-  const optionCount = days.reduce((sum, day) => sum + day.options.length, 0);
-  return Array.from({ length: optionCount }, (_, index) =>
-    participants.reduce(
-      (score, participant) =>
-        participant.votes[index] === "no" ? score : score + 1,
-      0,
-    ),
-  );
-}
-
 export function formatDemoParts(locale: string) {
   const utc = { timeZone: "UTC" } as const;
   return {
     month: new Intl.DateTimeFormat(locale, { ...utc, month: "short" }),
-    year: new Intl.DateTimeFormat(locale, { ...utc, year: "numeric" }),
     weekday: new Intl.DateTimeFormat(locale, { ...utc, weekday: "short" }),
     dayOfMonth: new Intl.DateTimeFormat(locale, { ...utc, day: "numeric" }),
-    fullDay: new Intl.DateTimeFormat(locale, {
-      ...utc,
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    }),
     time: new Intl.DateTimeFormat(locale, {
       ...utc,
       hour: "numeric",
