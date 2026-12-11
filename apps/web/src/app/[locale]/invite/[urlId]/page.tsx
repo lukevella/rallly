@@ -33,6 +33,7 @@ import { CollapsibleDescription } from "./components/collapsible-description";
 import { EventLockup } from "./components/event-lockup";
 import { InviteHelp } from "./components/help/invite-help";
 import { InviteHelpSheet } from "./components/help/invite-help-sheet";
+import { OrganizerAccessLink } from "./components/organizer-access-link";
 import { VoteComments, VoteCommentsSheet } from "./components/vote-comments";
 import { VoteLanguageSelect } from "./components/vote-language-select";
 
@@ -285,6 +286,9 @@ async function PageContent({ params, searchParams }: PageProps) {
               />
             </div>
           )}
+          {viewerAccess === "recover" ? (
+            <OrganizerAccessLink pollId={poll.id} />
+          ) : null}
           <InstanceFooterLinks
             links={links}
             className="justify-center gap-y-0 [&_a]:inline-flex [&_a]:h-6 [&_a]:items-center [&_a]:text-xs"

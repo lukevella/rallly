@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Browser } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
+import { getCode } from "@rallly/test-helpers";
 import { NewPollPage } from "./new-poll-page";
 import { createUserInDb, loginWithEmail } from "./test-utils";
 
@@ -112,6 +113,107 @@ test.describe("guest poll recovery", () => {
     await guest.context.close();
     await other.context.close();
     await prisma.poll.deleteMany({ where: { id: guest.pollId } });
+    await prisma.user.deleteMany({ where: { email } });
+  });
+
+  test("the organizer recovers a guest poll through the footer link", async ({
+    browser,
+  }) => {
+    const email = `footer-${randomUUID()}@example.com`;
+    await createUserInDb({ email, name: "Returning Host" });
+    const guest = await createGuestPoll(browser, email);
+    const context = await browser.newContext();
+    const page = await context.newPage();
+
+    await page.goto(`/invite/${guest.pollId}`);
+    await page.getByRole("link", { name: "Organizer? Get access" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    const nextScreen = page
+      .getByRole("heading", { name: "Check your email" })
+      .first();
+    await expect(async () => {
+      if (!(await nextScreen.isVisible())) {
+        await page
+          .getByPlaceholder("jessie.smith@example.com")
+          .fill(email, { timeout: 5000 });
+        await page
+          .getByRole("button", { name: "Continue with email" })
+          .click({ timeout: 5000 });
+      }
+      await nextScreen.waitFor({ timeout: 5000 });
+    }).toPass();
+    const code = await getCode(email);
+    const codeInput = page.getByRole("textbox", { name: "Verification code" });
+    await expect(async () => {
+      if (new URL(page.url()).pathname.startsWith("/login")) {
+        await codeInput.fill("", { timeout: 5000 });
+        await codeInput.fill(code, { timeout: 5000 });
+      }
+      await page.waitForURL(`**/invite/${guest.pollId}`, { timeout: 5000 });
+    }).toPass();
+
+    await expect(
+      page
+        .getByRole("complementary", { name: "Manage access" })
+        .getByRole("button", { name: "Add to your account" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Organizer? Get access" }),
+    ).toHaveCount(0);
+
+    await guest.context.close();
+    await context.close();
+    await prisma.poll.deleteMany({ where: { id: guest.pollId } });
+    await prisma.user.deleteMany({ where: { email } });
+  });
+
+  test("a guest poll created without a recovery email has no link", async ({
+    browser,
+  }) => {
+    const guest = await createGuestPoll(
+      browser,
+      `legacy-${randomUUID()}@example.com`,
+    );
+    await prisma.poll.update({
+      where: { id: guest.pollId },
+      data: { recoveryEmail: null },
+    });
+    const context = await browser.newContext();
+    const page = await context.newPage();
+
+    await page.goto(`/invite/${guest.pollId}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Organizer? Get access" }),
+    ).toHaveCount(0);
+
+    await guest.context.close();
+    await context.close();
+    await prisma.poll.deleteMany({ where: { id: guest.pollId } });
+  });
+
+  test("a poll in an account has no link", async ({ browser }) => {
+    const email = `account-${randomUUID()}@example.com`;
+    await createUserInDb({ email, name: "Account Host" });
+    const host = await signedIn(browser, email);
+    const newPollPage = new NewPollPage(host.page);
+    await newPollPage.goto();
+    await newPollPage.create({ name: "Account poll" });
+    const pollId = host.page.url().match(/\/polls\/([^/?#]+)/)?.[1];
+    if (!pollId) throw new Error("No poll id");
+    const context = await browser.newContext();
+    const page = await context.newPage();
+
+    await page.goto(`/invite/${pollId}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Organizer? Get access" }),
+    ).toHaveCount(0);
+
+    await host.context.close();
+    await context.close();
+    await prisma.poll.deleteMany({ where: { id: pollId } });
     await prisma.user.deleteMany({ where: { email } });
   });
 });
