@@ -15,6 +15,7 @@ export class NewPollPage {
     allDay,
     requireEmail = false,
     disableTimeZoneConversion,
+    recoveryEmail = "organizer@example.com",
   }: {
     name: string;
     enableComments?: boolean;
@@ -27,6 +28,8 @@ export class NewPollPage {
     requireEmail?: boolean;
     /** Turns off automatic time zone conversion, so everyone starts in the poll's zone. */
     disableTimeZoneConversion?: boolean;
+    /** What a guest gives as their recovery email. */
+    recoveryEmail?: string;
   }): Promise<PollPage> {
     const page = this.page;
 
@@ -95,14 +98,24 @@ export class NewPollPage {
 
     await page.getByRole("button", { name: /^create poll$/i }).click();
 
+    // Guests are asked for a recovery email before the poll is created.
+    const recovery = page.getByRole("dialog", {
+      name: "Keep access to your poll",
+    });
+
     // Signed in hosts land on the poll's page; guests get the poll created
-    // dialog, whose invite link ends in the new poll's id. Its manage link
-    // asks them to log in, so tests continue as the guest on the legacy page,
-    // which still works for them. Creating can take a while on a cold dev
+    // dialog, whose invite link ends in the new poll's id. Tests continue as
+    // the guest on the legacy page, which its manage link goes to. Creating can take a while on a cold dev
     // server.
     const dialog = page.getByRole("dialog", { name: "Poll created" });
     const pollPageUrl = /\/polls\/([^/?#]+)$/;
+    let recoverySubmitted = false;
     await expect(async () => {
+      if (!recoverySubmitted && (await recovery.isVisible())) {
+        recoverySubmitted = true;
+        await recovery.getByLabel("Recovery email").fill(recoveryEmail);
+        await recovery.getByRole("button", { name: "Create poll" }).click();
+      }
       expect(
         pollPageUrl.test(new URL(page.url()).pathname) ||
           (await dialog.isVisible()),

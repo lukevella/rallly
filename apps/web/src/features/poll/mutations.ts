@@ -620,3 +620,89 @@ export function revalidatePollPages() {
   revalidatePath("/[locale]/invite/[urlId]", "layout");
   revalidatePath("/[locale]/(optional-space)/poll/[urlId]", "layout");
 }
+
+/**
+ * Moves a guest's poll to the account that proved its recovery email, into
+ * that account's space, with the guest's own response, comments and activity
+ * on it. True when the poll already belongs to that account. False when it is
+ * gone, in another account, or was created with another email.
+ */
+export async function claimGuestPoll({
+  pollId,
+  userId,
+  email,
+  spaceId,
+}: {
+  pollId: string;
+  userId: string;
+  email: string;
+  spaceId: string;
+}) {
+  // A claim already made, from another tab or a back navigation, succeeds.
+  const ownsPoll = async () =>
+    !!(await prisma.poll.findFirst({
+      where: { id: pollId, deleted: false, userId },
+      select: { id: true },
+    }));
+  if (await ownsPoll()) {
+    return true;
+  }
+
+  const claimed = await prisma.$transaction(async (tx) => {
+    const poll = await tx.poll.findFirst({
+      where: {
+        id: pollId,
+        deleted: false,
+        user: { isAnonymous: true },
+        recoveryEmail: { equals: email, mode: "insensitive" },
+      },
+      select: { userId: true, status: true },
+    });
+
+    if (!poll?.userId) {
+      return null;
+    }
+    const guestId = poll.userId;
+
+    // Guarded on the guest still owning it, so a concurrent claim moves
+    // nothing twice.
+    const { count } = await tx.poll.updateMany({
+      where: { id: pollId, userId: guestId, deleted: false },
+      data: { userId, spaceId },
+    });
+    if (count === 0) {
+      return null;
+    }
+
+    await Promise.all([
+      tx.participant.updateMany({
+        where: { pollId, userId: guestId },
+        data: { userId },
+      }),
+      tx.comment.updateMany({
+        where: { pollId, userId: guestId },
+        data: { userId },
+      }),
+      tx.pollActivity.updateMany({
+        where: { pollId, userId: guestId },
+        data: { userId },
+      }),
+    ]);
+
+    return { adoptedOpenCount: poll.status === "open" ? 1 : 0 };
+  });
+
+  if (!claimed) {
+    // Another tab's claim may have landed between the check and the move.
+    return ownsPoll();
+  }
+
+  await reportAdoptionOverLimit({
+    userId,
+    spaceId,
+    adoptedOpenCount: claimed.adoptedOpenCount,
+    source: "claim",
+  });
+
+  return true;
+}

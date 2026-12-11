@@ -12,6 +12,11 @@ import { encodeDateOption } from "@/lib/utils/date-time-utils";
 
 // Alphanumeric only: url safe with no linkifier edge cases. 32 chars is the
 // floor documented on Participant.token and PollInvite.token.
+/** Trimmed and lowercased, so addresses compare regardless of how they were typed. */
+export function normalizeEmail(value: string) {
+  return value.trim().toLowerCase();
+}
+
 export const generateAccessToken = customAlphabet(
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
   32,

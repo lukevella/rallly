@@ -43,7 +43,11 @@
           },
           {
             "group": "Guides",
-            "pages": ["guide/participant-guide", "guide/content-moderation"]
+            "pages": [
+              "guide/participant-guide",
+              "guide/recover-guest-poll",
+              "guide/content-moderation"
+            ]
           },
           {
             "group": "Contact",

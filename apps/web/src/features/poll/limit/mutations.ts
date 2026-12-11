@@ -94,7 +94,7 @@ export async function reportAdoptionOverLimit({
   userId: string;
   spaceId: string;
   adoptedOpenCount: number;
-  source: "login" | "setup" | "poll_page";
+  source: "login" | "setup" | "poll_page" | "claim";
 }) {
   if (!isOpenPollLimitEnabled || adoptedOpenCount === 0) {
     return;

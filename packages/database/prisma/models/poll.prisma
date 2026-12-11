@@ -42,6 +42,9 @@ model Poll {
   /// themselves.
   conferencing            Json?
   userId                  String?           @map("user_id")
+  /// Unverified address a guest gave when creating the poll. Whoever logs in
+  /// with it can add the poll to their account; never shown or emailed.
+  recoveryEmail           String?           @map("recovery_email")
   /// Zone the times were entered in. Null for date polls and legacy floating polls.
   timeZone                String?           @map("time_zone")
   /// set: every viewer starts in this zone; null: each viewer's own zone.
