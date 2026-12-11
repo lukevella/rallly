@@ -52,6 +52,13 @@ export const deleteParticipantSchema = z.object({
   token: z.string().optional(),
 });
 
+export const changeWaitlistSchema = z.object({
+  participantId: z.string(),
+  optionId: z.string(),
+  token: z.string().optional(),
+  join: z.boolean(),
+});
+
 export const requestResponseEditLinksSchema = z.object({
   pollId: z.string(),
   email: z.string().trim().pipe(z.email()),

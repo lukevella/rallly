@@ -101,6 +101,7 @@ model Participant {
   updatedAt DateTime? @updatedAt @map("updated_at")
 
   votes  Vote[]
+  waitlistEntries WaitlistEntry[]
   invite PollInvite?
 
   poll Poll  @relation(fields: [pollId], references: [id], onDelete: Cascade)
@@ -171,11 +172,26 @@ model Option {
   createdAt DateTime @default(now()) @map("created_at")
 
   votes Vote[]
+  waitlistEntries WaitlistEntry[]
 
   poll Poll @relation(fields: [pollId], references: [id], onDelete: Cascade)
 
   @@index([pollId], type: Hash)
   @@map("options")
+}
+
+/// Sequence numbers give a deterministic arrival order under the poll lock.
+model WaitlistEntry {
+  id            BigInt      @id @default(autoincrement())
+  participantId String      @map("participant_id")
+  optionId      String      @map("option_id")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  option        Option      @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([participantId, optionId])
+  @@index([optionId, id])
+  @@map("waitlist_entries")
 }
 
 enum VoteType {

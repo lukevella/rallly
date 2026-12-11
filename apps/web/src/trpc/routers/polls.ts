@@ -23,6 +23,7 @@ import {
   checkOpenPollCapacity,
   OpenPollLimitError,
 } from "@/features/poll/limit/mutations";
+import { promoteWaitlist } from "@/features/poll/participant/waitlist/mutations";
 import { schedulePoll } from "@/features/poll/schedule/mutations";
 import { MAX_POLL_DESCRIPTION_LENGTH } from "@/features/poll/schema";
 import {
@@ -532,6 +533,7 @@ export const polls = router({
             allowTentativeVotes: true,
             requireParticipantEmail: true,
             deadline: true,
+            maxParticipantsPerOption: true,
             status: true,
             closedReason: true,
             userId: true,
@@ -746,6 +748,18 @@ export const polls = router({
             code: "CONFLICT",
             message: "A scheduled poll cannot be edited",
           });
+        }
+
+        // A larger cap frees seats. Removing the cap promotes every waiter;
+        // closed or expired polls keep their queue until reopened.
+        if (
+          reopened ||
+          (input.maxParticipantsPerOption !== undefined &&
+            prior.maxParticipantsPerOption !== null &&
+            (input.maxParticipantsPerOption === null ||
+              input.maxParticipantsPerOption > prior.maxParticipantsPerOption))
+        ) {
+          await promoteWaitlist(tx, pollId);
         }
 
         const changes = getPollChanges({
@@ -1295,6 +1309,8 @@ export const polls = router({
           }
           return null;
         }
+
+        await promoteWaitlist(tx, input.pollId);
 
         const poll = await tx.poll.findUnique({
           where: {

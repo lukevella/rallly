@@ -13,13 +13,17 @@ import { revalidatePollPages } from "@/features/poll/mutations";
 import { generateAccessToken } from "@/features/poll/utils";
 import type { SpaceTier } from "@/features/space/schema";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
+import { promoteWaitlist } from "./waitlist/mutations";
 
 type WriteRefusal =
   | "notFound"
   | "closed"
   | "full"
   | "tentativeVotesNotAllowed"
-  | "optionFull";
+  | "optionFull"
+  | "optionNotFull"
+  | "alreadyConfirmed"
+  | "duplicateOptions";
 
 class WriteRefusedError extends Error {
   constructor(public readonly reason: WriteRefusal) {
@@ -44,6 +48,13 @@ async function lockOpenPoll(
   // from itself.
   participantId?: string,
 ) {
+  const optionIds = votes.flatMap((vote) =>
+    vote.optionId ? [vote.optionId] : [],
+  );
+  if (new Set(optionIds).size !== optionIds.length) {
+    throw new WriteRefusedError("duplicateOptions");
+  }
+  await tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`;
   const [poll] = await tx.$queryRaw<
     {
       status: string;
@@ -56,8 +67,8 @@ async function lockOpenPoll(
   >`
     SELECT status, deleted, allow_tentative_votes, deadline,
       max_participants_per_option,
-      (deadline IS NOT NULL AND deadline <= (now() AT TIME ZONE 'UTC')) AS expired
-    FROM polls WHERE id = ${pollId} FOR UPDATE
+      (deadline IS NOT NULL AND deadline <= (clock_timestamp() AT TIME ZONE 'UTC')) AS expired
+    FROM polls WHERE id = ${pollId}
   `;
 
   if (!poll || poll.deleted) {
@@ -93,6 +104,7 @@ async function lockOpenPoll(
   ) {
     throw new WriteRefusedError("tentativeVotesNotAllowed");
   }
+  return poll;
 }
 
 /**
@@ -376,6 +388,11 @@ export async function updateParticipantVotes({
       await lockOpenPoll(tx, pollId, votes, participantId);
       await assertParticipantInPoll(tx, participantId, pollId);
 
+      const previousYes = await tx.vote.findMany({
+        where: { participantId, type: "yes" },
+        select: { optionId: true },
+      });
+
       await tx.vote.deleteMany({ where: { participantId } });
 
       const validOptionIds = await listValidOptionIds(tx, pollId);
@@ -391,6 +408,19 @@ export async function updateParticipantVotes({
           participantId,
         })),
       });
+
+      const yesIds = validVotes
+        .filter((vote) => vote.type === "yes")
+        .map((vote) => vote.optionId);
+      if (yesIds.length) {
+        await tx.waitlistEntry.deleteMany({
+          where: { participantId, optionId: { in: yesIds } },
+        });
+      }
+      const freed = previousYes
+        .map((vote) => vote.optionId)
+        .filter((id) => !yesIds.includes(id));
+      if (freed.length) await promoteWaitlist(tx, pollId, freed);
 
       // Bump `updatedAt` so it reflects this vote change; the poll cleanup
       // job uses it to detect recent activity. An empty `data: {}` update is
@@ -512,6 +542,11 @@ export async function deleteParticipant({
       // activity row above is the historical record.
       await tx.participant.delete({ where: { id: participantId } });
 
+      const freed = snapshot.votes
+        .filter((vote) => vote.type === "yes")
+        .map((vote) => vote.optionId);
+      if (freed.length) await promoteWaitlist(tx, pollId, freed);
+
       await recordPollActivities(tx, [
         {
           pollId,
@@ -537,6 +572,69 @@ export async function deleteParticipant({
 
   revalidatePollPages();
 
+  return { ok: true };
+}
+
+export async function changeWaitlist({
+  pollId,
+  participantId,
+  optionId,
+  join,
+}: {
+  pollId: string;
+  participantId: string;
+  optionId: string;
+  join: boolean;
+}): Promise<EditParticipantResult> {
+  try {
+    await prisma.$transaction(async (tx) => {
+      const poll = await lockOpenPoll(tx, pollId, []);
+      await assertParticipantInPoll(tx, participantId, pollId);
+      const option = await tx.option.findFirst({
+        where: { id: optionId, pollId },
+        select: { id: true },
+      });
+      if (!option) throw new WriteRefusedError("notFound");
+      if (!join) {
+        await tx.waitlistEntry.deleteMany({
+          where: { participantId, optionId },
+        });
+        return;
+      }
+      const existing = await tx.waitlistEntry.findUnique({
+        where: { participantId_optionId: { participantId, optionId } },
+      });
+      if (existing) return;
+      if (
+        await tx.vote.findFirst({
+          where: { participantId, optionId, type: "yes" },
+          select: { id: true },
+        })
+      ) {
+        throw new WriteRefusedError("alreadyConfirmed");
+      }
+      const count = await tx.vote.count({
+        where: { pollId, optionId, type: "yes" },
+      });
+      if (
+        poll.max_participants_per_option === null ||
+        count < poll.max_participants_per_option
+      ) {
+        throw new WriteRefusedError("optionNotFull");
+      }
+      const inserted = await tx.$queryRaw<{ id: bigint }[]>`
+        INSERT INTO waitlist_entries (participant_id, option_id)
+        SELECT ${participantId}, ${optionId} FROM polls
+        WHERE id = ${pollId} AND status = 'open' AND deleted = false
+          AND (deadline IS NULL OR deadline > (clock_timestamp() AT TIME ZONE 'UTC'))
+        RETURNING id
+      `;
+      if (inserted.length === 0) throw new WriteRefusedError("closed");
+    });
+  } catch (error) {
+    return refusal(error);
+  }
+  revalidatePollPages();
   return { ok: true };
 }
 

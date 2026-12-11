@@ -24,6 +24,7 @@ import {
 import { getPollInvitePath } from "@/features/poll/invite/utils";
 import {
   addParticipant,
+  changeWaitlist,
   deleteParticipant,
   recordEditLinkRequests,
   renameParticipant,
@@ -31,6 +32,7 @@ import {
 } from "@/features/poll/participant/mutations";
 import {
   addParticipantSchema,
+  changeWaitlistSchema,
   deleteParticipantSchema,
   renameParticipantSchema,
   requestResponseEditLinksSchema,
@@ -367,6 +369,26 @@ export const renameParticipantAction = optionalUserActionClient
       pollId: participant.pollId,
       actorUserId: actor?.id,
       name,
+    });
+  });
+
+export const changeWaitlistAction = optionalUserActionClient
+  .metadata({ actionName: "change_waitlist" })
+  .use(createRateLimitMiddleware({ requests: 60, duration: "1 m", by: "ip" }))
+  .inputSchema(changeWaitlistSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const { participantId, token, optionId, join } = parsedInput;
+    const authorization = await authorizeParticipantEdit({
+      participantId,
+      token,
+      user: ctx.user,
+    });
+    if (!authorization.ok) return authorization;
+    return changeWaitlist({
+      participantId,
+      optionId,
+      join,
+      pollId: authorization.participant.pollId,
     });
   });
 

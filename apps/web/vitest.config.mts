@@ -8,7 +8,7 @@ export default defineConfig({
     globals: true,
     environment: "jsdom",
     include: ["**/*.test.{ts,tsx}"],
-    exclude: ["**/node_modules/**", "**/*.spec.ts"],
+    exclude: ["**/node_modules/**", "**/*.spec.ts", "**/*.integration.test.ts"],
     setupFiles: ["./src/test/setup.ts"],
     css: true,
     // Node resolves intl-messageformat to its CommonJS build, whose default
