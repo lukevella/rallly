@@ -9,6 +9,8 @@ export interface PollDetailsData {
   conferencingProvider?: ConferencingProvider | "custom" | "";
   conferencingUrl?: string;
   conferencingLabel?: string;
+  // Asked of guests only, so they can get the poll back if they lose access.
+  recoveryEmail?: string;
 }
 
 export type PollOptionsData = {

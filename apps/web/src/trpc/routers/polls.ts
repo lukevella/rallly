@@ -27,6 +27,7 @@ import { schedulePoll } from "@/features/poll/schedule/mutations";
 import { MAX_POLL_DESCRIPTION_LENGTH } from "@/features/poll/schema";
 import {
   getLegacyDateOptionFixes,
+  normalizeEmail,
   resolveEditEntryTimeZone,
   resolveEditedPollZones,
   toCreatedPollTimes,
@@ -130,6 +131,9 @@ export const polls = router({
         disableComments: z.boolean().optional(),
         allowTentativeVotes: z.boolean().optional(),
         requireParticipantEmail: z.boolean().optional(),
+        // Optional so a page loaded before the field existed can still create
+        // a poll; the form requires it of guests.
+        recoveryEmail: z.email().optional(),
         options: z
           .object({
             startDate: wallTimeInput,
@@ -265,6 +269,10 @@ export const polls = router({
               allowTentativeVotes: input.allowTentativeVotes,
               hideScores: input.hideScores,
               requireParticipantEmail: input.requireParticipantEmail,
+              recoveryEmail:
+                ctx.user.isGuest && input.recoveryEmail
+                  ? normalizeEmail(input.recoveryEmail)
+                  : null,
               spaceId,
             },
           });

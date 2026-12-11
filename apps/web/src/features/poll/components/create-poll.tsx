@@ -77,8 +77,8 @@ const GuestModeBadge = () => {
         </h3>
         <p className="mt-1 text-pretty text-muted-foreground text-sm">
           <Trans
-            i18nKey="createPollGuestModeDescription"
-            defaults="Guest polls can only be managed from the browser they were created in. Log in to manage them from any device."
+            i18nKey="createPollGuestModeRecovery"
+            defaults="Guest polls are managed from the browser they were created in. Log in with your recovery email to get them back on another device."
           />
         </p>
       </PopoverContent>
@@ -160,6 +160,7 @@ export const CreatePoll = ({
       conferencingProvider: "",
       conferencingUrl: "",
       conferencingLabel: "",
+      recoveryEmail: "",
       view: "month",
       options: [],
       hideScores: false,
@@ -304,6 +305,9 @@ export const CreatePoll = ({
               hideScores: formData?.hideScores,
               allowTentativeVotes: formData?.allowTentativeVotes,
               requireParticipantEmail: formData?.requireParticipantEmail,
+              recoveryEmail: isLoggedIn
+                ? undefined
+                : formData?.recoveryEmail?.trim(),
               options: required(formData?.options).map((option) => ({
                 startDate: option.type === "date" ? option.date : option.start,
                 endDate: option.type === "timeSlot" ? option.end : undefined,
@@ -377,7 +381,10 @@ export const CreatePoll = ({
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <PollDetailsForm conferencing={conferencing} />
+                <PollDetailsForm
+                  conferencing={conferencing}
+                  isGuest={!isLoggedIn}
+                />
               </CardContent>
             </Card>
 

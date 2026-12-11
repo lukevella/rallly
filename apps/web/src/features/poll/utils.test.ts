@@ -10,6 +10,7 @@ import {
   getLegacyDateOptionFixes,
   getOptionChanges,
   getStoredOptionDate,
+  normalizeEmail,
   pollEventProperties,
   rankOptionsByPopularity,
   resolveEditedPollZones,
@@ -958,5 +959,11 @@ describe("getEventTimeZone", () => {
         ownerTimeZone: "Asia/Kathmandu",
       }),
     ).toBe("Asia/Kathmandu");
+  });
+});
+
+describe("normalizeEmail", () => {
+  it("trims and lowercases the address", () => {
+    expect(normalizeEmail(" Jo@Example.COM ")).toBe("jo@example.com");
   });
 });
