@@ -18,6 +18,7 @@ import {
   FormMessage,
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
+import * as React from "react";
 import { useForm } from "react-hook-form";
 import { Link } from "@/components/link";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -36,6 +37,10 @@ export function RecoveryEmailDialog({
   const form = useForm<{ recoveryEmail: string }>({
     defaultValues: { recoveryEmail: "" },
   });
+  // handleSubmit does not block a second Enter while the first submit is
+  // still creating the poll, which would create it twice.
+  const submitting = React.useRef(false);
+  const [pending, setPending] = React.useState(false);
 
   return (
     <Dialog {...props}>
@@ -56,9 +61,19 @@ export function RecoveryEmailDialog({
         </DialogHeader>
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit(({ recoveryEmail }) =>
-              onSubmit(recoveryEmail.trim()),
-            )}
+            onSubmit={form.handleSubmit(async ({ recoveryEmail }) => {
+              if (submitting.current) {
+                return;
+              }
+              submitting.current = true;
+              setPending(true);
+              try {
+                await onSubmit(recoveryEmail.trim());
+              } finally {
+                submitting.current = false;
+                setPending(false);
+              }
+            })}
           >
             <FormField
               control={form.control}
@@ -105,7 +120,8 @@ export function RecoveryEmailDialog({
               <Button
                 type="submit"
                 variant="primary"
-                loading={form.formState.isSubmitting}
+                loading={pending}
+                disabled={pending}
               >
                 <Trans i18nKey="createPoll" defaults="Create poll" />
               </Button>

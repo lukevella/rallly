@@ -91,7 +91,7 @@ export const loadCanManagePoll = cache(async (pollId: string) => {
  * recovery email they might log in with, otherwise null. Never returns the
  * email itself; the claim action re-checks against the database.
  */
-export const loadInviteViewerAccess = cache(async (pollId: string) => {
+export const loadOptionalInviteViewerAccess = cache(async (pollId: string) => {
   if (await loadCanManagePoll(pollId)) {
     return "manage" as const;
   }

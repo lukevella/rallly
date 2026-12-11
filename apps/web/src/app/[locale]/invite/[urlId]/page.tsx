@@ -22,7 +22,7 @@ import {
 import { loadPollAvailability, loadPollDetails } from "@/features/poll/loaders";
 import { PoweredByLink } from "@/features/poll/vote/components/powered-by-link";
 import {
-  loadInviteViewerAccess,
+  loadOptionalInviteViewerAccess,
   loadOptionalResponder,
   loadVoteComments,
 } from "@/features/poll/vote/loaders";
@@ -78,7 +78,7 @@ async function PageContent({ params, searchParams }: PageProps) {
       tokenRead.then((token) => loadOptionalInvitee(urlId, token)),
       loadInstanceBranding(),
       loadInstancePolicy(),
-      loadInviteViewerAccess(urlId),
+      loadOptionalInviteViewerAccess(urlId),
       getTranslation(),
       loadVoteComments(urlId),
     ]),

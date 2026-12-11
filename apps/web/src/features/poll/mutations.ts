@@ -666,7 +666,7 @@ export async function claimGuestPoll({
     // Guarded on the guest still owning it, so a concurrent claim moves
     // nothing twice.
     const { count } = await tx.poll.updateMany({
-      where: { id: pollId, userId: guestId },
+      where: { id: pollId, userId: guestId, deleted: false },
       data: { userId, spaceId },
     });
     if (count === 0) {
