@@ -33,6 +33,12 @@ function shouldRedirectFallbackLocale(pathname: string): boolean {
   );
 }
 
+const metadataImageSegment = /\/(opengraph|twitter)-image(-\w+)?$/;
+
+function isMetadataImagePath(pathname: string): boolean {
+  return metadataImageSegment.test(pathname);
+}
+
 export function i18nMiddleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
   const newUrl = req.nextUrl.clone();
@@ -45,6 +51,12 @@ export function i18nMiddleware(req: NextRequest) {
   // Ensure we always have a valid locale, fallback to fallbackLng if needed
   const locale = localeInPath || preferredLocale || fallbackLng;
   const headers = createLocalizedHeaders(req, locale);
+
+  // Next.js emits social image URLs with the locale prefix. Crawlers fetch
+  // them directly, so serve them as is instead of redirecting.
+  if (localeInPath && isMetadataImagePath(pathname)) {
+    return NextResponse.next({ request: { headers } });
+  }
 
   // If the URL starts with the fallback language prefix, redirect to remove it
   if (shouldRedirectFallbackLocale(pathname)) {
