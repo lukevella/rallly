@@ -372,6 +372,7 @@ export const polls = router({
           hideScores: poll.hideScores,
           requireParticipantEmail: poll.requireParticipantEmail,
           isGuest: ctx.user.isGuest,
+          hasRecoveryEmail: !!poll.recoveryEmail,
         },
         groups: {
           poll: poll.id,
