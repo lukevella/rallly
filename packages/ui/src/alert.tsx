@@ -76,7 +76,7 @@ function AlertAction({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="alert-action"
       className={cn(
-        "mt-2 justify-self-end group-has-[>svg]/alert:col-start-2 sm:col-start-2 sm:mt-0 sm:group-has-[>svg]/alert:col-start-3 sm:group-has-data-[slot=alert-title]/alert:row-span-2 sm:group-has-data-[slot=alert-title]/alert:row-start-1",
+        "mt-2 justify-self-end group-has-[>svg]/alert:col-start-2 *:data-[variant=link]:h-auto *:data-[variant=link]:px-0 sm:col-start-2 sm:mt-0 sm:group-has-[>svg]/alert:col-start-3 sm:group-has-data-[slot=alert-title]/alert:row-span-2 sm:group-has-data-[slot=alert-title]/alert:row-start-1",
         className,
       )}
       {...props}

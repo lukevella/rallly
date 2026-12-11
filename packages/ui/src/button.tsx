@@ -27,6 +27,7 @@ const Button = ({
   const isIconButton = size?.startsWith("icon");
   return (
     <ButtonPrimitive
+      data-variant={variant ?? "default"}
       className={cn(
         "group",
         buttonVariants({ variant, size }),
