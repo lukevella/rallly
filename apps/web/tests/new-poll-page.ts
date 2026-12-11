@@ -35,12 +35,6 @@ export class NewPollPage {
 
     await page.getByLabel(/title|event/i).fill(name);
 
-    // Only guests are asked for a recovery email.
-    const recoveryEmailField = page.getByLabel("Recovery email");
-    if (await recoveryEmailField.isVisible()) {
-      await recoveryEmailField.fill(recoveryEmail);
-    }
-
     // A click that lands before React hydrates is dropped, so retry until the
     // field shows.
     const locationField = page.getByLabel("Location", { exact: true });
@@ -104,13 +98,24 @@ export class NewPollPage {
 
     await page.getByRole("button", { name: /^create poll$/i }).click();
 
+    // Guests are asked for a recovery email before the poll is created.
+    const recovery = page.getByRole("dialog", {
+      name: "Keep access to your poll",
+    });
+
     // Signed in hosts land on the poll's page; guests get the poll created
     // dialog, whose invite link ends in the new poll's id. Tests continue as
     // the guest on the legacy page, which its manage link goes to. Creating can take a while on a cold dev
     // server.
     const dialog = page.getByRole("dialog", { name: "Poll created" });
     const pollPageUrl = /\/polls\/([^/?#]+)$/;
+    let recoverySubmitted = false;
     await expect(async () => {
+      if (!recoverySubmitted && (await recovery.isVisible())) {
+        recoverySubmitted = true;
+        await recovery.getByLabel("Recovery email").fill(recoveryEmail);
+        await recovery.getByRole("button", { name: "Create poll" }).click();
+      }
       expect(
         pollPageUrl.test(new URL(page.url()).pathname) ||
           (await dialog.isVisible()),

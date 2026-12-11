@@ -25,18 +25,31 @@ async function signedIn(browser: Browser, email: string) {
 }
 
 test.describe("guest poll recovery", () => {
-  test("a guest must give an email to create a poll", async ({ page }) => {
+  test("a guest gives a recovery email when creating a poll", async ({
+    page,
+  }) => {
     await page.goto("/new");
+    // The form itself asks guests for nothing extra.
+    await expect(page.getByLabel(/title|event/i)).toBeVisible();
+    await expect(page.getByLabel("Recovery email")).toHaveCount(0);
     await page.getByLabel(/title|event/i).fill("Email required");
     await page.getByTitle("Next month").click();
     await page.getByText("5", { exact: true }).first().click();
     await page.getByRole("button", { name: /^create poll$/i }).click();
-    await expect(page.getByText("“Recovery email” is required")).toBeVisible();
 
-    await page
+    const recovery = page.getByRole("dialog", {
+      name: "Keep access to your poll",
+    });
+    await expect(recovery).toBeVisible();
+    await recovery.getByRole("button", { name: "Create poll" }).click();
+    await expect(
+      recovery.getByText("“Recovery email” is required"),
+    ).toBeVisible();
+
+    await recovery
       .getByLabel("Recovery email")
       .fill(" Guest.Organizer@Example.com ");
-    await page.getByRole("button", { name: /^create poll$/i }).click();
+    await recovery.getByRole("button", { name: "Create poll" }).click();
     const dialog = page.getByRole("dialog", { name: "Poll created" });
     await expect(dialog).toBeVisible({ timeout: 30_000 });
     const inviteLink = await dialog
@@ -53,9 +66,16 @@ test.describe("guest poll recovery", () => {
     const email = `recovery-signed-in-${randomUUID()}@example.com`;
     await createUserInDb({ email, name: "Signed In Host" });
     await loginWithEmail(page, { email });
-    await new NewPollPage(page).goto();
-    await expect(page.getByLabel(/title|event/i)).toBeVisible();
-    await expect(page.getByLabel("Recovery email")).toHaveCount(0);
+    const newPollPage = new NewPollPage(page);
+    await newPollPage.goto();
+    await newPollPage.create({ name: "No recovery email" });
+    await expect(
+      page.getByRole("dialog", { name: "Keep access to your poll" }),
+    ).toHaveCount(0);
+    const pollId = page.url().match(/\/polls\/([^/?#]+)/)?.[1];
+    const poll = await prisma.poll.findUniqueOrThrow({ where: { id: pollId } });
+    expect(poll.recoveryEmail).toBeNull();
+    await prisma.poll.deleteMany({ where: { id: pollId } });
     await prisma.user.deleteMany({ where: { email } });
   });
 

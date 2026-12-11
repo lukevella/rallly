@@ -4,13 +4,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
-import {
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@rallly/ui/form";
+import { FormField, FormItem, FormLabel, FormMessage } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
 import { PlusIcon } from "lucide-react";
 import * as React from "react";
@@ -30,16 +24,13 @@ import type { NewEventData } from "./types";
 // Without `conferencing`, only "Add location" is offered.
 export const PollDetailsForm = ({
   conferencing,
-  isGuest = false,
 }: {
   conferencing?: ConferencingOptions | null;
-  /** Guests are asked for a recovery email. */
-  isGuest?: boolean;
 }) => {
   const { t } = useTranslation();
   const form = useFormContext<NewEventData>();
 
-  const { requiredString, validEmail } = useFormValidation();
+  const { requiredString } = useFormValidation();
   const { register } = form;
 
   // Optional fields reveal themselves whenever they hold content — covering
@@ -81,40 +72,6 @@ export const PollDetailsForm = ({
           </FormItem>
         )}
       />
-      {isGuest ? (
-        <FormField
-          control={form.control}
-          name="recoveryEmail"
-          rules={{
-            validate: (value = "") =>
-              requiredString(
-                t("recoveryEmail", { defaultValue: "Recovery email" }),
-              )(value) ?? validEmail(value.trim()),
-          }}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel htmlFor="recoveryEmail">
-                <Trans i18nKey="recoveryEmail" defaults="Recovery email" />
-              </FormLabel>
-              <Input
-                {...field}
-                type="email"
-                id="recoveryEmail"
-                autoComplete="email"
-                className="w-full"
-                placeholder="name@example.com"
-              />
-              <FormDescription>
-                <Trans
-                  i18nKey="createPollRecoveryEmailDescription"
-                  defaults="If you lose access to this poll, log in with this email to get it back."
-                />
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-      ) : null}
       {locationExpanded ? (
         <FormItem>
           <div className="flex items-center justify-between">

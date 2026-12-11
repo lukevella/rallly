@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@rallly/ui/card";
+import { useDialog } from "@rallly/ui/dialog";
 import { Form } from "@rallly/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
 import { toast } from "@rallly/ui/sonner";
@@ -30,6 +31,7 @@ import {
 import { PollSettingsForm } from "@/features/poll/components/forms/poll-settings";
 import type { NewEventData } from "@/features/poll/components/forms/types";
 import { PollCreatedDialog } from "@/features/poll/components/poll-created-dialog";
+import { RecoveryEmailDialog } from "@/features/poll/components/recovery-email-dialog";
 import { SelectedOptionsCount } from "@/features/poll/components/selected-options-count";
 import {
   hideOpenPollLimit,
@@ -131,6 +133,7 @@ export const CreatePoll = ({
   const { t } = useTranslation();
   const router = useRouter();
   const { user, createGuestIfNeeded } = useUser();
+  const recoveryEmailDialog = useDialog();
   const isLoggedIn = !!user && !user.isGuest;
   const [createdPollId, setCreatedPollId] = React.useState<string | null>(null);
   const [createdPollDetails, setCreatedPollDetails] = React.useState<
@@ -160,7 +163,6 @@ export const CreatePoll = ({
       conferencingProvider: "",
       conferencingUrl: "",
       conferencingLabel: "",
-      recoveryEmail: "",
       view: "month",
       options: [],
       hideScores: false,
@@ -237,6 +239,98 @@ export const CreatePoll = ({
     }
   }, [openPollUsage, router]);
 
+  const createPoll = async (formData: NewEventData, recoveryEmail?: string) => {
+    const title = required(formData?.title.trim());
+    const session = await createGuestIfNeeded();
+    if (!session.ok) {
+      toast.error(
+        session.reason === "tooManyRequests"
+          ? t("actionErrorTooManyRequests", {
+              defaultValue: "You are making too many requests",
+            })
+          : t("guestSessionUnavailableError", {
+              defaultValue:
+                "We couldn't start a session for you. Check that cookies are enabled and try again.",
+            }),
+      );
+      return;
+    }
+    const zones = toPollTimeZones({
+      options: formData?.options ?? [],
+      timeZone: formData?.timeZone || user?.timeZone || getBrowserTimeZone(),
+      displayTimeZone: formData?.displayTimeZone ?? null,
+    });
+    const res = await makePoll.mutateAsync({
+      title: title,
+      location: formData?.location?.trim(),
+      conferencing: toPollConferencing(formData),
+      description: formData?.description?.trim(),
+      ...zones,
+      hideParticipants: formData?.hideParticipants,
+      disableComments: !formData?.enableComments,
+      hideScores: formData?.hideScores,
+      allowTentativeVotes: formData?.allowTentativeVotes,
+      requireParticipantEmail: formData?.requireParticipantEmail,
+      recoveryEmail,
+      options: required(formData?.options).map((option) => ({
+        startDate: option.type === "date" ? option.date : option.start,
+        endDate: option.type === "timeSlot" ? option.end : undefined,
+      })),
+    });
+
+    if (res.ok) {
+      // The persist hook re-saves on every render, so clearing storage
+      // alone is not enough — reset the form so defaults get persisted
+      clear();
+      form.reset();
+      setCreatedPollDetails({
+        allowTentativeVotes: formData.allowTentativeVotes,
+        requireParticipantEmail: formData.requireParticipantEmail,
+        disableComments: !formData.enableComments,
+        hideParticipants: formData.hideParticipants,
+        hideScores: formData.hideScores,
+        // As the poll's page decides it: a time poll is one with an
+        // option that lasts, and a floating poll never converts.
+        convertsTimeZones:
+          formData.options.some(
+            (option) =>
+              option.type === "timeSlot" &&
+              wallTimeDiffInMinutes(option.start, option.end) > 0,
+          ) &&
+          zones.timeZone !== null &&
+          !zones.displayTimeZone,
+      });
+      setCreatedPollId(res.data.id);
+      if (isLoggedIn) {
+        // The poll's page carries the invite link and the ways to
+        // invite, so signed in hosts go straight there.
+        router.push(`/polls/${res.data.id}`);
+      } else {
+        // The open poll count shown on this page has changed.
+        router.refresh();
+      }
+    } else if (res.error.code === "OPEN_POLL_LIMIT_REACHED") {
+      showOpenPollLimit("create", res.error.usage);
+    } else {
+      toast.error(
+        t("inappropriateContent", {
+          defaultValue: "Inappropriate content",
+        }),
+        {
+          action: {
+            label: t("learnMore", { defaultValue: "Learn more" }),
+            onClick: () => {
+              window.open(
+                "https://support.rallly.co/guide/content-moderation",
+                "_blank",
+              );
+            },
+          },
+        },
+      );
+    }
+  };
+
   return (
     <Form {...form}>
       <header className="sticky top-0 z-20 bg-gray-100/90 p-3 backdrop-blur-md xl:bg-transparent xl:backdrop-blur-none dark:bg-gray-900/90 dark:xl:bg-transparent">
@@ -273,98 +367,12 @@ export const CreatePoll = ({
         <form
           id="create-poll"
           onSubmit={form.handleSubmit(async (formData) => {
-            const title = required(formData?.title.trim());
-            const session = await createGuestIfNeeded();
-            if (!session.ok) {
-              toast.error(
-                session.reason === "tooManyRequests"
-                  ? t("actionErrorTooManyRequests", {
-                      defaultValue: "You are making too many requests",
-                    })
-                  : t("guestSessionUnavailableError", {
-                      defaultValue:
-                        "We couldn't start a session for you. Check that cookies are enabled and try again.",
-                    }),
-              );
+            // Guests give a recovery email first; the dialog creates the poll.
+            if (!isLoggedIn) {
+              recoveryEmailDialog.trigger();
               return;
             }
-            const zones = toPollTimeZones({
-              options: formData?.options ?? [],
-              timeZone:
-                formData?.timeZone || user?.timeZone || getBrowserTimeZone(),
-              displayTimeZone: formData?.displayTimeZone ?? null,
-            });
-            const res = await makePoll.mutateAsync({
-              title: title,
-              location: formData?.location?.trim(),
-              conferencing: toPollConferencing(formData),
-              description: formData?.description?.trim(),
-              ...zones,
-              hideParticipants: formData?.hideParticipants,
-              disableComments: !formData?.enableComments,
-              hideScores: formData?.hideScores,
-              allowTentativeVotes: formData?.allowTentativeVotes,
-              requireParticipantEmail: formData?.requireParticipantEmail,
-              recoveryEmail: isLoggedIn
-                ? undefined
-                : formData?.recoveryEmail?.trim(),
-              options: required(formData?.options).map((option) => ({
-                startDate: option.type === "date" ? option.date : option.start,
-                endDate: option.type === "timeSlot" ? option.end : undefined,
-              })),
-            });
-
-            if (res.ok) {
-              // The persist hook re-saves on every render, so clearing storage
-              // alone is not enough — reset the form so defaults get persisted
-              clear();
-              form.reset();
-              setCreatedPollDetails({
-                allowTentativeVotes: formData.allowTentativeVotes,
-                requireParticipantEmail: formData.requireParticipantEmail,
-                disableComments: !formData.enableComments,
-                hideParticipants: formData.hideParticipants,
-                hideScores: formData.hideScores,
-                // As the poll's page decides it: a time poll is one with an
-                // option that lasts, and a floating poll never converts.
-                convertsTimeZones:
-                  formData.options.some(
-                    (option) =>
-                      option.type === "timeSlot" &&
-                      wallTimeDiffInMinutes(option.start, option.end) > 0,
-                  ) &&
-                  zones.timeZone !== null &&
-                  !zones.displayTimeZone,
-              });
-              setCreatedPollId(res.data.id);
-              if (isLoggedIn) {
-                // The poll's page carries the invite link and the ways to
-                // invite, so signed in hosts go straight there.
-                router.push(`/polls/${res.data.id}`);
-              } else {
-                // The open poll count shown on this page has changed.
-                router.refresh();
-              }
-            } else if (res.error.code === "OPEN_POLL_LIMIT_REACHED") {
-              showOpenPollLimit("create", res.error.usage);
-            } else {
-              toast.error(
-                t("inappropriateContent", {
-                  defaultValue: "Inappropriate content",
-                }),
-                {
-                  action: {
-                    label: t("learnMore", { defaultValue: "Learn more" }),
-                    onClick: () => {
-                      window.open(
-                        "https://support.rallly.co/guide/content-moderation",
-                        "_blank",
-                      );
-                    },
-                  },
-                },
-              );
-            }
+            await createPoll(formData);
           })}
         >
           <div className="space-y-4">
@@ -381,10 +389,7 @@ export const CreatePoll = ({
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <PollDetailsForm
-                  conferencing={conferencing}
-                  isGuest={!isLoggedIn}
-                />
+                <PollDetailsForm conferencing={conferencing} />
               </CardContent>
             </Card>
 
@@ -415,6 +420,17 @@ export const CreatePoll = ({
             scaling, so give it height inside the resting zone. */}
         <div ref={sentinelRef} className="-mt-6 h-6" aria-hidden="true" />
       </main>
+      {isLoggedIn ? null : (
+        <RecoveryEmailDialog
+          {...recoveryEmailDialog.dialogProps}
+          // Closes as the poll created dialog opens, not after it.
+          open={recoveryEmailDialog.dialogProps.open && !createdPollId}
+          onSubmit={async (recoveryEmail) => {
+            await createPoll(form.getValues(), recoveryEmail);
+            recoveryEmailDialog.dismiss();
+          }}
+        />
+      )}
       {createdPollId && createdPollDetails && !isLoggedIn ? (
         <PollCreatedDialog
           pollId={createdPollId}
