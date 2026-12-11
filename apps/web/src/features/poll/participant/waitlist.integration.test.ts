@@ -212,10 +212,12 @@ run("waitlist with PostgreSQL transactions", () => {
     );
     await acquired;
     const pending = wait(participant.id);
+    const pendingVote = vote(participant.id, "no");
     await new Promise((resolve) => setTimeout(resolve, 2600));
     release();
     await locker;
     expect(await pending).toMatchObject({ ok: false, reason: "closed" });
+    expect(await pendingVote).toMatchObject({ ok: false, reason: "closed" });
     expect(await prisma.waitlistEntry.count({ where: { optionId } })).toBe(0);
   }, 30000);
   it("does not promote after expiration or closure, even when seats are free", async () => {
@@ -260,5 +262,45 @@ run("waitlist with PostgreSQL transactions", () => {
         where: { participantId: waiting, optionId },
       }),
     ).toBe(1);
+  }, 30000);
+
+  it("preserves a queued promotion against a concurrent claim for the freed seat", async () => {
+    await prisma.participant.deleteMany({ where: { pollId } });
+    await prisma.poll.update({
+      where: { id: pollId },
+      data: { status: "open", deadline: null, maxParticipantsPerOption: 1 },
+    });
+    const confirmed = await add("confirmed race", "yes");
+    const waiting = await add("waiting race", "no");
+    const competitor = await add("competitor race", "no");
+    expect(await wait(waiting)).toEqual({ ok: true });
+    const [withdrawal, claim] = await Promise.all([
+      vote(confirmed, "no"),
+      vote(competitor, "yes"),
+    ]);
+    expect(withdrawal).toEqual({ ok: true });
+    expect(claim).toMatchObject({ ok: false, reason: "optionFull" });
+    expect(await yesCount()).toBe(1);
+    expect(
+      await prisma.vote.count({
+        where: { participantId: waiting, optionId, type: "yes" },
+      }),
+    ).toBe(1);
+    expect(await prisma.waitlistEntry.count({ where: { optionId } })).toBe(0);
+  }, 30000);
+
+  it("continues accepting concurrent yes votes when there is no quota", async () => {
+    await prisma.participant.deleteMany({ where: { pollId } });
+    await prisma.poll.update({
+      where: { id: pollId },
+      data: { status: "open", deadline: null, maxParticipantsPerOption: null },
+    });
+    const a = await add("unlimited A", "no");
+    const b = await add("unlimited B", "no");
+    expect(await Promise.all([vote(a, "yes"), vote(b, "yes")])).toEqual([
+      { ok: true },
+      { ok: true },
+    ]);
+    expect(await yesCount()).toBe(2);
   }, 30000);
 });
