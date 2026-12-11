@@ -8,7 +8,13 @@ import { router, spaceProcedure } from "../trpc";
 
 export const events = router({
   cancel: spaceProcedure
-    .input(z.object({ eventId: z.string() }))
+    .input(
+      z.object({
+        eventId: z.string(),
+        /** Email the attendees that the event is canceled. */
+        notifyParticipants: z.boolean().default(true),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       const memberAbility = defineAbilityForMember({
         user: ctx.user,
@@ -17,6 +23,13 @@ export const events = router({
 
       const event = await prisma.scheduledEvent.findFirst({
         where: { id: input.eventId, spaceId: ctx.space.id },
+        include: {
+          user: { select: { name: true, email: true } },
+          polls: {
+            select: { user: { select: { name: true, email: true } } },
+            take: 1,
+          },
+        },
       });
 
       if (!event) {
@@ -46,13 +59,16 @@ export const events = router({
       });
 
       // Already canceled — skip notifications
-      if (count === 0) {
+      if (count === 0 || !input.notifyParticipants) {
         return;
       }
 
+      // Calendars only honor a cancellation from the invite's organizer:
+      // the poll's owner, as the invite names them, whoever cancels it.
+      const organizer = event.polls[0]?.user ?? event.user;
       await sendScheduledEventCanceledEmails({
         eventId: input.eventId,
-        organizer: { name: ctx.user.name, email: ctx.user.email },
+        organizer: { name: organizer.name, email: organizer.email },
       });
     }),
 });

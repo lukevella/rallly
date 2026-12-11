@@ -1,3 +1,6 @@
+"use client";
+
+import { posthog } from "@rallly/posthog/client";
 import { Link } from "@/components/link";
 import { Trans } from "@/i18n/client";
 
@@ -11,6 +14,11 @@ export function OrganizerAccessLink({ pollId }: { pollId: string }) {
     <Link
       className="text-muted-foreground text-xs hover:text-foreground"
       href={`/login?redirectTo=${encodeURIComponent(`/invite/${pollId}`)}`}
+      onClick={() => {
+        posthog?.capture("poll_vote:organizer_access_click", {
+          poll_id: pollId,
+        });
+      }}
     >
       <Trans
         i18nKey="inviteOrganizerGetAccess"
