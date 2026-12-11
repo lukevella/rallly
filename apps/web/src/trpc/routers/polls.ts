@@ -1,5 +1,6 @@
 import { Prisma, prisma } from "@rallly/database";
 import { sendNewPollEmail } from "@rallly/emails/templates/new-poll";
+import { createLogger } from "@rallly/logger";
 import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
 import { nanoid } from "@rallly/utils/nanoid";
 import { TRPCError } from "@trpc/server";
@@ -111,6 +112,7 @@ function getPollTier({
   return space ? resolveSpaceTier(space.tier) : activeSpaceTier;
 }
 
+const logger = createLogger("trpc/polls");
 export const polls = router({
   invites,
   make: possiblyPublicProcedure
@@ -1192,6 +1194,7 @@ export const polls = router({
             userId: true,
             spaceId: true,
             scheduledEventId: true,
+            user: { select: { name: true, email: true } },
           },
         });
 
@@ -1201,7 +1204,11 @@ export const polls = router({
             spaceId: target.spaceId,
           });
           if (!capacity.ok) {
-            return { refusal: capacity.usage, canceledEventId: null };
+            return {
+              refusal: capacity.usage,
+              canceledEventId: null,
+              organizer: null,
+            };
           }
         }
 
@@ -1221,7 +1228,7 @@ export const polls = router({
         });
 
         if (count === 0) {
-          return { refusal: null, canceledEventId: null };
+          return { refusal: null, canceledEventId: null, organizer: null };
         }
 
         // The event is canceled, not deleted: attendees may already hold it
@@ -1249,16 +1256,35 @@ export const polls = router({
           },
         ]);
         scheduleWebhookDispatch({ pollId: input.pollId });
-        return { refusal: null, canceledEventId };
+        // The booking invite named the poll's owner as organizer, and
+        // calendars only honor a cancellation from that same organizer.
+        return {
+          refusal: null,
+          canceledEventId,
+          organizer: target?.user ?? null,
+        };
       });
 
-      const { refusal, canceledEventId } = result;
+      const { refusal, canceledEventId, organizer } = result;
 
+      // The reopen has committed, so a failed send is reported, not thrown.
+      let notificationsFailed = false;
       if (canceledEventId && input.notifyParticipants) {
-        await sendScheduledEventCanceledEmails({
-          eventId: canceledEventId,
-          organizer: { name: ctx.user.name, email: ctx.user.email },
-        });
+        try {
+          await sendScheduledEventCanceledEmails({
+            eventId: canceledEventId,
+            organizer: organizer ?? {
+              name: ctx.user.name,
+              email: ctx.user.email,
+            },
+          });
+        } catch (error) {
+          logger.error(
+            { error, pollId: input.pollId, eventId: canceledEventId },
+            "Cancellation emails failed after reopening a scheduled poll",
+          );
+          notificationsFailed = true;
+        }
       }
 
       if (refusal) {
@@ -1281,7 +1307,7 @@ export const polls = router({
         },
       });
 
-      return { ok: true as const };
+      return { ok: true as const, notificationsFailed };
     }),
   close: possiblyPublicProcedure
     .input(

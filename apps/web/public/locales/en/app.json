@@ -1130,6 +1130,7 @@
   "reopenPoll": "Reopen poll",
   "reopenScheduledPollDialogDescription": "The scheduled event will be canceled and participants will be able to change their responses again.",
   "reopenScheduledPollDialogTitle": "Reopen poll?",
+  "reopenScheduledPollNotifyFailed": "The poll was reopened, but participants couldn't be emailed.",
   "requestEditLinkDescription": "Enter the email address you voted with and we'll send you a link to change your response.",
   "requestEditLinkSent": "If {email} has a response on this poll, we've sent it a link to change it.",
   "requiredField": "Required",

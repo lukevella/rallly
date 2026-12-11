@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@rallly/ui/dialog";
+import { toast } from "@rallly/ui/sonner";
 import { useRouter } from "next/navigation";
 import React from "react";
 import {
@@ -17,7 +18,7 @@ import {
   showOpenPollLimit,
 } from "@/features/poll/limit/client";
 import { NotifyCancellationField } from "@/features/scheduled-event/components/notify-cancellation-field";
-import { Trans } from "@/i18n/client";
+import { Trans, useTranslation } from "@/i18n/client";
 import { trpc } from "@/trpc/client";
 
 /** Reopens a scheduled poll, which cancels its event. */
@@ -26,6 +27,7 @@ export function ReopenScheduledPollDialog({
   ...props
 }: DialogProps & { pollId: string }) {
   const router = useRouter();
+  const { t } = useTranslation();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   // The page is server rendered, so the new status shows once it refreshes.
   const reopenPoll = trpc.polls.reopen.useMutation({
@@ -35,6 +37,14 @@ export function ReopenScheduledPollDialog({
       if (refusal) {
         showOpenPollLimit("reopen", refusal.usage);
         return;
+      }
+      if (res.ok && res.notificationsFailed) {
+        toast.error(
+          t("reopenScheduledPollNotifyFailed", {
+            defaultValue:
+              "The poll was reopened, but participants couldn't be emailed.",
+          }),
+        );
       }
       router.refresh();
     },

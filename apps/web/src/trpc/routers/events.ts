@@ -23,6 +23,7 @@ export const events = router({
 
       const event = await prisma.scheduledEvent.findFirst({
         where: { id: input.eventId, spaceId: ctx.space.id },
+        include: { user: { select: { name: true, email: true } } },
       });
 
       if (!event) {
@@ -56,9 +57,11 @@ export const events = router({
         return;
       }
 
+      // Calendars only honor a cancellation from the invite's organizer,
+      // the event's owner, whoever cancels it.
       await sendScheduledEventCanceledEmails({
         eventId: input.eventId,
-        organizer: { name: ctx.user.name, email: ctx.user.email },
+        organizer: { name: event.user.name, email: event.user.email },
       });
     }),
 });
