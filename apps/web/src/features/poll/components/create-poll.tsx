@@ -1,4 +1,5 @@
 "use client";
+import { posthog } from "@rallly/posthog/client";
 import { buttonVariants, cn } from "@rallly/ui";
 import { badgeVariants } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
@@ -369,6 +370,7 @@ export const CreatePoll = ({
           onSubmit={form.handleSubmit(async (formData) => {
             // Guests give a recovery email first; the dialog creates the poll.
             if (!isLoggedIn) {
+              posthog?.capture("poll_creation:recovery_email_dialog_open");
               recoveryEmailDialog.trigger();
               return;
             }

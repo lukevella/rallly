@@ -1,5 +1,6 @@
 "use client";
 
+import { posthog } from "@rallly/posthog/client";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
 import {
@@ -132,6 +133,11 @@ export function RecoveryEmailDialog({
                       <Link
                         className="text-link"
                         href={`/login?redirectTo=${encodeURIComponent("/new")}`}
+                        onClick={() => {
+                          posthog?.capture(
+                            "poll_creation:recovery_email_dialog_login_click",
+                          );
+                        }}
                       />
                     ),
                   }}
