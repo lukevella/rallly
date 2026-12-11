@@ -105,8 +105,8 @@ export function PollStatusCard({
             />
           </AlertDescription>
           <AlertAction className="flex gap-2">
-            <AddToCalendarButton eventId={event.id} />
             <ReopenScheduledButton pollId={pollId} />
+            <AddToCalendarButton eventId={event.id} />
           </AlertAction>
         </Alert>
       ) : null}
