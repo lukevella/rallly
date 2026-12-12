@@ -87,10 +87,13 @@ function LanguageSelectButton({
         />
       }
       // Below sm the name would crowd the header, so only the icon shows.
-      className={cn("max-sm:size-9 max-sm:px-0", className)}
+      className={cn(
+        "max-sm:size-9 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0",
+        className,
+      )}
       {...props}
     >
-      <LanguagesIcon />
+      <LanguagesIcon data-icon="inline-start" />
       <SelectPrimitive.Value lang={value} className="max-sm:sr-only" />
     </SelectPrimitive.Trigger>
   );
