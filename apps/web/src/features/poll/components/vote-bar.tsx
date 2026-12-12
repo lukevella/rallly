@@ -20,15 +20,31 @@ export function VoteBar({
   total: number;
   className?: string;
 }) {
+  const available = yes + ifNeedBe;
   return (
-    <StackedProgress aria-hidden="true" className={cn("h-1.5", className)}>
-      <StackedProgressFill value={total > 0 ? (yes + ifNeedBe) / total : 0}>
-        <StackedProgressSegment
-          value={yes + ifNeedBe > 0 ? yes / (yes + ifNeedBe) : 0}
-          className="bg-green-500"
-        />
-        <StackedProgressSegment className="grow bg-amber-400" />
-      </StackedProgressFill>
+    <StackedProgress
+      aria-hidden="true"
+      className={cn("flex h-1.5 gap-0.5 bg-transparent", className)}
+    >
+      {available > 0 ? (
+        <StackedProgressFill
+          value={total > 0 ? available / total : 0}
+          className="shrink-0 gap-0.5"
+        >
+          {yes > 0 ? (
+            <StackedProgressSegment
+              value={yes / available}
+              className="rounded-full bg-green-500"
+            />
+          ) : null}
+          {ifNeedBe > 0 ? (
+            <StackedProgressSegment className="grow rounded-full bg-amber-400" />
+          ) : null}
+        </StackedProgressFill>
+      ) : null}
+      {total > available ? (
+        <div className="h-full grow rounded-full bg-foreground/10" />
+      ) : null}
     </StackedProgress>
   );
 }

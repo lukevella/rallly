@@ -470,39 +470,45 @@ export function AvailabilityBar({
 }) {
   const available = yes.length + ifNeedBe.length;
   return (
-    <StackedProgress aria-hidden="true" className="flex">
-      <StackedProgressFill
-        value={total > 0 ? available / total : 0}
-        className="shrink-0"
-      >
-        {yes.length > 0 ? (
-          <SegmentNames
-            ids={yes}
-            type="yes"
-            participantsById={participantsById}
-            segment={
-              <StackedProgressSegment
-                value={yes.length / available}
-                className="bg-green-500"
-              />
-            }
-          />
-        ) : null}
-        {ifNeedBe.length > 0 ? (
-          <SegmentNames
-            ids={ifNeedBe}
-            type="ifNeedBe"
-            participantsById={participantsById}
-            segment={<StackedProgressSegment className="grow bg-amber-400" />}
-          />
-        ) : null}
-      </StackedProgressFill>
+    <StackedProgress aria-hidden="true" className="flex gap-0.5 bg-transparent">
+      {available > 0 ? (
+        <StackedProgressFill
+          value={total > 0 ? available / total : 0}
+          className="shrink-0 gap-0.5"
+        >
+          {yes.length > 0 ? (
+            <SegmentNames
+              ids={yes}
+              type="yes"
+              participantsById={participantsById}
+              segment={
+                <StackedProgressSegment
+                  value={yes.length / available}
+                  className="rounded-full bg-green-500"
+                />
+              }
+            />
+          ) : null}
+          {ifNeedBe.length > 0 ? (
+            <SegmentNames
+              ids={ifNeedBe}
+              type="ifNeedBe"
+              participantsById={participantsById}
+              segment={
+                <StackedProgressSegment className="grow rounded-full bg-amber-400" />
+              }
+            />
+          ) : null}
+        </StackedProgressFill>
+      ) : null}
       {no.length > 0 ? (
         <SegmentNames
           ids={no}
           type="no"
           participantsById={participantsById}
-          segment={<div className="h-full grow" />}
+          segment={
+            <div className="h-full grow rounded-full bg-foreground/10" />
+          }
         />
       ) : null}
     </StackedProgress>
