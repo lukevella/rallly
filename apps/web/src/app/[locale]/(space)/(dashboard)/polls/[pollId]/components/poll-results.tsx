@@ -468,6 +468,12 @@ export function AvailabilityBar({
   participantsById: Map<string, { name: string; image: string | null }>;
 }) {
   const rest = Math.max(total - yes.length - ifNeedBe.length, no.length);
+  const remainder = (
+    <div
+      className="h-full min-w-1 basis-0 rounded-full bg-foreground/10"
+      style={{ flexGrow: rest }}
+    />
+  );
   return (
     <StackedProgress aria-hidden="true" className="flex gap-0.5 bg-transparent">
       {yes.length > 0 ? (
@@ -501,13 +507,10 @@ export function AvailabilityBar({
           ids={no}
           type="no"
           participantsById={participantsById}
-          segment={
-            <div
-              className="h-full min-w-1 basis-0 rounded-full bg-foreground/10"
-              style={{ flexGrow: rest }}
-            />
-          }
+          segment={remainder}
         />
+      ) : rest > 0 ? (
+        remainder
       ) : null}
     </StackedProgress>
   );
