@@ -54,12 +54,12 @@ export function PastTimesToggle({
           <Button
             size="sm"
             variant="ghost"
-            className="max-sm:size-7 max-sm:px-0"
+            className="max-sm:size-7 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0"
             onClick={past.toggle}
           />
         }
       >
-        <HistoryIcon />
+        <HistoryIcon data-icon="inline-start" />
         <span className="max-sm:sr-only">{label}</span>
       </TooltipTrigger>
       {/* From sm the label is on the button. */}
