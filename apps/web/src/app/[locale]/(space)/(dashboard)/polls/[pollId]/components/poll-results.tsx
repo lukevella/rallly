@@ -17,7 +17,6 @@ import {
 } from "@rallly/ui/segmented-control";
 import {
   StackedProgress,
-  StackedProgressFill,
   StackedProgressSegment,
 } from "@rallly/ui/stacked-progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
@@ -451,7 +450,7 @@ function SegmentNames({
 
 /**
  * Share of respondents available: yes first, then if need be, with the
- * empty track standing for no. Hovering a segment names who answered that
+ * grey piece standing for no. Hovering a segment names who answered that
  * way; the counts popover is the accessible route to the same list, so the
  * bar stays hidden from assistive technology.
  */
@@ -468,38 +467,34 @@ export function AvailabilityBar({
   total: number;
   participantsById: Map<string, { name: string; image: string | null }>;
 }) {
-  const available = yes.length + ifNeedBe.length;
+  const rest = Math.max(total - yes.length - ifNeedBe.length, no.length);
   return (
     <StackedProgress aria-hidden="true" className="flex gap-0.5 bg-transparent">
-      {available > 0 ? (
-        <StackedProgressFill
-          value={total > 0 ? available / total : 0}
-          className="shrink-0 gap-0.5"
-        >
-          {yes.length > 0 ? (
-            <SegmentNames
-              ids={yes}
-              type="yes"
-              participantsById={participantsById}
-              segment={
-                <StackedProgressSegment
-                  value={yes.length / available}
-                  className="rounded-full bg-green-500"
-                />
-              }
+      {yes.length > 0 ? (
+        <SegmentNames
+          ids={yes}
+          type="yes"
+          participantsById={participantsById}
+          segment={
+            <StackedProgressSegment
+              className="min-w-1 basis-0 rounded-full bg-green-500"
+              style={{ flexGrow: yes.length }}
             />
-          ) : null}
-          {ifNeedBe.length > 0 ? (
-            <SegmentNames
-              ids={ifNeedBe}
-              type="ifNeedBe"
-              participantsById={participantsById}
-              segment={
-                <StackedProgressSegment className="grow rounded-full bg-amber-400" />
-              }
+          }
+        />
+      ) : null}
+      {ifNeedBe.length > 0 ? (
+        <SegmentNames
+          ids={ifNeedBe}
+          type="ifNeedBe"
+          participantsById={participantsById}
+          segment={
+            <StackedProgressSegment
+              className="min-w-1 basis-0 rounded-full bg-amber-400"
+              style={{ flexGrow: ifNeedBe.length }}
             />
-          ) : null}
-        </StackedProgressFill>
+          }
+        />
       ) : null}
       {no.length > 0 ? (
         <SegmentNames
@@ -507,7 +502,10 @@ export function AvailabilityBar({
           type="no"
           participantsById={participantsById}
           segment={
-            <div className="h-full grow rounded-full bg-foreground/10" />
+            <div
+              className="h-full min-w-1 basis-0 rounded-full bg-foreground/10"
+              style={{ flexGrow: rest }}
+            />
           }
         />
       ) : null}
