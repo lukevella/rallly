@@ -36,28 +36,30 @@ export const VoteSummaryProgressBar = (props: {
     props.showTentative !== false || props.ifNeedBe.length > 0;
 
   return (
-    <div className="flex h-1.5 grow overflow-hidden rounded-sm bg-muted">
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <div
-              className="h-full bg-green-500 opacity-75 hover:opacity-100"
-              style={{
-                width: `${(props.yes.length / props.total) * 100}%`,
-              }}
-            />
-          }
-        />
-        <TooltipContent side="bottom">
-          <ListNames participantIds={props.yes} />
-        </TooltipContent>
-      </Tooltip>
-      {showTentative ? (
+    <div className="flex h-1.5 grow gap-0.5">
+      {props.yes.length > 0 ? (
         <Tooltip>
           <TooltipTrigger
             render={
               <div
-                className="h-full bg-amber-400 opacity-75 hover:opacity-100"
+                className="h-full rounded-sm bg-green-500 opacity-75 hover:opacity-100"
+                style={{
+                  width: `${(props.yes.length / props.total) * 100}%`,
+                }}
+              />
+            }
+          />
+          <TooltipContent side="bottom">
+            <ListNames participantIds={props.yes} />
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
+      {showTentative && props.ifNeedBe.length > 0 ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <div
+                className="h-full rounded-sm bg-amber-400 opacity-75 hover:opacity-100"
                 style={{
                   width: `${(props.ifNeedBe.length / props.total) * 100}%`,
                 }}
@@ -69,21 +71,23 @@ export const VoteSummaryProgressBar = (props: {
           </TooltipContent>
         </Tooltip>
       ) : null}
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <div
-              className="h-full bg-gray-500 opacity-75 hover:opacity-100"
-              style={{
-                width: `${(props.no.length / props.total) * 100}%`,
-              }}
-            />
-          }
-        />
-        <TooltipContent side="bottom">
-          <ListNames participantIds={props.no} />
-        </TooltipContent>
-      </Tooltip>
+      {props.no.length > 0 ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <div
+                className="h-full rounded-sm bg-gray-500 opacity-75 hover:opacity-100"
+                style={{
+                  width: `${(props.no.length / props.total) * 100}%`,
+                }}
+              />
+            }
+          />
+          <TooltipContent side="bottom">
+            <ListNames participantIds={props.no} />
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
     </div>
   );
 };
