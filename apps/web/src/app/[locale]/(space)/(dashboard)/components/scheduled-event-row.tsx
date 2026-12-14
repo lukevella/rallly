@@ -28,11 +28,11 @@ import { CalendarPlusIcon, MoreHorizontalIcon } from "lucide-react";
 import React from "react";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { AddToCalendarMenuItems } from "@/features/calendars/components/add-to-calendar-menu-items";
-import { cancelScheduledEventAction } from "@/features/scheduled-event/actions";
 import { NotifyCancellationField } from "@/features/scheduled-event/components/notify-cancellation-field";
 import { isScheduledEventEnabled } from "@/features/scheduled-event/constants";
 import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
 import { Trans, useTranslation } from "@/i18n/client";
+import { cancelScheduledEventAction } from "../actions";
 
 export function ScheduledEventRowActions({
   eventId,
