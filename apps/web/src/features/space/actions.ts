@@ -14,6 +14,7 @@ import { setActiveSpace } from "@/features/space/member/mutations";
 import {
   createSpace,
   deleteSpace,
+  leaveSpace,
   updateSpace,
   updateSpaceHideAttribution,
   updateSpaceImage,
@@ -65,6 +66,58 @@ const spaceUpdateAbilityMiddleware = createMiddleware<{
 
   return next({ ctx: { space } });
 });
+
+async function leaveSpaceAndTrack({
+  user,
+  spaceId,
+}: {
+  user: { id: string; isGuest: boolean };
+  spaceId: string;
+}) {
+  const { memberCount } = await leaveSpace({ userId: user.id, spaceId });
+
+  identifyGroup({
+    groupType: "space",
+    groupKey: spaceId,
+    properties: {
+      member_count: memberCount,
+    },
+  });
+
+  track(user, {
+    event: "space_member_leave",
+    properties: {
+      member_count: memberCount,
+    },
+    groups: {
+      space: spaceId,
+    },
+  });
+
+  refresh();
+}
+
+export const leaveActiveSpaceAction = authActionClient
+  .metadata({ actionName: "leave_active_space" })
+  .action(async ({ ctx }) => {
+    const space = await getActiveSpaceForUser(ctx.user.id);
+
+    if (!space) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "No active space found",
+      });
+    }
+
+    await leaveSpaceAndTrack({ user: ctx.user, spaceId: space.id });
+  });
+
+export const leaveSpaceAction = authActionClient
+  .metadata({ actionName: "leave_space" })
+  .inputSchema(z.object({ spaceId: z.string() }))
+  .action(async ({ ctx, parsedInput }) => {
+    await leaveSpaceAndTrack({ user: ctx.user, spaceId: parsedInput.spaceId });
+  });
 
 export const setActiveSpaceAction = authActionClient
   .metadata({ actionName: "set_active_space" })
