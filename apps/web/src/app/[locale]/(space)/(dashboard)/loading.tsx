@@ -13,7 +13,7 @@ import {
   StatCardHeader,
   StatCardStack,
 } from "@/components/stat-card";
-import { EventsListSkeleton } from "@/features/scheduled-event/components/events-list";
+import { EventsListSkeleton } from "./components/events-list";
 
 // Shaped like the home page. Other dashboard routes provide their own
 // loading.tsx so they don't inherit it.

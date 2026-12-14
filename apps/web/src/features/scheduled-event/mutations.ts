@@ -242,6 +242,42 @@ export const sendScheduledEventInviteEmail = Effect.fn(
 });
 
 /**
+ * Cancels the event once: a repeat call finds it already canceled, changes
+ * nothing and sends nothing. Emails the attendees when `notifyParticipants`.
+ */
+export async function cancelScheduledEvent({
+  eventId,
+  organizer,
+  notifyParticipants,
+}: {
+  eventId: string;
+  organizer: { name: string; email: string };
+  notifyParticipants: boolean;
+}) {
+  // Atomically update only if not already canceled to ensure idempotency
+  const { count } = await prisma.scheduledEvent.updateMany({
+    where: {
+      id: eventId,
+      status: { not: "canceled" },
+    },
+    data: {
+      status: "canceled",
+      sequence: { increment: 1 },
+    },
+  });
+
+  if (count === 0) {
+    return;
+  }
+
+  updateTag(scheduledEventTag(eventId));
+
+  if (notifyParticipants) {
+    await sendScheduledEventCanceledEmails({ eventId, organizer });
+  }
+}
+
+/**
  * Tells every attendee who hasn't declined that the event is canceled, once
  * the response is out. Call after the cancellation has committed: the email
  * carries the event as it is now, with the bumped sequence.

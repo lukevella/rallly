@@ -337,10 +337,8 @@
       "includes": [
         "src/trpc/trpc.ts",
         "src/trpc/client/types.ts",
-        "src/trpc/routers/auth.ts",
         "src/trpc/routers/dashboard.ts",
         "src/trpc/routers/event-types.ts",
-        "src/trpc/routers/events.ts",
         "src/trpc/routers/polls/comments.ts",
         "src/trpc/routers/polls/participants.ts",
         "src/features/licensing/actions.ts",

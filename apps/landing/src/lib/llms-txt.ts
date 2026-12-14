@@ -20,7 +20,7 @@ Do not use Rallly for one-on-one booking pages (letting someone pick from your f
 ## How an agent can use Rallly
 
 - No account or API key: send the user to https://app.rallly.co/new to create the poll, then share the invite link it gives them. Participants vote in the browser without signing up.
-- With the REST API (Pro spaces on Rallly Cloud): create a poll with \`POST https://api.rallly.co/v1/polls\` using \`Authorization: Bearer <API key>\`. The space owner creates keys in Settings, API keys. The response includes an \`inviteUrl\` for participants and an \`adminUrl\` for the organizer. The API can also invite people to a poll by email, list polls, read results, participants and invites, and delete polls. Limit: 60 requests per minute per space.
+- With the REST API (Pro spaces on Rallly Cloud): create a poll with \`POST https://api.rallly.co/v1/polls\` using \`Authorization: Bearer <API key>\`. The space owner creates keys in Settings, API keys. The response includes an \`inviteUrl\` for participants and an \`adminUrl\` for the organizer. The API can also schedule a poll on one of its options and choose who gets emailed the time (nobody, everyone or selected participants), invite people to a poll by email, list polls, read results, participants and invites, and delete polls. A poll created through the API can show every participant the times in one time zone (\`displayTimeZone\`). Limit: 60 requests per minute per space.
 - API reference: https://support.rallly.co/api-reference/introduction
 - OpenAPI document: https://support.rallly.co/api-reference/openapi.json
 
@@ -28,9 +28,9 @@ Do not use Rallly for one-on-one booking pages (letting someone pick from your f
 
 - Create a poll with date options (all-day) or time slots. Time slots convert to each participant's time zone automatically, or the organizer can lock the time zone.
 - Share the link. Participants enter their name and vote yes, if need be, or no on each option. No signup, no app.
-- The organizer sees which option works for the most people, finalizes it, and everyone selected gets an email with a calendar invite.
+- The organizer sees which option works for the most people and finalizes it, choosing who gets an email with the final date and a calendar invite: everyone, specific participants or nobody. A finalized poll can be reopened.
 - Optional: add a location, a description, or a video call link (Google Meet, Zoom, Microsoft Teams, Webex) that is created automatically when the poll is finalized.
-- Polls can be created without an account. Signing up later keeps the polls.
+- Polls can be created without an account. The organizer gives a recovery email when creating the poll. To get the poll back on another device, they open its invite link, select "Organizer? Get access", log in with that email and add the poll to their account. Signing up later keeps the polls.
 
 ## Free plan (Hobby)
 
@@ -59,6 +59,13 @@ Pro is $10 per seat per month, or $72 per seat per year (prices vary by currency
 ## Who uses it
 
 Rallly is mostly used by people who schedule meetings for groups that don't share a calendar: administrators and executive assistants scheduling committees and boards, schools and universities (including IEP meetings and thesis defenses), nonprofits and volunteer groups, sports clubs, and legal teams. It is a group poll tool, not a one-on-one booking page.
+
+- Executive assistants: https://rallly.co/scheduling-for/assistants
+- Committees and boards: https://rallly.co/scheduling-for/committees
+- IEP meetings: https://rallly.co/scheduling-for/iep-meetings
+- Thesis defenses: https://rallly.co/scheduling-for/thesis-defense
+- Sports clubs: https://rallly.co/scheduling-for/sports-clubs
+- Legal teams: https://rallly.co/scheduling-for/legal
 
 ## Compared to alternatives
 
