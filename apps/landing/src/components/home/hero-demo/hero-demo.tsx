@@ -42,9 +42,11 @@ import { ResultsDemo } from "./results-demo";
 // preset's unique all-yes date is the fifth, so it stays in.
 const OPTION_COUNT = 5;
 
-// The size the demo is laid out at before it is scaled to fit.
+// The size the demo is laid out at before it is scaled to fit. The height
+// grows with the response count so the window ends just below the table.
 const DESIGN_WIDTH = 1200;
-const DESIGN_HEIGHT = 800;
+const BASE_HEIGHT = 504;
+const ROW_HEIGHT = 49;
 
 type SvgComponent = React.ComponentType<React.SVGProps<SVGSVGElement>>;
 
@@ -149,6 +151,8 @@ const CachedDemo = async ({
     ? conferencingProviders[demoPreset.conferencing]
     : undefined;
 
+  const designHeight = BASE_HEIGHT + participants.length * ROW_HEIGHT;
+
   return (
     // Laid out once at desktop size and scaled to the width it is given, so it
     // keeps its proportions on every screen. tan(atan2()) turns the ratio of
@@ -159,13 +163,13 @@ const CachedDemo = async ({
     >
       <div
         className="relative w-full"
-        style={{ aspectRatio: `${DESIGN_WIDTH} / ${DESIGN_HEIGHT}` }}
+        style={{ aspectRatio: `${DESIGN_WIDTH} / ${designHeight}` }}
       >
         <div
           className="absolute top-0 left-0 flex origin-top-left flex-col"
           style={{
             width: DESIGN_WIDTH,
-            height: DESIGN_HEIGHT,
+            height: designHeight,
             transform: `scale(tan(atan2(100cqw, ${DESIGN_WIDTH}px)))`,
           }}
         >
