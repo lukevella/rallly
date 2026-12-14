@@ -1,16 +1,21 @@
 import "server-only";
 
 import { Prisma, prisma } from "@rallly/database";
+import { createLogger } from "@rallly/logger";
 import { nanoid } from "@rallly/utils/nanoid";
 import { revalidatePath } from "next/cache";
 import { recordPollActivities } from "@/features/activity/mutations";
+import { resolveSpaceTier } from "@/features/billing/utils";
 import { parsePollConferencing } from "@/features/conferencing/data";
 import type { PollConferencing } from "@/features/conferencing/schema";
 import {
   assertOpenPollCapacity,
+  checkOpenPollCapacity,
   countAdoptableOpenPolls,
   reportAdoptionOverLimit,
 } from "@/features/poll/limit/mutations";
+import { sendScheduledEventCanceledEmails } from "@/features/scheduled-event/mutations";
+import type { SpaceTier } from "@/features/space/schema";
 import type {
   AuthorizedSpaceId,
   SpaceContentScope,
@@ -705,4 +710,297 @@ export async function claimGuestPoll({
   });
 
   return true;
+}
+
+const lifecycleLogger = createLogger("poll/mutations");
+
+/**
+ * Closes a poll from its admin page. The caller proves admin access to the
+ * poll; `userId` is the member or guest closing it.
+ */
+export async function closeManagedPoll({
+  pollId,
+  userId,
+}: {
+  pollId: string;
+  userId: string;
+}) {
+  await prisma.$transaction(async (tx) => {
+    // Conditional transition, matching closePoll: an already-closed poll
+    // keeps its closedReason (so an auto-close stays "auto"), and only the
+    // call that actually flips the status appends a lifecycle event —
+    // repeated or concurrent calls can't record a close that didn't happen.
+    // A scheduled poll is final; closing it would let reopen delete the
+    // booked event.
+    const { count } = await tx.poll.updateMany({
+      where: {
+        id: pollId,
+        status: { notIn: ["closed", "scheduled"] },
+      },
+      data: {
+        status: "closed",
+        closedReason: "manual",
+      },
+    });
+
+    if (count === 0) {
+      return;
+    }
+
+    await recordPollActivities(tx, [
+      {
+        pollId,
+        type: "poll_closed",
+        userId,
+        payload: { reason: "manual" },
+      },
+    ]);
+    scheduleWebhookDispatch({ pollId });
+  });
+}
+
+/**
+ * Reopens a closed or scheduled poll. A scheduled poll's event is canceled
+ * and, when `notifyParticipants` is set, its attendees are emailed. The
+ * caller proves admin access to the poll; `user` is the member reopening it.
+ */
+export async function reopenPoll({
+  pollId,
+  user,
+  notifyParticipants,
+}: {
+  pollId: string;
+  user: { id: string; name: string; email: string };
+  notifyParticipants: boolean;
+}) {
+  const { refusal, canceledEventId, organizer } = await prisma.$transaction(
+    async (tx) => {
+      // Row lock before the capacity check's advisory lock, the order
+      // modify takes them in, so the two can't deadlock.
+      await tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`;
+
+      // The slot belongs to the poll's organizer, who may not be the
+      // member reopening it.
+      const target = await tx.poll.findUnique({
+        where: { id: pollId },
+        select: {
+          status: true,
+          userId: true,
+          spaceId: true,
+          scheduledEventId: true,
+          user: { select: { name: true, email: true } },
+        },
+      });
+
+      if (target?.userId && target.status !== "open") {
+        const capacity = await checkOpenPollCapacity(tx, {
+          userId: target.userId,
+          spaceId: target.spaceId,
+        });
+        if (!capacity.ok) {
+          return {
+            refusal: capacity.usage,
+            canceledEventId: null,
+            organizer: null,
+          };
+        }
+      }
+
+      // Conditional transition: only the call that actually flips the
+      // status appends a lifecycle event, so repeated or concurrent calls
+      // can't record a reopen that didn't happen.
+      const { count } = await tx.poll.updateMany({
+        where: {
+          id: pollId,
+          status: { not: "open" },
+        },
+        data: {
+          status: "open",
+          closedReason: null,
+          scheduledEventId: null,
+        },
+      });
+
+      if (count === 0) {
+        return { refusal: null, canceledEventId: null, organizer: null };
+      }
+
+      // The event is canceled, not deleted: attendees may already hold it
+      // in their calendars, and a cancellation is what removes it there.
+      let canceledEventId: string | null = null;
+      if (target?.scheduledEventId) {
+        const canceled = await tx.scheduledEvent.updateMany({
+          where: {
+            id: target.scheduledEventId,
+            status: { not: "canceled" },
+          },
+          data: { status: "canceled", sequence: { increment: 1 } },
+        });
+        if (canceled.count > 0) {
+          canceledEventId = target.scheduledEventId;
+        }
+      }
+
+      await recordPollActivities(tx, [
+        {
+          pollId,
+          type: "poll_reopened",
+          userId: user.id,
+          payload: {},
+        },
+      ]);
+      scheduleWebhookDispatch({ pollId });
+      // The booking invite named the poll's owner as organizer, and
+      // calendars only honor a cancellation from that same organizer.
+      return {
+        refusal: null,
+        canceledEventId,
+        organizer: target?.user ?? null,
+      };
+    },
+  );
+
+  // The reopen has committed, so a failed send is reported, not thrown.
+  let notificationsFailed = false;
+  if (canceledEventId && notifyParticipants) {
+    try {
+      await sendScheduledEventCanceledEmails({
+        eventId: canceledEventId,
+        organizer: organizer ?? { name: user.name, email: user.email },
+      });
+    } catch (error) {
+      lifecycleLogger.error(
+        { error, pollId, eventId: canceledEventId },
+        "Cancellation emails failed after reopening a scheduled poll",
+      );
+      notificationsFailed = true;
+    }
+  }
+
+  if (refusal) {
+    return {
+      ok: false as const,
+      error: { code: "OPEN_POLL_LIMIT_REACHED" as const, usage: refusal },
+    };
+  }
+
+  return { ok: true as const, canceledEventId, notificationsFailed };
+}
+
+/**
+ * Copies a poll's settings and options into a new open poll owned by
+ * `userId`, in the same space. A Pro feature of the poll's space; a poll
+ * outside any space falls back to `activeSpaceTier`, the tier its admin page
+ * shows. The caller proves admin access to the source poll.
+ */
+export async function duplicatePoll({
+  pollId,
+  title,
+  userId,
+  activeSpaceTier,
+}: {
+  pollId: string;
+  title: string;
+  userId: string;
+  activeSpaceTier: SpaceTier;
+}) {
+  const poll = await prisma.poll.findUnique({
+    where: {
+      id: pollId,
+    },
+    select: {
+      location: true,
+      description: true,
+      timeZone: true,
+      displayTimeZone: true,
+      floating: true,
+      hideParticipants: true,
+      hideScores: true,
+      requireParticipantEmail: true,
+      disableComments: true,
+      allowTentativeVotes: true,
+      spaceId: true,
+      space: { select: { tier: true } },
+      kind: true,
+      options: {
+        select: {
+          startTime: true,
+          duration: true,
+        },
+      },
+    },
+  });
+
+  if (!poll) {
+    return { ok: false as const, error: { code: "NOT_FOUND" as const } };
+  }
+
+  // A poll's paid features follow the poll's space, which is not always the
+  // active one: the admin page authorizes against the poll's space, so a
+  // member of several spaces can manage a poll outside the space they have
+  // selected.
+  const tier = poll.space ? resolveSpaceTier(poll.space.tier) : activeSpaceTier;
+  if (tier !== "pro") {
+    return { ok: false as const, error: { code: "PAYMENT_REQUIRED" as const } };
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    const capacity = await checkOpenPollCapacity(tx, {
+      userId,
+      spaceId: poll.spaceId,
+    });
+    if (!capacity.ok) {
+      return capacity;
+    }
+
+    const newPoll = await tx.poll.create({
+      select: {
+        id: true,
+      },
+      data: {
+        id: nanoid(),
+        title,
+        userId,
+        timeZone: poll.timeZone,
+        displayTimeZone: poll.displayTimeZone,
+        floating: poll.floating,
+        location: poll.location,
+        spaceId: poll.spaceId,
+        requireParticipantEmail: poll.requireParticipantEmail,
+        description: poll.description,
+        hideParticipants: poll.hideParticipants,
+        hideScores: poll.hideScores,
+        disableComments: poll.disableComments,
+        allowTentativeVotes: poll.allowTentativeVotes,
+        kind: poll.kind,
+        options: {
+          create: poll.options,
+        },
+      },
+    });
+
+    await recordPollActivities(tx, [
+      {
+        pollId: newPoll.id,
+        type: "poll_created",
+        userId,
+        payload: { title },
+      },
+    ]);
+    scheduleWebhookDispatch({ pollId: newPoll.id });
+
+    return { ok: true as const, newPoll };
+  });
+
+  if (!result.ok) {
+    return {
+      ok: false as const,
+      error: {
+        code: "OPEN_POLL_LIMIT_REACHED" as const,
+        usage: result.usage,
+      },
+    };
+  }
+
+  return { ok: true as const, data: result.newPoll };
 }

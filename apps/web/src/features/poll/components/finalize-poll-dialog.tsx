@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  isActionMutationError,
+  mutationOptions,
+} from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { cn } from "@rallly/ui";
 import { Alert, AlertDescription } from "@rallly/ui/alert";
@@ -25,6 +29,7 @@ import {
 } from "@rallly/ui/select";
 import { toast } from "@rallly/ui/sonner";
 import { SuccessCheck, SuccessCheckIcon } from "@rallly/ui/success-check";
+import { useMutation } from "@tanstack/react-query";
 import {
   AlertTriangleIcon,
   CalendarIcon,
@@ -33,7 +38,6 @@ import {
   StarIcon,
   VideoIcon,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import React from "react";
 import {
   DataListCell,
@@ -46,6 +50,7 @@ import { primePayWall, usePayWallStore } from "@/features/billing/client";
 import { PayWallDialog } from "@/features/billing/components/pay-wall-dialog";
 import { ConferencingProviderIcon } from "@/features/conferencing/components/conferencing-provider-icon";
 import { conferencingProviderLabels } from "@/features/conferencing/utils";
+import { bookPollAction } from "@/features/poll/actions";
 import {
   useParticipants,
   usePoll,
@@ -68,7 +73,6 @@ import {
   EventTimeRange,
 } from "@/features/scheduled-event/components/event-date-time";
 import { Trans, useTranslation } from "@/i18n/client";
-import { trpc } from "@/trpc/client";
 
 export type RankedOption = {
   id: string;
@@ -778,7 +782,6 @@ function FinalizeWizard({
 }) {
   const poll = usePoll();
   const { participants } = useParticipants();
-  const router = useRouter();
   // The pay wall nests inside the wizard so it stacks above it and the
   // wizard survives it; the app-wide instance would sit underneath.
   const payWall = useDialog();
@@ -810,30 +813,39 @@ function FinalizeWizard({
     onStepChange(next);
   };
 
-  const finalize = trpc.polls.book.useMutation({
-    onSuccess: (data) => {
-      setSkippedNotifications(data?.skippedNotifications ?? 0);
-      goTo("done");
-      // The page behind the dialog picks up the scheduled status.
-      router.refresh();
-    },
-    onError: (error) => {
-      if (error.data?.code === "PAYMENT_REQUIRED") {
-        openPayWall("finalize");
-        return;
-      }
-      // The global handler has already shown a message with the remedy.
-      if (error.data?.appError) {
-        return;
-      }
-      toast.error(
-        <Trans
-          i18nKey="finalizePollError"
-          defaults="Failed to finalize poll"
-        />,
-      );
-    },
-  });
+  const showFinalizeError = () =>
+    toast.error(
+      <Trans i18nKey="finalizePollError" defaults="Failed to finalize poll" />,
+    );
+
+  // The action refreshes the page behind the dialog, which picks up the
+  // scheduled status.
+  const finalize = useMutation(
+    mutationOptions(bookPollAction, {
+      onSuccess: (data) => {
+        if (!data?.ok) {
+          showFinalizeError();
+          return;
+        }
+        setSkippedNotifications(data.skippedNotifications);
+        goTo("done");
+      },
+      onError: (error) => {
+        const code = isActionMutationError(error)
+          ? error.serverError
+          : undefined;
+        if (code === "PAYMENT_REQUIRED") {
+          openPayWall("finalize");
+          return;
+        }
+        // The global handler has already shown a message with the remedy.
+        if (typeof code === "string" && code.startsWith("CONFERENCING_")) {
+          return;
+        }
+        showFinalizeError();
+      },
+    }),
+  );
 
   if (step === "date" || !option) {
     return (

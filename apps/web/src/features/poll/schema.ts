@@ -81,3 +81,31 @@ export const deletePollsSchema = z.discriminatedUnion("mode", [
 ]);
 
 export type DeletePollsInput = z.infer<typeof deletePollsSchema>;
+
+export const closePollSchema = z.object({
+  pollId: z.string(),
+});
+
+export const reopenPollSchema = z.object({
+  pollId: z.string(),
+  /** Email the event's attendees that it's canceled, when the poll was scheduled. */
+  notifyParticipants: z.boolean().default(true),
+});
+
+export const bookPollSchema = z.object({
+  pollId: z.string(),
+  optionId: z.string(),
+  notify: z.discriminatedUnion("mode", [
+    z.object({ mode: z.literal("all") }),
+    z.object({ mode: z.literal("none") }),
+    z.object({
+      mode: z.literal("selected"),
+      participantIds: z.array(z.string()),
+    }),
+  ]),
+});
+
+export const duplicatePollSchema = z.object({
+  pollId: z.string(),
+  newTitle: z.string().min(1),
+});

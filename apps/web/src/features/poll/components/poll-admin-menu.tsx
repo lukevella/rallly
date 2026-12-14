@@ -1,5 +1,6 @@
 "use client";
 
+import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
@@ -10,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
+import { useMutation } from "@tanstack/react-query";
 import {
   CircleStopIcon,
   CopyIcon,
@@ -19,10 +21,10 @@ import {
   PlayIcon,
   TrashIcon,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { Link } from "@/components/link";
 import { showPayWall, useIsFree } from "@/features/billing/client";
 import { ProBadge } from "@/features/billing/components/pro-badge";
+import { reopenPollAction } from "@/features/poll/actions";
 import { usePoll } from "@/features/poll/client";
 import { ClosePollDialog } from "@/features/poll/components/close-poll-dialog";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
@@ -35,30 +37,28 @@ import {
 } from "@/features/poll/limit/client";
 import { pollEventProperties } from "@/features/poll/utils";
 import { Trans, useTranslation } from "@/i18n/client";
-import { trpc } from "@/trpc/client";
 
 /** The poll admin header's overflow menu. Reads the poll from the poll context. */
 export function PollAdminMenu() {
   const poll = usePoll();
   const { t } = useTranslation();
-  const router = useRouter();
   const isFree = useIsFree();
   const duplicateDialog = useDialog();
   const deleteDialog = useDialog();
   const closeDialog = useDialog();
   const reopenScheduledDialog = useDialog();
-  // These pages are server rendered, so a status change shows once they are
-  // fetched again.
-  const reopenPoll = trpc.polls.reopen.useMutation({
-    onSuccess: (res) => {
-      const refusal = getOpenPollLimitRefusal(res);
-      if (refusal) {
-        showOpenPollLimit("reopen", refusal.usage);
-        return;
-      }
-      router.refresh();
-    },
-  });
+  // These pages are server rendered; the action refreshes them, so a
+  // status change shows.
+  const reopenPoll = useMutation(
+    mutationOptions(reopenPollAction, {
+      onSuccess: (res) => {
+        const refusal = res && getOpenPollLimitRefusal(res);
+        if (refusal) {
+          showOpenPollLimit("reopen", refusal.usage);
+        }
+      },
+    }),
+  );
 
   return (
     <>
