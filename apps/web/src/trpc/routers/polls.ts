@@ -9,7 +9,12 @@ import { resolveSpaceTier } from "@/features/billing/utils";
 import { getInstancePolicy } from "@/features/instance-policy/data";
 import { canUserManagePoll, hasPollAdminAccess } from "@/features/poll/data";
 import { checkOpenPollCapacity } from "@/features/poll/limit/mutations";
-import { createPollAsUser, updatePollAsUser } from "@/features/poll/mutations";
+import {
+  createPollAsUser,
+  limitPollCreation,
+  limitPollUpdate,
+  updatePollAsUser,
+} from "@/features/poll/mutations";
 import { schedulePoll } from "@/features/poll/schedule/mutations";
 import { createPollSchema, updatePollSchema } from "@/features/poll/schema";
 import { queueReviewRequest } from "@/features/review-request/mutations";
@@ -23,10 +28,6 @@ import {
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
 import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
-import {
-  createGuestIpRateLimitMiddleware,
-  createRateLimitMiddleware,
-} from "../rate-limit";
 import {
   possiblyPublicProcedure,
   privateProcedure,
@@ -52,16 +53,6 @@ function getPollTier({
 }) {
   return space ? resolveSpaceTier(space.tier) : activeSpaceTier;
 }
-
-// A guest's id is a cookie, so the hourly per-user limit resets with a
-// cleared cookie. Only about 700 guests create 4 or more polls in a month,
-// so a daily cap of 20 per address touches nobody real and leaves room for
-// offices and campuses where many guests share one address.
-const guestPollCreationIpLimit = createGuestIpRateLimitMiddleware({
-  name: "create_poll",
-  requests: 20,
-  duration: "1 d",
-});
 
 // The deprecated make/modify procedures answered these refusals with tRPC
 // errors, which the pages that still call them expect.
@@ -107,6 +98,13 @@ async function withLegacyErrors<T>(fn: () => Promise<T>) {
       if (error.code === "NOT_FOUND") {
         throw new TRPCError({ code: "NOT_FOUND" });
       }
+      if (error.code === "TOO_MANY_REQUESTS") {
+        throw new TRPCError({
+          code: "TOO_MANY_REQUESTS",
+          message: "Too many requests",
+          cause: error,
+        });
+      }
     }
     throw error;
   }
@@ -122,8 +120,17 @@ export const polls = router({
   make: possiblyPublicProcedure
     .input(createPollSchema)
     .use(requireUserMiddleware)
-    .use(createRateLimitMiddleware("create_poll", 20, "1 h"))
-    .use(guestPollCreationIpLimit)
+    .use(async ({ ctx, next }) => {
+      await withLegacyErrors(() =>
+        limitPollCreation({
+          userId: ctx.user.id,
+          isGuest: ctx.user.isGuest,
+          ip: ctx.ip,
+          event: ctx.event,
+        }),
+      );
+      return next();
+    })
     .mutation(async ({ ctx, input }) => {
       const activeSpace = ctx.user.isGuest
         ? null
@@ -157,7 +164,12 @@ export const polls = router({
   modify: possiblyPublicProcedure
     .input(updatePollSchema)
     .use(requireUserMiddleware)
-    .use(createRateLimitMiddleware("update_poll", 10, "1 m"))
+    .use(async ({ ctx, next }) => {
+      await withLegacyErrors(() =>
+        limitPollUpdate({ userId: ctx.user.id, event: ctx.event }),
+      );
+      return next();
+    })
     .mutation(async ({ input, ctx }) => {
       if (!(await hasPollAdminAccess(input.pollId, ctx.user.id))) {
         throw new TRPCError({

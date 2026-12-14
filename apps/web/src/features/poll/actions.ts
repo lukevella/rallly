@@ -9,6 +9,8 @@ import {
   createPollAsUser,
   deletePoll,
   deletePolls,
+  limitPollCreation,
+  limitPollUpdate,
   setPollMuted,
   updatePollAsUser,
 } from "@/features/poll/mutations";
@@ -25,11 +27,9 @@ import { getActiveSpaceForUser } from "@/features/space/data";
 import { createSpaceContentScope } from "@/features/space/utils";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
-import { createRateLimitGuard } from "@/lib/rate-limit";
 import {
   anyUserActionClient,
   authActionClient,
-  createRateLimitMiddleware,
 } from "@/lib/safe-action/server";
 
 export const setPollMutedAction = authActionClient
@@ -218,24 +218,15 @@ const pollEditorActionClient = anyUserActionClient.use(
   },
 );
 
-// A guest's id is a cookie, so the hourly per-user limit resets with a
-// cleared cookie. Only about 700 guests create 4 or more polls in a month,
-// so a daily cap of 20 per address touches nobody real and leaves room for
-// offices and campuses where many guests share one address. Registered users
-// and an unknown address pass through, so unrelated visitors never share one
-// bucket.
-const guestPollCreationIpGuard = createRateLimitGuard(20, "1 d");
-
 export const createPollAction = pollEditorActionClient
   .metadata({ actionName: "create_poll" })
-  .use(createRateLimitMiddleware({ requests: 20, duration: "1 h", by: "user" }))
   .use(async ({ ctx, next }) => {
-    if (ctx.user.isGuest && ctx.event.ip) {
-      await guestPollCreationIpGuard(
-        `create_poll:guest_ip:${ctx.event.ip}`,
-        ctx.event,
-      );
-    }
+    await limitPollCreation({
+      userId: ctx.user.id,
+      isGuest: ctx.user.isGuest,
+      ip: ctx.event.ip,
+      event: ctx.event,
+    });
     return next();
   })
   .inputSchema(createPollSchema)
@@ -260,7 +251,10 @@ export const createPollAction = pollEditorActionClient
 
 export const updatePollAction = pollEditorActionClient
   .metadata({ actionName: "update_poll" })
-  .use(createRateLimitMiddleware({ requests: 10, duration: "1 m", by: "user" }))
+  .use(async ({ ctx, next }) => {
+    await limitPollUpdate({ userId: ctx.user.id, event: ctx.event });
+    return next();
+  })
   .inputSchema(updatePollSchema)
   .action(async ({ ctx, parsedInput: input }) => {
     const { pollId } = input;

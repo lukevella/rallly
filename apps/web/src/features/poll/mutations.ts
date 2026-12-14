@@ -2,6 +2,7 @@ import "server-only";
 
 import { Prisma, prisma } from "@rallly/database";
 import { sendNewPollEmail } from "@rallly/emails/templates/new-poll";
+import type { WideEvent } from "@rallly/logger";
 import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
 import { nanoid } from "@rallly/utils/nanoid";
 import { revalidatePath } from "next/cache";
@@ -41,6 +42,7 @@ import {
 } from "@/lib/datetime/wall-time";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
+import { createRateLimitGuard } from "@/lib/rate-limit";
 import { getPollEditState, pollsWhere } from "./data";
 import type {
   CreatePollInput,
@@ -1255,9 +1257,51 @@ type PollAuthor = {
   id: string;
   isGuest: boolean;
   email: string;
-  name: string;
   locale?: string | null;
 };
+
+// One limiter per operation, shared by the actions and the deprecated tRPC
+// procedures, so using both does not double the allowance. The keys are the
+// ones the procedures have always used, so counters carry across the deploy.
+const pollCreationLimit = createRateLimitGuard(20, "1 h");
+const guestPollCreationIpLimit = createRateLimitGuard(20, "1 d");
+const pollUpdateLimit = createRateLimitGuard(10, "1 m");
+
+/**
+ * Refuses poll creation past 20 an hour per user and, for guests, 20 a day
+ * per address: a guest's id is a cookie, so the hourly per-user limit resets
+ * with a cleared cookie. Only about 700 guests create 4 or more polls in a
+ * month, so the daily cap touches nobody real and leaves room for offices
+ * and campuses where many guests share one address. An unknown address is
+ * not limited, so unrelated visitors never share one bucket.
+ */
+export async function limitPollCreation({
+  userId,
+  isGuest,
+  ip,
+  event,
+}: {
+  userId: string;
+  isGuest: boolean;
+  ip?: string;
+  event?: WideEvent;
+}) {
+  await pollCreationLimit(`create_poll:${userId}`, event);
+  if (isGuest && ip) {
+    await guestPollCreationIpLimit(`create_poll:guest_ip:${ip}`, event);
+  }
+}
+
+/** Refuses poll edits past 10 a minute per user. */
+export async function limitPollUpdate({
+  userId,
+  event,
+}: {
+  userId: string;
+  event?: WideEvent;
+}) {
+  await pollUpdateLimit(`update_poll:${userId}`, event);
+}
 
 /**
  * Creates a poll for a user who may create one in `spaceId` (null for a
@@ -1343,22 +1387,30 @@ export async function createPollAsUser({
   const { poll, kind, displayTimeZone } = result;
 
   if (!user.isGuest) {
-    const { email, name, locale } = user;
-    const adminLink = absoluteUrl(`/polls/${poll.id}`);
-    const participantLink = shortUrl(`/invite/${poll.id}`);
-    after(async () =>
-      sendNewPollEmail({
-        to: email,
-        locale: locale ?? undefined,
-        branding: await getInstanceBranding(),
-        props: {
-          title: poll.title,
-          name,
-          adminLink,
-          participantLink,
-        },
-      }),
-    );
+    // Read after the save, so the email goes to the address the account
+    // has now.
+    const creator = await prisma.user.findUnique({
+      select: { email: true, name: true },
+      where: { id: user.id },
+    });
+
+    if (creator) {
+      const adminLink = absoluteUrl(`/polls/${poll.id}`);
+      const participantLink = shortUrl(`/invite/${poll.id}`);
+      after(async () =>
+        sendNewPollEmail({
+          to: creator.email,
+          locale: user.locale ?? undefined,
+          branding: await getInstanceBranding(),
+          props: {
+            title: poll.title,
+            name: creator.name,
+            adminLink,
+            participantLink,
+          },
+        }),
+      );
+    }
   }
 
   identifyGroup({
@@ -1425,7 +1477,7 @@ export async function updatePollAsUser({
 }) {
   const { pollId } = input;
 
-  const current = await getPollEditState(pollId);
+  const current = await getPollEditState({ pollId, userId: user.id });
 
   if (!current) {
     throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
