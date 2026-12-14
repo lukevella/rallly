@@ -96,6 +96,6 @@ export const setPasswordAction = authActionClient
 // session (or never have one) but not their address.
 export const getLoginMethodAction = actionClient
   .metadata({ actionName: "get_login_method" })
-  .use(createRateLimitMiddleware({ requests: 10, duration: "1 m", by: "ip" }))
+  .use(createRateLimitMiddleware({ requests: 30, duration: "1 m", by: "ip" }))
   .inputSchema(z.object({ email: z.email() }))
   .action(async ({ parsedInput }) => getLoginMethod(parsedInput.email));
