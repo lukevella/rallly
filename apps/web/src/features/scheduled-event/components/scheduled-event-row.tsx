@@ -1,5 +1,6 @@
 "use client";
 
+import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -22,16 +23,16 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { shortUrl } from "@rallly/utils/absolute-url";
+import { useMutation } from "@tanstack/react-query";
 import { CalendarPlusIcon, MoreHorizontalIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
 import React from "react";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { AddToCalendarMenuItems } from "@/features/calendars/components/add-to-calendar-menu-items";
+import { cancelScheduledEventAction } from "@/features/scheduled-event/actions";
 import { NotifyCancellationField } from "@/features/scheduled-event/components/notify-cancellation-field";
 import { isScheduledEventEnabled } from "@/features/scheduled-event/constants";
 import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
 import { Trans, useTranslation } from "@/i18n/client";
-import { trpc } from "@/trpc/client";
 
 export function ScheduledEventRowActions({
   eventId,
@@ -42,15 +43,15 @@ export function ScheduledEventRowActions({
 }) {
   const { t } = useTranslation();
   const dialog = useDialog();
-  const router = useRouter();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
-  const cancelEvent = trpc.events.cancel.useMutation({
-    onSuccess: () => {
-      dialog.dismiss();
-      // The events list is server rendered, so refresh it.
-      router.refresh();
-    },
-  });
+  // The action refreshes the server rendered events list.
+  const cancelEvent = useMutation(
+    mutationOptions(cancelScheduledEventAction, {
+      onSuccess: () => {
+        dialog.dismiss();
+      },
+    }),
+  );
 
   return (
     <div className="relative z-10 flex items-center gap-x-1">

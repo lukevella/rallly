@@ -1,5 +1,6 @@
 "use server";
 
+import { subject } from "@casl/ability";
 import { sendEventRsvpConfirmationEmail } from "@rallly/emails/templates/event-rsvp-confirmation";
 import { createLogger } from "@rallly/logger";
 import { refresh } from "next/cache";
@@ -16,14 +17,22 @@ import { formatLocationText } from "@/features/location/utils";
 import {
   getEventAcceptedCount,
   getPublicScheduledEvent,
+  getScheduledEventForCancellation,
   getScheduledEventRsvpEmailData,
 } from "@/features/scheduled-event/data";
-import { cancelRsvp, createRsvp } from "@/features/scheduled-event/mutations";
+import {
+  cancelRsvp,
+  cancelScheduledEvent,
+  createRsvp,
+} from "@/features/scheduled-event/mutations";
+import { cancelScheduledEventSchema } from "@/features/scheduled-event/schema";
 import {
   formatEventDateTime,
   getEventPhase,
   isEventFull,
 } from "@/features/scheduled-event/utils";
+import { getActiveSpaceForUser } from "@/features/space/data";
+import { defineAbilityForMember } from "@/features/space/member/ability";
 import { getLocale } from "@/i18n/server/get-locale";
 import { authLib, getSession } from "@/lib/auth";
 import {
@@ -315,4 +324,45 @@ export const cancelRsvpAction = actionClient
     refresh();
 
     return result;
+  });
+
+export const cancelScheduledEventAction = authActionClient
+  .metadata({ actionName: "cancel_scheduled_event" })
+  .inputSchema(cancelScheduledEventSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const space = await getActiveSpaceForUser(ctx.user.id);
+
+    if (!space) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "No active space found",
+      });
+    }
+
+    const event = await getScheduledEventForCancellation({
+      eventId: parsedInput.eventId,
+      spaceId: space.id,
+    });
+
+    if (!event) {
+      throw new AppError({ code: "NOT_FOUND", message: "Event not found" });
+    }
+
+    const ability = defineAbilityForMember({ user: ctx.user, space });
+
+    if (ability.cannot("cancel", subject("ScheduledEvent", event))) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "You do not have permission to cancel this event",
+      });
+    }
+
+    await cancelScheduledEvent({
+      eventId: event.id,
+      organizer: event.organizer,
+      notifyParticipants: parsedInput.notifyParticipants,
+    });
+
+    // The events list is server rendered.
+    refresh();
   });
