@@ -252,7 +252,11 @@ function toMetaDescription(excerpt: string | undefined) {
   if (!excerpt || excerpt.length <= META_DESCRIPTION_MAX_LENGTH) {
     return excerpt;
   }
-  const cut = excerpt.slice(0, META_DESCRIPTION_MAX_LENGTH - 1);
+  // Back off one unit rather than keep half of a surrogate pair (an emoji).
+  const end = /[\uD800-\uDBFF]/.test(excerpt[META_DESCRIPTION_MAX_LENGTH - 2])
+    ? META_DESCRIPTION_MAX_LENGTH - 2
+    : META_DESCRIPTION_MAX_LENGTH - 1;
+  const cut = excerpt.slice(0, end);
   const lastSpace = cut.lastIndexOf(" ");
   const shortened = lastSpace > 100 ? cut.slice(0, lastSpace) : cut;
   return `${shortened.replace(/[\s,.;:!?、。，]+$/u, "")}…`;
