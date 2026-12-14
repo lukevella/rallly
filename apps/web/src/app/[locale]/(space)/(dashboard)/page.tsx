@@ -5,13 +5,13 @@ import {
   loadLastOpenPollActivityAt,
   loadPollStatusCounts,
 } from "@/features/poll/loaders";
-import { EventsList } from "@/features/scheduled-event/components/events-list";
 import { toEventRow } from "@/features/scheduled-event/utils";
 import { loadActiveSpace, loadEvents } from "@/features/space/loaders";
 import { loadSpaceMembers } from "@/features/space/member/loaders";
 import { loadUser, loadUserHasNoAccounts } from "@/features/user/loaders";
 import { getTranslation } from "@/i18n/server";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
+import { EventsList } from "./components/events-list";
 import { TodayDate } from "./components/today-date";
 import { HomeCards } from "./home-cards";
 import { EventsEmptyState, HomePage } from "./home-page";

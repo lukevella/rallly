@@ -14,7 +14,6 @@ import { DataList } from "@/components/data-list";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { EventConferencingSummary } from "@/features/conferencing/components/event-conferencing-summary";
 import { EventTimeRange } from "@/features/scheduled-event/components/event-date-time";
-import { ScheduledEventRowActions } from "@/features/scheduled-event/components/scheduled-event-row";
 import type { EventRow } from "@/features/scheduled-event/types";
 import { Trans } from "@/i18n/client";
 import { CalendarDate } from "@/lib/datetime/calendar-date";
@@ -23,6 +22,7 @@ import {
   calendarDateToUTCMidnight,
   getCalendarDate,
 } from "@/lib/datetime/utils";
+import { ScheduledEventRowActions } from "./scheduled-event-row";
 
 const columnHelper = createColumnHelper<EventRow>();
 
