@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import * as z from "zod";
 import { getInstanceBranding } from "@/emails/branding";
+import { getLoginMethod } from "@/features/auth/data";
 import { passwordSchema } from "@/features/auth/schema";
 import { getUserHasPassword } from "@/features/user/data";
 import { getLocale } from "@/i18n/server/get-locale";
@@ -14,6 +15,7 @@ import { AppError } from "@/lib/errors/app-error";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { track } from "@/lib/posthog";
 import {
+  actionClient,
   authActionClient,
   createRateLimitMiddleware,
 } from "@/lib/safe-action/server";
@@ -87,3 +89,13 @@ export const setPasswordAction = authActionClient
 // Other sessions are deliberately NOT revoked: adding a first credential is
 // additive, and revoking would log out the legitimate user without helping
 // them.
+
+// Public: it runs before sign in. It tells a caller whether an email has a
+// password, so the per-address limit is what keeps it from being an account
+// enumeration oracle. Keyed by address, not session: a caller can shed a
+// session (or never have one) but not their address.
+export const getLoginMethodAction = actionClient
+  .metadata({ actionName: "get_login_method" })
+  .use(createRateLimitMiddleware({ requests: 30, duration: "1 m", by: "ip" }))
+  .inputSchema(z.object({ email: z.email() }))
+  .action(async ({ parsedInput }) => getLoginMethod(parsedInput.email));
