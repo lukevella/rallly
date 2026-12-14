@@ -1,5 +1,6 @@
 "use client";
 
+import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
@@ -9,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
+import { useMutation } from "@tanstack/react-query";
 import { CrownIcon, LayersIcon, MoreVerticalIcon } from "lucide-react";
 import { useState } from "react";
 import {
@@ -18,11 +20,11 @@ import {
   EmptyStateTitle,
 } from "@/components/empty-state";
 import { StackedList, StackedListItem } from "@/components/stacked-list";
+import { leaveSpaceAction } from "@/features/space/actions";
 import { SpaceIcon } from "@/features/space/components/space-icon";
 import { SpaceRole } from "@/features/space/components/space-role";
 import type { SpaceDTO } from "@/features/space/types";
 import { Trans, useTranslation } from "@/i18n/client";
-import { trpc } from "@/trpc/client";
 import { LeaveSpaceDialog } from "./leave-space-dialog";
 
 interface SpacesListProps {
@@ -35,17 +37,19 @@ export function SpacesList({ spaces, currentUserId }: SpacesListProps) {
   const leaveSpaceDialog = useDialog();
   const [selectedSpace, setSelectedSpace] = useState<SpaceDTO | null>(null);
 
-  const leaveSpace = trpc.spaces.leaveFromAccount.useMutation({
-    onSuccess: () => {
-      toast.success(
-        t("leftSpaceSuccess", {
-          defaultValue: "You have left the space",
-        }),
-      );
-      leaveSpaceDialog.dismiss();
-      setSelectedSpace(null);
-    },
-  });
+  const leaveSpace = useMutation(
+    mutationOptions(leaveSpaceAction, {
+      onSuccess: () => {
+        toast.success(
+          t("leftSpaceSuccess", {
+            defaultValue: "You have left the space",
+          }),
+        );
+        leaveSpaceDialog.dismiss();
+        setSelectedSpace(null);
+      },
+    }),
+  );
 
   const handleLeaveSpace = (space: SpaceDTO) => {
     setSelectedSpace(space);
