@@ -1,5 +1,4 @@
 import { mergeRouters, router } from "../trpc";
-import { auth } from "./auth";
 import { calendars } from "./calendars";
 import { eventTypes } from "./event-types";
 import { events } from "./events";
@@ -9,7 +8,6 @@ import { spaces } from "./spaces";
 
 export const appRouter = mergeRouters(
   router({
-    auth,
     eventTypes,
     events,
     polls,
