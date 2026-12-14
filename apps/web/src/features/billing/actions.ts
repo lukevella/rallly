@@ -31,7 +31,10 @@ import {
   isStripeCurrencyConflictError,
   resolvePriceSet,
 } from "@/features/billing/utils";
-import { getActiveSpaceForUser } from "@/features/space/data";
+import {
+  getActiveSpaceForUser,
+  getSpaceSeatCount,
+} from "@/features/space/data";
 import { defineAbilityForMember } from "@/features/space/member/ability";
 import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
@@ -296,6 +299,55 @@ export const switchToYearlyAction = authActionClient
         currentPriceId: subscription.priceId,
         item: { price: priceSet.yearly.id, quantity: subscription.quantity },
         returnFlow: "interval",
+      }),
+    );
+  });
+
+export const updateSeatsAction = authActionClient
+  .metadata({ actionName: "update_seats" })
+  .inputSchema(z.object({ seatDelta: z.int() }))
+  .action(async ({ ctx, parsedInput }) => {
+    const { subscription, customerId, space } =
+      await requireManagedSubscription(ctx.user);
+
+    const newSeatCount = subscription.quantity + parsedInput.seatDelta;
+
+    // The dialog never submits these, but the action is callable directly.
+    if (newSeatCount < 1) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "Seat count must be at least 1",
+      });
+    }
+
+    if (parsedInput.seatDelta < 0) {
+      const currentSeatUsage = await getSpaceSeatCount(space.id);
+      if (newSeatCount < currentSeatUsage) {
+        throw new AppError({
+          code: "FORBIDDEN",
+          message: `Cannot reduce seats below current usage of ${currentSeatUsage}`,
+        });
+      }
+    }
+
+    const pricing = await getProPrices();
+    const priceSet = resolvePriceSet({
+      earlySupporter: isEarlySupporter({
+        priceId: subscription.priceId,
+        pricing,
+      }),
+      pricing,
+    });
+
+    redirect(
+      await createStripeSubscriptionUpdateConfirmation({
+        customerId,
+        subscriptionId: subscription.id,
+        subscriptionItemId: subscription.subscriptionItemId,
+        priceSetIds: [priceSet.monthly.id, priceSet.yearly.id],
+        currentPriceId: subscription.priceId,
+        item: { quantity: newSeatCount },
+        returnFlow: "seats",
       }),
     );
   });
