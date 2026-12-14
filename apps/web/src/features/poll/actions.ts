@@ -2,21 +2,29 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-
+import { after } from "next/server";
 import { hasPollAdminAccess } from "@/features/poll/data";
 import {
   adoptOrphanedPolls,
   claimGuestPoll,
+  createPollAsUser,
   deletePoll,
   deletePolls,
+  limitPollCreation,
+  limitPollUpdate,
+  sendPollCreatedEmail,
   setPollMuted,
+  updatePollAsUser,
 } from "@/features/poll/mutations";
 import {
   claimGuestPollSchema,
+  createPollSchema,
   deletePollSchema,
   deletePollsSchema,
   setPollMutedSchema,
+  updatePollSchema,
 } from "@/features/poll/schema";
+import { isQuickCreateEnabled } from "@/features/quick-create/constants";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { createSpaceContentScope } from "@/features/space/utils";
 import { AppError } from "@/lib/errors/app-error";
@@ -196,4 +204,87 @@ export const deletePollsAction = authActionClient
     }
 
     return result;
+  });
+
+// Guests create and edit polls only while Quick Create is on.
+const pollEditorActionClient = anyUserActionClient.use(
+  async ({ ctx, next }) => {
+    if (ctx.user.isGuest && !isQuickCreateEnabled) {
+      throw new AppError({
+        code: "UNAUTHORIZED",
+        message: "Login is required",
+      });
+    }
+
+    return next();
+  },
+);
+
+export const createPollAction = pollEditorActionClient
+  .metadata({ actionName: "create_poll" })
+  .use(async ({ ctx, next }) => {
+    await limitPollCreation({
+      userId: ctx.user.id,
+      isGuest: ctx.user.isGuest,
+      ip: ctx.event.ip,
+      event: ctx.event,
+    });
+    return next();
+  })
+  .inputSchema(createPollSchema)
+  .action(async ({ ctx, parsedInput: input }) => {
+    const activeSpace = ctx.user.isGuest
+      ? null
+      : await getActiveSpaceForUser(ctx.user.id);
+
+    if (!ctx.user.isGuest && !activeSpace) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "You must be a member of a space to create a poll",
+      });
+    }
+
+    const result = await createPollAsUser({
+      user: ctx.user,
+      spaceId: activeSpace?.id ?? null,
+      input,
+    });
+
+    if (!result.ok) {
+      return result;
+    }
+
+    if (!ctx.user.isGuest) {
+      const { id: userId, locale } = ctx.user;
+      after(() =>
+        sendPollCreatedEmail({
+          userId,
+          locale,
+          pollId: result.data.id,
+          title: result.title,
+        }),
+      );
+    }
+
+    return { ok: true as const, data: result.data };
+  });
+
+export const updatePollAction = pollEditorActionClient
+  .metadata({ actionName: "update_poll" })
+  .use(async ({ ctx, next }) => {
+    await limitPollUpdate({ userId: ctx.user.id, event: ctx.event });
+    return next();
+  })
+  .inputSchema(updatePollSchema)
+  .action(async ({ ctx, parsedInput: input }) => {
+    const { pollId } = input;
+
+    if (!(await hasPollAdminAccess(pollId, ctx.user.id))) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "You do not have permission to update this poll",
+      });
+    }
+
+    return updatePollAsUser({ user: ctx.user, input });
   });
