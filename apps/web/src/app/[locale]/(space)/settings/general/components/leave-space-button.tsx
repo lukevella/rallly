@@ -1,5 +1,6 @@
 "use client";
 
+import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
@@ -21,13 +22,13 @@ import {
   FormLabel,
   FormMessage,
 } from "@rallly/ui/form";
-
 import { Input } from "@rallly/ui/input";
 import { toast } from "@rallly/ui/sonner";
+import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
+import { leaveActiveSpaceAction } from "@/features/space/actions";
 import { Trans, useTranslation } from "@/i18n/client";
-import { trpc } from "@/trpc/client";
 
 interface LeaveSpaceDialogProps extends DialogProps {
   spaceName: string;
@@ -48,16 +49,18 @@ function LeaveSpaceDialog({
     },
   });
 
-  const leaveSpace = trpc.spaces.leave.useMutation({
-    onSuccess: () => {
-      toast.success(
-        t("leftSpaceSuccess", {
-          defaultValue: "You have left the space",
-        }),
-      );
-      router.push("/");
-    },
-  });
+  const leaveSpace = useMutation(
+    mutationOptions(leaveActiveSpaceAction, {
+      onSuccess: () => {
+        toast.success(
+          t("leftSpaceSuccess", {
+            defaultValue: "You have left the space",
+          }),
+        );
+        router.push("/");
+      },
+    }),
+  );
 
   const router = useRouter();
   const { t } = useTranslation();

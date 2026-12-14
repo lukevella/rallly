@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import { getInstancePolicy } from "@/features/instance-policy/data";
 import { createSpaceDTO } from "@/features/space/utils";
+import { AppError } from "@/lib/errors/app-error";
 import {
   deleteStoredAsset,
   replaceStoredAsset,
@@ -152,4 +153,72 @@ export async function deleteSpace({ spaceId }: { spaceId: string }) {
   if (imageKey) {
     after(() => deleteStoredAsset(imageKey));
   }
+}
+
+/**
+ * Removes the user's membership of a space and makes their most recently
+ * selected remaining space the active one. The owner cannot leave (ownership
+ * must be transferred first), and neither can a user with no other space.
+ * Returns the space's member count after the user has left.
+ */
+export async function leaveSpace({
+  userId,
+  spaceId,
+}: {
+  userId: string;
+  spaceId: string;
+}) {
+  const space = await prisma.space.findUnique({
+    where: { id: spaceId },
+    select: { ownerId: true },
+  });
+
+  if (!space) {
+    throw new AppError({ code: "NOT_FOUND", message: "Space not found" });
+  }
+
+  if (space.ownerId === userId) {
+    throw new AppError({
+      code: "FORBIDDEN",
+      message:
+        "Space owners cannot leave their space. Transfer ownership first.",
+    });
+  }
+
+  const member = await prisma.spaceMember.findFirst({
+    where: { spaceId, userId },
+    select: { id: true },
+  });
+
+  if (!member) {
+    throw new AppError({
+      code: "NOT_FOUND",
+      message: "You are not a member of this space",
+    });
+  }
+
+  const nextActiveMember = await prisma.spaceMember.findFirst({
+    where: { userId, NOT: { spaceId } },
+    orderBy: { lastSelectedAt: "desc" },
+    select: { id: true },
+  });
+
+  if (!nextActiveMember) {
+    throw new AppError({
+      code: "FORBIDDEN",
+      message: "Cannot leave your last remaining space",
+    });
+  }
+
+  await prisma.$transaction([
+    prisma.spaceMember.delete({ where: { id: member.id } }),
+    prisma.spaceMember.update({
+      where: { id: nextActiveMember.id },
+      data: { lastSelectedAt: new Date() },
+    }),
+  ]);
+
+  const memberCount = await prisma.spaceMember.count({ where: { spaceId } });
+
+  return { memberCount };
 }
