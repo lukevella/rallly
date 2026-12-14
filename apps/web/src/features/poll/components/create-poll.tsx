@@ -1,4 +1,5 @@
 "use client";
+import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { buttonVariants, cn } from "@rallly/ui";
 import { badgeVariants } from "@rallly/ui/badge";
@@ -14,6 +15,7 @@ import { useDialog } from "@rallly/ui/dialog";
 import { Form } from "@rallly/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
 import { toast } from "@rallly/ui/sonner";
+import { useMutation } from "@tanstack/react-query";
 import { ArrowLeftIcon, CheckIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React from "react";
@@ -22,6 +24,7 @@ import useFormPersist from "react-hook-form-persist";
 import { Link } from "@/components/link";
 import type { ConferencingOptions } from "@/features/conferencing/components/conferencing-field";
 import { toPollConferencing } from "@/features/conferencing/components/conferencing-field";
+import { createPollAction } from "@/features/poll/actions";
 import { DisplayTimeZoneSetting } from "@/features/poll/components/forms/display-time-zone-setting";
 import { PollDetailsForm } from "@/features/poll/components/forms/poll-details-form";
 import PollOptionsForm from "@/features/poll/components/forms/poll-options-form/poll-options-form";
@@ -31,6 +34,7 @@ import {
 } from "@/features/poll/components/forms/poll-options-form/utils";
 import { PollSettingsForm } from "@/features/poll/components/forms/poll-settings";
 import type { NewEventData } from "@/features/poll/components/forms/types";
+import { usePollWriteErrorToast } from "@/features/poll/components/mutations";
 import { PollCreatedDialog } from "@/features/poll/components/poll-created-dialog";
 import { RecoveryEmailDialog } from "@/features/poll/components/recovery-email-dialog";
 import { SelectedOptionsCount } from "@/features/poll/components/selected-options-count";
@@ -46,7 +50,6 @@ import { Trans, useTranslation } from "@/i18n/client";
 import { wallTimeDiffInMinutes } from "@/lib/datetime/wall-time";
 import { createSessionStorage } from "@/lib/session-storage";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
-import { trpc } from "@/trpc/client";
 
 const draftStorage = createSessionStorage();
 
@@ -211,7 +214,8 @@ export const CreatePoll = ({
     onDataRestored: handleDataRestored,
   });
 
-  const makePoll = trpc.polls.make.useMutation();
+  const makePoll = useMutation(mutationOptions(createPollAction));
+  const showPollWriteError = usePollWriteErrorToast();
 
   // Explain the limit before the organizer fills in a form they can't submit.
   // The form persists, so it survives closing a poll to make room. The count
@@ -313,22 +317,7 @@ export const CreatePoll = ({
     } else if (res.error.code === "OPEN_POLL_LIMIT_REACHED") {
       showOpenPollLimit("create", res.error.usage);
     } else {
-      toast.error(
-        t("inappropriateContent", {
-          defaultValue: "Inappropriate content",
-        }),
-        {
-          action: {
-            label: t("learnMore", { defaultValue: "Learn more" }),
-            onClick: () => {
-              window.open(
-                "https://support.rallly.co/guide/content-moderation",
-                "_blank",
-              );
-            },
-          },
-        },
-      );
+      showPollWriteError(res.error.code);
     }
   };
 

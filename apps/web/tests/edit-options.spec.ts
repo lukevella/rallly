@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
+import { updatePoll } from "@/features/poll/mutations";
 import type { EditOptionsPage } from "./edit-options-page";
 import { NewPollPage } from "./new-poll-page";
 import { createUserInDb, fromNow, loginWithEmail } from "./test-utils";
@@ -201,13 +202,16 @@ test.describe("floating poll time zone", () => {
     const before = await loadPoll(votedPollId);
     expect(before.votes).toHaveLength(1);
 
-    // The body shape is the superjson transformer's.
-    const res = await page.request.post("/api/trpc/polls.modify", {
-      data: {
-        json: { pollId: votedPollId, timeZone: "Europe/London" },
-      },
+    const host = await prisma.user.findUniqueOrThrow({
+      where: { email: hostEmail },
+      select: { id: true },
     });
-    expect(res.status()).toBe(400);
+    expect(
+      await updatePoll({
+        userId: host.id,
+        input: { pollId: votedPollId, timeZone: "Europe/London" },
+      }),
+    ).toEqual({ ok: false, error: { code: "TIME_ZONE_LOCKED_BY_VOTES" } });
 
     const after = await loadPoll(votedPollId);
     expect(after).toEqual(before);

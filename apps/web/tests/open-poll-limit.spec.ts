@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
+import { createPollFromForm } from "@/features/poll/mutations";
+import type { AuthorizedSpaceId } from "@/features/space/types";
 import { LoginPage } from "./login-page";
 import { NewPollPage } from "./new-poll-page";
 import {
@@ -10,8 +12,8 @@ import {
 } from "./test-utils";
 
 // Guests may have 1 open poll, free spaces 3 per organizer, Pro unlimited.
-// The limit is exercised through tRPC: the UI that explains it is not what
-// is under test here.
+// The limit is exercised through the create mutation, where it is enforced:
+// the UI that explains it is not what is under test here.
 
 const runId = Date.now().toString(36);
 const createdUserIds: string[] = [];
@@ -51,21 +53,24 @@ async function seedOpenPolls({
   return ids;
 }
 
-// The body and response shapes are the superjson transformer's.
-async function makePoll(page: Page) {
-  const res = await page.request.post("/api/trpc/polls.make", {
-    data: {
-      json: {
-        title: "Over the limit",
-        options: [{ startDate: "2099-01-01" }],
-      },
+function makePoll({
+  userId,
+  spaceId,
+  isGuest = false,
+}: {
+  userId: string;
+  spaceId: string | null;
+  isGuest?: boolean;
+}) {
+  return createPollFromForm({
+    userId,
+    isGuest,
+    spaceId: spaceId as AuthorizedSpaceId | null,
+    input: {
+      title: "Over the limit",
+      options: [{ startDate: "2099-01-01" }],
     },
   });
-  expect(res.ok()).toBe(true);
-  const body = await res.json();
-  return body.result.data.json as
-    | { ok: true; data: { id: string } }
-    | { ok: false; error: { code: string; usage: unknown } };
 }
 
 async function reopenPoll(page: Page, pollId: string) {
@@ -106,7 +111,7 @@ test.describe("free organizer", () => {
   });
 
   test("is refused a fourth open poll", async () => {
-    expect(await makePoll(page)).toMatchObject({
+    expect(await makePoll({ userId, spaceId })).toMatchObject({
       ok: false,
       error: {
         code: "OPEN_POLL_LIMIT_REACHED",
@@ -121,7 +126,7 @@ test.describe("free organizer", () => {
       where: { id: pollIds[0] },
       data: { status: "closed", closedReason: "manual" },
     });
-    expect((await makePoll(page)).ok).toBe(true);
+    expect((await makePoll({ userId, spaceId })).ok).toBe(true);
   });
 
   test("gets a slot back when a poll is scheduled", async () => {
@@ -129,7 +134,7 @@ test.describe("free organizer", () => {
       where: { id: pollIds[0] },
       data: { status: "scheduled" },
     });
-    expect((await makePoll(page)).ok).toBe(true);
+    expect((await makePoll({ userId, spaceId })).ok).toBe(true);
   });
 
   test("gets a slot back when a poll is deleted", async () => {
@@ -137,7 +142,7 @@ test.describe("free organizer", () => {
       where: { id: pollIds[0] },
       data: { deleted: true, deletedAt: new Date() },
     });
-    expect((await makePoll(page)).ok).toBe(true);
+    expect((await makePoll({ userId, spaceId })).ok).toBe(true);
   });
 
   test("cannot reopen a closed poll while at the limit", async () => {
@@ -277,7 +282,7 @@ test.describe("free organizer", () => {
 
   test("has no limit on Pro", async () => {
     await upgradeSpaceToPro({ spaceId, userId, seats: 1 });
-    expect((await makePoll(page)).ok).toBe(true);
+    expect((await makePoll({ userId, spaceId })).ok).toBe(true);
     expect(await countOpen(userId)).toBe(4);
   });
 });
@@ -292,8 +297,19 @@ test("a guest is limited to one poll and keeps every poll on sign in", async ({
   await newPollPage.goto();
   await newPollPage.create({ name: "Guest poll" });
   const guestPollUrl = page.url();
+  const guestPoll = await prisma.poll.findFirstOrThrow({
+    where: { title: "Guest poll", user: { isAnonymous: true } },
+    orderBy: { createdAt: "desc" },
+    select: { userId: true },
+  });
 
-  expect(await makePoll(page)).toMatchObject({
+  expect(
+    await makePoll({
+      userId: guestPoll.userId as string,
+      spaceId: null,
+      isGuest: true,
+    }),
+  ).toMatchObject({
     ok: false,
     error: {
       code: "OPEN_POLL_LIMIT_REACHED",

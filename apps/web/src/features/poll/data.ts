@@ -975,3 +975,15 @@ export async function getGuestPollClaim(pollId: string) {
     ownerIsGuest: poll.user?.isAnonymous ?? false,
   };
 }
+
+/**
+ * What an edit checks before it moderates the new content: whether the poll
+ * is still editable and whose account mints its meeting. Trusts the caller
+ * to have checked admin access.
+ */
+export const getPollEditState = async (pollId: string) => {
+  return prisma.poll.findUnique({
+    where: { id: pollId },
+    select: { status: true, userId: true, conferencing: true },
+  });
+};
