@@ -29,6 +29,9 @@ type FinalizeHostEmailProps = {
   conferencing?: EmailConferencing;
   pollUrl: string;
   attendees: string[];
+  /** Participants Rallly emailed a calendar invite. Zero when the host chose
+   * not to notify, the space sends its own, or the email budget ran out. */
+  invitedCount: number;
 };
 
 async function FinalizeHostEmail({
@@ -38,20 +41,23 @@ async function FinalizeHostEmail({
   time,
   location,
   conferencing,
+  invitedCount,
   locale = "en",
   chrome,
 }: FinalizeHostEmailProps) {
   const { t, i18n } = await createEmailI18n(locale);
+  const heading = t("finalizeHost_heading", {
+    defaultValue: "Final date booked!",
+  });
+  const invitesSummary = t("finalizeHost_invitesSent", {
+    defaultValue:
+      "{count, plural, =0 {We haven't sent calendar invites to participants.} one {We've sent a calendar invite to 1 participant.} other {We've sent calendar invites to # participants.}}",
+    count: invitedCount,
+  });
   return (
     <Html>
       <Head />
-      <Preview>
-        {t("finalizeHost_preview", {
-          defaultValue:
-            "Final date booked! We've notified participants and sent them calendar invites.",
-          title,
-        })}
-      </Preview>
+      <Preview>{`${heading} ${invitesSummary}`}</Preview>
       <Body>
         <Container>
           <Img
@@ -60,9 +66,7 @@ async function FinalizeHostEmail({
             style={{ marginBottom: 32, borderRadius: 6 }}
             alt={chrome.appName}
           />
-          <Heading>
-            {t("finalizeHost_heading", { defaultValue: "Final date booked!" })}
-          </Heading>
+          <Heading>{heading}</Heading>
           <Text>
             <Trans
               t={t}
@@ -84,12 +88,7 @@ async function FinalizeHostEmail({
             baseUrl={chrome.baseUrl}
             locale={locale}
           />
-          <Text>
-            {t("finalizeHost_content2", {
-              defaultValue:
-                "We've notified participants and sent them calendar invites.",
-            })}
-          </Text>
+          <Text>{invitesSummary}</Text>
           <Button href={pollUrl} color={chrome.primaryColor}>
             {t("finalizeHost_button", { defaultValue: "View Event" })}
           </Button>
@@ -109,6 +108,7 @@ FinalizeHostEmail.PreviewProps = {
     url: "https://meet.google.com/oce-zdyd-aoq",
   },
   attendees: ["johndoe@example.com", "janedoe@example.com"],
+  invitedCount: 2,
   title: "Untitled Poll",
   pollUrl: "https://rallly.co",
   date: "Friday, 12th June 2020",
