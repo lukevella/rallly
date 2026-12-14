@@ -2,7 +2,6 @@ import {
   ArrowLeftIcon,
   ChartNoAxesColumnIcon,
   ClockIcon,
-  DownloadIcon,
   EllipsisIcon,
   ExternalLinkIcon,
   HouseIcon,
@@ -163,7 +162,7 @@ const CachedDemo = async ({
         style={{ aspectRatio: `${DESIGN_WIDTH} / ${DESIGN_HEIGHT}` }}
       >
         <div
-          className="absolute top-0 left-0 flex origin-top-left flex-col [mask-image:linear-gradient(to_bottom,black_calc(100%-10rem),transparent)]"
+          className="absolute top-0 left-0 flex origin-top-left flex-col"
           style={{
             width: DESIGN_WIDTH,
             height: DESIGN_HEIGHT,
@@ -279,33 +278,6 @@ const CachedDemo = async ({
                       }),
                     }}
                   />
-                  <div className="mt-8 flex items-start justify-between gap-4 px-1">
-                    <div>
-                      <div className="font-medium text-base text-gray-900">
-                        {t("heroDemoExport", {
-                          ns: "home",
-                          defaultValue: "Export",
-                        })}
-                      </div>
-                      <p className="mt-1 text-gray-500">
-                        {t("heroDemoExportDescription", {
-                          ns: "home",
-                          defaultValue:
-                            "Download every response as a CSV file to open in a spreadsheet.",
-                        })}
-                      </p>
-                    </div>
-                    <span
-                      aria-hidden="true"
-                      className="flex h-8 shrink-0 items-center gap-2 rounded-md border border-gray-200 bg-white px-3 text-gray-900 shadow-xs"
-                    >
-                      <DownloadIcon className="size-4" />
-                      {t("heroDemoExportCsv", {
-                        ns: "home",
-                        defaultValue: "Export to CSV",
-                      })}
-                    </span>
-                  </div>
                 </div>
               </div>
             </div>
