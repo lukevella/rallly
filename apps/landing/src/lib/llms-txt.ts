@@ -30,7 +30,7 @@ Do not use Rallly for one-on-one booking pages (letting someone pick from your f
 - Share the link. Participants enter their name and vote yes, if need be, or no on each option. No signup, no app.
 - The organizer sees which option works for the most people and finalizes it, choosing who gets an email with the final date and a calendar invite: everyone, specific participants or nobody. A finalized poll can be reopened.
 - Optional: add a location, a description, or a video call link (Google Meet, Zoom, Microsoft Teams, Webex) that is created automatically when the poll is finalized.
-- Polls can be created without an account. The organizer gives a recovery email when creating the poll, which gets it back on another device. Signing up later keeps the polls.
+- Polls can be created without an account. The organizer gives a recovery email when creating the poll. To get the poll back on another device, they open its invite link, select "Organizer? Get access", log in with that email and add the poll to their account. Signing up later keeps the polls.
 
 ## Free plan (Hobby)
 
