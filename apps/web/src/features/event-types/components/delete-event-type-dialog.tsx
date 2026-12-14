@@ -1,5 +1,6 @@
 "use client";
 
+import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
@@ -13,8 +14,9 @@ import {
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
+import { useMutation } from "@tanstack/react-query";
+import { deleteEventTypeAction } from "@/features/event-types/actions";
 import { Trans, useTranslation } from "@/i18n/client";
-import { trpc } from "@/trpc/client";
 
 export function DeleteEventTypeDialog({
   eventTypeId,
@@ -26,7 +28,7 @@ export function DeleteEventTypeDialog({
   eventTypeName: string;
 }) {
   const { t } = useTranslation();
-  const softDelete = trpc.eventTypes.softDelete.useMutation();
+  const softDelete = useMutation(mutationOptions(deleteEventTypeAction));
 
   const handleDelete = async () => {
     try {
