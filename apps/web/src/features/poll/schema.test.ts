@@ -10,7 +10,7 @@ describe("timeZoneInput", () => {
     expect(timeZoneInput.parse("Europe/Berlin")).toBe("Europe/Berlin");
   });
 
-  it("keeps undefined as undefined so modify can mean 'leave unchanged'", () => {
+  it("keeps undefined as undefined so an edit can mean 'leave unchanged'", () => {
     expect(timeZoneInput.parse(undefined)).toBeUndefined();
   });
 

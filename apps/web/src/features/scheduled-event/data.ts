@@ -8,7 +8,7 @@ import { parseLocation } from "@/features/location/data";
 import type { Location } from "@/features/location/schema";
 // From lib, not features/space: space imports this feature for its loaders,
 // so importing space back would create a feature cycle.
-import type { SpaceContentScope } from "@/lib/tenant-scope";
+import type { AuthorizedSpaceId, SpaceContentScope } from "@/lib/tenant-scope";
 import type { Status } from "./schema";
 import { pastScheduledEventWhere, upcomingScheduledEventWhere } from "./utils";
 
@@ -69,6 +69,47 @@ export function getScheduledEventCalendarData(id: string) {
 
 // Everything the RSVP confirmation email needs: ICS identity (uid/sequence),
 // event details, the host as organizer, and the space's branding fields.
+/**
+ * What canceling an event needs: the fields the member ability checks and
+ * the invite's organizer. Null when the event is not in the space.
+ */
+export async function getScheduledEventForCancellation({
+  eventId,
+  spaceId,
+}: {
+  eventId: string;
+  spaceId: AuthorizedSpaceId;
+}) {
+  const event = await prisma.scheduledEvent.findFirst({
+    where: { id: eventId, spaceId },
+    select: {
+      id: true,
+      spaceId: true,
+      userId: true,
+      user: { select: { name: true, email: true } },
+      polls: {
+        select: { user: { select: { name: true, email: true } } },
+        take: 1,
+      },
+    },
+  });
+
+  if (!event) {
+    return null;
+  }
+
+  // Calendars only honor a cancellation from the invite's organizer:
+  // the poll's owner, as the invite names them, whoever cancels it.
+  const organizer = event.polls[0]?.user ?? event.user;
+
+  return {
+    id: event.id,
+    spaceId: event.spaceId,
+    userId: event.userId,
+    organizer: { name: organizer.name, email: organizer.email },
+  };
+}
+
 export function getScheduledEventRsvpEmailData(eventId: string) {
   return prisma.scheduledEvent.findUnique({
     where: { id: eventId },

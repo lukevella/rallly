@@ -8,6 +8,7 @@ vi.mock("@/lib/auth", () => ({
   default: { api: { setPassword } },
 }));
 vi.mock("@/features/user/data", () => ({ getUserHasPassword }));
+vi.mock("@/features/auth/data", () => ({ getLoginMethod: vi.fn() }));
 vi.mock("@rallly/emails/templates/password-added", () => ({
   sendPasswordAddedEmail,
 }));
@@ -42,6 +43,7 @@ vi.mock("@/lib/feature-flags/server", () => ({
 const chainable = (): unknown =>
   new Proxy(() => chainable(), { get: () => () => chainable() });
 vi.mock("@/lib/safe-action/server", () => ({
+  actionClient: chainable(),
   authActionClient: chainable(),
   createRateLimitMiddleware: vi.fn(),
 }));

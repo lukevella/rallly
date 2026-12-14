@@ -729,6 +729,7 @@ export async function schedulePoll({
         conferencing: emailConferencing,
         title: poll.title,
         attendees: attendees.map((p) => p.name),
+        invitedCount: budget.allowed,
         date,
         time,
       },

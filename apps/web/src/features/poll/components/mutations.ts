@@ -1,6 +1,9 @@
+import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { toast } from "@rallly/ui/sonner";
+import { useMutation } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import React from "react";
+import { updatePollAction } from "@/features/poll/actions";
 import {
   addCommentAction,
   deleteCommentAction,
@@ -13,7 +16,6 @@ import {
 } from "@/features/poll/participant/actions";
 import { useTranslation } from "@/i18n/client";
 import type { AppErrorCode } from "@/lib/errors/app-error";
-import { trpc } from "@/trpc/client";
 import type { ParticipantForm } from "./types";
 
 export const normalizeVotes = (
@@ -102,31 +104,98 @@ export const useAddComment = () => useServerAction(addCommentAction);
 
 export const useDeleteComment = () => useServerAction(deleteCommentAction);
 
-export const useUpdatePollMutation = () => {
+type PollWriteErrorCode =
+  | "INAPPROPRIATE_CONTENT"
+  | "POLL_SCHEDULED"
+  | "TENTATIVE_VOTES_IN_USE"
+  | "NO_OPTIONS"
+  | "TIME_ZONE_REQUIRED"
+  | "TIME_ZONE_LOCKED_BY_VOTES";
+
+/**
+ * Explains a poll create or edit the server refused. The forms prevent each
+ * of these, so they reach here from a stale form or a concurrent change.
+ */
+export const usePollWriteErrorToast = () => {
   const { t } = useTranslation();
-  const router = useRouter();
-  return trpc.polls.modify.useMutation({
-    onSuccess: (data) => {
-      if (!data.ok) {
-        toast.error(
-          t("inappropriateContent", { defaultValue: "Inappropriate content" }),
-          {
-            action: {
-              label: t("learnMore", { defaultValue: "Learn more" }),
-              onClick: () => {
-                window.open(
-                  "https://support.rallly.co/guide/content-moderation",
-                  "_blank",
-                );
+  return React.useCallback(
+    (code: PollWriteErrorCode) => {
+      switch (code) {
+        case "INAPPROPRIATE_CONTENT":
+          toast.error(
+            t("inappropriateContent", {
+              defaultValue: "Inappropriate content",
+            }),
+            {
+              action: {
+                label: t("learnMore", { defaultValue: "Learn more" }),
+                onClick: () => {
+                  window.open(
+                    "https://support.rallly.co/guide/content-moderation",
+                    "_blank",
+                  );
+                },
               },
             },
-          },
-        );
-        return;
+          );
+          break;
+        case "POLL_SCHEDULED":
+          toast.error(
+            t("pollWriteErrorScheduled", {
+              defaultValue: "A scheduled poll can't be edited",
+            }),
+          );
+          break;
+        case "TENTATIVE_VOTES_IN_USE":
+          toast.error(
+            t("pollWriteErrorTentativeVotesInUse", {
+              defaultValue:
+                "Tentative votes can't be turned off once participants have used them",
+            }),
+          );
+          break;
+        case "NO_OPTIONS":
+          toast.error(
+            t("pollWriteErrorNoOptions", {
+              defaultValue: "A poll needs at least one option",
+            }),
+          );
+          break;
+        case "TIME_ZONE_REQUIRED":
+          toast.error(
+            t("pollWriteErrorTimeZoneRequired", {
+              defaultValue: "A poll with times needs a time zone",
+            }),
+          );
+          break;
+        case "TIME_ZONE_LOCKED_BY_VOTES":
+          toast.error(
+            t("pollOptionsFormSetTimeZoneDisabledHelp", {
+              defaultValue:
+                "A time zone can't be set after votes have been cast.",
+            }),
+          );
+          break;
       }
-      // The poll is served from the layout's server props; the edit pages
-      // navigate back to it, so the refresh has to precede that navigation.
-      router.refresh();
     },
-  });
+    [t],
+  );
+};
+
+export const useUpdatePollMutation = () => {
+  const router = useRouter();
+  const showPollWriteError = usePollWriteErrorToast();
+  return useMutation(
+    mutationOptions(updatePollAction, {
+      onSuccess: (data) => {
+        if (!data.ok) {
+          showPollWriteError(data.error.code);
+          return;
+        }
+        // The poll is served from the layout's server props; the edit pages
+        // navigate back to it, so the refresh has to precede that navigation.
+        router.refresh();
+      },
+    }),
+  );
 };

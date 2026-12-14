@@ -543,32 +543,43 @@ export async function canUserManagePoll(
   return spacesAlwaysShared || membership.space.shared;
 }
 
+// Same rule as canUserManagePoll, expressed as a query.
+const pollAdminWhere = ({
+  pollId,
+  userId,
+  spacesAlwaysShared,
+}: {
+  pollId: string;
+  userId: string;
+  spacesAlwaysShared: boolean;
+}) =>
+  ({
+    id: pollId,
+    deleted: false,
+    OR: [
+      // A poll outside any space (legacy, guest) is its creator's.
+      { spaceId: null, userId },
+      // A poll in a space is the space's: only effective members manage
+      // it, the creator included. Members reach each other's polls only
+      // in a shared space. Uniform across roles: admins are members here
+      // too.
+      {
+        space: { members: { some: effectiveSpaceMemberWhere({ userId }) } },
+        OR: [
+          { userId },
+          // The row is not coerced the way the DTO is, so the policy has
+          // to override it here
+          { space: spacesAlwaysShared ? {} : { shared: true } },
+        ],
+      },
+    ],
+  }) satisfies Prisma.PollWhereInput;
+
 export const hasPollAdminAccess = async (pollId: string, userId: string) => {
   const { spacesAlwaysShared } = await getInstancePolicy();
 
-  // Same rule as canUserManagePoll, expressed as a query.
   const poll = await prisma.poll.findFirst({
-    where: {
-      id: pollId,
-      deleted: false,
-      OR: [
-        // A poll outside any space (legacy, guest) is its creator's.
-        { spaceId: null, userId },
-        // A poll in a space is the space's: only effective members manage
-        // it, the creator included. Members reach each other's polls only
-        // in a shared space. Uniform across roles: admins are members here
-        // too.
-        {
-          space: { members: { some: effectiveSpaceMemberWhere({ userId }) } },
-          OR: [
-            { userId },
-            // The row is not coerced the way the DTO is, so the policy has
-            // to override it here
-            { space: spacesAlwaysShared ? {} : { shared: true } },
-          ],
-        },
-      ],
-    },
+    where: pollAdminWhere({ pollId, userId, spacesAlwaysShared }),
     select: {
       id: true,
     },
@@ -975,3 +986,23 @@ export async function getGuestPollClaim(pollId: string) {
     ownerIsGuest: poll.user?.isAnonymous ?? false,
   };
 }
+
+/**
+ * What an edit checks before it moderates the new content: whether the poll
+ * is still editable and whose account mints its meeting. Null when the poll
+ * is gone or `userId` cannot manage it.
+ */
+export const getPollEditState = async ({
+  pollId,
+  userId,
+}: {
+  pollId: string;
+  userId: string;
+}) => {
+  const { spacesAlwaysShared } = await getInstancePolicy();
+
+  return prisma.poll.findFirst({
+    where: pollAdminWhere({ pollId, userId, spacesAlwaysShared }),
+    select: { status: true, userId: true, conferencing: true },
+  });
+};

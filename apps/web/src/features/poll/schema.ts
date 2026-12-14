@@ -1,4 +1,7 @@
 import * as z from "zod";
+import { pollConferencingSchema } from "@/features/conferencing/schema";
+import { normalizeTimeZone } from "@/lib/datetime/utils";
+import { isWallTime } from "@/lib/datetime/wall-time";
 import { POLLS_BULK_DELETE_MAX_IDS } from "./constants";
 
 // Descriptions are Markdown pushed raw into the iCal DESCRIPTION. RFC 5545 sets
@@ -81,6 +84,104 @@ export const deletePollsSchema = z.discriminatedUnion("mode", [
 ]);
 
 export type DeletePollsInput = z.infer<typeof deletePollsSchema>;
+
+// A falsy poll timeZone means "floating". Clients historically sent "" for
+// floating time polls; normalize it to null at the boundary so it can never
+// be persisted. undefined must pass through untouched: in `updatePollSchema` it means
+// "leave the current value unchanged".
+//
+// Not `timezoneSchema`: that one rejects non-geographic zones, and the web
+// client falls back to "UTC" when the browser's zone can't be detected. The
+// value is validated but kept as sent, so an unchanged zone never reads as an
+// edit against the spelling already stored.
+export const timeZoneInput = z
+  .string()
+  .transform((value, ctx) => {
+    if (!value) {
+      return null;
+    }
+    if (!normalizeTimeZone(value)) {
+      ctx.issues.push({
+        code: "custom",
+        message: "Must be a valid IANA timezone",
+        input: value,
+      });
+      return z.NEVER;
+    }
+    return value;
+  })
+  .nullish();
+
+const wallTimeMessage = "Must be YYYY-MM-DD or YYYY-MM-DDTHH:mm[:ss]";
+
+// An unreadable option date would otherwise reach Prisma as an Invalid Date
+// and fail the request with a 500 instead of a 400.
+export const wallTimeInput = z.string().refine(isWallTime, wallTimeMessage);
+
+// An option added by an edit: a date, or a time slot as "start/end".
+export const encodedOptionInput = z.string().refine((value) => {
+  const [start, end, ...rest] = value.split("/");
+  return (
+    rest.length === 0 &&
+    isWallTime(start) &&
+    (end === undefined || isWallTime(end))
+  );
+}, wallTimeMessage);
+
+const collapseNewlines = (s: string) => s.replace(/\n{3,}/g, "\n\n");
+
+const pollDescriptionInput = z
+  .string()
+  .trim()
+  .max(MAX_POLL_DESCRIPTION_LENGTH)
+  .transform(collapseNewlines)
+  .optional();
+
+export const createPollSchema = z.object({
+  title: z.string().trim().min(1),
+  timeZone: timeZoneInput,
+  displayTimeZone: timeZoneInput,
+  location: z.string().trim().optional(),
+  conferencing: pollConferencingSchema.optional(),
+  description: pollDescriptionInput,
+  hideParticipants: z.boolean().optional(),
+  hideScores: z.boolean().optional(),
+  disableComments: z.boolean().optional(),
+  allowTentativeVotes: z.boolean().optional(),
+  requireParticipantEmail: z.boolean().optional(),
+  // Optional so a page loaded before the field existed can still create
+  // a poll; the form requires it of guests.
+  recoveryEmail: z.email().optional(),
+  options: z
+    .object({
+      startDate: wallTimeInput,
+      endDate: wallTimeInput.optional(),
+    })
+    .array()
+    .min(1),
+});
+
+export type CreatePollInput = z.output<typeof createPollSchema>;
+
+export const updatePollSchema = z.object({
+  pollId: z.string(),
+  title: z.string().trim().optional(),
+  timeZone: timeZoneInput,
+  displayTimeZone: timeZoneInput,
+  location: z.string().trim().optional(),
+  // Omitted leaves it unchanged; null removes it.
+  conferencing: pollConferencingSchema.nullable().optional(),
+  description: pollDescriptionInput,
+  optionsToDelete: z.string().array().optional(),
+  optionsToAdd: encodedOptionInput.array().optional(),
+  hideParticipants: z.boolean().optional(),
+  disableComments: z.boolean().optional(),
+  allowTentativeVotes: z.boolean().optional(),
+  hideScores: z.boolean().optional(),
+  requireParticipantEmail: z.boolean().optional(),
+});
+
+export type UpdatePollInput = z.output<typeof updatePollSchema>;
 
 export const closePollSchema = z.object({
   pollId: z.string(),

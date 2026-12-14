@@ -1,19 +1,37 @@
 import "server-only";
 
 import { Prisma, prisma } from "@rallly/database";
+import { sendNewPollEmail } from "@rallly/emails/templates/new-poll";
+import type { WideEvent } from "@rallly/logger";
 import { createLogger } from "@rallly/logger";
+import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
 import { nanoid } from "@rallly/utils/nanoid";
 import { revalidatePath } from "next/cache";
+import { getInstanceBranding } from "@/emails/branding";
 import { recordPollActivities } from "@/features/activity/mutations";
+import { getPollChanges } from "@/features/activity/utils";
 import { resolveSpaceTier } from "@/features/billing/utils";
-import { parsePollConferencing } from "@/features/conferencing/data";
+import {
+  getConnectedConferencingProviders,
+  parsePollConferencing,
+} from "@/features/conferencing/data";
 import type { PollConferencing } from "@/features/conferencing/schema";
+import { moderatedLinkText } from "@/features/conferencing/utils";
+import { moderateContent } from "@/features/moderation/mutations";
 import {
   assertOpenPollCapacity,
   checkOpenPollCapacity,
   countAdoptableOpenPolls,
+  OpenPollLimitError,
   reportAdoptionOverLimit,
 } from "@/features/poll/limit/mutations";
+import {
+  getLegacyDateOptionFixes,
+  normalizeEmail,
+  resolveEditEntryTimeZone,
+  resolveEditedPollZones,
+  toCreatedPollTimes,
+} from "@/features/poll/utils";
 import { sendScheduledEventCanceledEmails } from "@/features/scheduled-event/mutations";
 import type { SpaceTier } from "@/features/space/schema";
 import type {
@@ -21,8 +39,19 @@ import type {
   SpaceContentScope,
 } from "@/features/space/types";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
-import { pollsWhere } from "./data";
-import type { DeletePollsInput } from "./schema";
+import {
+  wallTimeDiffInMinutes,
+  wallTimeToInstant,
+} from "@/lib/datetime/wall-time";
+import { AppError } from "@/lib/errors/app-error";
+import { identifyGroup, track } from "@/lib/posthog";
+import { createRateLimitGuard } from "@/lib/rate-limit";
+import { getPollEditState, pollsWhere } from "./data";
+import type {
+  CreatePollInput,
+  DeletePollsInput,
+  UpdatePollInput,
+} from "./schema";
 
 export type PollOption = {
   startTime: Date;
@@ -710,6 +739,931 @@ export async function claimGuestPoll({
   });
 
   return true;
+}
+
+/**
+ * Creates a poll from the web form: option times arrive as wall times in the
+ * poll's entry zone, the creator may be a guest (no space), and a guest's
+ * recovery email is kept. The API creates polls through `createPoll`.
+ */
+export async function createPollFromForm({
+  userId,
+  isGuest,
+  spaceId,
+  input,
+}: {
+  userId: string;
+  isGuest: boolean;
+  spaceId: AuthorizedSpaceId | null;
+  input: CreatePollInput;
+}) {
+  const createdTimes = toCreatedPollTimes({
+    options: input.options,
+    timeZone: input.timeZone,
+    displayTimeZone: input.displayTimeZone,
+  });
+  if (!createdTimes) {
+    return {
+      ok: false as const,
+      error: { code: "TIME_ZONE_REQUIRED" as const },
+    };
+  }
+  const {
+    kind,
+    timeZone,
+    displayTimeZone,
+    options: optionsData,
+  } = createdTimes;
+  const pollId = nanoid();
+  const { title } = input;
+
+  const poll = await prisma
+    .$transaction(async (tx) => {
+      await assertOpenPollCapacity(tx, {
+        userId,
+        spaceId,
+      });
+
+      const poll = await tx.poll.create({
+        include: {
+          options: {
+            select: {
+              id: true,
+            },
+          },
+        },
+        data: {
+          id: pollId,
+          title,
+          timeZone,
+          displayTimeZone,
+          location: input.location,
+          conferencing: input.conferencing,
+          description: input.description,
+          userId,
+          kind,
+          options: {
+            createMany: {
+              data: optionsData,
+            },
+          },
+          hideParticipants: input.hideParticipants,
+          disableComments: input.disableComments,
+          allowTentativeVotes: input.allowTentativeVotes,
+          hideScores: input.hideScores,
+          requireParticipantEmail: input.requireParticipantEmail,
+          recoveryEmail:
+            isGuest && input.recoveryEmail
+              ? normalizeEmail(input.recoveryEmail)
+              : null,
+          spaceId,
+        },
+      });
+
+      await recordPollActivities(tx, [
+        {
+          pollId,
+          type: "poll_created",
+          userId,
+          payload: { title },
+        },
+      ]);
+      scheduleWebhookDispatch({ pollId });
+
+      return poll;
+    })
+    .catch((error) => {
+      if (error instanceof OpenPollLimitError) {
+        return error;
+      }
+      throw error;
+    });
+
+  if (poll instanceof OpenPollLimitError) {
+    return {
+      ok: false as const,
+      error: {
+        code: "OPEN_POLL_LIMIT_REACHED" as const,
+        usage: poll.usage,
+      },
+    };
+  }
+
+  return { ok: true as const, poll, kind, displayTimeZone };
+}
+
+// Mirrors the auto-close-polls house-keeping task: an option ends at
+// start + duration, with all-day options (duration 0) treated as 24h.
+const optionEndsInFuture = (option: { startTime: Date; duration: number }) =>
+  option.startTime.getTime() +
+    (option.duration === 0 ? 24 * 60 : option.duration) * 60_000 >
+  Date.now();
+
+const toOptionSnapshot = (option: {
+  id: string;
+  startTime: Date;
+  duration: number;
+}) => ({
+  optionId: option.id,
+  start: option.startTime.toISOString(),
+  duration: option.duration,
+});
+
+export type UpdatePollErrorCode =
+  | "POLL_SCHEDULED"
+  | "TENTATIVE_VOTES_IN_USE"
+  | "NO_OPTIONS"
+  | "TIME_ZONE_REQUIRED"
+  | "TIME_ZONE_LOCKED_BY_VOTES";
+
+// Thrown inside the edit transaction so it rolls back, then returned as a
+// value: each is a stale form or a race, not a server fault.
+class UpdatePollRejectedError extends Error {
+  constructor(readonly code: UpdatePollErrorCode) {
+    super(code);
+  }
+}
+
+/**
+ * Applies an edit to a poll: its details, settings, time zone and options.
+ * Records what changed as activity and reopens an auto-closed poll that gains
+ * a future option. Returns null when the poll is gone, and the poll as saved
+ * on success.
+ */
+export async function updatePoll({
+  userId,
+  input,
+}: {
+  userId: string;
+  input: UpdatePollInput;
+}) {
+  const { pollId, conferencing } = input;
+
+  // Set inside the transaction: once it commits, a concurrent edit can
+  // change the setting before any later read.
+  let savedRequireEmail: boolean | undefined;
+
+  const result = await prisma
+    .$transaction(async (tx) => {
+      // Lock the poll row for the rest of the transaction. Concurrent edits
+      // then queue, so each reads the values the previous one committed and
+      // records the right previous value. It is also the lock vote writes
+      // take, which the tentative vote check below relies on.
+      await tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`;
+
+      // Prior persisted values, read before the update so poll_updated is
+      // recorded only when a detail or setting actually changes (the edit
+      // forms always send some fields, e.g. timeZone on option-only edits).
+      const prior = await tx.poll.findUnique({
+        where: { id: pollId },
+        select: {
+          title: true,
+          location: true,
+          conferencing: true,
+          description: true,
+          timeZone: true,
+          displayTimeZone: true,
+          floating: true,
+          hideParticipants: true,
+          hideScores: true,
+          disableComments: true,
+          allowTentativeVotes: true,
+          requireParticipantEmail: true,
+          status: true,
+          closedReason: true,
+          userId: true,
+          spaceId: true,
+        },
+      });
+
+      if (!prior) {
+        return null;
+      }
+
+      const entryTimeZone = resolveEditEntryTimeZone({
+        priorTimeZone: prior.timeZone,
+        inputTimeZone: input.timeZone,
+      });
+
+      const newOptions =
+        input.optionsToAdd?.map((optionValue) => {
+          const [start, end] = optionValue.split("/");
+
+          if (end) {
+            return {
+              startTime: wallTimeToInstant(start, entryTimeZone ?? "UTC"),
+              duration: wallTimeDiffInMinutes(start, end),
+              pollId,
+            };
+          } else {
+            return {
+              startTime: wallTimeToInstant(start, "UTC"),
+              duration: 0,
+              pollId,
+            };
+          }
+        }) ?? [];
+
+      // Turning the tentative option off would strand votes already cast as
+      // "if need be": they stay valid and visible, but their owner could no
+      // longer re-save that response, since the vote type is then rejected.
+      // Locked only in that direction and only when such votes exist, so a
+      // poll whose responses are all yes/no can still be switched, and an
+      // organizer who turned it off can always turn it back on.
+      if (input.allowTentativeVotes === false && prior.allowTentativeVotes) {
+        // The row lock taken above makes a tentative vote committing
+        // concurrently either land before this count sees it or wait and
+        // then fail its own check.
+        const tentativeVoteCount = await tx.vote.count({
+          where: { pollId, type: "ifNeedBe" },
+        });
+
+        if (tentativeVoteCount > 0) {
+          throw new UpdatePollRejectedError("TENTATIVE_VOTES_IN_USE");
+        }
+      }
+
+      // Reopen an auto-closed poll when new future dates are added. Manually
+      // closed polls stay closed — that was the organizer's decision. The
+      // transition is conditional so concurrent modifies can't both record
+      // a poll_reopened event. An organizer at the active poll limit keeps
+      // the edit but not the reopen; reopening by hand explains the limit.
+      let reopened = false;
+      if (
+        newOptions.some(optionEndsInFuture) &&
+        prior.status === "closed" &&
+        prior.closedReason === "auto" &&
+        (!prior.userId ||
+          (
+            await checkOpenPollCapacity(tx, {
+              userId: prior.userId,
+              spaceId: prior.spaceId,
+            })
+          ).ok)
+      ) {
+        const { count } = await tx.poll.updateMany({
+          where: { id: pollId, status: "closed", closedReason: "auto" },
+          data: { status: "open", closedReason: null },
+        });
+        reopened = count === 1;
+      }
+
+      // Snapshot before the delete: option_deleted events carry the dates
+      // they removed, since the rows are gone once the activity renders.
+      const deletedOptions =
+        input.optionsToDelete && input.optionsToDelete.length > 0
+          ? await tx.option.findMany({
+              where: {
+                pollId,
+                id: {
+                  in: input.optionsToDelete,
+                },
+              },
+              select: { id: true, startTime: true, duration: true },
+            })
+          : [];
+
+      if (deletedOptions.length > 0) {
+        await tx.option.deleteMany({
+          where: {
+            pollId,
+            id: {
+              in: deletedOptions.map((option) => option.id),
+            },
+          },
+        });
+      }
+
+      const addedOptions =
+        newOptions.length > 0
+          ? await tx.option.createManyAndReturn({
+              data: newOptions,
+              select: { id: true, startTime: true, duration: true },
+            })
+          : [];
+
+      const remainingOptions = await tx.option.count({ where: { pollId } });
+      if (remainingOptions === 0) {
+        throw new UpdatePollRejectedError("NO_OPTIONS");
+      }
+
+      const maxDuration = await tx.option.aggregate({
+        where: { pollId },
+        _max: { duration: true },
+      });
+      const kind = (maxDuration._max.duration ?? 0) > 0 ? "time" : "date";
+
+      const zones = resolveEditedPollZones({
+        kind,
+        prior,
+        input: {
+          timeZone: input.timeZone,
+          displayTimeZone: input.displayTimeZone,
+        },
+      });
+      if (!zones) {
+        throw new UpdatePollRejectedError("TIME_ZONE_REQUIRED");
+      }
+      if (zones.endsFloating) {
+        // Counted after the option edits above, so only votes that would
+        // move to another instant block it. The row lock keeps a vote from
+        // committing in between.
+        const voteCount = await tx.vote.count({ where: { pollId } });
+        if (voteCount > 0) {
+          throw new UpdatePollRejectedError("TIME_ZONE_LOCKED_BY_VOTES");
+        }
+      }
+      const nextTimeZone = zones.timeZone;
+
+      if (kind === "date") {
+        const dateOptions = await tx.option.findMany({
+          where: { pollId },
+          select: { id: true, startTime: true, duration: true },
+        });
+        for (const fix of getLegacyDateOptionFixes(
+          dateOptions,
+          prior.timeZone,
+        )) {
+          await tx.option.update({
+            where: { id: fix.id },
+            data: { startTime: fix.startTime },
+          });
+        }
+      }
+
+      // Conditional on status so a booking that lands after the caller's
+      // check rolls this edit back instead of it silently missing the event.
+      const { count: updated } = await tx.poll.updateMany({
+        where: {
+          id: pollId,
+          status: { not: "scheduled" },
+        },
+        data: {
+          title: input.title,
+          location: input.location,
+          conferencing: conferencing === null ? Prisma.DbNull : conferencing,
+          description: input.description,
+          timeZone: zones.timeZone,
+          displayTimeZone: zones.displayTimeZone,
+          floating: zones.floating,
+          hideScores: input.hideScores,
+          hideParticipants: input.hideParticipants,
+          disableComments: input.disableComments,
+          allowTentativeVotes: input.allowTentativeVotes,
+          requireParticipantEmail: input.requireParticipantEmail,
+          kind,
+        },
+      });
+
+      if (updated === 0) {
+        throw new UpdatePollRejectedError("POLL_SCHEDULED");
+      }
+
+      const changes = getPollChanges({
+        prior: {
+          title: prior.title,
+          description: prior.description,
+          location: prior.location,
+          conferencing: parsePollConferencing(prior.conferencing, {
+            pollId,
+          }),
+          timeZone: zones.activity.from,
+          hideParticipants: prior.hideParticipants,
+          hideScores: prior.hideScores,
+          disableComments: prior.disableComments,
+          allowTentativeVotes: prior.allowTentativeVotes,
+          requireParticipantEmail: prior.requireParticipantEmail,
+        },
+        next: {
+          title: input.title,
+          description: input.description,
+          location: input.location,
+          conferencing,
+          timeZone: zones.activity.to,
+          hideParticipants: input.hideParticipants,
+          hideScores: input.hideScores,
+          disableComments: input.disableComments,
+          allowTentativeVotes: input.allowTentativeVotes,
+          requireParticipantEmail: input.requireParticipantEmail,
+        },
+      });
+
+      savedRequireEmail = changes.some(
+        (change) => change.field === "requireParticipantEmail",
+      )
+        ? input.requireParticipantEmail
+        : undefined;
+
+      await recordPollActivities(tx, [
+        ...(deletedOptions.length > 0
+          ? [
+              {
+                pollId,
+                type: "options_deleted" as const,
+                userId,
+                payload: {
+                  options: deletedOptions.map(toOptionSnapshot),
+                  timeZone: prior.timeZone,
+                },
+              },
+            ]
+          : []),
+        ...(addedOptions.length > 0
+          ? [
+              {
+                pollId,
+                type: "options_added" as const,
+                userId,
+                payload: {
+                  options: addedOptions.map(toOptionSnapshot),
+                  timeZone: nextTimeZone,
+                },
+              },
+            ]
+          : []),
+        ...(changes.length > 0
+          ? [
+              {
+                pollId,
+                type: "poll_updated" as const,
+                userId,
+                payload: { changes },
+              },
+            ]
+          : []),
+        ...(reopened
+          ? [
+              {
+                pollId,
+                type: "poll_reopened" as const,
+                userId,
+                payload: {},
+              },
+            ]
+          : []),
+      ]);
+      scheduleWebhookDispatch({ pollId });
+
+      return { ok: true as const };
+    })
+    .catch((error) => {
+      if (error instanceof UpdatePollRejectedError) {
+        return { ok: false as const, error: { code: error.code } };
+      }
+      throw error;
+    });
+
+  if (!result) {
+    return null;
+  }
+
+  if (!result.ok) {
+    return result;
+  }
+
+  const poll = await prisma.poll.findUnique({
+    where: { id: pollId },
+    select: {
+      title: true,
+      status: true,
+      kind: true,
+      createdAt: true,
+      location: true,
+      description: true,
+      disableComments: true,
+      allowTentativeVotes: true,
+      requireParticipantEmail: true,
+      hideParticipants: true,
+      hideScores: true,
+      timeZone: true,
+      muted: true,
+      space: { select: { tier: true } },
+      _count: {
+        select: {
+          participants: true,
+          comments: true,
+          options: true,
+        },
+      },
+    },
+  });
+
+  if (!poll) {
+    return null;
+  }
+
+  return { ok: true as const, poll, savedRequireEmail };
+}
+
+/** The person creating or editing a poll, as both write paths know them. */
+type PollAuthor = {
+  id: string;
+  isGuest: boolean;
+  email: string;
+  locale?: string | null;
+};
+
+// One limiter per operation, shared by the actions and the deprecated tRPC
+// procedures, so using both does not double the allowance. The keys are the
+// ones the procedures have always used, so counters carry across the deploy.
+const pollCreationLimit = createRateLimitGuard(20, "1 h");
+const guestPollCreationIpLimit = createRateLimitGuard(20, "1 d");
+const pollUpdateLimit = createRateLimitGuard(10, "1 m");
+
+/**
+ * Refuses poll creation past 20 an hour per user and, for guests, 20 a day
+ * per address: a guest's id is a cookie, so the hourly per-user limit resets
+ * with a cleared cookie. Only about 700 guests create 4 or more polls in a
+ * month, so the daily cap touches nobody real and leaves room for offices
+ * and campuses where many guests share one address. An unknown address is
+ * not limited, so unrelated visitors never share one bucket.
+ */
+export async function limitPollCreation({
+  userId,
+  isGuest,
+  ip,
+  event,
+}: {
+  userId: string;
+  isGuest: boolean;
+  ip?: string;
+  event?: WideEvent;
+}) {
+  await pollCreationLimit(`create_poll:${userId}`, event);
+  if (isGuest && ip) {
+    await guestPollCreationIpLimit(`create_poll:guest_ip:${ip}`, event);
+  }
+}
+
+/** Refuses poll edits past 10 a minute per user. */
+export async function limitPollUpdate({
+  userId,
+  event,
+}: {
+  userId: string;
+  event?: WideEvent;
+}) {
+  await pollUpdateLimit(`update_poll:${userId}`, event);
+}
+
+/**
+ * Creates a poll for a user who may create one in `spaceId` (null for a
+ * guest): moderation, the conferencing check, the write and analytics.
+ * Expected refusals come back as values. Authorization, resolving the space
+ * and sending `sendPollCreatedEmail` are the caller's.
+ */
+export async function createPollAsUser({
+  user,
+  spaceId,
+  input,
+}: {
+  user: PollAuthor;
+  spaceId: AuthorizedSpaceId | null;
+  input: CreatePollInput;
+}) {
+  const moderation = await moderateContent({
+    userId: user.id,
+    userEmail: user.email,
+    content: {
+      Title: input.title,
+      Description: input.description || "",
+      Location: input.location || "",
+      // The pasted URL goes in with its label so a benign label cannot
+      // hide a scam destination from moderation. Only the origin and
+      // path: a Zoom join link carries the meeting password in its query.
+      Conferencing:
+        input.conferencing?.provider === "custom"
+          ? `${input.conferencing.label} ${moderatedLinkText(input.conferencing.uri)}`
+          : "",
+    },
+  });
+
+  if (moderation.verdict !== "safe") {
+    track(user, {
+      event: "flagged_content",
+      properties: {
+        action: "create_poll",
+        verdict: moderation.verdict,
+        reason: moderation.reason,
+      },
+    });
+  }
+
+  if (moderation.verdict === "flagged") {
+    return {
+      ok: false as const,
+      error: { code: "INAPPROPRIATE_CONTENT" as const },
+    };
+  }
+
+  const location = input.location || undefined;
+  const description = input.description || undefined;
+
+  // The form blocks this client-side; the check here covers a stale form
+  // after the account was disconnected in another tab. Guests can never
+  // hold a connection, so they fail the same way. A pasted link needs
+  // no account.
+  const conferencing = input.conferencing;
+  if (conferencing && conferencing.provider !== "custom") {
+    const connected = user.isGuest
+      ? []
+      : await getConnectedConferencingProviders(user.id);
+    if (!connected.includes(conferencing.provider)) {
+      throw new AppError({
+        code: "CONFERENCING_NOT_CONNECTED",
+        message: "Conferencing provider is not connected",
+      });
+    }
+  }
+
+  const result = await createPollFromForm({
+    userId: user.id,
+    isGuest: user.isGuest,
+    spaceId,
+    input: { ...input, location, description },
+  });
+
+  if (!result.ok) {
+    return result;
+  }
+
+  const { poll, kind, displayTimeZone } = result;
+
+  identifyGroup({
+    groupType: "poll",
+    groupKey: poll.id,
+    properties: {
+      name: poll.title,
+      status: poll.status,
+      created_at: poll.createdAt,
+      comment_count: 0,
+      option_count: poll.options.length,
+      has_location: !!location,
+      has_description: !!description,
+      timezone: input.timeZone,
+      muted: poll.muted,
+      kind,
+    },
+  });
+
+  track(user, {
+    event: "poll_create",
+    properties: {
+      title: poll.title,
+      kind,
+      source: "web",
+      // A property as well as the group: guest events are personless and
+      // PostHog drops their group associations.
+      pollId: poll.id,
+      optionCount: poll.options.length,
+      hasLocation: !!location,
+      hasConferencing: !!conferencing,
+      conferencingProvider: conferencing?.provider ?? null,
+      hasDescription: !!description,
+      timezone: input.timeZone,
+      displayTimeZone,
+      disableComments: poll.disableComments,
+      allowTentativeVotes: poll.allowTentativeVotes,
+      hideParticipants: poll.hideParticipants,
+      hideScores: poll.hideScores,
+      requireParticipantEmail: poll.requireParticipantEmail,
+      isGuest: user.isGuest,
+      hasRecoveryEmail: !!poll.recoveryEmail,
+    },
+    groups: {
+      poll: poll.id,
+      ...(poll.spaceId ? { space: poll.spaceId } : {}),
+    },
+  });
+
+  return { ok: true as const, data: { id: poll.id }, title: poll.title };
+}
+
+/**
+ * Applies an edit for a user the caller has checked holds admin access to
+ * the poll: the scheduled and conferencing checks, moderation, the write and
+ * analytics. Expected refusals come back as values.
+ */
+export async function updatePollAsUser({
+  user,
+  input,
+}: {
+  user: PollAuthor;
+  input: UpdatePollInput;
+}) {
+  const { pollId } = input;
+
+  const current = await getPollEditState({ pollId, userId: user.id });
+
+  if (!current) {
+    throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
+  }
+
+  // The booked event holds its own copy of the poll's details, so an edit
+  // after booking would never reach it.
+  if (current.status === "scheduled") {
+    return {
+      ok: false as const,
+      error: { code: "POLL_SCHEDULED" as const },
+    };
+  }
+
+  // The meeting is minted from the owner's account at booking, whoever
+  // edits. Checked only when the provider changes, so an unrelated edit
+  // still saves after the owner disconnects.
+  const conferencing = input.conferencing;
+  const priorConferencing = parsePollConferencing(current.conferencing, {
+    pollId,
+  });
+  if (
+    conferencing &&
+    conferencing.provider !== "custom" &&
+    conferencing.provider !== priorConferencing?.provider
+  ) {
+    const connected = current.userId
+      ? await getConnectedConferencingProviders(current.userId)
+      : [];
+    if (!connected.includes(conferencing.provider)) {
+      throw new AppError({
+        code: "CONFERENCING_NOT_CONNECTED",
+        message: "Conferencing provider is not connected",
+      });
+    }
+  }
+
+  const moderation = await moderateContent({
+    userId: user.id,
+    userEmail: user.email,
+    content: {
+      Title: input.title || "",
+      Description: input.description || "",
+      Location: input.location || "",
+      Conferencing:
+        conferencing?.provider === "custom"
+          ? `${conferencing.label} ${moderatedLinkText(conferencing.uri)}`
+          : "",
+    },
+  });
+
+  if (moderation.verdict !== "safe") {
+    track(user, {
+      event: "flagged_content",
+      properties: {
+        action: "update_poll",
+        verdict: moderation.verdict,
+        reason: moderation.reason,
+      },
+    });
+  }
+
+  if (moderation.verdict === "flagged") {
+    return {
+      ok: false as const,
+      error: { code: "INAPPROPRIATE_CONTENT" as const },
+    };
+  }
+
+  const result = await updatePoll({ userId: user.id, input });
+
+  if (!result) {
+    throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
+  }
+
+  if (!result.ok) {
+    return result;
+  }
+
+  const { poll: updatedPoll, savedRequireEmail } = result;
+
+  identifyGroup({
+    groupType: "poll",
+    groupKey: pollId,
+    properties: {
+      name: updatedPoll.title,
+      status: updatedPoll.status,
+      kind: updatedPoll.kind,
+      created_at: updatedPoll.createdAt,
+      comment_count: updatedPoll._count.comments,
+      option_count: updatedPoll._count.options,
+      has_location: !!updatedPoll.location,
+      has_description: !!updatedPoll.description,
+      timezone: updatedPoll.timeZone,
+      muted: updatedPoll.muted,
+    },
+  });
+
+  // Track specific poll update events based on what was changed
+  const hasDetailsUpdate =
+    input.title !== undefined ||
+    input.location !== undefined ||
+    input.description !== undefined;
+  const hasOptionsUpdate =
+    (input.optionsToDelete && input.optionsToDelete.length > 0) ||
+    (input.optionsToAdd && input.optionsToAdd.length > 0);
+  const hasSettingsUpdate =
+    input.timeZone !== undefined ||
+    input.displayTimeZone !== undefined ||
+    input.hideParticipants !== undefined ||
+    input.disableComments !== undefined ||
+    input.allowTentativeVotes !== undefined ||
+    input.hideScores !== undefined ||
+    input.requireParticipantEmail !== undefined;
+
+  if (hasDetailsUpdate) {
+    track(user, {
+      event: "poll_update_details",
+      properties: {
+        title: updatedPoll.title,
+        has_location: !!updatedPoll.location,
+        has_description: !!updatedPoll.description,
+        is_guest: user.isGuest,
+      },
+      groups: {
+        poll: pollId,
+      },
+    });
+  }
+
+  if (hasOptionsUpdate) {
+    track(user, {
+      event: "poll_update_options",
+      properties: {
+        option_count: updatedPoll._count.options,
+      },
+      groups: {
+        poll: pollId,
+      },
+    });
+  }
+
+  if (hasSettingsUpdate) {
+    track(user, {
+      event: "poll_update_settings",
+      properties: {
+        disable_comments: !!updatedPoll.disableComments,
+        allow_tentative_votes: !!updatedPoll.allowTentativeVotes,
+        hide_participants: !!updatedPoll.hideParticipants,
+        hide_scores: !!updatedPoll.hideScores,
+        require_participant_email: !!updatedPoll.requireParticipantEmail,
+      },
+      groups: {
+        poll: pollId,
+      },
+    });
+  }
+
+  if (savedRequireEmail !== undefined) {
+    track(user, {
+      event: "poll_settings:require_email_change",
+      properties: {
+        poll_id: pollId,
+        value: savedRequireEmail,
+        tier: updatedPoll.space?.tier,
+      },
+      groups: {
+        poll: pollId,
+      },
+    });
+  }
+
+  return { ok: true as const };
+}
+
+/**
+ * Tells a registered creator their poll is ready, at the address the account
+ * has when it sends. Does nothing when the account is gone.
+ */
+export async function sendPollCreatedEmail({
+  userId,
+  locale,
+  pollId,
+  title,
+}: {
+  userId: string;
+  locale?: string | null;
+  pollId: string;
+  title: string;
+}) {
+  const creator = await prisma.user.findUnique({
+    select: { email: true, name: true },
+    where: { id: userId },
+  });
+
+  if (!creator) {
+    return;
+  }
+
+  await sendNewPollEmail({
+    to: creator.email,
+    locale: locale ?? undefined,
+    branding: await getInstanceBranding(),
+    props: {
+      title,
+      name: creator.name,
+      adminLink: absoluteUrl(`/polls/${pollId}`),
+      participantLink: shortUrl(`/invite/${pollId}`),
+    },
+  });
 }
 
 const lifecycleLogger = createLogger("poll/mutations");

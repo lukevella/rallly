@@ -244,6 +244,24 @@ export async function generateStaticParams() {
   }));
 }
 
+const META_DESCRIPTION_MAX_LENGTH = 160;
+
+// Search results cut descriptions at about 160 characters, so a longer
+// excerpt is shortened at a word boundary instead of mid word.
+function toMetaDescription(excerpt: string | undefined) {
+  if (!excerpt || excerpt.length <= META_DESCRIPTION_MAX_LENGTH) {
+    return excerpt;
+  }
+  // Back off one unit rather than keep half of a surrogate pair (an emoji).
+  const end = /[\uD800-\uDBFF]/.test(excerpt[META_DESCRIPTION_MAX_LENGTH - 2])
+    ? META_DESCRIPTION_MAX_LENGTH - 2
+    : META_DESCRIPTION_MAX_LENGTH - 1;
+  const cut = excerpt.slice(0, end);
+  const lastSpace = cut.lastIndexOf(" ");
+  const shortened = lastSpace > 100 ? cut.slice(0, lastSpace) : cut;
+  return `${shortened.replace(/[\s,.;:!?、。，]+$/u, "")}…`;
+}
+
 export async function generateMetadata(props: {
   params: Promise<{ locale: string; slug: string }>;
 }): Promise<Metadata> {
@@ -265,15 +283,17 @@ export async function generateMetadata(props: {
     translatedLocales: getPostLocales(post.slug),
   });
 
+  const description = toMetaDescription(post.excerpt);
+
   return {
     title: post.title,
-    description: post.excerpt,
+    description,
     alternates,
     openGraph: {
       type: "article",
       publishedTime: post.date,
       title: post.title,
-      description: post.excerpt,
+      description,
       url: String(alternates?.canonical),
       images: [
         {
