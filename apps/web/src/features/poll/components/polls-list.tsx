@@ -41,7 +41,6 @@ import {
   TrashIcon,
   UsersIcon,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import type React from "react";
 import { useCopyToClipboard } from "react-use";
 import {
@@ -59,7 +58,11 @@ import {
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { showPayWall, useIsFree } from "@/features/billing/client";
 import { ProBadge } from "@/features/billing/components/pro-badge";
-import { deletePollAction } from "@/features/poll/actions";
+import {
+  closePollAction,
+  deletePollAction,
+  reopenPollAction,
+} from "@/features/poll/actions";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
 import { PollStatusLabel } from "@/features/poll/components/poll-status-label";
 import {
@@ -68,7 +71,6 @@ import {
 } from "@/features/poll/limit/client";
 import type { PollClosedReason, PollStatus } from "@/features/poll/schema";
 import { Trans, useTranslation } from "@/i18n/client";
-import { trpc } from "@/trpc/client";
 
 type PollRow = {
   id: string;
@@ -135,22 +137,19 @@ function PollRowActions({
   status: PollStatus;
 }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const isFree = useIsFree();
   const { forget } = useListSelection();
   const [, copy] = useCopyToClipboard();
   const deletePollDialog = useDialog();
   const duplicateDialog = useDialog();
-  // The list and the status counts are server rendered, so refresh them.
-  const refresh = { onSuccess: () => router.refresh() };
-  // The action refreshes the server rendered list itself.
+  // The actions refresh the server rendered list and status counts.
   const deletePoll = useMutation(
     mutationOptions(deletePollAction, {
       onSuccess: () => forget(id),
     }),
   );
-  const closePoll = trpc.polls.close.useMutation(refresh);
-  const reopenPoll = trpc.polls.reopen.useMutation();
+  const closePoll = useMutation(mutationOptions(closePollAction));
+  const reopenPoll = useMutation(mutationOptions(reopenPollAction));
   return (
     <div className="relative z-10 flex items-center gap-x-1">
       <DropdownMenu>
@@ -228,28 +227,24 @@ function PollRowActions({
                 const toastId = toast.loading(
                   <Trans i18nKey="loading" defaults="Loading..." />,
                 );
-                reopenPoll.mutate(
-                  { pollId: id },
-                  {
-                    onSuccess: (res) => {
-                      const refusal = getOpenPollLimitRefusal(res);
-                      if (refusal) {
-                        toast.dismiss(toastId);
-                        showOpenPollLimit("reopen", refusal.usage);
-                        return;
-                      }
-                      toast.success(
-                        <Trans
-                          i18nKey="pollReopened"
-                          defaults="Poll reopened"
-                        />,
-                        { id: toastId },
-                      );
-                      router.refresh();
-                    },
-                    onError: () => toast.dismiss(toastId),
-                  },
-                );
+                // Settled from the promise, not per-call callbacks: the
+                // action refreshes the list, which can unmount this row
+                // before those callbacks would run.
+                reopenPoll
+                  .mutateAsync({ pollId: id })
+                  .then((res) => {
+                    const refusal = res && getOpenPollLimitRefusal(res);
+                    if (refusal) {
+                      toast.dismiss(toastId);
+                      showOpenPollLimit("reopen", refusal.usage);
+                      return;
+                    }
+                    toast.success(
+                      <Trans i18nKey="pollReopened" defaults="Poll reopened" />,
+                      { id: toastId },
+                    );
+                  })
+                  .catch(() => toast.dismiss(toastId));
               }}
             >
               <PlayIcon />

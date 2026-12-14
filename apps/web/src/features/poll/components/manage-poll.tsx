@@ -1,3 +1,4 @@
+import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
@@ -7,6 +8,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
+import { useMutation } from "@tanstack/react-query";
 import {
   CircleStopIcon,
   CopyIcon,
@@ -16,11 +18,11 @@ import {
   PlayIcon,
   TrashIcon,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import * as React from "react";
 import { Link } from "@/components/link";
 import { showPayWall, useIsFree } from "@/features/billing/client";
 import { ProBadge } from "@/features/billing/components/pro-badge";
+import { closePollAction, reopenPollAction } from "@/features/poll/actions";
 import { usePoll } from "@/features/poll/client";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
 import {
@@ -28,29 +30,25 @@ import {
   showOpenPollLimit,
 } from "@/features/poll/limit/client";
 import { Trans, useTranslation } from "@/i18n/client";
-import { trpc } from "@/trpc/client";
 import { DeletePollDialog } from "./manage-poll/delete-poll-dialog";
 import { useCsvExporter } from "./manage-poll/use-csv-exporter";
 import { NotificationMenuItem } from "./poll-notifications";
 
 function OpenCloseToggle() {
   const poll = usePoll();
-  const router = useRouter();
-  // The poll is served from the layout's server props; the refresh is
-  // what makes the new status show.
-  const openPoll = trpc.polls.reopen.useMutation({
-    onSuccess: (res) => {
-      const refusal = getOpenPollLimitRefusal(res);
-      if (refusal) {
-        showOpenPollLimit("reopen", refusal.usage);
-        return;
-      }
-      router.refresh();
-    },
-  });
-  const closePoll = trpc.polls.close.useMutation({
-    onSuccess: () => router.refresh(),
-  });
+  // The poll is served from the layout's server props; the actions refresh
+  // them, which is what makes the new status show.
+  const openPoll = useMutation(
+    mutationOptions(reopenPollAction, {
+      onSuccess: (res) => {
+        const refusal = res && getOpenPollLimitRefusal(res);
+        if (refusal) {
+          showOpenPollLimit("reopen", refusal.usage);
+        }
+      },
+    }),
+  );
+  const closePoll = useMutation(mutationOptions(closePollAction));
 
   if (poll.status === "closed") {
     return (

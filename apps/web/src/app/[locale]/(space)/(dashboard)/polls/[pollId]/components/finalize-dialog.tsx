@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  isActionMutationError,
+  mutationOptions,
+} from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { Alert, AlertDescription } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
@@ -15,11 +19,12 @@ import {
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
 import { SuccessCheck, SuccessCheckIcon } from "@rallly/ui/success-check";
+import { useMutation } from "@tanstack/react-query";
 import { AlertTriangleIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
 import React from "react";
 import { primePayWall, usePayWallStore } from "@/features/billing/client";
 import { PayWallDialog } from "@/features/billing/components/pay-wall-dialog";
+import { bookPollAction } from "@/features/poll/actions";
 import { useParticipants, usePoll } from "@/features/poll/client";
 import type { NotifyMode } from "@/features/poll/components/finalize-poll-dialog";
 import {
@@ -33,7 +38,6 @@ import {
   rankOptionsByPopularity,
 } from "@/features/poll/utils";
 import { Trans } from "@/i18n/client";
-import { trpc } from "@/trpc/client";
 
 /**
  * Finalizes the poll on a date already picked: a summary of what the event
@@ -92,7 +96,6 @@ function FinalizeContent({
 }) {
   const poll = usePoll();
   const { participants } = useParticipants();
-  const router = useRouter();
   // The pay wall nests inside the dialog so it stacks above it.
   const payWall = useDialog();
   const payWallPricing = usePayWallStore((state) => state.pricing);
@@ -111,35 +114,44 @@ function FinalizeContent({
   });
   const [skippedNotifications, setSkippedNotifications] = React.useState(0);
 
-  const finalize = trpc.polls.book.useMutation({
-    onSuccess: (data) => {
-      setSkippedNotifications(data?.skippedNotifications ?? 0);
-      onDone();
-      // The page behind the dialog picks up the scheduled status.
-      router.refresh();
-    },
-    onError: (error) => {
-      if (error.data?.code === "PAYMENT_REQUIRED") {
-        primePayWall({
-          from: "finalize-dialog",
-          action: "finalize",
-          pollId: poll.id,
-        });
-        payWall.trigger();
-        return;
-      }
-      // The global handler has already shown a message with the remedy.
-      if (error.data?.appError) {
-        return;
-      }
-      toast.error(
-        <Trans
-          i18nKey="finalizePollError"
-          defaults="Failed to finalize poll"
-        />,
-      );
-    },
-  });
+  const showFinalizeError = () =>
+    toast.error(
+      <Trans i18nKey="finalizePollError" defaults="Failed to finalize poll" />,
+    );
+
+  // The action refreshes the page behind the dialog, which picks up the
+  // scheduled status.
+  const finalize = useMutation(
+    mutationOptions(bookPollAction, {
+      onSuccess: (data) => {
+        if (!data?.ok) {
+          showFinalizeError();
+          return;
+        }
+        setSkippedNotifications(data.skippedNotifications);
+        onDone();
+      },
+      onError: (error) => {
+        const code = isActionMutationError(error)
+          ? error.serverError
+          : undefined;
+        if (code === "PAYMENT_REQUIRED") {
+          primePayWall({
+            from: "finalize-dialog",
+            action: "finalize",
+            pollId: poll.id,
+          });
+          payWall.trigger();
+          return;
+        }
+        // The global handler has already shown a message with the remedy.
+        if (typeof code === "string" && code.startsWith("CONFERENCING_")) {
+          return;
+        }
+        showFinalizeError();
+      },
+    }),
+  );
 
   if (!option) {
     return null;

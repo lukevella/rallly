@@ -17,7 +17,7 @@ import {
 // A poll that belongs to a space is the space's: its creator manages it for
 // as long as they are an effective member and not a day longer. These tests
 // pin that rule at the two places it is enforced (the admin page loader and
-// the tRPC/action gate) and at the notification recipient, which must fall
+// the action gate) and at the notification recipient, which must fall
 // silent for a creator who has left.
 
 const runId = Date.now().toString(36);
@@ -121,12 +121,16 @@ async function expectInvitePage(page: Page, pollId: string) {
   await expect(page).toHaveURL(new RegExp(`/invite/${pollId}$`));
 }
 
-// The tRPC gate, exercised without the UI the loader already hides. The
-// body shape is the superjson transformer's.
-async function closePollViaTrpc(page: Page, pollId: string) {
-  return page.request.post("/api/trpc/polls.close", {
-    data: { json: { pollId } },
-  });
+// The action gate, exercised from an admin page loaded before the member
+// was removed: the loader no longer offers that page, a stale tab still does.
+// The confirmation is opened while still a member, so nothing the page does
+// in reaction to the removal can race the clicks that lead up to it.
+async function openClosePollDialog(page: Page) {
+  await page.getByRole("button", { name: "Poll options" }).click();
+  await page.getByRole("menuitem", { name: "Close" }).click();
+  const dialog = page.getByRole("dialog", { name: "Close poll?" });
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
 async function respondAsGuest(browser: Browser, pollId: string, name: string) {
@@ -164,13 +168,25 @@ test.describe("Poll access after a member is removed", () => {
       userId: member.user.id,
       spaceId: owner.space.id,
     });
+    // The shared space is the active one, so the poll page is the space's
+    // admin page and not the legacy one. A personal space created in the
+    // same instant could otherwise win the tie.
+    await prisma.spaceMember.updateMany({
+      where: { spaceId: owner.space.id, userId: member.user.id },
+      data: { lastSelectedAt: fromNow({ days: 1 }) },
+    });
+    const page = await loginAs(browser, member.email);
+    await page.goto(`/poll/${poll.id}`);
+    await expect(page).toHaveURL(new RegExp(`/polls/${poll.id}$`));
+    const dialog = await openClosePollDialog(page);
+
     await removeMember({ spaceId: owner.space.id, userId: member.user.id });
 
-    const page = await loginAs(browser, member.email);
+    await dialog.getByRole("button", { name: "Close poll" }).click();
+    await expect(
+      page.getByText("You are not allowed to perform this action"),
+    ).toBeVisible();
     await expectInvitePage(page, poll.id);
-
-    const response = await closePollViaTrpc(page, poll.id);
-    expect(response.status()).toBe(403);
     const after = await prisma.poll.findUniqueOrThrow({
       where: { id: poll.id },
       select: { status: true },

@@ -7,24 +7,33 @@ import { hasPollAdminAccess } from "@/features/poll/data";
 import {
   adoptOrphanedPolls,
   claimGuestPoll,
+  closeManagedPoll,
   createPollAsUser,
   deletePoll,
   deletePolls,
+  duplicatePoll,
   limitPollCreation,
   limitPollUpdate,
+  reopenPoll,
   sendPollCreatedEmail,
   setPollMuted,
   updatePollAsUser,
 } from "@/features/poll/mutations";
+import { schedulePoll } from "@/features/poll/schedule/mutations";
 import {
+  bookPollSchema,
   claimGuestPollSchema,
+  closePollSchema,
   createPollSchema,
   deletePollSchema,
   deletePollsSchema,
+  duplicatePollSchema,
+  reopenPollSchema,
   setPollMutedSchema,
   updatePollSchema,
 } from "@/features/poll/schema";
 import { isQuickCreateEnabled } from "@/features/quick-create/constants";
+import { queueReviewRequest } from "@/features/review-request/mutations";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { createSpaceContentScope } from "@/features/space/utils";
 import { AppError } from "@/lib/errors/app-error";
@@ -287,4 +296,185 @@ export const updatePollAction = pollEditorActionClient
     }
 
     return updatePollAsUser({ user: ctx.user, input });
+  });
+
+// Guests manage the polls they created with Quick Create, so they can close
+// them too while it is enabled.
+export const closePollAction = anyUserActionClient
+  .metadata({ actionName: "close_poll" })
+  .inputSchema(closePollSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const { pollId } = parsedInput;
+
+    if (ctx.user.isGuest && !isQuickCreateEnabled) {
+      throw new AppError({
+        code: "UNAUTHORIZED",
+        message: "Login is required",
+      });
+    }
+
+    if (!(await hasPollAdminAccess(pollId, ctx.user.id))) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "You are not allowed to close this poll",
+      });
+    }
+
+    await closeManagedPoll({ pollId, userId: ctx.user.id });
+
+    track(ctx.user, {
+      event: "poll_close",
+      groups: { poll: pollId },
+    });
+
+    refresh();
+  });
+
+export const reopenPollAction = authActionClient
+  .metadata({ actionName: "reopen_poll" })
+  .inputSchema(reopenPollSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const { pollId, notifyParticipants } = parsedInput;
+
+    if (!(await hasPollAdminAccess(pollId, ctx.user.id))) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "You are not allowed to reopen this poll",
+      });
+    }
+
+    const result = await reopenPoll({
+      pollId,
+      user: ctx.user,
+      notifyParticipants,
+    });
+
+    if (!result.ok) {
+      return result;
+    }
+
+    track(ctx.user, {
+      event: "poll_reopen",
+      properties: {
+        canceled_event: result.canceledEventId !== null,
+        ...(result.canceledEventId
+          ? { notify_participants: notifyParticipants }
+          : {}),
+      },
+      groups: { poll: pollId },
+    });
+
+    refresh();
+
+    return {
+      ok: true as const,
+      notificationsFailed: result.notificationsFailed,
+    };
+  });
+
+export const bookPollAction = authActionClient
+  .metadata({ actionName: "book_poll" })
+  .inputSchema(bookPollSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const { pollId, optionId, notify } = parsedInput;
+
+    if (!(await getActiveSpaceForUser(ctx.user.id))) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "No active space found",
+      });
+    }
+
+    if (!(await hasPollAdminAccess(pollId, ctx.user.id))) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "You are not allowed to book a date for this poll",
+      });
+    }
+
+    const result = await schedulePoll({
+      pollId,
+      optionId,
+      userId: ctx.user.id,
+      notify,
+      source: "app",
+    });
+
+    if (!result.ok) {
+      switch (result.reason) {
+        case "notFound":
+          throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
+        case "optionNotFound":
+          throw new AppError({
+            code: "NOT_FOUND",
+            message: "Option not found",
+          });
+        // A stale page: another member booked it, or a participant left.
+        // The dialog says it failed; nothing here is a server fault.
+        case "alreadyScheduled":
+        case "unknownParticipants":
+          return { ok: false as const, reason: result.reason };
+        case "conferencingFailed":
+          throw new AppError({ code: result.code, message: result.message });
+      }
+    }
+
+    await queueReviewRequest({
+      userId: ctx.user.id,
+      participantCount: result.participantCount,
+    });
+
+    refresh();
+
+    return {
+      ok: true as const,
+      skippedNotifications: result.skippedNotifications,
+    };
+  });
+
+export const duplicatePollAction = authActionClient
+  .metadata({ actionName: "duplicate_poll" })
+  .inputSchema(duplicatePollSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const { pollId, newTitle } = parsedInput;
+
+    const space = await getActiveSpaceForUser(ctx.user.id);
+    if (!space) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "No active space found",
+      });
+    }
+
+    if (!(await hasPollAdminAccess(pollId, ctx.user.id))) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "You are not allowed to duplicate this poll",
+      });
+    }
+
+    const result = await duplicatePoll({
+      pollId,
+      title: newTitle,
+      userId: ctx.user.id,
+      activeSpaceTier: space.tier,
+    });
+
+    if (result.ok) {
+      return result;
+    }
+
+    const { error } = result;
+    if (error.code === "NOT_FOUND") {
+      throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
+    }
+    if (error.code === "PAYMENT_REQUIRED") {
+      throw new AppError({
+        code: "PAYMENT_REQUIRED",
+        message:
+          "You must have an active paid subscription to perform this action",
+      });
+    }
+
+    return { ok: false as const, error };
   });

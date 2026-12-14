@@ -73,14 +73,23 @@ function makePoll({
   });
 }
 
-async function reopenPoll(page: Page, pollId: string) {
-  const res = await page.request.post("/api/trpc/polls.reopen", {
-    data: { json: { pollId } },
-  });
-  expect(res.ok()).toBe(true);
-  return (await res.json()).result.data.json as
-    | { ok: true }
-    | { ok: false; error: { code: string; usage: unknown } };
+// Reopens from the poll page's status card and waits for the refusal.
+async function expectReopenRefused(
+  page: Page,
+  pollId: string,
+  { scheduled = false }: { scheduled?: boolean } = {},
+) {
+  await page.goto(`/polls/${pollId}`);
+  await page.getByRole("button", { name: "Reopen poll" }).click();
+  if (scheduled) {
+    await page
+      .getByRole("dialog", { name: "Reopen poll?" })
+      .getByRole("button", { name: "Reopen poll" })
+      .click();
+  }
+  await expect(
+    page.getByRole("dialog", { name: "Open poll limit reached" }),
+  ).toBeVisible();
 }
 
 function countOpen(userId: string) {
@@ -158,10 +167,7 @@ test.describe("free organizer", () => {
       },
     });
 
-    expect(await reopenPoll(page, closedId)).toMatchObject({
-      ok: false,
-      error: { code: "OPEN_POLL_LIMIT_REACHED" },
-    });
+    await expectReopenRefused(page, closedId);
     expect(
       (await prisma.poll.findUniqueOrThrow({ where: { id: closedId } })).status,
     ).toBe("closed");
@@ -190,10 +196,7 @@ test.describe("free organizer", () => {
       },
     });
 
-    expect(await reopenPoll(page, scheduledId)).toMatchObject({
-      ok: false,
-      error: { code: "OPEN_POLL_LIMIT_REACHED" },
-    });
+    await expectReopenRefused(page, scheduledId, { scheduled: true });
     // A refused reopen leaves the booking alone: the event is not canceled.
     expect(
       await prisma.poll.findUniqueOrThrow({ where: { id: scheduledId } }),
@@ -258,26 +261,6 @@ test.describe("free organizer", () => {
     await expect(page).toHaveURL(/\/polls/);
     // Any dialog, titled or not: an empty shell has no accessible name.
     await expect(page.getByRole("dialog")).toHaveCount(0);
-  });
-
-  test("is shown the limit when reopening from the poll page", async () => {
-    const closedId = `limit-${runId}-${userId}-closed-ui`;
-    await prisma.poll.create({
-      data: {
-        id: closedId,
-        title: "Closed poll",
-        userId,
-        spaceId,
-        status: "closed",
-        closedReason: "manual",
-      },
-    });
-
-    await page.goto(`/polls/${closedId}`);
-    await page.getByRole("button", { name: "Reopen poll" }).click();
-    await expect(
-      page.getByRole("dialog", { name: "Open poll limit reached" }),
-    ).toBeVisible();
   });
 
   test("has no limit on Pro", async () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { buttonVariants, cn } from "@rallly/ui";
 import {
@@ -10,15 +11,16 @@ import {
 } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
+import { useMutation } from "@tanstack/react-query";
 import {
   CalendarCheckIcon,
   ExternalLinkIcon,
   LockIcon,
   PlayIcon,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import type React from "react";
 import { AddToCalendarButton } from "@/features/calendars/components/add-to-calendar-button";
+import { reopenPollAction } from "@/features/poll/actions";
 import { PollTimesScope, usePoll } from "@/features/poll/client";
 import {
   CopyInviteLinkButton,
@@ -33,7 +35,6 @@ import type { PollStatus } from "@/features/poll/schema";
 import { pollEventProperties } from "@/features/poll/utils";
 import { Trans } from "@/i18n/client";
 import { useDateTime } from "@/lib/datetime/client";
-import { trpc } from "@/trpc/client";
 import { alertBleedClassName, panelClassName } from "./poll-section";
 
 /** The vote page link and the ways to share it, under an alert when the poll is closed or scheduled. */
@@ -148,18 +149,17 @@ function EventDateText({
 }
 
 function ReopenButton({ pollId }: { pollId: string }) {
-  const router = useRouter();
-  // The page is server rendered, so the new status shows once it refreshes.
-  const reopenPoll = trpc.polls.reopen.useMutation({
-    onSuccess: (res) => {
-      const refusal = getOpenPollLimitRefusal(res);
-      if (refusal) {
-        showOpenPollLimit("reopen", refusal.usage);
-        return;
-      }
-      router.refresh();
-    },
-  });
+  // The action refreshes the server rendered page, so the new status shows.
+  const reopenPoll = useMutation(
+    mutationOptions(reopenPollAction, {
+      onSuccess: (res) => {
+        const refusal = res && getOpenPollLimitRefusal(res);
+        if (refusal) {
+          showOpenPollLimit("reopen", refusal.usage);
+        }
+      },
+    }),
+  );
   return (
     <Button
       loading={reopenPoll.isPending}

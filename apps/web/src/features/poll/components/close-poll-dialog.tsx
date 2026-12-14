@@ -1,5 +1,6 @@
 "use client";
 
+import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
 import {
@@ -10,22 +11,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@rallly/ui/dialog";
-import { useRouter } from "next/navigation";
+import { useMutation } from "@tanstack/react-query";
+import { closePollAction } from "@/features/poll/actions";
 import { Trans } from "@/i18n/client";
-import { trpc } from "@/trpc/client";
 
 export function ClosePollDialog({
   pollId,
   ...props
 }: DialogProps & { pollId: string }) {
-  const router = useRouter();
-  // The page is server rendered, so the new status shows once it refreshes.
-  const closePoll = trpc.polls.close.useMutation({
-    onSuccess: () => {
-      props.onOpenChange?.(false);
-      router.refresh();
-    },
-  });
+  // The action refreshes the server rendered page, so the new status shows.
+  const closePoll = useMutation(
+    mutationOptions(closePollAction, {
+      onSuccess: () => props.onOpenChange?.(false),
+    }),
+  );
   return (
     <Dialog {...props}>
       <DialogContent>
