@@ -9,9 +9,12 @@ import { resolveSpaceTier } from "@/features/billing/utils";
 import { getInstancePolicy } from "@/features/instance-policy/data";
 import { canUserManagePoll, hasPollAdminAccess } from "@/features/poll/data";
 import { checkOpenPollCapacity } from "@/features/poll/limit/mutations";
+import { createPollAsUser, updatePollAsUser } from "@/features/poll/mutations";
 import { schedulePoll } from "@/features/poll/schedule/mutations";
+import { createPollSchema, updatePollSchema } from "@/features/poll/schema";
 import { queueReviewRequest } from "@/features/review-request/mutations";
 import { sendScheduledEventCanceledEmails } from "@/features/scheduled-event/mutations";
+import { getActiveSpaceForUser } from "@/features/space/data";
 import type { SpaceTier } from "@/features/space/schema";
 import {
   isSpaceAttributionHidden,
@@ -20,6 +23,10 @@ import {
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
 import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
+import {
+  createGuestIpRateLimitMiddleware,
+  createRateLimitMiddleware,
+} from "../rate-limit";
 import {
   possiblyPublicProcedure,
   privateProcedure,
@@ -46,9 +53,134 @@ function getPollTier({
   return space ? resolveSpaceTier(space.tier) : activeSpaceTier;
 }
 
+// A guest's id is a cookie, so the hourly per-user limit resets with a
+// cleared cookie. Only about 700 guests create 4 or more polls in a month,
+// so a daily cap of 20 per address touches nobody real and leaves room for
+// offices and campuses where many guests share one address.
+const guestPollCreationIpLimit = createGuestIpRateLimitMiddleware({
+  name: "create_poll",
+  requests: 20,
+  duration: "1 d",
+});
+
+// The deprecated make/modify procedures answered these refusals with tRPC
+// errors, which the pages that still call them expect.
+const legacyRefusals = {
+  POLL_SCHEDULED: {
+    code: "CONFLICT",
+    message: "A scheduled poll cannot be edited",
+  },
+  TENTATIVE_VOTES_IN_USE: {
+    code: "BAD_REQUEST",
+    message:
+      "Tentative votes cannot be turned off once participants have used them",
+  },
+  NO_OPTIONS: {
+    code: "BAD_REQUEST",
+    message: "A poll must have at least one option",
+  },
+  TIME_ZONE_REQUIRED: {
+    code: "BAD_REQUEST",
+    message: "A time poll needs a time zone",
+  },
+  TIME_ZONE_LOCKED_BY_VOTES: {
+    code: "BAD_REQUEST",
+    message: "A time zone can't be set after votes have been cast",
+  },
+} as const;
+
+function throwLegacyRefusal(code: keyof typeof legacyRefusals): never {
+  throw new TRPCError(legacyRefusals[code]);
+}
+
+async function withLegacyErrors<T>(fn: () => Promise<T>) {
+  try {
+    return await fn();
+  } catch (error) {
+    if (error instanceof AppError) {
+      if (error.code === "CONFERENCING_NOT_CONNECTED") {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Conferencing provider is not connected",
+        });
+      }
+      if (error.code === "NOT_FOUND") {
+        throw new TRPCError({ code: "NOT_FOUND" });
+      }
+    }
+    throw error;
+  }
+}
+
 const logger = createLogger("trpc/polls");
 export const polls = router({
   invites,
+  // Deprecated: kept so a page loaded before createPollAction and
+  // updatePollAction shipped can still save. Remove once those pages have
+  // aged out (one release after the actions ship). Same middleware, input and
+  // response shapes as before; the work is shared with the actions.
+  make: possiblyPublicProcedure
+    .input(createPollSchema)
+    .use(requireUserMiddleware)
+    .use(createRateLimitMiddleware("create_poll", 20, "1 h"))
+    .use(guestPollCreationIpLimit)
+    .mutation(async ({ ctx, input }) => {
+      const activeSpace = ctx.user.isGuest
+        ? null
+        : await getActiveSpaceForUser(ctx.user.id);
+
+      if (!ctx.user.isGuest && !activeSpace) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "You must be a member of a space to create a poll",
+        });
+      }
+
+      const result = await withLegacyErrors(() =>
+        createPollAsUser({
+          user: ctx.user,
+          spaceId: activeSpace?.id ?? null,
+          input,
+        }),
+      );
+
+      if (!result.ok && result.error.code === "TIME_ZONE_REQUIRED") {
+        throwLegacyRefusal(result.error.code);
+      }
+
+      return result as Exclude<
+        typeof result,
+        { error: { code: "TIME_ZONE_REQUIRED" } }
+      >;
+    }),
+  // Deprecated: see `make`.
+  modify: possiblyPublicProcedure
+    .input(updatePollSchema)
+    .use(requireUserMiddleware)
+    .use(createRateLimitMiddleware("update_poll", 10, "1 m"))
+    .mutation(async ({ input, ctx }) => {
+      if (!(await hasPollAdminAccess(input.pollId, ctx.user.id))) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "You do not have permission to update this poll",
+        });
+      }
+
+      const result = await withLegacyErrors(() =>
+        updatePollAsUser({ user: ctx.user, input }),
+      );
+
+      if (!result.ok && result.error.code !== "INAPPROPRIATE_CONTENT") {
+        throwLegacyRefusal(result.error.code);
+      }
+
+      return result.ok
+        ? { ok: true as const }
+        : {
+            ok: false as const,
+            error: { code: "INAPPROPRIATE_CONTENT" as const },
+          };
+    }),
   // END LEGACY ROUTES
   get: publicProcedure
     .input(
