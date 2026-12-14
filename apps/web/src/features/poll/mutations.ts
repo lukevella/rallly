@@ -6,7 +6,6 @@ import type { WideEvent } from "@rallly/logger";
 import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
 import { nanoid } from "@rallly/utils/nanoid";
 import { revalidatePath } from "next/cache";
-import { after } from "next/server";
 import { getInstanceBranding } from "@/emails/branding";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { getPollChanges } from "@/features/activity/utils";
@@ -1305,9 +1304,9 @@ export async function limitPollUpdate({
 
 /**
  * Creates a poll for a user who may create one in `spaceId` (null for a
- * guest): moderation, the conferencing check, the write, the new poll email
- * and analytics. Expected refusals come back as values. Authorization and
- * resolving the space are the caller's.
+ * guest): moderation, the conferencing check, the write and analytics.
+ * Expected refusals come back as values. Authorization, resolving the space
+ * and sending `sendPollCreatedEmail` are the caller's.
  */
 export async function createPollAsUser({
   user,
@@ -1386,33 +1385,6 @@ export async function createPollAsUser({
 
   const { poll, kind, displayTimeZone } = result;
 
-  if (!user.isGuest) {
-    // Read after the save, so the email goes to the address the account
-    // has now.
-    const creator = await prisma.user.findUnique({
-      select: { email: true, name: true },
-      where: { id: user.id },
-    });
-
-    if (creator) {
-      const adminLink = absoluteUrl(`/polls/${poll.id}`);
-      const participantLink = shortUrl(`/invite/${poll.id}`);
-      after(async () =>
-        sendNewPollEmail({
-          to: creator.email,
-          locale: user.locale ?? undefined,
-          branding: await getInstanceBranding(),
-          props: {
-            title: poll.title,
-            name: creator.name,
-            adminLink,
-            participantLink,
-          },
-        }),
-      );
-    }
-  }
-
   identifyGroup({
     groupType: "poll",
     groupKey: poll.id,
@@ -1460,7 +1432,7 @@ export async function createPollAsUser({
     },
   });
 
-  return { ok: true as const, data: { id: poll.id } };
+  return { ok: true as const, data: { id: poll.id }, title: poll.title };
 }
 
 /**
@@ -1651,4 +1623,41 @@ export async function updatePollAsUser({
   }
 
   return { ok: true as const };
+}
+
+/**
+ * Tells a registered creator their poll is ready, at the address the account
+ * has when it sends. Does nothing when the account is gone.
+ */
+export async function sendPollCreatedEmail({
+  userId,
+  locale,
+  pollId,
+  title,
+}: {
+  userId: string;
+  locale?: string | null;
+  pollId: string;
+  title: string;
+}) {
+  const creator = await prisma.user.findUnique({
+    select: { email: true, name: true },
+    where: { id: userId },
+  });
+
+  if (!creator) {
+    return;
+  }
+
+  await sendNewPollEmail({
+    to: creator.email,
+    locale: locale ?? undefined,
+    branding: await getInstanceBranding(),
+    props: {
+      title,
+      name: creator.name,
+      adminLink: absoluteUrl(`/polls/${pollId}`),
+      participantLink: shortUrl(`/invite/${pollId}`),
+    },
+  });
 }

@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { hasPollAdminAccess } from "@/features/poll/data";
 import {
   adoptOrphanedPolls,
@@ -11,6 +12,7 @@ import {
   deletePolls,
   limitPollCreation,
   limitPollUpdate,
+  sendPollCreatedEmail,
   setPollMuted,
   updatePollAsUser,
 } from "@/features/poll/mutations";
@@ -242,11 +244,29 @@ export const createPollAction = pollEditorActionClient
       });
     }
 
-    return createPollAsUser({
+    const result = await createPollAsUser({
       user: ctx.user,
       spaceId: activeSpace?.id ?? null,
       input,
     });
+
+    if (!result.ok) {
+      return result;
+    }
+
+    if (!ctx.user.isGuest) {
+      const { id: userId, locale } = ctx.user;
+      after(() =>
+        sendPollCreatedEmail({
+          userId,
+          locale,
+          pollId: result.data.id,
+          title: result.title,
+        }),
+      );
+    }
+
+    return { ok: true as const, data: result.data };
   });
 
 export const updatePollAction = pollEditorActionClient

@@ -3,6 +3,7 @@ import { createLogger } from "@rallly/logger";
 import { shortUrl } from "@rallly/utils/absolute-url";
 import { nanoid } from "@rallly/utils/nanoid";
 import { TRPCError } from "@trpc/server";
+import { after } from "next/server";
 import * as z from "zod";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { resolveSpaceTier } from "@/features/billing/utils";
@@ -13,6 +14,7 @@ import {
   createPollAsUser,
   limitPollCreation,
   limitPollUpdate,
+  sendPollCreatedEmail,
   updatePollAsUser,
 } from "@/features/poll/mutations";
 import { schedulePoll } from "@/features/poll/schedule/mutations";
@@ -151,14 +153,29 @@ export const polls = router({
         }),
       );
 
-      if (!result.ok && result.error.code === "TIME_ZONE_REQUIRED") {
-        throwLegacyRefusal(result.error.code);
+      if (!result.ok) {
+        if (result.error.code === "TIME_ZONE_REQUIRED") {
+          throwLegacyRefusal(result.error.code);
+        }
+        return result as Exclude<
+          typeof result,
+          { error: { code: "TIME_ZONE_REQUIRED" } }
+        >;
       }
 
-      return result as Exclude<
-        typeof result,
-        { error: { code: "TIME_ZONE_REQUIRED" } }
-      >;
+      if (!ctx.user.isGuest) {
+        const { id: userId, locale } = ctx.user;
+        after(() =>
+          sendPollCreatedEmail({
+            userId,
+            locale,
+            pollId: result.data.id,
+            title: result.title,
+          }),
+        );
+      }
+
+      return { ok: true as const, data: result.data };
     }),
   // Deprecated: see `make`.
   modify: possiblyPublicProcedure
