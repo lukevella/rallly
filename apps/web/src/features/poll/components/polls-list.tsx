@@ -227,27 +227,24 @@ function PollRowActions({
                 const toastId = toast.loading(
                   <Trans i18nKey="loading" defaults="Loading..." />,
                 );
-                reopenPoll.mutate(
-                  { pollId: id },
-                  {
-                    onSuccess: (res) => {
-                      const refusal = res && getOpenPollLimitRefusal(res);
-                      if (refusal) {
-                        toast.dismiss(toastId);
-                        showOpenPollLimit("reopen", refusal.usage);
-                        return;
-                      }
-                      toast.success(
-                        <Trans
-                          i18nKey="pollReopened"
-                          defaults="Poll reopened"
-                        />,
-                        { id: toastId },
-                      );
-                    },
-                    onError: () => toast.dismiss(toastId),
-                  },
-                );
+                // Settled from the promise, not per-call callbacks: the
+                // action refreshes the list, which can unmount this row
+                // before those callbacks would run.
+                reopenPoll
+                  .mutateAsync({ pollId: id })
+                  .then((res) => {
+                    const refusal = res && getOpenPollLimitRefusal(res);
+                    if (refusal) {
+                      toast.dismiss(toastId);
+                      showOpenPollLimit("reopen", refusal.usage);
+                      return;
+                    }
+                    toast.success(
+                      <Trans i18nKey="pollReopened" defaults="Poll reopened" />,
+                      { id: toastId },
+                    );
+                  })
+                  .catch(() => toast.dismiss(toastId));
               }}
             >
               <PlayIcon />
