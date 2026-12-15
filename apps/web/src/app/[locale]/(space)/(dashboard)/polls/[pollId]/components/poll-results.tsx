@@ -65,8 +65,13 @@ import { AvailabilityPopover } from "./availability-popover";
 import { ChatBubble } from "./chat-bubble";
 import { FinalizeDialog } from "./finalize-dialog";
 import { PollPanel, PollSectionEmpty } from "./poll-section";
-import type { ResultsView } from "./results-view-cookie";
-import { parseResultsView, RESULTS_VIEW_COOKIE } from "./results-view-cookie";
+import type { ResultsSort, ResultsView } from "./results-view-cookie";
+import {
+  parseResultsSort,
+  parseResultsView,
+  RESULTS_SORT_COOKIE,
+  RESULTS_VIEW_COOKIE,
+} from "./results-view-cookie";
 
 type Option = { id: string; startTime: Date; duration: number };
 type Participant = {
@@ -81,7 +86,7 @@ type Participant = {
 };
 
 type View = ResultsView;
-type Sort = "popularity" | "date";
+type Sort = ResultsSort;
 
 type PollResultsProps = React.ComponentProps<typeof PollResultsContent>;
 
@@ -103,6 +108,7 @@ function PollResultsContent({
   floating,
   canPick,
   savedView,
+  savedSort,
 }: {
   options: Option[];
   participants: Participant[];
@@ -112,30 +118,43 @@ function PollResultsContent({
   canPick: boolean;
   /** The view the host last picked; the URL's `view` overrides it. */
   savedView: View;
+  /** The sort order the host last picked; the URL's `sort` overrides it. */
+  savedSort: Sort;
 }) {
   const { t } = useTranslation();
   const { formatDateTime } = useDateTime();
   const poll = usePoll();
   const searchParams = useSearchParams();
-  const sort: Sort =
-    searchParams.get("sort") === "date" ? "date" : "popularity";
-  const [preferredView, setPreferredView] = React.useState(savedView);
+  // The router can restore a cached page whose props predate the last choice,
+  // so the browser's cookie wins; on the server there is none to read.
+  const [preferredView, setPreferredView] = React.useState(
+    () => parseResultsView(Cookies.get(RESULTS_VIEW_COOKIE)) ?? savedView,
+  );
+  const [preferredSort, setPreferredSort] = React.useState(
+    () => parseResultsSort(Cookies.get(RESULTS_SORT_COOKIE)) ?? savedSort,
+  );
   // Held here because switching to the list unmounts the table.
   const [namesPreference, setNamesPreference] = React.useState<boolean>();
   const view: View =
     parseResultsView(searchParams.get("view")) ?? preferredView;
-  // Client-only display state, so write the URL without a server round trip.
-  const setSearchParam = (
-    name: string,
+  const sort: Sort =
+    parseResultsSort(searchParams.get("sort")) ?? preferredSort;
+  /**
+   * Saves a choice as the default for every poll and drops its URL override,
+   * without a server round trip.
+   */
+  const savePreference = (
+    cookie: string,
+    searchParam: string,
     value: string,
-    defaultValue: string,
   ) => {
+    Cookies.set(cookie, value, {
+      expires: 365,
+      path: "/",
+      sameSite: "lax",
+    });
     const url = new URL(window.location.href);
-    if (value === defaultValue) {
-      url.searchParams.delete(name);
-    } else {
-      url.searchParams.set(name, value);
-    }
+    url.searchParams.delete(searchParam);
     window.history.replaceState(null, "", url);
   };
   const finalizeDialog = useDialog();
@@ -222,14 +241,8 @@ function PollResultsContent({
                 aria-label={t("pollResultsView", { defaultValue: "View" })}
                 value={view}
                 onValueChange={(value) => {
-                  Cookies.set(RESULTS_VIEW_COOKIE, value, {
-                    expires: 365,
-                    path: "/",
-                    sameSite: "lax",
-                  });
+                  savePreference(RESULTS_VIEW_COOKIE, "view", value);
                   setPreferredView(value as View);
-                  // The choice is now the saved default, so the URL drops it.
-                  setSearchParam("view", value, value);
                   posthog?.capture("poll_page:results_view_change", {
                     ...pollEventProperties({
                       pollId: poll.id,
@@ -259,6 +272,8 @@ function PollResultsContent({
                   aria-label={t("pollResultsSort", { defaultValue: "Sort by" })}
                   value={sort}
                   onValueChange={(value) => {
+                    savePreference(RESULTS_SORT_COOKIE, "sort", value);
+                    setPreferredSort(value as Sort);
                     posthog?.capture("poll_page:results_sort_change", {
                       sort: value,
                       ...pollEventProperties({
@@ -266,7 +281,6 @@ function PollResultsContent({
                         spaceId: poll.spaceId,
                       }),
                     });
-                    setSearchParam("sort", value as Sort, "popularity");
                   }}
                 >
                   <SegmentedControlItem

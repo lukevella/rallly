@@ -8,7 +8,9 @@ import { PollResults } from "../components/poll-results";
 import { PollSpaceGate } from "../components/poll-space-gate";
 import { PollStatusCard } from "../components/poll-status-card";
 import {
+  parseResultsSort,
   parseResultsView,
+  RESULTS_SORT_COOKIE,
   RESULTS_VIEW_COOKIE,
 } from "../components/results-view-cookie";
 import Loading from "./loading";
@@ -66,6 +68,10 @@ export default async function Page({
         savedView={
           parseResultsView(cookieStore.get(RESULTS_VIEW_COOKIE)?.value) ??
           "list"
+        }
+        savedSort={
+          parseResultsSort(cookieStore.get(RESULTS_SORT_COOKIE)?.value) ??
+          "popularity"
         }
       />
       <PollExport />
