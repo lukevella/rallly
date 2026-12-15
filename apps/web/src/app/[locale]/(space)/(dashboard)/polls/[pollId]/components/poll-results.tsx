@@ -42,8 +42,8 @@ import {
   EmptyStateTitle,
 } from "@/components/empty-state";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
-import { AddToContactsMenuItem } from "@/features/contact/components/add-to-contacts-menu-item";
 import { PollTimesScope, usePoll } from "@/features/poll/client";
+import { AddToContactsMenuItem } from "@/features/poll/components/add-to-contacts-menu-item";
 import { optionZone } from "@/features/poll/components/option-date";
 import {
   CopyEditLinkMenuItem,

@@ -1,12 +1,9 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { getParticipant, hasPollAdminAccess } from "@/features/poll/data";
-import { getActiveSpaceForUser } from "@/features/space/data";
-import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
-import { assertContactsAvailable, getContactsSpaceForUser } from "./data";
+import { getContactsSpaceForUser } from "./data";
 import {
   createContact,
   deleteContact,
@@ -16,9 +13,6 @@ import {
 } from "./mutations";
 import {
   addContactSchema,
-  addParticipantToContactsSchema,
-  CONTACT_NAME_MAX_LENGTH,
-  contactEmailSchema,
   deleteContactSchema,
   deleteContactsSchema,
   importContactsSchema,
@@ -48,66 +42,6 @@ export const createContactAction = authActionClient
           groups: { space: space.id },
         });
       }
-      refresh();
-    }
-
-    return result;
-  });
-
-/**
- * Saves someone who responded to a poll. The name and address are read from
- * the response rather than taken from the caller.
- */
-export const addParticipantToContactsAction = authActionClient
-  .metadata({ actionName: "add_participant_to_contacts" })
-  .inputSchema(addParticipantToContactsSchema)
-  .action(async ({ ctx, parsedInput }) => {
-    const [space, participant] = await Promise.all([
-      getActiveSpaceForUser(ctx.user.id),
-      getParticipant({ participantId: parsedInput.participantId }),
-    ]);
-
-    if (
-      !participant ||
-      !(await hasPollAdminAccess(participant.pollId, ctx.user.id))
-    ) {
-      refresh();
-      return { ok: false, reason: "not_found" } as const;
-    }
-
-    // The active space is shared by every tab, so it can change while the
-    // poll is open; its participants must not land in the other space. Checked
-    // before the gate below, which throws if that space can't use contacts.
-    if (!space || participant.poll.spaceId !== space.id) {
-      refresh();
-      return { ok: false, reason: "space_changed" } as const;
-    }
-
-    assertContactsAvailable(space);
-
-    const email = contactEmailSchema.safeParse(participant.email);
-    if (!email.success) {
-      throw new AppError({
-        code: "FORBIDDEN",
-        message: "Participant has no usable email address",
-      });
-    }
-
-    const result = await createContact({
-      spaceId: space.id,
-      email: email.data,
-      // Responses older than the limit on names can have a longer one.
-      name: participant.name.trim().slice(0, CONTACT_NAME_MAX_LENGTH),
-      source: "response",
-      createdById: ctx.user.id,
-    });
-
-    if (result.ok) {
-      track(ctx.user, {
-        event: "contacts:contact_create",
-        properties: { source: "response", in_group: false },
-        groups: { space: space.id, poll: participant.pollId },
-      });
       refresh();
     }
 

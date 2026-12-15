@@ -6,11 +6,18 @@ import { sendResponseEditLinksEmail } from "@rallly/emails/templates/response-ed
 import { createLogger } from "@rallly/logger";
 import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
 import { Effect } from "effect";
+import { refresh } from "next/cache";
 import { after } from "next/server";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
 import { sendsParticipantEmails } from "@/emails/participants";
 import { env } from "@/env";
 import { resolveSpaceTier } from "@/features/billing/utils";
+import { assertContactsAvailable } from "@/features/contact/data";
+import { createContact } from "@/features/contact/mutations";
+import {
+  CONTACT_NAME_MAX_LENGTH,
+  contactEmailSchema,
+} from "@/features/contact/schema";
 import { chargeEmailBudget } from "@/features/email-budget/mutations";
 import { EmailBudgetStore } from "@/features/email-budget/service";
 import { getNotificationRecipient } from "@/features/notifications/data";
@@ -31,11 +38,13 @@ import {
 } from "@/features/poll/participant/mutations";
 import {
   addParticipantSchema,
+  addParticipantToContactsSchema,
   deleteParticipantSchema,
   renameParticipantSchema,
   requestResponseEditLinksSchema,
   updateParticipantVotesSchema,
 } from "@/features/poll/participant/schema";
+import { getActiveSpaceForUser } from "@/features/space/data";
 import { getLocale } from "@/i18n/server/get-locale";
 import { runtime } from "@/lib/effect/runtime";
 import { AppError } from "@/lib/errors/app-error";
@@ -43,6 +52,7 @@ import { flushPostHog, track, trackSystemEvent } from "@/lib/posthog";
 import { createRateLimitGuard, createRatelimit } from "@/lib/rate-limit";
 import {
   anyUserActionClient,
+  authActionClient,
   createRateLimitMiddleware,
   optionalUserActionClient,
 } from "@/lib/safe-action/server";
@@ -502,4 +512,64 @@ export const requestResponseEditLinksAction = optionalUserActionClient
     });
 
     return { ok: true as const };
+  });
+
+/**
+ * Saves someone who responded to a poll. The name and address are read from
+ * the response rather than taken from the caller.
+ */
+export const addParticipantToContactsAction = authActionClient
+  .metadata({ actionName: "add_participant_to_contacts" })
+  .inputSchema(addParticipantToContactsSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const [space, participant] = await Promise.all([
+      getActiveSpaceForUser(ctx.user.id),
+      getParticipant({ participantId: parsedInput.participantId }),
+    ]);
+
+    if (
+      !participant ||
+      !(await hasPollAdminAccess(participant.pollId, ctx.user.id))
+    ) {
+      refresh();
+      return { ok: false, reason: "not_found" } as const;
+    }
+
+    // The active space is shared by every tab, so it can change while the
+    // poll is open; its participants must not land in the other space. Checked
+    // before the gate below, which throws if that space can't use contacts.
+    if (!space || participant.poll.spaceId !== space.id) {
+      refresh();
+      return { ok: false, reason: "space_changed" } as const;
+    }
+
+    assertContactsAvailable(space);
+
+    const email = contactEmailSchema.safeParse(participant.email);
+    if (!email.success) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "Participant has no usable email address",
+      });
+    }
+
+    const result = await createContact({
+      spaceId: space.id,
+      email: email.data,
+      // Responses older than the limit on names can have a longer one.
+      name: participant.name.trim().slice(0, CONTACT_NAME_MAX_LENGTH),
+      source: "response",
+      createdById: ctx.user.id,
+    });
+
+    if (result.ok) {
+      track(ctx.user, {
+        event: "contacts:contact_create",
+        properties: { source: "response", in_group: false },
+        groups: { space: space.id, poll: participant.pollId },
+      });
+      refresh();
+    }
+
+    return result;
   });

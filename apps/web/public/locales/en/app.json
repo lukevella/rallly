@@ -598,6 +598,7 @@
   "invalidSessionTitle": "Your session is no longer valid",
   "inviteCanceledSuccess": "Invite canceled successfully",
   "inviteDialogAdd": "Add",
+  "inviteDialogAddingGroup": "Adding people from the group…",
   "inviteDialogCsvEmpty": "No email addresses found. Check that the file is a CSV with an email column.",
   "inviteDialogDailyLimit": "{remaining, plural, =0 {You can't send any more invites today} one {You can only send 1 more invite today} other {You can only send # more invites today}}",
   "inviteDialogDownloadTemplate": "Download CSV template",

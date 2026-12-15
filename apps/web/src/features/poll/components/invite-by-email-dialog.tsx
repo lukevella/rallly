@@ -845,9 +845,18 @@ function InviteByEmailForm({
             <Trans i18nKey="inviteDialogImportCsv" defaults="Import CSV file" />
           </Button>
         ) : null}
+        {/* The button's spinner says the same to everyone else. */}
+        <output className="sr-only">
+          {loadingGroupCount > 0 ? (
+            <Trans
+              i18nKey="inviteDialogAddingGroup"
+              defaults="Adding people from the group…"
+            />
+          ) : null}
+        </output>
         <Button
           variant="primary"
-          loading={sendInvites.isPending}
+          loading={sendInvites.isPending || loadingGroupCount > 0}
           disabled={
             isDisabled ||
             loadingGroupCount > 0 ||
