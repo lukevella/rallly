@@ -3,6 +3,7 @@ import * as z from "zod";
 import { hasPollAdminAccess } from "@/features/poll/data";
 import { INVITEE_QUERY_MAX_LENGTH } from "@/features/poll/invite/constants";
 import {
+  listContactGroupInvitees,
   listInviteSuggestions,
   listPollInvites,
 } from "@/features/poll/invite/data";
@@ -25,7 +26,7 @@ export const invites = router({
         toPollInviteListItem({ pollId: input.pollId, invite }),
       );
     }),
-  // People to suggest when inviting to this poll.
+  // People and contact groups to suggest when inviting to this poll.
   suggestions: privateProcedure
     .input(
       z.object({
@@ -42,6 +43,20 @@ export const invites = router({
         pollId: input.pollId,
         user: { id: ctx.user.id, email: ctx.user.email },
         query: escapeLikePattern(input.query) || undefined,
+      });
+    }),
+  // Who picking a contact group adds to the list. Null when it is gone.
+  groupInvitees: privateProcedure
+    .input(z.object({ pollId: z.string(), groupId: z.string() }))
+    .query(async ({ ctx, input }) => {
+      if (!(await hasPollAdminAccess(input.pollId, ctx.user.id))) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Poll not found" });
+      }
+
+      return listContactGroupInvitees({
+        pollId: input.pollId,
+        groupId: input.groupId,
+        userId: ctx.user.id,
       });
     }),
 });

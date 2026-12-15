@@ -602,6 +602,8 @@
   "inviteDialogDownloadTemplate": "Download CSV template",
   "inviteDialogEmails": "Email addresses",
   "inviteDialogEmailsPlaceholder": "Paste or enter emails here",
+  "inviteDialogGroupSize": "{count, plural, one {# person} other {# people}}",
+  "inviteDialogGroupsPlaceholder": "Enter a name, group or email",
   "inviteDialogImportCsv": "Import CSV file",
   "inviteDialogImportCsvHint": "Drop a file or click here to choose one.",
   "inviteDialogInvalidEmail": "Enter a valid email address",

@@ -4,6 +4,7 @@ import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { cn, passwordManagerIgnoreProps } from "@rallly/ui";
 import { Autocomplete, AutocompleteInput } from "@rallly/ui/autocomplete";
+import { Avatar, AvatarFallback } from "@rallly/ui/avatar";
 import { Button } from "@rallly/ui/button";
 import {
   ComboboxContent,
@@ -20,7 +21,12 @@ import {
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
 import { keepPreviousData, useMutation } from "@tanstack/react-query";
-import { DownloadIcon, FileSpreadsheetIcon, XIcon } from "lucide-react";
+import {
+  DownloadIcon,
+  FileSpreadsheetIcon,
+  UsersIcon,
+  XIcon,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import React from "react";
 import { showPayWall } from "@/features/billing/client";
@@ -36,6 +42,7 @@ import { inviteeEmailSchema } from "@/features/poll/invite/schema";
 import type {
   EmailInviteUsage,
   InviteeSource,
+  InviteSuggestions,
   PollInvitee,
 } from "@/features/poll/invite/types";
 import {
@@ -50,6 +57,12 @@ import { trpc } from "@/trpc/client";
 
 const MAX_CSV_FILE_SIZE = 1024 * 1024;
 const SUGGESTIONS_DEBOUNCE_MS = 150;
+
+const NO_SUGGESTIONS: InviteSuggestions = {
+  people: [],
+  groups: [],
+  hasContacts: false,
+};
 
 const csvTemplateUrl = `data:text/csv;charset=utf-8,${encodeURIComponent(
   toCsv([
@@ -72,8 +85,8 @@ type RecipientProblem =
 
 /**
  * Invites people to a poll by email: typed, pasted, from a CSV file or picked
- * from the people in other polls. Nothing is sent until the host has seen
- * the list. Open it with `useSharePollDialog`.
+ * from contacts, contact groups and the people in other polls. Nothing is
+ * sent until the host has seen the list. Open it with `useSharePollDialog`.
  */
 export function InviteByEmailDialog({
   pollId,
@@ -192,29 +205,41 @@ function InviteByEmailForm({
   const query = draft.trim();
   const debouncedQuery = useDebouncedValue(query, SUGGESTIONS_DEBOUNCE_MS);
   const isSearchable = debouncedQuery.length <= INVITEE_QUERY_MAX_LENGTH;
-  const { data: recentPeople = [], isSuccess: isRecentLoaded } =
+  const { data: recent = NO_SUGGESTIONS, isSuccess: isRecentLoaded } =
     trpc.polls.invites.suggestions.useQuery({ pollId, query: "" });
-  const { data: foundPeople = [], isPlaceholderData } =
+  const { data: found = NO_SUGGESTIONS, isPlaceholderData } =
     trpc.polls.invites.suggestions.useQuery(
       { pollId, query: debouncedQuery },
       { enabled: isSearchable, placeholderData: keepPreviousData },
     );
   const isCurrent = debouncedQuery === query && !isPlaceholderData;
   const listed = new Set(recipients.map(({ email }) => email));
-  const suggestions = (query ? foundPeople : recentPeople)
-    .filter(
-      ({ email, name }) =>
-        !listed.has(email) &&
-        // Until the search catches up, narrow what is already here.
-        (!query ||
-          isCurrent ||
-          `${name ?? ""}\n${email}`
-            .toLowerCase()
-            .includes(query.toLowerCase())),
-    )
-    .map((invitee) => ({ ...invitee, existing: getExisting(invitee.email) }))
-    // Someone who can't be invited is worth showing only when searched for.
-    .filter(({ existing }) => query || !existing);
+  // Until the search catches up, narrow what is already here.
+  const matches = (text: string) =>
+    !query || isCurrent || text.toLowerCase().includes(query.toLowerCase());
+  const suggested = query ? found : recent;
+  const suggestions = [
+    ...suggested.groups
+      .filter(({ name }) => matches(name))
+      .map((group) => ({
+        type: "group" as const,
+        value: `group:${group.id}`,
+        group,
+      })),
+    ...suggested.people
+      .filter(
+        ({ email, name }) =>
+          !listed.has(email) && matches(`${name ?? ""}\n${email}`),
+      )
+      .map((invitee) => ({
+        type: "person" as const,
+        value: invitee.email,
+        invitee,
+        existing: getExisting(invitee.email),
+      }))
+      // Someone who can't be invited is worth showing only when searched for.
+      .filter(({ existing }) => query || !existing),
+  ];
 
   const isOverAllowance = remaining !== null && sendable.length > remaining;
 
@@ -329,7 +354,11 @@ function InviteByEmailForm({
         next.set(email, recipient);
       }
     }
-    if (next.size > MAX_EMAIL_INVITES_PER_BATCH) {
+    // Those who can't be invited again are listed but take up no room.
+    const newCount = [...next.keys()].filter(
+      (email) => !getExisting(email),
+    ).length;
+    if (newCount > MAX_EMAIL_INVITES_PER_BATCH) {
       setError(
         t("inviteDialogTooMany", {
           defaultValue: "You can invite up to {max, number} people at a time",
@@ -341,6 +370,36 @@ function InviteByEmailForm({
     setError(null);
     updateRecipients([...next.values()]);
     return true;
+  };
+
+  const utils = trpc.useUtils();
+  const [isAddingGroup, setIsAddingGroup] = React.useState(false);
+  const addGroup = async (groupId: string) => {
+    setDraft("");
+    setError(null);
+    // Out of the way of the people it adds, to look through before sending.
+    setIsSuggesting(false);
+    setIsAddingGroup(true);
+    try {
+      const invitees = await utils.polls.invites.groupInvitees.fetch(
+        { pollId, groupId },
+        // Someone may have joined or left since it was last picked.
+        { staleTime: 0 },
+      );
+      if (invitees) {
+        addRecipients(invitees, "contact_group");
+      } else {
+        setError(
+          t("contactGroupNotFound", {
+            defaultValue: "This group no longer exists",
+          }),
+        );
+      }
+    } catch {
+      // The query cache toasts the error
+    } finally {
+      setIsAddingGroup(false);
+    }
   };
 
   /** Adds the addresses in the text and leaves the rest in the field to fix. */
@@ -405,7 +464,9 @@ function InviteByEmailForm({
         source,
       })),
       hasSuggestions: isRecentLoaded
-        ? recentPeople.some(({ email }) => !getExisting(email))
+        ? recent.groups.length > 0 ||
+          recent.hasContacts ||
+          recent.people.some(({ email }) => !getExisting(email))
         : undefined,
     });
   };
@@ -480,7 +541,7 @@ function InviteByEmailForm({
               // of filling the field.
               mode="none"
               items={suggestions}
-              itemToStringValue={({ email }) => email}
+              itemToStringValue={({ value }) => value}
               openOnInputClick
               // So Enter adds what was typed unless a suggestion was chosen
               // with the arrow keys.
@@ -495,17 +556,16 @@ function InviteByEmailForm({
               value={draft}
               onValueChange={(value, { reason }) => {
                 if (reason === "item-press") {
-                  const invitee = suggestions.find(
-                    ({ email }) => email === value,
+                  const picked = suggestions.find(
+                    (suggestion) => suggestion.value === value,
                   );
-                  if (
-                    invitee &&
-                    addRecipients(
-                      [{ email: invitee.email, name: invitee.name }],
-                      invitee.source,
-                    )
-                  ) {
-                    setDraft("");
+                  if (picked?.type === "group") {
+                    void addGroup(picked.group.id);
+                  } else if (picked) {
+                    const { email, name, source } = picked.invitee;
+                    if (addRecipients([{ email, name }], source)) {
+                      setDraft("");
+                    }
                   }
                   return;
                 }
@@ -529,13 +589,17 @@ function InviteByEmailForm({
                 spellCheck={false}
                 {...passwordManagerIgnoreProps}
                 placeholder={
-                  recentPeople.length > 0
-                    ? t("inviteDialogPeoplePlaceholder", {
-                        defaultValue: "Enter a name or email",
+                  recent.groups.length > 0
+                    ? t("inviteDialogGroupsPlaceholder", {
+                        defaultValue: "Enter a name, group or email",
                       })
-                    : t("inviteDialogEmailsPlaceholder", {
-                        defaultValue: "Paste or enter emails here",
-                      })
+                    : recent.people.length > 0 || recent.hasContacts
+                      ? t("inviteDialogPeoplePlaceholder", {
+                          defaultValue: "Enter a name or email",
+                        })
+                      : t("inviteDialogEmailsPlaceholder", {
+                          defaultValue: "Paste or enter emails here",
+                        })
                 }
                 disabled={isDisabled}
                 aria-invalid={error && draft ? true : undefined}
@@ -567,21 +631,35 @@ function InviteByEmailForm({
               {/* As wide as the list it covers. */}
               <ComboboxContent anchor={fieldRowRef}>
                 <ComboboxList className="max-h-[min(--spacing(62),var(--available-height))]">
-                  {(invitee: (typeof suggestions)[number]) => (
+                  {(suggestion: (typeof suggestions)[number]) => (
                     <ComboboxItem
-                      key={invitee.email}
-                      value={invitee}
-                      disabled={invitee.existing !== null}
+                      key={suggestion.value}
+                      value={suggestion}
+                      disabled={
+                        suggestion.type === "person" &&
+                        suggestion.existing !== null
+                      }
                       // Fades the person but not the reason they can't be picked.
                       className="gap-3 px-2 hover:bg-popover-accent data-disabled:opacity-100 data-disabled:[&>:not(:last-child)]:opacity-50"
                     >
-                      <InviteeIdentity
-                        email={invitee.email}
-                        name={invitee.name}
-                      />
-                      {invitee.existing ? (
-                        <RecipientProblemLabel problem={invitee.existing} />
-                      ) : null}
+                      {suggestion.type === "group" ? (
+                        <GroupIdentity
+                          name={suggestion.group.name}
+                          contactCount={suggestion.group.contactCount}
+                        />
+                      ) : (
+                        <>
+                          <InviteeIdentity
+                            email={suggestion.invitee.email}
+                            name={suggestion.invitee.name}
+                          />
+                          {suggestion.existing ? (
+                            <RecipientProblemLabel
+                              problem={suggestion.existing}
+                            />
+                          ) : null}
+                        </>
+                      )}
                     </ComboboxItem>
                   )}
                 </ComboboxList>
@@ -743,7 +821,12 @@ function InviteByEmailForm({
         <Button
           variant="primary"
           loading={sendInvites.isPending}
-          disabled={isDisabled || sendable.length === 0 || isOverAllowance}
+          disabled={
+            isDisabled ||
+            isAddingGroup ||
+            sendable.length === 0 ||
+            isOverAllowance
+          }
           aria-describedby={
             isOverAllowance ? "invite-dialog-over-allowance" : undefined
           }
@@ -756,6 +839,35 @@ function InviteByEmailForm({
           />
         </Button>
       </DialogFooter>
+    </>
+  );
+}
+
+/** Takes the same shape as a person, so both line up in one list. */
+function GroupIdentity({
+  name,
+  contactCount,
+}: {
+  name: string;
+  contactCount: number;
+}) {
+  return (
+    <>
+      <Avatar aria-hidden="true">
+        <AvatarFallback>
+          <UsersIcon className="size-4" />
+        </AvatarFallback>
+      </Avatar>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm">{name}</span>
+        <span className="block truncate text-muted-foreground text-xs">
+          <Trans
+            i18nKey="inviteDialogGroupSize"
+            defaults="{count, plural, one {# person} other {# people}}"
+            values={{ count: contactCount }}
+          />
+        </span>
+      </span>
     </>
   );
 }
