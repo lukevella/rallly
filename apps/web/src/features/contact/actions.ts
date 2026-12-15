@@ -6,7 +6,7 @@ import { getActiveSpaceForUser } from "@/features/space/data";
 import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
-import { getContactsSpaceForUser } from "./data";
+import { assertContactsAvailable, getContactsSpaceForUser } from "./data";
 import {
   createContact,
   deleteContact,
@@ -62,7 +62,7 @@ export const addParticipantToContactsAction = authActionClient
   .metadata({ actionName: "add_participant_to_contacts" })
   .inputSchema(addParticipantToContactsSchema)
   .action(async ({ ctx, parsedInput }) => {
-    const [activeSpace, participant] = await Promise.all([
+    const [space, participant] = await Promise.all([
       getActiveSpaceForUser(ctx.user.id),
       getParticipant({ participantId: parsedInput.participantId }),
     ]);
@@ -78,12 +78,12 @@ export const addParticipantToContactsAction = authActionClient
     // The active space is shared by every tab, so it can change while the
     // poll is open; its participants must not land in the other space. Checked
     // before the gate below, which throws if that space can't use contacts.
-    if (participant.poll.spaceId !== activeSpace?.id) {
+    if (!space || participant.poll.spaceId !== space.id) {
       refresh();
       return { ok: false, reason: "space_changed" } as const;
     }
 
-    const space = await getContactsSpaceForUser(ctx.user.id);
+    assertContactsAvailable(space);
 
     const email = contactEmailSchema.safeParse(participant.email);
     if (!email.success) {
