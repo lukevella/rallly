@@ -33,12 +33,28 @@ export type InviteeSource =
   | "manual"
   | "csv"
   | "past_invitee"
-  | "past_participant";
+  | "past_participant"
+  | "contact"
+  | "contact_group";
 
-/** Someone from another poll the host may want to invite to this one. */
+/** A contact, or someone from another poll, the host may want to invite. */
 export type InviteSuggestion = PollInvitee & {
-  /** `past_participant` when they responded without ever being invited. */
-  source: Extract<InviteeSource, "past_invitee" | "past_participant">;
+  /**
+   * `contact` whether or not they were in another poll; `past_participant`
+   * when they responded without ever being invited.
+   */
+  source: Extract<
+    InviteeSource,
+    "contact" | "past_invitee" | "past_participant"
+  >;
+};
+
+export type InviteSuggestions = {
+  people: InviteSuggestion[];
+  /** Contact groups, which are invited as one. */
+  groups: { id: string; name: string; contactCount: number }[];
+  /** Whether searching can find contacts, who aren't listed without a query. */
+  hasContacts: boolean;
 };
 
 export type BallotVote = "yes" | "ifNeedBe" | "no";

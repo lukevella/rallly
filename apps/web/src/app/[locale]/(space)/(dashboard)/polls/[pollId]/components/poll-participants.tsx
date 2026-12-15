@@ -18,7 +18,7 @@ import {
   EmptyStateTitle,
 } from "@/components/empty-state";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
-import { AddToContactsMenuItem } from "@/features/contact/components/add-to-contacts-menu-item";
+import { AddToContactsMenuItem } from "@/features/poll/components/add-to-contacts-menu-item";
 import {
   CopyEditLinkMenuItem,
   DeleteParticipantModal,

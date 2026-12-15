@@ -56,3 +56,7 @@ export const requestResponseEditLinksSchema = z.object({
   pollId: z.string(),
   email: z.string().trim().pipe(z.email()),
 });
+
+export const addParticipantToContactsSchema = z.object({
+  participantId: z.string().min(1),
+});

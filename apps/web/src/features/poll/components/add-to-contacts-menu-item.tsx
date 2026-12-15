@@ -5,12 +5,12 @@ import { DropdownMenuItem } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
 import { useMutation } from "@tanstack/react-query";
 import { ContactRoundIcon } from "lucide-react";
+import { contactEmailSchema } from "@/features/contact/schema";
+import { canUseContacts } from "@/features/contact/utils";
+import { addParticipantToContactsAction } from "@/features/poll/participant/actions";
 import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useFeatureFlag } from "@/lib/feature-flags/client";
-import { addParticipantToContactsAction } from "../actions";
-import { contactEmailSchema } from "../schema";
-import { canUseContacts } from "../utils";
 
 /**
  * Saves someone who responded to a poll as a contact. Left out where the

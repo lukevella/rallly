@@ -2,11 +2,21 @@ import "server-only";
 
 import { Prisma, prisma } from "@rallly/database";
 import { resolveSpaceTier } from "@/features/billing/utils";
+import {
+  findContactsSpace,
+  hasContacts,
+  listContactsByEmail,
+  searchContacts,
+} from "@/features/contact/data";
+import {
+  getContactGroupMembers,
+  searchContactGroups,
+} from "@/features/contact/group/data";
 import { getInstancePolicy } from "@/features/instance-policy/data";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { FREE_EMAIL_INVITES_SINCE, INVITE_SUGGESTION_LIMIT } from "./constants";
-import type { BallotSource, InviteSuggestion, PollInvitee } from "./types";
-import { rankEmails, toInviteSuggestions } from "./utils";
+import type { BallotSource, InviteSuggestions, PollInvitee } from "./types";
+import { rankEmails, toInviteeName, toInviteSuggestions } from "./utils";
 
 /**
  * What the owner has spent of their free email invites, across every free
@@ -241,8 +251,9 @@ export async function getBallotSource({
 
 /**
  * People invited to, or who left their email on, the other polls this user can
- * see in the poll's space, most recent first. Without a query, those already
- * in this poll are left out. Callers prove poll access before calling.
+ * see in the poll's space, most recent first, and the space's contact groups.
+ * Without a query, those already in this poll are left out; with one, contacts
+ * it matches come after. Callers prove poll access before calling.
  */
 export async function listInviteSuggestions({
   pollId,
@@ -253,7 +264,7 @@ export async function listInviteSuggestions({
   user: { id: string; email: string };
   /** Escaped for LIKE. Matches any part of a name or the address. */
   query?: string;
-}): Promise<InviteSuggestion[]> {
+}): Promise<InviteSuggestions> {
   const [poll, { spacesAlwaysShared }] = await Promise.all([
     prisma.poll.findUnique({
       where: { id: pollId },
@@ -270,8 +281,12 @@ export async function listInviteSuggestions({
     getInstancePolicy(),
   ]);
   if (!poll) {
-    return [];
+    return { people: [], groups: [], hasContacts: false };
   }
+
+  const contactsSpace = poll.spaceId
+    ? await findContactsSpace({ spaceId: poll.spaceId, userId: user.id })
+    : null;
 
   // Members only see each other's polls, and so the people in them, in a
   // shared space. A poll outside any space is its creator's.
@@ -298,7 +313,7 @@ export async function listInviteSuggestions({
   const existing = [...poll.invites, ...poll.participants].flatMap(
     ({ email }) => email ?? [],
   );
-  const [invited, responded] = await Promise.all([
+  const [invited, responded, matchedContacts] = await Promise.all([
     prisma.pollInvite.groupBy({
       by: ["email"],
       where: {
@@ -328,8 +343,15 @@ export async function listInviteSuggestions({
       orderBy: [{ _max: { createdAt: "desc" } }, { email: "asc" }],
       take: INVITE_SUGGESTION_LIMIT,
     }),
+    contactsSpace && query
+      ? searchContacts({
+          spaceId: contactsSpace.id,
+          query,
+          limit: INVITE_SUGGESTION_LIMIT,
+        })
+      : [],
   ]);
-  const emails = rankEmails(
+  const pastEmails = rankEmails(
     [
       ...invited,
       // Also when they responded signed out.
@@ -339,26 +361,76 @@ export async function listInviteSuggestions({
     ].flatMap(({ email, _max }) =>
       email && _max.createdAt ? [{ email, lastSeenAt: _max.createdAt }] : [],
     ),
-  ).slice(0, INVITE_SUGGESTION_LIMIT);
+  );
+  const emails = [
+    ...new Set([
+      ...pastEmails,
+      ...matchedContacts.map(({ email }) => email.toLowerCase()),
+    ]),
+  ].slice(0, INVITE_SUGGESTION_LIMIT);
 
-  const [invites, participants] = await Promise.all([
-    prisma.pollInvite.findMany({
-      where: { ...visibleInvite, email: { in: emails } },
-      select: {
-        email: true,
-        name: true,
-        participant: { select: { name: true } },
-      },
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.participant.findMany({
-      where: {
-        ...visibleParticipant,
-        email: { in: emails, mode: "insensitive" },
-      },
-      select: { email: true, name: true },
-      orderBy: { createdAt: "desc" },
-    }),
-  ]);
-  return toInviteSuggestions({ emails, invites, participants });
+  const [invites, participants, contacts, groups, canFindContacts] =
+    await Promise.all([
+      prisma.pollInvite.findMany({
+        where: { ...visibleInvite, email: { in: emails } },
+        select: {
+          email: true,
+          name: true,
+          participant: { select: { name: true } },
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.participant.findMany({
+        where: {
+          ...visibleParticipant,
+          email: { in: emails, mode: "insensitive" },
+        },
+        select: { email: true, name: true },
+        orderBy: { createdAt: "desc" },
+      }),
+      contactsSpace
+        ? listContactsByEmail({ spaceId: contactsSpace.id, emails })
+        : [],
+      contactsSpace
+        ? searchContactGroups({ spaceId: contactsSpace.id, query })
+        : [],
+      contactsSpace ? hasContacts({ spaceId: contactsSpace.id }) : false,
+    ]);
+  return {
+    people: toInviteSuggestions({ emails, contacts, invites, participants }),
+    groups,
+    hasContacts: canFindContacts,
+  };
+}
+
+/**
+ * Everyone in a contact group of the poll's space, or null when there is no
+ * such group for this user. Callers prove poll access before calling.
+ */
+export async function listContactGroupInvitees({
+  pollId,
+  groupId,
+  userId,
+}: {
+  pollId: string;
+  groupId: string;
+  userId: string;
+}): Promise<PollInvitee[] | null> {
+  const poll = await prisma.poll.findUnique({
+    where: { id: pollId },
+    select: { spaceId: true },
+  });
+  const space = poll?.spaceId
+    ? await findContactsSpace({ spaceId: poll.spaceId, userId })
+    : null;
+  if (!space) {
+    return null;
+  }
+  const members = await getContactGroupMembers({ spaceId: space.id, groupId });
+  return (
+    members?.map(({ email, name }) => ({
+      email: email.toLowerCase(),
+      name: toInviteeName(name),
+    })) ?? null
+  );
 }
