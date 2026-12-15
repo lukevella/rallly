@@ -22,6 +22,7 @@ import {
   listParticipantIdsByToken,
 } from "@/features/poll/data";
 import { getPollInvitePath } from "@/features/poll/invite/utils";
+import { revalidatePollPages } from "@/features/poll/mutations";
 import {
   addParticipant,
   deleteParticipant,
@@ -93,6 +94,8 @@ async function authorizeParticipantEdit({
   }
 
   if (participant.poll.status !== "open") {
+    // The page that sent this still shows the poll as open.
+    revalidatePollPages();
     return { ok: false as const, reason: "closed" as const };
   }
 

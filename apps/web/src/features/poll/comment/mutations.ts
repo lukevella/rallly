@@ -107,6 +107,8 @@ export async function addComment({
     return { ok: true, comment };
   } catch (error) {
     if (error instanceof CommentRefusedError) {
+      // The page that sent this is stale, so show it the poll as it is now.
+      revalidatePollPages();
       return { ok: false, reason: error.reason };
     }
     throw error;

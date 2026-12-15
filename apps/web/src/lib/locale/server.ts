@@ -24,11 +24,16 @@ export function getLocaleFromRequest(req: NextRequest) {
   return defaultLocale;
 }
 
+// Only on GET. Next treats a cookie set here during a server action as one the
+// action changed, and has the client refetch the page after every action.
 export function setLocaleCookie(
-  _req: NextRequest,
+  req: NextRequest,
   res: NextResponse,
   locale: string,
 ) {
+  if (req.method !== "GET") {
+    return;
+  }
   res.cookies.set(LOCALE_COOKIE_NAME, locale, {
     path: "/",
     domain: cookieDomain,

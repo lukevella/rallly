@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { hasPollAdminAccess } from "@/features/poll/data";
 import { getPollSpaceTier } from "@/features/poll/invite/data";
 import {
@@ -131,6 +132,8 @@ export const revokePollInviteAction = authActionClient
         groups: { poll: pollId },
       },
     );
+
+    refresh();
 
     return result;
   });
