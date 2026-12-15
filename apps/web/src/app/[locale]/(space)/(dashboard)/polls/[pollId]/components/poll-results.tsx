@@ -125,8 +125,14 @@ function PollResultsContent({
   const { formatDateTime } = useDateTime();
   const poll = usePoll();
   const searchParams = useSearchParams();
-  const [preferredView, setPreferredView] = React.useState(savedView);
-  const [preferredSort, setPreferredSort] = React.useState(savedSort);
+  // The router can restore a cached page whose props predate the last choice,
+  // so the browser's cookie wins; on the server there is none to read.
+  const [preferredView, setPreferredView] = React.useState(
+    () => parseResultsView(Cookies.get(RESULTS_VIEW_COOKIE)) ?? savedView,
+  );
+  const [preferredSort, setPreferredSort] = React.useState(
+    () => parseResultsSort(Cookies.get(RESULTS_SORT_COOKIE)) ?? savedSort,
+  );
   // Held here because switching to the list unmounts the table.
   const [namesPreference, setNamesPreference] = React.useState<boolean>();
   const view: View =
