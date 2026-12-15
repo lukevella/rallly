@@ -9,6 +9,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -25,11 +26,17 @@ import { createContactSchema } from "../schema";
 
 type EditableContact = { id: string; email: string; name: string };
 
-/** Adds a contact, or edits `contact` when one is given. */
+/**
+ * Adds a contact, to `group` as well when one is given, or edits `contact`.
+ */
 export function ContactFormDialog({
   contact,
+  group,
   ...dialogProps
-}: DialogProps & { contact?: EditableContact }) {
+}: DialogProps & {
+  contact?: EditableContact;
+  group?: { id: string; name: string };
+}) {
   return (
     <Dialog {...dialogProps}>
       <DialogContent size="sm">
@@ -41,11 +48,21 @@ export function ContactFormDialog({
               <Trans i18nKey="addContact" defaults="Add contact" />
             )}
           </DialogTitle>
+          {group ? (
+            <DialogDescription>
+              <Trans
+                i18nKey="addContactToGroupDescription"
+                defaults="They will be added to {group}."
+                values={{ group: group.name }}
+              />
+            </DialogDescription>
+          ) : null}
         </DialogHeader>
         {/* Mounted only while open, so every opening starts from the
             contact as it is now rather than as it was first rendered. */}
         <ContactForm
           contact={contact}
+          group={group}
           onDone={() => dialogProps.onOpenChange?.(false)}
         />
       </DialogContent>
@@ -55,9 +72,11 @@ export function ContactFormDialog({
 
 function ContactForm({
   contact,
+  group,
   onDone,
 }: {
   contact?: EditableContact;
+  group?: { id: string; name: string };
   onDone: () => void;
 }) {
   const { t } = useTranslation();
@@ -88,9 +107,22 @@ function ContactForm({
                 id: contact.id,
                 ...values,
               })
-            : await createContact.mutateAsync(values);
+            : await createContact.mutateAsync({
+                ...values,
+                groupId: group?.id,
+              });
 
           if (result.ok) {
+            if (group && "created" in result && !result.created) {
+              toast.success(
+                t("existingContactAddedToGroup", {
+                  defaultValue:
+                    "{email} was already a contact and is now in {group}",
+                  email: values.email,
+                  group: group.name,
+                }),
+              );
+            }
             onDone();
             return;
           }
@@ -101,6 +133,15 @@ function ContactForm({
                 defaultValue: "A contact with this email already exists",
               }),
             });
+            return;
+          }
+
+          if (result.reason === "group_not_found") {
+            toast.error(
+              t("contactGroupNotFound", {
+                defaultValue: "This group no longer exists",
+              }),
+            );
             return;
           }
 

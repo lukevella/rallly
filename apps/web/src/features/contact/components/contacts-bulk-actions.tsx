@@ -1,0 +1,190 @@
+"use client";
+
+import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
+import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@rallly/ui/dropdown-menu";
+import { toast } from "@rallly/ui/sonner";
+import { useMutation } from "@tanstack/react-query";
+import { FolderMinusIcon, FolderPlusIcon, PlusIcon } from "lucide-react";
+import { useListSelection } from "@/components/list-selection";
+import { Trans, useTranslation } from "@/i18n/client";
+import { useContactsNavigation, useGetContactSelection } from "../client";
+import {
+  addContactsToGroupAction,
+  removeContactsFromGroupAction,
+} from "../group/actions";
+import { ContactGroupFormDialog } from "../group/components/contact-group-form-dialog";
+import type { ContactGroupDTO } from "../group/types";
+import { ContactsBulkDelete } from "./contacts-bulk-delete";
+
+/** What can be done with the ticked contacts. */
+export function ContactsBulkActions({
+  spaceId,
+  query,
+  groupIds,
+  groups,
+  total,
+  asOf,
+}: {
+  spaceId: string;
+  query?: string;
+  /** The groups the list is filtered by. */
+  groupIds?: string[];
+  /** Every group in the space. */
+  groups: ContactGroupDTO[];
+  total: number;
+  asOf: Date;
+}) {
+  const { t } = useTranslation();
+  const { isNavigating } = useContactsNavigation();
+  const { clear } = useListSelection();
+  const getSelection = useGetContactSelection({
+    query,
+    groupIds,
+    asOf,
+  });
+  // With several groups there is no telling which one to leave.
+  const group =
+    groupIds?.length === 1
+      ? groups.find(({ id }) => id === groupIds[0])
+      : undefined;
+  const newGroupDialog = useDialog();
+  const addToGroup = useMutation(mutationOptions(addContactsToGroupAction));
+  const removeFromGroup = useMutation(
+    mutationOptions(removeContactsFromGroupAction),
+  );
+  const isPending = addToGroup.isPending || removeFromGroup.isPending;
+  const otherGroups = groups.filter(({ id }) => id !== group?.id);
+
+  const showFailure = (reason: "space_changed" | "not_found") => {
+    toast.error(
+      reason === "not_found"
+        ? t("contactGroupNotFound", {
+            defaultValue: "This group no longer exists",
+          })
+        : t("contactGroupSpaceChanged", {
+            defaultValue: "You switched to another space. Nothing was changed.",
+          }),
+    );
+  };
+
+  const add = async (target: ContactGroupDTO) => {
+    const selection = getSelection();
+    if (!selection) {
+      return;
+    }
+    try {
+      const result = await addToGroup.mutateAsync({
+        spaceId,
+        groupId: target.id,
+        selection,
+      });
+      if (!result.ok) {
+        showFailure(result.reason);
+        return;
+      }
+      clear();
+      toast.success(
+        t("contactsAddedToGroup", {
+          defaultValue:
+            "{count, plural, =0 {Already in {group}} one {# contact added to {group}} other {# contacts added to {group}}}",
+          count: result.count,
+          group: target.name,
+        }),
+      );
+    } catch {
+      // The mutation cache toasts the error
+    }
+  };
+
+  const remove = async (current: ContactGroupDTO) => {
+    const selection = getSelection();
+    if (!selection) {
+      return;
+    }
+    try {
+      const result = await removeFromGroup.mutateAsync({
+        spaceId,
+        groupId: current.id,
+        selection,
+      });
+      if (!result.ok) {
+        showFailure(result.reason);
+        return;
+      }
+      clear();
+      toast.success(
+        t("contactsRemovedFromGroup", {
+          defaultValue:
+            "{count, plural, one {# contact removed from {group}} other {# contacts removed from {group}}}",
+          count: result.count,
+          group: current.name,
+        }),
+      );
+    } catch {
+      // The mutation cache toasts the error
+    }
+  };
+
+  return (
+    <>
+      <ContactsBulkDelete
+        spaceId={spaceId}
+        query={query}
+        groupIds={groupIds}
+        total={total}
+        asOf={asOf}
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="actionBar"
+                disabled={isNavigating || isPending}
+              />
+            }
+          >
+            <FolderPlusIcon />
+            <Trans i18nKey="addToGroup" defaults="Add to group" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="max-h-(--available-height) overflow-y-auto max-sm:w-(--anchor-width) sm:max-w-64">
+            {otherGroups.map((target) => (
+              <DropdownMenuItem key={target.id} onClick={() => add(target)}>
+                <span className="truncate">{target.name}</span>
+              </DropdownMenuItem>
+            ))}
+            {otherGroups.length > 0 ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuItem onClick={() => newGroupDialog.trigger()}>
+              <PlusIcon />
+              <Trans i18nKey="newContactGroup" defaults="New group" />
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {group ? (
+          <Button
+            variant="actionBar"
+            disabled={isNavigating || isPending}
+            onClick={() => remove(group)}
+          >
+            <FolderMinusIcon />
+            <Trans i18nKey="removeFromGroup" defaults="Remove from group" />
+          </Button>
+        ) : null}
+      </ContactsBulkDelete>
+      {/* Outside the bar, which unmounts when the selection clears */}
+      <ContactGroupFormDialog
+        {...newGroupDialog.dialogProps}
+        spaceId={spaceId}
+        getSelection={getSelection}
+        onCreated={clear}
+      />
+    </>
+  );
+}

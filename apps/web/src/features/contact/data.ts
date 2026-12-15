@@ -1,8 +1,36 @@
 import "server-only";
 
+import type { Prisma } from "@rallly/database";
 import { prisma } from "@rallly/database";
+import { getActiveSpaceForUser } from "@/features/space/data";
 import type { AuthorizedSpaceId } from "@/features/space/types";
-import type { ContactDTO } from "./types";
+import { AppError } from "@/lib/errors/app-error";
+import { isFeatureEnabled } from "@/lib/feature-flags/server";
+import type { ContactSelection } from "./schema";
+import type { ContactListItem } from "./types";
+import { canUseContacts } from "./utils";
+
+/**
+ * The active space, for actions. The UI never offers these where contacts
+ * aren't available, so a failed gate is unexpected and throws for the global
+ * error handler.
+ */
+export async function getContactsSpaceForUser(userId: string) {
+  const space = await getActiveSpaceForUser(userId);
+
+  if (!space) {
+    throw new AppError({ code: "NOT_FOUND", message: "Space not found" });
+  }
+
+  if (!isFeatureEnabled("contacts") || !canUseContacts(space)) {
+    throw new AppError({
+      code: "FORBIDDEN",
+      message: "Contacts are not available in this space",
+    });
+  }
+
+  return space;
+}
 
 const contactSelect = {
   id: true,
@@ -10,19 +38,31 @@ const contactSelect = {
   name: true,
 } as const;
 
-/**
- * The contacts a search matches. Shared with bulk delete, so "select all"
- * deletes exactly what the list shows.
- */
-export function contactsWhere({
+/** The contacts a search and group filter match. */
+function contactsWhere({
   spaceId,
   query,
+  groupIds,
+  joinedBy,
 }: {
   spaceId: string;
   query?: string;
-}) {
+  groupIds?: string[];
+  /** Leaves out contacts who joined the groups later. */
+  joinedBy?: Date;
+}): Prisma.ContactWhereInput {
   return {
     spaceId,
+    ...(groupIds
+      ? {
+          groups: {
+            some: {
+              groupId: { in: groupIds },
+              ...(joinedBy ? { createdAt: { lte: joinedBy } } : {}),
+            },
+          },
+        }
+      : {}),
     ...(query
       ? {
           OR: [
@@ -34,26 +74,62 @@ export function contactsWhere({
   };
 }
 
+/**
+ * The contacts a bulk action applies to. "All" uses the list's own filter, so
+ * it covers exactly what the list showed: a contact added, edited or put in
+ * the group since then may never have been on it, so it is left out.
+ */
+export function selectedContactsWhere({
+  spaceId,
+  selection,
+}: {
+  spaceId: string;
+  selection: ContactSelection;
+}): Prisma.ContactWhereInput {
+  if (selection.mode === "some") {
+    return { spaceId, id: { in: selection.ids } };
+  }
+  return {
+    ...contactsWhere({
+      spaceId,
+      query: selection.query,
+      groupIds: selection.groupIds,
+      joinedBy: selection.asOf,
+    }),
+    id: { notIn: selection.excludedIds },
+    updatedAt: { lte: selection.asOf },
+  };
+}
+
 export async function listContacts({
   spaceId,
   query,
+  groupIds,
   page,
   pageSize,
 }: {
   spaceId: AuthorizedSpaceId;
   /** Matches any part of the name or the address, ignoring case. */
   query?: string;
+  /** Only contacts in at least one of these groups. */
+  groupIds?: string[];
   /** Counted from 1. */
   page: number;
   pageSize: number;
 }) {
-  const where = contactsWhere({ spaceId, query });
+  const where = contactsWhere({ spaceId, query, groupIds });
   // Taken before the count, so a contact the count missed is never older.
   const asOf = new Date();
   const [contacts, total] = await Promise.all([
     prisma.contact.findMany({
       where,
-      select: contactSelect,
+      select: {
+        ...contactSelect,
+        groups: {
+          select: { group: { select: { id: true, name: true } } },
+          orderBy: { group: { name: "asc" } },
+        },
+      },
       // The address is unique within the space, so the order is total and
       // pages never overlap.
       orderBy: [{ name: "asc" }, { email: "asc" }],
@@ -64,9 +140,12 @@ export async function listContacts({
   ]);
 
   return {
-    contacts: contacts satisfies ContactDTO[],
+    contacts: contacts.map((contact) => ({
+      ...contact,
+      groups: contact.groups.map(({ group }) => group),
+    })) satisfies ContactListItem[],
     hasNextPage: page * pageSize < total,
-    /** Contacts matching the search, across all pages. */
+    /** Contacts matching the search and groups, across all pages. */
     total,
     /** When the list was read. */
     asOf,

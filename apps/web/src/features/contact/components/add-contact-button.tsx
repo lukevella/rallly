@@ -8,8 +8,11 @@ import { ContactFormDialog } from "./contact-form-dialog";
 
 export function AddContactButton({
   variant = "primary",
+  group,
 }: {
   variant?: "primary" | "default";
+  /** The group being viewed, which the contact joins. */
+  group?: { id: string; name: string };
 }) {
   const dialog = useDialog();
 
@@ -19,7 +22,7 @@ export function AddContactButton({
         <PlusIcon data-icon="inline-start" />
         <Trans i18nKey="addContact" defaults="Add contact" />
       </Button>
-      <ContactFormDialog {...dialog.dialogProps} />
+      <ContactFormDialog {...dialog.dialogProps} group={group} />
     </>
   );
 }

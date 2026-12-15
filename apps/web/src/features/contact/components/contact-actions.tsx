@@ -16,6 +16,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
@@ -24,16 +25,26 @@ import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { useListSelection } from "@/components/list-selection";
 import { Trans, useTranslation } from "@/i18n/client";
 import { deleteContactAction } from "../actions";
+import { ContactGroupFormDialog } from "../group/components/contact-group-form-dialog";
+import { ContactGroupsSubmenu } from "../group/components/contact-groups-submenu";
+import type { ContactGroupDTO } from "../group/types";
+import type { ContactListItem } from "../types";
 import { ContactFormDialog } from "./contact-form-dialog";
 
 export function ContactActions({
   contact,
+  groups,
+  spaceId,
 }: {
-  contact: { id: string; email: string; name: string };
+  contact: ContactListItem;
+  /** Every group in the space. */
+  groups: ContactGroupDTO[];
+  spaceId: string;
 }) {
   const { t } = useTranslation();
   const { forget } = useListSelection();
   const editDialog = useDialog();
+  const newGroupDialog = useDialog();
   const deleteDialog = useDialog();
   const deleteContact = useMutation(
     mutationOptions(deleteContactAction, {
@@ -66,6 +77,13 @@ export function ContactActions({
             <PencilIcon />
             <Trans i18nKey="edit" defaults="Edit" />
           </DropdownMenuItem>
+          <ContactGroupsSubmenu
+            contact={contact}
+            groups={groups}
+            spaceId={spaceId}
+            onNewGroup={() => newGroupDialog.trigger()}
+          />
+          <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
             onClick={() => deleteDialog.trigger()}
@@ -76,6 +94,11 @@ export function ContactActions({
         </DropdownMenuContent>
       </DropdownMenu>
       <ContactFormDialog {...editDialog.dialogProps} contact={contact} />
+      <ContactGroupFormDialog
+        {...newGroupDialog.dialogProps}
+        spaceId={spaceId}
+        getSelection={() => ({ mode: "some", ids: [contact.id] })}
+      />
       <Dialog {...deleteDialog.dialogProps}>
         <DialogContent size="sm">
           <DialogHeader>

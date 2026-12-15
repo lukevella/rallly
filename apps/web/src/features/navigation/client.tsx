@@ -88,7 +88,9 @@ export const useSpaceMenu = () => {
                     label: t("contacts", { defaultValue: "Contacts" }),
                     href: "/contacts",
                     icon: ContactRoundIcon,
-                    isActive: pathname === "/contacts",
+                    isActive:
+                      pathname === "/contacts" ||
+                      pathname.startsWith("/contacts/"),
                   },
                 ]
               : []),

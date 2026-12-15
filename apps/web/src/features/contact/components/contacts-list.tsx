@@ -1,15 +1,20 @@
 "use client";
 
+import { cn } from "@rallly/ui";
+import { Badge } from "@rallly/ui/badge";
 import {
   createColumnHelper,
   getCoreRowModel,
   useReactTable,
 } from "@tanstack/react-table";
+import React from "react";
 import { DataList } from "@/components/data-list";
 import { ListSelectionCheckbox } from "@/components/list-selection";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
+import { useRequiredContext } from "@/components/use-required-context";
 import { Trans, useTranslation } from "@/i18n/client";
-import type { ContactDTO } from "../types";
+import type { ContactGroupDTO } from "../group/types";
+import type { ContactListItem } from "../types";
 import { ContactActions } from "./contact-actions";
 
 function ContactCheckbox({ id, name }: { id: string; name: string }) {
@@ -25,7 +30,48 @@ function ContactCheckbox({ id, name }: { id: string; name: string }) {
   );
 }
 
-const columnHelper = createColumnHelper<ContactDTO>();
+const columnHelper = createColumnHelper<ContactListItem>();
+
+// Cells read the groups from here, not from columns built per render: a new
+// cell function remounts the row, closing its menu when a group is ticked.
+const ContactsListContext = React.createContext<{
+  /** Every group in the space, to put contacts in. */
+  groups: ContactGroupDTO[];
+  spaceId: string;
+} | null>(null);
+ContactsListContext.displayName = "ContactsListContext";
+
+function ContactActionsCell({ contact }: { contact: ContactListItem }) {
+  const { groups, spaceId } = useRequiredContext(ContactsListContext);
+  return <ContactActions contact={contact} groups={groups} spaceId={spaceId} />;
+}
+
+const MAX_GROUP_BADGES = 2;
+
+/** The first few groups as badges, and how many more there are. */
+function ContactGroupBadges({ groups }: { groups: ContactListItem["groups"] }) {
+  const rest = groups.slice(MAX_GROUP_BADGES).map(({ name }) => name);
+  return (
+    <div className="flex w-full min-w-0 gap-1">
+      {groups.slice(0, MAX_GROUP_BADGES).map(({ id, name }) => (
+        <Badge
+          key={id}
+          title={name}
+          // Caps the long name so the short one beside it stays readable.
+          className={cn("min-w-0 shrink", groups.length > 1 && "max-w-1/2")}
+        >
+          <span className="truncate">{name}</span>
+        </Badge>
+      ))}
+      {rest.length > 0 ? (
+        <Badge title={rest.join(", ")}>
+          <span aria-hidden>+{rest.length}</span>
+          <span className="sr-only">{rest.join(", ")}</span>
+        </Badge>
+      ) : null}
+    </div>
+  );
+}
 
 const columns = [
   columnHelper.display({
@@ -57,6 +103,14 @@ const columns = [
       </>
     ),
   }),
+  columnHelper.accessor("groups", {
+    id: "groups",
+    header: () => <Trans i18nKey="contactGroups" defaults="Groups" />,
+    meta: {
+      className: "hidden @2xl:flex",
+    },
+    cell: ({ getValue }) => <ContactGroupBadges groups={getValue()} />,
+  }),
   columnHelper.accessor("email", {
     id: "email",
     header: () => <Trans i18nKey="contactsListEmail" defaults="Email" />,
@@ -68,11 +122,20 @@ const columns = [
   columnHelper.display({
     id: "actions",
     header: () => <Trans i18nKey="contactsListActions" defaults="Actions" />,
-    cell: ({ row }) => <ContactActions contact={row.original} />,
+    cell: ({ row }) => <ContactActionsCell contact={row.original} />,
   }),
 ];
 
-export function ContactsList({ contacts }: { contacts: ContactDTO[] }) {
+export function ContactsList({
+  contacts,
+  groups,
+  spaceId,
+}: {
+  contacts: ContactListItem[];
+  groups: ContactGroupDTO[];
+  spaceId: string;
+}) {
+  const context = React.useMemo(() => ({ groups, spaceId }), [groups, spaceId]);
   const table = useReactTable({
     data: contacts,
     columns,
@@ -83,11 +146,13 @@ export function ContactsList({ contacts }: { contacts: ContactDTO[] }) {
   return (
     // Sized by the list's own width, not the viewport: the sidebar takes a
     // varying share of the screen.
-    <div className="@container">
-      <DataList
-        table={table}
-        className="@lg:grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,auto)_auto] grid-cols-[auto_auto_minmax(0,1fr)_auto]"
-      />
-    </div>
+    <ContactsListContext.Provider value={context}>
+      <div className="@container">
+        <DataList
+          table={table}
+          className="@2xl:grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,1fr)_minmax(0,auto)_auto] @lg:grid-cols-[auto_auto_minmax(0,1fr)_minmax(0,auto)_auto] grid-cols-[auto_auto_minmax(0,1fr)_auto]"
+        />
+      </div>
+    </ContactsListContext.Provider>
   );
 }

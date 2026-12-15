@@ -6,6 +6,7 @@ import { loadActiveSpace } from "@/features/space/loaders";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { CONTACTS_PAGE_SIZE } from "./constants";
 import { listContacts } from "./data";
+import { listContactGroups } from "./group/data";
 import { canUseContacts } from "./utils";
 
 /** The active space, or a 404 where contacts aren't offered. */
@@ -19,17 +20,26 @@ export const loadContactsSpace = cache(async () => {
   return space;
 });
 
-// Positional, not an options object: cache() matches arguments by identity,
-// so an object literal would miss on every call.
 export const loadContacts = cache(
-  async (query: string | undefined, page: number) => {
+  async (
+    query: string | undefined,
+    page: number,
+    groupIds: string[] | undefined,
+  ) => {
     const space = await loadContactsSpace();
     const result = await listContacts({
       spaceId: space.id,
       query,
+      groupIds,
       page,
       pageSize: CONTACTS_PAGE_SIZE,
     });
     return { ...result, spaceId: space.id };
   },
 );
+
+export const loadContactGroups = cache(async () => {
+  const space = await loadContactsSpace();
+  const groups = await listContactGroups({ spaceId: space.id });
+  return { groups, spaceId: space.id };
+});

@@ -6,7 +6,14 @@ import { UploadIcon } from "lucide-react";
 import { Trans } from "@/i18n/client";
 import { ImportContactsDialog } from "./import-contacts-dialog";
 
-export function ImportContactsButton({ spaceId }: { spaceId: string }) {
+export function ImportContactsButton({
+  spaceId,
+  group,
+}: {
+  spaceId: string;
+  /** The group being viewed, which everyone in the file joins. */
+  group?: { id: string; name: string };
+}) {
   const dialog = useDialog();
 
   return (
@@ -15,7 +22,11 @@ export function ImportContactsButton({ spaceId }: { spaceId: string }) {
         <UploadIcon data-icon="inline-start" />
         <Trans i18nKey="importContactsButton" defaults="Import" />
       </Button>
-      <ImportContactsDialog spaceId={spaceId} {...dialog.dialogProps} />
+      <ImportContactsDialog
+        spaceId={spaceId}
+        group={group}
+        {...dialog.dialogProps}
+      />
     </>
   );
 }
