@@ -155,6 +155,7 @@ function ImportContactsForm({
     if (!review || review.contacts.length === 0 || isTooLarge || isReading) {
       return;
     }
+    setError(null);
     try {
       const result = await importContacts.mutateAsync({
         spaceId,
@@ -223,7 +224,7 @@ function ImportContactsForm({
       onDragOver={(event) => {
         // Also stops the browser from opening a file dropped here.
         event.preventDefault();
-        setIsDragging(true);
+        setIsDragging(!importContacts.isPending);
       }}
       onDragLeave={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node)) {
@@ -234,7 +235,8 @@ function ImportContactsForm({
         event.preventDefault();
         setIsDragging(false);
         const file = event.dataTransfer.files[0];
-        if (file) {
+        // The result of a running import belongs to the file on screen.
+        if (file && !importContacts.isPending) {
           void readFile(file);
         }
       }}
