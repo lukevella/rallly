@@ -333,6 +333,15 @@ function InviteByEmailForm({
     }),
   );
 
+  const setTooManyError = () => {
+    setError(
+      t("inviteDialogTooMany", {
+        defaultValue: "You can invite up to {max, number} people at a time",
+        max: MAX_EMAIL_INVITES_PER_BATCH,
+      }),
+    );
+  };
+
   /** False when the list would outgrow what one send can carry. */
   const addRecipients = (invitees: PollInvitee[], source: InviteeSource) => {
     const current = new Map(
@@ -359,12 +368,7 @@ function InviteByEmailForm({
       (email) => !getExisting(email),
     ).length;
     if (newCount > MAX_EMAIL_INVITES_PER_BATCH) {
-      setError(
-        t("inviteDialogTooMany", {
-          defaultValue: "You can invite up to {max, number} people at a time",
-          max: MAX_EMAIL_INVITES_PER_BATCH,
-        }),
-      );
+      setTooManyError();
       return false;
     }
     setError(null);
@@ -373,13 +377,14 @@ function InviteByEmailForm({
   };
 
   const utils = trpc.useUtils();
-  const [isAddingGroup, setIsAddingGroup] = React.useState(false);
+  // Counted, as another group can be picked before the first has loaded.
+  const [loadingGroupCount, setLoadingGroupCount] = React.useState(0);
   const addGroup = async (groupId: string) => {
     setDraft("");
     setError(null);
     // Out of the way of the people it adds, to look through before sending.
     setIsSuggesting(false);
-    setIsAddingGroup(true);
+    setLoadingGroupCount((count) => count + 1);
     try {
       const invitees = await utils.polls.invites.groupInvitees.fetch(
         { pollId, groupId },
@@ -398,7 +403,7 @@ function InviteByEmailForm({
     } catch {
       // The query cache toasts the error
     } finally {
-      setIsAddingGroup(false);
+      setLoadingGroupCount((count) => count - 1);
     }
   };
 
@@ -453,6 +458,12 @@ function InviteByEmailForm({
     if (draft.trim()) {
       addText(draft);
       inputRef.current?.focus();
+      return;
+    }
+    // Removing an invite elsewhere makes its invitee sendable again, so a list
+    // that fit when it was built can outgrow one send.
+    if (sendable.length > MAX_EMAIL_INVITES_PER_BATCH) {
+      setTooManyError();
       return;
     }
     setError(null);
@@ -823,7 +834,7 @@ function InviteByEmailForm({
           loading={sendInvites.isPending}
           disabled={
             isDisabled ||
-            isAddingGroup ||
+            loadingGroupCount > 0 ||
             sendable.length === 0 ||
             isOverAllowance
           }

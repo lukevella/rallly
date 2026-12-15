@@ -763,6 +763,7 @@ test.describe("Email invites", () => {
     const alex = { name: "Alex Kim", email: "group-alex@rallly.co" };
     const jessie = { name: "Jessie Smith", email: "group-jessie@rallly.co" };
     const robin = { name: "Robin Lee", email: "group-robin@rallly.co" };
+    const taylor = { name: "Taylor Reed", email: "group-taylor@rallly.co" };
     const crowd = Array.from({ length: 101 }, (_, i) => ({
       name: `Crowd ${i}`,
       email: `group-crowd-${i}@rallly.co`,
@@ -770,6 +771,7 @@ test.describe("Email invites", () => {
     await createGroup("Committee", [alex, jessie, robin]);
     await createGroup("Crowd", crowd);
     await createGroup("Empty", []);
+    await createGroup("Solo group", [taylor]);
     await prisma.contact.create({
       data: {
         spaceId: space.id,
@@ -809,6 +811,7 @@ test.describe("Email invites", () => {
     await expect(options).toHaveText([
       /Committee.*3 people/,
       /Crowd.*101 people/,
+      /Solo group.*1 person/,
       /Jessie Smith/,
     ]);
     await field.pressSequentially("jess");
@@ -828,8 +831,29 @@ test.describe("Email invites", () => {
     ).toBeVisible();
     await expect(rows).toHaveCount(1);
 
+    // Nothing can be sent until every group picked has loaded.
+    const releases: (() => void)[] = [];
+    await page.route(/polls\.invites\.groupInvitees/, async (route) => {
+      await new Promise<void>((resolve) => releases.push(resolve));
+      await route.continue();
+    });
+    const send = dialog.getByRole("button", { name: /^Send \d+ invites?$/ });
+    await field.fill("solo group");
+    await options.filter({ hasText: "Solo group" }).click();
+    await expect.poll(() => releases.length).toBe(1);
     await field.fill("COMMIT");
     await options.filter({ hasText: "Committee" }).click();
+    await expect.poll(() => releases.length).toBe(2);
+    releases[0]?.();
+    await expect(rows).toHaveCount(2);
+    await expect(send).toBeDisabled();
+    releases[1]?.();
+    await expect(rows).toHaveCount(5);
+    await expect(send).toBeEnabled();
+    await page.unroute(/polls\.invites\.groupInvitees/);
+    await dialog
+      .getByRole("button", { name: `Remove ${taylor.email}` })
+      .click();
     await expect(field).toHaveValue("");
     await expect(options).toHaveCount(0);
     await expect(rows).toHaveCount(4);
