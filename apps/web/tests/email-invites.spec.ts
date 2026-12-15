@@ -859,7 +859,7 @@ test.describe("Email invites", () => {
     releases[0]?.();
     await expect(rows).toHaveCount(2);
     await expect(send).toBeDisabled();
-    await expect(dialog.getByRole("status")).toHaveText(
+    await expect(send).toHaveAccessibleDescription(
       "Adding people from the group…",
     );
     releases[1]?.();

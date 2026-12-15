@@ -848,10 +848,12 @@ function InviteByEmailForm({
         {/* The button's spinner says the same to everyone else. */}
         <output className="sr-only">
           {loadingGroupCount > 0 ? (
-            <Trans
-              i18nKey="inviteDialogAddingGroup"
-              defaults="Adding people from the group…"
-            />
+            <span id="invite-dialog-adding-group">
+              <Trans
+                i18nKey="inviteDialogAddingGroup"
+                defaults="Adding people from the group…"
+              />
+            </span>
           ) : null}
         </output>
         <Button
@@ -864,7 +866,11 @@ function InviteByEmailForm({
             isOverAllowance
           }
           aria-describedby={
-            isOverAllowance ? "invite-dialog-over-allowance" : undefined
+            loadingGroupCount > 0
+              ? "invite-dialog-adding-group"
+              : isOverAllowance
+                ? "invite-dialog-over-allowance"
+                : undefined
           }
           onClick={send}
         >
