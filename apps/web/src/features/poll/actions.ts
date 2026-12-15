@@ -410,6 +410,8 @@ export const bookPollAction = authActionClient
         case "notFound":
           throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
         case "optionNotFound":
+          // The option was removed elsewhere; show the ones that are left.
+          refresh();
           throw new AppError({
             code: "NOT_FOUND",
             message: "Option not found",

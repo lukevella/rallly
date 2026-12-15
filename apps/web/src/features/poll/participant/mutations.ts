@@ -163,6 +163,7 @@ export async function addParticipant({
 
   // A poll whose creator or space owner was banned never accepts responses.
   if (!poll || poll.user?.banned || poll.space?.owner.banned) {
+    revalidatePollPages();
     return { ok: false, reason: "notFound" };
   }
 
