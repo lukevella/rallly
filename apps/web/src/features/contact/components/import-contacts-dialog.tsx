@@ -29,6 +29,7 @@ import {
   CONTACTS_IMPORT_MAX_FILE_SIZE,
   CONTACTS_IMPORT_MAX_ROWS,
 } from "../constants";
+import { CONTACT_GROUP_MAX_CONTACTS } from "../group/constants";
 import { CONTACT_NAME_MAX_LENGTH } from "../schema";
 import type { ContactImportReview } from "../types";
 import { reviewContactsCsv } from "../utils";
@@ -146,18 +147,32 @@ function ImportContactsForm({
   const chooseFile = () => fileInputRef.current?.click();
 
   const isTooLarge =
-    review !== null && review.contacts.length > CONTACTS_IMPORT_MAX_ROWS;
+    review !== null &&
+    review.contacts.length >
+      (group ? CONTACT_GROUP_MAX_CONTACTS : CONTACTS_IMPORT_MAX_ROWS);
 
   const submit = async () => {
     if (!review || review.contacts.length === 0 || isTooLarge || isReading) {
       return;
     }
+    setError(null);
     try {
       const result = await importContacts.mutateAsync({
         spaceId,
         contacts: review.contacts,
         groupId: group?.id,
       });
+      if (!result.ok && result.reason === "group_full") {
+        // Stays open, to choose a smaller file.
+        setError(
+          t("importContactsGroupFull", {
+            defaultValue:
+              "A group can have up to {max, number} contacts. Nothing was imported.",
+            max: CONTACT_GROUP_MAX_CONTACTS,
+          }),
+        );
+        return;
+      }
       if (!result.ok) {
         toast.error(
           result.reason === "group_not_found"
@@ -209,7 +224,7 @@ function ImportContactsForm({
       onDragOver={(event) => {
         // Also stops the browser from opening a file dropped here.
         event.preventDefault();
-        setIsDragging(true);
+        setIsDragging(!importContacts.isPending);
       }}
       onDragLeave={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node)) {
@@ -220,7 +235,8 @@ function ImportContactsForm({
         event.preventDefault();
         setIsDragging(false);
         const file = event.dataTransfer.files[0];
-        if (file) {
+        // The result of a running import belongs to the file on screen.
+        if (file && !importContacts.isPending) {
           void readFile(file);
         }
       }}
@@ -281,7 +297,11 @@ function ImportContactsForm({
           </a>
         </div>
       ) : (
-        <ImportReview review={review} isTooLarge={isTooLarge} />
+        <ImportReview
+          review={review}
+          isTooLarge={isTooLarge}
+          isGroup={group !== undefined}
+        />
       )}
 
       {/* Always rendered, so screen readers announce what appears in it. */}
@@ -324,9 +344,11 @@ function ImportContactsForm({
 function ImportReview({
   review,
   isTooLarge,
+  isGroup,
 }: {
   review: ContactImportReview;
   isTooLarge: boolean;
+  isGroup: boolean;
 }) {
   return (
     <div className="grid gap-4">
@@ -334,11 +356,19 @@ function ImportReview({
         <Alert variant="error">
           <AlertTriangleIcon />
           <AlertDescription>
-            <Trans
-              i18nKey="importContactsTooMany"
-              defaults="This file has more than {max, number} contacts. Split it into smaller files and import them one at a time."
-              values={{ max: CONTACTS_IMPORT_MAX_ROWS }}
-            />
+            {isGroup ? (
+              <Trans
+                i18nKey="contactGroupFull"
+                defaults="A group can have up to {max, number} contacts"
+                values={{ max: CONTACT_GROUP_MAX_CONTACTS }}
+              />
+            ) : (
+              <Trans
+                i18nKey="importContactsTooMany"
+                defaults="This file has more than {max, number} contacts. Split it into smaller files and import them one at a time."
+                values={{ max: CONTACTS_IMPORT_MAX_ROWS }}
+              />
+            )}
           </AlertDescription>
         </Alert>
       ) : (

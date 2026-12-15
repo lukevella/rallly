@@ -22,6 +22,7 @@ import { Controller, useForm } from "react-hook-form";
 import { Trans, useTranslation } from "@/i18n/client";
 import type { ContactSelection } from "../../schema";
 import { createContactGroupAction, renameContactGroupAction } from "../actions";
+import { CONTACT_GROUP_MAX_CONTACTS } from "../constants";
 import {
   CONTACT_GROUP_NAME_MAX_LENGTH,
   contactGroupFormSchema,
@@ -148,9 +149,14 @@ function ContactGroupForm({
       return;
     }
     toast.error(
-      t("contactGroupSpaceChanged", {
-        defaultValue: "You switched to another space. Nothing was changed.",
-      }),
+      result.reason === "group_full"
+        ? t("contactGroupFull", {
+            defaultValue: "A group can have up to {max, number} contacts",
+            max: CONTACT_GROUP_MAX_CONTACTS,
+          })
+        : t("contactGroupSpaceChanged", {
+            defaultValue: "You switched to another space. Nothing was changed.",
+          }),
     );
     onDone();
   };

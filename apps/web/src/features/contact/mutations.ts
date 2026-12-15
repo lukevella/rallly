@@ -2,6 +2,11 @@ import "server-only";
 
 import { Prisma, prisma } from "@rallly/database";
 import { selectedContactsWhere } from "./data";
+import {
+  ContactGroupFullError,
+  joinContactGroup,
+  lockContactGroup,
+} from "./group/mutations";
 import type { DeleteContactsInput } from "./schema";
 import type { ContactSource } from "./types";
 
@@ -11,20 +16,9 @@ function isUniqueViolation(e: unknown) {
   );
 }
 
-async function isGroupInSpace(
-  tx: Prisma.TransactionClient,
-  { spaceId, groupId }: { spaceId: string; groupId: string },
-) {
-  const group = await tx.contactGroup.findFirst({
-    where: { id: groupId, spaceId },
-    select: { id: true },
-  });
-  return group !== null;
-}
-
 /**
  * Puts the contact who already has an address in a group, keeping the name
- * someone gave them. Null when they were in it already.
+ * someone gave them.
  */
 async function addExistingContactToGroup({
   spaceId,
@@ -35,18 +29,22 @@ async function addExistingContactToGroup({
   email: string;
   groupId: string;
 }) {
-  const contact = await prisma.contact.findUnique({
-    where: { spaceId_email: { spaceId, email } },
-    select: { id: true },
+  return prisma.$transaction(async (tx) => {
+    if (!(await lockContactGroup(tx, { spaceId, groupId }))) {
+      return { ok: false, reason: "group_not_found" } as const;
+    }
+    const contact = await tx.contact.findUnique({
+      where: { spaceId_email: { spaceId, email } },
+      select: { id: true },
+    });
+    const joined = contact
+      ? await joinContactGroup(tx, { groupId, contactIds: [contact.id] })
+      : 0;
+    if (!contact || joined === 0) {
+      return { ok: false, reason: "email_taken" } as const;
+    }
+    return { ok: true, contactId: contact.id, created: false } as const;
   });
-  if (!contact) {
-    return null;
-  }
-  const { count } = await prisma.contactGroupMember.createMany({
-    data: [{ groupId, contactId: contact.id }],
-    skipDuplicates: true,
-  });
-  return count > 0 ? contact : null;
 }
 
 export async function createContact({
@@ -65,34 +63,34 @@ export async function createContact({
   /** A group the contact joins. */
   groupId?: string;
 }) {
-  if (groupId && !(await isGroupInSpace(prisma, { spaceId, groupId }))) {
-    return { ok: false, reason: "group_not_found" } as const;
-  }
-
   try {
-    // The unique (spaceId, email) index makes this atomic: a concurrent
-    // duplicate fails instead of racing past an existence check.
-    const contact = await prisma.contact.create({
-      data: {
-        spaceId,
-        email,
-        name,
-        source,
-        createdById,
-        groups: groupId ? { create: { groupId } } : undefined,
-      },
-      select: { id: true },
-    });
-    return { ok: true, contactId: contact.id, created: true } as const;
-  } catch (e) {
-    if (isUniqueViolation(e)) {
-      const existing = groupId
-        ? await addExistingContactToGroup({ spaceId, email, groupId })
-        : null;
-      if (existing) {
-        return { ok: true, contactId: existing.id, created: false } as const;
+    try {
+      return await prisma.$transaction(async (tx) => {
+        if (groupId && !(await lockContactGroup(tx, { spaceId, groupId }))) {
+          return { ok: false, reason: "group_not_found" } as const;
+        }
+        // The unique (spaceId, email) index makes this atomic: a concurrent
+        // duplicate fails instead of racing past an existence check.
+        const contact = await tx.contact.create({
+          data: { spaceId, email, name, source, createdById },
+          select: { id: true },
+        });
+        if (groupId) {
+          await joinContactGroup(tx, { groupId, contactIds: [contact.id] });
+        }
+        return { ok: true, contactId: contact.id, created: true } as const;
+      });
+    } catch (e) {
+      if (!isUniqueViolation(e)) {
+        throw e;
       }
-      return { ok: false, reason: "email_taken" } as const;
+      return groupId
+        ? await addExistingContactToGroup({ spaceId, email, groupId })
+        : ({ ok: false, reason: "email_taken" } as const);
+    }
+  } catch (e) {
+    if (e instanceof ContactGroupFullError) {
+      return { ok: false, reason: "group_full" } as const;
     }
     throw e;
   }
@@ -194,7 +192,8 @@ export async function deleteContacts({
 /**
  * Saves imported contacts. An address already in the space is left as it is:
  * an import never overwrites a name someone chose. With a group, everyone in
- * the file joins it, including those who were contacts before.
+ * the file joins it, including those who were contacts before; when they don't
+ * all fit, nothing is imported.
  */
 export async function importContacts({
   spaceId,
@@ -208,40 +207,49 @@ export async function importContacts({
   groupId?: string;
 }) {
   const source: ContactSource = "import";
-  return prisma.$transaction(async (tx) => {
-    if (groupId && !(await isGroupInSpace(tx, { spaceId, groupId }))) {
-      return { ok: false, reason: "group_not_found" } as const;
-    }
+  try {
+    return await prisma.$transaction(async (tx) => {
+      if (groupId && !(await lockContactGroup(tx, { spaceId, groupId }))) {
+        return { ok: false, reason: "group_not_found" } as const;
+      }
 
-    const { count: created } = await tx.contact.createMany({
-      data: contacts.map(({ email, name }) => ({
-        spaceId,
-        email,
-        name,
-        source,
-        createdById,
-      })),
-      skipDuplicates: true,
-    });
-
-    let addedToGroup = 0;
-    if (groupId) {
-      const imported = await tx.contact.findMany({
-        where: { spaceId, email: { in: contacts.map(({ email }) => email) } },
-        select: { id: true },
-      });
-      const joined = await tx.contactGroupMember.createMany({
-        data: imported.map(({ id }) => ({ groupId, contactId: id })),
+      const { count: created } = await tx.contact.createMany({
+        data: contacts.map(({ email, name }) => ({
+          spaceId,
+          email,
+          name,
+          source,
+          createdById,
+        })),
         skipDuplicates: true,
       });
-      addedToGroup = joined.count;
-    }
 
-    return {
-      ok: true,
-      created,
-      skipped: contacts.length - created,
-      addedToGroup,
-    } as const;
-  });
+      let addedToGroup = 0;
+      if (groupId) {
+        const imported = await tx.contact.findMany({
+          where: {
+            spaceId,
+            email: { in: contacts.map(({ email }) => email) },
+          },
+          select: { id: true },
+        });
+        addedToGroup = await joinContactGroup(tx, {
+          groupId,
+          contactIds: imported.map(({ id }) => id),
+        });
+      }
+
+      return {
+        ok: true,
+        created,
+        skipped: contacts.length - created,
+        addedToGroup,
+      } as const;
+    });
+  } catch (e) {
+    if (e instanceof ContactGroupFullError) {
+      return { ok: false, reason: "group_full" } as const;
+    }
+    throw e;
+  }
 }
