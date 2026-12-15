@@ -399,9 +399,18 @@ test("removing a group filter while a search is pending keeps it removed", async
   await loginWithEmail(page, { email });
   await page.goto(`/contacts?group=${group.id}`);
 
+  await expect(contactCheckbox(page, "Person 01")).toBeVisible();
+
+  // Holds the search's debounce until the filter is gone.
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
   const search = page.getByPlaceholder("Search contacts by name or email...");
   await search.fill("person");
   await page.getByRole("button", { name: "Remove Board filter" }).click();
+  await page.waitForURL((url) => !url.searchParams.has("group"));
+  await expect(contactCheckbox(page, "Person 03")).toBeVisible();
+  expect(new URL(page.url()).searchParams.has("q")).toBe(false);
+  await page.clock.resume();
 
   await page.waitForURL((url) => url.searchParams.get("q") === "person");
   expect(new URL(page.url()).searchParams.has("group")).toBe(false);
