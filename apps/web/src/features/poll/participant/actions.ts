@@ -18,6 +18,7 @@ import {
 } from "@/features/contact/data";
 import { removeContactsFromGroup } from "@/features/contact/group/mutations";
 import {
+  addPersonToContactGroup,
   createContact,
   createContactGroupWithPerson,
 } from "@/features/contact/mutations";
@@ -624,7 +625,7 @@ export const addParticipantToContactGroupAction = authActionClient
       return person;
     }
 
-    const result = await createContact({
+    const result = await addPersonToContactGroup({
       spaceId: person.spaceId,
       email: person.email,
       name: person.name,
@@ -635,10 +636,7 @@ export const addParticipantToContactGroupAction = authActionClient
     refresh();
 
     if (!result.ok) {
-      // With a group, a taken address means they are in it already.
-      return result.reason === "email_taken"
-        ? ({ ok: true, created: false } as const)
-        : ({ ok: false, reason: result.reason } as const);
+      return result;
     }
 
     const groups = { space: person.spaceId, poll: person.pollId };
@@ -649,11 +647,13 @@ export const addParticipantToContactGroupAction = authActionClient
         groups,
       });
     }
-    track(ctx.user, {
-      event: "contacts:group_contacts_add",
-      properties: { count: 1, mode: "some" },
-      groups,
-    });
+    if (result.count > 0) {
+      track(ctx.user, {
+        event: "contacts:group_contacts_add",
+        properties: { count: result.count, mode: "some" },
+        groups,
+      });
+    }
 
     return { ok: true, created: result.created } as const;
   });
