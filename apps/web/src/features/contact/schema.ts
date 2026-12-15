@@ -25,13 +25,20 @@ export const createContactSchema = z.object({
   name: contactNameSchema,
 });
 
+/** Adds a contact, to a group as well when one is given. */
+export const addContactSchema = createContactSchema.extend({
+  groupId: z.string().min(1).optional(),
+});
+
 /** The space whose page was on screen when the action was confirmed. */
-const confirmedSpaceIdSchema = z.string().min(1);
+export const confirmedSpaceIdSchema = z.string().min(1);
 
 export const importContactsSchema = z.object({
   /** The space whose contacts page the file was reviewed on. */
   spaceId: confirmedSpaceIdSchema,
   contacts: z.array(createContactSchema).min(1).max(CONTACTS_IMPORT_MAX_ROWS),
+  /** A group everyone in the file joins. */
+  groupId: z.string().min(1).optional(),
 });
 
 export const updateContactSchema = z.object({
@@ -48,24 +55,37 @@ const contactIdsSchema = z
   .array(z.string().min(1))
   .max(CONTACTS_BULK_DELETE_MAX_IDS);
 
+const tickedContactsSchema = z.object({
+  mode: z.literal("some"),
+  ids: contactIdsSchema.min(1),
+});
+
+const matchingContactsSchema = z.object({
+  mode: z.literal("all"),
+  excludedIds: contactIdsSchema,
+  query: z.string().min(1).optional(),
+  /** Never empty: no groups at all would match no one. */
+  groupIds: z.array(z.string().min(1)).min(1).max(500).optional(),
+  /** When the list was read; contacts added or edited since are left out. */
+  asOf: z.date(),
+});
+
 /**
- * Either ticked contacts, or everything matching the list's search except the
- * ones unticked. Unlike the list's own params nothing here falls back: a
- * search that can't be read must fail, not widen to every contact.
+ * Either ticked contacts, or everything matching the list's search and groups
+ * except the ones unticked. Unlike the list's own params nothing here falls
+ * back: a filter that can't be read must fail, not widen to every contact.
  */
+export const contactSelectionSchema = z.discriminatedUnion("mode", [
+  tickedContactsSchema,
+  matchingContactsSchema,
+]);
+
+export type ContactSelection = z.infer<typeof contactSelectionSchema>;
+
 export const deleteContactsSchema = z.discriminatedUnion("mode", [
-  z.object({
-    mode: z.literal("some"),
+  tickedContactsSchema.extend({ spaceId: confirmedSpaceIdSchema }),
+  matchingContactsSchema.extend({
     spaceId: confirmedSpaceIdSchema,
-    ids: contactIdsSchema.min(1),
-  }),
-  z.object({
-    mode: z.literal("all"),
-    spaceId: confirmedSpaceIdSchema,
-    excludedIds: contactIdsSchema,
-    query: z.string().min(1).optional(),
-    /** When the list was read; contacts added or edited since are kept. */
-    asOf: z.date(),
     /** The number the confirmation showed; never delete more than this. */
     confirmedCount: z.number().int().min(1),
   }),

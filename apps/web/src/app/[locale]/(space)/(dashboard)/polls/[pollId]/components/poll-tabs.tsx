@@ -1,9 +1,8 @@
 "use client";
 
-import { cn } from "@rallly/ui";
 import { usePathname, useRouter } from "next/navigation";
 import React from "react";
-import { Link } from "@/components/link";
+import { PageNavTab } from "@/components/page-nav-tab";
 import { Trans, useTranslation } from "@/i18n/client";
 
 /** Overview, Results and Activity, each its own page under the poll's header. */
@@ -28,58 +27,27 @@ export function PollTabs({ pollId }: { pollId: string }) {
       aria-label={t("pollTabsLabel", { defaultValue: "Poll" })}
       className="mx-4 flex gap-6"
     >
-      <PollTab
+      <PageNavTab
         href={`/polls/${pollId}`}
         onNavigate={navigate}
         current={!onResults && !onActivity}
       >
         <Trans i18nKey="pollTabsOverview" defaults="Overview" />
-      </PollTab>
-      <PollTab
+      </PageNavTab>
+      <PageNavTab
         href={`/polls/${pollId}/results`}
         onNavigate={navigate}
         current={onResults}
       >
         <Trans i18nKey="pollTabsResults" defaults="Results" />
-      </PollTab>
-      <PollTab
+      </PageNavTab>
+      <PageNavTab
         href={`/polls/${pollId}/activity`}
         onNavigate={navigate}
         current={onActivity}
       >
         <Trans i18nKey="pollTabsActivity" defaults="Activity" />
-      </PollTab>
+      </PageNavTab>
     </nav>
-  );
-}
-
-function PollTab({
-  href,
-  current,
-  onNavigate,
-  children,
-}: {
-  href: string;
-  current: boolean;
-  onNavigate: (href: string) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      onNavigate={(e) => {
-        e.preventDefault();
-        onNavigate(href);
-      }}
-      aria-current={current ? "page" : undefined}
-      className={cn(
-        "-mb-px flex items-center border-b-2 py-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        current
-          ? "border-foreground text-foreground"
-          : "border-transparent text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {children}
-    </Link>
   );
 }

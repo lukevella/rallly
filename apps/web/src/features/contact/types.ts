@@ -7,6 +7,10 @@ export type ContactDTO = {
   name: string;
 };
 
+export type ContactListItem = ContactDTO & {
+  groups: { id: string; name: string }[];
+};
+
 export type ContactImportProblem =
   | "missingName"
   | "nameTooLong"

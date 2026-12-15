@@ -3,7 +3,7 @@
 import { cn } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import { Checkbox } from "@rallly/ui/checkbox";
-import { XIcon } from "lucide-react";
+import { ListChecksIcon, XIcon } from "lucide-react";
 import { AnimatePresence, useIsPresent, useReducedMotion } from "motion/react";
 import * as m from "motion/react-m";
 import React from "react";
@@ -189,7 +189,7 @@ function FloatingBar(props: React.ComponentProps<typeof m.div>) {
           transition: { duration: 0.2, ease: easeOut },
         }}
         exit={{ ...hidden, transition: { duration: 0.15, ease: easeOut } }}
-        className="pointer-events-auto flex max-w-full flex-wrap items-center rounded-2xl border border-action-bar-border bg-action-bar p-1.5 text-action-bar-foreground text-sm shadow-lg outline-none sm:gap-1 max-sm:[&_button]:px-2.5"
+        className="pointer-events-auto relative flex max-w-full flex-wrap items-center rounded-2xl border border-action-bar-border bg-action-bar p-1.5 pe-11 text-action-bar-foreground text-sm shadow-lg outline-none max-sm:w-full sm:gap-1 max-sm:[&_button]:px-2.5"
         {...props}
       />
     </div>
@@ -249,27 +249,35 @@ export function ListSelectionBar({
               defaultValue: "Bulk actions",
             })}
           >
-            <span className="px-2.5 tabular-nums sm:px-3">{countLabel}</span>
-            {count < total ? (
-              <Button
-                variant="actionBar"
-                onClick={() => {
-                  selectAll();
-                  // This button goes away, so keep focus in the bar.
-                  barRef.current?.focus({ preventScroll: true });
-                }}
-              >
-                <Trans
-                  i18nKey="listSelectionSelectAll"
-                  defaults="Select all {total, number}"
-                  values={{ total }}
-                />
-              </Button>
-            ) : null}
-            {children}
+            <span className="px-2.5 tabular-nums max-sm:py-2 sm:px-3">
+              {countLabel}
+            </span>
+            {/* On phones, a row each under the count, reaching below Clear */}
+            <div className="max-sm:-me-9.5 max-sm:flex max-sm:w-[calc(100%+--spacing(9.5))] max-sm:flex-col sm:contents max-sm:[&_button]:justify-start">
+              {count < total ? (
+                <Button
+                  variant="actionBar"
+                  onClick={() => {
+                    selectAll();
+                    // This button goes away, so keep focus in the bar.
+                    barRef.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  {/* Lines the label up with the other rows */}
+                  <ListChecksIcon className="sm:hidden" />
+                  <Trans
+                    i18nKey="listSelectionSelectAll"
+                    defaults="Select all {total, number}"
+                    values={{ total }}
+                  />
+                </Button>
+              ) : null}
+              {children}
+            </div>
             <Button
               variant="actionBar"
               size="icon"
+              className="absolute end-1.5 top-1.5"
               aria-label={t("listSelectionClear", {
                 defaultValue: "Clear selection",
               })}

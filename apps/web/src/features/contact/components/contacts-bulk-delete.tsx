@@ -22,29 +22,33 @@ import {
 } from "@/components/list-selection";
 import { Trans, useTranslation } from "@/i18n/client";
 import { deleteContactsAction } from "../actions";
-import { useContactsNavigation } from "../client";
-import { CONTACTS_BULK_DELETE_MAX_IDS } from "../constants";
+import { useContactsNavigation, useGetContactSelection } from "../client";
 import type { DeleteContactsInput } from "../schema";
 
 /**
- * The bulk action bar of the contacts list. The space, search, total and time
- * all come from the same server read, never from the URL, which can be
- * ahead of the list on screen.
+ * The bulk action bar of the contacts list, with Delete after any other
+ * actions passed as children. The space, search, groups, total and time all
+ * come from the same server read.
  */
 export function ContactsBulkDelete({
   spaceId,
   query,
+  groupIds,
   total,
   asOf,
+  children,
 }: {
   spaceId: string;
   query?: string;
+  groupIds?: string[];
   total: number;
   asOf: Date;
+  children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   const { isNavigating } = useContactsNavigation();
-  const { selection, getCount, clear, areaRef } = useListSelection();
+  const { getCount, clear, areaRef } = useListSelection();
+  const getSelection = useGetContactSelection({ query, groupIds, asOf });
   const dialog = useDialog();
   // The bar stays mounted while it animates out, so the button existing
   // doesn't mean it can take focus.
@@ -105,34 +109,21 @@ export function ContactsBulkDelete({
   return (
     <>
       <ListSelectionBar total={total}>
+        {children}
         <Button
           ref={dialog.triggerProps.ref}
           variant="actionBarDestructive"
           disabled={isNavigating}
           onClick={() => {
-            const ids =
-              selection.mode === "all" ? selection.excludedIds : selection.ids;
-            if (ids.length > CONTACTS_BULK_DELETE_MAX_IDS) {
-              toast.error(
-                t("contactsDeleteTooMany", {
-                  defaultValue:
-                    "You can tick or untick up to {max, number} contacts at a time. Use a search with select all instead.",
-                  max: CONTACTS_BULK_DELETE_MAX_IDS,
-                }),
-              );
+            const selection = getSelection();
+            if (!selection) {
               return;
             }
             const count = getCount(total);
             setConfirming({
               input:
                 selection.mode === "all"
-                  ? {
-                      ...selection,
-                      spaceId,
-                      query,
-                      asOf,
-                      confirmedCount: count,
-                    }
+                  ? { ...selection, spaceId, confirmedCount: count }
                   : { ...selection, spaceId },
               count,
             });

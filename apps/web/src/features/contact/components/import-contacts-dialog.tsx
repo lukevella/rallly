@@ -43,8 +43,13 @@ const csvTemplateUrl = `data:text/csv;charset=utf-8,${encodeURIComponent(
 /** Imports contacts from a CSV file, showing the rows it can't save first. */
 export function ImportContactsDialog({
   spaceId,
+  group,
   ...dialogProps
-}: DialogProps & { spaceId: string }) {
+}: DialogProps & {
+  spaceId: string;
+  /** A group everyone in the file joins. */
+  group?: { id: string; name: string };
+}) {
   return (
     <Dialog {...dialogProps}>
       <DialogContent size="md">
@@ -53,10 +58,18 @@ export function ImportContactsDialog({
             <Trans i18nKey="importContacts" defaults="Import contacts" />
           </DialogTitle>
           <DialogDescription>
-            <Trans
-              i18nKey="importContactsDescription"
-              defaults="Choose a CSV file with a name and an email column. People already in your contacts are skipped."
-            />
+            {group ? (
+              <Trans
+                i18nKey="importContactsToGroupDescription"
+                defaults="Choose a CSV file with a name and an email column. Everyone in the file is added to {group}, including people already in your contacts."
+                values={{ group: group.name }}
+              />
+            ) : (
+              <Trans
+                i18nKey="importContactsDescription"
+                defaults="Choose a CSV file with a name and an email column. People already in your contacts are skipped."
+              />
+            )}
           </DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so every opening starts afresh. */}
@@ -65,6 +78,7 @@ export function ImportContactsDialog({
         <ImportContactsForm
           key={spaceId}
           spaceId={spaceId}
+          group={group}
           onDone={() => dialogProps.onOpenChange?.(false)}
         />
       </DialogContent>
@@ -74,9 +88,11 @@ export function ImportContactsDialog({
 
 function ImportContactsForm({
   spaceId,
+  group,
   onDone,
 }: {
   spaceId: string;
+  group?: { id: string; name: string };
   onDone: () => void;
 }) {
   const { t } = useTranslation();
@@ -140,13 +156,19 @@ function ImportContactsForm({
       const result = await importContacts.mutateAsync({
         spaceId,
         contacts: review.contacts,
+        groupId: group?.id,
       });
       if (!result.ok) {
         toast.error(
-          t("importContactsSpaceChanged", {
-            defaultValue:
-              "You switched to another space. Nothing was imported.",
-          }),
+          result.reason === "group_not_found"
+            ? t("importContactsGroupNotFound", {
+                defaultValue:
+                  "This group no longer exists. Nothing was imported.",
+              })
+            : t("importContactsSpaceChanged", {
+                defaultValue:
+                  "You switched to another space. Nothing was imported.",
+              }),
         );
         onDone();
         return;
@@ -160,11 +182,18 @@ function ImportContactsForm({
             })
           : undefined;
       toast.success(
-        t("importContactsSuccess", {
-          defaultValue:
-            "{count, plural, =0 {No new contacts imported} one {Imported # contact} other {Imported # contacts}}",
-          count: result.created,
-        }),
+        group
+          ? t("contactsAddedToGroup", {
+              defaultValue:
+                "{count, plural, =0 {Already in {group}} one {# contact added to {group}} other {# contacts added to {group}}}",
+              count: result.addedToGroup,
+              group: group.name,
+            })
+          : t("importContactsSuccess", {
+              defaultValue:
+                "{count, plural, =0 {No new contacts imported} one {Imported # contact} other {Imported # contacts}}",
+              count: result.created,
+            }),
         { description },
       );
       onDone();
