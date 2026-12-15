@@ -123,15 +123,11 @@ const pauseScrollWhileResizingClassName =
 const fieldGroupClassName = "bg-white dark:bg-foreground/5";
 
 /**
- * Disabled shortcuts stay focusable so Undo can't drop focus to the page, which
- * renders aria-disabled instead of the native attribute the button styles key on.
+ * Disabled shortcuts stay focusable so turning one off can't drop focus to the page,
+ * which renders aria-disabled instead of the native attribute the styles key on.
  */
 const shortcutClassName =
   "shrink-0 aria-disabled:pointer-events-none aria-disabled:opacity-50";
-
-/** A shortcut that's on: its label says Undo, so it can't also be aria-pressed. */
-const shortcutOnClassName =
-  "border-solid bg-gray-200 text-foreground hover:bg-gray-200 dark:bg-white/15 dark:hover:bg-white/15";
 
 const factIconClassName =
   "mt-[calc((1lh-1rem)/2)] size-4 shrink-0 text-muted-foreground";
@@ -570,8 +566,8 @@ export function AccessibleBallot({
   const shortcutIdle = (vote: BallotVote) =>
     allMarked(vote) && !shortcutOn(vote);
 
-  // An answer given by hand keeps what the shortcut did, so Undo can no longer
-  // take it back over the top of that edit.
+  // An answer given by hand keeps what the shortcut did, so turning it off can
+  // no longer take it back over the top of that edit.
   const { setVote } = state;
   // What is being saved is what stays, so answers hold still until it lands.
   // Read from a ref so the handler, and every row given it, stays the same.
@@ -1722,44 +1718,30 @@ export function AccessibleBallot({
                       <Button
                         type="button"
                         variant="ghost"
-                        className={cn(
-                          ballotToggleClassName,
-                          shortcutClassName,
-                          shortcutOn("yes") && shortcutOnClassName,
-                        )}
+                        className={cn(ballotToggleClassName, shortcutClassName)}
+                        aria-pressed={shortcutOn("yes")}
                         disabled={shortcutIdle("yes")}
                         focusableWhenDisabled={true}
                         onClick={() => markAll("yes")}
                       >
-                        {shortcutOn("yes") ? (
-                          <Trans i18nKey="undo" defaults="Undo" />
-                        ) : (
-                          <Trans
-                            i18nKey="screenReaderMarkAllYes"
-                            defaults="Yes to all"
-                          />
-                        )}
+                        <Trans
+                          i18nKey="screenReaderMarkAllYes"
+                          defaults="Yes to all"
+                        />
                       </Button>
                       <Button
                         type="button"
                         variant="ghost"
-                        className={cn(
-                          ballotToggleClassName,
-                          shortcutClassName,
-                          shortcutOn("no") && shortcutOnClassName,
-                        )}
+                        className={cn(ballotToggleClassName, shortcutClassName)}
+                        aria-pressed={shortcutOn("no")}
                         disabled={shortcutIdle("no")}
                         focusableWhenDisabled={true}
                         onClick={() => markAll("no")}
                       >
-                        {shortcutOn("no") ? (
-                          <Trans i18nKey="undo" defaults="Undo" />
-                        ) : (
-                          <Trans
-                            i18nKey="screenReaderMarkAllNo"
-                            defaults="Can't make it"
-                          />
-                        )}
+                        <Trans
+                          i18nKey="screenReaderMarkAllNo"
+                          defaults="Can't make it"
+                        />
                       </Button>
                     </>
                   ) : null}
