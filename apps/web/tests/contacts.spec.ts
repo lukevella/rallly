@@ -259,8 +259,9 @@ test.describe("Adding a participant from the poll page", () => {
       },
     ]);
 
-    // The results page has the same action in its own menu.
+    // The table view of the results has the same action in its own menu.
     await page.goto(`/polls/${poll.id}/results`);
+    await page.getByRole("radio", { name: "Table" }).click();
     await page.getByRole("button", { name: "Alice" }).first().click();
     await addToContacts(page).click();
     await expect(
@@ -276,6 +277,16 @@ test.describe("Adding a participant from the poll page", () => {
     const poll = await createPoll({ spaceId, userId });
     const secondSpaceId = await addSecondSpace({ userId, spaceId });
     const before = await contactNames(secondSpaceId);
+    // Contacts aren't offered where several members work independently. The
+    // reason given is still the switch.
+    const member = await createUserInDb({
+      email: `participant-space-member-${runId}@example.com`,
+      name: "Other member",
+    });
+    createdUserIds.push(member.id);
+    await prisma.spaceMember.create({
+      data: { spaceId: secondSpaceId, userId: member.id, role: "MEMBER" },
+    });
     await loginWithEmail(page, { email });
     await page.goto(`/polls/${poll.id}`);
     await page.getByRole("button", { name: "Actions for Alice" }).click();
