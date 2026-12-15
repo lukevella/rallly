@@ -29,6 +29,8 @@ const CLEAN_URL_HOST = "email-invites-clean-url@rallly.co";
 const CSV_HOST = "email-invites-csv@rallly.co";
 const SUGGESTIONS_HOST = "email-invites-suggestions@rallly.co";
 const SUGGESTIONS_MEMBER = "email-invites-suggestions-member@rallly.co";
+const GROUPS_HOST = "email-invites-groups@rallly.co";
+const GROUPS_MEMBER = "email-invites-groups-member@rallly.co";
 const INVITEE = "email-invitee@rallly.co";
 const SECOND_INVITEE = "email-invitee-2@rallly.co";
 const POLL_TITLE = "Email Invites Poll";
@@ -47,6 +49,8 @@ async function cleanup() {
           CSV_HOST,
           SUGGESTIONS_HOST,
           SUGGESTIONS_MEMBER,
+          GROUPS_HOST,
+          GROUPS_MEMBER,
         ],
       },
     },
@@ -618,13 +622,25 @@ test.describe("Email invites", () => {
     await expect(options).toHaveCount(4);
 
     // Picking several keeps the suggestions open, without those picked.
+    const smithSearch = page.waitForResponse(/suggestions.*smith/);
     await field.pressSequentially("smith");
+    await smithSearch;
     await expect(options).toHaveCount(1);
+    // The next search starts from everyone, not from the last one's results.
+    let releaseSearch = () => {};
+    const released = new Promise<void>((resolve) => {
+      releaseSearch = resolve;
+    });
+    await page.route(/suggestions.*past-al/, async (route) => {
+      await released;
+      await route.continue();
+    });
     await options.filter({ hasText: "Jessie Smith" }).click();
     await expect(field).toHaveValue("");
     await expect(options).toHaveCount(3);
     await field.pressSequentially("past-al");
     await expect(options).toHaveCount(1);
+    releaseSearch();
     await field.press("ArrowDown");
     await field.press("Enter");
     await expect(field).toHaveValue("");
@@ -713,6 +729,200 @@ test.describe("Email invites", () => {
     await expect(
       options.filter({ hasText: "past-member-response@rallly.co" }),
     ).toBeVisible();
+  });
+
+  test("invites contacts, and everyone in a contact group", async ({
+    page,
+  }) => {
+    const user = await createUserInDb({
+      email: GROUPS_HOST,
+      name: "Groups Host",
+    });
+    const member = await createUserInDb({
+      email: GROUPS_MEMBER,
+      name: "Groups Member",
+    });
+    const space = await prisma.space.findFirstOrThrow({
+      where: { ownerId: user.id },
+    });
+    await upgradeSpaceToPro({ spaceId: space.id, userId: user.id, seats: 2 });
+    const createGroup = async (
+      name: string,
+      people: { name: string; email: string }[],
+    ) => {
+      await prisma.contact.createMany({
+        data: people.map((person) => ({
+          ...person,
+          spaceId: space.id,
+          source: "manual",
+        })),
+        skipDuplicates: true,
+      });
+      const contacts = await prisma.contact.findMany({
+        where: {
+          spaceId: space.id,
+          email: { in: people.map(({ email }) => email) },
+        },
+      });
+      await prisma.contactGroup.create({
+        data: {
+          spaceId: space.id,
+          name,
+          members: { create: contacts.map(({ id }) => ({ contactId: id })) },
+        },
+      });
+    };
+    const alex = { name: "Alex Kim", email: "group-alex@rallly.co" };
+    const jessie = { name: "Jessie Smith", email: "group-jessie@rallly.co" };
+    const robin = { name: "Robin Lee", email: "group-robin@rallly.co" };
+    const taylor = { name: "Taylor Reed", email: "group-taylor@rallly.co" };
+    const crowd = Array.from({ length: 101 }, (_, i) => ({
+      name: `Crowd ${i}`,
+      email: `group-crowd-${i}@rallly.co`,
+    }));
+    await createGroup("Committee", [alex, jessie, robin]);
+    await createGroup("Crowd", crowd);
+    await createGroup("Empty", []);
+    await createGroup("Solo group", [taylor]);
+    await prisma.contact.create({
+      data: {
+        spaceId: space.id,
+        name: "Sam Solo",
+        email: "group-sam@rallly.co",
+        source: "manual",
+      },
+    });
+    // In another poll under another name, so a contact who is listed once.
+    await prisma.poll.create({
+      data: {
+        id: "groups-past",
+        title: `${POLL_TITLE} groups past`,
+        userId: user.id,
+        spaceId: space.id,
+        invites: {
+          create: {
+            email: jessie.email,
+            name: "jess",
+            token: "groups-past-invite",
+          },
+        },
+      },
+    });
+
+    await loginWithEmail(page, { email: GROUPS_HOST });
+    const newPollPage = new NewPollPage(page);
+    await newPollPage.goto();
+    await newPollPage.create({ name: `${POLL_TITLE} Groups` });
+    const dialog = await openInviteDialog(page);
+    const field = dialog.getByLabel("Email addresses");
+    const options = page.getByRole("option");
+    const rows = dialog.getByRole("listitem");
+
+    // Groups with someone in them, then the person from the other poll.
+    await field.click();
+    await expect(options).toHaveText([
+      /Committee.*3 people/,
+      /Crowd.*101 people/,
+      /Solo group.*1 person/,
+      /Jessie Smith/,
+    ]);
+    await field.pressSequentially("jess");
+    await expect(options).toHaveCount(1);
+    await expect(options).toContainText("Jessie Smith");
+
+    // Contacts are found by searching.
+    await field.fill("solo");
+    await options.filter({ hasText: "Sam Solo" }).click();
+    await expect(rows).toHaveCount(1);
+
+    // More than one send can carry adds no one.
+    await field.fill("crowd");
+    await options.filter({ hasText: "101 people" }).click();
+    await expect(
+      dialog.getByText("You can invite up to 100 people at a time"),
+    ).toBeVisible();
+    await expect(rows).toHaveCount(1);
+
+    // Nothing can be sent until every group picked has loaded.
+    const releases: (() => void)[] = [];
+    await page.route(/polls\.invites\.groupInvitees/, async (route) => {
+      await new Promise<void>((resolve) => releases.push(resolve));
+      await route.continue();
+    });
+    const send = dialog.getByRole("button", { name: /^Send \d+ invites?$/ });
+    await field.fill("solo group");
+    await options.filter({ hasText: "Solo group" }).click();
+    await expect.poll(() => releases.length).toBe(1);
+    await field.fill("COMMIT");
+    await options.filter({ hasText: "Committee" }).click();
+    await expect.poll(() => releases.length).toBe(2);
+    releases[0]?.();
+    await expect(rows).toHaveCount(2);
+    await expect(send).toBeDisabled();
+    await expect(send).toHaveAccessibleDescription(
+      "Adding people from the group…",
+    );
+    releases[1]?.();
+    await expect(rows).toHaveCount(5);
+    await expect(send).toBeEnabled();
+    await page.unroute(/polls\.invites\.groupInvitees/);
+    await dialog
+      .getByRole("button", { name: `Remove ${taylor.email}` })
+      .click();
+    await expect(field).toHaveValue("");
+    await expect(options).toHaveCount(0);
+    await expect(rows).toHaveCount(4);
+    await dialog.getByRole("button", { name: `Remove ${robin.email}` }).click();
+
+    // Typing an address still works, and doesn't save a contact.
+    await addAddress(dialog, "group-typed@rallly.co");
+    await dialog.getByRole("button", { name: "Send 4 invites" }).click();
+    await expect(dialog).toBeHidden();
+    expect(
+      await prisma.pollInvite.findMany({
+        where: { poll: { title: `${POLL_TITLE} Groups` } },
+        select: { email: true, name: true },
+        orderBy: { email: "asc" },
+      }),
+    ).toEqual([
+      alex,
+      jessie,
+      { email: "group-sam@rallly.co", name: "Sam Solo" },
+      { email: "group-typed@rallly.co", name: null },
+    ]);
+    expect(
+      await prisma.contact.count({
+        where: { spaceId: space.id, email: "group-typed@rallly.co" },
+      }),
+    ).toBe(0);
+
+    // Those already invited are shown but not invited again.
+    await reopenInviteDialog(page);
+    await field.click();
+    await options.filter({ hasText: "Committee" }).click();
+    await expect(rows).toHaveCount(3);
+    await expect(rows.filter({ hasText: "Already invited" })).toHaveCount(2);
+    await expect(
+      dialog.getByRole("button", { name: "Send 1 invite" }),
+    ).toBeEnabled();
+
+    // Contacts aren't offered where members work independently.
+    await prisma.spaceMember.create({
+      data: { spaceId: space.id, userId: member.id, role: "MEMBER" },
+    });
+    await prisma.space.update({
+      where: { id: space.id },
+      data: { shared: false },
+    });
+    await reopenInviteDialog(page);
+    const search = page.waitForResponse(
+      (response) =>
+        response.url().includes("polls.invites.suggestions") &&
+        decodeURIComponent(response.url()).includes("committee"),
+    );
+    await field.fill("committee");
+    await search;
+    await expect(options).toHaveCount(0);
   });
 
   test("free host sends from the free allowance until it runs out", async ({

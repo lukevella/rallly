@@ -2,7 +2,10 @@ import "server-only";
 
 import type { Prisma } from "@rallly/database";
 import { prisma } from "@rallly/database";
-import { getActiveSpaceForUser } from "@/features/space/data";
+import {
+  getActiveSpaceForUser,
+  listSpacesForUser,
+} from "@/features/space/data";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { AppError } from "@/lib/errors/app-error";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
@@ -11,10 +14,22 @@ import type { ContactListItem } from "./types";
 import { canUseContacts } from "./utils";
 
 /**
- * The active space, for actions. The UI never offers these where contacts
- * aren't available, so a failed gate is unexpected and throws for the global
- * error handler.
+ * The UI never offers contacts where they aren't available, so a failed gate
+ * is unexpected and throws for the global error handler.
  */
+export function assertContactsAvailable(space: {
+  shared: boolean;
+  memberCount: number;
+}) {
+  if (!isFeatureEnabled("contacts") || !canUseContacts(space)) {
+    throw new AppError({
+      code: "FORBIDDEN",
+      message: "Contacts are not available in this space",
+    });
+  }
+}
+
+/** The active space, for actions, which can use contacts. */
 export async function getContactsSpaceForUser(userId: string) {
   const space = await getActiveSpaceForUser(userId);
 
@@ -22,14 +37,28 @@ export async function getContactsSpaceForUser(userId: string) {
     throw new AppError({ code: "NOT_FOUND", message: "Space not found" });
   }
 
-  if (!isFeatureEnabled("contacts") || !canUseContacts(space)) {
-    throw new AppError({
-      code: "FORBIDDEN",
-      message: "Contacts are not available in this space",
-    });
-  }
+  assertContactsAvailable(space);
 
   return space;
+}
+
+/**
+ * One of the user's spaces, or null where contacts aren't offered to them.
+ * For content that belongs to a space which may not be the active one.
+ */
+export async function findContactsSpace({
+  spaceId,
+  userId,
+}: {
+  spaceId: string;
+  userId: string;
+}) {
+  if (!isFeatureEnabled("contacts")) {
+    return null;
+  }
+  const spaces = await listSpacesForUser(userId);
+  const space = spaces.find(({ id }) => id === spaceId);
+  return space && canUseContacts(space) ? space : null;
 }
 
 const contactSelect = {
@@ -150,6 +179,47 @@ export async function listContacts({
     /** When the list was read. */
     asOf,
   };
+}
+
+/** The contacts matching a search, up to a limit. */
+export async function searchContacts({
+  spaceId,
+  query,
+  limit,
+}: {
+  spaceId: AuthorizedSpaceId;
+  /** Escaped for LIKE. Matches any part of the name or the address. */
+  query: string;
+  limit: number;
+}) {
+  return prisma.contact.findMany({
+    where: contactsWhere({ spaceId, query }),
+    select: contactSelect,
+    orderBy: [{ name: "asc" }, { email: "asc" }],
+    take: limit,
+  });
+}
+
+/** The contacts who have one of these addresses, ignoring case. */
+export async function listContactsByEmail({
+  spaceId,
+  emails,
+}: {
+  spaceId: AuthorizedSpaceId;
+  emails: string[];
+}) {
+  return prisma.contact.findMany({
+    where: { spaceId, email: { in: emails } },
+    select: contactSelect,
+  });
+}
+
+export async function hasContacts({ spaceId }: { spaceId: AuthorizedSpaceId }) {
+  const contact = await prisma.contact.findFirst({
+    where: { spaceId },
+    select: { id: true },
+  });
+  return contact !== null;
 }
 
 export async function getContact({

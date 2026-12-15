@@ -167,6 +167,145 @@ test("imports contacts from a CSV file, flagging rows without a name", async ({
   expect(imported.source).toBe("import");
 });
 
+test.describe("Adding a participant from the poll page", () => {
+  async function createPoll({
+    spaceId,
+    userId,
+  }: {
+    spaceId: string;
+    userId: string;
+  }) {
+    return prisma.poll.create({
+      data: {
+        id: `contacts-poll-${userId}`,
+        title: "Team lunch",
+        userId,
+        spaceId,
+        options: { create: { startTime: new Date("2030-09-10T00:00:00Z") } },
+        participants: {
+          create: [
+            { name: "Alice", email: "Alice-Poll@example.com" },
+            { name: "Bob", email: "bob-poll@example.com" },
+            { name: "Carol", email: null },
+          ].map((participant) => ({
+            ...participant,
+            token: `contacts-${participant.name}-${userId}`,
+          })),
+        },
+      },
+      select: { id: true },
+    });
+  }
+
+  function addToContacts(page: Page) {
+    return page.getByRole("menuitem", { name: "Add to contacts" });
+  }
+
+  test("saves a participant once and keeps the name a contact has", async ({
+    page,
+  }) => {
+    const { email, spaceId, userId } = await createContactsSpace(
+      "participant-add",
+      [],
+    );
+    await prisma.contact.create({
+      data: {
+        spaceId,
+        name: "Robert Jones",
+        email: "bob-poll@example.com",
+        source: "manual",
+      },
+    });
+    const poll = await createPoll({ spaceId, userId });
+    await loginWithEmail(page, { email });
+    await page.goto(`/polls/${poll.id}`);
+
+    await page.getByRole("button", { name: "Actions for Alice" }).click();
+    await addToContacts(page).click();
+    await expect(
+      page.getByText("Alice-Poll@example.com added to contacts"),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Actions for Bob" }).click();
+    await addToContacts(page).click();
+    await expect(
+      page.getByText("bob-poll@example.com is already a contact"),
+    ).toBeVisible();
+
+    // Contacts need an email, and Carol left none.
+    await page.getByRole("button", { name: "Actions for Carol" }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "Copy edit link" }),
+    ).toBeVisible();
+    await expect(addToContacts(page)).toHaveCount(0);
+
+    const contacts = await prisma.contact.findMany({
+      where: { spaceId },
+      orderBy: { name: "asc" },
+      select: { name: true, email: true, source: true, createdById: true },
+    });
+    expect(contacts).toEqual([
+      {
+        name: "Alice",
+        email: "alice-poll@example.com",
+        source: "response",
+        createdById: userId,
+      },
+      {
+        name: "Robert Jones",
+        email: "bob-poll@example.com",
+        source: "manual",
+        createdById: null,
+      },
+    ]);
+
+    // The table view of the results has the same action in its own menu.
+    await page.goto(`/polls/${poll.id}/results`);
+    await page.getByRole("radio", { name: "Table" }).click();
+    await page.getByRole("button", { name: "Alice" }).first().click();
+    await addToContacts(page).click();
+    await expect(
+      page.getByText("Alice-Poll@example.com is already a contact"),
+    ).toBeVisible();
+  });
+
+  test("saves nothing when another tab switched space", async ({ page }) => {
+    const { email, spaceId, userId } = await createContactsSpace(
+      "participant-space",
+      [],
+    );
+    const poll = await createPoll({ spaceId, userId });
+    const secondSpaceId = await addSecondSpace({ userId, spaceId });
+    const before = await contactNames(secondSpaceId);
+    // Contacts aren't offered where several members work independently. The
+    // reason given is still the switch.
+    const member = await createUserInDb({
+      email: `participant-space-member-${runId}@example.com`,
+      name: "Other member",
+    });
+    createdUserIds.push(member.id);
+    await prisma.spaceMember.create({
+      data: { spaceId: secondSpaceId, userId: member.id, role: "MEMBER" },
+    });
+    await loginWithEmail(page, { email });
+    await page.goto(`/polls/${poll.id}`);
+    await page.getByRole("button", { name: "Actions for Alice" }).click();
+    await expect(addToContacts(page)).toBeVisible();
+
+    await prisma.spaceMember.updateMany({
+      where: { userId, spaceId: secondSpaceId },
+      data: { lastSelectedAt: new Date(Date.now() + 60_000) },
+    });
+    await addToContacts(page).click();
+    await expect(
+      page.getByText("You switched to another space. Nothing was changed."),
+    ).toBeVisible();
+
+    expect(await contactNames(spaceId)).toEqual([]);
+    expect(await contactNames(secondSpaceId)).toEqual(before);
+  });
+});
+
 test.describe("Deleting contacts in bulk", () => {
   test("deletes ticked contacts across pages", async ({ page }) => {
     const { email, spaceId } = await createContactsSpace(

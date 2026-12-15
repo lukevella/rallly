@@ -43,6 +43,7 @@ import {
 } from "@/components/empty-state";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { PollTimesScope, usePoll } from "@/features/poll/client";
+import { AddToContactsMenuItem } from "@/features/poll/components/add-to-contacts-menu-item";
 import { optionZone } from "@/features/poll/components/option-date";
 import {
   CopyEditLinkMenuItem,
@@ -77,6 +78,7 @@ type Option = { id: string; startTime: Date; duration: number };
 type Participant = {
   id: string;
   name: string;
+  email: string | null;
   image: string | null;
   votes: { optionId: string; type: VoteType }[];
   note: string | null;
@@ -959,6 +961,10 @@ function ParticipantCell({
           <CopyEditLinkMenuItem
             editUrl={participant.editUrl}
             participantName={participant.name}
+          />
+          <AddToContactsMenuItem
+            participantId={participant.id}
+            email={participant.email}
           />
           <DropdownMenuItem
             variant="destructive"

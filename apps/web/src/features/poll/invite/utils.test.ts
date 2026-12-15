@@ -608,6 +608,7 @@ describe("toInviteSuggestions", () => {
     expect(
       toInviteSuggestions({
         emails: ["b@example.com", "a@example.com"],
+        contacts: [],
         invites: [invite("a@example.com", "A"), invite("b@example.com", "B")],
         participants: [],
       }),
@@ -621,6 +622,7 @@ describe("toInviteSuggestions", () => {
     expect(
       toInviteSuggestions({
         emails: ["jessie@example.com"],
+        contacts: [],
         invites: [
           invite("jessie@example.com", null, "jess"),
           invite("JESSIE@example.com", "Jessie Smith"),
@@ -637,10 +639,25 @@ describe("toInviteSuggestions", () => {
     ]);
   });
 
+  it("lists a contact under their saved name, whatever other polls called them", () => {
+    expect(
+      toInviteSuggestions({
+        emails: ["jessie@example.com", "a@example.com"],
+        contacts: [{ email: "Jessie@example.com", name: "Jessie Smith" }],
+        invites: [invite("jessie@example.com", "jess")],
+        participants: [{ email: "a@example.com", name: "Alex" }],
+      }),
+    ).toEqual([
+      { email: "jessie@example.com", name: "Jessie Smith", source: "contact" },
+      { email: "a@example.com", name: "Alex", source: "past_participant" },
+    ]);
+  });
+
   it("falls back to the name on a response, then to none", () => {
     expect(
       toInviteSuggestions({
         emails: ["a@example.com", "b@example.com"],
+        contacts: [],
         invites: [
           invite("a@example.com", null),
           invite("a@example.com", null, "Alex"),
@@ -658,6 +675,7 @@ describe("toInviteSuggestions", () => {
     expect(
       toInviteSuggestions({
         emails: ["a@example.com"],
+        contacts: [],
         invites: [],
         participants: [
           { email: "A@example.com", name: "Alex Kim" },
@@ -672,6 +690,7 @@ describe("toInviteSuggestions", () => {
   it("shortens a response's name to what an invite can hold", () => {
     const [suggestion] = toInviteSuggestions({
       emails: ["a@example.com"],
+      contacts: [],
       invites: [],
       participants: [{ email: "a@example.com", name: "x".repeat(150) }],
     });
