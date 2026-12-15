@@ -47,7 +47,6 @@ const handler = async (req: NextRequest) => {
           user: session?.user,
           locale,
           identifier,
-          ip,
           event,
         } satisfies TRPCContext;
       },

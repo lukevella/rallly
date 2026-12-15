@@ -1263,9 +1263,6 @@ type PollAuthor = {
   locale?: string | null;
 };
 
-// One limiter per operation, shared by the actions and the deprecated tRPC
-// procedures, so using both does not double the allowance. The keys are the
-// ones the procedures have always used, so counters carry across the deploy.
 const pollCreationLimit = createRateLimitGuard(20, "1 h");
 const guestPollCreationIpLimit = createRateLimitGuard(20, "1 d");
 const pollUpdateLimit = createRateLimitGuard(10, "1 m");
