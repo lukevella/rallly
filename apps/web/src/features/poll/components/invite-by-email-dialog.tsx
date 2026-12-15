@@ -214,10 +214,26 @@ function InviteByEmailForm({
     );
   const isCurrent = debouncedQuery === query && !isPlaceholderData;
   const listed = new Set(recipients.map(({ email }) => email));
-  // Until the search catches up, narrow what is already here.
+  // Until the search catches up, narrow what is already here. The last search
+  // alone can narrow to nothing, which would close the list and reopen it.
   const matches = (text: string) =>
     !query || isCurrent || text.toLowerCase().includes(query.toLowerCase());
-  const suggested = query ? found : recent;
+  const suggested = !query
+    ? recent
+    : isCurrent
+      ? found
+      : {
+          people: [
+            ...new Map(
+              [...found.people, ...recent.people].map((p) => [p.email, p]),
+            ).values(),
+          ],
+          groups: [
+            ...new Map(
+              [...found.groups, ...recent.groups].map((g) => [g.id, g]),
+            ).values(),
+          ],
+        };
   const suggestions = [
     ...suggested.groups
       .filter(({ name }) => matches(name))

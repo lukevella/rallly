@@ -622,13 +622,25 @@ test.describe("Email invites", () => {
     await expect(options).toHaveCount(4);
 
     // Picking several keeps the suggestions open, without those picked.
+    const smithSearch = page.waitForResponse(/suggestions.*smith/);
     await field.pressSequentially("smith");
+    await smithSearch;
     await expect(options).toHaveCount(1);
+    // The next search starts from everyone, not from the last one's results.
+    let releaseSearch = () => {};
+    const released = new Promise<void>((resolve) => {
+      releaseSearch = resolve;
+    });
+    await page.route(/suggestions.*past-al/, async (route) => {
+      await released;
+      await route.continue();
+    });
     await options.filter({ hasText: "Jessie Smith" }).click();
     await expect(field).toHaveValue("");
     await expect(options).toHaveCount(3);
     await field.pressSequentially("past-al");
     await expect(options).toHaveCount(1);
+    releaseSearch();
     await field.press("ArrowDown");
     await field.press("Enter");
     await expect(field).toHaveValue("");
