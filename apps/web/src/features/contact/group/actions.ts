@@ -55,6 +55,11 @@ export const renameContactGroupAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const space = await getContactsSpaceForUser(ctx.user.id);
 
+    if (parsedInput.spaceId !== space.id) {
+      refresh();
+      return { ok: false, reason: "space_changed" } as const;
+    }
+
     const result = await renameContactGroup({
       spaceId: space.id,
       id: parsedInput.id,
@@ -80,6 +85,11 @@ export const deleteContactGroupAction = authActionClient
   .inputSchema(deleteContactGroupSchema)
   .action(async ({ ctx, parsedInput }) => {
     const space = await getContactsSpaceForUser(ctx.user.id);
+
+    if (parsedInput.spaceId !== space.id) {
+      refresh();
+      return { ok: false, reason: "space_changed" } as const;
+    }
 
     const result = await deleteContactGroup({
       spaceId: space.id,

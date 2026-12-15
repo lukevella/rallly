@@ -20,10 +20,12 @@ export const createContactGroupSchema = contactGroupFormSchema.extend({
 });
 
 export const renameContactGroupSchema = contactGroupFormSchema.extend({
+  spaceId: confirmedSpaceIdSchema,
   id: z.string().min(1),
 });
 
 export const deleteContactGroupSchema = z.object({
+  spaceId: confirmedSpaceIdSchema,
   id: z.string().min(1),
 });
 

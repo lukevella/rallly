@@ -390,3 +390,76 @@ test("a group from another space is never shown or changed", async ({
   await expect(activeFilters(page)).toBeHidden();
   expect(new URL(page.url()).searchParams.has("group")).toBe(false);
 });
+
+test("removing a group filter while a search is pending keeps it removed", async ({
+  page,
+}) => {
+  const { email, spaceId } = await createContactsSpace("pending", people(3));
+  const group = await createGroup(spaceId, "Board", ["Person 01"]);
+  await loginWithEmail(page, { email });
+  await page.goto(`/contacts?group=${group.id}`);
+
+  const search = page.getByPlaceholder("Search contacts by name or email...");
+  await search.fill("person");
+  await page.getByRole("button", { name: "Remove Board filter" }).click();
+
+  await page.waitForURL((url) => url.searchParams.get("q") === "person");
+  expect(new URL(page.url()).searchParams.has("group")).toBe(false);
+  await expect(contactCheckbox(page, "Person 03")).toBeVisible();
+});
+
+test("renames and deletes nothing when another tab switched space", async ({
+  page,
+}) => {
+  const { email, spaceId, userId } = await createContactsSpace(
+    "tabs",
+    people(1),
+  );
+  await createGroup(spaceId, "Board", []);
+  await loginWithEmail(page, { email });
+
+  const second = await prisma.space.create({
+    data: { name: "Second", ownerId: userId },
+  });
+  await prisma.spaceMember.create({
+    data: {
+      userId,
+      spaceId: second.id,
+      role: "ADMIN",
+      lastSelectedAt: new Date(0),
+    },
+  });
+  const selectSpace = (id: string, at: number) =>
+    prisma.spaceMember.updateMany({
+      where: { userId, spaceId: id },
+      data: { lastSelectedAt: new Date(at) },
+    });
+  const message = page.getByText(
+    "You switched to another space. Nothing was changed.",
+  );
+
+  for (const [index, action] of (["Rename", "Delete"] as const).entries()) {
+    const now = Date.now() + index * 10_000;
+    await selectSpace(spaceId, now);
+    await page.goto("/contacts/groups");
+    await groupRow(page, "Board")
+      .getByRole("button", { name: "More options" })
+      .click();
+    await page.getByRole("menuitem", { name: `${action} group` }).click();
+
+    // What switching space in another tab does.
+    await selectSpace(second.id, now + 5000);
+    const dialog = page.getByRole("dialog", { name: `${action} group` });
+    if (action === "Rename") {
+      await dialog.getByRole("textbox").fill("Committee");
+      await dialog.getByRole("button", { name: "Save" }).click();
+    } else {
+      await dialog.getByRole("button", { name: "Delete" }).click();
+    }
+
+    await expect(message).toBeVisible();
+    await expect(page.getByText("Group deleted")).toBeHidden();
+  }
+  const groups = await prisma.contactGroup.findMany({ where: { spaceId } });
+  expect(groups.map(({ name }) => name)).toEqual(["Board"]);
+});

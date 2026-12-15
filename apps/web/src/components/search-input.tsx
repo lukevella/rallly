@@ -16,11 +16,15 @@ export function SearchInput({
   placeholder,
   className,
   startTransition: startNavigation = React.startTransition,
+  filters,
 }: {
   placeholder: string;
   className?: string;
   // Lets the page observe the navigation, e.g. to show a loading state.
   startTransition?: React.TransitionStartFunction;
+  // Params the page is changing itself. The URL lags behind them while the
+  // page navigates, so a search in that time would bring the old ones back.
+  filters?: Record<string, string[]>;
 }) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -53,6 +57,13 @@ export function SearchInput({
       params.delete("q");
     }
 
+    for (const [key, values] of Object.entries(filters ?? {})) {
+      params.delete(key);
+      for (const item of values) {
+        params.append(key, item);
+      }
+    }
+
     params.delete("page");
 
     lastPushedValue.current = value;
@@ -63,6 +74,13 @@ export function SearchInput({
       });
     });
   };
+
+  // The debounce outlives the render that started it, and must not put back
+  // filters changed since.
+  const latestUpdateUrl = React.useRef(updateUrl);
+  React.useLayoutEffect(() => {
+    latestUpdateUrl.current = updateUrl;
+  });
 
   // A URL change this input didn't make (e.g. the command menu) wins over
   // any edit still waiting on the debounce
@@ -84,7 +102,7 @@ export function SearchInput({
     if (pendingValue.current === null) return;
     const value = pendingValue.current;
     pendingValue.current = null;
-    updateUrl(value);
+    latestUpdateUrl.current(value);
   };
 
   // Handle input changes

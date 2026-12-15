@@ -97,7 +97,11 @@ function ContactGroupForm({
   };
 
   const rename = async (groupId: string, name: string) => {
-    const result = await renameGroup.mutateAsync({ id: groupId, name });
+    const result = await renameGroup.mutateAsync({
+      spaceId,
+      id: groupId,
+      name,
+    });
     if (result.ok) {
       onDone();
       return;
@@ -107,9 +111,13 @@ function ContactGroupForm({
       return;
     }
     toast.error(
-      t("contactGroupNotFound", {
-        defaultValue: "This group no longer exists",
-      }),
+      result.reason === "space_changed"
+        ? t("contactGroupSpaceChanged", {
+            defaultValue: "You switched to another space. Nothing was changed.",
+          })
+        : t("contactGroupNotFound", {
+            defaultValue: "This group no longer exists",
+          }),
     );
     onDone();
   };

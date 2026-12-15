@@ -38,7 +38,16 @@ export function ContactGroupActions({
   const deleteDialog = useDialog();
   const deleteGroup = useMutation(
     mutationOptions(deleteContactGroupAction, {
-      onSuccess: () => {
+      onSuccess: (result) => {
+        if (!result.ok && result.reason === "space_changed") {
+          toast.error(
+            t("contactGroupSpaceChanged", {
+              defaultValue:
+                "You switched to another space. Nothing was changed.",
+            }),
+          );
+          return;
+        }
         toast.success(
           t("contactGroupDeleted", { defaultValue: "Group deleted" }),
         );
@@ -103,7 +112,7 @@ export function ContactGroupActions({
             <Button
               variant="destructive"
               loading={deleteGroup.isPending}
-              onClick={() => deleteGroup.mutate({ id: group.id })}
+              onClick={() => deleteGroup.mutate({ spaceId, id: group.id })}
             >
               <Trans i18nKey="delete" defaults="Delete" />
             </Button>
