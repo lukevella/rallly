@@ -597,9 +597,11 @@ export async function getParticipant({
     where: { id: participantId },
     select: {
       id: true,
+      name: true,
+      email: true,
       pollId: true,
       userId: true,
-      poll: { select: { status: true, deleted: true } },
+      poll: { select: { status: true, deleted: true, spaceId: true } },
     },
   });
 }

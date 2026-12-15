@@ -18,6 +18,7 @@ import {
   EmptyStateTitle,
 } from "@/components/empty-state";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
+import { AddToContactsMenuItem } from "@/features/contact/components/add-to-contacts-menu-item";
 import {
   CopyEditLinkMenuItem,
   DeleteParticipantModal,
@@ -144,6 +145,10 @@ function ParticipantActions({ participant }: { participant: Participant }) {
           <CopyEditLinkMenuItem
             editUrl={participant.editUrl}
             participantName={participant.name}
+          />
+          <AddToContactsMenuItem
+            participantId={participant.id}
+            email={participant.email}
           />
           <DropdownMenuItem
             variant="destructive"
