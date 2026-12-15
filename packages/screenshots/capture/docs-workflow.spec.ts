@@ -158,6 +158,30 @@ test.beforeAll(async () => {
       },
     ],
   });
+
+  // An earlier poll, so the invite dialog has people to suggest.
+  await prisma.poll.create({
+    data: {
+      id: "docs-workflow-past",
+      title: "Summer Picnic",
+      userId: organizer.id,
+      spaceId,
+      status: "closed",
+      timeZone,
+      participants: {
+        create: [
+          { name: "Noah Martin", email: "noah@example.com" },
+          { name: "Sofia Rossi", email: "sofia@example.com" },
+          { name: "Lucas Meyer", email: "lucas@example.com" },
+          { name: "Hannah Clark", email: "hannah@example.com" },
+          { name: "Chloe Bennett", email: "chloe@example.com" },
+        ].map((participant) => ({
+          ...participant,
+          token: generateAccessToken(),
+        })),
+      },
+    },
+  });
 });
 
 test.afterAll(deleteOrganizer);
@@ -355,11 +379,44 @@ test("invite participants", async ({ page, browser }) => {
 
   // The tile at the top; the Invitees section has a button of the same name.
   await page.getByRole("button", { name: "Invite by email" }).first().click();
-  const sheet = page.getByRole("dialog", { name: "Invite by email" });
+  const dialog = page.getByRole("dialog", { name: "Invite by email" });
+  await settledDialog(dialog);
+  const field = dialog.getByLabel("Email addresses");
+  await field.click();
+  await page.getByRole("option", { name: /Lucas Meyer/ }).waitFor();
+  await settle(page);
+  // The list fades in.
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: docsImagePath("workflow/invite-suggestions") });
+
+  await field.fill("so");
+  await page.getByRole("option", { name: /Sofia Rossi/ }).click();
+  await field.fill("no");
+  await page.getByRole("option", { name: /Noah Martin/ }).click();
+  await field.fill("daniel@example.com");
+  await page.keyboard.press("Enter");
+  await dialog.getByRole("button", { name: "Send 3 invites" }).waitFor();
+
+  // By text: the open suggestions hide the dialog from the accessibility tree.
+  await page
+    .locator("[data-slot=dialog-title]")
+    .filter({ hasText: "Invite by email" })
+    .click();
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await settledDialog(dialog);
+  await settle(page);
+  await page.screenshot({ path: docsImagePath("workflow/invite-by-email") });
+
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
+  // A one-off notice for hosts used to the old page.
+  await page.getByRole("button", { name: "Hide", exact: true }).click();
+  await page.getByRole("button", { name: "View all invitees" }).click();
+  const sheet = page.getByRole("dialog", { name: "Invitees" });
   await sheet.getByText("priya@example.com").waitFor();
   await settledDialog(sheet);
   await settle(page);
-  await page.screenshot({ path: docsImagePath("workflow/invite-by-email") });
+  await page.screenshot({ path: docsImagePath("workflow/invitees") });
 });
 
 test("edit a poll", async ({ page }) => {
