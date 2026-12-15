@@ -54,6 +54,30 @@ export async function searchContactGroups({
   })) satisfies ContactGroupDTO[];
 }
 
+/** The groups each of these addresses is in, for those who are contacts. */
+export async function listContactGroupIdsByEmail({
+  spaceId,
+  emails,
+}: {
+  spaceId: AuthorizedSpaceId;
+  /** Lowercase. */
+  emails: string[];
+}) {
+  if (emails.length === 0) {
+    return new Map<string, string[]>();
+  }
+  const contacts = await prisma.contact.findMany({
+    where: { spaceId, email: { in: emails }, groups: { some: {} } },
+    select: { email: true, groups: { select: { groupId: true } } },
+  });
+  return new Map(
+    contacts.map(({ email, groups }) => [
+      email.toLowerCase(),
+      groups.map(({ groupId }) => groupId),
+    ]),
+  );
+}
+
 /** Everyone in a group, or null when it isn't in the space. */
 export async function getContactGroupMembers({
   spaceId,

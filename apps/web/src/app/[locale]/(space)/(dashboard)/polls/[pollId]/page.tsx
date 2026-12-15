@@ -7,7 +7,10 @@ import {
   loadPollInvites,
 } from "@/features/poll/invite/loaders";
 import { toPollInviteListItem } from "@/features/poll/invite/utils";
-import { loadManagedPoll } from "@/features/poll/loaders";
+import {
+  loadManagedPoll,
+  loadOptionalParticipantContactGroups,
+} from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { getTranslation } from "@/i18n/server";
 import { PollInvitees } from "./components/poll-invitees";
@@ -44,12 +47,14 @@ export default async function Page({
     );
   }
 
-  const [invites, inviteUsage, { t, i18n }, cookieStore] = await Promise.all([
-    loadPollInvites(pollId),
-    loadEmailInviteUsage(),
-    getTranslation(),
-    cookies(),
-  ]);
+  const [invites, contactGroups, inviteUsage, { t, i18n }, cookieStore] =
+    await Promise.all([
+      loadPollInvites(pollId),
+      loadOptionalParticipantContactGroups(pollId),
+      loadEmailInviteUsage(),
+      getTranslation(),
+      cookies(),
+    ]);
 
   const invitedParticipantIds = new Set(
     invites.flatMap((invite) =>
@@ -126,6 +131,7 @@ export default async function Page({
       ) : null}
       <PollParticipants
         participants={respondents}
+        contactGroups={contactGroups}
         title={
           <Trans
             t={t}

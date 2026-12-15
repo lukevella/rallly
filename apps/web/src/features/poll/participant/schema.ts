@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { contactGroupFormSchema } from "@/features/contact/group/schema";
 import { MAX_RESPONSE_NOTE_LENGTH } from "@/features/poll/schema";
 
 // Whitespace-only notes collapse to undefined so no empty string is persisted.
@@ -60,3 +61,14 @@ export const requestResponseEditLinksSchema = z.object({
 export const addParticipantToContactsSchema = z.object({
   participantId: z.string().min(1),
 });
+
+/** Adds a participant to a contact group, or takes them out of it. */
+export const participantContactGroupSchema = z.object({
+  participantId: z.string().min(1),
+  groupId: z.string().min(1),
+});
+
+export const createParticipantContactGroupSchema =
+  contactGroupFormSchema.extend({
+    participantId: z.string().min(1),
+  });

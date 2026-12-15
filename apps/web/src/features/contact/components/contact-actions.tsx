@@ -22,9 +22,14 @@ import {
 import { toast } from "@rallly/ui/sonner";
 import { useMutation } from "@tanstack/react-query";
 import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { useListSelection } from "@/components/list-selection";
 import { Trans, useTranslation } from "@/i18n/client";
 import { deleteContactAction } from "../actions";
+import {
+  addContactsToGroupAction,
+  removeContactsFromGroupAction,
+} from "../group/actions";
 import { ContactGroupFormDialog } from "../group/components/contact-group-form-dialog";
 import { ContactGroupsSubmenu } from "../group/components/contact-groups-submenu";
 import type { ContactGroupDTO } from "../group/types";
@@ -46,6 +51,42 @@ export function ContactActions({
   const editDialog = useDialog();
   const newGroupDialog = useDialog();
   const deleteDialog = useDialog();
+  const viewedGroupIds = useSearchParams().getAll("group");
+  const addToGroup = useMutation(mutationOptions(addContactsToGroupAction));
+  const removeFromGroup = useMutation(
+    mutationOptions(removeContactsFromGroupAction),
+  );
+
+  const toggleGroup = async ({
+    groupId,
+    checked,
+    groupIds,
+  }: {
+    groupId: string;
+    checked: boolean;
+    groupIds: string[];
+  }) => {
+    const input = {
+      spaceId,
+      groupId,
+      selection: { mode: "some" as const, ids: [contact.id] },
+    };
+    if (checked) {
+      return addToGroup.mutateAsync(input);
+    }
+    const result = await removeFromGroup.mutateAsync(input);
+    // In none of the filtered groups any more, the row leaves the list, so it
+    // can't stay ticked.
+    if (
+      result.ok &&
+      viewedGroupIds.length > 0 &&
+      !viewedGroupIds.some((id) => groupIds.includes(id))
+    ) {
+      forget(contact.id);
+    }
+    return result;
+  };
+
   const deleteContact = useMutation(
     mutationOptions(deleteContactAction, {
       onSuccess: () => {
@@ -78,9 +119,10 @@ export function ContactActions({
             <Trans i18nKey="edit" defaults="Edit" />
           </DropdownMenuItem>
           <ContactGroupsSubmenu
-            contact={contact}
+            label={<Trans i18nKey="contactGroups" defaults="Groups" />}
             groups={groups}
-            spaceId={spaceId}
+            groupIds={contact.groups.map(({ id }) => id)}
+            onToggle={toggleGroup}
             onNewGroup={() => newGroupDialog.trigger()}
           />
           <DropdownMenuSeparator />

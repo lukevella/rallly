@@ -96,6 +96,54 @@ export async function createContact({
   }
 }
 
+/**
+ * Creates a group with one person in it, saving them as a contact unless they
+ * are one already. A contact keeps the name someone gave them.
+ */
+export async function createContactGroupWithPerson({
+  spaceId,
+  groupName,
+  email,
+  name,
+  source,
+  createdById,
+}: {
+  spaceId: string;
+  groupName: string;
+  email: string;
+  name: string;
+  source: ContactSource;
+  createdById: string | null;
+}) {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const group = await tx.contactGroup.create({
+        data: { spaceId, name: groupName },
+        select: { id: true, name: true },
+      });
+      const { count: created } = await tx.contact.createMany({
+        data: [{ spaceId, email, name, source, createdById }],
+        skipDuplicates: true,
+      });
+      const contact = await tx.contact.findUniqueOrThrow({
+        where: { spaceId_email: { spaceId, email } },
+        select: { id: true },
+      });
+      const count = await joinContactGroup(tx, {
+        groupId: group.id,
+        contactIds: [contact.id],
+      });
+      return { ok: true, group, count, created: created > 0 } as const;
+    });
+  } catch (e) {
+    // Only the group's name can clash: a contact who exists is skipped.
+    if (isUniqueViolation(e)) {
+      return { ok: false, reason: "name_taken" } as const;
+    }
+    throw e;
+  }
+}
+
 export async function updateContact({
   spaceId,
   id,
