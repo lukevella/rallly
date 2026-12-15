@@ -21,6 +21,7 @@ import {
   addContactsToGroupAction,
   removeContactsFromGroupAction,
 } from "../actions";
+import { CONTACT_GROUP_MAX_CONTACTS } from "../constants";
 import type { ContactGroupDTO } from "../types";
 
 /** The groups one contact is in, ticked and unticked from its menu. */
@@ -67,10 +68,16 @@ export function ContactGroupsSubmenu({
               ? t("contactGroupNotFound", {
                   defaultValue: "This group no longer exists",
                 })
-              : t("contactGroupSpaceChanged", {
-                  defaultValue:
-                    "You switched to another space. Nothing was changed.",
-                }),
+              : result.reason === "group_full"
+                ? t("contactGroupFull", {
+                    defaultValue:
+                      "A group can have up to {max, number} contacts",
+                    max: CONTACT_GROUP_MAX_CONTACTS,
+                  })
+                : t("contactGroupSpaceChanged", {
+                    defaultValue:
+                      "You switched to another space. Nothing was changed.",
+                  }),
           );
           return;
         }

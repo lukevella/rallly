@@ -22,6 +22,7 @@ import React from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Trans, useTranslation } from "@/i18n/client";
 import { createContactAction, updateContactAction } from "../actions";
+import { CONTACT_GROUP_MAX_CONTACTS } from "../group/constants";
 import { createContactSchema } from "../schema";
 
 type EditableContact = { id: string; email: string; name: string };
@@ -140,6 +141,16 @@ function ContactForm({
             toast.error(
               t("contactGroupNotFound", {
                 defaultValue: "This group no longer exists",
+              }),
+            );
+            return;
+          }
+
+          if (result.reason === "group_full") {
+            toast.error(
+              t("contactGroupFull", {
+                defaultValue: "A group can have up to {max, number} contacts",
+                max: CONTACT_GROUP_MAX_CONTACTS,
               }),
             );
             return;
