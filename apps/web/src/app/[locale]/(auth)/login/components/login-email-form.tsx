@@ -1,7 +1,6 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Form,
@@ -12,7 +11,6 @@ import {
   FormMessage,
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
-import { useMutation } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import React from "react";
 import { useForm } from "react-hook-form";
@@ -20,12 +18,12 @@ import { useMountedState } from "react-use";
 import * as z from "zod";
 import { Link } from "@/components/link";
 import { Turnstile } from "@/components/turnstile";
-import { getLoginMethodAction } from "@/features/auth/actions";
 import { LastUsedBadge } from "@/features/auth/components/last-used-badge";
 import { Trans, useTranslation } from "@/i18n/client";
 import { authClient } from "@/lib/auth-client";
 import { useFeatureFlag } from "@/lib/feature-flags/client";
 import { validateRedirectUrl } from "@/lib/utils/redirect";
+import { trpc } from "@/trpc/client";
 
 const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -71,7 +69,7 @@ export function LoginWithEmailForm({
   const { handleSubmit, formState } = form;
   const { t, i18n } = useTranslation();
 
-  const getLoginMethod = useMutation(mutationOptions(getLoginMethodAction));
+  const getLoginMethod = trpc.auth.getLoginMethod.useMutation();
   const isPasswordLogin = showPasswordField && !!form.watch("password");
   const isBusy = formState.isSubmitting || isRedirecting;
 

@@ -30,4 +30,21 @@ describe("createRateLimitMiddleware", () => {
       await expect(caller.lookup()).resolves.toBe("ok");
     }
   });
+
+  it("limits per address whatever session the caller presents", async () => {
+    const byIp = t.router({
+      lookup: t.procedure
+        .use(createRateLimitMiddleware("by-ip", 2, "1 m", { by: "ip" }))
+        .mutation(() => "ok"),
+    });
+    const call = (identifier: string, ip: string) =>
+      byIp.createCaller({ identifier, ip }).lookup();
+
+    await call("session-1", "1.2.3.4");
+    await call("session-2", "1.2.3.4");
+    await expect(call("session-3", "1.2.3.4")).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+    });
+    await expect(call("session-1", "5.6.7.8")).resolves.toBe("ok");
+  });
 });
