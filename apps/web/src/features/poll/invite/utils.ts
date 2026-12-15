@@ -343,7 +343,7 @@ export function toEmailInviteUsage({
   return { used: Math.min(used, limit), limit };
 }
 
-function toInviteeName(value: string | undefined) {
+export function toInviteeName(value: string | undefined) {
   return value?.trim().slice(0, INVITEE_NAME_MAX_LENGTH).trim() || null;
 }
 
@@ -406,16 +406,18 @@ export function rankEmails(entries: { email: string; lastSeenAt: Date }[]) {
 }
 
 /**
- * One entry per address, in the order given. `invites` and `participants` are
- * newest first: the latest name a host gave wins, then the latest one on a
- * response.
+ * One entry per address, in the order given. A contact goes by the name they
+ * were saved under. `invites` and `participants` are newest first: the latest
+ * name a host gave wins, then the latest one on a response.
  */
 export function toInviteSuggestions({
   emails,
+  contacts,
   invites,
   participants,
 }: {
   emails: string[];
+  contacts: { email: string; name: string }[];
   invites: {
     email: string;
     name: string | null;
@@ -423,6 +425,9 @@ export function toInviteSuggestions({
   }[];
   participants: { email: string | null; name: string }[];
 }): InviteSuggestion[] {
+  const contactsByEmail = new Map(
+    contacts.map((contact) => [contact.email.toLowerCase(), contact]),
+  );
   const invitesByEmail = Map.groupBy(invites, ({ email }) =>
     email.toLowerCase(),
   );
@@ -430,6 +435,10 @@ export function toInviteSuggestions({
     email?.toLowerCase(),
   );
   return emails.map((email) => {
+    const contact = contactsByEmail.get(email);
+    if (contact) {
+      return { email, name: toInviteeName(contact.name), source: "contact" };
+    }
     const own = invitesByEmail.get(email) ?? [];
     const name =
       own.find((invite) => invite.name)?.name ??
