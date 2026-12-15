@@ -59,6 +59,13 @@
       }
     },
     {
+      "en": "Contact group",
+      "note": "a named list of contacts inside a space, shown in the interface as just \"Group\"; not a space",
+      "translations": {
+        "de": "Kontaktgruppe"
+      }
+    },
+    {
       "en": "Event Types",
       "note": "a product feature: reusable templates for bookable meetings, such as a 30 minute call; capitalized as a feature name",
       "translations": {
