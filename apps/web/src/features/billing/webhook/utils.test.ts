@@ -2,6 +2,7 @@ import type { Stripe } from "@rallly/billing";
 import { describe, expect, it } from "vitest";
 import {
   getApiPollAddonColumns,
+  getSpaceTierGroupProperties,
   getSubscriptionDetails,
   hasUnreadableApiPollAddon,
   isActivationEvent,
@@ -256,5 +257,19 @@ describe("hasUnreadableApiPollAddon", () => {
     const sub = subscription([seat, addon]);
     expect(hasUnreadableApiPollAddon(sub)).toBe(true);
     expect(getApiPollAddonColumns(sub).apiAddonTier).toBeNull();
+  });
+});
+
+describe("getSpaceTierGroupProperties", () => {
+  it("clears the paid settings on a downgrade to hobby", () => {
+    expect(getSpaceTierGroupProperties("hobby")).toEqual({
+      tier: "hobby",
+      custom_branding: false,
+      hide_attribution: false,
+    });
+  });
+
+  it("leaves the paid settings alone on pro", () => {
+    expect(getSpaceTierGroupProperties("pro")).toEqual({ tier: "pro" });
   });
 });

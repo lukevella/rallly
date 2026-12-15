@@ -6,6 +6,7 @@ import {
   getSeatItem,
 } from "@rallly/billing/lib/stripe";
 import { billingIntervalSchema } from "@/features/billing/schema";
+import type { SpaceTier } from "@/features/space/schema";
 
 export function toDate(date: number) {
   return new Date(date * 1000);
@@ -120,5 +121,19 @@ export function toSubscriptionRow(subscription: Stripe.Subscription) {
     subscriptionItemId: seat.id,
     quantity: seat.quantity ?? 1,
     ...getApiPollAddonColumns(subscription),
+  };
+}
+
+/**
+ * The space group properties to send with a tier change. A downgrade also turns
+ * off the paid settings in the database (see `syncSpaceTier`), so analytics has
+ * to hear about those too.
+ */
+export function getSpaceTierGroupProperties(tier: SpaceTier) {
+  return {
+    tier,
+    ...(tier === "hobby"
+      ? { custom_branding: false, hide_attribution: false }
+      : {}),
   };
 }

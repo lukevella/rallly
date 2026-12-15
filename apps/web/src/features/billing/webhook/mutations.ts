@@ -19,6 +19,7 @@ import {
 } from "@/features/billing/schema";
 import { getStripe } from "@/features/billing/service";
 import {
+  getSpaceTierGroupProperties,
   getSubscriptionDetails,
   hasUnreadableApiPollAddon,
   isActivationEvent,
@@ -360,7 +361,7 @@ async function onCustomerSubscriptionCreated(event: Stripe.Event) {
     groupKey: spaceId,
     properties: {
       seat_count: row.quantity,
-      tier,
+      ...getSpaceTierGroupProperties(tier),
     },
   });
 
@@ -427,9 +428,7 @@ async function onCustomerSubscriptionDeleted(event: Stripe.Event) {
   identifyGroup({
     groupType: "space",
     groupKey: spaceId,
-    properties: {
-      tier,
-    },
+    properties: getSpaceTierGroupProperties(tier),
   });
 
   // Analytics only: malformed price data must not make Stripe retry an event
@@ -550,7 +549,7 @@ async function onCustomerSubscriptionUpdated(event: Stripe.Event) {
     groupKey: spaceId,
     properties: {
       seat_count: row.quantity,
-      tier,
+      ...getSpaceTierGroupProperties(tier),
     },
   });
 
