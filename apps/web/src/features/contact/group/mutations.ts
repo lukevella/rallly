@@ -3,11 +3,57 @@ import "server-only";
 import { Prisma, prisma } from "@rallly/database";
 import { selectedContactsWhere } from "../data";
 import type { ContactSelection } from "../schema";
+import { CONTACT_GROUP_MAX_CONTACTS } from "./constants";
 
 function isUniqueViolation(e: unknown) {
   return (
     e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002"
   );
+}
+
+/** Thrown to roll back whatever would have taken a group past its limit. */
+export class ContactGroupFullError extends Error {
+  constructor() {
+    super("The group would have too many contacts");
+  }
+}
+
+/**
+ * Locks a group until the transaction ends, so that contacts joining it at
+ * the same time can't take it past its limit together. False when it isn't in
+ * the space.
+ */
+export async function lockContactGroup(
+  tx: Prisma.TransactionClient,
+  { spaceId, groupId }: { spaceId: string; groupId: string },
+) {
+  const groups = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM contact_groups
+    WHERE id = ${groupId} AND space_id = ${spaceId}
+    FOR UPDATE
+  `;
+  return groups.length > 0;
+}
+
+/**
+ * Puts contacts in a group the transaction has locked or created. Returns how
+ * many were not in it already. All of them join or, past the limit, none.
+ */
+export async function joinContactGroup(
+  tx: Prisma.TransactionClient,
+  { groupId, contactIds }: { groupId: string; contactIds: string[] },
+) {
+  const { count } = await tx.contactGroupMember.createMany({
+    data: contactIds.map((contactId) => ({ groupId, contactId })),
+    skipDuplicates: true,
+  });
+  if (count > 0) {
+    const size = await tx.contactGroupMember.count({ where: { groupId } });
+    if (size > CONTACT_GROUP_MAX_CONTACTS) {
+      throw new ContactGroupFullError();
+    }
+  }
+  return count;
 }
 
 async function addSelectedContacts(
@@ -22,11 +68,10 @@ async function addSelectedContacts(
     where: selectedContactsWhere({ spaceId, selection }),
     select: { id: true },
   });
-  const { count } = await tx.contactGroupMember.createMany({
-    data: contacts.map(({ id }) => ({ groupId, contactId: id })),
-    skipDuplicates: true,
+  return joinContactGroup(tx, {
+    groupId,
+    contactIds: contacts.map(({ id }) => id),
   });
-  return count;
 }
 
 export async function createContactGroup({
@@ -54,6 +99,9 @@ export async function createContactGroup({
       return { ok: true, group, count } as const;
     });
   } catch (e) {
+    if (e instanceof ContactGroupFullError) {
+      return { ok: false, reason: "group_full" } as const;
+    }
     if (isUniqueViolation(e)) {
       return { ok: false, reason: "name_taken" } as const;
     }
@@ -114,21 +162,24 @@ export async function addContactsToGroup({
   groupId: string;
   selection: ContactSelection;
 }) {
-  return prisma.$transaction(async (tx) => {
-    const group = await tx.contactGroup.findFirst({
-      where: { id: groupId, spaceId },
-      select: { id: true },
+  try {
+    return await prisma.$transaction(async (tx) => {
+      if (!(await lockContactGroup(tx, { spaceId, groupId }))) {
+        return { ok: false, reason: "not_found" } as const;
+      }
+      const count = await addSelectedContacts(tx, {
+        spaceId,
+        groupId,
+        selection,
+      });
+      return { ok: true, count } as const;
     });
-    if (!group) {
-      return { ok: false, reason: "not_found" } as const;
+  } catch (e) {
+    if (e instanceof ContactGroupFullError) {
+      return { ok: false, reason: "group_full" } as const;
     }
-    const count = await addSelectedContacts(tx, {
-      spaceId,
-      groupId,
-      selection,
-    });
-    return { ok: true, count } as const;
-  });
+    throw e;
+  }
 }
 
 export async function removeContactsFromGroup({
