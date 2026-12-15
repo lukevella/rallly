@@ -14,10 +14,22 @@ import type { ContactListItem } from "./types";
 import { canUseContacts } from "./utils";
 
 /**
- * The active space, for actions. The UI never offers these where contacts
- * aren't available, so a failed gate is unexpected and throws for the global
- * error handler.
+ * The UI never offers contacts where they aren't available, so a failed gate
+ * is unexpected and throws for the global error handler.
  */
+export function assertContactsAvailable(space: {
+  shared: boolean;
+  memberCount: number;
+}) {
+  if (!isFeatureEnabled("contacts") || !canUseContacts(space)) {
+    throw new AppError({
+      code: "FORBIDDEN",
+      message: "Contacts are not available in this space",
+    });
+  }
+}
+
+/** The active space, for actions, which can use contacts. */
 export async function getContactsSpaceForUser(userId: string) {
   const space = await getActiveSpaceForUser(userId);
 
@@ -25,12 +37,7 @@ export async function getContactsSpaceForUser(userId: string) {
     throw new AppError({ code: "NOT_FOUND", message: "Space not found" });
   }
 
-  if (!isFeatureEnabled("contacts") || !canUseContacts(space)) {
-    throw new AppError({
-      code: "FORBIDDEN",
-      message: "Contacts are not available in this space",
-    });
-  }
+  assertContactsAvailable(space);
 
   return space;
 }

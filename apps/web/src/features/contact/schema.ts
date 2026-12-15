@@ -30,6 +30,10 @@ export const addContactSchema = createContactSchema.extend({
   groupId: z.string().min(1).optional(),
 });
 
+export const addParticipantToContactsSchema = z.object({
+  participantId: z.string().min(1),
+});
+
 /** The space whose page was on screen when the action was confirmed. */
 export const confirmedSpaceIdSchema = z.string().min(1);
 
