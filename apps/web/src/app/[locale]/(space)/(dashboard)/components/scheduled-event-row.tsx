@@ -1,5 +1,6 @@
 "use client";
 
+import { subject } from "@casl/ability";
 import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
@@ -31,17 +32,27 @@ import { AddToCalendarMenuItems } from "@/features/calendars/components/add-to-c
 import { NotifyCancellationField } from "@/features/scheduled-event/components/notify-cancellation-field";
 import { isScheduledEventEnabled } from "@/features/scheduled-event/constants";
 import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
+import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { cancelScheduledEventAction } from "../actions";
 
 export function ScheduledEventRowActions({
   eventId,
   status,
+  creatorId,
 }: {
   eventId: string;
   status: ScheduledEventStatus;
+  creatorId: string;
 }) {
   const { t } = useTranslation();
+  const { data: space, getMemberAbility } = useSpace();
+  const canCancel =
+    status !== "canceled" &&
+    getMemberAbility().can(
+      "cancel",
+      subject("ScheduledEvent", { spaceId: space.id, userId: creatorId }),
+    );
   const dialog = useDialog();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   // The action refreshes the server rendered events list.
@@ -86,7 +97,7 @@ export function ScheduledEventRowActions({
               <AddToCalendarMenuItems eventId={eventId} />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
-          {status !== "canceled" && (
+          {canCancel && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
