@@ -245,7 +245,7 @@ async function ContactsPageContent({
       <EmptyStateDescription>
         <Trans
           i18nKey="contactsEmptyStateDescription"
-          defaults="Save the people you schedule with. Contacts are shared with everyone in this space."
+          defaults="Add or import the people you schedule with, then invite them to polls by name instead of typing their email addresses."
         />
       </EmptyStateDescription>
       <EmptyStateFooter className="flex gap-2">
