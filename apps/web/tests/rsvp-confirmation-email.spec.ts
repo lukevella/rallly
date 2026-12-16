@@ -135,6 +135,7 @@ test.describe("RSVP confirmation email", () => {
     expect(invite.status).toBe("accepted");
     expect(invite.inviteeLocale).toBe("en");
     expect(invite.inviteeTimeZone).toBe("America/New_York");
+    expect(invite.token).toMatch(/^[0-9A-Za-z]{32}$/);
 
     await context.close();
   });

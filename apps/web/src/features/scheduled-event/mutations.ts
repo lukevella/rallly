@@ -5,7 +5,7 @@ import { Prisma, prisma } from "@rallly/database";
 import { sendEventCanceledEmail } from "@rallly/emails/templates/event-canceled";
 import { sendFinalizeParticipantEmail } from "@rallly/emails/templates/finalized-participant";
 import { shortUrl } from "@rallly/utils/absolute-url";
-import { nanoid } from "@rallly/utils/nanoid";
+import { generateAccessToken, nanoid } from "@rallly/utils/nanoid";
 import { Effect } from "effect";
 import type { ParticipationStatus } from "ics";
 import { updateTag } from "next/cache";
@@ -54,6 +54,7 @@ export async function createRsvp({
     invite = await prisma.scheduledEventInvite.create({
       data: {
         uid: nanoid(),
+        token: generateAccessToken(),
         scheduledEventId: eventId,
         inviteeName: name,
         inviteeEmail: email,

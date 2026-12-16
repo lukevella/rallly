@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Prisma, VoteType } from "@rallly/database";
 import { prisma } from "@rallly/database";
+import { generateAccessToken } from "@rallly/utils/nanoid";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { MAX_PARTICIPANTS } from "@/features/poll/constants";
 import {
@@ -10,7 +11,6 @@ import {
   findPollInviteForParticipant,
 } from "@/features/poll/invite/mutations";
 import { revalidatePollPages } from "@/features/poll/mutations";
-import { generateAccessToken } from "@/features/poll/utils";
 import type { SpaceTier } from "@/features/space/schema";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
 

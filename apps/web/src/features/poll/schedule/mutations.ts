@@ -4,7 +4,7 @@ import type { Prisma } from "@rallly/database";
 import { prisma } from "@rallly/database";
 import { sendFinalizeHostEmail } from "@rallly/emails/templates/finalized-host";
 import { absoluteUrl } from "@rallly/utils/absolute-url";
-import { nanoid } from "@rallly/utils/nanoid";
+import { generateAccessToken, nanoid } from "@rallly/utils/nanoid";
 import { Effect } from "effect";
 import { after } from "next/server";
 import { getInstanceBranding } from "@/emails/branding";
@@ -181,6 +181,7 @@ function buildInvites({
     string,
     {
       uid: string;
+      token: string;
       inviteeName: string;
       inviteeEmail: string;
       inviteeTimeZone: string | null | undefined;
@@ -208,6 +209,7 @@ function buildInvites({
     }
     invitesByEmail.set(key, {
       uid: nanoid(),
+      token: generateAccessToken(),
       inviteeName: p.name,
       inviteeEmail: p.email,
       // A pinned zone is the point of pinning, so it wins. Otherwise the
