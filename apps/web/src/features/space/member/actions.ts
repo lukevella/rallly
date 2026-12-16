@@ -1,6 +1,7 @@
 "use server";
 
 import { subject } from "@casl/ability";
+import { refresh } from "next/cache";
 import { defineAbilityForSpace } from "@/features/space/ability";
 import { getActiveSpaceForUser, getMember } from "@/features/space/data";
 import { defineAbilityForMember } from "@/features/space/member/ability";
@@ -116,6 +117,9 @@ export const acceptInviteAction = authActionClient
           space: parsedInput.spaceId,
         },
       });
+    } else {
+      // The invite was withdrawn or the seats ran out since the page loaded.
+      refresh();
     }
 
     return result;
