@@ -114,6 +114,7 @@ const columns = [
       <ScheduledEventRowActions
         eventId={row.original.id}
         status={row.original.status}
+        creatorId={row.original.createdBy.id}
       />
     ),
   }),

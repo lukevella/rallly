@@ -313,6 +313,7 @@ function transformEvent(event: RawEventData) {
   return {
     ...dto,
     createdBy: {
+      id: event.user.id,
       name: event.user.name,
       image: event.user.image ?? undefined,
     },
