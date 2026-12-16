@@ -491,10 +491,14 @@ test("removing a group filter while a search is pending keeps it removed", async
 
   await expect(contactCheckbox(page, "Person 01")).toBeVisible();
 
+  const search = page.getByPlaceholder("Search contacts by name or email...");
+  // Next removes its hidden copy of streamed content on a timer, which would
+  // never run once the clock is paused.
+  await expect(search).toHaveCount(1);
+
   // Holds the search's debounce until the filter is gone.
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 60_000);
-  const search = page.getByPlaceholder("Search contacts by name or email...");
   await search.fill("person");
   await page.getByRole("button", { name: "Remove Board filter" }).click();
   await page.waitForURL((url) => !url.searchParams.has("group"));
