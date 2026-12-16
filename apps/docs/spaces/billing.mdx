@@ -1,124 +1,66 @@
 ---
 icon: "credit-card"
-title: "Billing & Seats"
-description: "Understanding seat-based pricing, centralized billing, and subscription management for spaces."
+title: "Billing and seats"
+description: "Upgrade a space to Pro, change the number of seats and manage your subscription"
 ---
 
-## How Seat-Based Billing Works
+A subscription belongs to a space, not to a person. When a space is on Pro, every member gets Pro features in it.
 
-Rallly spaces use a seat-based pricing model that scales with your team size:
+Only the space owner can manage billing. Open **Settings → Billing** in your space.
 
-<Card title="Seat-Based Pricing Benefits" icon="users">
-- **Easy scaling** - add or remove seats as your team changes
-- **Centralized billing** - one subscription for your entire team
-- **Pro features for all** - every member gets Pro benefits
-</Card>
-
-## Understanding Seats
-
-### What is a Seat?
-A seat represents one team member's access to your Pro space. Each member you invite to your space requires one seat.
-
-### Seat Allocation
-- **Used Seats**: Current number of active members in your space
-- **Total Seats**: Maximum number of members you're paying for
-- **Available seats**: Remaining seats you can fill without increasing your bill
-
-<Note>
-You must have at least as many total seats as used seats. You cannot reduce total seats below your current member count.
-</Note>
-
-## Managing Your Subscription
-
-### Upgrading to Pro
-
-To upgrade your space to Pro:
+## Upgrade to Pro
 
 <Steps>
-  <Step title="Navigate to billing settings">
-    Go to your space settings and select the "Billing" tab.
+  <Step title="Click Upgrade">
+    On the **Billing** page, click **Upgrade**.
   </Step>
-  
-  <Step title="Choose Your Plan">
-    Select either monthly or yearly Pro billing. Yearly billing offers a discount.
+  <Step title="Choose a plan">
+    Pay monthly, or yearly at a discount.
   </Step>
-  
-  <Step title="Complete Payment">
-    Enter your payment details and complete the subscription setup through Stripe.
+  <Step title="Pay">
+    Enter your payment details to start the subscription.
   </Step>
 </Steps>
 
-### Managing Seats
+## Seats
 
-You can adjust your seat allocation at any time from the Billing page of a Pro space:
+A seat is room for one member, and you pay for each seat. The owner takes up one seat too. You need a free seat before you can [invite someone](/spaces/members#invite-a-member).
 
-<Frame>
-  <img src="/images/spaces/billing.png" alt="The Billing page showing the active Pro plan, its seats and renewal date, with Manage seats and Manage billing buttons" />
-</Frame>
+### Add or remove seats
 
-#### Adding Seats
-When you need to invite more members:
+<Steps>
+  <Step title="Click Manage seats">
+    On the **Billing** page of a Pro space, click **Manage seats**.
 
-1. **Navigate to billing settings**
-2. **Click "Manage seats"**
-3. **Increase the seat count** to accommodate new members
-4. **Confirm the changes** - billing will be prorated immediately
+    <Frame>
+      <img src="/images/spaces/billing.png" alt="The Billing page showing the active Pro plan, its seats and renewal date, with Manage seats and Manage billing buttons" />
+    </Frame>
+  </Step>
+  <Step title="Change the number of seats">
+    Choose how many seats you want in total, then confirm. The change takes effect immediately.
 
-#### Removing Seats
-To reduce costs when team members leave:
+    <Frame>
+      <img src="/images/spaces/manage-seats.png" alt="The Manage seats dialog with a seat selector and the number of seats in use" />
+    </Frame>
+  </Step>
+</Steps>
 
-1. **Remove members** from your space first
-2. **Go to billing settings** and click "Manage seats"
-3. **Decrease the seat count** to match your current needs
-4. **Confirm the changes** - adjustments will be credited to your next bill
+You can only remove seats that no one is using. To go lower, [remove a member](/spaces/members#remove-a-member) first.
 
-<Warning>
-You cannot reduce seats below your current member count. Remove members first, then adjust seat allocation.
-</Warning>
+### What you pay when seats change
 
-## Billing Portal Access
+- **Adding seats:** you're charged right away for the rest of the current billing period, then the full price from the next one.
+- **Removing seats:** you get a credit for the unused part of the current billing period, which goes towards your next bill.
 
-As a space owner, you have full access to Stripe's customer portal for:
+## Payment details and invoices
 
-### Subscription Management
-- **View billing history** and download invoices
-- **Update payment methods** for automatic renewals
-- **Switch between monthly and yearly** billing cycles
-- **Manage seat quantities** with immediate proration
+Click **Manage billing** to update your payment method or billing details and to download invoices.
 
-### Payment Method Updates
-- **Add new cards** or payment methods
-- **Set default payment method** for renewals
-- **Update billing address** and tax information
+## Cancel your plan
 
-## Billing Timeline and Prorations
+Click **Cancel plan** on the **Billing** page. Your space stays on Pro until the end of the billing period, and you can resume the plan any time before then.
 
-### Immediate Changes
-- **Adding seats**: Prorated charge applied immediately
-- **Payment method updates**: Takes effect for next billing cycle
-- **Seat increases**: Available immediately for new invitations
+After that the space goes back to the free Hobby plan:
 
-### Next Billing Cycle
-- **Seat reductions**: Credits applied to next bill
-- **Plan changes**: New pricing takes effect at renewal
-- **Cancellations**: Access continues until period end
-
-## Frequently Asked Questions
-
-<AccordionGroup>
-  <Accordion title="What happens if I exceed my seat limit?">
-    You cannot invite more members than you have seats available. You'll need to purchase additional seats first, then send invitations.
-  </Accordion>
-  
-  <Accordion title="How is proration calculated?">
-    When you add seats mid-cycle, you're charged a prorated amount for the remaining days in your billing period. When you remove seats, the credit is applied to your next bill.
-  </Accordion>
-  
-  <Accordion title="Can I downgrade from Pro to Hobby?">
-    Yes, but you'll lose Pro features and need to remove all members from your space. Cancel your subscription and it will downgrade at the end of your billing period.
-  </Accordion>
-  
-  <Accordion title="What happens to my polls if I cancel?">
-    Pro spaces that cancel will revert to Hobby tier limitations, including the limit of 3 open polls per organizer. Polls you already have stay open, but you can't open more until you're under the limit. Polls may be subject to automatic deletion based on inactivity rules.
-  </Accordion>
-</AccordionGroup>
+- **Polls:** the ones you already have stay open, but you can't open more until you're under the limit of 3 open polls per organizer. Polls may also be deleted [after a period without activity](/faq).
+- **Members:** everyone except the owner loses access to the space. They get it back if you upgrade again.
