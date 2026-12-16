@@ -7,11 +7,14 @@ import { Logo } from "@/features/branding/components/logo";
 import { loadFooterLinks } from "@/features/instance-settings/loaders";
 import { getTranslation } from "@/i18n/server";
 import { githubRepoUrl } from "@/lib/constants";
+import { isMaintenanceModeEnabled } from "@/lib/maintenance";
 
 export default async function NotFoundPage() {
   const [{ t }, footerLinks] = await Promise.all([
     getTranslation(),
-    loadFooterLinks(),
+    // Missing assets get here without passing the proxy, so in maintenance
+    // mode this page has to render while the database is unreachable.
+    isMaintenanceModeEnabled() ? [] : loadFooterLinks(),
   ]);
 
   return (
