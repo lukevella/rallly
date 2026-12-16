@@ -4,7 +4,7 @@ import { prisma } from "@rallly/database";
 import { deleteAllMessages, loginWithEmail } from "@rallly/test-helpers";
 import { docsImagePath } from "./helpers";
 
-/** The screenshots in docs/spaces/contacts.mdx. */
+/** The screenshots in docs/contacts. */
 
 const organizer = {
   id: "docs-contacts-user",
@@ -106,7 +106,7 @@ test("contacts and inviting a group", async ({ page }) => {
   await page.goto("/contacts");
   await page.getByText("Priya Shah").first().waitFor();
   await settle(page);
-  await page.screenshot({ path: docsImagePath("spaces/contacts") });
+  await page.screenshot({ path: docsImagePath("contacts/contacts") });
 
   await page.goto(`/polls/${pollId}`);
   await page.getByRole("button", { name: "Invite by email" }).first().click();
@@ -115,7 +115,7 @@ test("contacts and inviting a group", async ({ page }) => {
   const group = page.getByRole("option", { name: /Book club/ });
   await group.waitFor();
   await settle(page);
-  await page.screenshot({ path: docsImagePath("spaces/invite-group") });
+  await page.screenshot({ path: docsImagePath("contacts/invite-group") });
 
   // The page says choosing a group adds everyone in it.
   await group.click();
