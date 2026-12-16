@@ -6,7 +6,6 @@ import { Suspense } from "react";
 import { InstanceFooterLinks } from "@/components/instance-footer-links";
 import { SessionRefresher } from "@/components/session-refresher";
 import { Spinner } from "@/components/spinner";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { loadInstanceBranding } from "@/features/branding/loaders";
 import { loadInstancePolicy } from "@/features/instance-policy/loaders";
 import { loadFooterLinks } from "@/features/instance-settings/loaders";
@@ -33,9 +32,9 @@ import { CollapsibleDescription } from "./components/collapsible-description";
 import { EventLockup } from "./components/event-lockup";
 import { InviteHelp } from "./components/help/invite-help";
 import { InviteHelpSheet } from "./components/help/invite-help-sheet";
+import { InviteSettingsMenu } from "./components/invite-settings-menu";
 import { OrganizerAccessLink } from "./components/organizer-access-link";
 import { VoteComments, VoteCommentsSheet } from "./components/vote-comments";
-import { VoteLanguageSelect } from "./components/vote-language-select";
 
 type PageProps = {
   params: Promise<{ urlId: string }>;
@@ -152,7 +151,6 @@ async function PageContent({ params, searchParams }: PageProps) {
   // In the header from lg, at the foot of the page below it.
   const pageControls = (
     <>
-      <VoteLanguageSelect pollId={poll.id} />
       <InviteHelpSheet pollId={poll.id}>
         <Suspense
           fallback={
@@ -164,7 +162,7 @@ async function PageContent({ params, searchParams }: PageProps) {
           <InviteHelp poll={poll} />
         </Suspense>
       </InviteHelpSheet>
-      <ThemeToggle />
+      <InviteSettingsMenu pollId={poll.id} />
     </>
   );
 
