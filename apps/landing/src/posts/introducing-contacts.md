@@ -43,7 +43,7 @@ The documentation covers everything in more detail:
 
 - [About contacts](https://support.rallly.co/contacts/introduction)
 - [Add and edit contacts](https://support.rallly.co/contacts/add)
-- [Use groups](https://support.rallly.co/contacts/groups)
+- [Groups](https://support.rallly.co/contacts/groups)
 - [Invite participants](https://support.rallly.co/polls/invite)
 
 If something is missing or doesn't work the way you expect, let me know at [feedback@rallly.co](mailto:feedback@rallly.co).
