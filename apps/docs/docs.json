@@ -19,12 +19,7 @@
           },
           {
             "group": "How it works",
-            "pages": [
-              "workflow/create",
-              "workflow/invite",
-              "workflow/contacts",
-              "workflow/schedule"
-            ]
+            "pages": ["workflow/create", "workflow/invite", "workflow/schedule"]
           },
           {
             "group": "Spaces",
@@ -33,6 +28,7 @@
               "spaces/managing-seats",
               "spaces/members",
               "spaces/collaboration",
+              "spaces/contacts",
               "spaces/billing",
               "spaces/custom-branding"
             ]
@@ -214,6 +210,10 @@
     {
       "source": "/workflow/finalize",
       "destination": "/workflow/schedule"
+    },
+    {
+      "source": "/workflow/contacts",
+      "destination": "/spaces/contacts"
     }
   ]
 }
