@@ -24,7 +24,7 @@ export function RsvpOneClickRegister({
     mutationOptions(registerForEventAction, {
       onSuccess: (data) => {
         if (!data.ok) {
-          // The page now shows why in place of this button.
+          // If the event closed or filled up, the refreshed page says so.
           router.refresh();
         }
       },

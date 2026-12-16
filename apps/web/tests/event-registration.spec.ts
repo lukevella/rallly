@@ -137,9 +137,11 @@ test.describe("Event registration", () => {
       );
       return visible.filter(Boolean).length;
     };
+    // Whoever got the space can see "Event full" until their page refreshes,
+    // so their confirmation is awaited first.
+    await expect.poll(() => countShowing(REGISTERED)).toBe(1);
     await expect.poll(() => countShowing(/Event full/)).toBe(1);
     expect(await countAccepted()).toBe(1);
-    expect(await countShowing(REGISTERED)).toBe(1);
 
     await Promise.all(pages.map((page) => page.context().close()));
   });
