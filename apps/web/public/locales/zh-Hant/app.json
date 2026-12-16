@@ -1380,8 +1380,6 @@
   "themeDescription": "選擇您偏好的外觀",
   "themeLight": "淺色",
   "themeSystem": "系統",
-  "themeToggleDarkMode": "深色模式",
-  "themeToggleTooltip": "切換主題",
   "thirtyDayPollRetention": "投票保留 30 天",
   "thirtyDayPollRetentionDescription": "投票的最終日期過後會保留 30 天",
   "timeFormat": "時間格式",

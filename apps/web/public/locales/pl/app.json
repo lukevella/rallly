@@ -1380,8 +1380,6 @@
   "themeDescription": "Wybierz preferowany wygląd",
   "themeLight": "Jasny",
   "themeSystem": "System",
-  "themeToggleDarkMode": "Tryb ciemny",
-  "themeToggleTooltip": "Zmień motyw",
   "thirtyDayPollRetention": "Przechowywanie ankiet przez 30 dni",
   "thirtyDayPollRetentionDescription": "Ankiety są przechowywane przez 30 dni po ich ostatniej dacie",
   "timeFormat": "Format czasu:",

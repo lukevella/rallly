@@ -1380,8 +1380,6 @@
   "themeDescription": "选择您偏好的外观",
   "themeLight": "浅色",
   "themeSystem": "系统",
-  "themeToggleDarkMode": "深色模式",
-  "themeToggleTooltip": "切换主题",
   "thirtyDayPollRetention": "30 天投票保留期",
   "thirtyDayPollRetentionDescription": "投票在最终日期之后将保留 30 天",
   "timeFormat": "时间格式",

@@ -1380,8 +1380,6 @@
   "themeDescription": "Välj ditt föredragna utseende",
   "themeLight": "Ljust",
   "themeSystem": "System",
-  "themeToggleDarkMode": "Mörkt läge",
-  "themeToggleTooltip": "Byt tema",
   "thirtyDayPollRetention": "30 dagars lagring av förfrågningar",
   "thirtyDayPollRetentionDescription": "Förfrågningar sparas i 30 dagar efter deras sista datum",
   "timeFormat": "Tidsformat",

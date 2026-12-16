@@ -1380,8 +1380,6 @@
   "themeDescription": "Valitse haluamasi ulkoasu",
   "themeLight": "Vaalea",
   "themeSystem": "Järjestelmä",
-  "themeToggleDarkMode": "Tumma tila",
-  "themeToggleTooltip": "Vaihda teemaa",
   "thirtyDayPollRetention": "Kyselyjen 30 päivän säilytys",
   "thirtyDayPollRetentionDescription": "Kyselyt säilytetään 30 päivää niiden viimeisen päivämäärän jälkeen",
   "timeFormat": "Aikojen esitysmuoto",

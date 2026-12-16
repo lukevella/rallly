@@ -1380,8 +1380,6 @@
   "themeDescription": "Válaszd ki a preferált megjelenést",
   "themeLight": "Világos",
   "themeSystem": "Rendszer",
-  "themeToggleDarkMode": "Sötét mód",
-  "themeToggleTooltip": "Téma váltása",
   "thirtyDayPollRetention": "Szavazások 30 napos megőrzése",
   "thirtyDayPollRetentionDescription": "A szavazásokat az utolsó dátumuk után még 30 napig megőrizzük",
   "timeFormat": "Időformátum",

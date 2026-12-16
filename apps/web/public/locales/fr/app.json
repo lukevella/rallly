@@ -1380,8 +1380,6 @@
   "themeDescription": "Choisissez votre apparence préférée",
   "themeLight": "Clair",
   "themeSystem": "Système",
-  "themeToggleDarkMode": "Mode sombre",
-  "themeToggleTooltip": "Changer de thème",
   "thirtyDayPollRetention": "Conservation des Sondages pendant 30 jours",
   "thirtyDayPollRetentionDescription": "Les Sondages sont conservés 30 jours après leur date de fin",
   "timeFormat": "Format horaire",

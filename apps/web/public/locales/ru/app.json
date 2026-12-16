@@ -1380,8 +1380,6 @@
   "themeDescription": "Выберите внешний вид",
   "themeLight": "Светлая",
   "themeSystem": "Система",
-  "themeToggleDarkMode": "Тёмная тема",
-  "themeToggleTooltip": "Сменить тему",
   "thirtyDayPollRetention": "Хранение опросов в течение 30 дней",
   "thirtyDayPollRetentionDescription": "Опросы сохраняются в течение 30 дней после их последней даты",
   "timeFormat": "Формат времени",
