@@ -23,6 +23,8 @@ export async function RSVPArea({
   status,
   start,
   end,
+  allDay,
+  timeZone,
   capacity,
   acceptedCount,
 }: {
@@ -30,6 +32,8 @@ export async function RSVPArea({
   status: ScheduledEventStatus;
   start: Date;
   end: Date;
+  allDay: boolean;
+  timeZone: string | null;
   capacity: number | null;
   acceptedCount: number;
 }) {
@@ -44,7 +48,14 @@ export async function RSVPArea({
     ? await getEventRegistration({ eventId, userId: user.id })
     : null;
 
-  const phase = getEventPhase({ status, start, end, now: new Date() });
+  const phase = getEventPhase({
+    status,
+    start,
+    end,
+    allDay,
+    timeZone,
+    now: new Date(),
+  });
 
   // A canceled event overrides everything else.
   if (phase === "canceled") {

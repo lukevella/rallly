@@ -213,6 +213,8 @@ export default async function EventPage({
                   status={event.status}
                   start={event.start}
                   end={event.end}
+                  allDay={event.allDay}
+                  timeZone={event.timeZone}
                   capacity={event.capacity}
                   acceptedCount={acceptedCount}
                 />

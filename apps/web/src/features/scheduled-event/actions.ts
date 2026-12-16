@@ -50,6 +50,8 @@ async function assertRegistrationOpen(eventId: string) {
     status: event.status,
     start: event.start,
     end: event.end,
+    allDay: event.allDay,
+    timeZone: event.timeZone,
     now: new Date(),
   });
 
