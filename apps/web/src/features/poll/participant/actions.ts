@@ -12,8 +12,16 @@ import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
 import { sendsParticipantEmails } from "@/emails/participants";
 import { env } from "@/env";
 import { resolveSpaceTier } from "@/features/billing/utils";
-import { assertContactsAvailable } from "@/features/contact/data";
-import { createContact } from "@/features/contact/mutations";
+import {
+  assertContactsAvailable,
+  listContactsByEmail,
+} from "@/features/contact/data";
+import { removeContactsFromGroup } from "@/features/contact/group/mutations";
+import {
+  addPersonToContactGroup,
+  createContact,
+  createContactGroupWithPerson,
+} from "@/features/contact/mutations";
 import {
   CONTACT_NAME_MAX_LENGTH,
   contactEmailSchema,
@@ -39,7 +47,9 @@ import {
 import {
   addParticipantSchema,
   addParticipantToContactsSchema,
+  createParticipantContactGroupSchema,
   deleteParticipantSchema,
+  participantContactGroupSchema,
   renameParticipantSchema,
   requestResponseEditLinksSchema,
   updateParticipantVotesSchema,
@@ -515,49 +525,72 @@ export const requestResponseEditLinksAction = optionalUserActionClient
   });
 
 /**
- * Saves someone who responded to a poll. The name and address are read from
- * the response rather than taken from the caller.
+ * Who a participant would be as a contact, and the space to save them in. The
+ * name and address are read from the response rather than taken from the
+ * caller.
  */
+async function resolveParticipantContact({
+  participantId,
+  userId,
+}: {
+  participantId: string;
+  userId: string;
+}) {
+  const [space, participant] = await Promise.all([
+    getActiveSpaceForUser(userId),
+    getParticipant({ participantId }),
+  ]);
+
+  if (!participant || !(await hasPollAdminAccess(participant.pollId, userId))) {
+    return { ok: false, reason: "participant_not_found" } as const;
+  }
+
+  // The active space is shared by every tab, so it can change while the
+  // poll is open; its participants must not land in the other space. Checked
+  // before the gate below, which throws if that space can't use contacts.
+  if (!space || participant.poll.spaceId !== space.id) {
+    return { ok: false, reason: "space_changed" } as const;
+  }
+
+  assertContactsAvailable(space);
+
+  const email = contactEmailSchema.safeParse(participant.email);
+  if (!email.success) {
+    throw new AppError({
+      code: "FORBIDDEN",
+      message: "Participant has no usable email address",
+    });
+  }
+
+  return {
+    ok: true,
+    spaceId: space.id,
+    pollId: participant.pollId,
+    email: email.data,
+    // Responses older than the limit on names can have a longer one.
+    name: participant.name.trim().slice(0, CONTACT_NAME_MAX_LENGTH),
+  } as const;
+}
+
+/** Saves someone who responded to a poll. */
 export const addParticipantToContactsAction = authActionClient
   .metadata({ actionName: "add_participant_to_contacts" })
   .inputSchema(addParticipantToContactsSchema)
   .action(async ({ ctx, parsedInput }) => {
-    const [space, participant] = await Promise.all([
-      getActiveSpaceForUser(ctx.user.id),
-      getParticipant({ participantId: parsedInput.participantId }),
-    ]);
+    const person = await resolveParticipantContact({
+      participantId: parsedInput.participantId,
+      userId: ctx.user.id,
+    });
 
-    if (
-      !participant ||
-      !(await hasPollAdminAccess(participant.pollId, ctx.user.id))
-    ) {
+    if (!person.ok) {
       refresh();
-      return { ok: false, reason: "not_found" } as const;
-    }
-
-    // The active space is shared by every tab, so it can change while the
-    // poll is open; its participants must not land in the other space. Checked
-    // before the gate below, which throws if that space can't use contacts.
-    if (!space || participant.poll.spaceId !== space.id) {
-      refresh();
-      return { ok: false, reason: "space_changed" } as const;
-    }
-
-    assertContactsAvailable(space);
-
-    const email = contactEmailSchema.safeParse(participant.email);
-    if (!email.success) {
-      throw new AppError({
-        code: "FORBIDDEN",
-        message: "Participant has no usable email address",
-      });
+      return person;
     }
 
     const result = await createContact({
-      spaceId: space.id,
-      email: email.data,
-      // Responses older than the limit on names can have a longer one.
-      name: participant.name.trim().slice(0, CONTACT_NAME_MAX_LENGTH),
+      spaceId: person.spaceId,
+      email: person.email,
+      name: person.name,
       source: "response",
       createdById: ctx.user.id,
     });
@@ -566,7 +599,139 @@ export const addParticipantToContactsAction = authActionClient
       track(ctx.user, {
         event: "contacts:contact_create",
         properties: { source: "response", in_group: false },
-        groups: { space: space.id, poll: participant.pollId },
+        groups: { space: person.spaceId, poll: person.pollId },
+      });
+      refresh();
+    }
+
+    return result;
+  });
+
+/**
+ * Puts someone who responded to a poll in a contact group, saving them as a
+ * contact first when they aren't one.
+ */
+export const addParticipantToContactGroupAction = authActionClient
+  .metadata({ actionName: "add_participant_to_contact_group" })
+  .inputSchema(participantContactGroupSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const person = await resolveParticipantContact({
+      participantId: parsedInput.participantId,
+      userId: ctx.user.id,
+    });
+
+    if (!person.ok) {
+      refresh();
+      return person;
+    }
+
+    const result = await addPersonToContactGroup({
+      spaceId: person.spaceId,
+      email: person.email,
+      name: person.name,
+      source: "response",
+      createdById: ctx.user.id,
+      groupId: parsedInput.groupId,
+    });
+    refresh();
+
+    if (!result.ok) {
+      return result;
+    }
+
+    const groups = { space: person.spaceId, poll: person.pollId };
+    if (result.created) {
+      track(ctx.user, {
+        event: "contacts:contact_create",
+        properties: { source: "response", in_group: true },
+        groups,
+      });
+    }
+    if (result.count > 0) {
+      track(ctx.user, {
+        event: "contacts:group_contacts_add",
+        properties: { count: result.count, mode: "some" },
+        groups,
+      });
+    }
+
+    return { ok: true, created: result.created } as const;
+  });
+
+/** Takes someone who responded to a poll out of a group. They stay a contact. */
+export const removeParticipantFromContactGroupAction = authActionClient
+  .metadata({ actionName: "remove_participant_from_contact_group" })
+  .inputSchema(participantContactGroupSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const person = await resolveParticipantContact({
+      participantId: parsedInput.participantId,
+      userId: ctx.user.id,
+    });
+
+    if (!person.ok) {
+      refresh();
+      return person;
+    }
+
+    const contacts = await listContactsByEmail({
+      spaceId: person.spaceId,
+      emails: [person.email],
+    });
+    const { count } = await removeContactsFromGroup({
+      spaceId: person.spaceId,
+      groupId: parsedInput.groupId,
+      selection: { mode: "some", ids: contacts.map(({ id }) => id) },
+    });
+    refresh();
+
+    if (count > 0) {
+      track(ctx.user, {
+        event: "contacts:group_contacts_remove",
+        properties: { count, mode: "some" },
+        groups: { space: person.spaceId, poll: person.pollId },
+      });
+    }
+
+    return { ok: true } as const;
+  });
+
+/** Creates a contact group with someone who responded to a poll in it. */
+export const createParticipantContactGroupAction = authActionClient
+  .metadata({ actionName: "create_participant_contact_group" })
+  .inputSchema(createParticipantContactGroupSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const person = await resolveParticipantContact({
+      participantId: parsedInput.participantId,
+      userId: ctx.user.id,
+    });
+
+    if (!person.ok) {
+      refresh();
+      return person;
+    }
+
+    const result = await createContactGroupWithPerson({
+      spaceId: person.spaceId,
+      groupName: parsedInput.name,
+      email: person.email,
+      name: person.name,
+      source: "response",
+      createdById: ctx.user.id,
+    });
+
+    if (result.ok) {
+      const groups = { space: person.spaceId, poll: person.pollId };
+      if (result.created) {
+        track(ctx.user, {
+          event: "contacts:contact_create",
+          properties: { source: "response", in_group: true },
+          groups,
+        });
+      }
+      track(ctx.user, {
+        event: "contacts:group_create",
+        properties: { contact_count: result.count },
+        groups,
       });
       refresh();
     }

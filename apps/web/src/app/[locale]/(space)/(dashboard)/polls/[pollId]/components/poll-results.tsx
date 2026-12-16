@@ -46,6 +46,10 @@ import { PollTimesScope, usePoll } from "@/features/poll/client";
 import { AddToContactsMenuItem } from "@/features/poll/components/add-to-contacts-menu-item";
 import { optionZone } from "@/features/poll/components/option-date";
 import {
+  NewParticipantContactGroupDialog,
+  ParticipantContactGroupsSubmenu,
+} from "@/features/poll/components/participant-contact-groups";
+import {
   CopyEditLinkMenuItem,
   DeleteParticipantModal,
   EditResponseMenuItem,
@@ -53,6 +57,7 @@ import {
 import { VoteBreakdownList } from "@/features/poll/components/vote-breakdown";
 import VoteIcon from "@/features/poll/components/vote-icon";
 import type { VoteType } from "@/features/poll/constants";
+import type { ParticipantContactGroups } from "@/features/poll/participant/types";
 import {
   bestOptionIds,
   pollEventProperties,
@@ -107,6 +112,7 @@ export function PollResults(props: PollResultsProps) {
 function PollResultsContent({
   options,
   participants,
+  contactGroups,
   floating,
   canPick,
   savedView,
@@ -114,6 +120,8 @@ function PollResultsContent({
 }: {
   options: Option[];
   participants: Participant[];
+  /** Null where the space can't use contacts. */
+  contactGroups: ParticipantContactGroups | null;
   /** The poll's times float: shown as entered, not converted. */
   floating: boolean;
   /** Whether a date can still be picked: not once the poll is scheduled. */
@@ -315,6 +323,7 @@ function PollResultsContent({
           <ResultsTable
             options={rows}
             participants={participants}
+            contactGroups={contactGroups}
             floating={floating}
             hasTimes={hasTimes}
             bestIds={bestIds}
@@ -857,12 +866,15 @@ function votesByOption(participant: Participant) {
  */
 function ParticipantCell({
   participant,
+  contactGroups,
   expanded,
 }: {
   participant: Participant;
+  contactGroups: ParticipantContactGroups | null;
   expanded: boolean;
 }) {
   const { t } = useTranslation();
+  const newGroupDialog = useDialog();
   const deleteDialog = useDialog();
   const hasNote = Boolean(participant.note);
   return (
@@ -966,6 +978,12 @@ function ParticipantCell({
             participantId={participant.id}
             email={participant.email}
           />
+          <ParticipantContactGroupsSubmenu
+            participantId={participant.id}
+            email={participant.email}
+            contactGroups={contactGroups}
+            onNewGroup={() => newGroupDialog.trigger()}
+          />
           <DropdownMenuItem
             variant="destructive"
             onClick={() => deleteDialog.trigger()}
@@ -975,6 +993,10 @@ function ParticipantCell({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <NewParticipantContactGroupDialog
+        {...newGroupDialog.dialogProps}
+        participantId={participant.id}
+      />
       <DeleteParticipantModal
         {...deleteDialog.dialogProps}
         participantId={participant.id}
@@ -1062,6 +1084,7 @@ const cellTint = {
 function ResultsTable({
   options,
   participants,
+  contactGroups,
   floating,
   bestIds,
   showDuration,
@@ -1069,6 +1092,7 @@ function ResultsTable({
   onNamesPreferenceChange,
   onPick,
 }: TableProps & {
+  contactGroups: ParticipantContactGroups | null;
   /** Only when options differ in length; a shared one is in the details. */
   showDuration: boolean;
   /** Unset until toggled: names show unless they would crowd out the dates. */
@@ -1259,6 +1283,7 @@ function ResultsTable({
                 >
                   <ParticipantCell
                     participant={participant}
+                    contactGroups={contactGroups}
                     expanded={namesExpanded}
                   />
                 </th>

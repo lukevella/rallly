@@ -269,6 +269,133 @@ test.describe("Adding a participant from the poll page", () => {
     ).toBeVisible();
   });
 
+  async function groupMembers(spaceId: string, name: string) {
+    const contacts = await prisma.contact.findMany({
+      where: { spaceId, groups: { some: { group: { name } } } },
+      orderBy: { name: "asc" },
+      select: { name: true, email: true, source: true },
+    });
+    return contacts;
+  }
+
+  test("puts a participant in contact groups", async ({ page }) => {
+    const { email, spaceId, userId } = await createContactsSpace(
+      "participant-groups",
+      [],
+    );
+    const bob = {
+      name: "Robert Jones",
+      email: "bob-poll@example.com",
+      source: "manual",
+    };
+    const alice = {
+      name: "Alice",
+      email: "alice-poll@example.com",
+      source: "response",
+    };
+    const { id: bobId } = await prisma.contact.create({
+      data: { ...bob, spaceId },
+    });
+    await prisma.contactGroup.create({
+      data: {
+        spaceId,
+        name: "Board",
+        members: { create: { contactId: bobId } },
+      },
+    });
+    await prisma.contactGroup.create({ data: { spaceId, name: "Choir" } });
+    const poll = await createPoll({ spaceId, userId });
+    await loginWithEmail(page, { email });
+    await page.goto(`/polls/${poll.id}`);
+
+    const groupsItem = page.getByRole("menuitem", { name: "Add to group" });
+    const board = page.getByRole("menuitemcheckbox", { name: "Board" });
+    const choir = page.getByRole("menuitemcheckbox", { name: "Choir" });
+    const closeMenus = async () => {
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    };
+
+    // Not a contact yet, so picking a group saves her too.
+    await page.getByRole("button", { name: "Actions for Alice" }).click();
+    await groupsItem.click();
+    await expect(board).not.toBeChecked();
+    await board.click();
+    await expect(
+      page.getByText("Alice-Poll@example.com added to contacts"),
+    ).toBeVisible();
+    await expect(board).toBeChecked();
+    expect(await groupMembers(spaceId, "Board")).toEqual([alice, bob]);
+    await closeMenus();
+
+    // A contact keeps their name, and stays one when taken out of a group.
+    await page.getByRole("button", { name: "Actions for Bob" }).click();
+    await groupsItem.click();
+    await expect(board).toBeChecked();
+    await choir.click();
+    await expect.poll(() => groupMembers(spaceId, "Choir")).toEqual([bob]);
+    await board.click();
+    await expect.poll(() => groupMembers(spaceId, "Board")).toEqual([alice]);
+    await expect(board).not.toBeChecked();
+    await closeMenus();
+    expect(await contactNames(spaceId)).toEqual(["Alice", "Robert Jones"]);
+
+    await page.getByRole("button", { name: "Actions for Carol" }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "Copy edit link" }),
+    ).toBeVisible();
+    await expect(groupsItem).toHaveCount(0);
+    await closeMenus();
+
+    // The table view has the same menu, and the ticks survive a reload.
+    await page.goto(`/polls/${poll.id}/results`);
+    await page.getByRole("radio", { name: "Table" }).click();
+    await page.getByRole("button", { name: "Alice" }).first().click();
+    await groupsItem.click();
+    await expect(board).toBeChecked();
+    await expect(choir).not.toBeChecked();
+  });
+
+  test("creates a contact group with a participant in it", async ({ page }) => {
+    const { email, spaceId, userId } = await createContactsSpace(
+      "participant-new-group",
+      [],
+    );
+    await prisma.contactGroup.create({ data: { spaceId, name: "Board" } });
+    const poll = await createPoll({ spaceId, userId });
+    await loginWithEmail(page, { email });
+    await page.goto(`/polls/${poll.id}`);
+
+    await page.getByRole("button", { name: "Actions for Alice" }).click();
+    await page.getByRole("menuitem", { name: "Add to group" }).click();
+    await page.getByRole("menuitem", { name: "New group" }).click();
+    const dialog = page.getByRole("dialog", { name: "New group" });
+    const name = dialog.getByRole("textbox", { name: "Group name" });
+    const create = dialog.getByRole("button", { name: "Create group" });
+    // A name that is taken saves nobody.
+    await name.fill("board");
+    await create.click();
+    await expect(
+      dialog.getByText("A group with this name already exists"),
+    ).toBeVisible();
+    expect(await contactNames(spaceId)).toEqual([]);
+
+    await name.fill("Choir");
+    await create.click();
+    await expect(page.getByText("1 contact added to Choir")).toBeVisible();
+    await expect(dialog).toBeHidden();
+    expect(await groupMembers(spaceId, "Choir")).toEqual([
+      { name: "Alice", email: "alice-poll@example.com", source: "response" },
+    ]);
+
+    await page.getByRole("button", { name: "Actions for Alice" }).click();
+    await page.getByRole("menuitem", { name: "Add to group" }).click();
+    await expect(
+      page.getByRole("menuitemcheckbox", { name: "Choir" }),
+    ).toBeChecked();
+  });
+
   test("saves nothing when another tab switched space", async ({ page }) => {
     const { email, spaceId, userId } = await createContactsSpace(
       "participant-space",

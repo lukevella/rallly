@@ -20,10 +20,15 @@ import {
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { AddToContactsMenuItem } from "@/features/poll/components/add-to-contacts-menu-item";
 import {
+  NewParticipantContactGroupDialog,
+  ParticipantContactGroupsSubmenu,
+} from "@/features/poll/components/participant-contact-groups";
+import {
   CopyEditLinkMenuItem,
   DeleteParticipantModal,
   EditResponseMenuItem,
 } from "@/features/poll/components/participant-dropdown";
+import type { ParticipantContactGroups } from "@/features/poll/participant/types";
 import { Trans, useTranslation } from "@/i18n/client";
 import { RelativeTime } from "@/lib/datetime/relative-time";
 import { ChatBubble } from "./chat-bubble";
@@ -46,9 +51,12 @@ type Participant = {
 export function PollParticipants({
   title,
   participants,
+  contactGroups,
 }: {
   title: React.ReactNode;
   participants: Participant[];
+  /** Null where the space can't use contacts. */
+  contactGroups: ParticipantContactGroups | null;
 }) {
   return (
     <PollSection id="poll-participants" title={title}>
@@ -81,7 +89,11 @@ export function PollParticipants({
           )}
         >
           {participants.map((participant) => (
-            <ParticipantRow key={participant.id} participant={participant} />
+            <ParticipantRow
+              key={participant.id}
+              participant={participant}
+              contactGroups={contactGroups}
+            />
           ))}
         </ul>
       )}
@@ -89,7 +101,13 @@ export function PollParticipants({
   );
 }
 
-function ParticipantRow({ participant }: { participant: Participant }) {
+function ParticipantRow({
+  participant,
+  contactGroups,
+}: {
+  participant: Participant;
+  contactGroups: ParticipantContactGroups | null;
+}) {
   return (
     <li className="col-span-full grid grid-cols-subgrid items-center gap-y-1 py-3 pr-3 pl-(--panel-inset) max-sm:pr-2">
       <OptimizedAvatarImage
@@ -109,7 +127,10 @@ function ParticipantRow({ participant }: { participant: Participant }) {
       <span className="whitespace-nowrap text-end text-muted-foreground text-sm">
         <RelativeTime value={participant.respondedAt} />
       </span>
-      <ParticipantActions participant={participant} />
+      <ParticipantActions
+        participant={participant}
+        contactGroups={contactGroups}
+      />
       {/* Under the name, past the avatar. */}
       {participant.note ? (
         <div className="col-start-2 -col-end-1 text-sm">
@@ -120,8 +141,15 @@ function ParticipantRow({ participant }: { participant: Participant }) {
   );
 }
 
-function ParticipantActions({ participant }: { participant: Participant }) {
+function ParticipantActions({
+  participant,
+  contactGroups,
+}: {
+  participant: Participant;
+  contactGroups: ParticipantContactGroups | null;
+}) {
   const { t } = useTranslation();
+  const newGroupDialog = useDialog();
   const deleteDialog = useDialog();
   return (
     <>
@@ -150,6 +178,12 @@ function ParticipantActions({ participant }: { participant: Participant }) {
             participantId={participant.id}
             email={participant.email}
           />
+          <ParticipantContactGroupsSubmenu
+            participantId={participant.id}
+            email={participant.email}
+            contactGroups={contactGroups}
+            onNewGroup={() => newGroupDialog.trigger()}
+          />
           <DropdownMenuItem
             variant="destructive"
             onClick={() => deleteDialog.trigger()}
@@ -159,6 +193,10 @@ function ParticipantActions({ participant }: { participant: Participant }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <NewParticipantContactGroupDialog
+        {...newGroupDialog.dialogProps}
+        participantId={participant.id}
+      />
       <DeleteParticipantModal
         {...deleteDialog.dialogProps}
         participantId={participant.id}

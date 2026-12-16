@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuItem,
@@ -10,85 +9,106 @@ import {
   DropdownMenuSubTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { FolderIcon, PlusIcon } from "lucide-react";
-import { useSearchParams } from "next/navigation";
 import React from "react";
-import { useListSelection } from "@/components/list-selection";
 import { Trans, useTranslation } from "@/i18n/client";
-import type { ContactListItem } from "../../types";
-import {
-  addContactsToGroupAction,
-  removeContactsFromGroupAction,
-} from "../actions";
 import { CONTACT_GROUP_MAX_CONTACTS } from "../constants";
 import type { ContactGroupDTO } from "../types";
 
-/** The groups one contact is in, ticked and unticked from its menu. */
+type ToggleResult =
+  | { ok: true }
+  | {
+      ok: false;
+      reason:
+        | "not_found"
+        | "group_not_found"
+        | "group_full"
+        | "space_changed"
+        | "participant_not_found";
+    };
+
+function applyChange(
+  groupIds: string[],
+  { id, checked }: { id: string; checked: boolean },
+) {
+  return checked ? [...groupIds, id] : groupIds.filter((other) => other !== id);
+}
+
+/** The groups one person is in, ticked and unticked from their menu. */
 export function ContactGroupsSubmenu({
-  contact,
+  label,
   groups,
-  spaceId,
+  groupIds: savedGroupIds,
+  onToggle,
   onNewGroup,
 }: {
-  contact: ContactListItem;
+  label: React.ReactNode;
+  /** Every group in the space. */
   groups: ContactGroupDTO[];
-  spaceId: string;
+  /** The ones they are in. */
+  groupIds: string[];
+  /** Saves the change. A rejection is already reported to the user. */
+  onToggle: (change: {
+    groupId: string;
+    checked: boolean;
+    /** The groups they are in after it. */
+    groupIds: string[];
+  }) => Promise<ToggleResult>;
   onNewGroup: () => void;
 }) {
   const { t } = useTranslation();
-  const viewedGroupIds = useSearchParams().getAll("group");
-  const { forget } = useListSelection();
-  const addToGroup = useMutation(mutationOptions(addContactsToGroupAction));
-  const removeFromGroup = useMutation(
-    mutationOptions(removeContactsFromGroupAction),
-  );
   const [, startTransition] = React.useTransition();
   const [groupIds, setGroupId] = React.useOptimistic(
-    contact.groups.map(({ id }) => id),
-    (current, { id, checked }: { id: string; checked: boolean }) =>
-      checked ? [...current, id] : current.filter((other) => other !== id),
+    savedGroupIds,
+    applyChange,
   );
+
+  const showError = (
+    reason: Extract<ToggleResult, { ok: false }>["reason"],
+  ) => {
+    switch (reason) {
+      case "group_full":
+        toast.error(
+          t("contactGroupFull", {
+            defaultValue: "A group can have up to {max, number} contacts",
+            max: CONTACT_GROUP_MAX_CONTACTS,
+          }),
+        );
+        return;
+      case "space_changed":
+        toast.error(
+          t("contactGroupSpaceChanged", {
+            defaultValue: "You switched to another space. Nothing was changed.",
+          }),
+        );
+        return;
+      case "participant_not_found":
+        toast.error(
+          t("participantNotFound", {
+            defaultValue: "This response no longer exists",
+          }),
+        );
+        return;
+      default:
+        toast.error(
+          t("contactGroupNotFound", {
+            defaultValue: "This group no longer exists",
+          }),
+        );
+    }
+  };
 
   const toggle = (groupId: string, checked: boolean) => {
     startTransition(async () => {
       setGroupId({ id: groupId, checked });
-      const input = {
-        spaceId,
-        groupId,
-        selection: { mode: "some" as const, ids: [contact.id] },
-      };
       try {
-        const result = checked
-          ? await addToGroup.mutateAsync(input)
-          : await removeFromGroup.mutateAsync(input);
+        const result = await onToggle({
+          groupId,
+          checked,
+          groupIds: applyChange(groupIds, { id: groupId, checked }),
+        });
         if (!result.ok) {
-          toast.error(
-            result.reason === "not_found"
-              ? t("contactGroupNotFound", {
-                  defaultValue: "This group no longer exists",
-                })
-              : result.reason === "group_full"
-                ? t("contactGroupFull", {
-                    defaultValue:
-                      "A group can have up to {max, number} contacts",
-                    max: CONTACT_GROUP_MAX_CONTACTS,
-                  })
-                : t("contactGroupSpaceChanged", {
-                    defaultValue:
-                      "You switched to another space. Nothing was changed.",
-                  }),
-          );
-          return;
-        }
-        // In none of the filtered groups any more, the row leaves the list,
-        // so it can't stay ticked.
-        if (
-          !checked &&
-          viewedGroupIds.length > 0 &&
-          !viewedGroupIds.some((id) => id !== groupId && groupIds.includes(id))
-        ) {
-          forget(contact.id);
+          showError(result.reason);
         }
       } catch {
         // The mutation cache toasts the error
@@ -100,7 +120,7 @@ export function ContactGroupsSubmenu({
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
         <FolderIcon />
-        <Trans i18nKey="contactGroups" defaults="Groups" />
+        {label}
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="max-h-(--available-height) max-w-64 overflow-y-auto">
         {groups.map((group) => (

@@ -81,21 +81,6 @@ function ContactGroupForm({
   const { t } = useTranslation();
   const createGroup = useMutation(mutationOptions(createContactGroupAction));
   const renameGroup = useMutation(mutationOptions(renameContactGroupAction));
-  const isPending = createGroup.isPending || renameGroup.isPending;
-
-  const id = React.useId();
-  const form = useForm({
-    resolver: zodResolver(contactGroupFormSchema),
-    defaultValues: { name: group?.name ?? "" },
-  });
-
-  const setNameTaken = () => {
-    form.setError("name", {
-      message: t("contactGroupNameTaken", {
-        defaultValue: "A group with this name already exists",
-      }),
-    });
-  };
 
   const rename = async (groupId: string, name: string) => {
     const result = await renameGroup.mutateAsync({
@@ -108,8 +93,7 @@ function ContactGroupForm({
       return;
     }
     if (result.reason === "name_taken") {
-      setNameTaken();
-      return;
+      return result.reason;
     }
     toast.error(
       result.reason === "space_changed"
@@ -145,8 +129,7 @@ function ContactGroupForm({
       return;
     }
     if (result.reason === "name_taken") {
-      setNameTaken();
-      return;
+      return result.reason;
     }
     toast.error(
       result.reason === "group_full"
@@ -162,6 +145,46 @@ function ContactGroupForm({
   };
 
   return (
+    <ContactGroupNameForm
+      defaultName={group?.name}
+      submitLabel={
+        group ? (
+          <Trans i18nKey="save" defaults="Save" />
+        ) : (
+          <Trans i18nKey="createContactGroup" defaults="Create group" />
+        )
+      }
+      isPending={createGroup.isPending || renameGroup.isPending}
+      onSubmit={(name) => (group ? rename(group.id, name) : create(name))}
+    />
+  );
+}
+
+/** Asks for a group's name, inside a dialog. */
+export function ContactGroupNameForm({
+  defaultName = "",
+  submitLabel,
+  isPending,
+  onSubmit,
+}: {
+  defaultName?: string;
+  submitLabel: React.ReactNode;
+  isPending: boolean;
+  /**
+   * Saves the group. A name already in use is shown on the field; a rejection
+   * is already reported to the user.
+   */
+  // biome-ignore lint/suspicious/noConfusingVoidType: most outcomes return nothing
+  onSubmit: (name: string) => Promise<"name_taken" | void>;
+}) {
+  const { t } = useTranslation();
+  const id = React.useId();
+  const form = useForm({
+    resolver: zodResolver(contactGroupFormSchema),
+    defaultValues: { name: defaultName },
+  });
+
+  return (
     <form
       className="grid gap-4"
       onSubmit={form.handleSubmit(async ({ name }) => {
@@ -170,7 +193,13 @@ function ContactGroupForm({
           return;
         }
         try {
-          await (group ? rename(group.id, name) : create(name));
+          if ((await onSubmit(name)) === "name_taken") {
+            form.setError("name", {
+              message: t("contactGroupNameTaken", {
+                defaultValue: "A group with this name already exists",
+              }),
+            });
+          }
         } catch {
           // The mutation cache toasts the error
         }
@@ -220,11 +249,7 @@ function ContactGroupForm({
           <Trans i18nKey="cancel" defaults="Cancel" />
         </DialogClose>
         <Button variant="primary" type="submit" loading={isPending}>
-          {group ? (
-            <Trans i18nKey="save" defaults="Save" />
-          ) : (
-            <Trans i18nKey="createContactGroup" defaults="Create group" />
-          )}
+          {submitLabel}
         </Button>
       </DialogFooter>
     </form>

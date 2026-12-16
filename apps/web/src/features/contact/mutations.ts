@@ -96,6 +96,93 @@ export async function createContact({
   }
 }
 
+type Person = {
+  spaceId: string;
+  email: string;
+  name: string;
+  source: ContactSource;
+  createdById: string | null;
+};
+
+/**
+ * Puts a person in a group the transaction has locked or created, saving them
+ * as a contact unless they are one already. `count` is 0 when they were in the
+ * group before.
+ */
+async function joinContactGroupAsPerson(
+  tx: Prisma.TransactionClient,
+  { groupId, person }: { groupId: string; person: Person },
+) {
+  const { count: created } = await tx.contact.createMany({
+    data: [person],
+    skipDuplicates: true,
+  });
+  const { spaceId, email } = person;
+  const contact = await tx.contact.findUniqueOrThrow({
+    where: { spaceId_email: { spaceId, email } },
+    select: { id: true },
+  });
+  const count = await joinContactGroup(tx, {
+    groupId,
+    contactIds: [contact.id],
+  });
+  return { created: created > 0, count };
+}
+
+/**
+ * Puts one person in a group, saving them as a contact unless they are one
+ * already. A contact keeps the name someone gave them.
+ */
+export async function addPersonToContactGroup({
+  groupId,
+  ...person
+}: Person & { groupId: string }) {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const { spaceId } = person;
+      if (!(await lockContactGroup(tx, { spaceId, groupId }))) {
+        return { ok: false, reason: "group_not_found" } as const;
+      }
+      const joined = await joinContactGroupAsPerson(tx, { groupId, person });
+      return { ok: true, ...joined } as const;
+    });
+  } catch (e) {
+    if (e instanceof ContactGroupFullError) {
+      return { ok: false, reason: "group_full" } as const;
+    }
+    throw e;
+  }
+}
+
+/**
+ * Creates a group with one person in it, saving them as a contact unless they
+ * are one already. A contact keeps the name someone gave them.
+ */
+export async function createContactGroupWithPerson({
+  groupName,
+  ...person
+}: Person & { groupName: string }) {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const group = await tx.contactGroup.create({
+        data: { spaceId: person.spaceId, name: groupName },
+        select: { id: true, name: true },
+      });
+      const joined = await joinContactGroupAsPerson(tx, {
+        groupId: group.id,
+        person,
+      });
+      return { ok: true, group, ...joined } as const;
+    });
+  } catch (e) {
+    // Only the group's name can clash: a contact who exists is skipped.
+    if (isUniqueViolation(e)) {
+      return { ok: false, reason: "name_taken" } as const;
+    }
+    throw e;
+  }
+}
+
 export async function updateContact({
   spaceId,
   id,
