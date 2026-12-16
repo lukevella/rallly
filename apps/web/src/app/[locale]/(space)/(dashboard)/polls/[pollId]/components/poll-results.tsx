@@ -1275,10 +1275,10 @@ function ResultsTable({
                     "sticky left-0 z-10 border-r border-b bg-gray-50 px-5 py-3 text-start font-normal group-hover/row:bg-gray-100 dark:bg-[color-mix(in_oklab,var(--color-foreground)_3%,var(--color-background))] dark:group-hover/row:bg-[color-mix(in_oklab,var(--color-foreground)_5%,var(--color-background))]",
                     namesExpanded &&
                       (namesPreference
-                        ? "w-48 max-w-48"
+                        ? "w-48 min-w-48 max-w-48"
                         : // The server renders names for every screen, so
                           // phones hide them until hydration collapses them.
-                          "max-sm:**:data-[slot=participant-name]:hidden sm:w-48 sm:max-w-48"),
+                          "max-sm:**:data-[slot=participant-name]:hidden sm:w-48 sm:min-w-48 sm:max-w-48"),
                   )}
                 >
                   <ParticipantCell
