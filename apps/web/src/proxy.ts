@@ -116,6 +116,12 @@ export const proxy = async (req: NextRequest) => {
 // request first. Without the exclusion the API host check answers it with a
 // 404. `/z1tk88rw` is the Sentry tunnel (`tunnelRoute` in
 // next.config.ts) and is excluded for the same reason.
+//
+// Files in `public` are excluded by folder, or by the dot in their name at the
+// root. A dot deeper in the path must not exclude it: `/invite/a.b` renders the
+// invite page, so it needs the maintenance, API host and HEAD checks above.
 export const config = {
-  matcher: ["/((?!api|v1|z1tk88rw|_next/static|_next/image|static|.*\\.).*)"],
+  matcher: [
+    "/((?!api|v1|z1tk88rw|_next/static|_next/image|static|images/|locales/|screenshots/|[^/]*\\.[^/]*$).*)",
+  ],
 };
