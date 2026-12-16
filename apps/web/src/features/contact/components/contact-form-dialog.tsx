@@ -31,10 +31,13 @@ type EditableContact = { id: string; email: string; name: string };
  * Adds a contact, to `group` as well when one is given, or edits `contact`.
  */
 export function ContactFormDialog({
+  spaceId,
   contact,
   group,
   ...dialogProps
 }: DialogProps & {
+  /** The space on screen, which a new contact is added to. */
+  spaceId: string;
   contact?: EditableContact;
   group?: { id: string; name: string };
 }) {
@@ -62,6 +65,7 @@ export function ContactFormDialog({
         {/* Mounted only while open, so every opening starts from the
             contact as it is now rather than as it was first rendered. */}
         <ContactForm
+          spaceId={spaceId}
           contact={contact}
           group={group}
           onDone={() => dialogProps.onOpenChange?.(false)}
@@ -72,10 +76,12 @@ export function ContactFormDialog({
 }
 
 function ContactForm({
+  spaceId,
   contact,
   group,
   onDone,
 }: {
+  spaceId: string;
   contact?: EditableContact;
   group?: { id: string; name: string };
   onDone: () => void;
@@ -110,6 +116,7 @@ function ContactForm({
               })
             : await createContact.mutateAsync({
                 ...values,
+                spaceId,
                 groupId: group?.id,
               });
 
@@ -153,6 +160,17 @@ function ContactForm({
                 max: CONTACT_GROUP_MAX_CONTACTS,
               }),
             );
+            return;
+          }
+
+          if (result.reason === "space_changed") {
+            toast.error(
+              t("contactGroupSpaceChanged", {
+                defaultValue:
+                  "You switched to another space. Nothing was changed.",
+              }),
+            );
+            onDone();
             return;
           }
 

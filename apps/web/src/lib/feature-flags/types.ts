@@ -18,7 +18,6 @@ export interface FeatureFlagConfig {
   apiPollQuota: boolean;
   createPollPrompt: boolean;
   hostedLegalLinks: boolean;
-  contacts: boolean;
 }
 
 export type Feature = keyof FeatureFlagConfig;

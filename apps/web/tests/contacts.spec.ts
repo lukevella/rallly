@@ -123,6 +123,34 @@ test("a contact can't be added or saved without a name", async ({ page }) => {
   expect(await contactNames(spaceId)).toEqual(["Jessie Smith"]);
 });
 
+test("adds nothing when another tab switched space", async ({ page }) => {
+  const { email, spaceId, userId } = await createContactsSpace("add-tabs", []);
+  const secondSpaceId = await addSecondSpace({ userId, spaceId });
+  const before = await contactNames(secondSpaceId);
+  await gotoContacts(page, email);
+
+  await page.getByRole("button", { name: "Add contact" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Add contact" });
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Jessie Smith");
+  await dialog
+    .getByRole("textbox", { name: "Email" })
+    .fill("jessie@example.com");
+
+  // What switching space in another tab does.
+  await prisma.spaceMember.updateMany({
+    where: { userId, spaceId: secondSpaceId },
+    data: { lastSelectedAt: new Date(Date.now() + 60_000) },
+  });
+  await dialog.getByRole("button", { name: "Add contact" }).click();
+
+  await expect(
+    page.getByText("You switched to another space. Nothing was changed."),
+  ).toBeVisible();
+  await expect(dialog).toBeHidden();
+  expect(await contactNames(spaceId)).toEqual([]);
+  expect(await contactNames(secondSpaceId)).toEqual(before);
+});
+
 test("imports contacts from a CSV file, flagging rows without a name", async ({
   page,
 }) => {

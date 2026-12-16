@@ -7,9 +7,11 @@ import { Trans } from "@/i18n/client";
 import { ContactFormDialog } from "./contact-form-dialog";
 
 export function AddContactButton({
+  spaceId,
   variant = "primary",
   group,
 }: {
+  spaceId: string;
   variant?: "primary" | "default";
   /** The group being viewed, which the contact joins. */
   group?: { id: string; name: string };
@@ -22,7 +24,11 @@ export function AddContactButton({
         <PlusIcon data-icon="inline-start" />
         <Trans i18nKey="addContact" defaults="Add contact" />
       </Button>
-      <ContactFormDialog {...dialog.dialogProps} group={group} />
+      <ContactFormDialog
+        {...dialog.dialogProps}
+        spaceId={spaceId}
+        group={group}
+      />
     </>
   );
 }

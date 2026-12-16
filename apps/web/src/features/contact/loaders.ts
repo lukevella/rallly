@@ -3,7 +3,6 @@ import "server-only";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { loadActiveSpace } from "@/features/space/loaders";
-import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { CONTACTS_PAGE_SIZE } from "./constants";
 import { listContacts } from "./data";
 import { listContactGroups } from "./group/data";
@@ -13,7 +12,7 @@ import { canUseContacts } from "./utils";
 export const loadContactsSpace = cache(async () => {
   const space = await loadActiveSpace();
 
-  if (!isFeatureEnabled("contacts") || !canUseContacts(space)) {
+  if (!canUseContacts(space)) {
     notFound();
   }
 

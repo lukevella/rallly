@@ -25,13 +25,14 @@ export const createContactSchema = z.object({
   name: contactNameSchema,
 });
 
-/** Adds a contact, to a group as well when one is given. */
-export const addContactSchema = createContactSchema.extend({
-  groupId: z.string().min(1).optional(),
-});
-
 /** The space whose page was on screen when the action was confirmed. */
 export const confirmedSpaceIdSchema = z.string().min(1);
+
+/** Adds a contact, to a group as well when one is given. */
+export const addContactSchema = createContactSchema.extend({
+  spaceId: confirmedSpaceIdSchema,
+  groupId: z.string().min(1).optional(),
+});
 
 export const importContactsSchema = z.object({
   /** The space whose contacts page the file was reviewed on. */

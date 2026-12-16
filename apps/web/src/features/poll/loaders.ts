@@ -31,7 +31,6 @@ import {
 } from "@/features/space/loaders";
 import { getUser } from "@/features/user/data";
 import { getSession, getSessionState } from "@/lib/auth";
-import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { getPathname } from "@/lib/pathname";
 import { buildSafeRedirectUrl } from "@/lib/utils/redirect";
 
@@ -221,11 +220,7 @@ export const loadOptionalParticipantContactGroups = cache(
       loadActiveSpace(),
     ]);
 
-    if (
-      poll.spaceId !== space.id ||
-      !isFeatureEnabled("contacts") ||
-      !canUseContacts(space)
-    ) {
+    if (poll.spaceId !== space.id || !canUseContacts(space)) {
       return null;
     }
 

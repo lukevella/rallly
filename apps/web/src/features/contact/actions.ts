@@ -25,6 +25,13 @@ export const createContactAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const space = await getContactsSpaceForUser(ctx.user.id);
 
+    // The active space is shared by every tab, so it can change while the form
+    // is open; the contact must not land in the other space.
+    if (parsedInput.spaceId !== space.id) {
+      refresh();
+      return { ok: false, reason: "space_changed" } as const;
+    }
+
     const result = await createContact({
       spaceId: space.id,
       email: parsedInput.email,
