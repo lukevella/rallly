@@ -1380,8 +1380,6 @@
   "themeDescription": "Escolha o seu aspeto preferido",
   "themeLight": "Claro",
   "themeSystem": "Sistema",
-  "themeToggleDarkMode": "Modo escuro",
-  "themeToggleTooltip": "Mudar tema",
   "thirtyDayPollRetention": "Retenção de sondagens durante 30 dias",
   "thirtyDayPollRetentionDescription": "As sondagens são mantidas durante 30 dias após a sua data final",
   "timeFormat": "Formato da hora",

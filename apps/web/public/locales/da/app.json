@@ -1380,8 +1380,6 @@
   "themeDescription": "Vælg dit foretrukne udseende",
   "themeLight": "Lys",
   "themeSystem": "System",
-  "themeToggleDarkMode": "Mørk tilstand",
-  "themeToggleTooltip": "Skift tema",
   "thirtyDayPollRetention": "30 dages opbevaring af afstemninger",
   "thirtyDayPollRetentionDescription": "Afstemninger opbevares i 30 dage efter deres sidste dato.",
   "timeFormat": "Tidsformat:",

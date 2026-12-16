@@ -1380,8 +1380,6 @@
   "themeDescription": "Επιλέξτε την προτιμώμενη εμφάνιση",
   "themeLight": "Ανοιχτό",
   "themeSystem": "Σύστημα",
-  "themeToggleDarkMode": "Σκοτεινή λειτουργία",
-  "themeToggleTooltip": "Αλλαγή θέματος",
   "thirtyDayPollRetention": "Διατήρηση ψηφοφοριών για 30 ημέρες",
   "thirtyDayPollRetentionDescription": "Οι ψηφοφορίες διατηρούνται για 30 ημέρες μετά την τελευταία ημερομηνία τους",
   "timeFormat": "Μορφή ώρας",

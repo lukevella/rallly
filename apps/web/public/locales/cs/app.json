@@ -1380,8 +1380,6 @@
   "themeDescription": "Vyberte preferovaný vzhled",
   "themeLight": "Světlý",
   "themeSystem": "Systémový",
-  "themeToggleDarkMode": "Tmavý režim",
-  "themeToggleTooltip": "Přepnout motiv",
   "thirtyDayPollRetention": "30denní uchovávání Hlasování",
   "thirtyDayPollRetentionDescription": "Hlasování se uchovávají 30 dnů po jejich posledním termínu",
   "timeFormat": "Formát času:",
