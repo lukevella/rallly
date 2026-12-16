@@ -85,7 +85,7 @@ export default async function Page({
             <EmptyStateDescription>
               <Trans
                 i18nKey="contactGroupsEmptyDescription"
-                defaults="Group the people you often schedule with."
+                defaults="Create a group for people you often invite together, like a team or committee. Choose the group when you invite by email to add everyone at once."
               />
             </EmptyStateDescription>
             <EmptyStateFooter>
