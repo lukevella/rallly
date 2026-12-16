@@ -95,6 +95,8 @@ async function listValidOptionIds(
 
 function refusal(error: unknown) {
   if (error instanceof WriteRefusedError) {
+    // The page that sent this is stale, so show it the poll as it is now.
+    revalidatePollPages();
     return { ok: false as const, reason: error.reason };
   }
   throw error;
@@ -161,6 +163,7 @@ export async function addParticipant({
 
   // A poll whose creator or space owner was banned never accepts responses.
   if (!poll || poll.user?.banned || poll.space?.owner.banned) {
+    revalidatePollPages();
     return { ok: false, reason: "notFound" };
   }
 

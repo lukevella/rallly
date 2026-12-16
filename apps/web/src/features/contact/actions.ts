@@ -49,8 +49,9 @@ export const createContactAction = authActionClient
           groups: { space: space.id },
         });
       }
-      refresh();
     }
+    // A refusal means the page is out of date, so it refreshes too.
+    refresh();
 
     return result;
   });
@@ -109,8 +110,9 @@ export const updateContactAction = authActionClient
         event: "contacts:contact_update",
         groups: { space: space.id },
       });
-      refresh();
     }
+    // A refusal means the page is out of date, so it refreshes too.
+    refresh();
 
     return result;
   });
@@ -164,8 +166,9 @@ export const deleteContactsAction = authActionClient
         properties: { count: result.count, mode: parsedInput.mode },
         groups: { space: space.id },
       });
-      refresh();
     }
+    // A refusal means the page is out of date, so it refreshes too.
+    refresh();
 
     return result;
   });
