@@ -2,10 +2,8 @@
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import languages from "@rallly/languages";
-import { LanguagesIcon } from "lucide-react";
 import * as React from "react";
 
-import { Button } from "./button";
 import { cn } from "./lib/utils";
 import {
   SelectContent,
@@ -63,39 +61,6 @@ function LanguageSelectTrigger({
       {value ? <LanguageFlag code={value} /> : null}
       <SelectValue lang={value} />
     </SelectTrigger>
-  );
-}
-
-/**
- * A compact button showing the selected language's name. Its accessible name
- * is `label` followed by that name, so it still contains the visible text.
- */
-function LanguageSelectButton({
-  className,
-  label,
-  ...props
-}: SelectPrimitive.Trigger.Props & { label: string }) {
-  const value = React.useContext(LanguageSelectContext);
-  const name = value ? languages[value as keyof typeof languages] : undefined;
-  return (
-    <SelectPrimitive.Trigger
-      render={
-        <Button
-          type="button"
-          variant="ghost"
-          aria-label={name ? `${label}: ${name}` : label}
-        />
-      }
-      // Below sm the name would crowd the header, so only the icon shows.
-      className={cn(
-        "max-sm:size-9 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0",
-        className,
-      )}
-      {...props}
-    >
-      <LanguagesIcon data-icon="inline-start" />
-      <SelectPrimitive.Value lang={value} className="max-sm:sr-only" />
-    </SelectPrimitive.Trigger>
   );
 }
 
@@ -162,8 +127,8 @@ function LanguageSelectContent({
 }
 
 export {
+  LanguageFlag,
   LanguageSelect,
-  LanguageSelectButton,
   LanguageSelectContent,
   LanguageSelectTrigger,
 };
