@@ -251,7 +251,7 @@
   "contactGroupNameTooLong": "Group name can be up to {max} characters",
   "contactGroupNotFound": "This group no longer exists",
   "contactGroups": "Groups",
-  "contactGroupsEmptyDescription": "Create a group for people you often invite together, like a team or committee. Type its name when you invite by email to add everyone at once.",
+  "contactGroupsEmptyDescription": "Create a group for people you often invite together, like a team or committee. Choose the group when you invite by email to add everyone at once.",
   "contactGroupsEmptyTitle": "No groups yet",
   "contactGroupSpaceChanged": "You switched to another space. Nothing was changed.",
   "contactGroupsSearchEmptyDescription": "No groups match “{query}”.",
