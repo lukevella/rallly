@@ -24,8 +24,8 @@ import { Trans } from "@/i18n/client";
 
 /**
  * Shown to a guest once their poll is created: the invite link to share, the
- * page participants see, and the way to manage the poll, which for a guest
- * is the legacy admin page. It can't be dismissed:
+ * page participants see, and the way to manage the poll: logging in, which
+ * moves this browser's guest polls into the account. It can't be dismissed:
  * the only ways on are its links. Signed in hosts go straight to the poll's
  * page instead.
  */
@@ -87,16 +87,15 @@ export function PollCreatedDialog({
             <ExternalLinkIcon data-icon="inline-end" aria-hidden="true" />
           </a>
           <Link
-            href={`/poll/${pollId}`}
+            href={`/login?redirectTo=${encodeURIComponent(`/polls/${pollId}`)}`}
             className={buttonVariants({ variant: "primary" })}
             onClick={() =>
-              posthog?.capture("poll_creation:manage_link_click", {
+              posthog?.capture("poll_creation:login_to_manage_click", {
                 poll_id: pollId,
-                is_guest: true,
               })
             }
           >
-            <Trans i18nKey="manage" defaults="Manage" />
+            <Trans i18nKey="logInToManage" defaults="Log in to manage" />
           </Link>
         </DialogFooter>
       </DialogContent>

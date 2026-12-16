@@ -86,17 +86,25 @@ export const loadCanManagePoll = cache(async (pollId: string) => {
 
 /**
  * What the invite page offers this viewer for managing the poll: "manage"
- * when they can, "claim" when a guest owns it and they are signed in with its
+ * when they can, "login" when they are the guest who created it and it has a
+ * recovery email (logging in moves it to their account), "claim" when a guest owns it and they are signed in with its
  * recovery email, verified, "recover" when a guest owns it and it has a
  * recovery email they might log in with, otherwise null. Never returns the
  * email itself; the claim action re-checks against the database.
  */
 export const loadOptionalInviteViewerAccess = cache(async (pollId: string) => {
-  if (await loadCanManagePoll(pollId)) {
-    return "manage" as const;
-  }
+  const [canManage, claim, session] = await Promise.all([
+    loadCanManagePoll(pollId),
+    getGuestPollClaim(pollId),
+    getSession(),
+  ]);
 
-  const claim = await getGuestPollClaim(pollId);
+  if (canManage) {
+    // Guest polls created before recovery emails keep the legacy admin page.
+    return session?.user?.isGuest && claim?.recoveryEmail
+      ? ("login" as const)
+      : ("manage" as const);
+  }
 
   if (!claim?.ownerIsGuest || !claim.recoveryEmail) {
     return null;

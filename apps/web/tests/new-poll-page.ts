@@ -105,8 +105,8 @@ export class NewPollPage {
 
     // Signed in hosts land on the poll's page; guests get the poll created
     // dialog, whose invite link ends in the new poll's id. Tests continue as
-    // the guest on the legacy page, which its manage link goes to. Creating can take a while on a cold dev
-    // server.
+    // the guest on the legacy page, which a guest can still open directly.
+    // Creating can take a while on a cold dev server.
     const dialog = page.getByRole("dialog", { name: "Poll created" });
     const pollPageUrl = /\/polls\/([^/?#]+)$/;
     let recoverySubmitted = false;
@@ -129,8 +129,11 @@ export class NewPollPage {
         .textContent();
       pollId = inviteLink?.trim().split("/").pop();
       await expect(
-        dialog.getByRole("link", { name: "Manage", exact: true }),
-      ).toHaveAttribute("href", `/poll/${pollId}`);
+        dialog.getByRole("link", { name: "Log in to manage" }),
+      ).toHaveAttribute(
+        "href",
+        `/login?redirectTo=${encodeURIComponent(`/polls/${pollId}`)}`,
+      );
     }
     if (!pollId) {
       throw new Error("Couldn't tell which poll was created");

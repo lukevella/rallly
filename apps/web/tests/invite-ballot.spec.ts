@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Browser, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
+import { getCode } from "@rallly/test-helpers";
 import { NewPollPage } from "./new-poll-page";
 import { createUserInDb, loginWithEmail } from "./test-utils";
 
@@ -592,14 +593,65 @@ test.describe("invite ballot", () => {
     await prisma.user.deleteMany({ where: { email } });
   });
 
-  test("a guest who created the poll manages it from the legacy page", async ({
+  test("a guest who created the poll logs in to manage it", async ({
     page,
   }) => {
+    const email = `ballot-spec-guest-${randomUUID()}@example.com`;
+    await createUserInDb({ email, name: "Guest Organizer" });
     const newPollPage = new NewPollPage(page);
     await newPollPage.goto();
     await newPollPage.create({ name: "Guest Organizer Bar" });
     await expect(page).toHaveURL(/\/poll\/[^/?]+/);
     const pollId = page.url().match(/\/poll\/([^/?]+)/)?.[1];
+
+    await page.goto(`/invite/${pollId}`);
+    const bar = page.getByRole("complementary", { name: "Manage access" });
+    await bar.getByRole("link", { name: "Log in to manage" }).click();
+    await expect(page).toHaveURL(/\/login/);
+
+    const nextScreen = page
+      .getByRole("heading", { name: "Check your email" })
+      .first();
+    await expect(async () => {
+      if (!(await nextScreen.isVisible())) {
+        await page
+          .getByPlaceholder("jessie.smith@example.com")
+          .fill(email, { timeout: 5000 });
+        await page
+          .getByRole("button", { name: "Continue with email" })
+          .click({ timeout: 5000 });
+      }
+      await nextScreen.waitFor({ timeout: 5000 });
+    }).toPass();
+    const code = await getCode(email);
+    const codeInput = page.getByRole("textbox", { name: "Verification code" });
+    await expect(async () => {
+      if (new URL(page.url()).pathname.startsWith("/login")) {
+        await codeInput.fill("", { timeout: 5000 });
+        await codeInput.fill(code, { timeout: 5000 });
+      }
+      await page.waitForURL(`**/polls/${pollId}`, { timeout: 5000 });
+    }).toPass();
+
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    const poll = await prisma.poll.findUniqueOrThrow({ where: { id: pollId } });
+    expect(poll.userId).toBe(user.id);
+    await prisma.poll.deleteMany({ where: { id: pollId } });
+    await prisma.user.deleteMany({ where: { email } });
+  });
+
+  test("a guest poll without a recovery email keeps the legacy page", async ({
+    page,
+  }) => {
+    const newPollPage = new NewPollPage(page);
+    await newPollPage.goto();
+    await newPollPage.create({ name: "Legacy Guest Bar" });
+    await expect(page).toHaveURL(/\/poll\/[^/?]+/);
+    const pollId = page.url().match(/\/poll\/([^/?]+)/)?.[1];
+    await prisma.poll.update({
+      where: { id: pollId },
+      data: { recoveryEmail: null },
+    });
 
     await page.goto(`/invite/${pollId}`);
     const bar = page.getByRole("complementary", { name: "Manage access" });

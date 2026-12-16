@@ -66,7 +66,7 @@ export function AdminBar({
   mode,
 }: {
   pollId: string;
-  mode: "guest" | "member" | "claim";
+  mode: "guest" | "member" | "claim" | "login";
 }) {
   const { t } = useTranslation();
 
@@ -89,6 +89,19 @@ export function AdminBar({
       </p>
       {mode === "claim" ? (
         <ClaimButton pollId={pollId} />
+      ) : mode === "login" ? (
+        // Logging in moves this browser's guest polls into the account.
+        <Link
+          className={buttonVariants()}
+          href={`/login?redirectTo=${encodeURIComponent(`/polls/${pollId}`)}`}
+          onClick={() =>
+            posthog?.capture("poll_vote:admin_bar_login_click", {
+              poll_id: pollId,
+            })
+          }
+        >
+          <Trans i18nKey="logInToManage" defaults="Log in to manage" />
+        </Link>
       ) : (
         // Guests manage from the legacy admin page until it is retired.
         <Link
