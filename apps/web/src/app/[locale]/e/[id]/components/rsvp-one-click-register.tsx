@@ -3,6 +3,7 @@
 import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import { useMutation } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { registerForEventAction } from "@/features/scheduled-event/actions";
 import { Trans } from "@/i18n/client";
@@ -18,7 +19,17 @@ export function RsvpOneClickRegister({
   email: string;
   image?: string;
 }) {
-  const register = useMutation(mutationOptions(registerForEventAction));
+  const router = useRouter();
+  const register = useMutation(
+    mutationOptions(registerForEventAction, {
+      onSuccess: (data) => {
+        if (!data.ok) {
+          // The page now shows why in place of this button.
+          router.refresh();
+        }
+      },
+    }),
+  );
 
   return (
     <div className="flex flex-col gap-3">

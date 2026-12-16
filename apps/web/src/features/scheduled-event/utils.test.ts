@@ -3,6 +3,7 @@ import {
   formatEventDateTime,
   getEventListStatus,
   getEventPhase,
+  getRegistrationRefusal,
   pastScheduledEventWhere,
   upcomingScheduledEventWhere,
 } from "./utils";
@@ -368,5 +369,51 @@ describe("getEventPhase", () => {
       getEventPhase({ ...timed, now: new Date("2026-06-26T12:59:59Z") }),
     ).toBe("upcoming");
     expect(getEventPhase({ ...timed, now: start })).toBe("inProgress");
+  });
+});
+
+describe("getRegistrationRefusal", () => {
+  const event = {
+    status: "confirmed" as const,
+    start,
+    end,
+    allDay: false,
+    timeZone: "Europe/London",
+    deletedAt: null,
+    capacity: 3,
+    registrationOpen: true,
+  };
+  const now = new Date("2026-06-26T12:00:00Z");
+
+  it.each([
+    ["a space is left", {}, 2, null],
+    ["the last space is taken", {}, 3, "full"],
+    ["the limit was lowered below the number registered", {}, 5, "full"],
+    ["the limit is zero", { capacity: 0 }, 0, "full"],
+    ["there is no limit", { capacity: null }, 500, null],
+    ["registration is closed", { registrationOpen: false }, 0, "closed"],
+    ["the event is canceled", { status: "canceled" as const }, 0, "closed"],
+    ["it is closed and full", { registrationOpen: false }, 3, "closed"],
+    ["the event is deleted", { deletedAt: now }, 0, "not_found"],
+  ])("when %s", (_, changes, acceptedCount, expected) => {
+    expect(
+      getRegistrationRefusal({
+        event: { ...event, ...changes },
+        acceptedCount,
+        now,
+      }),
+    ).toBe(expected);
+  });
+
+  it("closes when the event starts", () => {
+    expect(
+      getRegistrationRefusal({ event, acceptedCount: 0, now: start }),
+    ).toBe("closed");
+  });
+
+  it("finds nothing to register for when the event is missing", () => {
+    expect(getRegistrationRefusal({ event: null, acceptedCount: 0, now })).toBe(
+      "not_found",
+    );
   });
 });

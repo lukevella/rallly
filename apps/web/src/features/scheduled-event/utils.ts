@@ -177,6 +177,42 @@ export function isEventFull({
   return capacity !== null && acceptedCount >= capacity;
 }
 
+export type RegistrationRefusal = "not_found" | "closed" | "full";
+
+/** Why an event can't take another registration right now, or null if it can. */
+export function getRegistrationRefusal({
+  event,
+  acceptedCount,
+  now,
+}: {
+  event: {
+    status: ScheduledEventStatus;
+    start: Date;
+    end: Date;
+    allDay: boolean;
+    timeZone: string | null;
+    deletedAt: Date | null;
+    capacity: number | null;
+    registrationOpen: boolean;
+  } | null;
+  acceptedCount: number;
+  now: Date;
+}): RegistrationRefusal | null {
+  if (!event || event.deletedAt) {
+    return "not_found";
+  }
+  if (
+    !event.registrationOpen ||
+    getEventPhase({ ...event, now }) !== "upcoming"
+  ) {
+    return "closed";
+  }
+  if (isEventFull({ capacity: event.capacity, acceptedCount })) {
+    return "full";
+  }
+  return null;
+}
+
 /**
  * The events list tab a single event appears under, for the viewer's
  * present. The per-row twin of scheduledEventWhere: allDay rows compare

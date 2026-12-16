@@ -25,6 +25,7 @@ export async function RSVPArea({
   end,
   allDay,
   timeZone,
+  registrationOpen,
   capacity,
   acceptedCount,
 }: {
@@ -34,6 +35,7 @@ export async function RSVPArea({
   end: Date;
   allDay: boolean;
   timeZone: string | null;
+  registrationOpen: boolean;
   capacity: number | null;
   acceptedCount: number;
 }) {
@@ -109,6 +111,9 @@ export async function RSVPArea({
   }
   if (phase === "inProgress") {
     return <RsvpNotice variant="inProgress" />;
+  }
+  if (!registrationOpen) {
+    return <RsvpNotice variant="closed" />;
   }
   if (isEventFull({ capacity, acceptedCount })) {
     return <RsvpNotice variant="full" />;

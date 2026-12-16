@@ -215,6 +215,7 @@ export default async function EventPage({
                   end={event.end}
                   allDay={event.allDay}
                   timeZone={event.timeZone}
+                  registrationOpen={event.registrationOpen}
                   capacity={event.capacity}
                   acceptedCount={acceptedCount}
                 />

@@ -1,4 +1,10 @@
-import { BanIcon, CircleCheckIcon, ClockIcon, UsersIcon } from "lucide-react";
+import {
+  BanIcon,
+  CircleCheckIcon,
+  ClockIcon,
+  LockIcon,
+  UsersIcon,
+} from "lucide-react";
 import { Trans } from "@/i18n/client";
 
 function Notice({
@@ -19,7 +25,7 @@ function Notice({
 export function RsvpNotice({
   variant,
 }: {
-  variant: "canceled" | "ended" | "inProgress" | "full";
+  variant: "canceled" | "ended" | "inProgress" | "closed" | "full";
 }) {
   switch (variant) {
     case "canceled":
@@ -38,6 +44,12 @@ export function RsvpNotice({
       return (
         <Notice icon={<ClockIcon className="size-5" />}>
           <Trans i18nKey="rsvpNoticeInProgress" defaults="Event in progress" />
+        </Notice>
+      );
+    case "closed":
+      return (
+        <Notice icon={<LockIcon className="size-5" />}>
+          <Trans i18nKey="rsvpNoticeClosed" defaults="Registration closed" />
         </Notice>
       );
     case "full":
