@@ -1,112 +1,80 @@
 ---
 icon: "users"
-title: "Member Management"
-description: "Learn how to invite, manage, and organize team members in your Rallly space."
+title: "Members and roles"
+description: "Invite people to your space and choose what they can manage"
 ---
 
-## Understanding Member Roles
+A member is someone with an account who belongs to your space. Admins manage members on the **Members** page in the sidebar.
+
+## Roles
 
 Roles control what someone can manage in a space:
 
-<CardGroup cols={2}>
-  <Card title="Owner" icon="crown">
-    **Full Control**
-    - Member management
-    - Space settings and configuration
-    - Billing and seat management
-    - Can delete space
-  </Card>
-  <Card title="Admin" icon="shield">
-    **Team Management**
-    - Member management
-    - Space settings and configuration
-  </Card>
-  <Card title="Member" icon="user">
-    **Scheduling**
-    - Creates and manages their own polls and events
-  </Card>
-</CardGroup>
+| | Member | Admin | Owner |
+| -- | -- | -- | -- |
+| Create and manage their own polls and events | Yes | Yes | Yes |
+| Invite and remove members | | Yes | Yes |
+| Change space settings | | Yes | Yes |
+| Manage billing and seats | | | Yes |
+| Delete the space | | | Yes |
+
+The owner is the person who created the space.
 
 <Info>
-Roles do not control who can see whose polls and events — that is decided by
+Roles do not control who can see whose polls and events. That is decided by
 the space's [collaboration setting](/spaces/collaboration), which applies to
 every role equally.
 </Info>
 
-## Inviting New Members
+## Invite a member
 
-### Prerequisites
-Before inviting members, ensure:
-- You have **admin or owner** permissions
-- Your space has **available seats**
-- You have the **email addresses** of people you want to invite
-
-### Invitation Process
+Inviting members needs a Pro space with a [free seat](/spaces/billing#seats).
 
 <Steps>
-  <Step title="Navigate to Members">
-    Go to your space settings and click on the "Members" tab.
+  <Step title="Open the Members page">
+    Click **Members** in the sidebar, then **Invite member**.
 
     <Frame>
       <img src="/images/spaces/members.png" alt="The Members page listing each member with their role, the number of seats available and the Invite member button" />
     </Frame>
   </Step>
-  
-  <Step title="Send Invitation">
-    Click "Invite member" and enter the email address of the person you want to invite.
-
-    <Note>
-    The person will receive an email invitation with instructions to join your space.
-    </Note>
+  <Step title="Enter their details">
+    Enter the person's email address and choose whether they join as a **Member** or an **Admin**.
   </Step>
-  
-  <Step title="Set Initial Role">
-    Choose the appropriate role for the new member:
-    - **Member**: For most team members who need collaboration access
-    - **Admin**: For trusted team leads who should manage other members
-  </Step>
-  
-  <Step title="Monitor Pending Invites">
-    Track invitation status in the "Pending Invites" section until the person accepts.
+  <Step title="Send the invite">
+    Click **Send invite**. They receive an email with instructions to join your space.
   </Step>
 </Steps>
 
-## Managing Existing Members
+Until they accept, the Members page shows that you have a pending invite. Click **View invites** to see who you're waiting for or to cancel an invite.
 
-### Changing Member Roles
+<Accordion title="They didn't receive the invite">
+  Ask them to check their spam folder, and make sure you entered the right
+  email address. If it was wrong, cancel the invite and send a new one.
+</Accordion>
 
-To change a member's role:
+## Change someone's role
 
-1. **Find the member** in your member list
-2. **Click the dropdown menu** next to their name
-3. **Select "Change Role"** and choose the new role
-4. **Confirm the change** - it takes effect immediately
+Open the menu next to the member and select **Make admin** or **Make member**. The change takes effect immediately. You can't change your own role or the owner's.
 
-<Warning>
-Changing roles affects what the member can do immediately. Be careful when granting or removing admin permissions.
-</Warning>
+## Remove a member
 
-### Removing Members
+1. Open the menu next to the member and select **Remove member**.
+2. Choose what happens to their content, then confirm.
 
-To remove a member from your space:
+The member loses access to the space immediately, and their seat becomes free.
 
-1. **Locate the member** you want to remove
-2. **Click the dropdown menu** and select "Remove member"
-3. **Choose what happens to their content** and confirm
-
-The member loses access to the space immediately.
-
-#### What happens to their content
+### What happens to their content
 
 If the member created anything in the space, the dialog lists it in two groups:
 
-- **Active**: open polls, upcoming events, event types and sheets
+- **Active**: open polls and upcoming events
 - **Finished**: closed polls and past or canceled events
 
 You then choose one outcome for all of it:
 
 - **Reassign**: everything moves to another member, active and finished alike. They become its organizer: they get its notifications, can manage it, and appear as the organizer in calendar invites. Each reassigned poll records the change in its activity.
-- **Delete**: polls, event types and sheets are deleted. Upcoming events are canceled and their attendees get a cancellation email; past events are deleted without notifying anyone.
+- **Delete**: polls are deleted. Upcoming events are canceled and their attendees get a cancellation email; past events are deleted without notifying anyone.
 
 Reassign is selected by default when the member has anything active, with you as the recipient; you can pick any other current member instead. When nothing is active, delete is selected by default.
 
@@ -115,72 +83,3 @@ Video call links on upcoming events were created on the removed member's account
 </Warning>
 
 A member who created nothing in the space is removed with a simple confirmation.
-
-## Managing Pending Invitations
-
-### Invitation States
-Invitations can be in several states:
-- **Pending**: Invitation sent, waiting for acceptance
-- **Expired**: Invitation has expired and needs to be resent
-- **Accepted**: Person has joined your space
-
-### Canceling Invitations
-To cancel a pending invitation:
-
-1. **Locate the pending invite**
-2. **Click "Cancel"** to revoke the invitation
-3. **Confirm the cancellation** - the invitation link will no longer work
-
-## Seat Management and Members
-
-### Seat Allocation
-- **Used Seats**: Equal to your current member count
-- **Available seats**: How many more members you can invite
-- **Total Seats**: Your current subscription level
-
-### Adding Members vs Adding Seats
-<Steps>
-  <Step title="Check available seats">
-    Before inviting someone, verify you have available seats in your billing settings.
-  </Step>
-  
-  <Step title="Purchase Additional Seats (if needed)">
-    If you're at capacity, increase your seat count through billing management first.
-  </Step>
-  
-  <Step title="Send Invitation">
-    Once you have available seats, you can invite new members immediately.
-  </Step>
-</Steps>
-
-
-## Troubleshooting Common Issues
-
-<AccordionGroup>
-  <Accordion title="Invitation emails not being received">
-    - Check spam/junk folders
-    - Verify the email address is correct
-    - Resend the invitation
-    - Ask the recipient to whitelist rallly.co emails
-  </Accordion>
-  
-  <Accordion title="Cannot invite new members">
-    - Check if you have available seats
-    - Verify you have admin or owner permissions
-    - Ensure your subscription is active
-    - Try refreshing the page and trying again
-  </Accordion>
-  
-  <Accordion title="Member lost access after role change">
-    - Verify the role change was intentional
-    - Check if the member's permissions match their new role
-    - Have the member log out and log back in
-    - Contact support if issues persist
-  </Accordion>
-  
-  <Accordion title="Cannot remove a member">
-    - Ensure you have admin or owner permissions
-    - Try using the member dropdown menu instead of bulk actions
-    - Contact support for assistance
-  </Accordion>
-</AccordionGroup>

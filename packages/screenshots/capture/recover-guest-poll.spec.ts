@@ -13,7 +13,7 @@ dayjs.extend(timezone);
 const timeZone = "Europe/London";
 
 /**
- * The screenshots in docs/guide/recover-guest-poll.mdx: the recovery email
+ * The screenshots in docs/polls/recover-guest-poll.mdx: the recovery email
  * dialog a guest sees when creating a poll, and the invite page of a guest
  * poll before and after logging in with its recovery email. Nothing is
  * claimed, so the seeded poll stays a guest poll between runs.
