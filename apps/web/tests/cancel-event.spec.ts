@@ -66,7 +66,9 @@ test.describe("Canceling an event", () => {
       const page = await (await browser.newContext()).newPage();
       await loginWithEmail(page, { email });
       await page.goto("/");
-      await expect(page.getByText(title)).toBeVisible();
+      // Scoped to main: the streamed copy of the list can briefly outlive the
+      // reveal in a hidden node outside it.
+      await expect(page.getByRole("main").getByText(title)).toBeVisible();
       await page.getByRole("button", { name: "More options" }).click();
       await expect(
         page.getByRole("menuitem", { name: "Add to calendar" }),

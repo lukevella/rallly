@@ -651,8 +651,8 @@ export async function removeDeletedPolls() {
 export function revalidatePollPages() {
   // "layout" so the nested /vote route is covered too; as a "page" it
   // would keep serving a response the viewer has just deleted.
-  revalidatePath("/[locale]/invite/[urlId]", "layout");
-  revalidatePath("/[locale]/(optional-space)/poll/[urlId]", "layout");
+  revalidatePath("/invite/[urlId]", "layout");
+  revalidatePath("/(optional-space)/poll/[urlId]", "layout");
 }
 
 /**
