@@ -10,7 +10,6 @@ import { canUseContacts } from "@/features/contact/utils";
 import { addParticipantToContactsAction } from "@/features/poll/participant/actions";
 import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
-import { useFeatureFlag } from "@/lib/feature-flags/client";
 
 /**
  * Saves someone who responded to a poll as a contact. Left out where the
@@ -25,7 +24,7 @@ export function AddToContactsMenuItem({
 }) {
   const { t } = useTranslation();
   const { data: space } = useSpace();
-  const isContactsEnabled = useFeatureFlag("contacts") && canUseContacts(space);
+  const isContactsEnabled = canUseContacts(space);
   // The menu unmounts this item as it closes, so the result is handled in
   // the mutation's own options, which still run.
   const addToContacts = useMutation(

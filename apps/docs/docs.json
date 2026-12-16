@@ -19,7 +19,12 @@
           },
           {
             "group": "How it works",
-            "pages": ["workflow/create", "workflow/invite", "workflow/schedule"]
+            "pages": [
+              "workflow/create",
+              "workflow/invite",
+              "workflow/contacts",
+              "workflow/schedule"
+            ]
           },
           {
             "group": "Spaces",

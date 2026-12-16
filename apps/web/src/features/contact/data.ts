@@ -8,7 +8,6 @@ import {
 } from "@/features/space/data";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { AppError } from "@/lib/errors/app-error";
-import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import type { ContactSelection } from "./schema";
 import type { ContactListItem } from "./types";
 import { canUseContacts } from "./utils";
@@ -21,7 +20,7 @@ export function assertContactsAvailable(space: {
   shared: boolean;
   memberCount: number;
 }) {
-  if (!isFeatureEnabled("contacts") || !canUseContacts(space)) {
+  if (!canUseContacts(space)) {
     throw new AppError({
       code: "FORBIDDEN",
       message: "Contacts are not available in this space",
@@ -53,9 +52,6 @@ export async function findContactsSpace({
   spaceId: string;
   userId: string;
 }) {
-  if (!isFeatureEnabled("contacts")) {
-    return null;
-  }
   const spaces = await listSpacesForUser(userId);
   const space = spaces.find(({ id }) => id === spaceId);
   return space && canUseContacts(space) ? space : null;
