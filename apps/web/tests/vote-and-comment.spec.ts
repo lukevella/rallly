@@ -33,6 +33,16 @@ test.describe(() => {
     expect(pollId).not.toBe("");
   });
 
+  test("a guest host is sent to log in instead of finalizing", async () => {
+    await expect(
+      page.getByRole("link", { name: "Log in to manage" }),
+    ).toHaveAttribute(
+      "href",
+      `/login?redirectTo=${encodeURIComponent(`/polls/${pollId}`)}`,
+    );
+    await expect(page.getByRole("button", { name: "Finalize" })).toHaveCount(0);
+  });
+
   test("should be able to comment", async () => {
     await pollPage.addComment();
     const comment = page.locator("data-testid=comment");

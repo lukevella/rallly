@@ -41,8 +41,7 @@ import { Trans } from "@/i18n/client";
 
 /**
  * Finalizes the poll on a date already picked: a summary of what the event
- * carries, then who to notify. The legacy page keeps its wizard in
- * `features/poll/components/finalize-poll-dialog.tsx`.
+ * carries, then who to notify.
  */
 export function FinalizeDialog({
   optionId,

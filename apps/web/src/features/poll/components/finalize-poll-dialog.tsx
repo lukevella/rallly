@@ -1,24 +1,9 @@
 "use client";
 
-import {
-  isActionMutationError,
-  mutationOptions,
-} from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { cn } from "@rallly/ui";
 import { Alert, AlertDescription } from "@rallly/ui/alert";
-import { Button } from "@rallly/ui/button";
 import { Checkbox } from "@rallly/ui/checkbox";
-import type { DialogProps } from "@rallly/ui/dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  useDialog,
-} from "@rallly/ui/dialog";
 import { Label } from "@rallly/ui/label";
 import {
   Select,
@@ -27,15 +12,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@rallly/ui/select";
-import { toast } from "@rallly/ui/sonner";
-import { SuccessCheck, SuccessCheckIcon } from "@rallly/ui/success-check";
-import { useMutation } from "@tanstack/react-query";
 import {
   AlertTriangleIcon,
   CalendarIcon,
   ClockIcon,
   MapPinIcon,
-  StarIcon,
   VideoIcon,
 } from "lucide-react";
 import React from "react";
@@ -46,28 +27,20 @@ import {
 } from "@/components/data-list";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { getCityFromTimezoneId } from "@/components/time-zone-picker/timezone-data";
-import { primePayWall, usePayWallStore } from "@/features/billing/client";
-import { PayWallDialog } from "@/features/billing/components/pay-wall-dialog";
 import { ConferencingProviderIcon } from "@/features/conferencing/components/conferencing-provider-icon";
 import { conferencingProviderLabels } from "@/features/conferencing/utils";
-import { bookPollAction } from "@/features/poll/actions";
 import {
   useParticipants,
   usePoll,
   usePollEventTimeZone,
   usePollTimeZone,
 } from "@/features/poll/client";
-import { ConnectedScoreSummary } from "@/features/poll/components/score-summary";
 import VoteIcon from "@/features/poll/components/vote-icon";
-import { VoteSummaryProgressBar } from "@/features/poll/components/vote-summary-progress-bar";
 import type { VoteType } from "@/features/poll/constants";
 import { VOTE_TYPES } from "@/features/poll/constants";
 import type { PollParticipant } from "@/features/poll/types";
 import type { OptionVotes } from "@/features/poll/utils";
-import {
-  pollEventProperties,
-  rankOptionsByPopularity,
-} from "@/features/poll/utils";
+import { pollEventProperties } from "@/features/poll/utils";
 import {
   EventDate,
   EventTimeRange,
@@ -80,150 +53,6 @@ export type RankedOption = {
   duration: number;
   votes: OptionVotes;
 };
-
-function OptionCell({
-  option,
-  onPick,
-}: {
-  option: RankedOption;
-  onPick: () => void;
-}) {
-  const eventTimeZone = usePollEventTimeZone();
-  return (
-    // The button is the row's click target; the overlay makes the whole row
-    // pick the option.
-    <button
-      type="button"
-      onClick={onPick}
-      className="block min-w-0 truncate text-left text-sm after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none"
-    >
-      <EventDate
-        value={option.startTime}
-        allDay={option.duration === 0}
-        timeZone={eventTimeZone}
-        preset="dateFull"
-      />
-    </button>
-  );
-}
-
-function OptionTimeCell({ option }: { option: RankedOption }) {
-  const eventTimeZone = usePollEventTimeZone();
-  const allDay = option.duration === 0;
-  return (
-    <span className="whitespace-nowrap text-muted-foreground text-sm">
-      <EventTimeRange
-        start={option.startTime}
-        end={new Date(option.startTime.getTime() + option.duration * 60_000)}
-        allDay={allDay}
-        timeZone={eventTimeZone}
-      />
-    </span>
-  );
-}
-
-function OptionVotesCell({ votes }: { votes: OptionVotes }) {
-  const poll = usePoll();
-  const { participants } = useParticipants();
-  return (
-    <div className="relative z-10 flex w-32">
-      <VoteSummaryProgressBar
-        {...votes}
-        total={participants.length}
-        showTentative={poll.allowTentativeVotes}
-      />
-    </div>
-  );
-}
-
-const TOP_OPTIONS = 5;
-
-const medalClassName: Record<number, string> = {
-  1: "bg-amber-400",
-  2: "bg-gray-400",
-  3: "bg-amber-700",
-};
-
-function RankMedal({ rank }: { rank: number }) {
-  const className = medalClassName[rank];
-  return (
-    <span
-      className={cn(
-        "flex size-4 items-center justify-center rounded-full text-white",
-        className,
-      )}
-    >
-      {className ? (
-        <StarIcon aria-hidden className="size-2.5" fill="currentColor" />
-      ) : null}
-      <span className="sr-only">#{rank}</span>
-    </span>
-  );
-}
-
-function PickDateStep({
-  options,
-  onPick,
-}: {
-  options: RankedOption[];
-  onPick: (optionId: string) => void;
-}) {
-  const [showAll, setShowAll] = React.useState(false);
-  const visible = showAll ? options : options.slice(0, TOP_OPTIONS);
-  // A date poll has no times to show.
-  const hasTimes = options.some((option) => option.duration > 0);
-
-  return (
-    <div className="-mx-4 max-h-96 overflow-y-auto">
-      <DataListRoot
-        className={
-          hasTimes
-            ? "grid-cols-[auto_minmax(0,1fr)_auto_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]"
-            : "grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
-        }
-      >
-        {visible.map((option, index) => (
-          <DataListRow key={option.id}>
-            <DataListCell>
-              <RankMedal rank={index + 1} />
-            </DataListCell>
-            <DataListCell>
-              <OptionCell option={option} onPick={() => onPick(option.id)} />
-            </DataListCell>
-            {hasTimes ? (
-              <DataListCell>
-                <OptionTimeCell option={option} />
-              </DataListCell>
-            ) : null}
-            <DataListCell className="hidden sm:flex">
-              <OptionVotesCell votes={option.votes} />
-            </DataListCell>
-            <DataListCell>
-              <div className="relative z-10">
-                <ConnectedScoreSummary optionId={option.id} />
-              </div>
-            </DataListCell>
-          </DataListRow>
-        ))}
-      </DataListRoot>
-      {options.length > TOP_OPTIONS && !showAll ? (
-        <div className="px-4 pb-2">
-          <Button
-            variant="ghost"
-            className="w-full"
-            onClick={() => setShowAll(true)}
-          >
-            <Trans
-              i18nKey="finalizeViewMoreOptions"
-              defaults="{count, plural, one {View # more option} other {View # more options}}"
-              values={{ count: options.length - TOP_OPTIONS }}
-            />
-          </Button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 function PickedDate({
   option,
@@ -649,13 +478,6 @@ export function NotifyField({
   );
 }
 
-type Step = "date" | "notify" | "summary" | "done";
-
-// Each step sets its own width and the dialog eases between them. The wide
-// steps match a 2xl dialog's content box; the success step is narrower.
-const wideStepClassName = "grid w-[calc(100vw-4rem)] gap-4 sm:w-[40rem]";
-const narrowStepClassName = "grid w-[calc(100vw-4rem)] gap-4 sm:w-[26rem]";
-
 export function PickedDateText({ option }: { option: RankedOption }) {
   const eventTimeZone = usePollEventTimeZone();
   const allDay = option.duration === 0;
@@ -763,278 +585,5 @@ export function SummaryStep({
         </DetailRow>
       ) : null}
     </div>
-  );
-}
-
-// Mounted fresh with each open, so the wizard starts with nothing carried
-// over from a previous run. The step lives in the dialog, which reads it
-// when the host closes it.
-function FinalizeWizard({
-  step,
-  onStepChange,
-  onClose,
-  initialOptionId,
-}: {
-  step: Step;
-  onStepChange: (step: Step) => void;
-  onClose: () => void;
-  initialOptionId?: string;
-}) {
-  const poll = usePoll();
-  const { participants } = useParticipants();
-  // The pay wall nests inside the wizard so it stacks above it and the
-  // wizard survives it; the app-wide instance would sit underneath.
-  const payWall = useDialog();
-  const payWallPricing = usePayWallStore((state) => state.pricing);
-  const openPayWall = (action: string) => {
-    primePayWall({ from: "finalize-dialog", action, pollId: poll.id });
-    payWall.trigger();
-  };
-  const options = React.useMemo(
-    () => rankOptionsByPopularity({ options: poll.options, participants }),
-    [poll.options, participants],
-  );
-  const [optionId, setOptionId] = React.useState<string | null>(
-    initialOptionId ?? null,
-  );
-  const [notifyMode, setNotifyMode] = React.useState<NotifyMode>("all");
-  const [notifyIds, setNotifyIds] = React.useState(() => new Set<string>());
-  const notifyRequest = useNotifyRequest({
-    mode: notifyMode,
-    selectedIds: notifyIds,
-  });
-  const option = options.find((o) => o.id === optionId);
-  const [skippedNotifications, setSkippedNotifications] = React.useState(0);
-  const goTo = (next: Step) => {
-    posthog?.capture("poll_finalize:step_view", {
-      step: next,
-      ...pollEventProperties({ pollId: poll.id, spaceId: poll.spaceId }),
-    });
-    onStepChange(next);
-  };
-
-  const showFinalizeError = () =>
-    toast.error(
-      <Trans i18nKey="finalizePollError" defaults="Failed to finalize poll" />,
-    );
-
-  // The action refreshes the page behind the dialog, which picks up the
-  // scheduled status.
-  const finalize = useMutation(
-    mutationOptions(bookPollAction, {
-      onSuccess: (data) => {
-        if (!data?.ok) {
-          showFinalizeError();
-          return;
-        }
-        setSkippedNotifications(data.skippedNotifications);
-        goTo("done");
-      },
-      onError: (error) => {
-        const code = isActionMutationError(error)
-          ? error.serverError
-          : undefined;
-        if (code === "PAYMENT_REQUIRED") {
-          openPayWall("finalize");
-          return;
-        }
-        // The global handler has already shown a message with the remedy.
-        if (typeof code === "string" && code.startsWith("CONFERENCING_")) {
-          return;
-        }
-        showFinalizeError();
-      },
-    }),
-  );
-
-  if (step === "date" || !option) {
-    return (
-      <div data-slot="dialog-step" className={wideStepClassName}>
-        <DialogHeader>
-          <DialogTitle>
-            <Trans i18nKey="finalizePoll" defaults="Finalize poll" />
-          </DialogTitle>
-          <DialogDescription>
-            <Trans
-              i18nKey="finalizePollDescription"
-              defaults="Pick the date that works best."
-            />
-          </DialogDescription>
-        </DialogHeader>
-        <PickDateStep
-          options={options}
-          onPick={(id) => {
-            setOptionId(id);
-            // With nobody to notify, the notify step has nothing to ask.
-            goTo(participants.length > 0 ? "notify" : "summary");
-          }}
-        />
-      </div>
-    );
-  }
-
-  if (step === "done") {
-    return (
-      <div data-slot="dialog-step" className={narrowStepClassName}>
-        <div className="flex flex-col items-center gap-4 py-4 text-center">
-          <SuccessCheck state="in">
-            <SuccessCheckIcon />
-          </SuccessCheck>
-          <DialogHeader>
-            <DialogTitle>
-              <Trans i18nKey="finalizeSuccessTitle" defaults="Date scheduled" />
-            </DialogTitle>
-            <DialogDescription>
-              <PickedDateText option={option} />
-            </DialogDescription>
-          </DialogHeader>
-        </div>
-        {skippedNotifications > 0 ? (
-          <Alert variant="warning">
-            <AlertTriangleIcon />
-            <AlertDescription>
-              <Trans
-                i18nKey="finalizeNotifyBudgetSkipped"
-                defaults="{count, plural, one {# participant wasn't emailed} other {# participants weren't emailed}} because this account reached its daily email limit. Share the poll link with them instead."
-                values={{ count: skippedNotifications }}
-              />
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        <Button className="w-full" onClick={onClose}>
-          <Trans i18nKey="backToPoll" defaults="Back to poll" />
-        </Button>
-      </div>
-    );
-  }
-
-  if (step === "summary") {
-    return (
-      <div data-slot="dialog-step" className={narrowStepClassName}>
-        <DialogHeader>
-          <DialogTitle>
-            <Trans i18nKey="finalizeSummaryTitle" defaults="Summary" />
-          </DialogTitle>
-          <DialogDescription>
-            <Trans
-              i18nKey="finalizeSummaryDescription"
-              defaults="Check the details before you finalize."
-            />
-          </DialogDescription>
-        </DialogHeader>
-        <SummaryStep option={option} />
-        <PayWallDialog
-          pricing={payWallPricing}
-          isOpen={payWall.dialogProps.open}
-          onOpenChange={payWall.dialogProps.onOpenChange}
-        />
-        <DialogFooter>
-          <Button
-            onClick={() => goTo(participants.length > 0 ? "notify" : "date")}
-          >
-            <Trans i18nKey="back" defaults="Back" />
-          </Button>
-          <Button
-            variant="primary"
-            loading={finalize.isPending}
-            onClick={() => {
-              finalize.mutate({
-                pollId: poll.id,
-                optionId: option.id,
-                notify: notifyRequest.notify,
-              });
-            }}
-          >
-            <Trans
-              i18nKey="finalizeAndNotify"
-              defaults="{count, plural, =0 {Finalize} one {Finalize and notify # participant} other {Finalize and notify # participants}}"
-              values={{ count: notifyRequest.count }}
-            />
-          </Button>
-        </DialogFooter>
-      </div>
-    );
-  }
-
-  return (
-    <div data-slot="dialog-step" className={wideStepClassName}>
-      <DialogHeader>
-        <DialogTitle>
-          <Trans i18nKey="notifyParticipants" defaults="Notify participants" />
-        </DialogTitle>
-        <DialogDescription>
-          <Trans
-            i18nKey="finalizeNotifyStepDescription"
-            defaults="Choose who gets the final date and a calendar invite."
-          />
-        </DialogDescription>
-      </DialogHeader>
-      <NotifyField
-        optionId={option.id}
-        mode={notifyMode}
-        onModeChange={setNotifyMode}
-        selectedIds={notifyIds}
-        onSelectedIdsChange={setNotifyIds}
-      />
-      <DialogFooter>
-        <Button onClick={() => goTo("date")}>
-          <Trans i18nKey="back" defaults="Back" />
-        </Button>
-        <Button variant="primary" onClick={() => goTo("summary")}>
-          <Trans i18nKey="next" defaults="Next" />
-        </Button>
-      </DialogFooter>
-    </div>
-  );
-}
-
-/**
- * `optionId` opens the wizard with that date already picked, past the date
- * step; Back still leads to the full list.
- */
-export function FinalizePollDialog({
-  optionId,
-  ...props
-}: DialogProps & { optionId?: string }) {
-  const poll = usePoll();
-  const { participants } = useParticipants();
-  const [step, setStep] = React.useState<Step>("date");
-  const pickedStep: Step = participants.length > 0 ? "notify" : "summary";
-  // Opening on a picked date starts past the date step. Set before paint, so
-  // the date list never flashes.
-  React.useLayoutEffect(() => {
-    if (props.open && optionId) {
-      setStep(pickedStep);
-    }
-  }, [props.open, optionId, pickedStep]);
-  const onOpenChange = (open: boolean) => {
-    if (!open && step !== "done") {
-      posthog?.capture("poll_finalize:dialog_dismiss", {
-        step,
-        ...pollEventProperties({ pollId: poll.id, spaceId: poll.spaceId }),
-      });
-    }
-    props.onOpenChange?.(open);
-  };
-  return (
-    <Dialog
-      {...props}
-      onOpenChange={onOpenChange}
-      // Reset once the close animation ends, so the closing dialog keeps
-      // showing the step it was on.
-      onOpenChangeComplete={(open) => {
-        if (!open) setStep("date");
-      }}
-    >
-      <DialogContent className="w-auto sm:max-w-none">
-        <FinalizeWizard
-          key={optionId}
-          initialOptionId={optionId}
-          step={step}
-          onStepChange={setStep}
-          onClose={() => onOpenChange(false)}
-        />
-      </DialogContent>
-    </Dialog>
   );
 }
