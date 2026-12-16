@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { isSelfHosted } from "@/lib/constants";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
+import { isMaintenanceModeEnabled } from "@/lib/maintenance";
 import { getInstanceSettings } from "./data";
 import { getUpdateStatus } from "./service";
 
@@ -31,7 +32,9 @@ export const loadUpdateStatus = cache(async () => {
  * Cloud has its own static links (RAL-1563) and never reads this column.
  */
 export const loadFooterLinks = cache(async () => {
-  if (!isSelfHosted) {
+  // Maintenance mode skips the database so the 404 page, which missing assets
+  // reach without passing the proxy, still renders while it's unreachable.
+  if (!isSelfHosted || isMaintenanceModeEnabled()) {
     return [];
   }
 
