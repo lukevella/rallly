@@ -135,7 +135,11 @@ export function ContactActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <ContactFormDialog {...editDialog.dialogProps} contact={contact} />
+      <ContactFormDialog
+        {...editDialog.dialogProps}
+        spaceId={spaceId}
+        contact={contact}
+      />
       <ContactGroupFormDialog
         {...newGroupDialog.dialogProps}
         spaceId={spaceId}

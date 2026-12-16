@@ -106,7 +106,7 @@ async function ContactsToolbar({
         </div>
         <PageActions>
           <ImportContactsButton spaceId={spaceId} group={group} />
-          <AddContactButton group={group} />
+          <AddContactButton spaceId={spaceId} group={group} />
         </PageActions>
       </PageToolbar>
       <ContactsActiveFilters groups={groups} />
@@ -228,7 +228,7 @@ async function ContactsPageContent({
         </EmptyStateDescription>
         <EmptyStateFooter className="flex gap-2">
           <ImportContactsButton spaceId={spaceId} group={group} />
-          <AddContactButton variant="default" group={group} />
+          <AddContactButton spaceId={spaceId} variant="default" group={group} />
         </EmptyStateFooter>
       </EmptyState>
     );
@@ -250,7 +250,7 @@ async function ContactsPageContent({
       </EmptyStateDescription>
       <EmptyStateFooter className="flex gap-2">
         <ImportContactsButton spaceId={spaceId} />
-        <AddContactButton variant="default" />
+        <AddContactButton spaceId={spaceId} variant="default" />
       </EmptyStateFooter>
     </EmptyState>
   );
