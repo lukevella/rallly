@@ -137,6 +137,8 @@ export const claimGuestPollAction = authActionClient
       groups: { poll: parsedInput.pollId, space: space.id },
     });
 
+    refresh();
+
     return { ok: true as const };
   });
 
@@ -275,6 +277,9 @@ export const createPollAction = pollEditorActionClient
       );
     }
 
+    // The poll list and the open poll count may be in the router's cache.
+    refresh();
+
     return { ok: true as const, data: result.data };
   });
 
@@ -405,6 +410,8 @@ export const bookPollAction = authActionClient
         case "notFound":
           throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
         case "optionNotFound":
+          // The option was removed elsewhere; show the ones that are left.
+          refresh();
           throw new AppError({
             code: "NOT_FOUND",
             message: "Option not found",
@@ -413,6 +420,7 @@ export const bookPollAction = authActionClient
         // The dialog says it failed; nothing here is a server fault.
         case "alreadyScheduled":
         case "unknownParticipants":
+          refresh();
           return { ok: false as const, reason: result.reason };
         case "conferencingFailed":
           throw new AppError({ code: result.code, message: result.message });
@@ -461,6 +469,7 @@ export const duplicatePollAction = authActionClient
     });
 
     if (result.ok) {
+      refresh();
       return result;
     }
 

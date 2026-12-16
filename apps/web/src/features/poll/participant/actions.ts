@@ -37,6 +37,7 @@ import {
   listParticipantIdsByToken,
 } from "@/features/poll/data";
 import { getPollInvitePath } from "@/features/poll/invite/utils";
+import { revalidatePollPages } from "@/features/poll/mutations";
 import {
   addParticipant,
   deleteParticipant,
@@ -113,6 +114,8 @@ async function authorizeParticipantEdit({
   }
 
   if (participant.poll.status !== "open") {
+    // The page that sent this still shows the poll as open.
+    revalidatePollPages();
     return { ok: false as const, reason: "closed" as const };
   }
 
@@ -601,8 +604,9 @@ export const addParticipantToContactsAction = authActionClient
         properties: { source: "response", in_group: false },
         groups: { space: person.spaceId, poll: person.pollId },
       });
-      refresh();
     }
+    // A refusal means the page is out of date, so it refreshes too.
+    refresh();
 
     return result;
   });
@@ -733,8 +737,9 @@ export const createParticipantContactGroupAction = authActionClient
         properties: { contact_count: result.count },
         groups,
       });
-      refresh();
     }
+    // A refusal means the page is out of date, so it refreshes too.
+    refresh();
 
     return result;
   });

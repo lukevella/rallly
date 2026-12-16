@@ -63,6 +63,16 @@ describe("setRefCookie", () => {
     expect(cookies.get(CTA_COOKIE_NAME)?.value).toBe("");
   });
 
+  it("sets nothing on a server action posted to a ref URL", () => {
+    const req = new NextRequest("https://app.rallly.co/login?ref=home", {
+      method: "POST",
+    });
+    const res = NextResponse.next();
+    setRefCookie(req, res);
+    expect(res.headers.get("x-middleware-set-cookie")).toBeNull();
+    expect(res.cookies.getAll()).toHaveLength(0);
+  });
+
   it("ignores cta without a ref", () => {
     const cookies = setCookies("https://app.rallly.co/?cta=pricing_pro");
     expect(cookies.getAll()).toHaveLength(0);

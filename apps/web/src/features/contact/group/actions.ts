@@ -43,8 +43,9 @@ export const createContactGroupAction = authActionClient
         properties: { contact_count: result.count },
         groups: { space: space.id },
       });
-      refresh();
     }
+    // A refusal means the page is out of date, so it refreshes too.
+    refresh();
 
     return result;
   });
