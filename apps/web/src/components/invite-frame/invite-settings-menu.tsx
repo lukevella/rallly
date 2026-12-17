@@ -1,7 +1,6 @@
 "use client";
 
 import languages from "@rallly/languages";
-import { posthog } from "@rallly/posthog/client";
 import { Button } from "@rallly/ui/button";
 import {
   DropdownMenu,
@@ -28,12 +27,18 @@ import React from "react";
 import { Trans, useTranslation } from "@/i18n/client";
 import { setLocaleCookie, useLocale } from "@/lib/locale/client";
 import { useTheme } from "@/lib/theme";
+import type { InviteFrameAnalytics } from "./analytics";
+import { captureFrameEvent } from "./analytics";
 
 /**
  * The page's theme and language, for this browser only. A signed-in viewer's
  * account language is left alone: the cookie takes precedence when rendering.
  */
-export function InviteSettingsMenu({ pollId }: { pollId: string }) {
+export function InviteSettingsMenu({
+  analytics,
+}: {
+  analytics: InviteFrameAnalytics;
+}) {
   const { t } = useTranslation();
   const label = t("settings", { defaultValue: "Settings" });
 
@@ -60,7 +65,7 @@ export function InviteSettingsMenu({ pollId }: { pollId: string }) {
       </Tooltip>
       <DropdownMenuContent align="end" className="min-w-40">
         <ThemeSubmenu />
-        <LanguageSubmenu pollId={pollId} />
+        <LanguageSubmenu analytics={analytics} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -95,7 +100,7 @@ function ThemeSubmenu() {
   );
 }
 
-function LanguageSubmenu({ pollId }: { pollId: string }) {
+function LanguageSubmenu({ analytics }: { analytics: InviteFrameAnalytics }) {
   const { locale } = useLocale();
   const router = useRouter();
   const [, startTransition] = React.useTransition();
@@ -104,10 +109,7 @@ function LanguageSubmenu({ pollId }: { pollId: string }) {
     <DropdownMenuSub
       onOpenChange={(open) => {
         if (open) {
-          posthog?.capture("poll_vote:language_select_open", {
-            poll_id: pollId,
-            locale,
-          });
+          captureFrameEvent(analytics, "language_select_open", { locale });
         }
       }}
     >
@@ -123,8 +125,7 @@ function LanguageSubmenu({ pollId }: { pollId: string }) {
               return;
             }
             setLocaleCookie(nextLocale);
-            posthog?.capture("poll_vote:language_change", {
-              poll_id: pollId,
+            captureFrameEvent(analytics, "language_change", {
               from: locale,
               to: nextLocale,
             });

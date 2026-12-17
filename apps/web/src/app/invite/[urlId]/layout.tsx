@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { InviteFrameRoot } from "@/components/invite-frame/invite-frame";
 import { Spinner } from "@/components/spinner";
 import { BrandStyle } from "@/features/branding/components/brand-style";
 import { loadPollDetails } from "@/features/poll/loaders";
@@ -43,7 +44,7 @@ export default function Layout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-gray-100 lg:relative lg:h-dvh lg:overflow-clip dark:bg-gray-900 [html.light_body:has(&)]:bg-gray-100 lg:[html:has(&)]:overflow-hidden">
+    <InviteFrameRoot>
       <Suspense
         fallback={
           <div className="flex flex-1 items-center justify-center">
@@ -53,6 +54,6 @@ export default function Layout({
       >
         <VoteFrame params={params}>{children}</VoteFrame>
       </Suspense>
-    </div>
+    </InviteFrameRoot>
   );
 }
