@@ -302,8 +302,7 @@
         "src/app/control-panel/page.tsx",
         "src/app/control-panel/settings/page.tsx",
         "src/app/e/*/page.tsx",
-        "src/app/layout.tsx",
-        "src/app/setup/page.tsx"
+        "src/app/layout.tsx"
       ],
       "linter": {
         "rules": {

@@ -49,28 +49,34 @@ export class RegisterPage {
       .getByRole("textbox", { name: "Verification code" })
       .fill(code);
 
-    // New accounts have no name and go through onboarding. The space name
-    // is prefilled, so only the name needs to be entered.
+    // New accounts have no name and go through onboarding: profile, then
+    // space (personal is preselected).
     await this.page
-      .getByRole("heading", { name: "Set up your account" })
+      .getByRole("heading", { name: "Welcome to Rallly" })
       .waitFor();
 
-    // The setup page is reached via a full page load, so like the login
-    // form it is visible before React hydrates it: a fill can be wiped when
-    // the controlled input hydrates and a click can land before the submit
-    // handler is attached. Retry until we navigate away. The setup action
-    // is idempotent, so re-submitting is safe.
+    // Each step is reached via a navigation, so like the login form it can
+    // be visible before React hydrates it: a fill can be wiped when the
+    // controlled input hydrates and a click can land before the submit
+    // handler is attached. Retry until we leave setup. Every step is
+    // idempotent, so re-submitting is safe.
     await expect(async () => {
-      if (!new URL(this.page.url()).pathname.includes("/setup")) {
+      const { pathname } = new URL(this.page.url());
+      if (!pathname.startsWith("/setup")) {
         return;
       }
-      await this.page.getByPlaceholder("Jessie Smith").fill(name);
-      await this.page
-        .getByRole("button", { name: "Continue", exact: true })
-        .click();
-      await this.page.waitForURL((url) => !url.pathname.includes("/setup"), {
+      if (pathname === "/setup/profile") {
+        await this.page.getByPlaceholder("Jessie Smith").fill(name);
+        await this.page
+          .getByRole("button", { name: "Continue", exact: true })
+          .click();
+      } else if (pathname === "/setup/space") {
+        await this.page.getByRole("button", { name: "Get started" }).click();
+      }
+      await this.page.waitForURL((url) => url.pathname !== pathname, {
         timeout: 5000,
       });
+      throw new Error("Still in setup");
     }).toPass();
   }
 }

@@ -115,10 +115,16 @@ export function JobTitleSelect({
   // unmounted the input mid-keystroke, silently discarding what was typed.
   const [isOther, setIsOther] = React.useState(startsCustom);
 
-  // Unset renders the placeholder rather than "Prefer not to say" — an
-  // untouched optional field hasn't been answered either way, and the opt-out
-  // item exists to clear a value that was set.
-  const selected = isOther ? "other" : (value ?? null);
+  // Both "never answered" and "prefer not to say" store null, so the choice
+  // to decline is held here: without it, picking the opt-out on an unset
+  // field shows the placeholder again and looks like nothing happened.
+  const [declined, setDeclined] = React.useState(false);
+
+  // Unset renders the placeholder rather than "Prefer not to say": an
+  // untouched optional field hasn't been answered either way.
+  const selected = isOther
+    ? "other"
+    : (value ?? (declined ? NONE_VALUE : null));
 
   return (
     <div className="space-y-2">
@@ -136,6 +142,7 @@ export function JobTitleSelect({
         value={selected}
         onValueChange={(next) => {
           setIsOther(next === "other");
+          setDeclined(next === NONE_VALUE);
 
           if (next === NONE_VALUE) {
             onValueChange(null);
