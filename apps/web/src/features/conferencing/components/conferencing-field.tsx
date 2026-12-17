@@ -212,8 +212,8 @@ export function ConferencingField({
                   id="conferencing-label"
                   type="text"
                   maxLength={100}
-                  placeholder={t("customVideoCallNamePlaceholder", {
-                    defaultValue: "Microsoft Teams",
+                  placeholder={t("customVideoCallNameExample", {
+                    defaultValue: "e.g. Microsoft Teams",
                   })}
                   aria-invalid={fieldState.error ? true : undefined}
                 />

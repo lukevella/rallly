@@ -64,8 +64,8 @@ export const PollDetailsForm = ({
               type="text"
               id="title"
               className="w-full"
-              placeholder={t("titlePlaceholder", {
-                defaultValue: "Monthly Meetup",
+              placeholder={t("pollTitleExample", {
+                defaultValue: "e.g. Quarterly planning",
               })}
             />
             <FormMessage />
@@ -93,7 +93,9 @@ export const PollDetailsForm = ({
             type="text"
             id="location"
             className="w-full"
-            placeholder={t("locationPlaceholder")}
+            placeholder={t("locationExample", {
+              defaultValue: "e.g. Meeting room 2",
+            })}
             {...register("location")}
           />
         </FormItem>
@@ -200,7 +202,6 @@ const DescriptionField = ({ onRemove }: { onRemove: () => void }) => {
               onChange={field.onChange}
               onBlur={field.onBlur}
               maxLength={MAX_POLL_DESCRIPTION_LENGTH}
-              placeholder={t("descriptionPlaceholder")}
               labels={{
                 bold: t("richTextBold", { defaultValue: "Bold" }),
                 italic: t("richTextItalic", { defaultValue: "Italic" }),
