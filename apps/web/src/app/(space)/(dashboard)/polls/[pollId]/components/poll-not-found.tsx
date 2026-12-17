@@ -15,16 +15,27 @@ import {
 import { Link } from "@/components/link";
 import { Trans } from "@/i18n/client";
 
-/** A 404 for a poll that doesn't exist or a path under one that doesn't. */
-export function PollNotFound() {
+/**
+ * A 404 for a poll that doesn't exist or a path under one that doesn't.
+ * Only the first is counted as a missing poll: an unknown tab may sit under
+ * a poll that exists.
+ */
+export function PollNotFound({
+  unknownPath = false,
+}: {
+  unknownPath?: boolean;
+}) {
   const { pollId } = useParams<{ pollId: string }>();
 
   React.useEffect(() => {
+    if (unknownPath) {
+      return;
+    }
     posthog?.capture("poll_admin:not_found_view", {
       poll_id: pollId,
       reason: "missing",
     });
-  }, [pollId]);
+  }, [pollId, unknownPath]);
 
   return (
     <div className="flex flex-1 items-center justify-center">
