@@ -15,26 +15,26 @@ import { WebhookHealth } from "./webhook-health";
 
 type Webhook = Awaited<ReturnType<typeof getSpaceWebhooks>>[number];
 
-export function WebhooksList({ webhooks }: { webhooks: Webhook[] }) {
-  if (webhooks.length === 0) {
-    return (
-      <EmptyState>
-        <EmptyStateIcon>
-          <WebhookIcon />
-        </EmptyStateIcon>
-        <EmptyStateTitle>
-          <Trans i18nKey="noWebhooks" defaults="No webhooks found" />
-        </EmptyStateTitle>
-        <EmptyStateDescription>
-          <Trans
-            i18nKey="noWebhooksDescription"
-            defaults="Add a webhook to receive events on your own server"
-          />
-        </EmptyStateDescription>
-      </EmptyState>
-    );
-  }
+export function WebhooksEmptyState() {
+  return (
+    <EmptyState>
+      <EmptyStateIcon>
+        <WebhookIcon />
+      </EmptyStateIcon>
+      <EmptyStateTitle>
+        <Trans i18nKey="noWebhooks" defaults="No webhooks found" />
+      </EmptyStateTitle>
+      <EmptyStateDescription>
+        <Trans
+          i18nKey="noWebhooksDescription"
+          defaults="Add a webhook to receive events on your own server"
+        />
+      </EmptyStateDescription>
+    </EmptyState>
+  );
+}
 
+export function WebhooksList({ webhooks }: { webhooks: Webhook[] }) {
   return (
     <StackedList variant="plain">
       {webhooks.map((webhook) => (

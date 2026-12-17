@@ -16,27 +16,27 @@ import { RevokeApiKeyButton } from "./revoke-api-key-button";
 
 type ApiKey = Awaited<ReturnType<typeof getSpaceApiKeys>>[number];
 
+export function ApiKeysEmptyState() {
+  return (
+    <EmptyState>
+      <EmptyStateIcon>
+        <KeyIcon />
+      </EmptyStateIcon>
+      <EmptyStateTitle>
+        <Trans i18nKey="noApiKeys" defaults="No API keys found" />
+      </EmptyStateTitle>
+      <EmptyStateDescription>
+        <Trans
+          i18nKey="noApiKeysDescription"
+          defaults="Create an API key to access your space programmatically"
+        />
+      </EmptyStateDescription>
+    </EmptyState>
+  );
+}
+
 export function ApiKeysList({ apiKeys }: { apiKeys: ApiKey[] }) {
   const { toRelativeTime } = useDateTime();
-
-  if (apiKeys.length === 0) {
-    return (
-      <EmptyState>
-        <EmptyStateIcon>
-          <KeyIcon />
-        </EmptyStateIcon>
-        <EmptyStateTitle>
-          <Trans i18nKey="noApiKeys" defaults="No API keys found" />
-        </EmptyStateTitle>
-        <EmptyStateDescription>
-          <Trans
-            i18nKey="noApiKeysDescription"
-            defaults="Create an API key to access your space programmatically"
-          />
-        </EmptyStateDescription>
-      </EmptyState>
-    );
-  }
 
   return (
     <StackedList variant="plain">
