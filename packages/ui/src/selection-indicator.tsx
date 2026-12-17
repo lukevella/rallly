@@ -18,9 +18,10 @@ export const segmentRadiusClassName =
  *
  * One element slides to whichever child matches `selector`, rather than each
  * item painting its own background, so a change reads as movement instead of
- * two crossfading states. A CSS transition on transform and width: a change
- * mid-slide retargets from where it is. First placement and resizes snap;
- * reduced motion drops the slide.
+ * two crossfading states. A CSS transition on transform and size, so it
+ * follows vertical lists too: a change mid-slide retargets from where it is.
+ * First placement and resizes snap; the slide only runs under
+ * prefers-reduced-motion: no-preference.
  *
  * Until it has measured itself (server render, pre-hydration) the track has
  * no data-indicator, so items should paint their own selected background
@@ -55,7 +56,8 @@ export function SelectionIndicator({
         return;
       }
       indicator.style.width = `${selected.offsetWidth}px`;
-      indicator.style.transform = `translateX(${selected.offsetLeft}px)`;
+      indicator.style.height = `${selected.offsetHeight}px`;
+      indicator.style.transform = `translate(${selected.offsetLeft}px, ${selected.offsetTop}px)`;
       indicator.style.opacity = "1";
     };
 
@@ -95,7 +97,7 @@ export function SelectionIndicator({
       aria-hidden="true"
       data-slot="selection-indicator"
       className={cn(
-        "pointer-events-none absolute top-0.5 bottom-0.5 left-0 bg-card opacity-0 shadow-xs data-ready:transition-[transform,width] data-ready:duration-200 data-ready:ease-out-ui motion-reduce:transition-none dark:bg-gray-800",
+        "pointer-events-none absolute top-0 left-0 bg-card opacity-0 shadow-xs motion-safe:data-ready:transition-[transform,width,height] motion-safe:data-ready:duration-200 motion-safe:data-ready:ease-out-ui dark:bg-gray-800",
         segmentRadiusClassName,
         className,
       )}
