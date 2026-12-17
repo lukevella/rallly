@@ -1211,6 +1211,7 @@
   "rsvpCardDescription": "Pour participer à cet événement, veuillez vous inscrire ci-dessous.",
   "rsvpCardTitle": "Inscription",
   "rsvpNoticeCanceled": "Événement annulé",
+  "rsvpNoticeClosed": "Inscriptions closes",
   "rsvpNoticeEnded": "Événement terminé",
   "rsvpNoticeFull": "Événement complet",
   "rsvpNoticeInProgress": "Événement en cours",

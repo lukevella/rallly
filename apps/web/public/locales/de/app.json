@@ -1211,6 +1211,7 @@
   "rsvpCardDescription": "Um an diesem Termin teilzunehmen, registriere dich bitte unten.",
   "rsvpCardTitle": "Registrierung",
   "rsvpNoticeCanceled": "Termin abgesagt",
+  "rsvpNoticeClosed": "Anmeldung geschlossen",
   "rsvpNoticeEnded": "Termin beendet",
   "rsvpNoticeFull": "Termin ausgebucht",
   "rsvpNoticeInProgress": "Termin läuft",

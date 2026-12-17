@@ -1211,6 +1211,7 @@
   "rsvpCardDescription": "Para unirte a este evento, regístrate a continuación.",
   "rsvpCardTitle": "Registro",
   "rsvpNoticeCanceled": "Evento cancelado",
+  "rsvpNoticeClosed": "Registro cerrado",
   "rsvpNoticeEnded": "Evento finalizado",
   "rsvpNoticeFull": "Evento completo",
   "rsvpNoticeInProgress": "Evento en curso",
