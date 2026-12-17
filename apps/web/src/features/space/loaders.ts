@@ -158,6 +158,18 @@ export const loadActiveSpaceContentScope = cache(
  * routes that admit guests, where loadActiveSpace's redirects would be wrong.
  * Bans still throw, as in loadActiveSpace.
  */
+/**
+ * The space the signed-in user owns, or null before onboarding creates one.
+ * "Owns a space" is what marks onboarding done, not "has an active space":
+ * memberships in another owner's hobby space are hidden from the active
+ * space lookup, so gating on that would send established accounts back
+ * through setup to create a second space.
+ */
+export const loadOptionalOwnedSpace = cache(async () => {
+  const user = await loadUser();
+  return getOwnedSpace(user.id);
+});
+
 export const loadOptionalActiveSpace = cache(async () => {
   const state = await getSessionState();
 

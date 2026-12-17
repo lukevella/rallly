@@ -7,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@rallly/ui/select";
+import React from "react";
 import type { Industry } from "@/features/space/constants";
 import { industries } from "@/features/space/constants";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -78,13 +79,20 @@ export function IndustrySelect({
   onValueChange,
   disabled,
   id,
+  defaultDeclined = false,
 }: {
   value?: Industry | null;
   onValueChange: (value: Industry | null) => void;
   disabled?: boolean;
   id?: string;
+  /** Restores a "Prefer not to say" picked earlier, which the value can't. */
+  defaultDeclined?: boolean;
 }) {
   const { t } = useTranslation();
+  // Both "never answered" and "prefer not to say" store null, so the choice
+  // to decline is held here: without it, picking the opt-out on an unset
+  // field shows the placeholder again and looks like nothing happened.
+  const [declined, setDeclined] = React.useState(defaultDeclined);
 
   return (
     <Select<string | null, false>
@@ -98,11 +106,11 @@ export function IndustrySelect({
           label: <IndustryLabel industry={industry} />,
         })),
       ]}
-      // Unset renders the placeholder rather than "Prefer not to say" — an
-      // untouched optional field hasn't been answered either way, and the
-      // opt-out item exists to clear a value that was set.
-      value={value ?? null}
+      // Unset renders the placeholder rather than "Prefer not to say": an
+      // untouched optional field hasn't been answered either way.
+      value={value ?? (declined ? NONE_VALUE : null)}
       onValueChange={(next) => {
+        setDeclined(next === NONE_VALUE);
         onValueChange(next === NONE_VALUE ? null : (next as Industry));
       }}
       disabled={disabled}
