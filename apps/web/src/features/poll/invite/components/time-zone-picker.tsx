@@ -5,6 +5,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogHiddenClose,
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
@@ -113,6 +114,7 @@ export function TimeZonePickerButton({
               dialog.dismiss();
             }}
           />
+          <DialogHiddenClose />
         </DialogContent>
       </Dialog>
     </>
