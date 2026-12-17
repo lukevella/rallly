@@ -22,7 +22,7 @@ import { loadUser } from "@/features/user/loaders";
 import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
 import { ApiAccessUpgrade } from "./components/api-access-upgrade";
-import { ApiKeysList } from "./components/api-keys-list";
+import { ApiKeysEmptyState, ApiKeysList } from "./components/api-keys-list";
 import { ApiUsageLimits } from "./components/api-usage-limits";
 import { CreateApiKeyButton } from "./components/create-api-key-button";
 
@@ -86,11 +86,15 @@ async function ApiKeysContent() {
   return (
     <PageSectionGroup>
       <ApiUsageLimits />
-      <PageSection variant="card">
-        <PageSectionContent>
-          <ApiKeysList apiKeys={apiKeys} />
-        </PageSectionContent>
-      </PageSection>
+      {apiKeys.length === 0 ? (
+        <ApiKeysEmptyState />
+      ) : (
+        <PageSection variant="card">
+          <PageSectionContent>
+            <ApiKeysList apiKeys={apiKeys} />
+          </PageSectionContent>
+        </PageSection>
+      )}
     </PageSectionGroup>
   );
 }

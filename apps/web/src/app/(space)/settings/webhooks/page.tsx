@@ -17,7 +17,10 @@ import {
   SettingsPageTitle,
 } from "@/components/settings-layout";
 import { CreateWebhookButton } from "@/features/webhook/components/create-webhook-button";
-import { WebhooksList } from "@/features/webhook/components/webhooks-list";
+import {
+  WebhooksEmptyState,
+  WebhooksList,
+} from "@/features/webhook/components/webhooks-list";
 import { WebhooksUpgrade } from "@/features/webhook/components/webhooks-upgrade";
 import {
   loadSpaceWebhooks,
@@ -81,6 +84,10 @@ export default async function WebhooksSettingsPage() {
 
 async function WebhooksContent() {
   const webhooks = await loadSpaceWebhooks();
+
+  if (webhooks.length === 0) {
+    return <WebhooksEmptyState />;
+  }
 
   return (
     <PageSectionGroup>
