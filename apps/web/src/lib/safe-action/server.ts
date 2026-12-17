@@ -4,6 +4,7 @@ import type { WideEvent } from "@rallly/logger";
 import { createWideEvent, logger } from "@rallly/logger";
 import * as Sentry from "@sentry/nextjs";
 import { APIError } from "better-auth/api";
+import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { createMiddleware, createSafeActionClient } from "next-safe-action";
@@ -84,6 +85,10 @@ export const actionClient = createSafeActionClient({
         error.code === "CONFERENCING_MISSING_PERMISSION" ||
         error.code === "CONFERENCING_CANNOT_HOST")
     ) {
+      if (error.code === "NOT_FOUND") {
+        // The page still shows something that was removed elsewhere.
+        refresh();
+      }
       return error.code;
     }
 

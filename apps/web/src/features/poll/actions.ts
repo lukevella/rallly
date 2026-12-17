@@ -128,6 +128,7 @@ export const claimGuestPollAction = authActionClient
       spaceId: space.id,
     });
     if (!claimed) {
+      refresh();
       return { ok: false as const, reason: "not_claimable" as const };
     }
 
