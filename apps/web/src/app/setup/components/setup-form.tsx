@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
-import { ButtonGroup, ButtonGroupItem } from "@rallly/ui/button-group";
 import {
   Form,
   FormControl,
@@ -15,6 +14,10 @@ import {
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
 import { RadioGroup, RadioGroupItem } from "@rallly/ui/radio-group";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@rallly/ui/segmented-control";
 import { useMutation } from "@tanstack/react-query";
 import { BriefcaseIcon, UserIcon } from "lucide-react";
 import React from "react";
@@ -231,19 +234,25 @@ export function SetupForm({
                   <Trans i18nKey="timeFormat" defaults="Time format" />
                 </FormLabel>
                 <FormControl>
-                  <ButtonGroup
+                  <SegmentedControl
                     className="w-full"
                     value={field.value}
                     onValueChange={field.onChange}
                     disabled={form.formState.isSubmitting}
                   >
-                    <ButtonGroupItem value="hours12">
+                    <SegmentedControlItem
+                      value="hours12"
+                      className="flex-1 px-3 font-medium text-sm"
+                    >
                       <Trans i18nKey="12h" defaults="12-hour" />
-                    </ButtonGroupItem>
-                    <ButtonGroupItem value="hours24">
+                    </SegmentedControlItem>
+                    <SegmentedControlItem
+                      value="hours24"
+                      className="flex-1 px-3 font-medium text-sm"
+                    >
                       <Trans i18nKey="24h" defaults="24-hour" />
-                    </ButtonGroupItem>
-                  </ButtonGroup>
+                    </SegmentedControlItem>
+                  </SegmentedControl>
                 </FormControl>
                 <FormMessage />
               </FormItem>

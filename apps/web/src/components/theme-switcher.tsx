@@ -1,6 +1,9 @@
 "use client";
 
-import { ButtonGroup, ButtonGroupItem } from "@rallly/ui/button-group";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@rallly/ui/segmented-control";
 import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
 import React from "react";
 import { useTranslation } from "@/i18n/client";
@@ -19,32 +22,32 @@ export function ThemeSwitcher() {
   }, []);
 
   return (
-    <ButtonGroup
+    <SegmentedControl
       aria-label={t("theme", { defaultValue: "Theme" })}
       value={isMounted ? (theme ?? "") : ""}
-      onValueChange={setTheme}
+      onValueChange={(value) => setTheme(value as string)}
     >
-      <ButtonGroupItem
+      <SegmentedControlItem
         value="system"
-        className="px-2"
+        className="px-2 font-medium text-sm"
         aria-label={t("themeSystem", { defaultValue: "System" })}
       >
         <MonitorIcon className="size-4" />
-      </ButtonGroupItem>
-      <ButtonGroupItem
+      </SegmentedControlItem>
+      <SegmentedControlItem
         value="light"
-        className="px-2"
+        className="px-2 font-medium text-sm"
         aria-label={t("themeLight", { defaultValue: "Light" })}
       >
         <SunIcon className="size-4" />
-      </ButtonGroupItem>
-      <ButtonGroupItem
+      </SegmentedControlItem>
+      <SegmentedControlItem
         value="dark"
-        className="px-2"
+        className="px-2 font-medium text-sm"
         aria-label={t("themeDark", { defaultValue: "Dark" })}
       >
         <MoonIcon className="size-4" />
-      </ButtonGroupItem>
-    </ButtonGroup>
+      </SegmentedControlItem>
+    </SegmentedControl>
   );
 }
