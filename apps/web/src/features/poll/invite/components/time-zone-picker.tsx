@@ -5,6 +5,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogHiddenClose,
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
@@ -94,6 +95,7 @@ export function TimeZonePickerButton({
         <DialogContent
           finalFocus={triggerRef}
           size="md"
+          showCloseButton={false}
           className="*:data-[slot=dialog-scroller]:p-0"
         >
           <DialogTitle className="sr-only">
@@ -112,6 +114,7 @@ export function TimeZonePickerButton({
               dialog.dismiss();
             }}
           />
+          <DialogHiddenClose />
         </DialogContent>
       </Dialog>
     </>

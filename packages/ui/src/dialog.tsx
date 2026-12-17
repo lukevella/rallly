@@ -115,6 +115,24 @@ function DialogContent({
   );
 }
 
+/**
+ * Close button for dialogs that show none, such as command menus. Screen
+ * readers can always reach it, and it becomes visible on keyboard focus.
+ */
+function DialogHiddenClose() {
+  return (
+    <DialogClose
+      className={cn(
+        buttonVariants({ variant: "ghost", size: "icon-sm" }),
+        "not-focus-visible:sr-only absolute top-2 right-2 z-20 bg-popover focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2",
+      )}
+    >
+      <XIcon />
+      <span className="sr-only">Close</span>
+    </DialogClose>
+  );
+}
+
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -210,6 +228,7 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogHiddenClose,
   DialogOverlay,
   DialogPortal,
   DialogTitle,

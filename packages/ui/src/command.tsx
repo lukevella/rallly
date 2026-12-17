@@ -9,6 +9,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogHiddenClose,
   DialogTitle,
 } from "./dialog";
 import { usePlatform } from "./hooks/use-platform";
@@ -81,6 +82,7 @@ const CommandDialog = ({
         >
           {children}
         </Command>
+        <DialogHiddenClose />
       </DialogContent>
     </Dialog>
   );
