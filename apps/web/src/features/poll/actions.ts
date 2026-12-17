@@ -167,13 +167,16 @@ export const deletePollAction = anyUserActionClient
       });
     }
 
+    // Before the redirect: it marks the response as revalidated, so the client
+    // drops the router cache and renders the destination fresh instead of
+    // reusing a list that still holds this poll.
+    refresh();
+
     // Leaving on the server: the action's response would otherwise re-render
     // the page of the poll that no longer exists.
     if (redirectTo) {
       redirect(redirectTo);
     }
-
-    refresh();
   });
 
 export const deletePollsAction = authActionClient
