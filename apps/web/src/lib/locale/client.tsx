@@ -1,16 +1,16 @@
 "use client";
 import Cookies from "js-cookie";
-import { useParams } from "next/navigation";
+import { useTranslation } from "react-i18next";
 import {
   LOCALE_COOKIE_NAME,
   LOCALE_COOKIE_OPTIONS,
 } from "@/lib/locale/constants";
 
 export function useLocale() {
-  const { locale } = useParams();
+  const { i18n } = useTranslation();
 
   return {
-    locale: locale as string,
+    locale: i18n.language,
   };
 }
 
