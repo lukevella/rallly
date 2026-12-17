@@ -3,12 +3,16 @@
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 
 import { cn } from "./lib/utils";
+import {
+  SelectionIndicator,
+  segmentRadiusClassName,
+} from "./selection-indicator";
 
 function Tabs(props: TabsPrimitive.Root.Props) {
   return <TabsPrimitive.Root data-slot="tabs" {...props} />;
 }
 
-function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
+function TabsList({ className, children, ...props }: TabsPrimitive.List.Props) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
@@ -16,11 +20,17 @@ function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
       className={cn(
         // Matches SegmentedControl: a recessed track with the active tab
         // floating above it.
-        "inline-flex h-9 items-center justify-center gap-0.5 rounded-control border border-input bg-muted p-0.5 text-input-foreground dark:bg-gray-900",
+        "relative inline-flex h-9 items-center justify-center gap-0.5 rounded-control border border-input bg-muted p-0.5 text-input-foreground dark:bg-gray-900",
         className,
       )}
       {...props}
-    />
+    >
+      <SelectionIndicator
+        selector="[data-slot=tabs-trigger][data-active]"
+        attributes={["data-active"]}
+      />
+      {children}
+    </TabsPrimitive.List>
   );
 }
 
@@ -29,7 +39,9 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "inline-flex h-full items-center justify-center whitespace-nowrap rounded-[max(0px,calc(var(--control-radius)-3px))] px-3 font-normal text-muted-foreground text-sm ring-offset-background transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-active:bg-card data-active:text-foreground data-active:shadow-xs dark:data-active:bg-gray-800",
+        "relative inline-flex h-full items-center justify-center whitespace-nowrap px-3 font-normal text-muted-foreground text-sm ring-offset-background transition-colors duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-active:text-foreground",
+        segmentRadiusClassName,
+        "[:not([data-indicator])>&]:data-active:bg-card [:not([data-indicator])>&]:data-active:shadow-xs dark:[:not([data-indicator])>&]:data-active:bg-gray-800",
         className,
       )}
       {...props}
