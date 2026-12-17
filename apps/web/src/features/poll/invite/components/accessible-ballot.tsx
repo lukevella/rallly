@@ -1469,9 +1469,7 @@ export function AccessibleBallot({
                   capture("poll_vote:view_response_click");
                   // So the card grows back to the answers rather than jumping.
                   cardBefore.current =
-                    mainRef.current
-                      ?.closest("[data-invite-card]")
-                      ?.getBoundingClientRect() ?? null;
+                    mainRef.current?.getBoundingClientRect() ?? null;
                   setJustSaved(null);
                   // The button is gone with the thanks, so focus goes to the form.
                   requestAnimationFrame(() =>

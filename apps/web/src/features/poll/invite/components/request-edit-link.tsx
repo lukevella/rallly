@@ -45,6 +45,9 @@ export function RequestEditLink({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // The sheet renders inside the ballot's form in the React tree, so its
+    // submit would otherwise reach the ballot's handler too.
+    event.stopPropagation();
     if (pending) return;
     const opening = openingRef.current;
     const email = String(new FormData(event.currentTarget).get("email") ?? "");
