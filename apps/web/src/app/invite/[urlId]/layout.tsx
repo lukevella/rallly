@@ -43,7 +43,7 @@ export default function Layout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-card lg:relative lg:h-dvh lg:overflow-clip lg:bg-gray-100 dark:lg:bg-gray-900 max-lg:[body:has(&)]:bg-card lg:[html.light_body:has(&)]:bg-gray-100 lg:[html:has(&)]:overflow-hidden">
+    <div className="flex min-h-dvh flex-col bg-gray-100 lg:relative lg:h-dvh lg:overflow-clip dark:bg-gray-900 [html.light_body:has(&)]:bg-gray-100 lg:[html:has(&)]:overflow-hidden">
       <Suspense
         fallback={
           <div className="flex flex-1 items-center justify-center">

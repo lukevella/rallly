@@ -246,9 +246,7 @@ export function AccessibleBallot({
   // The card's size before a step change, so it can morph to the next one.
   const cardBefore = React.useRef<DOMRect | null>(null);
   const finishStepExit = React.useCallback((direction: "forward" | "back") => {
-    cardBefore.current =
-      mainRef.current?.closest("[data-invite-card]")?.getBoundingClientRect() ??
-      null;
+    cardBefore.current = mainRef.current?.getBoundingClientRect() ?? null;
     setStepExit(null);
     setStepEntering(true);
     setCameBack(direction === "back");
@@ -290,12 +288,14 @@ export function AccessibleBallot({
           )
         : undefined;
   // From lg the card is centred, so as it narrows both edges move in and the
-  // sidebar travels with the left one. Before paint, so it never jumps first.
+  // sidebar travels with the left one. The cards inside are what resize, and
+  // the frame around them follows, so it never clips them. Before paint, so it
+  // never jumps first.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the step changes
   React.useLayoutEffect(() => {
     const from = cardBefore.current;
     cardBefore.current = null;
-    const card = mainRef.current?.closest<HTMLElement>("[data-invite-card]");
+    const card = mainRef.current;
     if (
       !from ||
       !card ||
@@ -464,9 +464,6 @@ export function AccessibleBallot({
             option.duration === poll.event?.duration,
         )?.id;
   const showFooter = isNew || hasChanges || Boolean(saveError);
-  // The status bar heads the answers: where the poll stands, and where the
-  // viewer's response stands in it. One line, one icon, one size.
-  const hasBar = !compactCard;
   const barState = !ballot.canRespond
     ? poll.status === "scheduled"
       ? "scheduled"
@@ -480,6 +477,13 @@ export function AccessibleBallot({
         : past.ready && votable.length === 0
           ? "passed"
           : "new";
+  // The status bar heads the answers: where the poll stands, and where the
+  // viewer's response stands in it. One line, one icon, one size. Before a
+  // response there is nothing to say. A line by the submit button offers a
+  // lost edit link back instead, which an invite link never needs: it names its
+  // response.
+  const hasBar = !compactCard && barState !== "new";
+  const showEditLinkRequest = !compactCard && barState === "new" && !token;
   const barMuted = "text-muted-foreground";
   const barGreen = "text-green-600 dark:text-green-400";
   // Colour is on the icon alone, and the words always say the same thing.
@@ -1149,20 +1153,18 @@ export function AccessibleBallot({
       id="main-content"
       tabIndex={-1}
       className={cn(
-        "flex w-full flex-1 flex-col gap-y-8 px-4 pt-4 lg:grid lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:px-0 lg:pt-0",
+        "flex w-full flex-1 flex-col gap-1.5 lg:grid lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] lg:items-stretch",
         // The card takes this width: the full one for the answers, and only what
         // the form or the thanks need after that. Its height is the screen's,
         // up to that width, and fixed so nothing inside resizes it: the
         // sidebar and the answers each scroll on their own. The 2px is the
         // card's border.
         "lg:flex-none",
+        // While it resizes the answers take whatever the animated width leaves.
+        "lg:data-resizing:grid-cols-[20rem_minmax(0,1fr)] xl:data-resizing:grid-cols-[24rem_minmax(0,1fr)]",
         compactCard
-          ? "lg:h-[min(31rem,calc(100dvh_-_9rem_-_2px_-_var(--admin-bar,0px)))] lg:w-auto lg:grid-cols-[20rem_28rem] xl:grid-cols-[24rem_28rem]"
-          : "lg:h-[min(calc(100dvh_-_9rem_-_2px_-_var(--admin-bar,0px)),min(100vw-2rem,64rem))] lg:w-[calc(100vw-2rem)] lg:max-w-5xl lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]",
-        compactOnPhone ? "max-lg:gap-y-4" : "max-lg:gap-y-6",
-        // Below lg the title sits in the header, so the description that
-        // follows it keeps the same gap it has under the title from lg.
-        !lockup && !compactOnPhone && "max-lg:pt-0",
+          ? "lg:h-[min(31rem,calc(100dvh_-_9.75rem_-_2px_-_var(--admin-bar,0px)))] lg:w-auto lg:grid-cols-[20rem_28rem] xl:grid-cols-[24rem_28rem]"
+          : "lg:h-[min(calc(100dvh_-_9.75rem_-_2px_-_var(--admin-bar,0px)),min(100vw-2rem,64rem))] lg:w-[calc(100vw-2.75rem-2px)] lg:max-w-5xl lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[24rem_minmax(0,1fr)]",
       )}
     >
       <div
@@ -1178,19 +1180,19 @@ export function AccessibleBallot({
             }
           : {})}
         className={cn(
-          "flex flex-col gap-6 focus-visible:outline-2 focus-visible:outline-ring lg:relative lg:min-h-0 lg:overflow-y-auto lg:p-6",
+          "flex flex-col gap-6 rounded-xl border bg-card p-4 focus-visible:outline-2 focus-visible:outline-ring lg:relative lg:min-h-0 lg:overflow-y-auto lg:p-6",
           pauseScrollWhileResizingClassName,
           stepMoving && "lg:overflow-y-hidden",
           // Below lg the rest would push the card or the thanks below the fold, so
-          // only the branding stays there. From lg all of it stays beside every step.
-          !lockup && compactOnPhone && "max-lg:hidden",
+          // only the title or the branding stays there. From lg all of it stays
+          // beside every step.
           !lockup && stepMotion,
           "lg:animate-none",
         )}
       >
         <div>
           {lockup ?? (
-            <h1 className="text-balance font-semibold text-xl tracking-tight max-lg:hidden">
+            <h1 className="text-balance font-semibold text-xl tracking-tight">
               {poll.title}
             </h1>
           )}
@@ -1201,10 +1203,12 @@ export function AccessibleBallot({
           </div>
         </div>
 
+        {/* The facts of the time being answered stay with the title while
+            the details are filled in; the thanks has its own. */}
         <div
           className={cn(
             "text-sm has-[dl:empty]:hidden",
-            compactOnPhone && "max-lg:hidden",
+            showThanks && "max-lg:hidden",
           )}
         >
           <h2 className="sr-only">
@@ -1249,54 +1253,30 @@ export function AccessibleBallot({
           </div>
         ) : null}
         {sidebarFooter ? (
-          <div className="-mx-6 mt-auto -mb-6 flex justify-center px-6 py-4 max-lg:hidden">
+          <div
+            className={cn(
+              "-mx-6 mt-auto -mb-6 flex justify-center px-6 py-4 max-lg:hidden",
+            )}
+          >
             {sidebarFooter}
           </div>
         ) : null}
       </div>
 
-      {/* Level with the top of the sidebar. Beside a title on its own, the extra
-          pixel lines up their baselines. */}
+      {/* The status and the answers are cards of their own: below the details
+          on a phone, beside them from lg. */}
       <div
-        ref={answersRef}
-        data-invite-answers
-        // Results may have nothing to tab to, and not every browser lets the
-        // keyboard scroll a panel without a stop of its own.
-        {...(answersScroll && !state.canChange
-          ? {
-              tabIndex: 0,
-              role: "group",
-              "aria-label": t("voteResultsPanelLabel", {
-                defaultValue: "Results",
-              }),
-            }
-          : {})}
         className={cn(
-          "mx-auto flex w-full min-w-0 flex-col focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 lg:relative lg:min-h-0 lg:overflow-y-auto lg:overscroll-none lg:px-8",
-          pauseScrollWhileResizingClassName,
-          stepMoving && "lg:overflow-y-hidden",
-          "lg:col-start-2 lg:border-l",
-          // On a phone the details sit above, and a rule across the screen
-          // sets the options apart from them.
-          !compactOnPhone &&
-            "max-lg:-mx-4 max-lg:w-auto max-lg:border-t max-lg:px-4",
-          !compactOnPhone && !hasBar && "max-lg:pt-6",
+          "flex min-w-0 flex-col gap-1.5 lg:col-start-2 lg:min-h-0",
           showThanks && "max-lg:flex-1",
-          showThanks || hasBar
-            ? undefined
-            : onDetailsStep || lockup
-              ? "lg:pt-6"
-              : "lg:pt-[calc(1.5rem+1px)]",
         )}
       >
-        {/* The header of the answers, which stays put as they scroll under it.
-              It only says whose response this is: saving happens in the footer. */}
         {hasBar ? (
           <section
             data-invite-status={barState}
             aria-label={t("voteStatusLabel", { defaultValue: "Status" })}
-            // Edge to edge across the panel, whose side padding it cancels.
-            className="sticky top-0 z-30 -mx-4 mb-6 flex h-13 shrink-0 items-center justify-between gap-3 border-b bg-card px-4 text-sm lg:-mx-8 lg:px-5"
+            // Pinned on a phone, where the page scrolls; the panel scrolls from lg.
+            className="sticky top-1.5 z-30 flex h-13 shrink-0 items-center justify-between gap-3 rounded-xl border bg-card px-4 text-sm lg:static lg:px-6"
           >
             {(barState === "saved" || barState === "unsaved") && active ? (
               <div className="flex min-w-0 items-center gap-2">
@@ -1347,12 +1327,7 @@ export function AccessibleBallot({
                   tabIndex={-1}
                   className="min-w-0 truncate font-medium outline-none"
                 >
-                  {barState === "new" ? (
-                    <Trans
-                      i18nKey="screenReaderFormHeading"
-                      defaults="When can you make it?"
-                    />
-                  ) : barState === "passed" ? (
+                  {barState === "passed" ? (
                     <Trans
                       i18nKey="voteStatusPassed"
                       defaults="These times have passed"
@@ -1401,11 +1376,6 @@ export function AccessibleBallot({
                 </p>
               </div>
             )}
-            {/* A voter who lost their edit link asks for it again. An invite
-                link already names its response. */}
-            {barState === "new" && !token ? (
-              <RequestEditLink pollId={ballot.pollId} />
-            ) : null}
             {(barState === "saved" || barState === "unsaved") && active ? (
               <Button
                 aria-label={t("screenReaderDeleteResponse", {
@@ -1425,332 +1395,173 @@ export function AccessibleBallot({
             ) : null}
           </section>
         ) : null}
-        {/* Always in the page, so readers register it before it has anything to say. */}
-        <output className="sr-only">{status}</output>
+        <div
+          ref={answersRef}
+          data-invite-answers
+          // Results may have nothing to tab to, and not every browser lets the
+          // keyboard scroll a panel without a stop of its own.
+          {...(answersScroll && !state.canChange
+            ? {
+                tabIndex: 0,
+                role: "group",
+                "aria-label": t("voteResultsPanelLabel", {
+                  defaultValue: "Results",
+                }),
+              }
+            : {})}
+          className={cn(
+            "mx-auto flex w-full min-w-0 flex-col focus-visible:outline-2 focus-visible:outline-ring focus-visible:-outline-offset-2 lg:relative lg:min-h-0 lg:overflow-y-auto lg:overscroll-none lg:px-6",
+            pauseScrollWhileResizingClassName,
+            stepMoving && "lg:overflow-y-hidden",
+            "rounded-xl border bg-card max-lg:p-4 lg:flex-1",
+            showThanks && "max-lg:flex-1",
+            !showThanks && "lg:pt-6",
+          )}
+        >
+          {/* Always in the page, so readers register it before it has anything to say. */}
+          <output className="sr-only">{status}</output>
 
-        {/* The times depend on the viewer's clock and zone, so they wait for the
+          {/* The times depend on the viewer's clock and zone, so they wait for the
               browser. The room they will take stops the card jumping when they land. */}
-        {!past.ready ? (
-          <output
-            className="flex justify-center pt-8"
-            style={{ minHeight: `${ballot.options.length * 3.5 + 4}rem` }}
-          >
-            <Spinner />
-            <span className="sr-only">
-              <Trans
-                i18nKey="screenReaderLoading"
-                defaults="Loading the options"
-              />
-            </span>
-          </output>
-        ) : showThanks && active ? (
-          <section
-            aria-labelledby="thanks-heading"
-            className="flex flex-1 flex-col items-center justify-center py-8 text-center"
-          >
-            <SuccessCheck state="in">
-              <SuccessCheckIcon />
-            </SuccessCheck>
-            <h2
-              id="thanks-heading"
-              ref={thanksHeadingRef}
-              tabIndex={-1}
-              className="mt-4 text-balance font-semibold text-lg tracking-tight outline-none"
+          {!past.ready ? (
+            <output
+              className="flex justify-center pt-8"
+              style={{ minHeight: `${ballot.options.length * 3.5 + 4}rem` }}
             >
-              <Trans
-                i18nKey="voteThanksTitle"
-                defaults="Thanks, {name}"
-                values={{ name: active.name }}
-              />
-            </h2>
-            <p className="mt-1 max-w-xs text-pretty text-muted-foreground text-sm">
-              <Trans
-                i18nKey="voteThanksBody"
-                defaults="Your response has been saved. The organizer can now see your availability."
-              />
-            </p>
-            <Button
-              type="button"
-              className="mt-6"
-              onClick={() => {
-                capture("poll_vote:view_response_click");
-                // So the card grows back to the answers rather than jumping.
-                cardBefore.current =
-                  mainRef.current
-                    ?.closest("[data-invite-card]")
-                    ?.getBoundingClientRect() ?? null;
-                setJustSaved(null);
-                // The button is gone with the thanks, so focus goes to the form.
-                requestAnimationFrame(() =>
-                  formHeadingRef.current?.focus({ preventScroll: true }),
-                );
-              }}
-            >
-              <Trans
-                i18nKey="voteThanksBack"
-                defaults="View or change response"
-              />
-            </Button>
-            {showCreatePollPrompt ? (
-              <div className="mt-8 flex flex-col items-center">
-                <p className="text-muted-foreground text-sm">
-                  <Trans
-                    i18nKey="newParticipantDialogCreatePollPrompt"
-                    defaults="Need to schedule something yourself?"
-                  />
-                </p>
-                <Link
-                  href="/new"
-                  className={buttonVariants({ variant: "link" })}
-                  onClick={() => {
-                    posthog?.capture(
-                      "invite_confirmation:create_poll_link_click",
-                      {
-                        pollId: poll.id,
-                        spaceId: poll.spaceId,
-                        tier: poll.space?.tier,
-                        $groups: {
-                          poll: poll.id,
-                          ...(poll.spaceId ? { space: poll.spaceId } : {}),
-                        },
-                      },
-                    );
-                  }}
-                >
-                  <Trans
-                    i18nKey="newParticipantDialogCreatePoll"
-                    defaults="Create your own poll"
-                  />
-                </Link>
-              </div>
-            ) : null}
-          </section>
-        ) : !state.canChange ? (
-          <section
-            aria-labelledby="result-heading"
-            className={cn(
-              "flex flex-col lg:flex-1",
-              // The footer leaves room after the options; without it they
-              // need their own.
-              !(poll.status === "scheduled" && poll.event) && "pb-6",
-            )}
-          >
-            {/* The status bar says where the poll stands; this names the section. */}
-            <h2 id="result-heading" tabIndex={-1} className="sr-only">
-              <Trans i18nKey="voteResultsPanelLabel" defaults="Results" />
-            </h2>
-            {poll.status === "scheduled" && poll.event && !chosenOptionId ? (
-              <PollTimesScope>
-                <p className="mb-5 flex flex-wrap gap-x-2 font-medium text-sm">
-                  <EventDate
-                    value={poll.event.start}
-                    allDay={poll.event.duration === 0}
-                    timeZone={eventTimeZone}
-                    preset="dateFull"
-                  />
-                  <EventTimeRange
-                    start={poll.event.start}
-                    end={
-                      new Date(
-                        poll.event.start.getTime() +
-                          poll.event.duration * 60_000,
-                      )
-                    }
-                    allDay={poll.event.duration === 0}
-                    timeZone={eventTimeZone}
-                    showTimeZone
-                  />
-                </p>
-              </PollTimesScope>
-            ) : null}
-            {timeControls}
-            {past.ids.size > 0 && votable.length > 0 ? (
-              <p className="mt-3 flex flex-wrap gap-2">
-                <PastTimesToggle past={trackedPast} labelled={true} />
-              </p>
-            ) : null}
-            <div className="mt-5 flex flex-col gap-4">
-              {groups.map((group) => {
-                const first = optionsById.get(group.optionIds[0] ?? "");
-                return (
-                  <section key={group.key} className="flex flex-col gap-1.5">
-                    <h3 className="font-normal text-sm">
-                      <BallotTimeText
-                        value={dayHeading(first, group.key)}
-                        changedAt={timesChangedAt}
-                      />
-                    </h3>
-                    <ul className="flex flex-col gap-1.5">
-                      {group.optionIds.map((optionId) => {
-                        const option = optionsById.get(optionId);
-                        if (!option) return null;
-                        const vote = state.answers[optionId];
-                        return (
-                          <BallotBarOption
-                            key={optionId}
-                            label={rowTimeLabel(option)}
-                            timesChangedAt={timesChangedAt}
-                            fullLabel={optionLabel(option)}
-                            vote={vote}
-                            canVote={false}
-                            compact={true}
-                            showMark={Boolean(active)}
-                            chosen={optionId === chosenOptionId}
-                            isPast={false}
-                            onCycle={() => {}}
-                            count={
-                              ballot.tallies
-                                ? availableCount({
-                                    tallies: ballot.tallies,
-                                    votes: ballot.tallies.votes[optionId] ?? [],
-                                    activeResponseId: state.activeResponseId,
-                                    liveVote: vote,
-                                  })
-                                : undefined
-                            }
-                            total={total}
-                            breakdown={
-                              ballot.tallies &&
-                              breakdownFloating !== undefined ? (
-                                <BallotOptionBreakdown
-                                  option={option}
-                                  floating={breakdownFloating}
-                                  tallies={ballot.tallies}
-                                  votes={ballot.tallies.votes[optionId] ?? []}
-                                  activeResponseId={state.activeResponseId}
-                                  liveVote={vote}
-                                />
-                              ) : undefined
-                            }
-                          />
-                        );
-                      })}
-                    </ul>
-                  </section>
-                );
-              })}
-            </div>
-            {poll.status === "scheduled" && poll.event ? (
-              <div className="pointer-events-none sticky bottom-0 z-20 mt-3 max-lg:-mx-4 lg:-mx-8 lg:mt-auto [&_button]:pointer-events-auto">
-                <div className="flex justify-end pt-6 pb-3 max-lg:px-4 lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:px-8 lg:pt-9 lg:pb-6">
-                  <AddToCalendarButton
-                    eventId={poll.event.id}
-                    align="end"
-                    className="max-lg:flex-1"
-                  />
-                </div>
-              </div>
-            ) : null}
-          </section>
-        ) : (
-          <form
-            id="ballot-form"
-            noValidate
-            onSubmit={submit}
-            onAnimationEnd={(event) => {
-              if (event.target !== event.currentTarget) return;
-              if (stepExit) finishStepExit(stepExit);
-              else setStepEntering(false);
-            }}
-            aria-labelledby={onDetailsStep ? "details-heading" : "form-heading"}
-            className={cn(
-              "flex flex-col lg:flex-1",
-              stepMotion,
-              onDetailsStep && "mx-auto w-full max-w-lg max-lg:mb-6",
-            )}
-          >
-            {onDetailsStep ? (
-              <div className="mb-6 border-b pb-6 text-sm has-[dl:empty]:hidden lg:hidden">
-                <dl className="flex flex-col gap-2.5 empty:hidden">
-                  {eventFacts}
-                </dl>
-              </div>
-            ) : null}
-            {/* Kept mounted but hidden, so going back loses nothing either way. */}
-            <div
-              hidden={onDetailsStep}
-              // The first visible element after the screen reader copy starts the section.
-              className={cn(
-                onDetailsStep
-                  ? "hidden"
-                  : // Grows so the footer after it sits at the foot of the card.
-                    "flex flex-col lg:flex-1 [&>#availability+*]:mt-0",
-                // The footer leaves room after the options; without it they
-                // need their own, or the last one sits on the panel's edge.
-                !showFooter && "pb-6",
-              )}
-            >
-              {/* Names the form and takes focus, for screen readers only. */}
-              <h2
-                id="form-heading"
-                ref={formHeadingRef}
-                tabIndex={-1}
-                className="sr-only"
-              >
-                {isNew ? (
-                  <Trans
-                    i18nKey="screenReaderStep"
-                    defaults="Step {step} of 2: "
-                    values={{ step: 1 }}
-                  />
-                ) : null}
+              <Spinner />
+              <span className="sr-only">
                 <Trans
-                  i18nKey="screenReaderFormHeading"
-                  defaults="When can you make it?"
+                  i18nKey="screenReaderLoading"
+                  defaults="Loading the options"
+                />
+              </span>
+            </output>
+          ) : showThanks && active ? (
+            <section
+              aria-labelledby="thanks-heading"
+              className="flex flex-1 flex-col items-center justify-center py-8 text-center"
+            >
+              <SuccessCheck state="in">
+                <SuccessCheckIcon />
+              </SuccessCheck>
+              <h2
+                id="thanks-heading"
+                ref={thanksHeadingRef}
+                tabIndex={-1}
+                className="mt-4 text-balance font-semibold text-lg tracking-tight outline-none"
+              >
+                <Trans
+                  i18nKey="voteThanksTitle"
+                  defaults="Thanks, {name}"
+                  values={{ name: active.name }}
                 />
               </h2>
-              <p id="availability" className="sr-only">
+              <p className="mt-1 max-w-xs text-pretty text-muted-foreground text-sm">
                 <Trans
-                  i18nKey="screenReaderInstructions"
-                  defaults="{count, plural, one {There is # option.} other {There are # options.}} Each one is a group of answers, with the date and time as its name. Anything you leave unanswered is saved as no."
-                  values={{ count: votable.length }}
+                  i18nKey="voteThanksBody"
+                  defaults="Your response has been saved. The organizer can now see your availability."
                 />
               </p>
-              {timeControls}
-              {/* Ways to answer or show several options at once, ahead of them.
-                  The shortcuts are for a first pass: a saved response is changed
-                  a row at a time, not overwritten whole.
-                    With nothing left to answer, every past time already shows. */}
-              {showShortcuts || (past.ids.size > 0 && votable.length > 0) ? (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {showShortcuts ? (
-                    <>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className={cn(ballotToggleClassName, shortcutClassName)}
-                        aria-pressed={shortcutOn("yes")}
-                        disabled={shortcutIdle("yes")}
-                        focusableWhenDisabled={true}
-                        onClick={() => markAll("yes")}
-                      >
-                        <Trans
-                          i18nKey="screenReaderMarkAllYes"
-                          defaults="Yes to all"
-                        />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className={cn(ballotToggleClassName, shortcutClassName)}
-                        aria-pressed={shortcutOn("no")}
-                        disabled={shortcutIdle("no")}
-                        focusableWhenDisabled={true}
-                        onClick={() => markAll("no")}
-                      >
-                        <Trans
-                          i18nKey="screenReaderMarkAllNo"
-                          defaults="Can't make it"
-                        />
-                      </Button>
-                    </>
-                  ) : null}
-                  {past.ids.size > 0 && votable.length > 0 ? (
-                    <PastTimesToggle past={trackedPast} labelled={true} />
-                  ) : null}
+              <Button
+                type="button"
+                className="mt-6"
+                onClick={() => {
+                  capture("poll_vote:view_response_click");
+                  // So the card grows back to the answers rather than jumping.
+                  cardBefore.current =
+                    mainRef.current
+                      ?.closest("[data-invite-card]")
+                      ?.getBoundingClientRect() ?? null;
+                  setJustSaved(null);
+                  // The button is gone with the thanks, so focus goes to the form.
+                  requestAnimationFrame(() =>
+                    formHeadingRef.current?.focus({ preventScroll: true }),
+                  );
+                }}
+              >
+                <Trans
+                  i18nKey="voteThanksBack"
+                  defaults="View or change response"
+                />
+              </Button>
+              {showCreatePollPrompt ? (
+                <div className="mt-8 flex flex-col items-center">
+                  <p className="text-muted-foreground text-sm">
+                    <Trans
+                      i18nKey="newParticipantDialogCreatePollPrompt"
+                      defaults="Need to schedule something yourself?"
+                    />
+                  </p>
+                  <Link
+                    href="/new"
+                    className={buttonVariants({ variant: "link" })}
+                    onClick={() => {
+                      posthog?.capture(
+                        "invite_confirmation:create_poll_link_click",
+                        {
+                          pollId: poll.id,
+                          spaceId: poll.spaceId,
+                          tier: poll.space?.tier,
+                          $groups: {
+                            poll: poll.id,
+                            ...(poll.spaceId ? { space: poll.spaceId } : {}),
+                          },
+                        },
+                      );
+                    }}
+                  >
+                    <Trans
+                      i18nKey="newParticipantDialogCreatePoll"
+                      defaults="Create your own poll"
+                    />
+                  </Link>
                 </div>
               ) : null}
-
+            </section>
+          ) : !state.canChange ? (
+            <section
+              aria-labelledby="result-heading"
+              className={cn(
+                "flex flex-col lg:flex-1",
+                // The footer leaves room after the options; without it they
+                // need their own.
+                !(poll.status === "scheduled" && poll.event) && "pb-6",
+              )}
+            >
+              {/* The status bar says where the poll stands; this names the section. */}
+              <h2 id="result-heading" tabIndex={-1} className="sr-only">
+                <Trans i18nKey="voteResultsPanelLabel" defaults="Results" />
+              </h2>
+              {poll.status === "scheduled" && poll.event && !chosenOptionId ? (
+                <PollTimesScope>
+                  <p className="mb-5 flex flex-wrap gap-x-2 font-medium text-sm">
+                    <EventDate
+                      value={poll.event.start}
+                      allDay={poll.event.duration === 0}
+                      timeZone={eventTimeZone}
+                      preset="dateFull"
+                    />
+                    <EventTimeRange
+                      start={poll.event.start}
+                      end={
+                        new Date(
+                          poll.event.start.getTime() +
+                            poll.event.duration * 60_000,
+                        )
+                      }
+                      allDay={poll.event.duration === 0}
+                      timeZone={eventTimeZone}
+                      showTimeZone
+                    />
+                  </p>
+                </PollTimesScope>
+              ) : null}
+              {timeControls}
+              {past.ids.size > 0 && votable.length > 0 ? (
+                <p className="mt-3 flex flex-wrap gap-2">
+                  <PastTimesToggle past={trackedPast} labelled={true} />
+                </p>
+              ) : null}
               <div className="mt-5 flex flex-col gap-4">
                 {groups.map((group) => {
                   const first = optionsById.get(group.optionIds[0] ?? "");
@@ -1762,223 +1573,380 @@ export function AccessibleBallot({
                           changedAt={timesChangedAt}
                         />
                       </h3>
-                      {group.optionIds.map((optionId) => {
-                        const option = optionsById.get(optionId);
-                        if (!option) return null;
-                        // Past times stay open to change, so a response
-                        // can be corrected after the fact.
-                        const isPast = past.ids.has(optionId);
-                        const timeLabel = rowTimeLabel(option);
-                        return (
-                          <BallotVoteRow
-                            key={optionId}
-                            option={option}
-                            vote={state.answers[optionId]}
-                            allowTentativeVotes={ballot.allowTentativeVotes}
-                            legend={
-                              isPast
-                                ? t("screenReaderPastOption", {
-                                    defaultValue: "{option} (already passed)",
-                                    option: votingLabel(option),
-                                  })
-                                : votingLabel(option)
-                            }
-                            label={
-                              typeof timeLabel === "string"
-                                ? timeLabel
-                                : timeLabel.day
-                            }
-                            weekday={
-                              typeof timeLabel === "string"
-                                ? undefined
-                                : timeLabel.weekday
-                            }
-                            timesChangedAt={timesChangedAt}
-                            total={total}
-                            tallies={ballot.tallies}
-                            activeResponseId={state.activeResponseId}
-                            breakdownFloating={breakdownFloating}
-                            onVote={onVote}
-                          />
-                        );
-                      })}
+                      <ul className="flex flex-col gap-1.5">
+                        {group.optionIds.map((optionId) => {
+                          const option = optionsById.get(optionId);
+                          if (!option) return null;
+                          const vote = state.answers[optionId];
+                          return (
+                            <BallotBarOption
+                              key={optionId}
+                              label={rowTimeLabel(option)}
+                              timesChangedAt={timesChangedAt}
+                              fullLabel={optionLabel(option)}
+                              vote={vote}
+                              canVote={false}
+                              compact={true}
+                              showMark={Boolean(active)}
+                              chosen={optionId === chosenOptionId}
+                              isPast={false}
+                              onCycle={() => {}}
+                              count={
+                                ballot.tallies
+                                  ? availableCount({
+                                      tallies: ballot.tallies,
+                                      votes:
+                                        ballot.tallies.votes[optionId] ?? [],
+                                      activeResponseId: state.activeResponseId,
+                                      liveVote: vote,
+                                    })
+                                  : undefined
+                              }
+                              total={total}
+                              breakdown={
+                                ballot.tallies &&
+                                breakdownFloating !== undefined ? (
+                                  <BallotOptionBreakdown
+                                    option={option}
+                                    floating={breakdownFloating}
+                                    tallies={ballot.tallies}
+                                    votes={ballot.tallies.votes[optionId] ?? []}
+                                    activeResponseId={state.activeResponseId}
+                                    liveVote={vote}
+                                  />
+                                ) : undefined
+                              }
+                            />
+                          );
+                        })}
+                      </ul>
                     </section>
                   );
                 })}
               </div>
-            </div>
-
-            {isNew ? (
-              <section
-                aria-labelledby="details-heading"
-                hidden={!onDetailsStep}
+              {poll.status === "scheduled" && poll.event ? (
+                <div className="pointer-events-none sticky bottom-0 z-20 -mx-4 mt-3 max-lg:-mb-4 lg:-mx-6 lg:mt-auto [&_button]:pointer-events-auto">
+                  <div className="flex justify-end pt-6 pb-4 max-lg:px-4 lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:px-6 lg:pt-9 lg:pb-6">
+                    <AddToCalendarButton
+                      eventId={poll.event.id}
+                      align="end"
+                      className="max-lg:flex-1"
+                    />
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          ) : (
+            <form
+              id="ballot-form"
+              noValidate
+              onSubmit={submit}
+              onAnimationEnd={(event) => {
+                if (event.target !== event.currentTarget) return;
+                if (stepExit) finishStepExit(stepExit);
+                else setStepEntering(false);
+              }}
+              aria-labelledby={
+                onDetailsStep ? "details-heading" : "form-heading"
+              }
+              className={cn(
+                "flex flex-col lg:flex-1",
+                stepMotion,
+                onDetailsStep && "mx-auto w-full max-w-lg max-lg:mb-6",
+              )}
+            >
+              {/* Kept mounted but hidden, so going back loses nothing either way. */}
+              <div
+                hidden={onDetailsStep}
+                // The first visible element after the screen reader copy starts the section.
                 className={cn(
-                  "flex-col gap-4 text-sm",
-                  onDetailsStep ? "flex" : "hidden",
+                  onDetailsStep
+                    ? "hidden"
+                    : // Grows so the footer after it sits at the foot of the card.
+                      "flex flex-col lg:flex-1 [&>#availability+*]:mt-0",
+                  // The footer leaves room after the options; without it they
+                  // need their own, or the last one sits on the panel's edge.
+                  !showFooter && "pb-6",
                 )}
               >
+                {/* Names the form and takes focus, for screen readers only. */}
                 <h2
-                  id="details-heading"
-                  ref={detailsHeadingRef}
+                  id="form-heading"
+                  ref={formHeadingRef}
                   tabIndex={-1}
                   className="sr-only"
                 >
-                  <Trans
-                    i18nKey="screenReaderStep"
-                    defaults="Step {step} of 2: "
-                    values={{ step: 2 }}
-                  />
-                  <Trans i18nKey="whoAreYou" defaults="Who are you?" />
-                </h2>
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="name" className="font-medium">
-                    <Trans i18nKey="name" defaults="Name" />
-                  </label>
-                  <Input
-                    id="name"
-                    name="name"
-                    required
-                    maxLength={100}
-                    autoComplete="name"
-                    {...passwordManagerIgnoreProps}
-                    defaultValue={defaultName}
-                    className="scroll-mt-6"
-                    aria-invalid={errorFor("name") ? true : undefined}
-                    // Focus can land here, past the heading, so it names the step too.
-                    aria-describedby={
-                      errorFor("name")
-                        ? "details-heading name-error"
-                        : "details-heading"
-                    }
-                  />
-                  {errorFor("name") ? (
-                    <span
-                      id="name-error"
-                      className="text-rose-700 dark:text-rose-400"
-                    >
-                      {errorFor("name")?.message}
-                    </span>
+                  {isNew ? (
+                    <Trans
+                      i18nKey="screenReaderStep"
+                      defaults="Step {step} of 2: "
+                      values={{ step: 1 }}
+                    />
                   ) : null}
+                  <Trans
+                    i18nKey="screenReaderFormHeading"
+                    defaults="When can you make it?"
+                  />
+                </h2>
+                <p id="availability" className="sr-only">
+                  <Trans
+                    i18nKey="screenReaderInstructions"
+                    defaults="{count, plural, one {There is # option.} other {There are # options.}} Each one is a group of answers, with the date and time as its name. Anything you leave unanswered is saved as no."
+                    values={{ count: votable.length }}
+                  />
+                </p>
+                {timeControls}
+                {/* Ways to answer or show several options at once, ahead of them.
+                  The shortcuts are for a first pass: a saved response is changed
+                  a row at a time, not overwritten whole.
+                    With nothing left to answer, every past time already shows. */}
+                {showShortcuts || (past.ids.size > 0 && votable.length > 0) ? (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {showShortcuts ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className={cn(
+                            ballotToggleClassName,
+                            shortcutClassName,
+                          )}
+                          aria-pressed={shortcutOn("yes")}
+                          disabled={shortcutIdle("yes")}
+                          focusableWhenDisabled={true}
+                          onClick={() => markAll("yes")}
+                        >
+                          <Trans
+                            i18nKey="screenReaderMarkAllYes"
+                            defaults="Yes to all"
+                          />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className={cn(
+                            ballotToggleClassName,
+                            shortcutClassName,
+                          )}
+                          aria-pressed={shortcutOn("no")}
+                          disabled={shortcutIdle("no")}
+                          focusableWhenDisabled={true}
+                          onClick={() => markAll("no")}
+                        >
+                          <Trans
+                            i18nKey="screenReaderMarkAllNo"
+                            defaults="Can't make it"
+                          />
+                        </Button>
+                      </>
+                    ) : null}
+                    {past.ids.size > 0 && votable.length > 0 ? (
+                      <PastTimesToggle past={trackedPast} labelled={true} />
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="mt-5 flex flex-col gap-4">
+                  {groups.map((group) => {
+                    const first = optionsById.get(group.optionIds[0] ?? "");
+                    return (
+                      <section
+                        key={group.key}
+                        className="flex flex-col gap-1.5"
+                      >
+                        <h3 className="font-normal text-sm">
+                          <BallotTimeText
+                            value={dayHeading(first, group.key)}
+                            changedAt={timesChangedAt}
+                          />
+                        </h3>
+                        {group.optionIds.map((optionId) => {
+                          const option = optionsById.get(optionId);
+                          if (!option) return null;
+                          // Past times stay open to change, so a response
+                          // can be corrected after the fact.
+                          const isPast = past.ids.has(optionId);
+                          const timeLabel = rowTimeLabel(option);
+                          return (
+                            <BallotVoteRow
+                              key={optionId}
+                              option={option}
+                              vote={state.answers[optionId]}
+                              allowTentativeVotes={ballot.allowTentativeVotes}
+                              legend={
+                                isPast
+                                  ? t("screenReaderPastOption", {
+                                      defaultValue: "{option} (already passed)",
+                                      option: votingLabel(option),
+                                    })
+                                  : votingLabel(option)
+                              }
+                              label={
+                                typeof timeLabel === "string"
+                                  ? timeLabel
+                                  : timeLabel.day
+                              }
+                              weekday={
+                                typeof timeLabel === "string"
+                                  ? undefined
+                                  : timeLabel.weekday
+                              }
+                              timesChangedAt={timesChangedAt}
+                              total={total}
+                              tallies={ballot.tallies}
+                              activeResponseId={state.activeResponseId}
+                              breakdownFloating={breakdownFloating}
+                              onVote={onVote}
+                            />
+                          );
+                        })}
+                      </section>
+                    );
+                  })}
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="email" className="font-medium">
-                    <Trans i18nKey="email" defaults="Email" />
-                    {ballot.requireParticipantEmail ? null : (
-                      <span className="font-normal text-muted-foreground">
-                        {" "}
-                        <Trans i18nKey="optional" defaults="(optional)" />
-                      </span>
-                    )}
-                  </label>
-                  <InputGroup className={fieldGroupClassName}>
-                    <InputGroupInput
-                      id="email"
-                      name="email"
-                      type="email"
-                      required={ballot.requireParticipantEmail}
-                      autoComplete="email"
+              </div>
+
+              {isNew ? (
+                <section
+                  aria-labelledby="details-heading"
+                  hidden={!onDetailsStep}
+                  className={cn(
+                    "flex-col gap-4 text-sm",
+                    onDetailsStep ? "flex" : "hidden",
+                  )}
+                >
+                  <h2
+                    id="details-heading"
+                    ref={detailsHeadingRef}
+                    tabIndex={-1}
+                    className="sr-only"
+                  >
+                    <Trans
+                      i18nKey="screenReaderStep"
+                      defaults="Step {step} of 2: "
+                      values={{ step: 2 }}
+                    />
+                    <Trans i18nKey="whoAreYou" defaults="Who are you?" />
+                  </h2>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="name" className="font-medium">
+                      <Trans i18nKey="name" defaults="Name" />
+                    </label>
+                    <Input
+                      id="name"
+                      name="name"
+                      required
+                      maxLength={100}
+                      autoComplete="name"
                       {...passwordManagerIgnoreProps}
-                      defaultValue={defaultEmail}
+                      defaultValue={defaultName}
                       className="scroll-mt-6"
-                      aria-invalid={errorFor("email") ? true : undefined}
+                      aria-invalid={errorFor("name") ? true : undefined}
+                      // Focus can land here, past the heading, so it names the step too.
                       aria-describedby={
-                        errorFor("email")
-                          ? "email-error email-help"
-                          : "email-help"
+                        errorFor("name")
+                          ? "details-heading name-error"
+                          : "details-heading"
                       }
                     />
-                    <InputGroupAddon
-                      align="inline-end"
-                      className={fieldAddonClassName}
-                    >
-                      <Popover
-                        onOpenChange={(open) => {
-                          if (open) capture("poll_vote:email_why_open");
-                        }}
+                    {errorFor("name") ? (
+                      <span
+                        id="name-error"
+                        className="text-rose-700 dark:text-rose-400"
                       >
-                        <PopoverTrigger
-                          render={
-                            <InputGroupButton
-                              size="icon-xs"
-                              className={fieldIconButtonClassName}
-                              aria-label={t("newParticipantFormEmailWhyLabel", {
-                                defaultValue: "Why we ask for your email",
-                              })}
-                            />
-                          }
-                        >
-                          <CircleHelpIcon aria-hidden="true" />
-                        </PopoverTrigger>
-                        <PopoverContent align="end" className="text-xs">
-                          <p className="font-medium">
-                            <Trans
-                              i18nKey="newParticipantFormEmailWhy"
-                              defaults="Why?"
-                            />
-                          </p>
-                          {emailBenefits}
-                        </PopoverContent>
-                      </Popover>
-                    </InputGroupAddon>
-                  </InputGroup>
-                  {errorFor("email") ? (
-                    <span
-                      id="email-error"
-                      className="text-rose-700 dark:text-rose-400"
-                    >
-                      {errorFor("email")?.message}
-                    </span>
-                  ) : null}
-                  {/* Still the field's description, so a screen reader hears it on arrival. */}
-                  <div id="email-help" className="sr-only">
-                    {emailBenefits}
+                        {errorFor("name")?.message}
+                      </span>
+                    ) : null}
                   </div>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <h3 className="font-medium">
-                    <Trans i18nKey="response" defaults="Response" />
-                  </h3>
-                  <InputGroup
-                    className={cn(fieldGroupClassName, "h-auto items-start")}
-                  >
-                    <VoteSummary
-                      className="flex-1 border-0 bg-transparent dark:bg-transparent"
-                      votes={votable.map(
-                        (option) => state.answers[option.id] ?? "no",
-                      )}
-                    />
-                    <InputGroupAddon
-                      align="inline-end"
-                      className={fieldAddonClassName}
-                    >
-                      <InputGroupButton
-                        size="icon-xs"
-                        className={fieldIconButtonClassName}
-                        aria-label={t("screenReaderChangeResponse", {
-                          defaultValue: "Change your response",
-                        })}
-                        onClick={backToAvailability}
-                      >
-                        <PencilIcon aria-hidden="true" />
-                      </InputGroupButton>
-                    </InputGroupAddon>
-                  </InputGroup>
-                </div>
-                {showNote ? (
                   <div className="flex flex-col gap-1.5">
-                    <label htmlFor="note" className="font-medium">
-                      <Trans i18nKey="note" defaults="Note" />
+                    <label htmlFor="email" className="font-medium">
+                      <Trans i18nKey="email" defaults="Email" />
+                      {ballot.requireParticipantEmail ? null : (
+                        <span className="font-normal text-muted-foreground">
+                          {" "}
+                          <Trans i18nKey="optional" defaults="(optional)" />
+                        </span>
+                      )}
                     </label>
-                    <InputGroup
-                      className={cn(fieldGroupClassName, "items-start")}
-                    >
-                      <InputGroupTextarea
-                        id="note"
-                        aria-describedby="note-help"
-                        autoFocus
-                        name="note"
-                        maxLength={MAX_RESPONSE_NOTE_LENGTH}
+                    <InputGroup className={fieldGroupClassName}>
+                      <InputGroupInput
+                        id="email"
+                        name="email"
+                        type="email"
+                        required={ballot.requireParticipantEmail}
+                        autoComplete="email"
                         {...passwordManagerIgnoreProps}
+                        defaultValue={defaultEmail}
+                        className="scroll-mt-6"
+                        aria-invalid={errorFor("email") ? true : undefined}
+                        aria-describedby={
+                          errorFor("email")
+                            ? "email-error email-help"
+                            : "email-help"
+                        }
+                      />
+                      <InputGroupAddon
+                        align="inline-end"
+                        className={fieldAddonClassName}
+                      >
+                        <Popover
+                          onOpenChange={(open) => {
+                            if (open) capture("poll_vote:email_why_open");
+                          }}
+                        >
+                          <PopoverTrigger
+                            render={
+                              <InputGroupButton
+                                size="icon-xs"
+                                className={fieldIconButtonClassName}
+                                aria-label={t(
+                                  "newParticipantFormEmailWhyLabel",
+                                  {
+                                    defaultValue: "Why we ask for your email",
+                                  },
+                                )}
+                              />
+                            }
+                          >
+                            <CircleHelpIcon aria-hidden="true" />
+                          </PopoverTrigger>
+                          <PopoverContent align="end" className="text-xs">
+                            <p className="font-medium">
+                              <Trans
+                                i18nKey="newParticipantFormEmailWhy"
+                                defaults="Why?"
+                              />
+                            </p>
+                            {emailBenefits}
+                          </PopoverContent>
+                        </Popover>
+                      </InputGroupAddon>
+                    </InputGroup>
+                    {errorFor("email") ? (
+                      <span
+                        id="email-error"
+                        className="text-rose-700 dark:text-rose-400"
+                      >
+                        {errorFor("email")?.message}
+                      </span>
+                    ) : null}
+                    {/* Still the field's description, so a screen reader hears it on arrival. */}
+                    <div id="email-help" className="sr-only">
+                      {emailBenefits}
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <h3 className="font-medium">
+                      <Trans i18nKey="response" defaults="Response" />
+                    </h3>
+                    <InputGroup
+                      className={cn(fieldGroupClassName, "h-auto items-start")}
+                    >
+                      <VoteSummary
+                        className="flex-1 border-0 bg-transparent dark:bg-transparent"
+                        votes={votable.map(
+                          (option) => state.answers[option.id] ?? "no",
+                        )}
                       />
                       <InputGroupAddon
                         align="inline-end"
@@ -1987,168 +1955,222 @@ export function AccessibleBallot({
                         <InputGroupButton
                           size="icon-xs"
                           className={fieldIconButtonClassName}
-                          aria-label={t("screenReaderRemoveNote", {
-                            defaultValue: "Remove note",
+                          aria-label={t("screenReaderChangeResponse", {
+                            defaultValue: "Change your response",
                           })}
-                          onClick={() => {
-                            capture("poll_vote:note_remove");
-                            // The button that was pressed is gone, so focus
-                            // goes to the one that replaced it.
-                            flushSync(() => setShowNote(false));
-                            document.getElementById("add-note")?.focus();
-                          }}
+                          onClick={backToAvailability}
                         >
-                          <TrashIcon aria-hidden="true" />
+                          <PencilIcon aria-hidden="true" />
                         </InputGroupButton>
                       </InputGroupAddon>
                     </InputGroup>
-                    <span id="note-help" className="text-muted-foreground">
-                      <Trans
-                        i18nKey="screenReaderNoteHint"
-                        defaults="Only the organizer will see this"
-                      />
-                    </span>
                   </div>
-                ) : (
-                  <Button
-                    id="add-note"
-                    type="button"
-                    className="self-start"
-                    onClick={() => {
-                      capture("poll_vote:note_add");
-                      setShowNote(true);
-                    }}
-                  >
-                    <PlusIcon aria-hidden="true" data-icon="inline-start" />
-                    <Trans
-                      i18nKey="newParticipantFormAddNote"
-                      defaults="Add a note"
-                    />
-                  </Button>
-                )}
-              </section>
-            ) : null}
+                  {showNote ? (
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="note" className="font-medium">
+                        <Trans i18nKey="note" defaults="Note" />
+                      </label>
+                      <InputGroup
+                        className={cn(fieldGroupClassName, "items-start")}
+                      >
+                        <InputGroupTextarea
+                          id="note"
+                          aria-describedby="note-help"
+                          autoFocus
+                          name="note"
+                          maxLength={MAX_RESPONSE_NOTE_LENGTH}
+                          {...passwordManagerIgnoreProps}
+                        />
+                        <InputGroupAddon
+                          align="inline-end"
+                          className={fieldAddonClassName}
+                        >
+                          <InputGroupButton
+                            size="icon-xs"
+                            className={fieldIconButtonClassName}
+                            aria-label={t("screenReaderRemoveNote", {
+                              defaultValue: "Remove note",
+                            })}
+                            onClick={() => {
+                              capture("poll_vote:note_remove");
+                              // The button that was pressed is gone, so focus
+                              // goes to the one that replaced it.
+                              flushSync(() => setShowNote(false));
+                              document.getElementById("add-note")?.focus();
+                            }}
+                          >
+                            <TrashIcon aria-hidden="true" />
+                          </InputGroupButton>
+                        </InputGroupAddon>
+                      </InputGroup>
+                      <span id="note-help" className="text-muted-foreground">
+                        <Trans
+                          i18nKey="screenReaderNoteHint"
+                          defaults="Only the organizer will see this"
+                        />
+                      </span>
+                    </div>
+                  ) : (
+                    <Button
+                      id="add-note"
+                      type="button"
+                      className="self-start"
+                      onClick={() => {
+                        capture("poll_vote:note_add");
+                        setShowNote(true);
+                      }}
+                    >
+                      <PlusIcon aria-hidden="true" data-icon="inline-start" />
+                      <Trans
+                        i18nKey="newParticipantFormAddNote"
+                        defaults="Add a note"
+                      />
+                    </Button>
+                  )}
+                </section>
+              ) : null}
 
-            {isNew && votable.length === 0 ? (
-              <Alert className="my-6">
-                <HistoryIcon />
-                <AlertDescription>
-                  <Trans
-                    i18nKey="voteAllOptionsPassed"
-                    defaults="All of these times have passed, so there is nothing left to answer. Contact the organizer if you still want to respond."
-                  />
-                </AlertDescription>
-              </Alert>
-            ) : showFooter ? (
-              // For a saved response this is only here once there is something
-              // to save, or to say it was saved.
-              <div
-                className={cn(
-                  // The fade lets clicks through to the content beneath it.
-                  "pointer-events-none [&_[data-slot=alert]]:pointer-events-auto [&_button]:pointer-events-auto",
-                  onDetailsStep
-                    ? // The card fits an empty note, so a long one can push this past its foot.
-                      "lg:sticky lg:bottom-0 lg:z-20 lg:mt-auto"
-                    : "sticky bottom-0 z-20 mt-3 max-lg:-mx-4 lg:-mx-8 lg:mt-9",
-                  // The rise starts below the foot of the panel, which would
-                  // otherwise flash a scrollbar while it plays.
-                  !isNew && "overflow-y-clip",
-                )}
-              >
+              {isNew && votable.length === 0 ? (
+                <Alert className="my-6">
+                  <HistoryIcon />
+                  <AlertDescription>
+                    <Trans
+                      i18nKey="voteAllOptionsPassed"
+                      defaults="All of these times have passed, so there is nothing left to answer. Contact the organizer if you still want to respond."
+                    />
+                  </AlertDescription>
+                </Alert>
+              ) : showFooter ? (
+                // For a saved response this is only here once there is something
+                // to save, or to say it was saved.
                 <div
                   className={cn(
-                    "flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4",
+                    // The fade lets clicks through to the content beneath it.
+                    "pointer-events-none [&_[data-slot=alert]]:pointer-events-auto [&_button]:pointer-events-auto",
                     onDetailsStep
-                      ? "pt-6 lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:pt-6 lg:pb-6"
-                      : "pt-6 pb-3 max-lg:px-4 lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:px-8 lg:pt-0 lg:pb-6",
-                    // For a saved response it arrives with the first change, so it
-                    // rises into place rather than popping in.
-                    !isNew &&
-                      "fade-in motion-safe:slide-in-from-bottom-4 animate-in duration-200 ease-out-ui",
+                      ? // The card fits an empty note, so a long one can push this past its foot.
+                        "lg:sticky lg:bottom-0 lg:z-20 lg:mt-auto"
+                      : "sticky bottom-0 z-20 -mx-4 mt-3 max-lg:-mb-4 lg:-mx-6 lg:mt-9",
+                    // The rise starts below the foot of the panel, which would
+                    // otherwise flash a scrollbar while it plays.
+                    !isNew && "overflow-y-clip",
                   )}
                 >
-                  {/* Next to the button that raised it, for what has no field of its own. */}
-                  {saveError || (errorFor("votes") && answeredCount === 0) ? (
-                    // biome-ignore lint/a11y/useValidAriaRole: focus moves here and reads it out, so it drops the alert's live region
-                    <Alert
-                      ref={formMessageRef}
-                      role={undefined}
-                      tabIndex={-1}
-                      variant="error"
-                      className="outline-none backdrop-blur-md lg:w-auto"
-                    >
-                      <CircleAlertIcon aria-hidden="true" />
-                      <AlertDescription>
-                        {saveError ?? errorFor("votes")?.message}
-                      </AlertDescription>
-                    </Alert>
-                  ) : null}
                   <div
                     className={cn(
-                      "flex flex-wrap gap-2 lg:ml-auto lg:flex-nowrap lg:items-center lg:justify-end",
-                      onDetailsStep && "justify-end",
+                      "flex flex-col gap-3",
+                      onDetailsStep
+                        ? "pt-6 lg:bg-linear-to-t lg:from-0% lg:from-card lg:to-transparent lg:pt-6 lg:pb-6"
+                        : "bg-linear-to-t from-0% from-card to-transparent pt-6 pb-4 max-lg:px-4 lg:px-6 lg:pt-0 lg:pb-6",
+                      // For a saved response it arrives with the first change, so it
+                      // rises into place rather than popping in.
+                      !isNew &&
+                        "fade-in motion-safe:slide-in-from-bottom-4 animate-in duration-200 ease-out-ui",
                     )}
                   >
-                    {onDetailsStep ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={backToAvailability}
+                    {/* Above the button that raised it, across the bar, for what
+                        has no field of its own. */}
+                    {saveError || (errorFor("votes") && answeredCount === 0) ? (
+                      // biome-ignore lint/a11y/useValidAriaRole: focus moves here and reads it out, so it drops the alert's live region
+                      <Alert
+                        ref={formMessageRef}
+                        role={undefined}
+                        tabIndex={-1}
+                        variant="error"
+                        className="outline-none backdrop-blur-md"
                       >
-                        <Trans i18nKey="back" defaults="Back" />
-                      </Button>
+                        <CircleAlertIcon aria-hidden="true" />
+                        <AlertDescription>
+                          {saveError ?? errorFor("votes")?.message}
+                        </AlertDescription>
+                      </Alert>
                     ) : null}
-                    {!isNew && hasChanges ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className={`${ballotBarButtonClassName} lg:h-9 lg:rounded-control`}
-                        aria-disabled={pending || undefined}
-                        onClick={() => {
-                          if (!pending) discardChanges();
-                        }}
-                      >
-                        <Trans i18nKey="discard" defaults="Discard" />
-                      </Button>
-                    ) : null}
-                    {isNew || hasChanges ? (
-                      <Button
-                        type="submit"
-                        variant="primary"
+                    {/* Opposite the button it is the alternative to. Below lg
+                        this bar is pinned, so it follows the bar instead. */}
+                    <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
+                      {showEditLinkRequest ? (
+                        <RequestEditLink
+                          pollId={ballot.pollId}
+                          className="max-lg:hidden"
+                        />
+                      ) : null}
+                      <div
                         className={cn(
-                          onDetailsStep
-                            ? undefined
-                            : `${ballotBarButtonClassName} flex-1 max-lg:shadow-[0_4px_24px_rgb(0_0_0/0.3)] lg:h-9 lg:flex-none lg:rounded-control max-lg:dark:shadow-[0_4px_24px_rgb(0_0_0/0.8)]`,
+                          "flex flex-wrap gap-2 lg:ml-auto lg:flex-nowrap lg:items-center lg:justify-end",
+                          onDetailsStep && "justify-end",
                         )}
-                        aria-disabled={pending || undefined}
                       >
-                        {isNew && !onDetailsStep ? (
-                          <Trans i18nKey="continue" defaults="Continue" />
-                        ) : pending ? (
-                          <Trans
-                            i18nKey="screenReaderSaving"
-                            defaults="Saving"
-                          />
-                        ) : isNew ? (
-                          <Trans
-                            i18nKey="screenReaderConfirm"
-                            defaults="Confirm"
-                          />
-                        ) : (
-                          <Trans
-                            i18nKey="screenReaderSaveChanges"
-                            defaults="Save changes"
-                          />
-                        )}
-                      </Button>
-                    ) : null}
+                        {onDetailsStep ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={backToAvailability}
+                          >
+                            <Trans i18nKey="back" defaults="Back" />
+                          </Button>
+                        ) : null}
+                        {!isNew && hasChanges ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className={`${ballotBarButtonClassName} lg:h-9 lg:rounded-control`}
+                            aria-disabled={pending || undefined}
+                            onClick={() => {
+                              if (!pending) discardChanges();
+                            }}
+                          >
+                            <Trans i18nKey="discard" defaults="Discard" />
+                          </Button>
+                        ) : null}
+                        {isNew || hasChanges ? (
+                          <Button
+                            type="submit"
+                            variant="primary"
+                            className={cn(
+                              onDetailsStep
+                                ? undefined
+                                : `${ballotBarButtonClassName} flex-1 max-lg:shadow-[0_4px_24px_rgb(0_0_0/0.3)] lg:h-9 lg:flex-none lg:rounded-control max-lg:dark:shadow-[0_4px_24px_rgb(0_0_0/0.8)]`,
+                            )}
+                            aria-disabled={pending || undefined}
+                          >
+                            {isNew && !onDetailsStep ? (
+                              <Trans i18nKey="continue" defaults="Continue" />
+                            ) : pending ? (
+                              <Trans
+                                i18nKey="screenReaderSaving"
+                                defaults="Saving"
+                              />
+                            ) : isNew ? (
+                              <Trans
+                                i18nKey="screenReaderConfirm"
+                                defaults="Confirm"
+                              />
+                            ) : (
+                              <Trans
+                                i18nKey="screenReaderSaveChanges"
+                                defaults="Save changes"
+                              />
+                            )}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ) : null}
-          </form>
-        )}
-        {responseDialogs}
+              ) : null}
+              {/* Below lg, after the pinned bar rather than in it, so it only
+                  shows once the options have been read. The bar's negative
+                  margin pulls it up to the button. */}
+              {showEditLinkRequest ? (
+                <RequestEditLink
+                  pollId={ballot.pollId}
+                  className="pt-6 text-center lg:hidden"
+                />
+              ) : null}
+            </form>
+          )}
+          {responseDialogs}
+        </div>
       </div>
     </main>
   );
