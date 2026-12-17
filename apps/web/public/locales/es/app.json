@@ -1266,6 +1266,7 @@
   "scrollLeft": "Mover hacia la izquierda",
   "scrollRight": "Mover hacia la derecha",
   "search": "Buscar",
+  "searchCity": "Buscar ciudad…",
   "searchContactGroupsPlaceholder": "Buscar grupos por nombre...",
   "searchContactsPlaceholder": "Buscar contactos por nombre o correo electrónico...",
   "searchEventsPlaceholder": "Buscar eventos por título...",

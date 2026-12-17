@@ -1266,6 +1266,7 @@
   "scrollLeft": "Görgess balra",
   "scrollRight": "Görgess jobbra",
   "search": "Keresés",
+  "searchCity": "Város keresése…",
   "searchContactGroupsPlaceholder": "Csoportok keresése név alapján...",
   "searchContactsPlaceholder": "Névjegyek keresése név vagy email alapján…",
   "searchEventsPlaceholder": "Esemény keresése cím alapján...",
