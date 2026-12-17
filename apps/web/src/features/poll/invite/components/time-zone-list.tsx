@@ -56,8 +56,8 @@ export function TimeZoneList({
         autoFocus={true}
         value={query}
         onValueChange={setQuery}
-        placeholder={t("timezoneInputPlaceholder", {
-          defaultValue: "Search time zone…",
+        placeholder={t("searchCity", {
+          defaultValue: "Search city…",
         })}
       />
       <CommandList className="p-1">
