@@ -58,15 +58,22 @@ function useSetupFormSchema() {
 
 // Back leaves this page, so the form would unmount and lose an unsubmitted
 // draft. It is parked in sessionStorage for the return trip and dropped on
-// submit.
+// submit. It is checked for shape only: the form validates on submit, so an
+// over-long name still comes back to be corrected.
 const draftKey = "setup-space-draft";
 
 const draftSchema = z.object({
   spaceType: z.enum(["personal", "work"]),
-  organizationName: z.string().max(100),
+  organizationName: z.string(),
   industry: z.enum(industries).nullable(),
-  jobTitle: z.string().max(JOB_TITLE_OTHER_MAX_LENGTH).nullable(),
+  jobTitle: z.string().nullable(),
+  // "Prefer not to say" stores null like an unanswered field, so the choice
+  // travels separately.
+  industryDeclined: z.boolean().default(false),
+  jobTitleDeclined: z.boolean().default(false),
 });
+
+type Draft = z.infer<typeof draftSchema>;
 
 function readDraft() {
   try {
@@ -81,7 +88,7 @@ function readDraft() {
   }
 }
 
-function writeDraft(value: z.infer<typeof draftSchema> | null) {
+function writeDraft(value: Draft | null) {
   try {
     if (value) {
       sessionStorage.setItem(draftKey, JSON.stringify(value));
@@ -146,12 +153,23 @@ export function SpaceForm({
   // The inferred value is a prefill, not an answer: once the user touches the
   // field it stops moving, and what gets stored is whatever they confirmed.
   const industryTouched = React.useRef(false);
+  const declined = React.useRef({ industry: false, jobTitle: false });
+
+  // The selects keep some state of their own (the opt-out, a custom role),
+  // so a restored draft remounts them to start from it.
+  const [restored, setRestored] = React.useState<Draft | null>(null);
 
   React.useEffect(() => {
     const draft = readDraft();
     if (draft) {
+      const { industryDeclined, jobTitleDeclined, ...values } = draft;
       industryTouched.current = true;
-      form.reset(draft);
+      declined.current = {
+        industry: industryDeclined,
+        jobTitle: jobTitleDeclined,
+      };
+      form.reset(values);
+      setRestored(draft);
     }
   }, [form]);
 
@@ -271,10 +289,13 @@ export function SpaceForm({
                   </FormLabel>
                   <FormControl>
                     <IndustrySelect
+                      key={restored ? "restored" : "initial"}
                       id="industry"
                       value={field.value}
+                      defaultDeclined={restored?.industryDeclined}
                       onValueChange={(value) => {
                         industryTouched.current = true;
+                        declined.current.industry = value === null;
                         field.onChange(value);
                       }}
                       disabled={form.formState.isSubmitting}
@@ -297,9 +318,14 @@ export function SpaceForm({
                   </FormLabel>
                   <FormControl>
                     <JobTitleSelect
+                      key={restored ? "restored" : "initial"}
                       id="jobTitle"
                       value={field.value}
-                      onValueChange={field.onChange}
+                      defaultDeclined={restored?.jobTitleDeclined}
+                      onValueChange={(value) => {
+                        declined.current.jobTitle = value === null;
+                        field.onChange(value);
+                      }}
                       disabled={form.formState.isSubmitting}
                     />
                   </FormControl>
@@ -323,7 +349,13 @@ export function SpaceForm({
           </Button>
           <Link
             href={backHref}
-            onClick={() => writeDraft(form.getValues())}
+            onClick={() =>
+              writeDraft({
+                ...form.getValues(),
+                industryDeclined: declined.current.industry,
+                jobTitleDeclined: declined.current.jobTitle,
+              })
+            }
             className={buttonVariants({ variant: "ghost", size: "lg" })}
           >
             <Trans i18nKey="back" defaults="Back" />

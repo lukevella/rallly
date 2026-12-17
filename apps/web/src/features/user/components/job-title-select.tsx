@@ -93,11 +93,14 @@ export function JobTitleSelect({
   onValueChange,
   disabled,
   id,
+  defaultDeclined = false,
 }: {
   value?: string | null;
   onValueChange: (value: string | null) => void;
   disabled?: boolean;
   id?: string;
+  /** Restores a "Prefer not to say" picked earlier, which the value can't. */
+  defaultDeclined?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -118,7 +121,7 @@ export function JobTitleSelect({
   // Both "never answered" and "prefer not to say" store null, so the choice
   // to decline is held here: without it, picking the opt-out on an unset
   // field shows the placeholder again and looks like nothing happened.
-  const [declined, setDeclined] = React.useState(false);
+  const [declined, setDeclined] = React.useState(defaultDeclined);
 
   // Unset renders the placeholder rather than "Prefer not to say": an
   // untouched optional field hasn't been answered either way.
