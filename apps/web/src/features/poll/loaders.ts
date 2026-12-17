@@ -93,6 +93,12 @@ export const loadPollAvailability = cache(async (pollId: string) => {
   return poll?.availability ?? null;
 });
 
+/** See `getPollWithAvailability`. Null when the poll is missing or deleted. */
+export const loadGuestPollClaim = cache(async (pollId: string) => {
+  const poll = await loadPollWithAvailability(pollId);
+  return poll?.guestClaim ?? null;
+});
+
 /**
  * The poll's public details, without its responses. Null for a missing,
  * deleted or removed poll.

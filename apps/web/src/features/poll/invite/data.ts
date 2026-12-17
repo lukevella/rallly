@@ -188,65 +188,31 @@ export async function getPendingPollInvitee({
 }
 
 /**
- * The poll as every viewer's ballot starts: settings, options and each
- * response's votes. Deliberately viewer independent and free of contact
- * details and tokens, so it can be cached and shared across requests.
+ * Every response to the poll with its votes, newest first. Viewer
+ * independent and free of contact details and tokens, so it can be cached
+ * and shared across requests.
  */
-export async function getBallotSource({
+export async function listBallotResponses({
   pollId,
 }: {
   pollId: string;
-}): Promise<BallotSource | null> {
-  const poll = await prisma.poll.findUnique({
-    where: { id: pollId },
+}): Promise<BallotSource["responses"]> {
+  const participants = await prisma.participant.findMany({
+    where: { pollId },
     select: {
       id: true,
-      status: true,
-      displayTimeZone: true,
-      floating: true,
-      hideParticipants: true,
-      hideScores: true,
-      allowTentativeVotes: true,
-      requireParticipantEmail: true,
-      deleted: true,
-      options: {
-        select: { id: true, startTime: true, duration: true },
-        orderBy: { startTime: "asc" },
-      },
-      participants: {
-        select: {
-          id: true,
-          name: true,
-          userId: true,
-          createdAt: true,
-          votes: { select: { optionId: true, type: true } },
-        },
-        orderBy: [{ createdAt: "desc" }, { name: "desc" }],
-      },
+      name: true,
+      userId: true,
+      createdAt: true,
+      votes: { select: { optionId: true, type: true } },
     },
+    orderBy: [{ createdAt: "desc" }, { name: "desc" }],
   });
 
-  if (!poll || poll.deleted) {
-    return null;
-  }
-
-  return {
-    pollId: poll.id,
-    status: poll.status,
-    displayTimeZone: poll.displayTimeZone,
-    floating: poll.floating,
-    hideParticipants: poll.hideParticipants,
-    hideScores: poll.hideScores,
-    allowTentativeVotes: poll.allowTentativeVotes,
-    requireParticipantEmail: poll.requireParticipantEmail,
-    options: poll.options,
-    responses: poll.participants.map(({ votes, ...response }) => ({
-      ...response,
-      votes: Object.fromEntries(
-        votes.map((vote) => [vote.optionId, vote.type]),
-      ),
-    })),
-  };
+  return participants.map(({ votes, ...response }) => ({
+    ...response,
+    votes: Object.fromEntries(votes.map((vote) => [vote.optionId, vote.type])),
+  }));
 }
 
 /**

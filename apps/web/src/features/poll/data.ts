@@ -756,6 +756,12 @@ export async function getPollWithAvailability({
     unavailable: PollUnavailableReason | null;
   };
   details: PollDetails | null;
+  /**
+   * What it takes to claim a guest poll: the recovery email its guest gave
+   * and whether a guest still owns it. Null when the poll is deleted. The
+   * email stays on the server: callers compare it, never return it.
+   */
+  guestClaim: { recoveryEmail: string | null; ownerIsGuest: boolean } | null;
 } | null> {
   const poll = await prisma.poll.findUnique({
     where: { id: pollId },
@@ -780,11 +786,20 @@ export async function getPollWithAvailability({
       userId: true,
       spaceId: true,
       deleted: true,
+      recoveryEmail: true,
       options: {
         select: { id: true, startTime: true, duration: true },
         orderBy: { startTime: "asc" },
       },
-      user: { select: { id: true, name: true, image: true, banned: true } },
+      user: {
+        select: {
+          id: true,
+          name: true,
+          image: true,
+          banned: true,
+          isAnonymous: true,
+        },
+      },
       space: {
         select: {
           name: true,
@@ -826,8 +841,15 @@ export async function getPollWithAvailability({
     unavailable,
   };
 
+  const guestClaim = poll.deleted
+    ? null
+    : {
+        recoveryEmail: poll.recoveryEmail,
+        ownerIsGuest: poll.user?.isAnonymous ?? false,
+      };
+
   if (unavailable) {
-    return { availability, details: null };
+    return { availability, details: null, guestClaim };
   }
 
   const { spaceBrandingAllowed, spaceAttributionConfigurable } =
@@ -839,6 +861,7 @@ export async function getPollWithAvailability({
   const {
     scheduledEvent,
     deleted: _deleted,
+    recoveryEmail: _recoveryEmail,
     user,
     space,
     conferencing,
@@ -891,7 +914,7 @@ export async function getPollWithAvailability({
     inviteLink: shortUrl(`/invite/${poll.id}`),
   };
 
-  return { availability, details };
+  return { availability, details, guestClaim };
 }
 
 /**
@@ -962,31 +985,6 @@ export async function searchPolls({
     orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
     take: limit,
   });
-}
-
-/**
- * What it takes to claim a guest poll: the recovery email its guest gave and
- * whether a guest still owns it. Null when the poll is missing or deleted.
- * The email stays on the server: callers compare it, never return it.
- */
-export async function getGuestPollClaim(pollId: string) {
-  const poll = await prisma.poll.findUnique({
-    where: { id: pollId },
-    select: {
-      deleted: true,
-      recoveryEmail: true,
-      user: { select: { isAnonymous: true } },
-    },
-  });
-
-  if (!poll || poll.deleted) {
-    return null;
-  }
-
-  return {
-    recoveryEmail: poll.recoveryEmail,
-    ownerIsGuest: poll.user?.isAnonymous ?? false,
-  };
 }
 
 /**
