@@ -94,6 +94,8 @@ export function JobTitleSelect({
   disabled,
   id,
   defaultDeclined = false,
+  defaultOther,
+  onOtherChange,
 }: {
   value?: string | null;
   onValueChange: (value: string | null) => void;
@@ -101,15 +103,22 @@ export function JobTitleSelect({
   id?: string;
   /** Restores a "Prefer not to say" picked earlier, which the value can't. */
   defaultDeclined?: boolean;
+  /**
+   * Restores "Other" picked earlier. Its text can match a picklist key, or be
+   * empty, so the value alone can't say it was Other.
+   */
+  defaultOther?: boolean;
+  onOtherChange?: (isOther: boolean) => void;
 }) {
   const { t } = useTranslation();
 
-  const startsCustom = Boolean(value) && !isPicklistValue(value as string);
+  const startsCustom =
+    defaultOther ?? (Boolean(value) && !isPicklistValue(value as string));
 
   // The text lives here rather than in the stored value so clearing the input
   // doesn't collapse the selection back to "nothing chosen".
   const [otherText, setOtherText] = React.useState(
-    startsCustom ? (value as string) : "",
+    startsCustom && value && value !== "other" ? value : "",
   );
 
   // "Other" is held as its own state rather than derived from the value.
@@ -145,6 +154,7 @@ export function JobTitleSelect({
         value={selected}
         onValueChange={(next) => {
           setIsOther(next === "other");
+          onOtherChange?.(next === "other");
           setDeclined(next === NONE_VALUE);
 
           if (next === NONE_VALUE) {

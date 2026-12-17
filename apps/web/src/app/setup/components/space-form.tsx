@@ -71,6 +71,7 @@ const draftSchema = z.object({
   // travels separately.
   industryDeclined: z.boolean().default(false),
   jobTitleDeclined: z.boolean().default(false),
+  jobTitleOther: z.boolean().default(false),
 });
 
 type Draft = z.infer<typeof draftSchema>;
@@ -154,6 +155,7 @@ export function SpaceForm({
   // field it stops moving, and what gets stored is whatever they confirmed.
   const industryTouched = React.useRef(false);
   const declined = React.useRef({ industry: false, jobTitle: false });
+  const jobTitleOther = React.useRef(false);
 
   // The selects keep some state of their own (the opt-out, a custom role),
   // so a restored draft remounts them to start from it.
@@ -162,7 +164,13 @@ export function SpaceForm({
   React.useEffect(() => {
     const draft = readDraft();
     if (draft) {
-      const { industryDeclined, jobTitleDeclined, ...values } = draft;
+      const {
+        industryDeclined,
+        jobTitleDeclined,
+        jobTitleOther: other,
+        ...values
+      } = draft;
+      jobTitleOther.current = other;
       industryTouched.current = true;
       declined.current = {
         industry: industryDeclined,
@@ -322,6 +330,10 @@ export function SpaceForm({
                       id="jobTitle"
                       value={field.value}
                       defaultDeclined={restored?.jobTitleDeclined}
+                      defaultOther={restored?.jobTitleOther}
+                      onOtherChange={(isOther) => {
+                        jobTitleOther.current = isOther;
+                      }}
                       onValueChange={(value) => {
                         declined.current.jobTitle = value === null;
                         field.onChange(value);
@@ -354,6 +366,7 @@ export function SpaceForm({
                 ...form.getValues(),
                 industryDeclined: declined.current.industry,
                 jobTitleDeclined: declined.current.jobTitle,
+                jobTitleOther: jobTitleOther.current,
               })
             }
             className={buttonVariants({ variant: "ghost", size: "lg" })}
