@@ -11,3 +11,16 @@
 #main-content:focus {
   outline: none;
 }
+
+/*
+ * Inter and Inter Display are the two ends of one font's optical size axis.
+ * Browsers would blend between them by font size, so that is off and text stays
+ * on Inter unless it opts in to Inter Display with the utility below.
+ */
+html {
+  font-optical-sizing: none;
+}
+
+@utility font-inter-display {
+  font-variation-settings: "opsz" 32;
+}
