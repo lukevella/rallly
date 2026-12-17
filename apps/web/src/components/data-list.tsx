@@ -38,6 +38,8 @@ export function DataListRow({
     <li
       className={cn(
         "relative col-span-full grid h-12 grid-cols-subgrid items-center rounded-lg pr-3 pl-4 hover:bg-accent/60 has-[:is(a,button):focus-visible]:bg-accent/60 has-[[data-slot=list-selection-checkbox][data-checked]]:bg-accent has-[a[aria-current=page]]:bg-accent",
+        // Consecutive selected rows read as one block: only its ends are rounded
+        "[&:has([data-slot=list-selection-checkbox][data-checked])+&:has([data-slot=list-selection-checkbox][data-checked])]:rounded-t-none [&:has([data-slot=list-selection-checkbox][data-checked]):has(+*_[data-slot=list-selection-checkbox][data-checked])]:rounded-b-none",
         className,
       )}
       {...props}
