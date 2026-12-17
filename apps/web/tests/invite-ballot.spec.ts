@@ -279,7 +279,8 @@ test.describe("invite ballot", () => {
       .getByRole("dialog", { name: "Delete your answers?" })
       .getByRole("button", { name: "Delete" })
       .click();
-    await expect(responseBar(page)).toContainText("When can you make it?");
+    // Without a response there is no status to show.
+    await expect(responseBar(page)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
     await context.close();
   });

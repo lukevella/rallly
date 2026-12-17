@@ -6,7 +6,7 @@ export const ballotBarButtonClassName = "h-12 rounded-control-lg";
 
 /** A shortcut toggle for the options: dashed until it is on. */
 export const ballotToggleClassName =
-  "border border-gray-400 border-dashed text-muted-foreground hover:text-foreground aria-pressed:border-solid aria-pressed:bg-gray-200 aria-pressed:text-foreground aria-pressed:hover:bg-gray-200 dark:border-gray-500 dark:aria-pressed:bg-white/15 dark:aria-pressed:hover:bg-white/15";
+  "rounded-full border border-gray-400 border-dashed text-muted-foreground hover:text-foreground aria-pressed:border-solid aria-pressed:bg-gray-200 aria-pressed:text-foreground aria-pressed:hover:bg-gray-200 dark:border-gray-500 dark:aria-pressed:bg-white/15 dark:aria-pressed:hover:bg-white/15";
 
 /**
  * Floats the ballot's actions over the options, at the end of the bottom bar.

@@ -1,4 +1,3 @@
-import { cn } from "@rallly/ui";
 import { absoluteUrl } from "@rallly/utils/absolute-url";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -148,7 +147,6 @@ async function PageContent({ params, searchParams }: PageProps) {
           },
         ];
 
-  // In the header from lg, at the foot of the page below it.
   const pageControls = (
     <>
       <InviteHelpSheet pollId={poll.id}>
@@ -178,51 +176,29 @@ async function PageContent({ params, searchParams }: PageProps) {
       {/* Positioned so the phone header pins to it, below the host's bar. From
           lg the card and ballot size to the screen, less the bar's height. */}
       <div className="relative flex min-h-0 flex-1 flex-col lg:[[data-admin-bar]+&]:[--admin-bar:3rem]">
-        {/* First in the reading order, and outside the card from lg. */}
-        <header
-          className={cn(
-            "shrink-0 pt-4 lg:flex lg:h-16 lg:items-center lg:pt-0",
-            // Only the toggles: beside the brand's icon rather than a row of their own.
-            brand && "max-lg:absolute max-lg:top-0 max-lg:right-0",
-          )}
-        >
-          <div className="flex items-start gap-x-3 px-4 lg:w-full lg:items-center lg:gap-x-4 lg:px-4">
-            {/* Below lg the title lives here, unless a brand heads the sidebar. */}
-            {brand ? null : (
-              <h1 className="min-w-0 flex-1 text-balance py-0.5 font-semibold text-xl tracking-tight lg:hidden">
-                {poll.title}
-              </h1>
+        {/* First in the reading order, and outside the cards. */}
+        <header className="flex h-14 shrink-0 items-center lg:h-16">
+          <div className="ml-auto flex shrink-0 items-center gap-1 px-4">
+            {poll.disableComments ? null : (
+              <VoteCommentsSheet pollId={poll.id} count={comments.length}>
+                <VoteComments
+                  pollId={poll.id}
+                  comments={comments}
+                  canComment={!poll.event}
+                  signedInName={responder?.name}
+                  defaultName={ballot.ownResponses[0]?.name}
+                />
+              </VoteCommentsSheet>
             )}
-            {/* Beside the title, only as tall as its buttons, so the row adds no
-                space under a one line title. */}
-            <div
-              className={cn(
-                "ml-auto flex h-12 shrink-0 items-center gap-1",
-                !brand && "max-lg:h-9",
-              )}
-            >
-              {poll.disableComments ? null : (
-                <VoteCommentsSheet pollId={poll.id} count={comments.length}>
-                  <VoteComments
-                    pollId={poll.id}
-                    comments={comments}
-                    canComment={!poll.event}
-                    signedInName={responder?.name}
-                    defaultName={ballot.ownResponses[0]?.name}
-                  />
-                </VoteCommentsSheet>
-              )}
-              <div className="flex items-center gap-1 max-lg:hidden">
-                {pageControls}
-              </div>
-            </div>
+            {pageControls}
           </div>
         </header>
-        {/* From lg the sidebar and answers sit in a card. Main sets its size: as
-          tall as the screen, and never taller than it is wide. */}
+        {/* The sidebar, status and answers are cards: stacked on a phone, and
+          inside one card from lg. Main sets its size there: as tall as the
+          screen, and never taller than it is wide. */}
         <div
           data-invite-card
-          className="flex flex-col lg:mx-auto lg:my-auto lg:max-h-[calc(100dvh_-_9rem_-_var(--admin-bar,0px))] lg:w-fit lg:max-w-[calc(100%-2rem)] lg:flex-none lg:shrink lg:overflow-hidden lg:rounded-2xl lg:border lg:bg-card lg:shadow-xs"
+          className="mx-1.5 flex flex-col lg:mx-auto lg:my-auto lg:max-h-[calc(100dvh_-_9rem_-_var(--admin-bar,0px))] lg:w-fit lg:max-w-[calc(100%-2rem)] lg:flex-none lg:shrink lg:overflow-hidden lg:rounded-[1.125rem] lg:border lg:bg-gray-50 lg:p-1.5 lg:shadow-xs dark:lg:bg-card dark:lg:*:[--card:oklch(0.27_0.006_var(--gray-hue))]"
         >
           <PollTimeZoneProvider
             floating={ballot.floating}
@@ -268,13 +244,9 @@ async function PageContent({ params, searchParams }: PageProps) {
             />
           </PollTimeZoneProvider>
         </div>
-        {/* Last in the reading order, and outside the card from lg. On a phone the
-          attribution comes first; from lg it moves to the foot of the sidebar. */}
+        {/* Last in the reading order, and outside the cards. On a phone the
+          attribution comes first; from lg it is at the foot of the sidebar. */}
         <footer className="flex w-full shrink-0 flex-col items-center gap-6 px-4 pt-4 pb-10 text-xs lg:h-20 lg:flex-row lg:justify-center lg:py-0">
-          {/* Below lg the page's own controls leave the header to the poll. */}
-          <div className="flex items-center gap-1 lg:hidden">
-            {pageControls}
-          </div>
           {hideAttribution ? null : (
             <div className="lg:hidden">
               <PoweredByLink

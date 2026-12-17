@@ -1,6 +1,7 @@
 "use client";
 
 import { posthog } from "@rallly/posthog/client";
+import { cn } from "@rallly/ui";
 import { Alert, AlertDescription } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
@@ -23,10 +24,16 @@ import { requestResponseEditLinksAction } from "@/features/poll/participant/acti
 import { Trans } from "@/i18n/client";
 
 /**
- * For a voter who lost their edit link: a link in the ballot's header that
- * opens a sheet where they ask for it again by email.
+ * For a voter who lost their edit link: a line by the ballot's submit button,
+ * before a response, that opens a sheet where they ask for it again by email.
  */
-export function RequestEditLink({ pollId }: { pollId: string }) {
+export function RequestEditLink({
+  pollId,
+  className,
+}: {
+  pollId: string;
+  className?: string;
+}) {
   const dialog = useDialog();
   const errorMessage = useBallotErrorMessage();
   const [sentTo, setSentTo] = React.useState<string | null>(null);
@@ -38,6 +45,9 @@ export function RequestEditLink({ pollId }: { pollId: string }) {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    // The sheet renders inside the ballot's form in the React tree, so its
+    // submit would otherwise reach the ballot's handler too.
+    event.stopPropagation();
     if (pending) return;
     const opening = openingRef.current;
     const email = String(new FormData(event.currentTarget).get("email") ?? "");
@@ -65,24 +75,32 @@ export function RequestEditLink({ pollId }: { pollId: string }) {
 
   return (
     <>
-      <Button
-        variant="link"
-        size="sm"
-        className="h-auto shrink-0 px-0 text-muted-foreground hover:text-foreground"
-        {...dialog.triggerProps}
-        onClick={() => {
-          posthog?.capture("poll_vote:already_voted_click", {
-            poll_id: pollId,
-          });
-          openingRef.current += 1;
-          setSentTo(null);
-          setError(null);
-          setPending(false);
-          dialog.trigger();
-        }}
-      >
-        <Trans i18nKey="alreadyVoted" defaults="Already voted?" />
-      </Button>
+      {/* Plain muted text: most voters have not voted yet, so it stays out of
+          their way. */}
+      <p className={cn("text-sm", className)}>
+        <button
+          type="button"
+          className="relative rounded-xs text-muted-foreground underline decoration-muted-foreground/40 underline-offset-2 outline-none hover:text-foreground hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          {...dialog.triggerProps}
+          onClick={() => {
+            posthog?.capture("poll_vote:already_voted_click", {
+              poll_id: pollId,
+            });
+            openingRef.current += 1;
+            setSentTo(null);
+            setError(null);
+            setPending(false);
+            dialog.trigger();
+          }}
+        >
+          {/* A fingertip's worth of target around the words on a touch screen. */}
+          <span
+            aria-hidden="true"
+            className="-translate-1/2 absolute top-1/2 left-1/2 pointer-fine:hidden size-[max(100%,3rem)]"
+          />
+          <Trans i18nKey="alreadyVoted" defaults="Already voted?" />
+        </button>
+      </p>
       <Sheet {...dialog.dialogProps}>
         <SheetContent className="sm:max-w-md">
           <SheetHeader>

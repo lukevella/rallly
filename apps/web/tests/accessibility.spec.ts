@@ -28,7 +28,8 @@ async function scan(page: Page) {
           (a) =>
             a.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY,
         )
-        .map((a) => a.finished),
+        // A cancelled animation rejects, and is as settled as a finished one.
+        .map((a) => a.finished.catch(() => undefined)),
     ),
   );
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
