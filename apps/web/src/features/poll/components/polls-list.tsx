@@ -4,16 +4,7 @@ import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { cn } from "@rallly/ui";
 import { Badge } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  useDialog,
-} from "@rallly/ui/dialog";
+import { useDialog } from "@rallly/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -58,11 +49,8 @@ import {
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { showPayWall, useIsFree } from "@/features/billing/client";
 import { ProBadge } from "@/features/billing/components/pro-badge";
-import {
-  closePollAction,
-  deletePollAction,
-  reopenPollAction,
-} from "@/features/poll/actions";
+import { closePollAction, reopenPollAction } from "@/features/poll/actions";
+import { DeletePollDialog } from "@/features/poll/components/delete-poll-dialog";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
 import { PollStatusLabel } from "@/features/poll/components/poll-status-label";
 import {
@@ -143,11 +131,6 @@ function PollRowActions({
   const deletePollDialog = useDialog();
   const duplicateDialog = useDialog();
   // The actions refresh the server rendered list and status counts.
-  const deletePoll = useMutation(
-    mutationOptions(deletePollAction, {
-      onSuccess: () => forget(id),
-    }),
-  );
   const closePoll = useMutation(mutationOptions(closePollAction));
   const reopenPoll = useMutation(mutationOptions(reopenPollAction));
   return (
@@ -268,51 +251,12 @@ function PollRowActions({
         pollTitle={title}
         {...duplicateDialog.dialogProps}
       />
-      <Dialog {...deletePollDialog.dialogProps}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              <Trans i18nKey="deletePoll" />
-            </DialogTitle>
-            <DialogDescription>
-              <Trans
-                i18nKey="deletePollPrompt"
-                defaults="Are you sure you want to delete <b>{title}</b>?"
-                values={{ title }}
-                components={{
-                  b: <b className="font-semibold" />,
-                }}
-              />
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button />}>
-              <Trans i18nKey="cancel" />
-            </DialogClose>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                deletePollDialog.dismiss();
-                toast.promise(deletePoll.mutateAsync({ pollId: id }), {
-                  loading: <Trans i18nKey="loading" defaults="Loading..." />,
-                  success: (
-                    <Trans i18nKey="pollDeleted" defaults="Poll deleted" />
-                  ),
-                  error: (
-                    <Trans
-                      i18nKey="pollDeleteError"
-                      defaults="Failed to delete poll"
-                    />
-                  ),
-                });
-              }}
-              loading={deletePoll.isPending}
-            >
-              <Trans i18nKey="delete" />
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeletePollDialog
+        pollId={id}
+        title={title}
+        onDeleted={() => forget(id)}
+        {...deletePollDialog.dialogProps}
+      />
     </div>
   );
 }

@@ -18,19 +18,19 @@ import {
   PlayIcon,
   TrashIcon,
 } from "lucide-react";
-import * as React from "react";
+import type * as React from "react";
 import { Link } from "@/components/link";
 import { showPayWall, useIsFree } from "@/features/billing/client";
 import { ProBadge } from "@/features/billing/components/pro-badge";
 import { closePollAction, reopenPollAction } from "@/features/poll/actions";
 import { usePoll } from "@/features/poll/client";
+import { DeletePollDialog } from "@/features/poll/components/delete-poll-dialog";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
 import {
   getOpenPollLimitRefusal,
   showOpenPollLimit,
 } from "@/features/poll/limit/client";
 import { Trans, useTranslation } from "@/i18n/client";
-import { DeletePollDialog } from "./manage-poll/delete-poll-dialog";
 import { useCsvExporter } from "./manage-poll/use-csv-exporter";
 import { NotificationMenuItem } from "./poll-notifications";
 
@@ -81,7 +81,7 @@ const ManagePoll: React.FunctionComponent<{
   const poll = usePoll();
   const { t } = useTranslation();
 
-  const [showDeletePollDialog, setShowDeletePollDialog] = React.useState(false);
+  const deletePollDialog = useDialog();
   const duplicateDialog = useDialog();
   const isFree = useIsFree();
   const { exportToCsv } = useCsvExporter();
@@ -148,9 +148,7 @@ const ManagePoll: React.FunctionComponent<{
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
-            onClick={() => {
-              setShowDeletePollDialog(true);
-            }}
+            onClick={() => deletePollDialog.trigger()}
           >
             <TrashIcon />
             <Trans i18nKey="delete" />
@@ -158,9 +156,10 @@ const ManagePoll: React.FunctionComponent<{
         </DropdownMenuContent>
       </DropdownMenu>
       <DeletePollDialog
-        urlId={poll.id}
-        open={showDeletePollDialog}
-        onOpenChange={setShowDeletePollDialog}
+        pollId={poll.id}
+        title={poll.title}
+        redirectTo="/polls"
+        {...deletePollDialog.dialogProps}
       />
       <DuplicateDialog
         pollId={poll.id}
