@@ -30,7 +30,7 @@ function SegmentedControl({
       {...props}
     >
       <SelectionIndicator
-        selector="[data-slot=segmented-control-item][data-checked]"
+        selector="[data-checked]"
         attributes={["data-checked"]}
       />
       {children}

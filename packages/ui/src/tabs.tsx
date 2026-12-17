@@ -26,7 +26,7 @@ function TabsList({ className, children, ...props }: TabsPrimitive.List.Props) {
       {...props}
     >
       <SelectionIndicator
-        selector="[data-slot=tabs-trigger][data-active]"
+        selector="[data-active]"
         attributes={["data-active"]}
       />
       {children}
