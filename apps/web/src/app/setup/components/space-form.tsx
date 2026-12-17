@@ -56,6 +56,41 @@ function useSetupFormSchema() {
   }, [t]);
 }
 
+// Back leaves this page, so the form would unmount and lose an unsubmitted
+// draft. It is parked in sessionStorage for the return trip and dropped on
+// submit.
+const draftKey = "setup-space-draft";
+
+const draftSchema = z.object({
+  spaceType: z.enum(["personal", "work"]),
+  organizationName: z.string().max(100),
+  industry: z.enum(industries).nullable(),
+  jobTitle: z.string().max(JOB_TITLE_OTHER_MAX_LENGTH).nullable(),
+});
+
+function readDraft() {
+  try {
+    const raw = sessionStorage.getItem(draftKey);
+    if (!raw) {
+      return null;
+    }
+    const parsed = draftSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(value: z.infer<typeof draftSchema> | null) {
+  try {
+    if (value) {
+      sessionStorage.setItem(draftKey, JSON.stringify(value));
+    } else {
+      sessionStorage.removeItem(draftKey);
+    }
+  } catch {}
+}
+
 function SpaceTypeOption({
   value,
   icon,
@@ -112,6 +147,14 @@ export function SpaceForm({
   // field it stops moving, and what gets stored is whatever they confirmed.
   const industryTouched = React.useRef(false);
 
+  React.useEffect(() => {
+    const draft = readDraft();
+    if (draft) {
+      industryTouched.current = true;
+      form.reset(draft);
+    }
+  }, [form]);
+
   return (
     <Form {...form}>
       <form
@@ -121,6 +164,7 @@ export function SpaceForm({
             // button unlocks (isSuccess stays false) so the user can retry.
             // On success the action refreshes the page, which redirects
             // onward while the button stays loading.
+            writeDraft(null);
             try {
               await setupSpace.mutateAsync(
                 spaceType === "work"
@@ -279,6 +323,7 @@ export function SpaceForm({
           </Button>
           <Link
             href={backHref}
+            onClick={() => writeDraft(form.getValues())}
             className={buttonVariants({ variant: "ghost", size: "lg" })}
           >
             <Trans i18nKey="back" defaults="Back" />
