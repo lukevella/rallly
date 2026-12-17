@@ -216,6 +216,20 @@ export const loadOptionalManagedPoll = cache(async (pollId: string) => {
 });
 
 /**
+ * Who is signed in, when the poll exists but they can't manage it. Null
+ * otherwise: a missing poll keeps the plain 404.
+ */
+export const loadOptionalPollNoAccess = cache(async (pollId: string) => {
+  const result = await resolveAdminPoll(pollId);
+
+  if (result.status !== "forbidden") {
+    return null;
+  }
+
+  return { email: result.user.email };
+});
+
+/**
  * The space's contact groups and which of them the poll's participants are
  * in. Null where contacts aren't offered, or the poll is in another space.
  */

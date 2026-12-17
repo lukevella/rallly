@@ -1,5 +1,10 @@
+"use client";
+
+import { posthog } from "@rallly/posthog/client";
 import { buttonVariants } from "@rallly/ui";
 import { FileSearchIcon } from "lucide-react";
+import { useParams } from "next/navigation";
+import React from "react";
 import {
   EmptyState,
   EmptyStateDescription,
@@ -12,6 +17,15 @@ import { Trans } from "@/i18n/client";
 
 /** A 404 for a poll that doesn't exist or a path under one that doesn't. */
 export function PollNotFound() {
+  const { pollId } = useParams<{ pollId: string }>();
+
+  React.useEffect(() => {
+    posthog?.capture("poll_admin:not_found_view", {
+      poll_id: pollId,
+      reason: "missing",
+    });
+  }, [pollId]);
+
   return (
     <div className="flex flex-1 items-center justify-center">
       <EmptyState>
