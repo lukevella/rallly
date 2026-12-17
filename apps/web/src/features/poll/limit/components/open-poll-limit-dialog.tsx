@@ -103,7 +103,7 @@ function OpenPollLimitContent({
             defaults="Open poll limit reached"
           />
         </DialogTitle>
-        <DialogDescription className="mt-1">
+        <DialogDescription>
           {data.tier === "guest" ? (
             <Trans
               i18nKey="openPollLimitGuestDescription"

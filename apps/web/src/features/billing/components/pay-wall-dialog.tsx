@@ -322,7 +322,7 @@ export function PayWallDialog({
         >
           <div className="flex flex-col p-6">
             <DialogHeader>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3 pr-6 md:pr-0">
                 <div className="flex items-center gap-3">
                   <PageIcon size="sm" color="primary">
                     <SparklesIcon />
