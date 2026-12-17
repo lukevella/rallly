@@ -1200,7 +1200,7 @@ export function AccessibleBallot({
       >
         <div>
           {lockup ?? (
-            <h1 className="text-balance font-semibold text-xl tracking-tight">
+            <h1 className="text-balance font-inter-display font-medium text-2xl tracking-[-0.01em]">
               {poll.title}
             </h1>
           )}

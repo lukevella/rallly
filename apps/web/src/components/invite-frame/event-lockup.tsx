@@ -22,7 +22,7 @@ export function EventLockup({
       <p className="max-w-full truncate text-muted-foreground text-sm">
         {name}
       </p>
-      <h1 className="text-balance font-semibold text-xl tracking-tight">
+      <h1 className="text-balance font-inter-display font-medium text-2xl tracking-[-0.01em]">
         {title}
       </h1>
     </div>
