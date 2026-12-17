@@ -2083,15 +2083,7 @@ export function AccessibleBallot({
                         </AlertDescription>
                       </Alert>
                     ) : null}
-                    {/* Opposite the button it is the alternative to. Below lg
-                        this bar is pinned, so it follows the bar instead. */}
                     <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
-                      {showEditLinkRequest ? (
-                        <RequestEditLink
-                          pollId={ballot.pollId}
-                          className="max-lg:hidden"
-                        />
-                      ) : null}
                       <div
                         className={cn(
                           "flex flex-wrap gap-2 lg:ml-auto lg:flex-nowrap lg:items-center lg:justify-end",
@@ -2156,13 +2148,13 @@ export function AccessibleBallot({
                   </div>
                 </div>
               ) : null}
-              {/* Below lg, after the pinned bar rather than in it, so it only
-                  shows once the options have been read. The bar's negative
-                  margin pulls it up to the button. */}
+              {/* After the pinned bar rather than in it, so it only shows once
+                  the options have been read and never sits over them. Below
+                  lg the bar's negative margin pulls it up to the button. */}
               {showEditLinkRequest ? (
                 <RequestEditLink
                   pollId={ballot.pollId}
-                  className="pt-6 text-center lg:hidden"
+                  className="pt-6 text-center lg:pt-0"
                 />
               ) : null}
             </form>
