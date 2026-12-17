@@ -71,7 +71,7 @@ test.describe("edit time zone", () => {
 
     await pollPage.editOptions();
     const picker = page.getByRole("dialog", { name: "Time zone" });
-    const search = picker.getByPlaceholder("Search time zone…");
+    const search = picker.getByPlaceholder("Search city…");
 
     await page
       .getByRole("button", {
