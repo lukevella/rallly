@@ -900,7 +900,7 @@ test.describe("invite ballot", () => {
 
     await page.getByRole("button", { name: /Change time zone$/ }).click();
     const picker = page.getByRole("dialog", { name: "Time zone" });
-    await picker.getByPlaceholder("Search time zone…").fill("Tokyo");
+    await picker.getByPlaceholder("Search city…").fill("Tokyo");
     await picker.getByRole("option", { name: /^Tokyo/ }).click();
     await expect(picker).toBeHidden();
 
