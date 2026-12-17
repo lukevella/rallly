@@ -3,6 +3,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { InstanceFooterLinks } from "@/components/instance-footer-links";
+import type { InviteFrameAnalytics } from "@/components/invite-frame/analytics";
+import { CollapsibleDescription } from "@/components/invite-frame/collapsible-description";
+import { EventLockup } from "@/components/invite-frame/event-lockup";
+import { InviteFrame } from "@/components/invite-frame/invite-frame";
+import { InviteSettingsMenu } from "@/components/invite-frame/invite-settings-menu";
 import { SessionRefresher } from "@/components/session-refresher";
 import { Spinner } from "@/components/spinner";
 import { loadInstanceBranding } from "@/features/branding/loaders";
@@ -24,14 +29,12 @@ import {
   loadOptionalResponder,
   loadVoteComments,
 } from "@/features/poll/vote/loaders";
+import { SpaceIcon } from "@/features/space/components/space-icon";
 import { getTranslation } from "@/i18n/server";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { AdminBar } from "./components/admin-bar";
-import { CollapsibleDescription } from "./components/collapsible-description";
-import { EventLockup } from "./components/event-lockup";
 import { InviteHelp } from "./components/help/invite-help";
 import { InviteHelpSheet } from "./components/help/invite-help-sheet";
-import { InviteSettingsMenu } from "./components/invite-settings-menu";
 import { OrganizerAccessLink } from "./components/organizer-access-link";
 import { VoteComments, VoteCommentsSheet } from "./components/vote-comments";
 
@@ -147,6 +150,11 @@ async function PageContent({ params, searchParams }: PageProps) {
           },
         ];
 
+  const analytics: InviteFrameAnalytics = {
+    category: "poll_vote",
+    properties: { poll_id: poll.id },
+  };
+
   const pageControls = (
     <>
       <InviteHelpSheet pollId={poll.id}>
@@ -160,7 +168,7 @@ async function PageContent({ params, searchParams }: PageProps) {
           <InviteHelp poll={poll} />
         </Suspense>
       </InviteHelpSheet>
-      <InviteSettingsMenu pollId={poll.id} />
+      <InviteSettingsMenu analytics={analytics} />
     </>
   );
 
@@ -168,17 +176,16 @@ async function PageContent({ params, searchParams }: PageProps) {
     <>
       <SessionRefresher />
       {token ? <InviteOpenRecorder pollId={poll.id} token={token} /> : null}
-      {viewerAccess === "claim" ? (
-        <AdminBar pollId={poll.id} mode="claim" />
-      ) : viewerAccess === "manage" ? (
-        <AdminBar pollId={poll.id} mode={responder ? "member" : "guest"} />
-      ) : null}
-      {/* Positioned so the phone header pins to it, below the host's bar. From
-          lg the card and ballot size to the screen, less the bar's height. */}
-      <div className="relative flex min-h-0 flex-1 flex-col lg:[[data-admin-bar]+&]:[--admin-bar:3rem]">
-        {/* First in the reading order, and outside the cards. */}
-        <header className="flex h-14 shrink-0 items-center lg:h-16">
-          <div className="ml-auto flex shrink-0 items-center gap-1 px-4">
+      <InviteFrame
+        manageAccessBar={
+          viewerAccess === "claim" ? (
+            <AdminBar pollId={poll.id} mode="claim" />
+          ) : viewerAccess === "manage" ? (
+            <AdminBar pollId={poll.id} mode={responder ? "member" : "guest"} />
+          ) : null
+        }
+        controls={
+          <>
             {poll.disableComments ? null : (
               <VoteCommentsSheet pollId={poll.id} count={comments.length}>
                 <VoteComments
@@ -191,80 +198,82 @@ async function PageContent({ params, searchParams }: PageProps) {
               </VoteCommentsSheet>
             )}
             {pageControls}
-          </div>
-        </header>
-        {/* The sidebar, status and answers are cards: stacked on a phone, and
-          inside one card from lg. Main sets its size there: as tall as the
-          screen, and never taller than it is wide. */}
-        <div
-          data-invite-card
-          className="mx-1.5 flex flex-col lg:mx-auto lg:my-auto lg:max-h-[calc(100dvh_-_9rem_-_var(--admin-bar,0px))] lg:w-fit lg:max-w-[calc(100%-2rem)] lg:flex-none lg:shrink lg:overflow-hidden lg:rounded-[1.125rem] lg:border lg:bg-gray-50 lg:p-1.5 lg:shadow-xs dark:lg:bg-card dark:lg:*:[--card:oklch(0.27_0.006_var(--gray-hue))]"
-        >
-          <PollTimeZoneProvider
-            floating={ballot.floating}
-            displayTimeZone={ballot.displayTimeZone}
-          >
-            <AccessibleBallot
-              poll={poll}
-              ballot={ballot}
-              // The link names its invitee, who may not be the signed in user.
-              defaultName={invitee?.name ?? responder?.name}
-              defaultEmail={invitee?.email ?? responder?.email}
-              showCreatePollPrompt={
-                !hideAttribution && isFeatureEnabled("createPollPrompt")
-              }
-              sidebarFooter={
-                hideAttribution ? null : (
-                  <PoweredByLink
-                    pollId={poll.id}
-                    spaceId={poll.spaceId}
-                    placement="sidebar"
-                  />
-                )
-              }
-              lockup={
-                brand ? (
-                  <EventLockup
-                    name={brand.name}
-                    image={brand.image}
-                    title={poll.title}
-                  />
-                ) : null
-              }
-              description={
-                poll.description ? (
-                  <CollapsibleDescription pollId={poll.id}>
-                    <EventMetaDescription
-                      className="mt-4 text-base/7 text-muted-foreground lg:text-sm/6"
-                      content={poll.description}
-                    />
-                  </CollapsibleDescription>
-                ) : null
-              }
+          </>
+        }
+        footer={
+          <>
+            {/* On a phone the attribution comes first; from lg it is at the
+                foot of the sidebar. */}
+            {hideAttribution ? null : (
+              <div className="lg:hidden">
+                <PoweredByLink
+                  pollId={poll.id}
+                  spaceId={poll.spaceId}
+                  placement="footer"
+                />
+              </div>
+            )}
+            {viewerAccess === "recover" ? (
+              <OrganizerAccessLink pollId={poll.id} />
+            ) : null}
+            <InstanceFooterLinks
+              links={links}
+              className="justify-center gap-y-0 [&_a]:inline-flex [&_a]:h-6 [&_a]:items-center [&_a]:text-xs"
             />
-          </PollTimeZoneProvider>
-        </div>
-        {/* Last in the reading order, and outside the cards. On a phone the
-          attribution comes first; from lg it is at the foot of the sidebar. */}
-        <footer className="flex w-full shrink-0 flex-col items-center gap-6 px-4 pt-4 pb-10 text-xs lg:h-20 lg:flex-row lg:justify-center lg:py-0">
-          {hideAttribution ? null : (
-            <div className="lg:hidden">
-              <PoweredByLink
-                pollId={poll.id}
-                spaceId={poll.spaceId}
-                placement="footer"
-              />
-            </div>
-          )}
-          {viewerAccess === "recover" ? (
-            <OrganizerAccessLink pollId={poll.id} />
-          ) : null}
-          <InstanceFooterLinks
-            links={links}
-            className="justify-center gap-y-0 [&_a]:inline-flex [&_a]:h-6 [&_a]:items-center [&_a]:text-xs"
+          </>
+        }
+      >
+        <PollTimeZoneProvider
+          floating={ballot.floating}
+          displayTimeZone={ballot.displayTimeZone}
+        >
+          <AccessibleBallot
+            poll={poll}
+            ballot={ballot}
+            // The link names its invitee, who may not be the signed in user.
+            defaultName={invitee?.name ?? responder?.name}
+            defaultEmail={invitee?.email ?? responder?.email}
+            showCreatePollPrompt={
+              !hideAttribution && isFeatureEnabled("createPollPrompt")
+            }
+            sidebarFooter={
+              hideAttribution ? null : (
+                <PoweredByLink
+                  pollId={poll.id}
+                  spaceId={poll.spaceId}
+                  placement="sidebar"
+                />
+              )
+            }
+            lockup={
+              brand ? (
+                <EventLockup
+                  icon={
+                    <SpaceIcon
+                      name={brand.name}
+                      src={brand.image ?? undefined}
+                      size="lg"
+                      className="size-12"
+                    />
+                  }
+                  name={brand.name}
+                  title={poll.title}
+                />
+              ) : null
+            }
+            description={
+              poll.description ? (
+                <CollapsibleDescription analytics={analytics}>
+                  <EventMetaDescription
+                    className="mt-4 text-base/7 text-muted-foreground lg:text-sm/6"
+                    content={poll.description}
+                  />
+                </CollapsibleDescription>
+              ) : null
+            }
           />
-        </footer>
-      </div>
+        </PollTimeZoneProvider>
+      </InviteFrame>
     </>
   );
 }

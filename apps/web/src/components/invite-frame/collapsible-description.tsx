@@ -1,9 +1,10 @@
 "use client";
 
-import { posthog } from "@rallly/posthog/client";
 import { cn } from "@rallly/ui";
 import * as React from "react";
 import { Trans } from "@/i18n/client";
+import type { InviteFrameAnalytics } from "./analytics";
+import { captureFrameEvent } from "./analytics";
 
 // Matches max-h-36. Content up to one line past it is shown in full: a toggle
 // that reveals a single line costs more than it saves.
@@ -16,10 +17,10 @@ const slackRem = 1.75;
  * way to reveal it.
  */
 export function CollapsibleDescription({
-  pollId,
+  analytics,
   children,
 }: {
-  pollId: string;
+  analytics: InviteFrameAnalytics;
   children: React.ReactNode;
 }) {
   const id = React.useId();
@@ -80,9 +81,7 @@ export function CollapsibleDescription({
           aria-controls={id}
           onClick={() => {
             if (!expanded) {
-              posthog?.capture("poll_vote:description_expand", {
-                poll_id: pollId,
-              });
+              captureFrameEvent(analytics, "description_expand");
             }
             setExpanded(!expanded);
           }}
