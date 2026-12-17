@@ -99,6 +99,7 @@ async function main() {
           return {
             id: inviteId,
             uid: inviteId,
+            token: generateAccessToken(),
             scheduledEventId: eventId,
             inviteeName: inv.inviteeName,
             inviteeEmail: inv.inviteeEmail,

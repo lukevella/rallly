@@ -4,6 +4,7 @@ import { Prisma, prisma } from "@rallly/database";
 import { sendPollInviteEmail } from "@rallly/emails/templates/poll-invite";
 import { createLogger } from "@rallly/logger";
 import { shortUrl } from "@rallly/utils/absolute-url";
+import { generateAccessToken } from "@rallly/utils/nanoid";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
 import { sendsParticipantEmails } from "@/emails/participants";
 import { recordPollActivities } from "@/features/activity/mutations";
@@ -27,7 +28,6 @@ import {
   getPollInvitePath,
   toEmailInviteUsage,
 } from "@/features/poll/invite/utils";
-import { generateAccessToken } from "@/features/poll/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 
 const logger = createLogger("poll/invite/mutations");

@@ -5,6 +5,7 @@ import {
   calendarDateToUTCMidnight,
   getCalendarDate,
 } from "@/lib/datetime/utils";
+import { wallTimeToInstant } from "@/lib/datetime/wall-time";
 import type { Status } from "./schema";
 import type { EventRow } from "./types";
 
@@ -130,25 +131,37 @@ export type EventPhase = "canceled" | "ended" | "inProgress" | "upcoming";
 /**
  * Resolves the registration-relevant phase of an event. Registration is only
  * open while the event is "upcoming"; every other phase blocks it.
+ *
+ * An all-day event is stored as UTC midnights that stand for calendar dates,
+ * so its days begin and end at midnight in its own zone.
  */
 export function getEventPhase({
   status,
   start,
   end,
+  allDay,
+  timeZone,
   now,
 }: {
   status: ScheduledEventStatus;
   start: Date;
   end: Date;
+  allDay: boolean;
+  timeZone: string | null;
   now: Date;
 }): EventPhase {
+  const toInstant = (date: Date) =>
+    allDay
+      ? wallTimeToInstant(date.toISOString().slice(0, 10), timeZone ?? "UTC")
+      : date;
+
   if (status === "canceled") {
     return "canceled";
   }
-  if (now > end) {
+  if (now > toInstant(end)) {
     return "ended";
   }
-  if (now >= start) {
+  if (now >= toInstant(start)) {
     return "inProgress";
   }
   return "upcoming";
@@ -162,6 +175,42 @@ export function isEventFull({
   acceptedCount: number;
 }) {
   return capacity !== null && acceptedCount >= capacity;
+}
+
+export type RegistrationRefusal = "not_found" | "closed" | "full";
+
+/** Why an event can't take another registration right now, or null if it can. */
+export function getRegistrationRefusal({
+  event,
+  acceptedCount,
+  now,
+}: {
+  event: {
+    status: ScheduledEventStatus;
+    start: Date;
+    end: Date;
+    allDay: boolean;
+    timeZone: string | null;
+    deletedAt: Date | null;
+    capacity: number | null;
+    registrationOpen: boolean;
+  } | null;
+  acceptedCount: number;
+  now: Date;
+}): RegistrationRefusal | null {
+  if (!event || event.deletedAt) {
+    return "not_found";
+  }
+  if (
+    !event.registrationOpen ||
+    getEventPhase({ ...event, now }) !== "upcoming"
+  ) {
+    return "closed";
+  }
+  if (isEventFull({ capacity: event.capacity, acceptedCount })) {
+    return "full";
+  }
+  return null;
 }
 
 /**

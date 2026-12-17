@@ -7,6 +7,7 @@ export interface FeatureFlagConfig {
   registration: boolean;
   calendars: boolean;
   conferencing: boolean;
+  events: boolean;
   eventTypes: boolean;
   quickCreate: boolean;
   inProcessRateLimit: boolean;

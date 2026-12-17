@@ -7,7 +7,7 @@ import { screenshotPath } from "./helpers";
 
 const pollId = "screenshot-poll";
 
-// Mirrors generateAccessToken in apps/web/src/features/poll/utils.ts, which
+// Mirrors generateAccessToken in packages/utils/src/nanoid.ts, which
 // this package cannot import. Participant.token has no DB default.
 const generateAccessToken = customAlphabet(
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",

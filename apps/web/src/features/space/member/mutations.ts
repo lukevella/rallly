@@ -20,7 +20,7 @@ import { toDBRole } from "@/features/space/utils";
 const logger = createLogger("space/member/mutations");
 
 function revalidateMembersPage() {
-  revalidatePath("/[locale]/(space)/(dashboard)/members", "page");
+  revalidatePath("/(space)/(dashboard)/members", "page");
 }
 
 /**
