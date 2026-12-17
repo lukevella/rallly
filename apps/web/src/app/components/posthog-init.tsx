@@ -5,10 +5,10 @@ import { getSession } from "@/lib/auth";
 // setup and quick-create pages that mount no UserProvider. Wraps the page
 // content rather than sitting beside it: the session read streams under a
 // Suspense boundary, and a sibling boundary can resolve after the page's
-// own gates have hydrated and run their effects, which posthog-js silently
-// drops when it has not been initialised yet. As an ancestor it always
-// renders first. getSession is request-cached, so the inner gates share
-// this read.
+// own gates have hydrated and run their effects. As an ancestor it always
+// renders first, so the visitor's identity is known before any queued event
+// is sent. getSession is request-cached, so the inner gates share this read.
+// Deferred so the SDK loads after the page, not during its startup.
 export async function PostHogSessionInit({
   children,
 }: {
@@ -18,7 +18,7 @@ export async function PostHogSessionInit({
   const user = session?.user;
 
   return (
-    <PostHogInit distinctId={user && !user.isGuest ? user.id : null}>
+    <PostHogInit distinctId={user && !user.isGuest ? user.id : null} defer>
       {children}
     </PostHogInit>
   );
