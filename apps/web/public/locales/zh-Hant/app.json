@@ -1211,6 +1211,7 @@
   "rsvpCardDescription": "若要參加此活動，請在下方註冊。",
   "rsvpCardTitle": "報名",
   "rsvpNoticeCanceled": "活動已取消",
+  "rsvpNoticeClosed": "報名已截止",
   "rsvpNoticeEnded": "活動已結束",
   "rsvpNoticeFull": "活動額滿",
   "rsvpNoticeInProgress": "活動進行中",

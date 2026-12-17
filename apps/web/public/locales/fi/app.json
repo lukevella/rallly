@@ -1211,6 +1211,7 @@
   "rsvpCardDescription": "Ilmoittaudu alla liittyäksesi tapahtumaan.",
   "rsvpCardTitle": "Ilmoittautuminen",
   "rsvpNoticeCanceled": "Tapahtuma peruttu",
+  "rsvpNoticeClosed": "Ilmoittautuminen on päättynyt",
   "rsvpNoticeEnded": "Tapahtuma päättynyt",
   "rsvpNoticeFull": "Tapahtuma täynnä",
   "rsvpNoticeInProgress": "Tapahtuma käynnissä",

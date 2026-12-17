@@ -1211,6 +1211,7 @@
   "rsvpCardDescription": "For å delta på dette arrangementet, vennligst registrer deg nedenfor.",
   "rsvpCardTitle": "Registrering",
   "rsvpNoticeCanceled": "Arrangement avlyst",
+  "rsvpNoticeClosed": "Registreringen er stengt",
   "rsvpNoticeEnded": "Arrangementet er avsluttet",
   "rsvpNoticeFull": "Arrangementet er fullt",
   "rsvpNoticeInProgress": "Arrangementet pågår",

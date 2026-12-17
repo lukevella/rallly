@@ -1211,6 +1211,7 @@
   "rsvpCardDescription": "Чтобы присоединиться к этому событию, зарегистрируйтесь ниже.",
   "rsvpCardTitle": "Регистрация",
   "rsvpNoticeCanceled": "Событие отменено",
+  "rsvpNoticeClosed": "Регистрация закрыта",
   "rsvpNoticeEnded": "Событие завершено",
   "rsvpNoticeFull": "Событие заполнено",
   "rsvpNoticeInProgress": "Событие в процессе",

@@ -1211,6 +1211,7 @@
   "rsvpCardDescription": "Kérjük, regisztrálj az eseményhez alább!",
   "rsvpCardTitle": "Regisztráció",
   "rsvpNoticeCanceled": "Az eseményt lemondták",
+  "rsvpNoticeClosed": "A jelentkezés lezárult",
   "rsvpNoticeEnded": "Az esemény véget ért",
   "rsvpNoticeFull": "Az esemény megtelt",
   "rsvpNoticeInProgress": "Az esemény már elkezdődött",
