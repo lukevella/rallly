@@ -94,6 +94,7 @@ export function TimeZonePickerButton({
         <DialogContent
           finalFocus={triggerRef}
           size="md"
+          showCloseButton={false}
           className="*:data-[slot=dialog-scroller]:p-0"
         >
           <DialogTitle className="sr-only">
