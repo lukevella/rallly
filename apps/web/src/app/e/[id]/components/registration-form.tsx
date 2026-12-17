@@ -13,6 +13,7 @@ import {
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
 import { useMutation } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { submitRsvpAction } from "@/features/scheduled-event/actions";
@@ -31,6 +32,7 @@ export function RegistrationForm({
   onSuccess: (registration: { name: string; email: string }) => void;
 }) {
   const { t } = useTranslation();
+  const router = useRouter();
   const form = useForm({
     defaultValues: {
       name: "",
@@ -41,7 +43,7 @@ export function RegistrationForm({
   const submitRsvp = useMutation(
     mutationOptions(submitRsvpAction, {
       onSuccess: (data, input) => {
-        if (!data.ok) {
+        if (!data.ok && data.reason === "already_responded") {
           form.setError("email", {
             message: t("eventRegisterAlreadyResponded", {
               defaultValue: "This email has already been used to respond",
@@ -50,7 +52,14 @@ export function RegistrationForm({
           return;
         }
 
-        onSuccess({ name: input.name, email: input.email });
+        // The page rendered with the action's response predates the guest
+        // session the action created, so it doesn't know this visitor yet. On
+        // a refusal, the refreshed page shows why in place of this form.
+        router.refresh();
+
+        if (data.ok) {
+          onSuccess({ name: input.name, email: input.email });
+        }
       },
     }),
   );

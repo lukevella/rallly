@@ -30,10 +30,10 @@ import React from "react";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { AddToCalendarMenuItems } from "@/features/calendars/components/add-to-calendar-menu-items";
 import { NotifyCancellationField } from "@/features/scheduled-event/components/notify-cancellation-field";
-import { isScheduledEventEnabled } from "@/features/scheduled-event/constants";
 import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
 import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useFeatureFlag } from "@/lib/feature-flags/client";
 import { cancelScheduledEventAction } from "../actions";
 
 export function ScheduledEventRowActions({
@@ -46,6 +46,7 @@ export function ScheduledEventRowActions({
   creatorId: string;
 }) {
   const { t } = useTranslation();
+  const isEventsEnabled = useFeatureFlag("events");
   const { data: space, getMemberAbility } = useSpace();
   const canCancel =
     status !== "canceled" &&
@@ -66,7 +67,7 @@ export function ScheduledEventRowActions({
 
   return (
     <div className="relative z-10 flex items-center gap-x-1">
-      {isScheduledEventEnabled && (
+      {isEventsEnabled && (
         <CopyLinkButton
           href={shortUrl(`/e/${eventId}`)}
           className="size-8 rounded-control-sm"

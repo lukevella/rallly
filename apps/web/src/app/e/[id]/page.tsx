@@ -19,7 +19,6 @@ import {
   EventDate,
   EventTimeRange,
 } from "@/features/scheduled-event/components/event-date-time";
-import { isScheduledEventEnabled } from "@/features/scheduled-event/constants";
 import {
   createScheduledEventDTO,
   getEventAcceptedCount,
@@ -33,6 +32,7 @@ import { getLocale } from "@/i18n/server/get-locale";
 import { getSession } from "@/lib/auth";
 import { DeviceDateTimeProvider } from "@/lib/datetime/device";
 import { getDeviceDateTimeConfig } from "@/lib/datetime/server";
+import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import {
   EventDetail,
   EventDetailContent,
@@ -73,7 +73,7 @@ export default async function EventPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  if (!isScheduledEventEnabled) {
+  if (!isFeatureEnabled("events")) {
     notFound();
   }
   const { id } = await params;
@@ -213,6 +213,9 @@ export default async function EventPage({
                   status={event.status}
                   start={event.start}
                   end={event.end}
+                  allDay={event.allDay}
+                  timeZone={event.timeZone}
+                  registrationOpen={event.registrationOpen}
                   capacity={event.capacity}
                   acceptedCount={acceptedCount}
                 />

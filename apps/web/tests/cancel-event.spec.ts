@@ -97,4 +97,32 @@ test.describe("Canceling an event", () => {
     expect(status).toBe("canceled");
     await page.context().close();
   });
+
+  // The flag is read in the browser here: a full page load would show the
+  // server's answer instead.
+  test("the events list offers the event page link after an in-app navigation", async ({
+    page,
+  }) => {
+    const { user, email } = await createUser("Link Creator");
+    const space = await prisma.space.findFirstOrThrow({
+      where: { ownerId: user.id },
+    });
+    const title = `Workshop ${runId}`;
+    await prisma.scheduledEvent.create({
+      data: {
+        uid: `${randomUUID()}@rallly.co`,
+        userId: user.id,
+        spaceId: space.id,
+        title,
+        start: fromNow({ days: 1, startOfHour: true }),
+        end: fromNow({ days: 2, startOfHour: true }),
+      },
+    });
+
+    await loginWithEmail(page, { email });
+    await page.goto("/polls");
+    await page.getByRole("link", { name: "Home", exact: true }).click();
+    await expect(page.getByText(title)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
+  });
 });

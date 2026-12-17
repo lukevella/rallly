@@ -1,4 +1,3 @@
-import { customAlphabet } from "nanoid";
 import type { DateTimeOption } from "@/features/poll/components/forms/poll-options-form/types";
 import type { VoteType } from "@/features/poll/constants";
 import type { PollComment } from "@/features/poll/types";
@@ -10,17 +9,10 @@ import {
 } from "@/lib/datetime/wall-time";
 import { encodeDateOption } from "@/lib/utils/date-time-utils";
 
-// Alphanumeric only: url safe with no linkifier edge cases. 32 chars is the
-// floor documented on Participant.token and PollInvite.token.
 /** Trimmed and lowercased, so addresses compare regardless of how they were typed. */
 export function normalizeEmail(value: string) {
   return value.trim().toLowerCase();
 }
-
-export const generateAccessToken = customAlphabet(
-  "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
-  32,
-);
 
 export function filterParticipantsByVote<
   T extends { votes: { optionId: string; type: VoteType }[] },

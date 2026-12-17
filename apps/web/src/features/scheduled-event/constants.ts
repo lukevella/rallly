@@ -1,4 +1,4 @@
-export const isScheduledEventEnabled =
+export const isEventsEnabled =
   process.env.NODE_ENV === "development" ||
   process.env.SCHEDULED_EVENTS_ENABLED === "true";
 

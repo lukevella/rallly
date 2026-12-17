@@ -22,7 +22,7 @@ const timeZone = "Europe/London";
 
 const pollId = "screenshot-participant-guide";
 
-// Mirrors generateAccessToken in apps/web/src/features/poll/utils.ts, which
+// Mirrors generateAccessToken in packages/utils/src/nanoid.ts, which
 // this package cannot import. Participant.token has no DB default.
 const generateAccessToken = customAlphabet(
   "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",

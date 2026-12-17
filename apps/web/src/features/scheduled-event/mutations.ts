@@ -5,7 +5,7 @@ import { Prisma, prisma } from "@rallly/database";
 import { sendEventCanceledEmail } from "@rallly/emails/templates/event-canceled";
 import { sendFinalizeParticipantEmail } from "@rallly/emails/templates/finalized-participant";
 import { shortUrl } from "@rallly/utils/absolute-url";
-import { nanoid } from "@rallly/utils/nanoid";
+import { generateAccessToken, nanoid } from "@rallly/utils/nanoid";
 import { Effect } from "effect";
 import type { ParticipationStatus } from "ics";
 import { updateTag } from "next/cache";
@@ -24,8 +24,14 @@ import { formatLocationText } from "@/features/location/utils";
 import { scheduledEventTag } from "@/features/scheduled-event/constants";
 import { createIcsEvent } from "@/lib/utils/ics";
 import { getInviteEmailData } from "./data";
-import { formatEventDateTime } from "./utils";
+import type { RegistrationRefusal } from "./utils";
+import { formatEventDateTime, getRegistrationRefusal } from "./utils";
 
+/**
+ * Registers someone, unless the event is closed or full. The event row is
+ * locked first, so registrations for the last space take turns and a host
+ * closing the event or lowering the limit can't land in between.
+ */
 export async function createRsvp({
   eventId,
   name,
@@ -46,24 +52,62 @@ export async function createRsvp({
   locale?: string;
   timeZone?: string;
 }) {
-  let invite: { uid: string };
+  let result:
+    | { ok: true; inviteUid: string }
+    | { ok: false; reason: RegistrationRefusal };
   try {
     // The unique (scheduledEventId, inviteeEmail) index makes this atomic: a
     // concurrent duplicate fails with P2002 instead of racing past a prior
     // existence check.
-    invite = await prisma.scheduledEventInvite.create({
-      data: {
-        uid: nanoid(),
-        scheduledEventId: eventId,
-        inviteeName: name,
-        inviteeEmail: email,
-        inviteeId,
-        inviteeLocale: locale,
-        inviteeTimeZone: timeZone,
-        status,
+    result = await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM scheduled_events WHERE id = ${eventId} FOR UPDATE`;
+
+        // Separate statements, so they see what committed while this one
+        // waited for the lock.
+        const event = await tx.scheduledEvent.findUnique({
+          where: { id: eventId },
+          select: {
+            status: true,
+            start: true,
+            end: true,
+            allDay: true,
+            timeZone: true,
+            deletedAt: true,
+            capacity: true,
+            registrationOpen: true,
+          },
+        });
+        const acceptedCount = await tx.scheduledEventInvite.count({
+          where: { scheduledEventId: eventId, status: "accepted" },
+        });
+        const reason = getRegistrationRefusal({
+          event,
+          acceptedCount,
+          now: new Date(),
+        });
+        if (reason) {
+          return { ok: false, reason } as const;
+        }
+
+        const invite = await tx.scheduledEventInvite.create({
+          data: {
+            uid: nanoid(),
+            token: generateAccessToken(),
+            scheduledEventId: eventId,
+            inviteeName: name,
+            inviteeEmail: email,
+            inviteeId,
+            inviteeLocale: locale,
+            inviteeTimeZone: timeZone,
+            status,
+          },
+          select: { uid: true },
+        });
+        return { ok: true, inviteUid: invite.uid } as const;
       },
-      select: { uid: true },
-    });
+      { timeout: 10_000 },
+    );
   } catch (e) {
     if (
       e instanceof Prisma.PrismaClientKnownRequestError &&
@@ -74,9 +118,11 @@ export async function createRsvp({
     throw e;
   }
 
-  updateTag(scheduledEventTag(eventId));
+  if (result.ok) {
+    updateTag(scheduledEventTag(eventId));
+  }
 
-  return { ok: true, inviteUid: invite.uid } as const;
+  return result;
 }
 
 export async function cancelRsvp({ inviteUid }: { inviteUid: string }) {

@@ -1211,6 +1211,7 @@
   "rsvpCardDescription": "To join this event, please register below.",
   "rsvpCardTitle": "Registration",
   "rsvpNoticeCanceled": "Event canceled",
+  "rsvpNoticeClosed": "Registration closed",
   "rsvpNoticeEnded": "Event ended",
   "rsvpNoticeFull": "Event full",
   "rsvpNoticeInProgress": "Event in progress",

@@ -19,6 +19,8 @@ const HOST_EMAIL = "rsvp-email-host@rallly.co";
 const EVENT_ID = "rsvp-email-event";
 const EVENT_UID = "rsvp-email-event-uid";
 const EVENT_TITLE = "RSVP Email Test Event";
+// The dialog says "registered"; the page says "going" once it refreshes.
+const REGISTERED = /You're (registered|going)/;
 
 // Next year, September to dodge DST in the seeded zone.
 const YEAR = new Date().getFullYear() + 1;
@@ -55,6 +57,7 @@ async function seed() {
       start: EVENT_START,
       end: EVENT_END,
       allDay: false,
+      registrationOpen: true,
     },
   });
 }
@@ -102,7 +105,7 @@ test.describe("RSVP confirmation email", () => {
     await register(page, { name: "Attendee One", email });
 
     // Confirmation of success in the UI before we look at the email.
-    await expect(page.getByText("You're registered")).toBeVisible();
+    await expect(page.getByText(REGISTERED)).toBeVisible();
 
     const { email: message } = await captureOne(email);
     expect(message.Subject).toBe(`You responded to ${EVENT_TITLE}`);
@@ -135,6 +138,7 @@ test.describe("RSVP confirmation email", () => {
     expect(invite.status).toBe("accepted");
     expect(invite.inviteeLocale).toBe("en");
     expect(invite.inviteeTimeZone).toBe("America/New_York");
+    expect(invite.token).toMatch(/^[0-9A-Za-z]{32}$/);
 
     await context.close();
   });
@@ -148,7 +152,7 @@ test.describe("RSVP confirmation email", () => {
     const firstContext = await browser.newContext({ locale: "en-US" });
     const firstPage = await firstContext.newPage();
     await register(firstPage, { name: "Attendee Two", email });
-    await expect(firstPage.getByText("You're registered")).toBeVisible();
+    await expect(firstPage.getByText(REGISTERED)).toBeVisible();
     await captureOne(email); // first email arrives
     await firstContext.close();
 

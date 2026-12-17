@@ -28,6 +28,7 @@ export function getPublicScheduledEvent(id: string) {
       status: true,
       deletedAt: true,
       capacity: true,
+      registrationOpen: true,
       hideAttendees: true,
       userId: true,
       spaceId: true,
