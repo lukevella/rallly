@@ -93,20 +93,32 @@ export function JobTitleSelect({
   onValueChange,
   disabled,
   id,
+  defaultDeclined = false,
+  defaultOther,
+  onOtherChange,
 }: {
   value?: string | null;
   onValueChange: (value: string | null) => void;
   disabled?: boolean;
   id?: string;
+  /** Restores a "Prefer not to say" picked earlier, which the value can't. */
+  defaultDeclined?: boolean;
+  /**
+   * Restores "Other" picked earlier. Its text can match a picklist key, or be
+   * empty, so the value alone can't say it was Other.
+   */
+  defaultOther?: boolean;
+  onOtherChange?: (isOther: boolean) => void;
 }) {
   const { t } = useTranslation();
 
-  const startsCustom = Boolean(value) && !isPicklistValue(value as string);
+  const startsCustom =
+    defaultOther ?? (Boolean(value) && !isPicklistValue(value as string));
 
   // The text lives here rather than in the stored value so clearing the input
   // doesn't collapse the selection back to "nothing chosen".
   const [otherText, setOtherText] = React.useState(
-    startsCustom ? (value as string) : "",
+    startsCustom && value && value !== "other" ? value : "",
   );
 
   // "Other" is held as its own state rather than derived from the value.
@@ -115,10 +127,16 @@ export function JobTitleSelect({
   // unmounted the input mid-keystroke, silently discarding what was typed.
   const [isOther, setIsOther] = React.useState(startsCustom);
 
-  // Unset renders the placeholder rather than "Prefer not to say" — an
-  // untouched optional field hasn't been answered either way, and the opt-out
-  // item exists to clear a value that was set.
-  const selected = isOther ? "other" : (value ?? null);
+  // Both "never answered" and "prefer not to say" store null, so the choice
+  // to decline is held here: without it, picking the opt-out on an unset
+  // field shows the placeholder again and looks like nothing happened.
+  const [declined, setDeclined] = React.useState(defaultDeclined);
+
+  // Unset renders the placeholder rather than "Prefer not to say": an
+  // untouched optional field hasn't been answered either way.
+  const selected = isOther
+    ? "other"
+    : (value ?? (declined ? NONE_VALUE : null));
 
   return (
     <div className="space-y-2">
@@ -136,6 +154,8 @@ export function JobTitleSelect({
         value={selected}
         onValueChange={(next) => {
           setIsOther(next === "other");
+          onOtherChange?.(next === "other");
+          setDeclined(next === NONE_VALUE);
 
           if (next === NONE_VALUE) {
             onValueChange(null);

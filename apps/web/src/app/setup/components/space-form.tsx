@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
-import { passwordManagerIgnoreProps } from "@rallly/ui";
+import { buttonVariants, passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import {
   Form,
@@ -14,37 +14,26 @@ import {
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
 import { RadioGroup, RadioGroupItem } from "@rallly/ui/radio-group";
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-} from "@rallly/ui/segmented-control";
 import { useMutation } from "@tanstack/react-query";
 import { BriefcaseIcon, UserIcon } from "lucide-react";
 import React from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { setupSpaceAction } from "@/app/setup/actions";
-import { TimeZoneSelect } from "@/components/time-zone-picker/time-zone-select";
+import { Link } from "@/components/link";
+import { OnboardingActions } from "@/components/onboarding-shell";
 import { IndustrySelect } from "@/features/space/components/industry-select";
 import { industries } from "@/features/space/constants";
 import { inferIndustry } from "@/features/space/utils";
 import { JobTitleSelect } from "@/features/user/components/job-title-select";
 import { JOB_TITLE_OTHER_MAX_LENGTH } from "@/features/user/constants";
 import { Trans, useTranslation } from "@/i18n/client";
-import { authClient } from "@/lib/auth-client";
-import { getLocaleDefaults } from "@/lib/datetime/locales";
-import type { TimeFormat } from "@/lib/datetime/types";
-import { useLocale } from "@/lib/locale/client";
-import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 
 function useSetupFormSchema() {
   const { t } = useTranslation();
   return React.useMemo(() => {
     return z
       .object({
-        name: z.string().min(1).max(100),
-        timeZone: z.string().min(1),
-        timeFormat: z.enum(["hours12", "hours24"]),
         spaceType: z.enum(["personal", "work"]),
         organizationName: z.string().max(100),
         // Both optional: a required field against a guessed taxonomy forces
@@ -59,12 +48,55 @@ function useSetupFormSchema() {
           data.organizationName.trim().length > 0,
         {
           path: ["organizationName"],
-          message: t("organizationNameRequired", {
-            defaultValue: "Organization name is required",
+          message: t("setupOrganizationNameMissing", {
+            defaultValue: "Enter your organization's name",
           }),
         },
       );
   }, [t]);
+}
+
+// Back leaves this page, so the form would unmount and lose an unsubmitted
+// draft. It is parked in sessionStorage for the return trip and dropped on
+// submit. It is checked for shape only: the form validates on submit, so an
+// over-long name still comes back to be corrected.
+const draftKey = "setup-space-draft";
+
+const draftSchema = z.object({
+  spaceType: z.enum(["personal", "work"]),
+  organizationName: z.string(),
+  industry: z.enum(industries).nullable(),
+  jobTitle: z.string().nullable(),
+  // "Prefer not to say" stores null like an unanswered field, so the choice
+  // travels separately.
+  industryDeclined: z.boolean().default(false),
+  jobTitleDeclined: z.boolean().default(false),
+  jobTitleOther: z.boolean().default(false),
+});
+
+type Draft = z.infer<typeof draftSchema>;
+
+function readDraft() {
+  try {
+    const raw = sessionStorage.getItem(draftKey);
+    if (!raw) {
+      return null;
+    }
+    const parsed = draftSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(value: Draft | null) {
+  try {
+    if (value) {
+      sessionStorage.setItem(draftKey, JSON.stringify(value));
+    } else {
+      sessionStorage.removeItem(draftKey);
+    }
+  } catch {}
 }
 
 function SpaceTypeOption({
@@ -80,7 +112,7 @@ function SpaceTypeOption({
   return (
     <label
       htmlFor={id}
-      className="group flex h-9 cursor-pointer items-center gap-2 rounded-control border border-input bg-card px-3 text-sm transition-colors hover:bg-accent has-data-checked:border-primary has-data-checked:bg-primary/5"
+      className="group flex h-10 cursor-pointer items-center gap-2 rounded-control border border-input bg-card px-3 text-sm transition-colors hover:bg-accent has-data-checked:border-primary has-data-checked:bg-primary/5"
     >
       <span className="text-muted-foreground group-has-data-checked:text-primary">
         {icon}
@@ -91,15 +123,11 @@ function SpaceTypeOption({
   );
 }
 
-export function SetupForm({
-  defaultName,
-  defaultTimeZone,
-  defaultTimeFormat,
+export function SpaceForm({
   email,
+  backHref,
 }: {
-  defaultName: string;
-  defaultTimeZone?: string;
-  defaultTimeFormat?: TimeFormat;
+  backHref: string;
   /**
    * Only used to guess an industry. The server runs the same classifier on
    * the way in, so nothing here is trusted — this just lets the guess follow
@@ -108,16 +136,12 @@ export function SetupForm({
   email: string;
 }) {
   const { t } = useTranslation();
-  const { locale } = useLocale();
   const schema = useSetupFormSchema();
   const setupSpace = useMutation(mutationOptions(setupSpaceAction));
 
   const form = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
-      name: defaultName,
-      timeZone: defaultTimeZone || getBrowserTimeZone(),
-      timeFormat: defaultTimeFormat ?? getLocaleDefaults(locale).timeFormat,
       spaceType: "personal" as const,
       organizationName: "",
       industry: inferIndustry({ email, organizationName: "" }) ?? null,
@@ -130,38 +154,43 @@ export function SetupForm({
   // The inferred value is a prefill, not an answer: once the user touches the
   // field it stops moving, and what gets stored is whatever they confirmed.
   const industryTouched = React.useRef(false);
+  const declined = React.useRef({ industry: false, jobTitle: false });
+  const jobTitleOther = React.useRef(false);
+
+  // The selects keep some state of their own (the opt-out, a custom role),
+  // so a restored draft remounts them to start from it.
+  const [restored, setRestored] = React.useState<Draft | null>(null);
+
+  React.useEffect(() => {
+    const draft = readDraft();
+    if (draft) {
+      const {
+        industryDeclined,
+        jobTitleDeclined,
+        jobTitleOther: other,
+        ...values
+      } = draft;
+      jobTitleOther.current = other;
+      industryTouched.current = true;
+      declined.current = {
+        industry: industryDeclined,
+        jobTitle: jobTitleDeclined,
+      };
+      form.reset(values);
+      setRestored(draft);
+    }
+  }, [form]);
 
   return (
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(
-          async ({
-            name,
-            timeZone,
-            timeFormat,
-            spaceType,
-            organizationName,
-            industry,
-            jobTitle,
-          }) => {
-            const res = await authClient.updateUser({
-              name,
-              timeZone,
-              timeFormat,
-              locale,
-            });
-
-            if (res.error) {
-              form.setError("root", {
-                message: res.error.message,
-              });
-              return;
-            }
-
+          async ({ spaceType, organizationName, industry, jobTitle }) => {
             // Server errors surface through the global mutation toast; the
             // button unlocks (isSuccess stays false) so the user can retry.
             // On success the action refreshes the page, which redirects
             // onward while the button stays loading.
+            writeDraft(null);
             try {
               await setupSpace.mutateAsync(
                 spaceType === "work"
@@ -180,95 +209,11 @@ export function SetupForm({
       >
         <FormField
           control={form.control}
-          name="name"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>
-                <Trans i18nKey="name" defaults="Name" />
-              </FormLabel>
-              <FormControl>
-                <Input
-                  {...field}
-                  autoComplete="name"
-                  {...passwordManagerIgnoreProps}
-                  placeholder={t("namePlaceholder", {
-                    defaultValue: "Jessie Smith",
-                  })}
-                  disabled={form.formState.isSubmitting}
-                  autoFocus={true}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <div className="grid grid-cols-2 gap-2">
-          <FormField
-            control={form.control}
-            name="timeZone"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  <Trans i18nKey="timeZone" defaults="Time zone" />
-                </FormLabel>
-                <FormControl>
-                  <TimeZoneSelect
-                    // The combobox input group is h-8 by default; match the
-                    // h-9 controls in the rest of the form
-                    className="min-w-0 [&_[data-slot=input-group]]:h-9"
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    disabled={form.formState.isSubmitting}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="timeFormat"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  <Trans i18nKey="timeFormat" defaults="Time format" />
-                </FormLabel>
-                <FormControl>
-                  <SegmentedControl
-                    className="w-full"
-                    value={field.value}
-                    onValueChange={field.onChange}
-                    disabled={form.formState.isSubmitting}
-                  >
-                    <SegmentedControlItem
-                      value="hours12"
-                      className="flex-1 px-3 font-medium text-sm"
-                    >
-                      <Trans i18nKey="12h" defaults="12-hour" />
-                    </SegmentedControlItem>
-                    <SegmentedControlItem
-                      value="hours24"
-                      className="flex-1 px-3 font-medium text-sm"
-                    >
-                      <Trans i18nKey="24h" defaults="24-hour" />
-                    </SegmentedControlItem>
-                  </SegmentedControl>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-        <FormField
-          control={form.control}
           name="spaceType"
           render={({ field }) => (
             <FormItem>
               <FormLabel>
-                <Trans
-                  i18nKey="spaceTypeLabel"
-                  defaults="What will you be using it for?"
-                />
+                <Trans i18nKey="setupSpaceAudience" defaults="Who is it for?" />
               </FormLabel>
               <FormControl>
                 <RadioGroup
@@ -352,10 +297,13 @@ export function SetupForm({
                   </FormLabel>
                   <FormControl>
                     <IndustrySelect
+                      key={restored ? "restored" : "initial"}
                       id="industry"
                       value={field.value}
+                      defaultDeclined={restored?.industryDeclined}
                       onValueChange={(value) => {
                         industryTouched.current = true;
+                        declined.current.industry = value === null;
                         field.onChange(value);
                       }}
                       disabled={form.formState.isSubmitting}
@@ -378,9 +326,18 @@ export function SetupForm({
                   </FormLabel>
                   <FormControl>
                     <JobTitleSelect
+                      key={restored ? "restored" : "initial"}
                       id="jobTitle"
                       value={field.value}
-                      onValueChange={field.onChange}
+                      defaultDeclined={restored?.jobTitleDeclined}
+                      defaultOther={restored?.jobTitleOther}
+                      onOtherChange={(isOther) => {
+                        jobTitleOther.current = isOther;
+                      }}
+                      onValueChange={(value) => {
+                        declined.current.jobTitle = value === null;
+                        field.onChange(value);
+                      }}
                       disabled={form.formState.isSubmitting}
                     />
                   </FormControl>
@@ -393,17 +350,30 @@ export function SetupForm({
         {form.formState.errors.root?.message ? (
           <FormMessage>{form.formState.errors.root.message}</FormMessage>
         ) : null}
-        <div className="mt-6">
+        <OnboardingActions>
           <Button
             type="submit"
             variant="primary"
             size="lg"
             loading={form.formState.isSubmitting || setupSpace.isSuccess}
-            className="w-full"
           >
-            <Trans i18nKey="continue" defaults="Continue" />
+            <Trans i18nKey="getStarted" defaults="Get started" />
           </Button>
-        </div>
+          <Link
+            href={backHref}
+            onClick={() =>
+              writeDraft({
+                ...form.getValues(),
+                industryDeclined: declined.current.industry,
+                jobTitleDeclined: declined.current.jobTitle,
+                jobTitleOther: jobTitleOther.current,
+              })
+            }
+            className={buttonVariants({ variant: "ghost", size: "lg" })}
+          >
+            <Trans i18nKey="back" defaults="Back" />
+          </Link>
+        </OnboardingActions>
       </form>
     </Form>
   );
