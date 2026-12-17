@@ -73,3 +73,66 @@ export const zoomDeauthorizationPayloadSchema = z.object({
   user_id: z.string().min(1),
   deauthorization_time: z.iso.datetime(),
 });
+
+// Provider API responses, parsed in service.ts.
+
+export const zoomMeetingResponseSchema = z.object({
+  id: z.number(),
+  join_url: z.url(),
+  password: z.string().optional(),
+});
+
+export type ZoomMeetingResponse = z.infer<typeof zoomMeetingResponseSchema>;
+
+export const meetSpaceResponseSchema = z.object({
+  meetingUri: z.url(),
+  meetingCode: z.string().optional(),
+});
+
+export type MeetSpaceResponse = z.infer<typeof meetSpaceResponseSchema>;
+
+export const teamsMeetingResponseSchema = z.object({
+  joinWebUrl: z.url(),
+  joinMeetingIdSettings: z
+    .object({
+      joinMeetingId: z.string().nullish(),
+      passcode: z.string().nullish(),
+    })
+    .nullish(),
+});
+
+export type TeamsMeetingResponse = z.infer<typeof teamsMeetingResponseSchema>;
+
+export const webexMeetingResponseSchema = z.object({
+  webLink: z.url(),
+  meetingNumber: z.string().nullish(),
+  password: z.string().nullish(),
+});
+
+export type WebexMeetingResponse = z.infer<typeof webexMeetingResponseSchema>;
+
+// The meeting Rallly creates and deletes to check an account at connect time.
+export const teamsMeetingProbeResponseSchema = z.object({
+  id: z.string().min(1),
+});
+
+export const googleErrorSchema = z.object({
+  response: z.object({
+    status: z.number(),
+    data: z
+      .object({
+        // The token endpoint names the error; the APIs describe it.
+        error: z.union([
+          z.string(),
+          z.object({
+            status: z.string().optional(),
+            details: z
+              .array(z.object({ reason: z.string().optional() }))
+              .optional(),
+          }),
+        ]),
+      })
+      .optional()
+      .catch(undefined),
+  }),
+});

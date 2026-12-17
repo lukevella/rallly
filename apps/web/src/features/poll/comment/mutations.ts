@@ -1,8 +1,8 @@
 import "server-only";
 
 import { prisma } from "@rallly/database";
+import { MAX_COMMENT_AUTHOR_NAME_LENGTH } from "@/features/poll/constants";
 import { revalidatePollPages } from "@/features/poll/mutations";
-import { MAX_COMMENT_AUTHOR_NAME_LENGTH } from "@/features/poll/schema";
 
 type CommentRefusal = "notFound" | "disabled";
 

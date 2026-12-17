@@ -61,7 +61,7 @@ import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
 import {
   MAX_COMMENT_AUTHOR_NAME_LENGTH,
   MAX_COMMENT_LENGTH,
-} from "@/features/poll/schema";
+} from "@/features/poll/constants";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { RelativeTime } from "@/lib/datetime/relative-time";

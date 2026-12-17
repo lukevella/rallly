@@ -1,7 +1,7 @@
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { toRuntimeCanonicalIanaId } from "@/lib/datetime/iana-id";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
-import { toRuntimeCanonicalIanaId } from "@/lib/utils/timezone-schema";
 import { render, screen, within } from "@/test/test-utils";
 
 import { TimeZoneSelect } from "./time-zone-select";

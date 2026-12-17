@@ -133,7 +133,7 @@ import { logger } from "@rallly/logger";
 import { after } from "next/server";
 import { hashApiKey, verifyApiKey } from "@/features/api-keys/utils";
 import { moderateContent } from "@/features/moderation/mutations";
-import { MAX_POLL_TITLE_LENGTH } from "@/features/poll/schema";
+import { MAX_POLL_TITLE_LENGTH } from "@/features/poll/constants";
 import { MAX_SLOT_GENERATION_DAYS } from "@/lib/datetime/slot-generator";
 import { redis } from "@/lib/kv";
 import type { FakeRedis } from "../../middleware/fake-redis";

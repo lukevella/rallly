@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { contactGroupFormSchema } from "@/features/contact/group/schema";
-import { MAX_RESPONSE_NOTE_LENGTH } from "@/features/poll/schema";
+import { MAX_RESPONSE_NOTE_LENGTH } from "@/features/poll/constants";
 
 // Whitespace-only notes collapse to undefined so no empty string is persisted.
 export const responseNoteInput = z

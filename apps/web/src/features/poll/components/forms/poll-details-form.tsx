@@ -14,7 +14,7 @@ import {
   ConferencingField,
   ConferencingProviderMenuItems,
 } from "@/features/conferencing/components/conferencing-field";
-import { MAX_POLL_DESCRIPTION_LENGTH } from "@/features/poll/schema";
+import { MAX_POLL_DESCRIPTION_LENGTH } from "@/features/poll/constants";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useFormValidation } from "@/lib/utils/form-validation";
 

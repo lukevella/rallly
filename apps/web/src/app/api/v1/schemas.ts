@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { pollConferencingSchema } from "@/features/conferencing/schema";
-import { MAX_POLL_TITLE_LENGTH } from "@/features/poll/schema";
+import { MAX_POLL_TITLE_LENGTH } from "@/features/poll/constants";
 import {
   hasTzOffset,
   MAX_SLOT_GENERATION_DAYS,
