@@ -51,6 +51,7 @@ import { PollConferencingSummary } from "@/features/conferencing/components/poll
 import { PollTimesScope, usePollTimeZone } from "@/features/poll/client";
 import { PollTimeZoneNote } from "@/features/poll/components/poll-time-zone-note";
 import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
+import { MAX_RESPONSE_NOTE_LENGTH } from "@/features/poll/constants";
 import type { FailureDetail } from "@/features/poll/invite/client";
 import {
   ensureSession,
@@ -84,7 +85,6 @@ import {
   renameParticipantAction,
   updateParticipantVotesAction,
 } from "@/features/poll/participant/actions";
-import { MAX_RESPONSE_NOTE_LENGTH } from "@/features/poll/schema";
 import type { PollDetails } from "@/features/poll/types";
 import { TimeFormatSwitcher } from "@/features/poll/vote/components/time-format-switcher";
 import {

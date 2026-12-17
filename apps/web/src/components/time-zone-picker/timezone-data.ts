@@ -1,9 +1,9 @@
-import { detectBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import {
   getIanaIdAliases,
   normalizeLegacyIanaId,
   toRuntimeCanonicalIanaId,
-} from "@/lib/utils/timezone-schema";
+} from "@/lib/datetime/iana-id";
+import { detectBrowserTimeZone } from "@/lib/utils/date-time-utils";
 
 /**
  * Engines without `Intl.supportedValuesOf` (Chrome < 99, Safari < 15.4 and

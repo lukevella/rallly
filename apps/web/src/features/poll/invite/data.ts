@@ -15,8 +15,8 @@ import {
 import { getInstancePolicy } from "@/features/instance-policy/data";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { FREE_EMAIL_INVITES_SINCE, INVITE_SUGGESTION_LIMIT } from "./constants";
+import { rankEmails, toInviteeName, toInviteSuggestions } from "./email/utils";
 import type { BallotSource, InviteSuggestions, PollInvitee } from "./types";
-import { rankEmails, toInviteeName, toInviteSuggestions } from "./utils";
 
 /**
  * What the owner has spent of their free email invites, across every free

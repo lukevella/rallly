@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkTeamsCanHostMeetings } from "./service";
+import { checkTeamsCanHostMeetings, parseGoogleError } from "./service";
 
 vi.mock("@/env", () => ({ env: {} }));
 
@@ -128,5 +128,62 @@ describe("checkTeamsCanHostMeetings", () => {
       ok: true,
     });
     expect(fetchStub).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("parseGoogleError", () => {
+  it("reads the code of a failed token refresh", () => {
+    const error = Object.assign(new Error("invalid_grant"), {
+      response: {
+        status: 400,
+        data: {
+          error: "invalid_grant",
+          error_description: "Token has been expired or revoked.",
+        },
+      },
+    });
+    expect(parseGoogleError(error)).toEqual({
+      status: 400,
+      code: "invalid_grant",
+    });
+  });
+
+  it("reads the code and reason of a refused API call", () => {
+    const error = Object.assign(new Error("Permission denied"), {
+      response: {
+        status: 403,
+        data: {
+          error: {
+            code: 403,
+            message: "Permission denied",
+            status: "PERMISSION_DENIED",
+            details: [
+              { "@type": "type.googleapis.com/google.rpc.Help" },
+              {
+                "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                reason: "SERVICE_DISABLED",
+              },
+            ],
+          },
+        },
+      },
+    });
+    expect(parseGoogleError(error)).toEqual({
+      status: 403,
+      code: "PERMISSION_DENIED",
+      reason: "SERVICE_DISABLED",
+    });
+  });
+
+  it("keeps the status when the body is not a Google error", () => {
+    const error = Object.assign(new Error("Bad gateway"), {
+      response: { status: 502, data: "<html></html>" },
+    });
+    expect(parseGoogleError(error)).toEqual({ status: 502 });
+  });
+
+  it("returns null for an error that carries no response", () => {
+    expect(parseGoogleError(new Error("network"))).toBeNull();
+    expect(parseGoogleError(undefined)).toBeNull();
   });
 });

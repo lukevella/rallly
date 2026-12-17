@@ -2,7 +2,7 @@ import * as z from "zod";
 import {
   MAX_COMMENT_AUTHOR_NAME_LENGTH,
   MAX_COMMENT_LENGTH,
-} from "@/features/poll/schema";
+} from "@/features/poll/constants";
 
 export const addCommentSchema = z.object({
   pollId: z.string(),

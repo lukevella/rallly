@@ -36,7 +36,7 @@ import {
   useEditToken,
 } from "@/features/poll/components/mutations";
 import VoteIcon from "@/features/poll/components/vote-icon";
-import { MAX_RESPONSE_NOTE_LENGTH } from "@/features/poll/schema";
+import { MAX_RESPONSE_NOTE_LENGTH } from "@/features/poll/constants";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTimeConfig } from "@/lib/datetime/client";

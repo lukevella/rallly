@@ -1,4 +1,4 @@
-import { getIanaIdAliases } from "@/lib/utils/timezone-schema";
+import { getIanaIdAliases } from "@/lib/datetime/iana-id";
 
 /**
  * Zones whose rules changed recently enough that engines disagree about them.

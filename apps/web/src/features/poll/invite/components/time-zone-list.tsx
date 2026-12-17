@@ -16,8 +16,8 @@ import {
   matchesTimezoneQuery,
 } from "@/components/time-zone-picker/timezone-data";
 import { Trans, useTranslation } from "@/i18n/client";
+import { toRuntimeCanonicalIanaId } from "@/lib/datetime/iana-id";
 import { Time } from "@/lib/datetime/time";
-import { toRuntimeCanonicalIanaId } from "@/lib/utils/timezone-schema";
 
 const allIds = getAllTimezoneIds().sort((a, b) =>
   getCityFromTimezoneId(a).localeCompare(getCityFromTimezoneId(b)),

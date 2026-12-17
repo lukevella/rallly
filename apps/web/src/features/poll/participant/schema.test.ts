@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_RESPONSE_NOTE_LENGTH } from "@/features/poll/schema";
+import { MAX_RESPONSE_NOTE_LENGTH } from "@/features/poll/constants";
 import { addParticipantSchema, responseNoteInput } from "./schema";
 
 describe("responseNoteInput", () => {

@@ -18,11 +18,11 @@ import {
   matchesTimezoneQuery,
 } from "@/components/time-zone-picker/timezone-data";
 import { useTranslation } from "@/i18n/client";
-import { Time } from "@/lib/datetime/time";
 import {
   normalizeLegacyIanaId,
   toRuntimeCanonicalIanaId,
-} from "@/lib/utils/timezone-schema";
+} from "@/lib/datetime/iana-id";
+import { Time } from "@/lib/datetime/time";
 
 const allIds = getAllTimezoneIds().sort((a, b) =>
   getCityFromTimezoneId(a).localeCompare(getCityFromTimezoneId(b)),

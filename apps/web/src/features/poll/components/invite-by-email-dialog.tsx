@@ -38,6 +38,10 @@ import {
   INVITEE_QUERY_MAX_LENGTH,
   MAX_EMAIL_INVITES_PER_BATCH,
 } from "@/features/poll/invite/constants";
+import {
+  parseInviteesCsv,
+  parseInviteeText,
+} from "@/features/poll/invite/email/utils";
 import { inviteeEmailSchema } from "@/features/poll/invite/schema";
 import type {
   EmailInviteUsage,
@@ -45,10 +49,6 @@ import type {
   InviteSuggestions,
   PollInvitee,
 } from "@/features/poll/invite/types";
-import {
-  parseInviteesCsv,
-  parseInviteeText,
-} from "@/features/poll/invite/utils";
 import type { PollStatus } from "@/features/poll/schema";
 import { Trans, useTranslation } from "@/i18n/client";
 import { toCsv } from "@/lib/csv";
