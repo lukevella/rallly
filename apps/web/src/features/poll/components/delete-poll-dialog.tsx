@@ -47,9 +47,10 @@ export function DeletePollDialog({
           <DialogDescription>
             <Trans
               i18nKey="deletePollConfirmation"
-              defaults="<b>{title}</b> and all its responses will be deleted. This cannot be undone."
-              values={{ title }}
-              components={{ b: <b className="font-semibold" /> }}
+              defaults="<pollTitle /> and all its responses will be deleted. This cannot be undone."
+              components={{
+                pollTitle: <b className="font-semibold">{title}</b>,
+              }}
             />
           </DialogDescription>
         </DialogHeader>
