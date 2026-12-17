@@ -2150,11 +2150,12 @@ export function AccessibleBallot({
               ) : null}
               {/* After the pinned bar rather than in it, so it only shows once
                   the options have been read and never sits over them. Below
-                  lg the bar's negative margin pulls it up to the button. */}
+                  lg the bar's negative margin pulls it up to the button; from
+                  lg its own pulls it onto the button's row, opposite it. */}
               {showEditLinkRequest ? (
                 <RequestEditLink
                   pollId={ballot.pollId}
-                  className="pt-6 text-center lg:pt-0"
+                  className="pt-6 text-center lg:relative lg:z-30 lg:-mt-13 lg:self-start lg:pt-0 lg:pb-8"
                 />
               ) : null}
             </form>
