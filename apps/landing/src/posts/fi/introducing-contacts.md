@@ -15,7 +15,7 @@ Jos järjestät tapaamisia samojen ihmisten kanssa toistuvasti, olet luultavasti
 
 Luo ryhmä ihmisille, joita kutsut usein yhdessä, kuten toimikunnalle, lukupiirille tai projektiryhmälle. Napsauta sitten kyselyssäsi **Kutsu sähköpostilla** ja ala kirjoittaa ryhmän nimeä.
 
-![Kutsu sähköpostilla -valintaikkunassa kenttään on kirjoitettu ”book”, ja sen alla ehdotetaan Book club -ryhmää](/static/images/contacts/invite-group.png)
+![Kutsu sähköpostilla -valintaikkunassa kenttään on kirjoitettu "book", ja sen alla ehdotetaan Book club -ryhmää](/static/images/contacts/invite-group.png)
 
 Kun valitset ryhmän, kaikki sen jäsenet lisätään luetteloon. Mitään ei lähetetä ennen kuin olet tarkistanut luettelon, joten jos joku ei tällä kertaa osallistu, poista hänet ennen lähetyspainikkeen painamista.
 

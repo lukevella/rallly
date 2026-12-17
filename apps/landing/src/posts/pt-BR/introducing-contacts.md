@@ -45,9 +45,9 @@ A documentação explica tudo em mais detalhes:
 
 - [Sobre contatos](https://support.rallly.co/contacts/introduction)
 - [Adicionar e editar contatos](https://support.rallly.co/contacts/add)
-- [Usar grupos](https://support.rallly.co/contacts/groups)
+- [Grupos](https://support.rallly.co/contacts/groups)
 - [Convidar participantes](https://support.rallly.co/polls/invite)
 
 Se algo estiver faltando ou não funcionar como você esperava, fale comigo pelo e-mail [feedback@rallly.co](mailto:feedback@rallly.co).
 
-Boa organização :) 
+Boa organização :)

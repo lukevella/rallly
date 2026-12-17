@@ -1,5 +1,5 @@
 ---
-title: Maak kennis met Contacten
+title: Kennismaken met contacten
 date: '2026-12-16'
 category: Product
 excerpt: >-

@@ -17,7 +17,7 @@ Utwórz grupę osób, które często zapraszasz razem, na przykład komisję, kl
 
 ![Okno dialogowe Zaproś e-mailem z wpisanym słowem „book” oraz sugerowaną poniżej grupą Book club](/static/images/contacts/invite-group.png)
 
-Wybranie grupy dodaje wszystkie należące do niej osoby do listy. Nic nie zostanie wysłane, dopóki tego nie sprawdzisz, więc jeśli ktoś tym razem nie bierze udziału, usuń tę osobę przed kliknięciem przycisku wysyłania.
+Wybranie grupy dodaje wszystkie należące do niej osoby do listy. Nic nie zostanie wysłane, dopóki tego nie sprawdzisz, więc jeśli ktoś tym razem nie bierze udziału, usuń tę osobę przed wysłaniem zaproszeń.
 
 ![Okno dialogowe Zaproś e-mailem z listą czterech osób z grupy Book club, gotowe do wysłania](/static/images/contacts/invite-group-added.png)
 

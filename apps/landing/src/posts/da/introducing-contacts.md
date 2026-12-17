@@ -19,7 +19,7 @@ Opret en gruppe for personer, du ofte inviterer sammen, f.eks. et udvalg, en læ
 
 Når du vælger gruppen, føjes alle i den til listen. Der bliver ikke sendt noget, før du har gennemgået listen, så hvis nogen ikke deltager denne gang, skal du fjerne dem, før du trykker på Send.
 
-![Dialogboksen Invitér via e-mail med de fire personer i gruppen Book club klar til at blive inviteret](/static/images/contacts/invite-group-added.png)
+![Dialogboksen Invitér via e-mail med de fire personer i gruppen Book club klar til at blive sendt](/static/images/contacts/invite-group-added.png)
 
 Du kan også skrive navnet på en enkelt kontakt for kun at invitere den person. En person kan være med i flere grupper, og hver gruppe kan have op til 100 personer.
 

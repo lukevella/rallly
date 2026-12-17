@@ -50,4 +50,4 @@ La documentazione spiega tutto più dettagliatamente:
 
 Se manca qualcosa o qualcosa non funziona come ti aspetti, scrivimi a [feedback@rallly.co](mailto:feedback@rallly.co).
 
-Buona organizzazione :) 
+Buona organizzazione :)

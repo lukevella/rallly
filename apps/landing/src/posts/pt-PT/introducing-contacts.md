@@ -6,7 +6,6 @@ excerpt: >-
   Guarde as pessoas com quem organiza reuniões, reúna-as em grupos e convide um
   grupo inteiro para uma sondagem escrevendo apenas um nome.
 ---
-
 Se organiza reuniões repetidamente com as mesmas pessoas, é provável que tenha de procurar os mesmos endereços de email todas as vezes. Agora pode guardá-las no Rallly como contactos, reuni-las em grupos e convidar um grupo inteiro para uma sondagem de uma só vez.
 
 ![A página Contactos com uma lista de nove pessoas, os respetivos endereços de email e os grupos a que pertencem](/static/images/contacts/contacts.png)
@@ -50,4 +49,4 @@ A documentação explica tudo em mais detalhe:
 
 Se faltar alguma coisa ou algo não funcionar como esperado, diga-me através de [feedback@rallly.co](mailto:feedback@rallly.co).
 
-Boas reuniões :) 
+Boas reuniões :)
