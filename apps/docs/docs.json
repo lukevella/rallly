@@ -81,7 +81,7 @@
           },
           {
             "group": "For participants",
-            "pages": ["guide/participant-guide"]
+            "pages": ["guide/participant-guide", "guide/multiple-responses"]
           },
           {
             "group": "Help",
