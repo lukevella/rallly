@@ -8,12 +8,13 @@ import {
 } from "@rallly/billing/lib/portal";
 import { prisma } from "@rallly/database";
 import { absoluteUrl } from "@rallly/utils/absolute-url";
-import { Effect } from "effect";
+import { Deferred, Effect, Exit } from "effect";
 import { isBillingEnabled } from "@/features/billing/constants";
 import type {
   BillingReturnFlow,
   CancellationReason,
 } from "@/features/billing/schema";
+import type { StripeRequestError } from "@/features/billing/service";
 import { StripeClient } from "@/features/billing/service";
 import {
   groupPortalPricesByProduct,
@@ -154,23 +155,32 @@ const createAccountConfiguration = Effect.fnUntraced(function* () {
   );
 });
 
-// Remembered per server process and per identity once resolved, so warm
-// invocations skip the lookup; a failed attempt is not, so the next call
-// retries. Concurrent first uses may both look up, and both creates collapse
-// into one config through the idempotency key.
-const configurationIds = new Map<string, string>();
+// Memoised per server process and per identity. Concurrent callers share
+// the one lookup (and create) in flight; a resolved id stays for warm
+// invocations; a failure clears the entry so the next call retries.
+const configurationIds = new Map<
+  string,
+  Deferred.Deferred<string, StripeRequestError>
+>();
 
-function memoiseConfigurationId<E, R>(
+function memoiseConfigurationId<R>(
   key: string,
-  resolve: Effect.Effect<string, E, R>,
+  resolve: Effect.Effect<string, StripeRequestError, R>,
 ) {
   return Effect.suspend(() => {
-    const cached = configurationIds.get(key);
-    if (cached) {
-      return Effect.succeed(cached);
+    const pending = configurationIds.get(key);
+    if (pending) {
+      return Deferred.await(pending);
     }
+    const deferred = Deferred.makeUnsafe<string, StripeRequestError>();
+    configurationIds.set(key, deferred);
     return resolve.pipe(
-      Effect.tap((id) => Effect.sync(() => configurationIds.set(key, id))),
+      Effect.onExit((exit) => {
+        if (Exit.isFailure(exit)) {
+          configurationIds.delete(key);
+        }
+        return Deferred.done(deferred, exit);
+      }),
     );
   });
 }
