@@ -752,8 +752,9 @@ export const createParticipantContactGroupAction = authActionClient
         Effect.map((created) => ({ ok: true, ...created }) as const),
         Effect.catchTags({
           ContactGroupNameTakenError: refuseContact("name_taken"),
-          // A new group can't be full with one person in it.
-          ContactGroupFullError: refuseContact("group_full"),
+          // A new group can't be full with one person in it: a bug, not an
+          // outcome, so it reaches the error handler as it always did.
+          ContactGroupFullError: (error) => Effect.die(error),
         }),
       ),
     );
