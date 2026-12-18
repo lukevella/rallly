@@ -13,6 +13,7 @@ import {
 import { revalidatePollPages } from "@/features/poll/mutations";
 import type { SpaceTier } from "@/features/space/schema";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
+import { runEffect } from "@/lib/effect/run";
 
 type WriteRefusal = "notFound" | "closed" | "full" | "tentativeVotesNotAllowed";
 
@@ -93,10 +94,10 @@ async function listValidOptionIds(
   return new Set(options.map((option) => option.id));
 }
 
-function refusal(error: unknown) {
+async function refusal(error: unknown) {
   if (error instanceof WriteRefusedError) {
     // The page that sent this is stale, so show it the poll as it is now.
-    revalidatePollPages();
+    await runEffect(revalidatePollPages());
     return { ok: false as const, reason: error.reason };
   }
   throw error;
@@ -163,7 +164,7 @@ export async function addParticipant({
 
   // A poll whose creator or space owner was banned never accepts responses.
   if (!poll || poll.user?.banned || poll.space?.owner.banned) {
-    revalidatePollPages();
+    await runEffect(revalidatePollPages());
     return { ok: false, reason: "notFound" };
   }
 
@@ -273,7 +274,7 @@ export async function addParticipant({
       };
     });
 
-    revalidatePollPages();
+    await runEffect(revalidatePollPages());
 
     return { ok: true, ...result };
   } catch (error) {
@@ -346,7 +347,7 @@ export async function updateParticipantVotes({
     return refusal(error);
   }
 
-  revalidatePollPages();
+  await runEffect(revalidatePollPages());
 
   return { ok: true };
 }
@@ -393,7 +394,7 @@ export async function renameParticipant({
     return refusal(error);
   }
 
-  revalidatePollPages();
+  await runEffect(revalidatePollPages());
 
   return { ok: true };
 }
@@ -460,7 +461,7 @@ export async function deleteParticipant({
     return refusal(error);
   }
 
-  revalidatePollPages();
+  await runEffect(revalidatePollPages());
 
   return { ok: true };
 }

@@ -3,6 +3,7 @@ import "server-only";
 import { prisma } from "@rallly/database";
 import { MAX_COMMENT_AUTHOR_NAME_LENGTH } from "@/features/poll/constants";
 import { revalidatePollPages } from "@/features/poll/mutations";
+import { runEffect } from "@/lib/effect/run";
 
 type CommentRefusal = "notFound" | "disabled";
 
@@ -48,7 +49,7 @@ export async function addComment({
   // A poll whose creator or space owner was banned never accepts comments.
   // Bans live on the user rows, so they are checked outside the lock below.
   if (!poll || poll.user?.banned || poll.space?.owner.banned) {
-    revalidatePollPages();
+    await runEffect(revalidatePollPages());
     return { ok: false, reason: "notFound" };
   }
 
@@ -103,13 +104,13 @@ export async function addComment({
       });
     });
 
-    revalidatePollPages();
+    await runEffect(revalidatePollPages());
 
     return { ok: true, comment };
   } catch (error) {
     if (error instanceof CommentRefusedError) {
       // The page that sent this is stale, so show it the poll as it is now.
-      revalidatePollPages();
+      await runEffect(revalidatePollPages());
       return { ok: false, reason: error.reason };
     }
     throw error;
@@ -118,5 +119,5 @@ export async function addComment({
 
 export async function deleteComment({ commentId }: { commentId: string }) {
   await prisma.comment.delete({ where: { id: commentId } });
-  revalidatePollPages();
+  await runEffect(revalidatePollPages());
 }

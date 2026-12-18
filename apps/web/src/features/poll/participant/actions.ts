@@ -115,7 +115,7 @@ async function authorizeParticipantEdit({
 
   if (participant.poll.status !== "open") {
     // The page that sent this still shows the poll as open.
-    revalidatePollPages();
+    await runEffect(revalidatePollPages());
     return { ok: false as const, reason: "closed" as const };
   }
 

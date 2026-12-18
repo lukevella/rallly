@@ -44,10 +44,17 @@ vi.mock("@/features/moderation/mutations", () => ({
   moderateContent: vi.fn().mockResolvedValue({ verdict: "safe", reason: "" }),
 }));
 
-vi.mock("@/features/poll/mutations", () => ({
-  deletePoll: (...args: unknown[]) => mockDeletePoll(...args),
-  createPoll: (...args: unknown[]) => mockCreatePoll(...args),
-}));
+// The mutations are Effects; the stubs lift the mocks' promises, and a
+// rejection reaches the route as the defect runEffect rethrows.
+vi.mock("@/features/poll/mutations", async () => {
+  const { Effect } = await import("effect");
+  return {
+    deletePoll: (...args: unknown[]) =>
+      Effect.promise(() => mockDeletePoll(...args)),
+    createPoll: (...args: unknown[]) =>
+      Effect.promise(() => mockCreatePoll(...args)),
+  };
+});
 
 vi.mock("@/features/poll/data", () => ({
   getPollResults: (...args: unknown[]) => mockGetPollResults(...args),

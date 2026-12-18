@@ -48,7 +48,7 @@ app.use("*", async (c, next) => {
 });
 
 app.get("/delete-inactive-polls", async (c) => {
-  const markedDeleted = await deleteInactivePolls();
+  const markedDeleted = await runEffect(deleteInactivePolls());
 
   logger.info(
     { task: "delete-inactive-polls", markedDeleted },
@@ -64,7 +64,7 @@ app.get("/delete-inactive-polls", async (c) => {
 });
 
 app.get("/auto-close-polls", async (c) => {
-  const closed = await autoClosePolls();
+  const closed = await runEffect(autoClosePolls());
 
   logger.info(
     { task: "auto-close-polls", closed },
@@ -80,7 +80,7 @@ app.get("/auto-close-polls", async (c) => {
 });
 
 app.get("/remove-deleted-polls", async (c) => {
-  const totalDeletedPolls = await removeDeletedPolls();
+  const totalDeletedPolls = await runEffect(removeDeletedPolls());
 
   logger.info(
     { task: "remove-deleted-polls", deletedPolls: totalDeletedPolls },

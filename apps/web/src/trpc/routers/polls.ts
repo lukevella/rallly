@@ -1,6 +1,7 @@
 import { prisma } from "@rallly/database";
 import { shortUrl } from "@rallly/utils/absolute-url";
 import { TRPCError } from "@trpc/server";
+import { Effect } from "effect";
 import { after } from "next/server";
 import * as z from "zod";
 import { getInstancePolicy } from "@/features/instance-policy/data";
@@ -18,6 +19,7 @@ import {
   isSpaceAttributionHidden,
   isSpaceBrandingActive,
 } from "@/features/space/utils";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import {
   possiblyPublicProcedure,
@@ -57,6 +59,25 @@ function throwLegacyRefusal(code: keyof typeof legacyRefusals): never {
   throw new TRPCError(legacyRefusals[code]);
 }
 
+// The mutations' tagged refusals, as the AppErrors they threw before they
+// moved to Effect, so withLegacyErrors keeps answering them the same way.
+const pollNotFound = () =>
+  Effect.fail(new AppError({ code: "NOT_FOUND", message: "Poll not found" }));
+const conferencingNotConnected = () =>
+  Effect.fail(
+    new AppError({
+      code: "CONFERENCING_NOT_CONNECTED",
+      message: "Conferencing provider is not connected",
+    }),
+  );
+const pollRateLimited = () =>
+  Effect.fail(
+    new AppError({
+      code: "TOO_MANY_REQUESTS",
+      message: "You are making too many requests.",
+    }),
+  );
+
 async function withLegacyErrors<T>(fn: () => Promise<T>) {
   try {
     return await fn();
@@ -94,12 +115,14 @@ export const polls = router({
     .use(requireUserMiddleware)
     .use(async ({ ctx, next }) => {
       await withLegacyErrors(() =>
-        limitPollCreation({
-          userId: ctx.user.id,
-          isGuest: ctx.user.isGuest,
-          ip: ctx.ip,
-          event: ctx.event,
-        }),
+        runEffect(
+          limitPollCreation({
+            userId: ctx.user.id,
+            isGuest: ctx.user.isGuest,
+            ip: ctx.ip,
+            event: ctx.event,
+          }).pipe(Effect.catchTag("PollRateLimitedError", pollRateLimited)),
+        ),
       );
       return next();
     })
@@ -116,11 +139,18 @@ export const polls = router({
       }
 
       const result = await withLegacyErrors(() =>
-        createPollAsUser({
-          user: ctx.user,
-          spaceId: activeSpace?.id ?? null,
-          input,
-        }),
+        runEffect(
+          createPollAsUser({
+            user: ctx.user,
+            spaceId: activeSpace?.id ?? null,
+            input,
+          }).pipe(
+            Effect.catchTag(
+              "ConferencingNotConnectedError",
+              conferencingNotConnected,
+            ),
+          ),
+        ),
       );
 
       if (!result.ok) {
@@ -136,12 +166,14 @@ export const polls = router({
       if (!ctx.user.isGuest) {
         const { id: userId, locale } = ctx.user;
         after(() =>
-          sendPollCreatedEmail({
-            userId,
-            locale,
-            pollId: result.data.id,
-            title: result.title,
-          }),
+          runEffect(
+            sendPollCreatedEmail({
+              userId,
+              locale,
+              pollId: result.data.id,
+              title: result.title,
+            }),
+          ),
         );
       }
 
@@ -153,7 +185,11 @@ export const polls = router({
     .use(requireUserMiddleware)
     .use(async ({ ctx, next }) => {
       await withLegacyErrors(() =>
-        limitPollUpdate({ userId: ctx.user.id, event: ctx.event }),
+        runEffect(
+          limitPollUpdate({ userId: ctx.user.id, event: ctx.event }).pipe(
+            Effect.catchTag("PollRateLimitedError", pollRateLimited),
+          ),
+        ),
       );
       return next();
     })
@@ -166,7 +202,14 @@ export const polls = router({
       }
 
       const result = await withLegacyErrors(() =>
-        updatePollAsUser({ user: ctx.user, input }),
+        runEffect(
+          updatePollAsUser({ user: ctx.user, input }).pipe(
+            Effect.catchTags({
+              PollNotFoundError: pollNotFound,
+              ConferencingNotConnectedError: conferencingNotConnected,
+            }),
+          ),
+        ),
       );
 
       if (!result.ok && result.error.code !== "INAPPROPRIATE_CONTENT") {
