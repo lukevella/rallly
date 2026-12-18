@@ -61,13 +61,30 @@ vi.mock("@/features/poll/invite/data", () => ({
   getPollInvites: (...args: unknown[]) => mockGetPollInvites(...args),
 }));
 
-vi.mock("@/features/poll/invite/mutations", () => ({
-  sendPollInvite: (...args: unknown[]) => mockSendPollInvite(...args),
-}));
+// Both are Effects the route runs through runEffect; the mocks lift the
+// Promise stubs so the tests keep driving them with mockResolvedValue.
+vi.mock("@/features/poll/invite/mutations", async () => {
+  const { Effect } = await import("effect");
+  return {
+    sendPollInvite: (...args: unknown[]) =>
+      Effect.promise(() => mockSendPollInvite(...args)),
+  };
+});
 
-vi.mock("@/features/poll/schedule/mutations", () => ({
-  schedulePoll: (...args: unknown[]) => mockSchedulePoll(...args),
-}));
+// The route provides the budget store's layer to schedulePoll, which is
+// stubbed above, so the layer is never built.
+vi.mock("@/features/email-budget/service", async () => {
+  const { Layer } = await import("effect");
+  return { EmailBudgetStore: { layer: Layer.empty } };
+});
+
+vi.mock("@/features/poll/schedule/mutations", async () => {
+  const { Effect } = await import("effect");
+  return {
+    schedulePoll: (...args: unknown[]) =>
+      Effect.promise(() => mockSchedulePoll(...args)),
+  };
+});
 
 vi.mock("@/features/space/member/data", () => ({
   getSpaceMemberByEmail: (...args: unknown[]) =>

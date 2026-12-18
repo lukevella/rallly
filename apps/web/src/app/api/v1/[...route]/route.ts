@@ -20,6 +20,7 @@ import { getAvailableConferencingProviders } from "@/features/conferencing/const
 import { getConnectedConferencingProviders } from "@/features/conferencing/data";
 import type { PollConferencing } from "@/features/conferencing/schema";
 import { moderatedLinkText } from "@/features/conferencing/utils";
+import { EmailBudgetStore } from "@/features/email-budget/service";
 import { moderateContent } from "@/features/moderation/mutations";
 import { MAX_POLL_OPTIONS } from "@/features/poll/constants";
 import {
@@ -1361,13 +1362,15 @@ app.post(
     const { spaceId, spaceOwnerId } = c.get("apiAuth");
     const { email, name } = c.req.valid("json");
 
-    const result = await sendPollInvite({
-      pollId,
-      spaceId,
-      userId: spaceOwnerId,
-      email,
-      name,
-    });
+    const result = await runEffect(
+      sendPollInvite({
+        pollId,
+        spaceId,
+        userId: spaceOwnerId,
+        email,
+        name,
+      }),
+    );
 
     if (!result.ok) {
       const error = inviteErrors[result.reason];
@@ -1567,18 +1570,20 @@ app.post(
     const { spaceId, spaceOwnerId } = c.get("apiAuth");
     const input = c.req.valid("json");
 
-    const result = await schedulePoll({
-      pollId,
-      optionId: input.optionId,
-      userId: spaceOwnerId,
-      spaceId,
-      notify:
-        input.notify === "selected"
-          ? { mode: "selected", participantIds: input.notifyParticipantIds }
-          : { mode: input.notify },
-      notifyOrganizer: input.notifyOrganizer,
-      source: "api",
-    });
+    const result = await runEffect(
+      schedulePoll({
+        pollId,
+        optionId: input.optionId,
+        userId: spaceOwnerId,
+        spaceId,
+        notify:
+          input.notify === "selected"
+            ? { mode: "selected", participantIds: input.notifyParticipantIds }
+            : { mode: input.notify },
+        notifyOrganizer: input.notifyOrganizer,
+        source: "api",
+      }).pipe(Effect.provide(EmailBudgetStore.layer)),
+    );
 
     if (!result.ok) {
       if (result.reason === "conferencingFailed") {

@@ -15,6 +15,7 @@ import {
   updateBrandingLogoSchema,
 } from "@/features/instance-settings/schema";
 import { getWhiteLabelAddon } from "@/features/licensing/data";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { adminActionClient } from "@/lib/safe-action/server";
 import {
@@ -41,7 +42,7 @@ export const updateBrandingSettingsAction = adminActionClient
   .action(async ({ parsedInput }) => {
     await requireWhiteLabelAddon();
 
-    await updateInstanceSettings(parsedInput);
+    await runEffect(updateInstanceSettings(parsedInput));
   });
 
 export const getBrandingLogoUploadUrlAction = adminActionClient
@@ -73,10 +74,12 @@ export const updateBrandingLogoAction = adminActionClient
       entityId: brandingLogoEntityIds[parsedInput.logoType],
     });
 
-    await updateInstanceLogo({
-      logoType: parsedInput.logoType,
-      imageKey: parsedInput.imageKey,
-    });
+    await runEffect(
+      updateInstanceLogo({
+        logoType: parsedInput.logoType,
+        imageKey: parsedInput.imageKey,
+      }),
+    );
   });
 
 export const removeBrandingLogoAction = adminActionClient
@@ -87,8 +90,10 @@ export const removeBrandingLogoAction = adminActionClient
   .action(async ({ parsedInput }) => {
     await requireWhiteLabelAddon();
 
-    await updateInstanceLogo({
-      logoType: parsedInput.logoType,
-      imageKey: null,
-    });
+    await runEffect(
+      updateInstanceLogo({
+        logoType: parsedInput.logoType,
+        imageKey: null,
+      }),
+    );
   });
