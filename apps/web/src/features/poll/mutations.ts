@@ -1028,7 +1028,9 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
   input: UpdatePollInput;
 }) {
   const { pollId, conferencing } = input;
-  const optionEndsInFuture = optionEndsAfter(yield* Clock.currentTimeMillis);
+  // Read at the reopen decision, under the poll lock: an option that ends
+  // while the edit waits for the lock must not reopen the poll.
+  const clock = yield* Clock.Clock;
 
   // Set inside the transaction: once it commits, a concurrent edit can
   // change the setting before any later read.
@@ -1122,7 +1124,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
         // the edit but not the reopen; reopening by hand explains the limit.
         let reopened = false;
         if (
-          newOptions.some(optionEndsInFuture) &&
+          newOptions.some(optionEndsAfter(clock.currentTimeMillisUnsafe())) &&
           prior.status === "closed" &&
           prior.closedReason === "auto" &&
           (!prior.userId ||
