@@ -31,11 +31,18 @@ describe("useBallotState", () => {
       { initialProps: { data: ballot() } },
     );
     act(() => result.current.setVote("o1", "yes"));
-    act(() => result.current.markCreated({ id: "r1", name: "Ann" }));
+    act(() =>
+      result.current.markCreated({
+        id: "r1",
+        name: "Ann",
+        note: "Running late",
+      }),
+    );
     expect(result.current.mode).toBe("saved");
     expect(result.current.active).toEqual({
       id: "r1",
       name: "Ann",
+      note: "Running late",
       votes: { o1: "yes" },
     });
 
