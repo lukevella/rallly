@@ -30,6 +30,7 @@ import {
   getDeviceTimeZone,
 } from "@/lib/datetime/server";
 import type { TimeFormat } from "@/lib/datetime/types";
+import { runEffect } from "@/lib/effect/run";
 import { actionClient, authActionClient } from "@/lib/safe-action/server";
 import { createIcsEvent } from "@/lib/utils/ics";
 
@@ -206,15 +207,17 @@ export const submitRsvpAction = actionClient
         getDeviceTimeZone(),
       ]);
 
-    const result = await createRsvp({
-      eventId,
-      name,
-      email,
-      status,
-      inviteeId,
-      locale,
-      timeZone: deviceTimeZone,
-    });
+    const result = await runEffect(
+      createRsvp({
+        eventId,
+        name,
+        email,
+        status,
+        inviteeId,
+        locale,
+        timeZone: deviceTimeZone,
+      }),
+    );
 
     if (result.ok) {
       after(() =>
@@ -249,15 +252,17 @@ export const registerForEventAction = authActionClient
         getDeviceTimeZone(),
       ]);
 
-    const result = await createRsvp({
-      eventId,
-      name: ctx.user.name,
-      email: ctx.user.email,
-      status: "accepted",
-      inviteeId: ctx.user.id,
-      locale,
-      timeZone: deviceTimeZone,
-    });
+    const result = await runEffect(
+      createRsvp({
+        eventId,
+        name: ctx.user.name,
+        email: ctx.user.email,
+        status: "accepted",
+        inviteeId: ctx.user.id,
+        locale,
+        timeZone: deviceTimeZone,
+      }),
+    );
 
     if (result.ok) {
       after(() =>
@@ -287,7 +292,9 @@ export const cancelRsvpAction = actionClient
     }),
   )
   .action(async ({ parsedInput }) => {
-    const result = await cancelRsvp({ inviteUid: parsedInput.inviteUid });
+    const result = await runEffect(
+      cancelRsvp({ inviteUid: parsedInput.inviteUid }),
+    );
 
     // A not_found result means the RSVP is already gone, so the page is
     // stale either way.
