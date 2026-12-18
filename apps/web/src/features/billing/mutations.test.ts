@@ -44,12 +44,13 @@ describe("deleteStripeCustomer", () => {
 
 describe("createAccountPortalSession", () => {
   function fakeStripe() {
+    const stripeDown = new Error("stripe down");
     let failNextCreate = true;
     const createConfiguration = vi.fn(async () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
       if (failNextCreate) {
         failNextCreate = false;
-        throw new Error("stripe down");
+        throw stripeDown;
       }
       return { id: "bpc_account" };
     });
@@ -76,23 +77,30 @@ describe("createAccountPortalSession", () => {
           }),
       }),
     );
-    return { client, createConfiguration, layer };
+    return { client, createConfiguration, layer, stripeDown };
   }
 
   // One test, because the configuration id is memoised per process.
   it("shares one in-flight configuration create and retries after a failure", async () => {
-    const { createConfiguration, layer } = fakeStripe();
-    const openTwice = Effect.all(
-      [
-        createAccountPortalSession({ customerId: "cus_1" }),
-        createAccountPortalSession({ customerId: "cus_2" }),
-      ],
-      { concurrency: "unbounded" },
-    ).pipe(Effect.provide(layer));
+    const { createConfiguration, layer, stripeDown } = fakeStripe();
+    const open = (customerId: string) =>
+      createAccountPortalSession({ customerId });
+    const openTwice = Effect.all([open("cus_1"), open("cus_2")], {
+      concurrency: "unbounded",
+    }).pipe(Effect.provide(layer));
 
-    // Both callers wait on the same failed create, and both see it fail.
-    const failed = await Effect.runPromiseExit(openTwice);
-    expect(Exit.isFailure(failed)).toBe(true);
+    // Both callers wait on the same failed create, and both receive its
+    // error. Each exit is collected separately so the first failure does not
+    // interrupt the second caller; the timeout fails the test if the waiting
+    // caller is never told.
+    const [first, second] = await Effect.runPromise(
+      Effect.all([Effect.exit(open("cus_1")), Effect.exit(open("cus_2"))], {
+        concurrency: "unbounded",
+      }).pipe(Effect.timeout("1 second"), Effect.provide(layer)),
+    );
+    for (const exit of [first, second]) {
+      expect(Exit.isFailure(exit) && Cause.squash(exit.cause)).toBe(stripeDown);
+    }
     expect(createConfiguration).toHaveBeenCalledTimes(1);
 
     // The failure was not remembered: the next pair creates once more and

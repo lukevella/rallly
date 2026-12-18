@@ -173,15 +173,19 @@ function memoiseConfigurationId<R>(
       return Deferred.await(pending);
     }
     const deferred = Deferred.makeUnsafe<string, StripeRequestError>();
-    configurationIds.set(key, deferred);
-    return resolve.pipe(
-      Effect.onExit((exit) => {
-        if (Exit.isFailure(exit)) {
-          configurationIds.delete(key);
-        }
-        return Deferred.done(deferred, exit);
-      }),
-    );
+    // Publish the entry and install its cleanup with no interrupt between
+    // them, so an interrupted lookup cannot leave a Deferred pending forever.
+    return Effect.uninterruptibleMask((restore) => {
+      configurationIds.set(key, deferred);
+      return restore(resolve).pipe(
+        Effect.onExit((exit) => {
+          if (Exit.isFailure(exit)) {
+            configurationIds.delete(key);
+          }
+          return Deferred.done(deferred, exit);
+        }),
+      );
+    });
   });
 }
 
