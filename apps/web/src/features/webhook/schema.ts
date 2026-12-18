@@ -300,7 +300,8 @@ export const pollInviteCreatedEventSchema = z
   })
   .meta({
     id: "PollInviteCreatedEvent",
-    description: "The organizer invited someone by email.",
+    description:
+      "The organizer invited someone by email. Sent once Rallly has emailed the invite, so an invite whose email could not be sent never produces one. When the space sends participant emails itself, sent as soon as the invite is created.",
   });
 
 export const webhookEventSchema = z
