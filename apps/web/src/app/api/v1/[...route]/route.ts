@@ -613,18 +613,20 @@ app.post(
 
     // Same gate as the app. The strike goes to the key holder, who is the
     // paying account, whichever member the poll is organized by.
-    const moderation = await moderateContent({
-      userId: spaceOwnerId,
-      content: {
-        Title: input.title,
-        Description: input.description ?? "",
-        Location: input.location ?? "",
-        Conferencing:
-          conferencing?.provider === "custom"
-            ? `${conferencing.label} ${moderatedLinkText(conferencing.uri)}`
-            : "",
-      },
-    });
+    const moderation = await runEffect(
+      moderateContent({
+        userId: spaceOwnerId,
+        content: {
+          Title: input.title,
+          Description: input.description ?? "",
+          Location: input.location ?? "",
+          Conferencing:
+            conferencing?.provider === "custom"
+              ? `${conferencing.label} ${moderatedLinkText(conferencing.uri)}`
+              : "",
+        },
+      }),
+    );
 
     if (moderation.verdict === "flagged") {
       return c.json(

@@ -40,9 +40,14 @@ vi.mock("@/features/email-queue/mutations", () => ({
   queueEmails: vi.fn(),
 }));
 
-vi.mock("@/features/moderation/mutations", () => ({
-  moderateContent: vi.fn().mockResolvedValue({ verdict: "safe", reason: "" }),
-}));
+vi.mock("@/features/moderation/mutations", async () => {
+  const { Effect } = await import("effect");
+  return {
+    moderateContent: vi.fn(() =>
+      Effect.succeed({ verdict: "safe" as const, reason: "" }),
+    ),
+  };
+});
 
 vi.mock("@/features/poll/mutations", () => ({
   deletePoll: (...args: unknown[]) => mockDeletePoll(...args),
@@ -152,6 +157,7 @@ vi.mock("@/lib/posthog", () => ({
 }));
 
 import { logger } from "@rallly/logger";
+import { Effect } from "effect";
 import { after } from "next/server";
 import { hashApiKey, verifyApiKey } from "@/features/api-keys/utils";
 import { moderateContent } from "@/features/moderation/mutations";
@@ -457,10 +463,12 @@ describe("API v1 - /polls", () => {
 
   describe("content moderation", () => {
     it("rejects a flagged poll with INAPPROPRIATE_CONTENT", async () => {
-      vi.mocked(moderateContent).mockResolvedValueOnce({
-        verdict: "flagged",
-        reason: "phishing",
-      });
+      vi.mocked(moderateContent).mockReturnValueOnce(
+        Effect.succeed({
+          verdict: "flagged",
+          reason: "phishing",
+        } as const),
+      );
 
       const res = await app.request("/v1/polls", {
         method: "POST",
@@ -517,10 +525,12 @@ describe("API v1 - /polls", () => {
     });
 
     it("does not count a rejected request", async () => {
-      vi.mocked(moderateContent).mockResolvedValueOnce({
-        verdict: "flagged",
-        reason: "phishing",
-      });
+      vi.mocked(moderateContent).mockReturnValueOnce(
+        Effect.succeed({
+          verdict: "flagged",
+          reason: "phishing",
+        } as const),
+      );
 
       const res = await createRequest("Verify your account");
 
@@ -712,10 +722,12 @@ describe("API v1 - /polls", () => {
         const unknownOrganizerJson = await unknownOrganizer.json();
         expect(unknownOrganizerJson.error.code).toBe("ORGANIZER_NOT_MEMBER");
 
-        vi.mocked(moderateContent).mockResolvedValueOnce({
-          verdict: "flagged",
-          reason: "phishing",
-        });
+        vi.mocked(moderateContent).mockReturnValueOnce(
+          Effect.succeed({
+            verdict: "flagged",
+            reason: "phishing",
+          } as const),
+        );
         const moderationRejection = await createRequest(validDatePoll);
         expect(moderationRejection.status).toBe(400);
 
