@@ -50,7 +50,7 @@ export function InviteFrame({
           {children}
         </div>
         {/* Last in the reading order, and outside the cards. */}
-        <footer className="flex w-full shrink-0 flex-col items-center gap-6 px-4 pt-4 pb-10 text-xs lg:h-20 lg:flex-row lg:justify-center lg:py-0">
+        <footer className="flex w-full shrink-0 flex-col items-center gap-6 px-4 py-10 text-xs lg:h-20 lg:flex-row lg:justify-center lg:py-0">
           {footer}
         </footer>
       </div>
