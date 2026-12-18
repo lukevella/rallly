@@ -51,6 +51,7 @@ import {
 } from "@/lib/auth-config";
 import { hostOnlyCookieCleanup } from "@/lib/auth-plugins/host-only-cookie-cleanup";
 import { ipAddressConfig } from "@/lib/client-ip";
+import { runEffect } from "@/lib/effect/run";
 import { redis } from "@/lib/kv";
 import {
   LOCALE_COOKIE_NAME,
@@ -222,9 +223,8 @@ export const authLib = betterAuth({
       onLinkAccount: async ({ anonymousUser, newUser, ctx }) => {
         if (newUser.user.id === anonymousUser.user.id) return;
 
-        const { merged } = await linkAnonymousUser(
-          newUser.user.id,
-          anonymousUser.user.id,
+        const { merged } = await runEffect(
+          linkAnonymousUser(newUser.user.id, anonymousUser.user.id),
         );
 
         if (!merged || newUser.user.isAnonymous) return;
