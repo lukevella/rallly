@@ -348,7 +348,7 @@
   "deleteAccountDialogTitle": "Usuń konto",
   "deleteAccountInstruction": "Potwierdź swój adres e-mail, aby usunąć konto",
   "deleteAccountRecoveryWindow": "Możesz anulować usunięcie w ciągu {count, plural, one {# dnia} few {# dni} many {# dni} other {# dni}}. Po tym Twoje konto i dane zostaną trwale usunięte.",
-  "deleteAccountSubscriptionNotice": "Twoja subskrypcja Pro nie zostanie odnowiona i zakończy się z końcem bieżącego okresu rozliczeniowego. Jeśli anulujesz usunięcie, subskrypcja będzie kontynuowana jak zwykle.",
+  "deleteAccountSubscriptionNotice": "Twoja subskrypcja Pro nie będzie się już odnawiać. Zakończy się z końcem bieżącego okresu rozliczeniowego lub po usunięciu konta za {count, plural, one {# dzień} few {# dni} many {# dni} other {# dnia}}, w zależności od tego, co nastąpi wcześniej. Jeśli wcześniej anulujesz usunięcie, subskrypcja będzie kontynuowana jak zwykle.",
   "deleteAccountUpcomingEvents": "{count, plural, one {# nadchodzące wydarzenie} few {# nadchodzące wydarzenia} many {# nadchodzących wydarzeń} other {# nadchodzących wydarzeń}}",
   "deleteContact": "Usuń kontakt",
   "deleteContactConfirmation": "Usunąć {contact} z kontaktów tej przestrzeni? Nie wpłynie to na ankiety, do których tę osobę zaproszono.",

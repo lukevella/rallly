@@ -348,7 +348,7 @@
   "deleteAccountDialogTitle": "Slett konto",
   "deleteAccountInstruction": "Bekreft e-postadressen din for å slette kontoen din",
   "deleteAccountRecoveryWindow": "Du kan avbryte slettingen innen {count, plural, one {1 dag} other {# dager}}. Etter det vil kontoen og dataene dine bli permanent slettet.",
-  "deleteAccountSubscriptionNotice": "Pro-abonnementet ditt vil ikke fornye seg og vil avsluttes ved slutten av nåværende faktureringsperiode. Hvis du avbryter slettingen, vil abonnementet fortsette som normalt.",
+  "deleteAccountSubscriptionNotice": "Pro-abonnementet ditt vil ikke bli fornyet. Det avsluttes når den nåværende faktureringsperioden utløper, eller når kontoen din slettes om {count, plural, one {# dag} other {# dager}}, avhengig av hva som skjer først. Hvis du avbryter slettingen før dette, fortsetter abonnementet som normalt.",
   "deleteAccountUpcomingEvents": "{count, plural, one {1 kommende arrangement} other {# kommende arrangementer}}",
   "deleteContact": "Slett kontakt",
   "deleteContactConfirmation": "Vil du slette {contact} fra kontaktene i dette området? Avstemninger de er invitert til, påvirkes ikke.",

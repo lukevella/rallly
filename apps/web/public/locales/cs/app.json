@@ -348,7 +348,7 @@
   "deleteAccountDialogTitle": "Smazat účet",
   "deleteAccountInstruction": "Potvrďte svou e-mailovou adresu pro smazání účtu",
   "deleteAccountRecoveryWindow": "Zrušení smazání můžete provést do {count, plural, one {# dne} few {# dnů} many {# dnů} other {# dnů}}. Poté budou váš účet a data trvale smazány.",
-  "deleteAccountSubscriptionNotice": "Vaše předplatné Pro se nebude obnovovat a skončí po aktuálním fakturačním období. Pokud zrušíte smazání, vaše předplatné bude pokračovat jako obvykle.",
+  "deleteAccountSubscriptionNotice": "Vaše předplatné Pro se nyní přestane obnovovat. Skončí na konci aktuálního fakturačního období nebo za {count, plural, one {# den} few {# dny} many {# dní} other {# dní}}, podle toho, co nastane dříve. Pokud do té doby zrušíte smazání účtu, předplatné bude pokračovat jako obvykle.",
   "deleteAccountUpcomingEvents": "{count, plural, one {# nadcházející událost} few {# nadcházející události} many {# nadcházejících událostí} other {# nadcházejících událostí}}",
   "deleteContact": "Odstranit kontakt",
   "deleteContactConfirmation": "Odstranit {contact} z kontaktů tohoto prostoru? Anket, do kterých byl(a) pozván(a), se to nedotkne.",

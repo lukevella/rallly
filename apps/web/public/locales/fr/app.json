@@ -348,7 +348,7 @@
   "deleteAccountDialogTitle": "Supprimer le compte",
   "deleteAccountInstruction": "Veuillez confirmer votre adresse e-mail pour supprimer votre compte",
   "deleteAccountRecoveryWindow": "Vous pouvez annuler la suppression dans {count, plural, one {# jour} other {# jours}}. Après cela, votre compte et vos données seront définitivement supprimés.",
-  "deleteAccountSubscriptionNotice": "Votre abonnement Pro ne sera pas renouvelé et prendra fin à la fin de votre période de facturation en cours. Si vous annulez la suppression, votre abonnement se poursuivra normalement.",
+  "deleteAccountSubscriptionNotice": "Votre abonnement Pro cessera d'être renouvelé dès maintenant. Il prendra fin à la fin de votre période de facturation actuelle ou lorsque votre compte sera supprimé dans {count, plural, one {# jour} other {# jours}}, selon ce qui arrivera en premier. Si vous annulez la suppression avant cette date, votre abonnement se poursuivra normalement.",
   "deleteAccountUpcomingEvents": "{count, plural, one {# événement à venir} other {# événements à venir}}",
   "deleteContact": "Supprimer le contact",
   "deleteContactConfirmation": "Supprimer {contact} des contacts de cet espace ? Les sondages auxquels cette personne a été invitée ne sont pas concernés.",

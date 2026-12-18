@@ -348,7 +348,7 @@
   "deleteAccountDialogTitle": "Eliminar conta",
   "deleteAccountInstruction": "Confirme o seu endereço de e-mail para eliminar a sua conta",
   "deleteAccountRecoveryWindow": "Pode cancelar a eliminação no prazo de {count, plural, one {# dia} other {# dias}}. Depois disso, a sua conta e os seus dados serão eliminados permanentemente.",
-  "deleteAccountSubscriptionNotice": "A sua subscrição Pro não será renovada e terminará no final do período de faturação atual. Se cancelar a eliminação, a sua subscrição continuará normalmente.",
+  "deleteAccountSubscriptionNotice": "A sua subscrição Pro deixará de ser renovada. Terminará quando o período de faturação atual terminar ou quando a sua conta for eliminada dentro de {count, plural, one {# dia} other {# dias}}, consoante o que acontecer primeiro. Se cancelar a eliminação antes disso, a sua subscrição continuará normalmente.",
   "deleteAccountUpcomingEvents": "{count, plural, one {# próximo evento} other {# próximos eventos}}",
   "deleteContact": "Eliminar contacto",
   "deleteContactConfirmation": "Eliminar {contact} dos contactos deste espaço? As sondagens para as quais foi convidado não serão afetadas.",

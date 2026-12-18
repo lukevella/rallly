@@ -348,7 +348,7 @@
   "deleteAccountDialogTitle": "刪除帳戶",
   "deleteAccountInstruction": "請確認您的電子郵件地址以刪除帳戶",
   "deleteAccountRecoveryWindow": "您可以在 {count, plural, one {# 天} other {# 天}}內取消刪除。之後，您的帳戶和資料將永久刪除。",
-  "deleteAccountSubscriptionNotice": "您的 Pro 訂閱不會續訂，並將在目前計費週期結束時終止。如果您取消刪除，訂閱將照常繼續。",
+  "deleteAccountSubscriptionNotice": "您的 Pro 訂閱現在將停止續訂。訂閱會在目前計費週期結束，或您的帳戶在 {count, plural, one {# 天} other {# 天}}後刪除時終止，兩者以較早發生者為準。如果您在此之前取消刪除帳戶，訂閱將照常繼續。",
   "deleteAccountUpcomingEvents": "{count, plural, one {# 個即將到來的活動} other {# 個即將到來的活動}}",
   "deleteContact": "刪除聯絡人",
   "deleteContactConfirmation": "要從此空間的聯絡人中刪除 {contact} 嗎？他們受邀參加的投票不會受到影響。",

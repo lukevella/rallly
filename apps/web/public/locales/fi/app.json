@@ -348,7 +348,7 @@
   "deleteAccountDialogTitle": "Poista tili",
   "deleteAccountInstruction": "Vahvista sähköpostiosoitteesi poistaaksesi tilisi",
   "deleteAccountRecoveryWindow": "Voit peruuttaa poiston {count, plural, one {# päivän sisällä} other {# päivän kuluessa}}. Tämän jälkeen tilisi ja tietosi poistetaan pysyvästi.",
-  "deleteAccountSubscriptionNotice": "Pro-tilauksesi ei uusiudu ja päättyy nykyisen laskutuskauden lopussa. Jos peruutat poistamisen, tilauksesi jatkuu normaalisti.",
+  "deleteAccountSubscriptionNotice": "Pro-tilauksesi ei uusiudu enää. Se päättyy nykyisen laskutuskauden lopussa tai kun tilisi poistetaan {count, plural, one {# päivän} other {# päivän}} kuluttua sen mukaan, kumpi tapahtuu ensin. Jos peruutat tilin poistamisen ennen sitä, tilauksesi jatkuu normaalisti.",
   "deleteAccountUpcomingEvents": "{count, plural, one {# tuleva tapahtuma} other {# tulevaa tapahtumaa}}",
   "deleteContact": "Poista yhteystieto",
   "deleteContactConfirmation": "Poistetaanko {contact} tämän tilan yhteystiedoista? Tämä ei vaikuta kyselyihin, joihin hänet on kutsuttu.",

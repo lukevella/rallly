@@ -348,7 +348,7 @@
   "deleteAccountDialogTitle": "Radera konto",
   "deleteAccountInstruction": "Bekräfta din e-postadress för att radera ditt konto",
   "deleteAccountRecoveryWindow": "Du kan avbryta borttagningen inom {count, plural, one {# dag} other {# dagar}}. Efter det kommer ditt konto och dina data att raderas permanent.",
-  "deleteAccountSubscriptionNotice": "Ditt Pro-abonnemang kommer inte att förnyas och upphör i slutet av din nuvarande faktureringsperiod. Om du avbryter borttagningen fortsätter ditt abonnemang som vanligt.",
+  "deleteAccountSubscriptionNotice": "Ditt Pro-abonnemang kommer inte att förnyas. Det upphör när din nuvarande faktureringsperiod slutar eller när ditt konto raderas om {count, plural, one {# dag} other {# dagar}}, beroende på vilket som inträffar först. Om du avbryter raderingen innan dess fortsätter ditt abonnemang som vanligt.",
   "deleteAccountUpcomingEvents": "{count, plural, one {# kommande evenemang} other {# kommande evenemang}}",
   "deleteContact": "Ta bort kontakt",
   "deleteContactConfirmation": "Ta bort {contact} från kontakterna i det här området? Förfrågningar som kontakten har bjudits in till påverkas inte.",
