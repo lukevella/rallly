@@ -104,25 +104,50 @@ function DropdownMenuRadioGroup({ ...props }: MenuPrimitive.RadioGroup.Props) {
 function DropdownMenuRadioItem({
   className,
   children,
+  shortcut,
   ...props
-}: MenuPrimitive.RadioItem.Props) {
+}: MenuPrimitive.RadioItem.Props & {
+  /**
+   * A key that picks the item, shown after the tick. Decorative: name it with
+   * `aria-keyshortcuts` on the item.
+   */
+  shortcut?: React.ReactNode;
+}) {
+  const indicator = (
+    <MenuPrimitive.RadioItemIndicator>
+      <CheckIcon />
+    </MenuPrimitive.RadioItemIndicator>
+  );
   return (
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       className={cn(
         dropdownMenuItemVariants({ variant: "default" }),
-        "pr-8",
+        shortcut === undefined && "pr-8",
         className,
       )}
       closeOnClick
       {...props}
     >
-      <span className="absolute right-2 flex h-3.5 w-3.5 items-center justify-center">
-        <MenuPrimitive.RadioItemIndicator>
-          <CheckIcon />
-        </MenuPrimitive.RadioItemIndicator>
-      </span>
+      {shortcut === undefined ? (
+        <span className="absolute right-2 flex h-3.5 w-3.5 items-center justify-center">
+          {indicator}
+        </span>
+      ) : null}
       {children}
+      {shortcut !== undefined ? (
+        <span className="ml-auto flex items-center gap-2 pl-4">
+          <span className="flex size-3.5 items-center justify-center">
+            {indicator}
+          </span>
+          <span
+            aria-hidden="true"
+            className="text-muted-foreground text-xs tabular-nums"
+          >
+            {shortcut}
+          </span>
+        </span>
+      ) : null}
     </MenuPrimitive.RadioItem>
   );
 }
