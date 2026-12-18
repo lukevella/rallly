@@ -220,7 +220,7 @@ test.describe("invite ballot", () => {
     await page.goto(`/invite/ballot-spec-past-edit?token=${participant.token}`);
     await expect(responseBar(page)).toContainText("Other Person");
 
-    await page.getByRole("button", { name: "Show 1 past time" }).click();
+    await page.getByRole("button", { name: /^Past/ }).click();
     await answer(options(page).first(), "Yes");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(changesSaved(page)).toBeVisible();
@@ -361,14 +361,20 @@ test.describe("invite ballot", () => {
 
     await expect(options(page)).toHaveCount(3);
 
-    await page.getByRole("button", { name: "Show 1 past time" }).click();
+    await page.getByRole("button", { name: /^Past/ }).click();
     await expect(options(page)).toHaveCount(4);
     // The past option sorts first and stays open to change.
     const pastOption = options(page).first();
     await answer(pastOption, "Yes");
     await expectAnswer(pastOption, "Yes");
 
-    await page.getByRole("button", { name: "Show 1 past time" }).click();
+    const upcoming = page.getByRole("button", { name: /^Upcoming/ });
+    await upcoming.click();
+    await expect(upcoming).toHaveAttribute("aria-expanded", "false");
+    await expect(options(page)).toHaveCount(1);
+    await upcoming.click();
+
+    await page.getByRole("button", { name: /^Past/ }).click();
     await expect(options(page)).toHaveCount(3);
     await context.close();
   });
@@ -384,10 +390,16 @@ test.describe("invite ballot", () => {
     const { context, page } = await freshPage(browser);
     await page.goto("/invite/ballot-spec-all-past");
 
-    await expect(
-      page.getByText("All of these times have passed"),
-    ).toBeVisible();
+    await expect(page.getByText("All times are in the past")).toBeVisible();
     await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
+    // The passed times wait collapsed; the status card opens them.
+    await expect(options(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Show past times" }).click();
+    await expect(options(page)).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /^Past/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     await context.close();
   });
 
