@@ -283,7 +283,10 @@ export const updateParticipantVotes = Effect.fn(
     actorUserId: string | undefined;
     votes: { optionId: string; type: VoteType }[];
   }) {
-    const now = new Date(yield* Clock.currentTimeMillis);
+    // Read inside the transaction, after the poll lock: a time sampled
+    // before it could be older than one an edit committed while this one
+    // waited, and would move the response's activity backward.
+    const clock = yield* Clock.Clock;
 
     yield* refusableTransaction(() =>
       prisma.$transaction(async (tx) => {
@@ -311,7 +314,7 @@ export const updateParticipantVotes = Effect.fn(
         // a no-op for `@updatedAt`, so set it explicitly.
         const participant = await tx.participant.update({
           where: { id: participantId },
-          data: { updatedAt: now },
+          data: { updatedAt: new Date(clock.currentTimeMillisUnsafe()) },
           select: { name: true },
         });
         const invite = await findPollInviteForParticipant(tx, {
