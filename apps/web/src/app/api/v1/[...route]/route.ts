@@ -397,7 +397,7 @@ async function buildOpenApiSpec() {
               ]
             : []),
           "| 502 | `INVITE_EMAIL_FAILED` | The invite email could not be sent; no invite was created |",
-          "| 502 | `INVITE_EMAIL_FAILED_INVITE_KEPT` | The invite email could not be sent and the invite could not be removed; it stays pending until removed in the app |",
+          "| 502 | `INVITE_EMAIL_FAILED_INVITE_KEPT` | The invite email could not be confirmed as sent and the invite could not be removed; it stays pending until removed in the app |",
           "| 502 | `CONFERENCING_FAILED` | The video call provider could not create the meeting; the poll was not scheduled |",
           "| 503 | `SERVICE_UNAVAILABLE` | Maintenance, or the rate limit store cannot be reached |",
           "| 500 | `INTERNAL_ERROR` | Unexpected failure; the request id is logged |",
@@ -1285,7 +1285,7 @@ const inviteErrors = {
     status: 502,
     code: "INVITE_EMAIL_FAILED_INVITE_KEPT",
     message:
-      "The invite email could not be sent, and the invite could not be removed. Remove it in the app before inviting this address again.",
+      "The invite email could not be confirmed as sent, and the invite could not be removed. Remove it in the app before inviting this address again.",
   },
 } as const;
 
@@ -1353,7 +1353,7 @@ app.post(
       },
       502: {
         description:
-          "The invite email could not be sent. With `INVITE_EMAIL_FAILED` no invite was created, so the request can be retried. With `INVITE_EMAIL_FAILED_INVITE_KEPT` the invite could not be removed either: it stays pending, without the link ever being sent, so inviting the address again fails with `ALREADY_INVITED` until the invite is removed in the app.",
+          "The invite email could not be confirmed as sent. The mail server may still have delivered it. With `INVITE_EMAIL_FAILED` the invite was removed and its link no longer works, so the request can be retried. With `INVITE_EMAIL_FAILED_INVITE_KEPT` the invite could not be removed either: it stays pending, and its link may have reached the invitee, so inviting the address again fails with `ALREADY_INVITED` until the invite is removed in the app.",
         content: {
           "application/json": {
             schema: resolver(errorResponseSchema),

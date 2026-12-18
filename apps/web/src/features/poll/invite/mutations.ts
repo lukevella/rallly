@@ -439,12 +439,29 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
     // The email is out, so the invite stands whatever happens next. A failed
     // write here loses the event (and its webhook) rather than failing a
     // send that a retry would then refuse as already invited.
+    //
+    // The swap is keyed on this attempt's pending event, so a retry after a
+    // commit whose acknowledgement was lost records nothing twice. If the host
+    // removed and re-invited the address while this email was in flight, the
+    // row now carries another token: the old link is dead, so no event is
+    // published for it.
     const recordInviteSent = fromPrisma(() =>
       prisma.$transaction(async (tx) => {
-        await tx.pollActivity.deleteMany({ where: pendingActivityWhere });
-        await recordPollActivities(tx, [inviteSentActivity(invite.id)]);
+        const { count: pending } = await tx.pollActivity.deleteMany({
+          where: pendingActivityWhere,
+        });
+        const current = await tx.pollInvite.count({
+          where: { id: invite.id, token, revokedAt: null },
+        });
+        if (pending > 0 && current > 0) {
+          await recordPollActivities(tx, [inviteSentActivity(invite.id)]);
+        }
       }),
     ).pipe(
+      Effect.retry({
+        schedule: Schedule.exponential("100 millis"),
+        times: 2,
+      }),
       Effect.tap(() => Effect.sync(() => scheduleWebhookDispatch({ pollId }))),
       Effect.catchTag("DatabaseError", (error) =>
         Effect.sync(() =>
@@ -498,10 +515,15 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
           // pending event goes so the daily cap gets the send back.
           return yield* fromPrisma(() =>
             prisma.$transaction(async (tx) => {
-              if (spaceId) {
+              const { count: pending } = await tx.pollActivity.deleteMany({
+                where: pendingActivityWhere,
+              });
+              // Only the run that removes this attempt's pending event gives
+              // its slot back, so a retry after a committed cleanup does not
+              // release a second one.
+              if (spaceId && pending > 0) {
                 await releaseEmailInviteSlot(tx, { spaceId, period });
               }
-              await tx.pollActivity.deleteMany({ where: pendingActivityWhere });
               // Matching the token as well as the id leaves a later send that
               // re-rotated the row alone.
               if (existing) {
@@ -516,8 +538,9 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
               }
             }),
           ).pipe(
-            // Every write is keyed on this attempt's token and the slot
-            // release clamps at zero, so a retry is safe.
+            // Every write is keyed on this attempt's token or its pending
+            // event, so a retry after a lost commit acknowledgement changes
+            // nothing.
             Effect.retry({
               schedule: Schedule.exponential("100 millis"),
               times: 2,

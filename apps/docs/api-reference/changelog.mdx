@@ -5,9 +5,9 @@ description: "Changes to the API, newest first."
 ---
 
 <Update label="2026-12-18">
-- `POST /polls/{pollId}/invites` returns `502` with the new code `INVITE_EMAIL_FAILED_INVITE_KEPT` when the invite email could not be sent and the invite could not be removed either. The invite stays pending, its link never sent, so inviting the address again fails with `ALREADY_INVITED` until the invite is removed in the app. `INVITE_EMAIL_FAILED` still means no invite was created.
+- `POST /polls/{pollId}/invites` returns `502` with the new code `INVITE_EMAIL_FAILED_INVITE_KEPT` when the invite email could not be confirmed as sent and the invite could not be removed either. The invite stays pending, and its link may have reached the invitee, so inviting the address again fails with `ALREADY_INVITED` until the invite is removed in the app. `INVITE_EMAIL_FAILED` still means the invite was removed, though the mail server may have delivered the email before it was.
 - `POST /polls/{pollId}/invites` now also returns `502 INVITE_EMAIL_FAILED` when the mail server refuses the invite email, which it used to report as `201`.
-- The `poll.invite.created` webhook is sent once Rallly has emailed the invite, so an invite whose email could not be sent no longer produces one.
+- The `poll.invite.created` webhook is sent once Rallly has emailed the invite, so an invite whose email could not be sent no longer produces one. When the space sends participant emails itself, Rallly emails nothing: the event is sent as soon as the invite is created, and your system sends the `inviteUrl` to the invitee.
 - `POST /polls/{pollId}/schedule` accepts an optional `notifyOrganizer`. Set it to `false` to skip the email Rallly sends the poll organizer with the booked time and calendar file, for when your own system already tells them. It defaults to `true`, so existing calls are unchanged. Participant emails still follow `notify`.
 </Update>
 
