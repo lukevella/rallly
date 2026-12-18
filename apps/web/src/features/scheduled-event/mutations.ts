@@ -56,7 +56,9 @@ export const createRsvp = Effect.fn("scheduledEvent.createRsvp")(function* ({
   locale?: string;
   timeZone?: string;
 }) {
-  const now = new Date(yield* Clock.currentTimeMillis);
+  // Read inside the transaction, after the lock wait, so the start cutoff is
+  // checked against the time the registration actually lands.
+  const clock = yield* Clock.Clock;
   // The unique (scheduledEventId, inviteeEmail) index makes this atomic: a
   // concurrent duplicate fails with P2002 instead of racing past a prior
   // existence check.
@@ -83,7 +85,11 @@ export const createRsvp = Effect.fn("scheduledEvent.createRsvp")(function* ({
         const acceptedCount = await tx.scheduledEventInvite.count({
           where: { scheduledEventId: eventId, status: "accepted" },
         });
-        const reason = getRegistrationRefusal({ event, acceptedCount, now });
+        const reason = getRegistrationRefusal({
+          event,
+          acceptedCount,
+          now: new Date(clock.currentTimeMillisUnsafe()),
+        });
         if (reason) {
           return { ok: false, reason };
         }
