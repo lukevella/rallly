@@ -258,7 +258,7 @@ export const CreatePoll = ({
                 "We couldn't start a session for you. Check that cookies are enabled and try again.",
             }),
       );
-      return { rejected: false };
+      return { rejected: true };
     }
     const zones = toPollTimeZones({
       options: formData?.options ?? [],
