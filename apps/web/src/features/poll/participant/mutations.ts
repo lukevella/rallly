@@ -3,6 +3,7 @@ import "server-only";
 import type { Prisma, VoteType } from "@rallly/database";
 import { prisma } from "@rallly/database";
 import { generateAccessToken } from "@rallly/utils/nanoid";
+import { Clock, Data, Effect } from "effect";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { MAX_PARTICIPANTS } from "@/features/poll/constants";
 import {
@@ -11,16 +12,20 @@ import {
   findPollInviteForParticipant,
 } from "@/features/poll/invite/mutations";
 import { revalidatePollPages } from "@/features/poll/mutations";
-import type { SpaceTier } from "@/features/space/schema";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
+import { DatabaseError, fromPrisma } from "@/lib/effect/db";
 
 type WriteRefusal = "notFound" | "closed" | "full" | "tentativeVotesNotAllowed";
 
-class WriteRefusedError extends Error {
-  constructor(public readonly reason: WriteRefusal) {
-    super(reason);
-  }
-}
+/**
+ * The poll or the response no longer accepts this write. The page that sent
+ * it is stale, so the caller renders the reason. Thrown inside a transaction
+ * callback to roll it back, and lifted back into the error channel by
+ * `refusableTransaction`.
+ */
+export class ParticipantWriteRefusedError extends Data.TaggedError(
+  "ParticipantWriteRefusedError",
+)<{ reason: WriteRefusal }> {}
 
 /**
  * Locks the poll row for the rest of the transaction and proves the poll
@@ -44,21 +49,23 @@ async function lockOpenPoll(
   `;
 
   if (!poll || poll.deleted) {
-    throw new WriteRefusedError("notFound");
+    throw new ParticipantWriteRefusedError({ reason: "notFound" });
   }
 
   // The voting window is the organizer's control, so it has to hold here
   // and not only in the client, which hides the form via
   // `canAddNewParticipant` and `canEditParticipant`.
   if (poll.status !== "open") {
-    throw new WriteRefusedError("closed");
+    throw new ParticipantWriteRefusedError({ reason: "closed" });
   }
 
   if (
     !poll.allow_tentative_votes &&
     votes.some((vote) => vote.type === "ifNeedBe")
   ) {
-    throw new WriteRefusedError("tentativeVotesNotAllowed");
+    throw new ParticipantWriteRefusedError({
+      reason: "tentativeVotesNotAllowed",
+    });
   }
 }
 
@@ -78,7 +85,7 @@ async function assertParticipantInPoll(
   });
 
   if (!participant) {
-    throw new WriteRefusedError("notFound");
+    throw new ParticipantWriteRefusedError({ reason: "notFound" });
   }
 }
 
@@ -93,399 +100,401 @@ async function listValidOptionIds(
   return new Set(options.map((option) => option.id));
 }
 
-function refusal(error: unknown) {
-  if (error instanceof WriteRefusedError) {
-    // The page that sent this is stale, so show it the poll as it is now.
-    revalidatePollPages();
-    return { ok: false as const, reason: error.reason };
-  }
-  throw error;
+/**
+ * Runs an interactive transaction whose callback may throw a refusal to roll
+ * back. The refusal stays typed; anything else is the driver's error.
+ */
+function refusableTransaction<A>(thunk: () => PromiseLike<A>) {
+  return Effect.tryPromise({
+    try: thunk,
+    catch: (cause) =>
+      cause instanceof ParticipantWriteRefusedError
+        ? cause
+        : new DatabaseError({ cause }),
+  });
 }
 
-export type AddParticipantResult =
-  | {
-      ok: true;
-      participant: {
-        id: string;
-        name: string;
-        email: string | null;
-        note: string | null;
-      };
-      poll: {
-        id: string;
-        userId: string | null;
-        title: string;
-        allowTentativeVotes: boolean;
-        space: {
-          id: string;
-          tier: SpaceTier;
-          showBranding: boolean;
-          hideAttribution: boolean;
-          primaryColor: string | null;
-          image: string | null;
-          selfManagedParticipantEmails: boolean;
-        } | null;
-      };
-      editToken: string;
-      viaInvite: boolean;
-      totalResponses: number;
+export const addParticipant = Effect.fn("poll.participant.addParticipant")(
+  function* ({
+    pollId,
+    userId,
+    locale,
+    name,
+    email,
+    note,
+    timeZone,
+    token,
+    votes,
+  }: {
+    pollId: string;
+    userId: string;
+    locale: string;
+    name: string;
+    email?: string;
+    note?: string;
+    timeZone?: string;
+    token?: string;
+    votes: { optionId: string; type: VoteType }[];
+  }) {
+    const poll = yield* fromPrisma(() =>
+      prisma.poll.findUnique({
+        where: { id: pollId },
+        select: {
+          user: { select: { banned: true } },
+          space: { select: { owner: { select: { banned: true } } } },
+        },
+      }),
+    );
+
+    // A poll whose creator or space owner was banned never accepts responses.
+    if (!poll || poll.user?.banned || poll.space?.owner.banned) {
+      return yield* new ParticipantWriteRefusedError({ reason: "notFound" });
     }
-  | { ok: false; reason: WriteRefusal };
 
-export async function addParticipant({
-  pollId,
-  userId,
-  locale,
-  name,
-  email,
-  note,
-  timeZone,
-  token,
-  votes,
-}: {
-  pollId: string;
-  userId: string;
-  locale: string;
-  name: string;
-  email?: string;
-  note?: string;
-  timeZone?: string;
-  token?: string;
-  votes: { optionId: string; type: VoteType }[];
-}): Promise<AddParticipantResult> {
-  const poll = await prisma.poll.findUnique({
-    where: { id: pollId },
-    select: {
-      user: { select: { banned: true } },
-      space: { select: { owner: { select: { banned: true } } } },
-    },
-  });
+    const result = yield* refusableTransaction(() =>
+      prisma.$transaction(async (tx) => {
+        const validOptionIds = await listValidOptionIds(tx, pollId);
+        const validVotes = votes.filter(({ optionId }) =>
+          validOptionIds.has(optionId),
+        );
 
-  // A poll whose creator or space owner was banned never accepts responses.
-  if (!poll || poll.user?.banned || poll.space?.owner.banned) {
-    revalidatePollPages();
-    return { ok: false, reason: "notFound" };
-  }
+        await lockOpenPoll(tx, pollId, validVotes);
 
-  try {
-    const result = await prisma.$transaction(async (tx) => {
-      const validOptionIds = await listValidOptionIds(tx, pollId);
-      const validVotes = votes.filter(({ optionId }) =>
-        validOptionIds.has(optionId),
-      );
+        // Counted under the lock so two responses cannot both pass at the cap.
+        const participantCount = await tx.participant.count({
+          where: { pollId },
+        });
 
-      await lockOpenPoll(tx, pollId, validVotes);
+        if (participantCount >= MAX_PARTICIPANTS) {
+          throw new ParticipantWriteRefusedError({ reason: "full" });
+        }
 
-      // Counted under the lock so two responses cannot both pass at the cap.
-      const participantCount = await tx.participant.count({
-        where: { pollId },
-      });
+        // A response answering an emailed invite takes the invite's token, so
+        // the link the invitee already holds names it.
+        const invite = token
+          ? await findPendingPollInvite(tx, { pollId, token })
+          : null;
+        const editToken = invite?.token ?? generateAccessToken();
 
-      if (participantCount >= MAX_PARTICIPANTS) {
-        throw new WriteRefusedError("full");
-      }
-
-      // A response answering an emailed invite takes the invite's token, so
-      // the link the invitee already holds names it.
-      const invite = token
-        ? await findPendingPollInvite(tx, { pollId, token })
-        : null;
-      const editToken = invite?.token ?? generateAccessToken();
-
-      const participant = await tx.participant.create({
-        data: {
-          pollId,
-          name,
-          email,
-          note,
-          timeZone,
-          token: editToken,
-          userId,
-          locale,
-          votes: {
-            createMany: {
-              data: validVotes.map(({ optionId, type }) => ({
-                pollId,
-                optionId,
-                type,
-              })),
+        const participant = await tx.participant.create({
+          data: {
+            pollId,
+            name,
+            email,
+            note,
+            timeZone,
+            token: editToken,
+            userId,
+            locale,
+            votes: {
+              createMany: {
+                data: validVotes.map(({ optionId, type }) => ({
+                  pollId,
+                  optionId,
+                  type,
+                })),
+              },
             },
           },
-        },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          note: true,
-          poll: {
-            select: {
-              id: true,
-              userId: true,
-              title: true,
-              allowTentativeVotes: true,
-              space: {
-                select: {
-                  id: true,
-                  tier: true,
-                  showBranding: true,
-                  hideAttribution: true,
-                  primaryColor: true,
-                  image: true,
-                  selfManagedParticipantEmails: true,
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            note: true,
+            poll: {
+              select: {
+                id: true,
+                userId: true,
+                title: true,
+                allowTentativeVotes: true,
+                space: {
+                  select: {
+                    id: true,
+                    tier: true,
+                    showBranding: true,
+                    hideAttribution: true,
+                    primaryColor: true,
+                    image: true,
+                    selfManagedParticipantEmails: true,
+                  },
                 },
               },
             },
           },
-        },
-      });
-
-      await recordPollActivities(tx, [
-        {
-          pollId,
-          type: "response_created",
-          userId,
-          participantId: participant.id,
-          ...(invite && { inviteId: invite.id }),
-          payload: {
-            name: participant.name,
-            ...(participant.note && { note: participant.note }),
-            ...(invite && { inviteEmail: invite.email }),
-          },
-        },
-      ]);
-      scheduleWebhookDispatch({ pollId: pollId });
-
-      if (invite) {
-        await attachParticipantToInvite(tx, {
-          inviteId: invite.id,
-          participantId: participant.id,
         });
-      }
 
-      const { poll, ...participantFields } = participant;
+        await recordPollActivities(tx, [
+          {
+            pollId,
+            type: "response_created",
+            userId,
+            participantId: participant.id,
+            ...(invite && { inviteId: invite.id }),
+            payload: {
+              name: participant.name,
+              ...(participant.note && { note: participant.note }),
+              ...(invite && { inviteEmail: invite.email }),
+            },
+          },
+        ]);
+        scheduleWebhookDispatch({ pollId: pollId });
 
-      return {
-        participant: participantFields,
-        poll,
-        editToken,
-        viaInvite: invite !== null,
-        totalResponses: participantCount + 1,
-      };
-    });
+        if (invite) {
+          await attachParticipantToInvite(tx, {
+            inviteId: invite.id,
+            participantId: participant.id,
+          });
+        }
+
+        const { poll, ...participantFields } = participant;
+
+        return {
+          participant: participantFields,
+          poll,
+          editToken,
+          viaInvite: invite !== null,
+          totalResponses: participantCount + 1,
+        };
+      }),
+    );
 
     revalidatePollPages();
 
-    return { ok: true, ...result };
-  } catch (error) {
-    return refusal(error);
-  }
-}
+    return result;
+  },
+  // The page that sent a refused write is stale, so show it the poll as it
+  // is now.
+  Effect.tapErrorTag("ParticipantWriteRefusedError", () =>
+    Effect.sync(revalidatePollPages),
+  ),
+);
 
-export type EditParticipantResult =
-  | { ok: true }
-  | { ok: false; reason: WriteRefusal };
+export const updateParticipantVotes = Effect.fn(
+  "poll.participant.updateParticipantVotes",
+)(
+  function* ({
+    participantId,
+    pollId,
+    actorUserId,
+    votes,
+  }: {
+    participantId: string;
+    pollId: string;
+    actorUserId: string | undefined;
+    votes: { optionId: string; type: VoteType }[];
+  }) {
+    const now = new Date(yield* Clock.currentTimeMillis);
 
-export async function updateParticipantVotes({
-  participantId,
-  pollId,
-  actorUserId,
-  votes,
-}: {
-  participantId: string;
-  pollId: string;
-  actorUserId: string | undefined;
-  votes: { optionId: string; type: VoteType }[];
-}): Promise<EditParticipantResult> {
-  try {
-    await prisma.$transaction(async (tx) => {
-      await lockOpenPoll(tx, pollId, votes);
-      await assertParticipantInPoll(tx, participantId, pollId);
+    yield* refusableTransaction(() =>
+      prisma.$transaction(async (tx) => {
+        await lockOpenPoll(tx, pollId, votes);
+        await assertParticipantInPoll(tx, participantId, pollId);
 
-      await tx.vote.deleteMany({ where: { participantId } });
+        await tx.vote.deleteMany({ where: { participantId } });
 
-      const validOptionIds = await listValidOptionIds(tx, pollId);
-      const validVotes = votes.filter(({ optionId }) =>
-        validOptionIds.has(optionId),
-      );
+        const validOptionIds = await listValidOptionIds(tx, pollId);
+        const validVotes = votes.filter(({ optionId }) =>
+          validOptionIds.has(optionId),
+        );
 
-      await tx.vote.createMany({
-        data: validVotes.map(({ optionId, type }) => ({
-          optionId,
-          type,
-          pollId,
+        await tx.vote.createMany({
+          data: validVotes.map(({ optionId, type }) => ({
+            optionId,
+            type,
+            pollId,
+            participantId,
+          })),
+        });
+
+        // Bump `updatedAt` so it reflects this vote change; the poll cleanup
+        // job uses it to detect recent activity. An empty `data: {}` update is
+        // a no-op for `@updatedAt`, so set it explicitly.
+        const participant = await tx.participant.update({
+          where: { id: participantId },
+          data: { updatedAt: now },
+          select: { name: true },
+        });
+        const invite = await findPollInviteForParticipant(tx, {
           participantId,
-        })),
-      });
+        });
 
-      // Bump `updatedAt` so it reflects this vote change; the poll cleanup
-      // job uses it to detect recent activity. An empty `data: {}` update is
-      // a no-op for `@updatedAt`, so set it explicitly.
-      const participant = await tx.participant.update({
-        where: { id: participantId },
-        data: { updatedAt: new Date() },
-        select: { name: true },
-      });
-      const invite = await findPollInviteForParticipant(tx, { participantId });
-
-      await recordPollActivities(tx, [
-        {
-          pollId,
-          type: "response_updated",
-          userId: actorUserId,
-          participantId,
-          ...(invite && { inviteId: invite.id }),
-          payload: {
-            name: participant.name,
-            ...(invite && { inviteEmail: invite.email }),
-          },
-        },
-      ]);
-      scheduleWebhookDispatch({ pollId: pollId });
-    });
-  } catch (error) {
-    return refusal(error);
-  }
-
-  revalidatePollPages();
-
-  return { ok: true };
-}
-
-export async function renameParticipant({
-  participantId,
-  pollId,
-  actorUserId,
-  name,
-}: {
-  participantId: string;
-  pollId: string;
-  actorUserId: string | undefined;
-  name: string;
-}): Promise<EditParticipantResult> {
-  try {
-    await prisma.$transaction(async (tx) => {
-      await lockOpenPoll(tx, pollId, []);
-      await assertParticipantInPoll(tx, participantId, pollId);
-
-      await tx.participant.update({
-        where: { id: participantId },
-        data: { name },
-        select: null,
-      });
-      const invite = await findPollInviteForParticipant(tx, { participantId });
-
-      await recordPollActivities(tx, [
-        {
-          pollId,
-          type: "response_updated",
-          userId: actorUserId,
-          participantId,
-          ...(invite && { inviteId: invite.id }),
-          payload: {
-            name,
-            ...(invite && { inviteEmail: invite.email }),
-          },
-        },
-      ]);
-      scheduleWebhookDispatch({ pollId: pollId });
-    });
-  } catch (error) {
-    return refusal(error);
-  }
-
-  revalidatePollPages();
-
-  return { ok: true };
-}
-
-export async function deleteParticipant({
-  participantId,
-  pollId,
-  actorUserId,
-}: {
-  participantId: string;
-  pollId: string;
-  actorUserId: string | undefined;
-}): Promise<EditParticipantResult> {
-  try {
-    await prisma.$transaction(async (tx) => {
-      await lockOpenPoll(tx, pollId, []);
-
-      // Snapshot before the delete: the activity payload is the historical
-      // record of the removed response, so it carries the name and votes.
-      const snapshot = await tx.participant.findFirst({
-        where: { id: participantId, pollId },
-        select: {
-          name: true,
-          votes: {
-            select: {
-              optionId: true,
-              type: true,
-              option: { select: { startTime: true, duration: true } },
+        await recordPollActivities(tx, [
+          {
+            pollId,
+            type: "response_updated",
+            userId: actorUserId,
+            participantId,
+            ...(invite && { inviteId: invite.id }),
+            payload: {
+              name: participant.name,
+              ...(invite && { inviteEmail: invite.email }),
             },
           },
-        },
-      });
+        ]);
+        scheduleWebhookDispatch({ pollId: pollId });
+      }),
+    );
 
-      if (!snapshot) {
-        throw new WriteRefusedError("notFound");
-      }
+    revalidatePollPages();
+  },
+  // The page that sent a refused write is stale, so show it the poll as it
+  // is now.
+  Effect.tapErrorTag("ParticipantWriteRefusedError", () =>
+    Effect.sync(revalidatePollPages),
+  ),
+);
 
-      // Hard delete: votes cascade, the invite's SetNull FK reverts it to
-      // pending, and the response frees the token it took from that invite
-      // so the next response through the same link can take it again. The
-      // activity row above is the historical record.
-      await tx.participant.delete({ where: { id: participantId } });
+export const renameParticipant = Effect.fn(
+  "poll.participant.renameParticipant",
+)(
+  function* ({
+    participantId,
+    pollId,
+    actorUserId,
+    name,
+  }: {
+    participantId: string;
+    pollId: string;
+    actorUserId: string | undefined;
+    name: string;
+  }) {
+    yield* refusableTransaction(() =>
+      prisma.$transaction(async (tx) => {
+        await lockOpenPoll(tx, pollId, []);
+        await assertParticipantInPoll(tx, participantId, pollId);
 
-      await recordPollActivities(tx, [
-        {
-          pollId,
-          type: "response_deleted",
-          userId: actorUserId,
+        await tx.participant.update({
+          where: { id: participantId },
+          data: { name },
+          select: null,
+        });
+        const invite = await findPollInviteForParticipant(tx, {
           participantId,
-          payload: {
-            name: snapshot.name,
-            votes: snapshot.votes.map((vote) => ({
-              optionId: vote.optionId,
-              start: vote.option.startTime.toISOString(),
-              duration: vote.option.duration,
-              type: vote.type,
-            })),
+        });
+
+        await recordPollActivities(tx, [
+          {
+            pollId,
+            type: "response_updated",
+            userId: actorUserId,
+            participantId,
+            ...(invite && { inviteId: invite.id }),
+            payload: {
+              name,
+              ...(invite && { inviteEmail: invite.email }),
+            },
           },
-        },
-      ]);
-      scheduleWebhookDispatch({ pollId: pollId });
-    });
-  } catch (error) {
-    return refusal(error);
-  }
+        ]);
+        scheduleWebhookDispatch({ pollId: pollId });
+      }),
+    );
 
-  revalidatePollPages();
+    revalidatePollPages();
+  },
+  // The page that sent a refused write is stale, so show it the poll as it
+  // is now.
+  Effect.tapErrorTag("ParticipantWriteRefusedError", () =>
+    Effect.sync(revalidatePollPages),
+  ),
+);
 
-  return { ok: true };
-}
+export const deleteParticipant = Effect.fn(
+  "poll.participant.deleteParticipant",
+)(
+  function* ({
+    participantId,
+    pollId,
+    actorUserId,
+  }: {
+    participantId: string;
+    pollId: string;
+    actorUserId: string | undefined;
+  }) {
+    yield* refusableTransaction(() =>
+      prisma.$transaction(async (tx) => {
+        await lockOpenPoll(tx, pollId, []);
+
+        // Snapshot before the delete: the activity payload is the historical
+        // record of the removed response, so it carries the name and votes.
+        const snapshot = await tx.participant.findFirst({
+          where: { id: participantId, pollId },
+          select: {
+            name: true,
+            votes: {
+              select: {
+                optionId: true,
+                type: true,
+                option: { select: { startTime: true, duration: true } },
+              },
+            },
+          },
+        });
+
+        if (!snapshot) {
+          throw new ParticipantWriteRefusedError({ reason: "notFound" });
+        }
+
+        // Hard delete: votes cascade, the invite's SetNull FK reverts it to
+        // pending, and the response frees the token it took from that invite
+        // so the next response through the same link can take it again. The
+        // activity row above is the historical record.
+        await tx.participant.delete({ where: { id: participantId } });
+
+        await recordPollActivities(tx, [
+          {
+            pollId,
+            type: "response_deleted",
+            userId: actorUserId,
+            participantId,
+            payload: {
+              name: snapshot.name,
+              votes: snapshot.votes.map((vote) => ({
+                optionId: vote.optionId,
+                start: vote.option.startTime.toISOString(),
+                duration: vote.option.duration,
+                type: vote.type,
+              })),
+            },
+          },
+        ]);
+        scheduleWebhookDispatch({ pollId: pollId });
+      }),
+    );
+
+    revalidatePollPages();
+  },
+  // The page that sent a refused write is stale, so show it the poll as it
+  // is now.
+  Effect.tapErrorTag("ParticipantWriteRefusedError", () =>
+    Effect.sync(revalidatePollPages),
+  ),
+);
 
 /**
  * Records that someone asked for these responses' edit links, so the poll's
  * webhooks can tell a space that sends its own participant emails.
  */
-export async function recordEditLinkRequests({
+export const recordEditLinkRequests = Effect.fn(
+  "poll.participant.recordEditLinkRequests",
+)(function* ({
   pollId,
   participantIds,
 }: {
   pollId: string;
   participantIds: string[];
 }) {
-  await prisma.$transaction(async (tx) => {
-    await recordPollActivities(
-      tx,
-      participantIds.map((participantId) => ({
-        pollId,
-        type: "edit_link_requested" as const,
-        participantId,
-        payload: {},
-      })),
-    );
-    scheduleWebhookDispatch({ pollId });
-  });
-}
+  yield* fromPrisma(() =>
+    prisma.$transaction(async (tx) => {
+      await recordPollActivities(
+        tx,
+        participantIds.map((participantId) => ({
+          pollId,
+          type: "edit_link_requested" as const,
+          participantId,
+          payload: {},
+        })),
+      );
+      scheduleWebhookDispatch({ pollId });
+    }),
+  );
+});
