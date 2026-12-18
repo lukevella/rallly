@@ -26,9 +26,12 @@ function PopoverContent({
   side = "bottom",
   sideOffset = 4,
   positionMethod,
+  positionerClassName,
   ...props
-}: PopoverPrimitive.Popup.Props &
-  Pick<
+}: PopoverPrimitive.Popup.Props & {
+  /** Lowers the layer for a popover that must stay under sticky page chrome. */
+  positionerClassName?: string;
+} & Pick<
     PopoverPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset" | "positionMethod"
   >) {
@@ -40,7 +43,7 @@ function PopoverContent({
         side={side}
         sideOffset={sideOffset}
         positionMethod={positionMethod}
-        className="isolate z-50"
+        className={cn("isolate z-50", positionerClassName)}
       >
         <PopoverPrimitive.Popup
           data-slot="popover-content"

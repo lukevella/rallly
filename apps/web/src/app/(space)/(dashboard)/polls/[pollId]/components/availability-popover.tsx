@@ -82,6 +82,9 @@ export function AvailabilityPopover({
       </PopoverTrigger>
       <PopoverContent
         align="end"
+        // Under the top bar (z-30) and the poll tabs (z-20) so they stay on
+        // top when the page scrolls with the popover open.
+        positionerClassName="z-10"
         className="w-80 max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
       >
         <VoteBreakdown
