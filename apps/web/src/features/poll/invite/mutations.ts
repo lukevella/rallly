@@ -559,28 +559,38 @@ export const sendPollInvites = Effect.fn("pollInvite.sendPollInvites")(
       }
     }
 
-    const results = yield* Effect.forEach(
-      unique,
-      ({ email, name }) =>
-        sendPollInvite({ pollId, userId, email, name }).pipe(
-          Effect.map((result) => ({
-            email,
-            reason: result.ok ? null : result.reason,
-          })),
-          // The others may already be delivered, so one unexpected failure
-          // must not turn the whole batch into an error.
-          Effect.catchCause((cause) =>
-            Effect.sync(() => {
-              logger.error(
-                { error: Cause.squash(cause), pollId },
-                "Failed to send a batched invite",
-              );
-              return { email, reason: "sendFailed" as const };
-            }),
-          ),
+    const sendOne = ({ email, name }: PollInvitee) =>
+      sendPollInvite({ pollId, userId, email, name }).pipe(
+        Effect.map((result) => ({
+          email,
+          reason: result.ok ? null : result.reason,
+        })),
+        // The others may already be delivered, so one unexpected failure
+        // must not turn the whole batch into an error.
+        Effect.catchCause((cause) =>
+          Effect.sync(() => {
+            logger.error(
+              { error: Cause.squash(cause), pollId },
+              "Failed to send a batched invite",
+            );
+            return { email, reason: "sendFailed" as const };
+          }),
         ),
-      { concurrency: EMAIL_INVITE_BATCH_CONCURRENCY },
-    );
+      );
+
+    // In groups, each finished (rollbacks included) before the next starts,
+    // so a failed send gives its slot back before a later address needs it.
+    const results: { email: string; reason: SendPollInviteFailure | null }[] =
+      [];
+    for (let i = 0; i < unique.length; i += EMAIL_INVITE_BATCH_CONCURRENCY) {
+      results.push(
+        ...(yield* Effect.forEach(
+          unique.slice(i, i + EMAIL_INVITE_BATCH_CONCURRENCY),
+          sendOne,
+          { concurrency: "unbounded" },
+        )),
+      );
+    }
 
     // Added up rather than read again: a failed read here would report
     // delivered invites as an error.
