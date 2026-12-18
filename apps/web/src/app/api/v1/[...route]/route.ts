@@ -396,7 +396,7 @@ async function buildOpenApiSpec() {
                 "| 429 | `POLL_QUOTA_EXCEEDED` | The space has used its monthly API poll quota |",
               ]
             : []),
-          "| 502 | `INVITE_EMAIL_FAILED` | The invite email could not be sent; no invite was created |",
+          "| 502 | `INVITE_EMAIL_FAILED` | The invite email could not be confirmed as sent; the invite was removed, so the request can be retried |",
           "| 502 | `INVITE_EMAIL_FAILED_INVITE_KEPT` | The invite email could not be confirmed as sent and the invite could not be removed; it stays pending until removed in the app |",
           "| 502 | `CONFERENCING_FAILED` | The video call provider could not create the meeting; the poll was not scheduled |",
           "| 503 | `SERVICE_UNAVAILABLE` | Maintenance, or the rate limit store cannot be reached |",
@@ -1279,7 +1279,8 @@ const inviteErrors = {
   sendFailed: {
     status: 502,
     code: "INVITE_EMAIL_FAILED",
-    message: "The invite email could not be sent. No invite was created.",
+    message:
+      "The invite email could not be confirmed as sent. The invite was removed, so the request can be retried.",
   },
   sendFailedInviteKept: {
     status: 502,
