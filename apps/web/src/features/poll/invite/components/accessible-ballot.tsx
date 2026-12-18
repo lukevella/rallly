@@ -1394,9 +1394,11 @@ export function AccessibleBallot({
                     <PencilIcon />
                   </Button>
                 </div>
-                {/* Under the name, past the avatar, as the organizer sees it. */}
+                {/* Under the name, past the avatar, as the organizer sees it.
+                    Expanded, a long note scrolls rather than pushing the answers
+                    out of the card. */}
                 {barNote ? (
-                  <div className="col-start-2">
+                  <div className="col-start-2 max-h-[40svh] overflow-y-auto">
                     <ChatBubble>{barNote}</ChatBubble>
                   </div>
                 ) : null}

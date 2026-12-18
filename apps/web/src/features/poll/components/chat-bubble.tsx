@@ -31,7 +31,7 @@ export function ChatBubble({ children }: { children: React.ReactNode }) {
       <p
         ref={ref}
         className={cn(
-          "whitespace-pre-line text-pretty",
+          "wrap-break-word whitespace-pre-line text-pretty",
           !expanded && "line-clamp-3",
         )}
       >
