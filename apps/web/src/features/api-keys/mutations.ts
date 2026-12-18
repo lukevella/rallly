@@ -2,96 +2,111 @@ import "server-only";
 
 import { subject } from "@casl/ability";
 import { prisma } from "@rallly/database";
+import { Clock, Data, Effect } from "effect";
 import { defineAbilityForApiKeys } from "@/features/api-keys/ability";
 import { generateApiKey } from "@/features/api-keys/utils";
-import { AppError } from "@/lib/errors/app-error";
+import { fromPrisma } from "@/lib/effect/db";
 import { MAX_ACTIVE_API_KEYS_PER_SPACE } from "./schema";
 
-async function countActiveApiKeys(spaceId: string) {
-  return prisma.spaceApiKey.count({
-    where: {
-      spaceId,
-      revokedAt: null,
-      OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-    },
-  });
-}
+/** The space already has `MAX_ACTIVE_API_KEYS_PER_SPACE` active keys. */
+export class ApiKeyLimitReachedError extends Data.TaggedError(
+  "ApiKeyLimitReachedError",
+) {}
 
-export async function createApiKey({
+/** No key has this id: deleted elsewhere, or never existed. */
+export class ApiKeyNotFoundError extends Data.TaggedError(
+  "ApiKeyNotFoundError",
+) {}
+
+/** The key belongs to a space other than the caller's. */
+export class ApiKeyForbiddenError extends Data.TaggedError(
+  "ApiKeyForbiddenError",
+) {}
+
+/** The key was revoked before this call, or by a concurrent one. */
+export class ApiKeyAlreadyRevokedError extends Data.TaggedError(
+  "ApiKeyAlreadyRevokedError",
+) {}
+
+export const createApiKey = Effect.fn("apiKeys.createApiKey")(function* ({
   spaceId,
   name,
 }: {
   spaceId: string;
   name: string;
 }) {
-  const activeCount = await countActiveApiKeys(spaceId);
+  const now = new Date(yield* Clock.currentTimeMillis);
+  const activeCount = yield* fromPrisma(() =>
+    prisma.spaceApiKey.count({
+      where: {
+        spaceId,
+        revokedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+    }),
+  );
 
-  // Expected outcome the caller handles specifically, so it's part of the
-  // return value; thrown errors are reserved for the global error handler.
   if (activeCount >= MAX_ACTIVE_API_KEYS_PER_SPACE) {
-    return { ok: false, reason: "max_api_keys_exceeded" } as const;
+    return yield* new ApiKeyLimitReachedError();
   }
 
-  const { apiKey, prefix, hashedKey } = await generateApiKey();
+  const { apiKey, prefix, hashedKey } = yield* Effect.promise(() =>
+    generateApiKey(),
+  );
 
-  await prisma.spaceApiKey.create({
-    data: {
-      spaceId,
-      name,
-      prefix,
-      hashedKey,
-    },
-  });
+  yield* fromPrisma(() =>
+    prisma.spaceApiKey.create({
+      data: {
+        spaceId,
+        name,
+        prefix,
+        hashedKey,
+      },
+    }),
+  );
 
-  return { ok: true, apiKey } as const;
-}
+  return { apiKey };
+});
 
-export async function revokeApiKey({
+export const revokeApiKey = Effect.fn("apiKeys.revokeApiKey")(function* ({
   spaceId,
   id,
 }: {
   spaceId: string;
   id: string;
 }) {
-  const apiKey = await prisma.spaceApiKey.findUnique({
-    where: { id },
-    select: { spaceId: true, revokedAt: true },
-  });
+  const apiKey = yield* fromPrisma(() =>
+    prisma.spaceApiKey.findUnique({
+      where: { id },
+      select: { spaceId: true, revokedAt: true },
+    }),
+  );
 
   if (!apiKey) {
-    throw new AppError({
-      code: "NOT_FOUND",
-      message: "API key not found",
-    });
+    return yield* new ApiKeyNotFoundError();
   }
 
   const ability = defineAbilityForApiKeys({ spaceId });
 
   if (ability.cannot("revoke", subject("ApiKey", apiKey))) {
-    throw new AppError({
-      code: "FORBIDDEN",
-      message: "You do not have permission to revoke this API key",
-    });
+    return yield* new ApiKeyForbiddenError();
   }
 
   if (apiKey.revokedAt) {
-    throw new AppError({
-      code: "FORBIDDEN",
-      message: "API key is already revoked",
-    });
+    return yield* new ApiKeyAlreadyRevokedError();
   }
 
   // Guard on revokedAt so a concurrent revoke can't have both requests report
   // success (and emit duplicate lifecycle events). The loser updates 0 rows.
-  const { count } = await prisma.spaceApiKey.updateMany({
-    where: { id, revokedAt: null },
-    data: { revokedAt: new Date() },
-  });
+  const now = new Date(yield* Clock.currentTimeMillis);
+  const { count } = yield* fromPrisma(() =>
+    prisma.spaceApiKey.updateMany({
+      where: { id, revokedAt: null },
+      data: { revokedAt: now },
+    }),
+  );
 
   if (count === 0) {
-    throw new AppError({
-      code: "FORBIDDEN",
-      message: "API key is already revoked",
-    });
+    return yield* new ApiKeyAlreadyRevokedError();
   }
-}
+});

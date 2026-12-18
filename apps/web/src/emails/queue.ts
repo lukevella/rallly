@@ -17,7 +17,7 @@ import {
 } from "@/features/email-queue/service";
 import { sendReviewRequest } from "@/features/review-request/mutations";
 import { sendScheduledEventInviteEmail } from "@/features/scheduled-event/mutations";
-import { runtime } from "@/lib/effect/runtime";
+import { runEffect } from "@/lib/effect/run";
 
 const logger = createLogger("email-queue");
 
@@ -50,7 +50,7 @@ export function runQueuedEmailDelivery({
   batchId?: string;
   limit?: number;
 }) {
-  return runtime.runPromise(
+  return runEffect(
     deliverQueuedEmails({ now: new Date(), limit, batchId }).pipe(
       Effect.provide(queuedEmailLayer),
     ),

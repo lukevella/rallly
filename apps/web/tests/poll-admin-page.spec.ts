@@ -212,7 +212,7 @@ test.describe("poll admin page", () => {
         scheduledEvent: {
           select: {
             timeZone: true,
-            invites: { select: { inviteeTimeZone: true } },
+            invites: { select: { inviteeTimeZone: true, token: true } },
           },
         },
       },
@@ -220,7 +220,10 @@ test.describe("poll admin page", () => {
     expect(scheduledEvent?.timeZone).toBe("America/St_Johns");
     // Alice has no zone of her own, so her email falls back to the event's.
     expect(scheduledEvent?.invites).toEqual([
-      { inviteeTimeZone: "America/St_Johns" },
+      {
+        inviteeTimeZone: "America/St_Johns",
+        token: expect.stringMatching(/^[0-9A-Za-z]{32}$/),
+      },
     ]);
   });
 });

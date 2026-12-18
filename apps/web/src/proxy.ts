@@ -12,7 +12,7 @@ import {
   MAINTENANCE_BYPASS_COOKIE_NAME,
   MAINTENANCE_PATH,
 } from "@/lib/maintenance";
-import { setPathname } from "@/lib/pathname";
+import { getHeadersWithPathname } from "@/lib/pathname";
 
 async function handleMaintenance(req: NextRequest) {
   const { nextUrl } = req;
@@ -34,7 +34,7 @@ async function handleMaintenance(req: NextRequest) {
       );
       return res;
     }
-    // Render the maintenance page via the locale rewrite below
+    // Let the request through to the maintenance page
     return null;
   }
 
@@ -85,8 +85,7 @@ export const proxy = async (req: NextRequest) => {
   }
 
   const { nextUrl } = req;
-  const newUrl = nextUrl.clone();
-  const pathname = newUrl.pathname;
+  const { pathname } = nextUrl;
 
   if (isMaintenanceModeEnabled()) {
     const res = await handleMaintenance(req);
@@ -101,26 +100,28 @@ export const proxy = async (req: NextRequest) => {
     return new NextResponse(null, { status: 200 });
   }
 
-  const locale = getLocaleFromRequest(req);
+  const res = NextResponse.next({
+    request: { headers: getHeadersWithPathname(req) },
+  });
 
-  newUrl.pathname = `/${locale}${pathname}`;
-
-  const res = NextResponse.rewrite(newUrl);
-
-  setLocaleCookie(req, res, locale);
+  setLocaleCookie(req, res, getLocaleFromRequest(req));
 
   setRefCookie(req, res);
-
-  setPathname(req, res);
 
   return res;
 };
 
 // `/v1` is the public API on the API host: next.config rewrites it to
 // `/api/v1`, and that rewrite only runs when this proxy does not claim the
-// request first. Without the exclusion the locale rewrite sends it to the
-// not-found route. `/z1tk88rw` is the Sentry tunnel (`tunnelRoute` in
+// request first. Without the exclusion the API host check answers it with a
+// 404. `/z1tk88rw` is the Sentry tunnel (`tunnelRoute` in
 // next.config.ts) and is excluded for the same reason.
+//
+// Files in `public` are excluded by folder, or by the dot in their name at the
+// root. A dot deeper in the path must not exclude it: `/invite/a.b` renders the
+// invite page, so it needs the maintenance, API host and HEAD checks above.
 export const config = {
-  matcher: ["/((?!api|v1|z1tk88rw|_next/static|_next/image|static|.*\\.).*)"],
+  matcher: [
+    "/((?!api|v1|z1tk88rw|_next/static|_next/image|static|images/|locales/|screenshots/|[^/]*\\.[^/]*$).*)",
+  ],
 };

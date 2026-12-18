@@ -266,6 +266,35 @@ export function formatDateTimeRange(
   return `${formatDateTime(startDate, options)} – ${formatDateTime(endDate, options)}`;
 }
 
+/**
+ * Start and end times formatted apart, for a range whose ends are styled
+ * differently: each keeps its own day period, and an end on a later day in
+ * the display zone carries its offset ("00:00 +1"), as `formatDateTimeRange`
+ * marks it.
+ */
+export function formatTimeRangeEnds(
+  start: DateInput,
+  end: DateInput,
+  options: Omit<FormatDateTimeOptions, "preset" | "showTimeZone">,
+) {
+  const startDate = toDate(start);
+  const endDate = toDate(end);
+  const daysLater =
+    calendarDayNumber(
+      endDate,
+      resolveOptionalTimeZone(options.timeZone, endDate),
+    ) -
+    calendarDayNumber(
+      startDate,
+      resolveOptionalTimeZone(options.timeZone, startDate),
+    );
+  const endTime = formatDateTime(endDate, { ...options, preset: "time" });
+  return {
+    start: formatDateTime(startDate, { ...options, preset: "time" }),
+    end: daysLater > 0 ? `${endTime} +${daysLater}` : endTime,
+  };
+}
+
 // All-day values are stored as UTC midnight, so they always format in UTC.
 export function formatDate(
   value: DateInput,

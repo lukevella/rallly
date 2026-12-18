@@ -5,8 +5,8 @@ import { Prisma, prisma } from "@rallly/database";
 import { sendEventCanceledEmail } from "@rallly/emails/templates/event-canceled";
 import { sendFinalizeParticipantEmail } from "@rallly/emails/templates/finalized-participant";
 import { shortUrl } from "@rallly/utils/absolute-url";
-import { nanoid } from "@rallly/utils/nanoid";
-import { Effect } from "effect";
+import { generateAccessToken, nanoid } from "@rallly/utils/nanoid";
+import { Clock, Effect } from "effect";
 import type { ParticipationStatus } from "ics";
 import { updateTag } from "next/cache";
 import { after } from "next/server";
@@ -22,11 +22,21 @@ import {
 import { parseLocation } from "@/features/location/data";
 import { formatLocationText } from "@/features/location/utils";
 import { scheduledEventTag } from "@/features/scheduled-event/constants";
+import { fromPrisma } from "@/lib/effect/db";
 import { createIcsEvent } from "@/lib/utils/ics";
 import { getInviteEmailData } from "./data";
-import { formatEventDateTime } from "./utils";
+import type { RegistrationRefusal } from "./utils";
+import { formatEventDateTime, getRegistrationRefusal } from "./utils";
 
-export async function createRsvp({
+/**
+ * Registers someone, unless the event is closed or full. The event row is
+ * locked first, so registrations for the last space take turns and a host
+ * closing the event or lowering the limit can't land in between.
+ *
+ * A refusal is an outcome the page renders, so it is the return value, not
+ * an error.
+ */
+export const createRsvp = Effect.fn("scheduledEvent.createRsvp")(function* ({
   eventId,
   name,
   email,
@@ -46,55 +56,107 @@ export async function createRsvp({
   locale?: string;
   timeZone?: string;
 }) {
-  let invite: { uid: string };
-  try {
-    // The unique (scheduledEventId, inviteeEmail) index makes this atomic: a
-    // concurrent duplicate fails with P2002 instead of racing past a prior
-    // existence check.
-    invite = await prisma.scheduledEventInvite.create({
-      data: {
-        uid: nanoid(),
-        scheduledEventId: eventId,
-        inviteeName: name,
-        inviteeEmail: email,
-        inviteeId,
-        inviteeLocale: locale,
-        inviteeTimeZone: timeZone,
-        status,
+  // Read inside the transaction, after the lock wait, so the start cutoff is
+  // checked against the time the registration actually lands.
+  const clock = yield* Clock.Clock;
+  // The unique (scheduledEventId, inviteeEmail) index makes this atomic: a
+  // concurrent duplicate fails with P2002 instead of racing past a prior
+  // existence check.
+  const result: RsvpResult = yield* fromPrisma(() =>
+    prisma.$transaction(
+      async (tx): Promise<RsvpResult> => {
+        await tx.$queryRaw`SELECT id FROM scheduled_events WHERE id = ${eventId} FOR UPDATE`;
+
+        // Separate statements, so they see what committed while this one
+        // waited for the lock.
+        const event = await tx.scheduledEvent.findUnique({
+          where: { id: eventId },
+          select: {
+            status: true,
+            start: true,
+            end: true,
+            allDay: true,
+            timeZone: true,
+            deletedAt: true,
+            capacity: true,
+            registrationOpen: true,
+          },
+        });
+        const acceptedCount = await tx.scheduledEventInvite.count({
+          where: { scheduledEventId: eventId, status: "accepted" },
+        });
+        const reason = getRegistrationRefusal({
+          event,
+          acceptedCount,
+          now: new Date(clock.currentTimeMillisUnsafe()),
+        });
+        if (reason) {
+          return { ok: false, reason };
+        }
+
+        const invite = await tx.scheduledEventInvite.create({
+          data: {
+            uid: nanoid(),
+            token: generateAccessToken(),
+            scheduledEventId: eventId,
+            inviteeName: name,
+            inviteeEmail: email,
+            inviteeId,
+            inviteeLocale: locale,
+            inviteeTimeZone: timeZone,
+            status,
+          },
+          select: { uid: true },
+        });
+        return { ok: true, inviteUid: invite.uid };
       },
-      select: { uid: true },
-    });
-  } catch (e) {
-    if (
-      e instanceof Prisma.PrismaClientKnownRequestError &&
-      e.code === "P2002"
-    ) {
-      return { ok: false, reason: "already_responded" } as const;
-    }
-    throw e;
+      { timeout: 10_000 },
+    ),
+  ).pipe(
+    Effect.catchIf(
+      (error) =>
+        error.cause instanceof Prisma.PrismaClientKnownRequestError &&
+        error.cause.code === "P2002",
+      () =>
+        Effect.succeed<RsvpResult>({ ok: false, reason: "already_responded" }),
+    ),
+  );
+
+  if (result.ok) {
+    updateTag(scheduledEventTag(eventId));
   }
 
-  updateTag(scheduledEventTag(eventId));
+  return result;
+});
 
-  return { ok: true, inviteUid: invite.uid } as const;
-}
+type RsvpResult =
+  | { ok: true; inviteUid: string }
+  | { ok: false; reason: RegistrationRefusal | "already_responded" };
 
-export async function cancelRsvp({ inviteUid }: { inviteUid: string }) {
-  const invite = await prisma.scheduledEventInvite.findUnique({
-    where: { uid: inviteUid },
-    select: { id: true, scheduledEventId: true },
-  });
+export const cancelRsvp = Effect.fn("scheduledEvent.cancelRsvp")(function* ({
+  inviteUid,
+}: {
+  inviteUid: string;
+}) {
+  const invite = yield* fromPrisma(() =>
+    prisma.scheduledEventInvite.findUnique({
+      where: { uid: inviteUid },
+      select: { id: true, scheduledEventId: true },
+    }),
+  );
 
   if (!invite) {
     return { ok: false, reason: "not_found" } as const;
   }
 
-  await prisma.scheduledEventInvite.delete({ where: { id: invite.id } });
+  yield* fromPrisma(() =>
+    prisma.scheduledEventInvite.delete({ where: { id: invite.id } }),
+  );
 
   updateTag(scheduledEventTag(invite.scheduledEventId));
 
   return { ok: true } as const;
-}
+});
 
 const failWith = (message: string) => () => new QueuedEmailFailed({ message });
 
@@ -245,7 +307,9 @@ export const sendScheduledEventInviteEmail = Effect.fn(
  * Cancels the event once: a repeat call finds it already canceled, changes
  * nothing and sends nothing. Emails the attendees when `notifyParticipants`.
  */
-export async function cancelScheduledEvent({
+export const cancelScheduledEvent = Effect.fn(
+  "scheduledEvent.cancelScheduledEvent",
+)(function* ({
   eventId,
   organizer,
   notifyParticipants,
@@ -255,16 +319,18 @@ export async function cancelScheduledEvent({
   notifyParticipants: boolean;
 }) {
   // Atomically update only if not already canceled to ensure idempotency
-  const { count } = await prisma.scheduledEvent.updateMany({
-    where: {
-      id: eventId,
-      status: { not: "canceled" },
-    },
-    data: {
-      status: "canceled",
-      sequence: { increment: 1 },
-    },
-  });
+  const { count } = yield* fromPrisma(() =>
+    prisma.scheduledEvent.updateMany({
+      where: {
+        id: eventId,
+        status: { not: "canceled" },
+      },
+      data: {
+        status: "canceled",
+        sequence: { increment: 1 },
+      },
+    }),
+  );
 
   if (count === 0) {
     return;
@@ -273,29 +339,33 @@ export async function cancelScheduledEvent({
   updateTag(scheduledEventTag(eventId));
 
   if (notifyParticipants) {
-    await sendScheduledEventCanceledEmails({ eventId, organizer });
+    yield* sendScheduledEventCanceledEmails({ eventId, organizer });
   }
-}
+});
 
 /**
  * Tells every attendee who hasn't declined that the event is canceled, once
  * the response is out. Call after the cancellation has committed: the email
  * carries the event as it is now, with the bumped sequence.
  */
-export async function sendScheduledEventCanceledEmails({
+export const sendScheduledEventCanceledEmails = Effect.fn(
+  "scheduledEvent.sendScheduledEventCanceledEmails",
+)(function* ({
   eventId,
   organizer,
 }: {
   eventId: string;
   organizer: { name: string; email: string };
 }) {
-  const event = await prisma.scheduledEvent.findUniqueOrThrow({
-    where: { id: eventId },
-    include: {
-      invites: true,
-      space: { select: { selfManagedParticipantEmails: true } },
-    },
-  });
+  const event = yield* fromPrisma(() =>
+    prisma.scheduledEvent.findUniqueOrThrow({
+      where: { id: eventId },
+      include: {
+        invites: true,
+        space: { select: { selfManagedParticipantEmails: true } },
+      },
+    }),
+  );
   if (!sendsParticipantEmails(event.space)) {
     return;
   }
@@ -341,13 +411,16 @@ export async function sendScheduledEventCanceledEmails({
   };
 
   // Every attachment is built before any email is scheduled, so a failure
-  // sends none.
-  const recipients = event.invites
-    .filter((invite) => invite.status !== "declined")
-    .map((invite) => ({
-      invite,
-      icsContent: getIcsContent(invite),
-    }));
+  // sends none. A failure is a defect: no caller branches on it, and
+  // `runEffect` rethrows it as the Error the Promise version threw.
+  const recipients = yield* Effect.sync(() =>
+    event.invites
+      .filter((invite) => invite.status !== "declined")
+      .map((invite) => ({
+        invite,
+        icsContent: getIcsContent(invite),
+      })),
+  );
 
   for (const { invite, icsContent } of recipients) {
     const { date, time } = formatEventDateTime({
@@ -383,4 +456,4 @@ export async function sendScheduledEventCanceledEmails({
       }),
     );
   }
-}
+});

@@ -40,14 +40,26 @@ vi.mock("@/features/email-queue/mutations", () => ({
   queueEmails: vi.fn(),
 }));
 
-vi.mock("@/features/moderation/mutations", () => ({
-  moderateContent: vi.fn().mockResolvedValue({ verdict: "safe", reason: "" }),
-}));
+vi.mock("@/features/moderation/mutations", async () => {
+  const { Effect } = await import("effect");
+  return {
+    moderateContent: vi.fn(() =>
+      Effect.succeed({ verdict: "safe" as const, reason: "" }),
+    ),
+  };
+});
 
-vi.mock("@/features/poll/mutations", () => ({
-  deletePoll: (...args: unknown[]) => mockDeletePoll(...args),
-  createPoll: (...args: unknown[]) => mockCreatePoll(...args),
-}));
+// The mutations are Effects; the stubs lift the mocks' promises, and a
+// rejection reaches the route as the defect runEffect rethrows.
+vi.mock("@/features/poll/mutations", async () => {
+  const { Effect } = await import("effect");
+  return {
+    deletePoll: (...args: unknown[]) =>
+      Effect.promise(() => mockDeletePoll(...args)),
+    createPoll: (...args: unknown[]) =>
+      Effect.promise(() => mockCreatePoll(...args)),
+  };
+});
 
 vi.mock("@/features/poll/data", () => ({
   getPollResults: (...args: unknown[]) => mockGetPollResults(...args),
@@ -61,13 +73,30 @@ vi.mock("@/features/poll/invite/data", () => ({
   getPollInvites: (...args: unknown[]) => mockGetPollInvites(...args),
 }));
 
-vi.mock("@/features/poll/invite/mutations", () => ({
-  sendPollInvite: (...args: unknown[]) => mockSendPollInvite(...args),
-}));
+// Both are Effects the route runs through runEffect; the mocks lift the
+// Promise stubs so the tests keep driving them with mockResolvedValue.
+vi.mock("@/features/poll/invite/mutations", async () => {
+  const { Effect } = await import("effect");
+  return {
+    sendPollInvite: (...args: unknown[]) =>
+      Effect.promise(() => mockSendPollInvite(...args)),
+  };
+});
 
-vi.mock("@/features/poll/schedule/mutations", () => ({
-  schedulePoll: (...args: unknown[]) => mockSchedulePoll(...args),
-}));
+// The route provides the budget store's layer to schedulePoll, which is
+// stubbed above, so the layer is never built.
+vi.mock("@/features/email-budget/service", async () => {
+  const { Layer } = await import("effect");
+  return { EmailBudgetStore: { layer: Layer.empty } };
+});
+
+vi.mock("@/features/poll/schedule/mutations", async () => {
+  const { Effect } = await import("effect");
+  return {
+    schedulePoll: (...args: unknown[]) =>
+      Effect.promise(() => mockSchedulePoll(...args)),
+  };
+});
 
 vi.mock("@/features/space/member/data", () => ({
   getSpaceMemberByEmail: (...args: unknown[]) =>
@@ -111,13 +140,18 @@ vi.mock("@/lib/feature-flags/server", () => ({
   isFeatureEnabled: (feature: string) => enabledFeatures.has(feature),
 }));
 
-vi.mock("@/features/api-keys/quota/mutations", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@/features/api-keys/quota/mutations")
-  >()),
-  queueApiPollQuotaWarning: (...args: unknown[]) =>
-    mockQueueApiPollQuotaWarning(...args),
-}));
+vi.mock("@/features/api-keys/quota/mutations", async (importOriginal) => {
+  const { Effect } = await import("effect");
+  return {
+    ...(await importOriginal<
+      typeof import("@/features/api-keys/quota/mutations")
+    >()),
+    queueApiPollQuotaWarning: (...args: unknown[]) => {
+      mockQueueApiPollQuotaWarning(...args);
+      return Effect.void;
+    },
+  };
+});
 
 vi.mock("@/lib/kv", async () => ({
   redis: (await import("../../middleware/fake-redis")).createFakeRedis(),
@@ -130,10 +164,11 @@ vi.mock("@/lib/posthog", () => ({
 }));
 
 import { logger } from "@rallly/logger";
+import { Effect } from "effect";
 import { after } from "next/server";
 import { hashApiKey, verifyApiKey } from "@/features/api-keys/utils";
 import { moderateContent } from "@/features/moderation/mutations";
-import { MAX_POLL_TITLE_LENGTH } from "@/features/poll/schema";
+import { MAX_POLL_TITLE_LENGTH } from "@/features/poll/constants";
 import { MAX_SLOT_GENERATION_DAYS } from "@/lib/datetime/slot-generator";
 import { redis } from "@/lib/kv";
 import type { FakeRedis } from "../../middleware/fake-redis";
@@ -435,10 +470,12 @@ describe("API v1 - /polls", () => {
 
   describe("content moderation", () => {
     it("rejects a flagged poll with INAPPROPRIATE_CONTENT", async () => {
-      vi.mocked(moderateContent).mockResolvedValueOnce({
-        verdict: "flagged",
-        reason: "phishing",
-      });
+      vi.mocked(moderateContent).mockReturnValueOnce(
+        Effect.succeed({
+          verdict: "flagged",
+          reason: "phishing",
+        } as const),
+      );
 
       const res = await app.request("/v1/polls", {
         method: "POST",
@@ -495,10 +532,12 @@ describe("API v1 - /polls", () => {
     });
 
     it("does not count a rejected request", async () => {
-      vi.mocked(moderateContent).mockResolvedValueOnce({
-        verdict: "flagged",
-        reason: "phishing",
-      });
+      vi.mocked(moderateContent).mockReturnValueOnce(
+        Effect.succeed({
+          verdict: "flagged",
+          reason: "phishing",
+        } as const),
+      );
 
       const res = await createRequest("Verify your account");
 
@@ -690,10 +729,12 @@ describe("API v1 - /polls", () => {
         const unknownOrganizerJson = await unknownOrganizer.json();
         expect(unknownOrganizerJson.error.code).toBe("ORGANIZER_NOT_MEMBER");
 
-        vi.mocked(moderateContent).mockResolvedValueOnce({
-          verdict: "flagged",
-          reason: "phishing",
-        });
+        vi.mocked(moderateContent).mockReturnValueOnce(
+          Effect.succeed({
+            verdict: "flagged",
+            reason: "phishing",
+          } as const),
+        );
         const moderationRejection = await createRequest(validDatePoll);
         expect(moderationRejection.status).toBe(400);
 
@@ -4006,7 +4047,33 @@ describe("API v1 - /polls", () => {
         userId: "test-user-id",
         spaceId: "test-space-id",
         notify: { mode: "none" },
+        notifyOrganizer: true,
         source: "api",
+      });
+    });
+
+    it("should skip the organizer email when notifyOrganizer is false", async () => {
+      const res = await schedule({
+        optionId: "option-1",
+        notifyOrganizer: false,
+      });
+
+      expect(res.status).toBe(200);
+      expect(mockSchedulePoll.mock.calls[0]?.[0].notifyOrganizer).toBe(false);
+    });
+
+    it("should accept notifyOrganizer with selected participants", async () => {
+      const res = await schedule({
+        optionId: "option-1",
+        notify: "selected",
+        notifyParticipantIds: ["p1"],
+        notifyOrganizer: false,
+      });
+
+      expect(res.status).toBe(200);
+      expect(mockSchedulePoll.mock.calls[0]?.[0]).toMatchObject({
+        notify: { mode: "selected", participantIds: ["p1"] },
+        notifyOrganizer: false,
       });
     });
 
@@ -4067,6 +4134,10 @@ describe("API v1 - /polls", () => {
       ],
       ["an unknown mode", { optionId: "o", notify: "everyone" }],
       ["an unknown field", { optionId: "o", notifyAll: true }],
+      [
+        "a non-boolean notifyOrganizer",
+        { optionId: "o", notifyOrganizer: "no" },
+      ],
     ])("should reject %s", async (_label, body) => {
       const res = await schedule(body);
       await expectErrorEnvelope(res, { status: 400, code: "VALIDATION_ERROR" });

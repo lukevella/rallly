@@ -5,6 +5,7 @@ import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
 import { XIcon } from "lucide-react";
 import React from "react";
+import { buttonVariants } from "./button-variants";
 import { cn } from "./lib/utils";
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -98,7 +99,12 @@ function DialogContent({
             {children}
           </div>
           {showCloseButton && (
-            <DialogClose className="absolute top-4 right-4 z-20 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0">
+            <DialogClose
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "icon-sm" }),
+                "absolute top-3.5 right-3.5 z-20 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2",
+              )}
+            >
               <XIcon />
               <span className="sr-only">Close</span>
             </DialogClose>
@@ -109,14 +115,32 @@ function DialogContent({
   );
 }
 
+/**
+ * Close button for dialogs that show none, such as command menus. Screen
+ * readers can always reach it, and it becomes visible on keyboard focus.
+ */
+function DialogHiddenClose() {
+  return (
+    <DialogClose
+      className={cn(
+        buttonVariants({ variant: "ghost", size: "icon-sm" }),
+        "not-focus-visible:sr-only absolute top-2 right-2 z-20 bg-popover focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2",
+      )}
+    >
+      <XIcon />
+      <span className="sr-only">Close</span>
+    </DialogClose>
+  );
+}
+
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
       className={cn(
-        "dialog-edge:pb-2",
+        "grid gap-1",
         // Only the first row sits beside the close button.
-        "dialog-edge:in-data-close-button:*:first:pr-8",
+        "dialog-edge:in-data-close-button:*:first:pr-9",
         className,
       )}
       {...props}
@@ -159,7 +183,7 @@ function DialogDescription({
     <DialogPrimitive.Description
       data-slot="dialog-description"
       className={cn(
-        "mt-0.5 text-pretty text-muted-foreground text-sm leading-normal",
+        "text-pretty text-muted-foreground text-sm leading-normal",
         className,
       )}
       {...props}
@@ -204,6 +228,7 @@ export {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogHiddenClose,
   DialogOverlay,
   DialogPortal,
   DialogTitle,

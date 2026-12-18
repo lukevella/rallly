@@ -1,9 +1,11 @@
 "use server";
 
+import { Effect } from "effect";
 import { refresh } from "next/cache";
 
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { loadOptionalUser } from "@/features/user/loaders";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
 import {
@@ -23,6 +25,7 @@ import {
   sendWebhookTestEventSchema,
   setWebhookEnabledSchema,
 } from "./schema";
+import { WebhookSender } from "./service";
 
 // The UI never offers these actions to users without webhook access, so a
 // failed gate is unexpected here — throw for the global error handler.
@@ -55,17 +58,47 @@ async function requireWebhookAccess() {
   return { user, space };
 }
 
+/**
+ * The settings page only lists the space's own endpoints, so a target that
+ * is gone or belongs elsewhere is a stale page or a forged id, not a state
+ * the client renders: both go to the safe-action error handler.
+ */
+const targetErrorHandlers = {
+  WebhookNotFoundError: () =>
+    Effect.fail(
+      new AppError({ code: "NOT_FOUND", message: "Webhook not found" }),
+    ),
+  WebhookForbiddenError: () =>
+    Effect.fail(
+      new AppError({
+        code: "FORBIDDEN",
+        message: "You do not have permission to manage this webhook",
+      }),
+    ),
+};
+
 export const createWebhookAction = authActionClient
   .metadata({ actionName: "create_webhook" })
   .inputSchema(createWebhookInputSchema)
   .action(async ({ ctx, parsedInput }) => {
     const { space } = await requireWebhookAccess();
 
-    const result = await createWebhook({
-      spaceId: space.id,
-      url: parsedInput.url,
-      events: parsedInput.events,
-    });
+    // The limit is an outcome the dialog explains, so it stays a value.
+    const result = await runEffect(
+      createWebhook({
+        spaceId: space.id,
+        url: parsedInput.url,
+        events: parsedInput.events,
+      }).pipe(
+        Effect.map((created) => ({ ok: true, ...created }) as const),
+        Effect.catchTag("WebhookLimitReachedError", () =>
+          Effect.succeed({
+            ok: false,
+            reason: "max_webhooks_exceeded",
+          } as const),
+        ),
+      ),
+    );
 
     if (result.ok) {
       track(ctx.user, {
@@ -87,11 +120,13 @@ export const setWebhookEnabledAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const { space } = await requireWebhookAccess();
 
-    await setWebhookEnabled({
-      spaceId: space.id,
-      webhookId: parsedInput.webhookId,
-      enabled: parsedInput.enabled,
-    });
+    await runEffect(
+      setWebhookEnabled({
+        spaceId: space.id,
+        webhookId: parsedInput.webhookId,
+        enabled: parsedInput.enabled,
+      }).pipe(Effect.catchTags(targetErrorHandlers)),
+    );
 
     track(ctx.user, {
       event: parsedInput.enabled
@@ -111,10 +146,12 @@ export const deleteWebhookAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const { space } = await requireWebhookAccess();
 
-    await deleteWebhook({
-      spaceId: space.id,
-      webhookId: parsedInput.webhookId,
-    });
+    await runEffect(
+      deleteWebhook({
+        spaceId: space.id,
+        webhookId: parsedInput.webhookId,
+      }).pipe(Effect.catchTags(targetErrorHandlers)),
+    );
 
     track(ctx.user, {
       event: "developer:webhook_delete",
@@ -136,10 +173,15 @@ export const sendWebhookTestEventAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const { space } = await requireWebhookAccess();
 
-    const result = await sendWebhookTestEvent({
-      spaceId: space.id,
-      webhookId: parsedInput.webhookId,
-    });
+    const result = await runEffect(
+      sendWebhookTestEvent({
+        spaceId: space.id,
+        webhookId: parsedInput.webhookId,
+      }).pipe(
+        Effect.catchTags(targetErrorHandlers),
+        Effect.provide(WebhookSender.layer),
+      ),
+    );
 
     track(ctx.user, {
       event: "developer:webhook_test_send",

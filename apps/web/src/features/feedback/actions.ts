@@ -1,5 +1,6 @@
 "use server";
 
+import { runEffect } from "@/lib/effect/run";
 import {
   authActionClient,
   createRateLimitMiddleware,
@@ -12,10 +13,12 @@ export const submitFeedbackAction = authActionClient
   .use(createRateLimitMiddleware({ requests: 5, duration: "1 h", by: "user" }))
   .inputSchema(feedbackSchema)
   .action(async ({ ctx, parsedInput }) => {
-    await submitFeedback({
-      userId: ctx.user.id,
-      userName: ctx.user.name,
-      userEmail: ctx.user.email,
-      content: parsedInput.content,
-    });
+    await runEffect(
+      submitFeedback({
+        userId: ctx.user.id,
+        userName: ctx.user.name,
+        userEmail: ctx.user.email,
+        content: parsedInput.content,
+      }),
+    );
   });

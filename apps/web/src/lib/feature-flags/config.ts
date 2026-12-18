@@ -9,6 +9,7 @@ import { isFeedbackEnabled } from "@/features/feedback/constants";
 import { isOpenPollLimitEnabled } from "@/features/poll/limit/constants";
 import { isQuickCreateEnabled } from "@/features/quick-create/constants";
 import { isReviewRequestEnabled } from "@/features/review-request/constants";
+import { isEventsEnabled } from "@/features/scheduled-event/constants";
 import { isSelfHosted } from "@/lib/constants";
 import type { FeatureFlagConfig } from "@/lib/feature-flags/types";
 import { isStorageEnabled } from "@/lib/storage";
@@ -31,6 +32,9 @@ export const featureFlagConfig: FeatureFlagConfig = {
   registration: isRegistrationEnabled,
   calendars: isCalendarsEnabled,
   conferencing: isConferencingEnabled,
+  // Public event pages are unreleased: off everywhere but development until
+  // the operator opts in.
+  events: isEventsEnabled,
   eventTypes: isEventTypesEnabled,
   quickCreate: isQuickCreateEnabled,
   // Self-hosted runs one process, so a per-process counter is an exact rate
@@ -60,7 +64,4 @@ export const featureFlagConfig: FeatureFlagConfig = {
   // Links to the hosted product's terms and privacy policy. They don't cover
   // a self-hosted instance, whose operator sets their own.
   hostedLegalLinks: !isSelfHosted,
-  // The space's shared address book is built in pieces behind this switch;
-  // it launches once polls can send email invites to contacts.
-  contacts: process.env.CONTACTS_ENABLED === "true",
 };

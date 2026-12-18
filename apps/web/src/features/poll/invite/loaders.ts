@@ -2,13 +2,13 @@ import "server-only";
 
 import { cache } from "react";
 import { listParticipantIdsByToken } from "@/features/poll/data";
-import { loadManagedPoll } from "@/features/poll/loaders";
+import { loadManagedPoll, loadPollDetails } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { getSession } from "@/lib/auth";
 import {
-  getBallotSource,
   getFreeEmailInviteUsageCount,
   getPendingPollInvitee,
+  listBallotResponses,
   listPollInvites,
 } from "./data";
 import {
@@ -24,18 +24,30 @@ import {
  */
 export const loadInviteBallot = cache(
   async (pollId: string, token?: string) => {
-    const [source, session, linkedResponseIds] = await Promise.all([
-      getBallotSource({ pollId }),
+    const [poll, responses, session, linkedResponseIds] = await Promise.all([
+      loadPollDetails(pollId),
+      listBallotResponses({ pollId }),
       getSession(),
       token ? listParticipantIdsByToken({ pollId, token }) : [],
     ]);
 
-    if (!source) {
+    if (!poll) {
       return null;
     }
 
     return projectBallot({
-      source,
+      source: {
+        pollId: poll.id,
+        status: poll.status,
+        displayTimeZone: poll.displayTimeZone,
+        floating: poll.floating,
+        hideParticipants: poll.hideParticipants,
+        hideScores: poll.hideScores,
+        allowTentativeVotes: poll.allowTentativeVotes,
+        requireParticipantEmail: poll.requireParticipantEmail,
+        options: poll.options,
+        responses,
+      },
       viewer: { userId: session?.user.id ?? null, linkedResponseIds },
     });
   },

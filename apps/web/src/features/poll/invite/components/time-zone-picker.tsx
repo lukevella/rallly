@@ -5,6 +5,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogHiddenClose,
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
@@ -15,7 +16,7 @@ import { Spinner } from "@/components/spinner";
 import { getCityFromTimezoneId } from "@/components/time-zone-picker/timezone-data";
 import { usePollTimeZone } from "@/features/poll/client";
 import { Trans, useTranslation } from "@/i18n/client";
-import { normalizeLegacyIanaId } from "@/lib/utils/timezone-schema";
+import { normalizeLegacyIanaId } from "@/lib/datetime/iana-id";
 
 const loadTimeZoneList = () =>
   import("./time-zone-list").then((mod) => mod.TimeZoneList);
@@ -94,6 +95,7 @@ export function TimeZonePickerButton({
         <DialogContent
           finalFocus={triggerRef}
           size="md"
+          showCloseButton={false}
           className="*:data-[slot=dialog-scroller]:p-0"
         >
           <DialogTitle className="sr-only">
@@ -112,6 +114,7 @@ export function TimeZonePickerButton({
               dialog.dismiss();
             }}
           />
+          <DialogHiddenClose />
         </DialogContent>
       </Dialog>
     </>

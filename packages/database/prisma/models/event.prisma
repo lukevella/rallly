@@ -16,28 +16,30 @@ enum ScheduledEventInviteStatus {
 }
 
 model ScheduledEvent {
-  id            String               @id @default(cuid())
-  userId        String               @map("user_id")
-  spaceId       String               @map("space_id")
-  eventTypeId   String?              @map("event_type_id")
-  sheetSlotId   String?              @unique @map("sheet_slot_id")
-  title         String
-  description   String?
-  location      Json?
-  conferencing  Json?
-  capacity      Int?
-  createdAt     DateTime             @default(now()) @map("created_at")
-  updatedAt     DateTime             @updatedAt @map("updated_at")
-  status        ScheduledEventStatus @default(confirmed)
+  id               String               @id @default(cuid())
+  userId           String               @map("user_id")
+  spaceId          String               @map("space_id")
+  eventTypeId      String?              @map("event_type_id")
+  sheetSlotId      String?              @unique @map("sheet_slot_id")
+  title            String
+  description      String?
+  location         Json?
+  conferencing     Json?
+  capacity         Int?
+  createdAt        DateTime             @default(now()) @map("created_at")
+  updatedAt        DateTime             @updatedAt @map("updated_at")
+  status           ScheduledEventStatus @default(confirmed)
   /// Venue / anchor timezone for in-person or hybrid events. Null means no fixed venue (e.g. remote-only).
-  timeZone      String?              @map("time_zone")
-  start         DateTime
-  end           DateTime
-  allDay        Boolean              @default(false) @map("all_day")
-  deletedAt     DateTime?            @map("deleted_at")
-  sequence      Int                  @default(0)
-  uid           String               @unique
-  hideAttendees Boolean              @default(false) @map("hide_attendees")
+  timeZone         String?              @map("time_zone")
+  start            DateTime
+  end              DateTime
+  allDay           Boolean              @default(false) @map("all_day")
+  deletedAt        DateTime?            @map("deleted_at")
+  sequence         Int                  @default(0)
+  uid              String               @unique
+  hideAttendees    Boolean              @default(false) @map("hide_attendees")
+  /// Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers
+  registrationOpen Boolean              @default(false) @map("registration_open")
 
   user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   space            Space                  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
@@ -71,6 +73,8 @@ model RescheduledEventDate {
 model ScheduledEventInvite {
   id               String                     @id @default(cuid())
   uid              String                     @unique
+  /// Per registration link: grants access to this registration without a session. App minted at creation, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet), never a DB default so a code path that forgets to mint is caught. Rows that predate minting were backfilled with gen_random_uuid() hex. Nullable for one release: the code running while the migration applies still inserts rows without one
+  token            String?                    @unique
   scheduledEventId String                     @map("scheduled_event_id")
   inviteeName      String                     @map("invitee_name")
   inviteeEmail     String                     @map("invitee_email") @db.Citext

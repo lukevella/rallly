@@ -186,8 +186,8 @@ export function EventTypeFormFields({
                   {...field}
                   name="eventTypeName"
                   autoFocus
-                  placeholder={t("eventTypeNamePlaceholder", {
-                    defaultValue: "Discovery call",
+                  placeholder={t("eventTypeNameExample", {
+                    defaultValue: "e.g. Discovery call",
                   })}
                 />
               </FormControl>
@@ -287,8 +287,8 @@ export function EventTypeFormFields({
               <FormControl>
                 <Input
                   {...field}
-                  placeholder={t("addressPlaceholder", {
-                    defaultValue: "123 Main Street",
+                  placeholder={t("addressExample", {
+                    defaultValue: "e.g. 123 Main Street",
                   })}
                 />
               </FormControl>
@@ -332,8 +332,8 @@ export function EventTypeFormFields({
                 <FormControl>
                   <Input
                     {...field}
-                    placeholder={t("locationDisplayTextPlaceholder", {
-                      defaultValue: "Meeting link",
+                    placeholder={t("locationDisplayTextExample", {
+                      defaultValue: "e.g. Join on Zoom",
                     })}
                   />
                 </FormControl>

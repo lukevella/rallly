@@ -4,6 +4,8 @@ import { Prisma, prisma } from "@rallly/database";
 import { sendPollInviteEmail } from "@rallly/emails/templates/poll-invite";
 import { createLogger } from "@rallly/logger";
 import { shortUrl } from "@rallly/utils/absolute-url";
+import { generateAccessToken } from "@rallly/utils/nanoid";
+import { Cause, Clock, Data, Effect } from "effect";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
 import { sendsParticipantEmails } from "@/emails/participants";
 import { recordPollActivities } from "@/features/activity/mutations";
@@ -27,13 +29,25 @@ import {
   getPollInvitePath,
   toEmailInviteUsage,
 } from "@/features/poll/invite/utils";
-import { generateAccessToken } from "@/features/poll/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
+import type { DatabaseError } from "@/lib/effect/db";
+import { fromPrisma } from "@/lib/effect/db";
 
 const logger = createLogger("poll/invite/mutations");
 
+// Thrown inside the invite's transaction to roll it back, then read off the
+// DatabaseError that carries them out of `fromPrisma`.
 class InviteClaimedElsewhere extends Error {}
 class FreeLimitReached extends Error {}
+
+/**
+ * The invite email was not delivered: the send threw, or the mail transport
+ * refused it (the mailer logs that and resolves `false`). Folded into
+ * `sendFailed`.
+ */
+class PollInviteEmailError extends Data.TaggedError("PollInviteEmailError")<{
+  cause: unknown;
+}> {}
 
 function toPeriodDate(period: Date) {
   return period.toISOString().slice(0, 10);
@@ -123,285 +137,334 @@ export type SendPollInviteResult =
       usage: EmailInviteUsage | null;
     };
 
-export async function sendPollInvite({
-  pollId,
-  userId,
-  email,
-  name = null,
-  spaceId: scopeSpaceId,
-}: {
-  pollId: string;
-  userId: string;
-  email: string;
-  /** Prefills the invitee's response. */
-  name?: string | null;
-  /** Restricts the poll to a space, for callers whose proof is the space (API keys). */
-  spaceId?: AuthorizedSpaceId;
-}): Promise<SendPollInviteResult> {
-  const [poll, sender] = await Promise.all([
-    prisma.poll.findFirst({
-      where: {
-        id: pollId,
-        deleted: false,
-        ...(scopeSpaceId ? { spaceId: scopeSpaceId } : {}),
-      },
-      select: {
-        title: true,
-        status: true,
-        spaceId: true,
-        space: {
-          select: {
-            ownerId: true,
-            tier: true,
-            showBranding: true,
-            hideAttribution: true,
-            primaryColor: true,
-            image: true,
-            selfManagedParticipantEmails: true,
-          },
-        },
-      },
-    }),
-    prisma.user.findUnique({
-      where: { id: userId },
-      select: { name: true, email: true, locale: true },
-    }),
-  ]);
+export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
+  function* ({
+    pollId,
+    userId,
+    email,
+    name = null,
+    spaceId: scopeSpaceId,
+  }: {
+    pollId: string;
+    userId: string;
+    email: string;
+    /** Prefills the invitee's response. */
+    name?: string | null;
+    /** Restricts the poll to a space, for callers whose proof is the space (API keys). */
+    spaceId?: AuthorizedSpaceId;
+  }): Effect.fn.Return<SendPollInviteResult, DatabaseError> {
+    const [poll, sender] = yield* Effect.all(
+      [
+        fromPrisma(() =>
+          prisma.poll.findFirst({
+            where: {
+              id: pollId,
+              deleted: false,
+              ...(scopeSpaceId ? { spaceId: scopeSpaceId } : {}),
+            },
+            select: {
+              title: true,
+              status: true,
+              spaceId: true,
+              space: {
+                select: {
+                  ownerId: true,
+                  tier: true,
+                  showBranding: true,
+                  hideAttribution: true,
+                  primaryColor: true,
+                  image: true,
+                  selfManagedParticipantEmails: true,
+                },
+              },
+            },
+          }),
+        ),
+        fromPrisma(() =>
+          prisma.user.findUnique({
+            where: { id: userId },
+            select: { name: true, email: true, locale: true },
+          }),
+        ),
+      ],
+      { concurrency: "unbounded" },
+    );
 
-  if (!poll || !sender) {
-    return { ok: false, reason: "notFound" };
-  }
-
-  if (poll.status !== "open") {
-    return { ok: false, reason: "pollClosed" };
-  }
-
-  const inviteLimit = getEmailInviteLimit({
-    tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
-  });
-
-  // The allowance belongs to the space's owner, so a capped poll without a
-  // space has nothing to draw from.
-  if (inviteLimit !== null && !poll.spaceId) {
-    return { ok: false, reason: "paymentRequired" };
-  }
-
-  // Both limits guard the reputation of the address Rallly sends from, so a
-  // space that delivers its own invites is held to neither.
-  const sendsEmail = sendsParticipantEmails(poll.space);
-
-  // Counted against the sender, not the poll owner, so a co-member on a
-  // shared space poll spends their own quota.
-  if (
-    sendsEmail &&
-    (await countEmailInvitesSentToday({ userId })) >= MAX_EMAIL_INVITES_PER_DAY
-  ) {
-    return { ok: false, reason: "dailyLimit" };
-  }
-
-  // Participant.email is plain text, so the match is made insensitive here;
-  // PollInvite.email is citext and its unique index handles it.
-  const participant = await prisma.participant.findFirst({
-    where: {
-      pollId,
-      email: { equals: email, mode: "insensitive" },
-    },
-    select: { id: true },
-  });
-
-  if (participant) {
-    return { ok: false, reason: "alreadyResponded" };
-  }
-
-  const existing = await prisma.pollInvite.findUnique({
-    where: { pollId_email: { pollId, email } },
-    select: {
-      id: true,
-      revokedAt: true,
-      participantId: true,
-      createdAt: true,
-    },
-  });
-
-  // A converted invite belongs to the response now, regardless of
-  // revokedAt: reactivating it here would clear revokedAt and rotate the
-  // token on a row that still points at a participant.
-  if (existing?.participantId) {
-    return { ok: false, reason: "alreadyResponded" };
-  }
-
-  if (existing && existing.revokedAt === null) {
-    return { ok: false, reason: "alreadyInvited" };
-  }
-
-  const token = generateAccessToken();
-  const inviteUrl = shortUrl(getPollInvitePath({ pollId, token }));
-
-  // A reactivated invite keeps its id and gains a second invite_sent event,
-  // so the rollback below must only touch events from this attempt.
-  const attemptStartedAt = new Date();
-  const period = startOfUtcMonth(attemptStartedAt);
-  // Charged to the poll's space, whoever in it sends. A space that
-  // sends its own invites is spared the meter only where nothing caps it: the
-  // free allowance is a plan limit, not a reputation guard.
-  const spaceId = sendsEmail || inviteLimit !== null ? poll.spaceId : null;
-  const ownerId = poll.space?.ownerId;
-
-  let invite: SentPollInvite;
-  let usage: EmailInviteUsage | null = null;
-  try {
-    ({ invite, usage } = await prisma.$transaction(async (tx) => {
-      let used: number | null = null;
-      if (spaceId && ownerId) {
-        used = await reserveEmailInviteSlot(tx, {
-          spaceId,
-          ownerId,
-          period,
-          limit: inviteLimit,
-        });
-        if (used === null) {
-          throw new FreeLimitReached();
-        }
-      }
-
-      let row: SentPollInvite;
-      if (existing) {
-        // A revoked row is reactivated with a fresh token so a leaked old
-        // link never regains access. The claim only succeeds while the row
-        // is still revoked, so two concurrent sends cannot both take it.
-        const { count } = await tx.pollInvite.updateMany({
-          where: { id: existing.id, revokedAt: { not: null } },
-          data: { revokedAt: null, token, name },
-        });
-        if (count === 0) {
-          throw new InviteClaimedElsewhere();
-        }
-        row = {
-          id: existing.id,
-          email,
-          name,
-          inviteUrl,
-          createdAt: existing.createdAt,
-        };
-      } else {
-        const created = await tx.pollInvite.create({
-          data: { pollId, email, name, token },
-          select: { id: true, email: true, name: true, createdAt: true },
-        });
-        row = { ...created, inviteUrl };
-      }
-
-      await recordPollActivities(tx, [
-        {
-          pollId,
-          type: "invite_sent",
-          userId,
-          inviteId: row.id,
-          payload: {
-            email: row.email,
-            name: row.name,
-            inviteUrl,
-            emailed: sendsEmail,
-          },
-        },
-      ]);
-
-      return {
-        invite: row,
-        usage:
-          used === null
-            ? null
-            : toEmailInviteUsage({ used, limit: inviteLimit }),
-      };
-    }));
-  } catch (error) {
-    if (error instanceof FreeLimitReached) {
-      return {
-        ok: false,
-        reason: "freeLimit",
-        usage: toEmailInviteUsage({
-          used: inviteLimit ?? 0,
-          limit: inviteLimit,
-        }),
-      };
+    if (!poll || !sender) {
+      return { ok: false, reason: "notFound" };
     }
-    // A concurrent send for the same poll/email either claimed the revoked
-    // row first or raced the unique index on create.
+
+    if (poll.status !== "open") {
+      return { ok: false, reason: "pollClosed" };
+    }
+
+    const inviteLimit = getEmailInviteLimit({
+      tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
+    });
+
+    // The allowance belongs to the space's owner, so a capped poll without a
+    // space has nothing to draw from.
+    if (inviteLimit !== null && !poll.spaceId) {
+      return { ok: false, reason: "paymentRequired" };
+    }
+
+    // Both limits guard the reputation of the address Rallly sends from, so a
+    // space that delivers its own invites is held to neither.
+    const sendsEmail = sendsParticipantEmails(poll.space);
+
+    // Counted against the sender, not the poll owner, so a co-member on a
+    // shared space poll spends their own quota.
     if (
-      error instanceof InviteClaimedElsewhere ||
-      (error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002")
+      sendsEmail &&
+      (yield* fromPrisma(() => countEmailInvitesSentToday({ userId }))) >=
+        MAX_EMAIL_INVITES_PER_DAY
     ) {
+      return { ok: false, reason: "dailyLimit" };
+    }
+
+    // Participant.email is plain text, so the match is made insensitive here;
+    // PollInvite.email is citext and its unique index handles it.
+    const participant = yield* fromPrisma(() =>
+      prisma.participant.findFirst({
+        where: {
+          pollId,
+          email: { equals: email, mode: "insensitive" },
+        },
+        select: { id: true },
+      }),
+    );
+
+    if (participant) {
+      return { ok: false, reason: "alreadyResponded" };
+    }
+
+    const existing = yield* fromPrisma(() =>
+      prisma.pollInvite.findUnique({
+        where: { pollId_email: { pollId, email } },
+        select: {
+          id: true,
+          revokedAt: true,
+          participantId: true,
+          createdAt: true,
+        },
+      }),
+    );
+
+    // A converted invite belongs to the response now, regardless of
+    // revokedAt: reactivating it here would clear revokedAt and rotate the
+    // token on a row that still points at a participant.
+    if (existing?.participantId) {
+      return { ok: false, reason: "alreadyResponded" };
+    }
+
+    if (existing && existing.revokedAt === null) {
       return { ok: false, reason: "alreadyInvited" };
     }
-    throw error;
-  }
 
-  // The space sends its own invites: the poll.invite.created webhook
-  // carries the link.
-  if (!sendsEmail) {
-    return { ok: true, invite, usage };
-  }
+    const token = generateAccessToken();
+    const inviteUrl = shortUrl(getPollInvitePath({ pollId, token }));
 
-  try {
-    await sendPollInviteEmail({
-      to: email,
-      // Sent on the host's behalf, so replies go to them rather than the
-      // From address. Reply-To is outside DMARC alignment.
-      replyTo: sender.email,
-      locale: sender.locale ?? "en",
-      branding: poll.space
-        ? await getSpaceBranding(poll.space)
-        : await getInstanceBranding(),
-      props: {
-        hostName: sender.name,
-        pollTitle: poll.title,
-        inviteUrl,
-      },
-    });
-  } catch (error) {
-    logger.error(
-      { error, pollId, inviteId: invite.id },
-      "Failed to send poll invite email",
-    );
-    // Undo the row, its activity and its usage slot so the list never shows an invite that
-    // was never delivered. A reactivated row goes back to revoked.
-    try {
-      await prisma.$transaction(async (tx) => {
-        if (spaceId) {
-          await releaseEmailInviteSlot(tx, { spaceId, period });
+    const period = startOfUtcMonth(new Date(yield* Clock.currentTimeMillis));
+    // Charged to the poll's space, whoever in it sends. A space that
+    // sends its own invites is spared the meter only where nothing caps it: the
+    // free allowance is a plan limit, not a reputation guard.
+    const spaceId = sendsEmail || inviteLimit !== null ? poll.spaceId : null;
+    const ownerId = poll.space?.ownerId;
+
+    const reserved = yield* fromPrisma(() =>
+      prisma.$transaction(async (tx) => {
+        let used: number | null = null;
+        if (spaceId && ownerId) {
+          used = await reserveEmailInviteSlot(tx, {
+            spaceId,
+            ownerId,
+            period,
+            limit: inviteLimit,
+          });
+          if (used === null) {
+            throw new FreeLimitReached();
+          }
         }
-        await tx.pollActivity.deleteMany({
-          where: {
+
+        let row: SentPollInvite;
+        if (existing) {
+          // A revoked row is reactivated with a fresh token so a leaked old
+          // link never regains access. The claim only succeeds while the row
+          // is still revoked, so two concurrent sends cannot both take it.
+          const { count } = await tx.pollInvite.updateMany({
+            where: { id: existing.id, revokedAt: { not: null } },
+            data: { revokedAt: null, token, name },
+          });
+          if (count === 0) {
+            throw new InviteClaimedElsewhere();
+          }
+          row = {
+            id: existing.id,
+            email,
+            name,
+            inviteUrl,
+            createdAt: existing.createdAt,
+          };
+        } else {
+          const created = await tx.pollInvite.create({
+            data: { pollId, email, name, token },
+            select: { id: true, email: true, name: true, createdAt: true },
+          });
+          row = { ...created, inviteUrl };
+        }
+
+        await recordPollActivities(tx, [
+          {
             pollId,
-            inviteId: invite.id,
             type: "invite_sent",
             userId,
-            createdAt: { gte: attemptStartedAt },
+            inviteId: row.id,
+            payload: {
+              email: row.email,
+              name: row.name,
+              inviteUrl,
+              emailed: sendsEmail,
+            },
           },
-        });
-        // Matching the token as well as the id leaves a later send that
-        // re-rotated the row alone.
-        if (existing) {
-          await tx.pollInvite.updateMany({
-            where: { id: invite.id, token },
-            data: { revokedAt: new Date() },
-          });
-        } else {
-          await tx.pollInvite.deleteMany({ where: { id: invite.id, token } });
-        }
-      });
-    } catch (rollbackError) {
-      logger.error(
-        { error: rollbackError, pollId, inviteId: invite.id },
-        "Failed to roll back undelivered poll invite",
-      );
-    }
-    return { ok: false, reason: "sendFailed" };
-  }
+        ]);
 
-  return { ok: true, invite, usage };
-}
+        return {
+          ok: true as const,
+          invite: row,
+          usage:
+            used === null
+              ? null
+              : toEmailInviteUsage({ used, limit: inviteLimit }),
+        };
+      }),
+    ).pipe(
+      Effect.catchTag(
+        "DatabaseError",
+        (error): Effect.Effect<SendPollInviteResult, DatabaseError> => {
+          if (error.cause instanceof FreeLimitReached) {
+            return Effect.succeed({
+              ok: false as const,
+              reason: "freeLimit" as const,
+              usage: toEmailInviteUsage({
+                used: inviteLimit ?? 0,
+                limit: inviteLimit,
+              }),
+            });
+          }
+          // A concurrent send for the same poll/email either claimed the revoked
+          // row first or raced the unique index on create.
+          if (
+            error.cause instanceof InviteClaimedElsewhere ||
+            (error.cause instanceof Prisma.PrismaClientKnownRequestError &&
+              error.cause.code === "P2002")
+          ) {
+            return Effect.succeed({
+              ok: false as const,
+              reason: "alreadyInvited" as const,
+            });
+          }
+          return Effect.fail(error);
+        },
+      ),
+    );
+
+    if (!reserved.ok) {
+      return reserved;
+    }
+
+    const { invite, usage } = reserved;
+
+    // The space sends its own invites: the poll.invite.created webhook
+    // carries the link.
+    if (!sendsEmail) {
+      return { ok: true, invite, usage };
+    }
+
+    return yield* Effect.tryPromise({
+      try: async () =>
+        sendPollInviteEmail({
+          to: email,
+          // Sent on the host's behalf, so replies go to them rather than the
+          // From address. Reply-To is outside DMARC alignment.
+          replyTo: sender.email,
+          locale: sender.locale ?? "en",
+          branding: poll.space
+            ? await getSpaceBranding(poll.space)
+            : await getInstanceBranding(),
+          props: {
+            hostName: sender.name,
+            pollTitle: poll.title,
+            inviteUrl,
+          },
+        }),
+      catch: (cause) => new PollInviteEmailError({ cause }),
+    }).pipe(
+      Effect.flatMap((sent) =>
+        sent
+          ? Effect.succeed<SendPollInviteResult>({ ok: true, invite, usage })
+          : Effect.fail(
+              new PollInviteEmailError({
+                cause: new Error("The mail transport refused the invite email"),
+              }),
+            ),
+      ),
+      Effect.catchTag("PollInviteEmailError", (error) =>
+        Effect.gen(function* () {
+          logger.error(
+            { error: error.cause, pollId, inviteId: invite.id },
+            "Failed to send poll invite email",
+          );
+          const revokedAt = new Date(yield* Clock.currentTimeMillis);
+          // Undo the row, its activity and its usage slot so the list never
+          // shows an invite that was never delivered. A reactivated row goes
+          // back to revoked.
+          yield* fromPrisma(() =>
+            prisma.$transaction(async (tx) => {
+              if (spaceId) {
+                await releaseEmailInviteSlot(tx, { spaceId, period });
+              }
+              // A reactivated invite keeps its id and gains a second
+              // invite_sent event, and a later send can reactivate it again
+              // while this one is in flight. Only this attempt's link carries
+              // its token, so matching it leaves every other send's event.
+              await tx.pollActivity.deleteMany({
+                where: {
+                  pollId,
+                  inviteId: invite.id,
+                  type: "invite_sent",
+                  userId,
+                  payload: { path: ["inviteUrl"], equals: inviteUrl },
+                },
+              });
+              // Matching the token as well as the id leaves a later send that
+              // re-rotated the row alone.
+              if (existing) {
+                await tx.pollInvite.updateMany({
+                  where: { id: invite.id, token },
+                  data: { revokedAt },
+                });
+              } else {
+                await tx.pollInvite.deleteMany({
+                  where: { id: invite.id, token },
+                });
+              }
+            }),
+          ).pipe(
+            Effect.catchTag("DatabaseError", (rollbackError) =>
+              Effect.sync(() =>
+                logger.error(
+                  { error: rollbackError.cause, pollId, inviteId: invite.id },
+                  "Failed to roll back undelivered poll invite",
+                ),
+              ),
+            ),
+          );
+          return { ok: false, reason: "sendFailed" } as const;
+        }),
+      ),
+    );
+  },
+);
 
 type SendPollInviteFailure = Extract<
   SendPollInviteResult,
@@ -431,115 +494,135 @@ export type SendPollInvitesResult =
  * the host chooses who to leave out. Past that, each invite succeeds or fails
  * on its own.
  */
-export async function sendPollInvites({
-  pollId,
-  userId,
-  invitees,
-}: {
-  pollId: string;
-  userId: string;
-  invitees: PollInvitee[];
-}): Promise<SendPollInvitesResult> {
-  const unique = [
-    ...new Map(invitees.map((invitee) => [invitee.email, invitee])).values(),
-  ];
-
-  const poll = await prisma.poll.findFirst({
-    where: { id: pollId, deleted: false },
-    select: {
-      status: true,
-      space: {
-        select: {
-          ownerId: true,
-          tier: true,
-          selfManagedParticipantEmails: true,
-        },
-      },
-    },
-  });
-
-  if (!poll) {
-    return { ok: false, reason: "notFound" };
-  }
-
-  if (poll.status !== "open") {
-    return { ok: false, reason: "pollClosed" };
-  }
-
-  const limit = getEmailInviteLimit({
-    tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
-  });
-  const ownerId = poll.space?.ownerId;
-
-  if (limit !== null && !ownerId) {
-    return { ok: false, reason: "paymentRequired" };
-  }
-
-  // Anyone already invited or responded is refused below and spends nothing.
-  const newCount = await countUninvitedEmails({
+export const sendPollInvites = Effect.fn("pollInvite.sendPollInvites")(
+  function* ({
     pollId,
-    emails: unique.map(({ email }) => email),
-  });
+    userId,
+    invitees,
+  }: {
+    pollId: string;
+    userId: string;
+    invitees: PollInvitee[];
+  }): Effect.fn.Return<SendPollInvitesResult, DatabaseError> {
+    const unique = [
+      ...new Map(invitees.map((invitee) => [invitee.email, invitee])).values(),
+    ];
 
-  const usage =
-    limit !== null && ownerId
-      ? toEmailInviteUsage({
-          used: await getFreeEmailInviteUsageCount({ ownerId }),
-          limit,
-        })
-      : null;
-  if (usage && usage.used + newCount > usage.limit) {
-    return { ok: false, reason: "freeLimit", usage };
-  }
-
-  if (sendsParticipantEmails(poll.space)) {
-    const sentToday = await countEmailInvitesSentToday({ userId });
-    const remaining = Math.max(MAX_EMAIL_INVITES_PER_DAY - sentToday, 0);
-    if (newCount > remaining) {
-      return { ok: false, reason: "dailyLimit", remaining };
-    }
-  }
-
-  const results: { email: string; reason: SendPollInviteFailure | null }[] = [];
-  for (let i = 0; i < unique.length; i += EMAIL_INVITE_BATCH_CONCURRENCY) {
-    results.push(
-      ...(await Promise.all(
-        unique
-          .slice(i, i + EMAIL_INVITE_BATCH_CONCURRENCY)
-          .map(async ({ email, name }) => {
-            try {
-              const result = await sendPollInvite({
-                pollId,
-                userId,
-                email,
-                name,
-              });
-              return { email, reason: result.ok ? null : result.reason };
-            } catch (error) {
-              // The others may already be delivered, so one unexpected failure
-              // must not turn the whole batch into an error.
-              logger.error(
-                { error, pollId },
-                "Failed to send a batched invite",
-              );
-              return { email, reason: "sendFailed" as const };
-            }
-          }),
-      )),
+    const poll = yield* fromPrisma(() =>
+      prisma.poll.findFirst({
+        where: { id: pollId, deleted: false },
+        select: {
+          status: true,
+          space: {
+            select: {
+              ownerId: true,
+              tier: true,
+              selfManagedParticipantEmails: true,
+            },
+          },
+        },
+      }),
     );
-  }
 
-  // Added up rather than read again: a failed read here would report delivered
-  // invites as an error.
-  const sentCount = results.filter(({ reason }) => reason === null).length;
-  return {
-    ok: true,
-    results,
-    usage:
-      usage &&
-      toEmailInviteUsage({ used: usage.used + sentCount, limit: usage.limit }),
-  };
-}
+    if (!poll) {
+      return { ok: false, reason: "notFound" };
+    }
+
+    if (poll.status !== "open") {
+      return { ok: false, reason: "pollClosed" };
+    }
+
+    const limit = getEmailInviteLimit({
+      tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
+    });
+    const ownerId = poll.space?.ownerId;
+
+    if (limit !== null && !ownerId) {
+      return { ok: false, reason: "paymentRequired" };
+    }
+
+    // Anyone already invited or responded is refused below and spends nothing.
+    const newCount = yield* fromPrisma(() =>
+      countUninvitedEmails({
+        pollId,
+        emails: unique.map(({ email }) => email),
+      }),
+    );
+
+    const usage =
+      limit !== null && ownerId
+        ? toEmailInviteUsage({
+            used: yield* fromPrisma(() =>
+              getFreeEmailInviteUsageCount({ ownerId }),
+            ),
+            limit,
+          })
+        : null;
+    if (usage && usage.used + newCount > usage.limit) {
+      return { ok: false, reason: "freeLimit", usage };
+    }
+
+    if (sendsParticipantEmails(poll.space)) {
+      const sentToday = yield* fromPrisma(() =>
+        countEmailInvitesSentToday({ userId }),
+      );
+      const remaining = Math.max(MAX_EMAIL_INVITES_PER_DAY - sentToday, 0);
+      if (newCount > remaining) {
+        return { ok: false, reason: "dailyLimit", remaining };
+      }
+    }
+
+    const sendOne = ({ email, name }: PollInvitee) =>
+      sendPollInvite({ pollId, userId, email, name }).pipe(
+        Effect.map((result) => ({
+          email,
+          reason: result.ok ? null : result.reason,
+        })),
+        // The others may already be delivered, so one unexpected failure
+        // must not turn the whole batch into an error.
+        Effect.catchCause((cause) =>
+          Effect.sync(() => {
+            logger.error(
+              { error: Cause.squash(cause), pollId },
+              "Failed to send a batched invite",
+            );
+            return { email, reason: "sendFailed" as const };
+          }),
+        ),
+      );
+
+    // In groups, each finished (rollbacks included) before the next starts,
+    // so a failed send gives its slot back before a later address needs it.
+    const results: { email: string; reason: SendPollInviteFailure | null }[] =
+      [];
+    for (let i = 0; i < unique.length; i += EMAIL_INVITE_BATCH_CONCURRENCY) {
+      results.push(
+        ...(yield* Effect.forEach(
+          unique.slice(i, i + EMAIL_INVITE_BATCH_CONCURRENCY),
+          sendOne,
+          { concurrency: "unbounded" },
+        )),
+      );
+    }
+
+    // Added up rather than read again: a failed read here would report
+    // delivered invites as an error.
+    const sentCount = results.filter(({ reason }) => reason === null).length;
+    return {
+      ok: true,
+      results,
+      usage:
+        usage &&
+        toEmailInviteUsage({
+          used: usage.used + sentCount,
+          limit: usage.limit,
+        }),
+    };
+  },
+);
+// The three helpers below take the caller's transaction client and run inside
+// the response's interactive transaction, so they stay Promise based until a
+// Prisma service gives Effect a transaction to join (RAL-1821, out of scope).
 
 /**
  * The pending invite behind an emailed link. Only the token counts as proof:
@@ -596,50 +679,49 @@ export async function attachParticipantToInvite(
  * `openedAt IS NULL` also serialises concurrent opens of the same link, so
  * the activity event is written exactly once.
  */
-export async function recordPollInviteOpen({
-  pollId,
-  token,
-}: {
-  pollId: string;
-  token: string;
-}) {
-  return prisma.$transaction(async (tx) => {
-    const invite = await tx.pollInvite.findFirst({
-      where: {
-        pollId,
-        token,
-        revokedAt: null,
-        participantId: null,
-        openedAt: null,
-      },
-      select: { id: true, email: true },
-    });
+export const recordPollInviteOpen = Effect.fn(
+  "pollInvite.recordPollInviteOpen",
+)(function* ({ pollId, token }: { pollId: string; token: string }) {
+  const openedAt = new Date(yield* Clock.currentTimeMillis);
+  return yield* fromPrisma(() =>
+    prisma.$transaction(async (tx) => {
+      const invite = await tx.pollInvite.findFirst({
+        where: {
+          pollId,
+          token,
+          revokedAt: null,
+          participantId: null,
+          openedAt: null,
+        },
+        select: { id: true, email: true },
+      });
 
-    if (!invite) {
-      return false;
-    }
+      if (!invite) {
+        return false;
+      }
 
-    const { count } = await tx.pollInvite.updateMany({
-      where: { id: invite.id, openedAt: null },
-      data: { openedAt: new Date() },
-    });
+      const { count } = await tx.pollInvite.updateMany({
+        where: { id: invite.id, openedAt: null },
+        data: { openedAt },
+      });
 
-    if (count === 0) {
-      return false;
-    }
+      if (count === 0) {
+        return false;
+      }
 
-    await recordPollActivities(tx, [
-      {
-        pollId,
-        type: "invite_opened",
-        inviteId: invite.id,
-        payload: { email: invite.email },
-      },
-    ]);
+      await recordPollActivities(tx, [
+        {
+          pollId,
+          type: "invite_opened",
+          inviteId: invite.id,
+          payload: { email: invite.email },
+        },
+      ]);
 
-    return true;
-  });
-}
+      return true;
+    }),
+  );
+});
 
 export type RevokePollInviteResult =
   | { ok: true }
@@ -653,48 +735,53 @@ export type RevokePollInviteResult =
  * instead. The claim on `revokedAt IS NULL` serialises concurrent removes
  * so the activity event is written once.
  */
-export async function revokePollInvite({
-  pollId,
-  inviteId,
-  userId,
-}: {
-  pollId: string;
-  inviteId: string;
-  userId: string;
-}): Promise<RevokePollInviteResult> {
-  return prisma.$transaction(async (tx) => {
-    const invite = await tx.pollInvite.findFirst({
-      where: { id: inviteId, pollId, revokedAt: null },
-      select: { id: true, email: true, participantId: true },
-    });
+export const revokePollInvite = Effect.fn("pollInvite.revokePollInvite")(
+  function* ({
+    pollId,
+    inviteId,
+    userId,
+  }: {
+    pollId: string;
+    inviteId: string;
+    userId: string;
+  }): Effect.fn.Return<RevokePollInviteResult, DatabaseError> {
+    const revokedAt = new Date(yield* Clock.currentTimeMillis);
+    return yield* fromPrisma(() =>
+      prisma.$transaction(async (tx): Promise<RevokePollInviteResult> => {
+        const invite = await tx.pollInvite.findFirst({
+          where: { id: inviteId, pollId, revokedAt: null },
+          select: { id: true, email: true, participantId: true },
+        });
 
-    if (!invite) {
-      return { ok: false, reason: "notFound" };
-    }
+        if (!invite) {
+          return { ok: false, reason: "notFound" };
+        }
 
-    if (invite.participantId) {
-      return { ok: false, reason: "alreadyResponded" };
-    }
+        if (invite.participantId) {
+          return { ok: false, reason: "alreadyResponded" };
+        }
 
-    const { count } = await tx.pollInvite.updateMany({
-      where: { id: invite.id, revokedAt: null, participantId: null },
-      data: { revokedAt: new Date() },
-    });
+        const { count } = await tx.pollInvite.updateMany({
+          where: { id: invite.id, revokedAt: null, participantId: null },
+          data: { revokedAt },
+        });
 
-    if (count === 0) {
-      return { ok: false, reason: "notFound" };
-    }
+        if (count === 0) {
+          return { ok: false, reason: "notFound" };
+        }
 
-    await recordPollActivities(tx, [
-      {
-        pollId,
-        type: "invite_revoked",
-        userId,
-        inviteId: invite.id,
-        payload: { email: invite.email },
-      },
-    ]);
+        await recordPollActivities(tx, [
+          {
+            pollId,
+            type: "invite_revoked",
+            userId,
+            inviteId: invite.id,
+            payload: { email: invite.email },
+          },
+        ]);
 
-    return { ok: true };
-  });
-}
+        return { ok: true };
+      }),
+    );
+  },
+);

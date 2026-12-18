@@ -386,7 +386,7 @@ test.describe("cross-timezone rendering", () => {
 
     await page.getByRole("button", { name: /Change time zone$/ }).click();
     const picker = page.getByRole("dialog", { name: "Time zone" });
-    await picker.getByPlaceholder("Search time zone…").fill("St Johns");
+    await picker.getByPlaceholder("Search city…").fill("St Johns");
     await picker.getByRole("option", { name: /^St Johns/ }).click();
     await expect(picker).toBeHidden();
 

@@ -60,7 +60,7 @@ export const useSpaceMenu = () => {
   // collaboration setting); members meet the roster through in-context
   // pickers instead.
   const isAdmin = space.role === "admin";
-  const isContactsEnabled = useFeatureFlag("contacts") && canUseContacts(space);
+  const isContactsEnabled = canUseContacts(space);
   const config = React.useMemo<NavigationConfig>(
     () => ({
       sections: [

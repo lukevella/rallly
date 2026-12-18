@@ -14,44 +14,78 @@
         "tab": "Documentation",
         "groups": [
           {
-            "group": "Get Started",
-            "pages": ["introduction", "faq"]
+            "group": "Get started",
+            "pages": ["introduction", "key-concepts", "faq"]
           },
           {
-            "group": "How it works",
-            "pages": ["workflow/create", "workflow/invite", "workflow/schedule"]
+            "group": "Polls",
+            "pages": [
+              "polls/introduction",
+              "polls/create",
+              "polls/invite",
+              "polls/results",
+              "polls/finalize",
+              "polls/edit",
+              "polls/close-or-delete",
+              "polls/recover-guest-poll"
+            ]
+          },
+          {
+            "group": "Events",
+            "pages": ["events/introduction", "events/manage"]
+          },
+          {
+            "group": "Contacts",
+            "pages": [
+              "contacts/introduction",
+              "contacts/add",
+              "contacts/groups"
+            ]
           },
           {
             "group": "Spaces",
             "pages": [
               "spaces/introduction",
-              "spaces/managing-seats",
               "spaces/members",
               "spaces/collaboration",
-              "spaces/billing",
               "spaces/custom-branding"
+            ]
+          },
+          {
+            "group": "Billing",
+            "pages": [
+              "billing/introduction",
+              "billing/upgrade",
+              "billing/switch-to-yearly",
+              "billing/seats",
+              "billing/payment-and-invoices",
+              "billing/cancel",
+              "billing/faq"
             ]
           },
           {
             "group": "Integrations",
             "pages": [
-              "integrations/google-meet",
-              "integrations/zoom",
-              "integrations/microsoft-teams",
-              "integrations/webex"
+              "integrations/introduction",
+              {
+                "group": "Video calls",
+                "icon": "video",
+                "pages": [
+                  "integrations/google-meet",
+                  "integrations/zoom",
+                  "integrations/microsoft-teams",
+                  "integrations/webex"
+                ]
+              }
             ]
           },
           {
-            "group": "Guides",
-            "pages": [
-              "guide/participant-guide",
-              "guide/recover-guest-poll",
-              "guide/content-moderation"
-            ]
+            "group": "For participants",
+            "pages": ["guide/participant-guide", "guide/multiple-responses"]
           },
           {
-            "group": "Contact",
-            "pages": ["contact/support"]
+            "group": "Help",
+            "pages": ["guide/content-moderation", "contact/support"]
           }
         ]
       },
@@ -188,11 +222,11 @@
   "redirects": [
     {
       "source": "/administrators/creating-a-meeting-poll",
-      "destination": "/workflow/create"
+      "destination": "/polls/create"
     },
     {
       "source": "/administrators/sharing-a-meeting-poll",
-      "destination": "/workflow/invite"
+      "destination": "/polls/invite"
     },
     {
       "source": "/participants/submitting-a-response",
@@ -208,7 +242,51 @@
     },
     {
       "source": "/workflow/finalize",
-      "destination": "/workflow/schedule"
+      "destination": "/polls/finalize"
+    },
+    {
+      "source": "/workflow/contacts",
+      "destination": "/contacts/introduction"
+    },
+    {
+      "source": "/workflow",
+      "destination": "/polls/introduction"
+    },
+    {
+      "source": "/workflow/create",
+      "destination": "/polls/create"
+    },
+    {
+      "source": "/workflow/invite",
+      "destination": "/polls/invite"
+    },
+    {
+      "source": "/workflow/schedule",
+      "destination": "/polls/finalize"
+    },
+    {
+      "source": "/administrators/editing-a-meeting-poll",
+      "destination": "/polls/edit"
+    },
+    {
+      "source": "/administrators/deleting-a-meeting-poll",
+      "destination": "/polls/close-or-delete"
+    },
+    {
+      "source": "/guide/recover-guest-poll",
+      "destination": "/polls/recover-guest-poll"
+    },
+    {
+      "source": "/spaces/managing-seats",
+      "destination": "/billing/seats"
+    },
+    {
+      "source": "/spaces/billing",
+      "destination": "/billing/introduction"
+    },
+    {
+      "source": "/spaces/contacts",
+      "destination": "/contacts/introduction"
     }
   ]
 }

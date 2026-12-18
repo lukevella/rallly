@@ -279,7 +279,8 @@ test.describe("invite ballot", () => {
       .getByRole("dialog", { name: "Delete your answers?" })
       .getByRole("button", { name: "Delete" })
       .click();
-    await expect(responseBar(page)).toContainText("When can you make it?");
+    // Without a response there is no status to show.
+    await expect(responseBar(page)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
     await context.close();
   });
@@ -900,7 +901,7 @@ test.describe("invite ballot", () => {
 
     await page.getByRole("button", { name: /Change time zone$/ }).click();
     const picker = page.getByRole("dialog", { name: "Time zone" });
-    await picker.getByPlaceholder("Search time zone…").fill("Tokyo");
+    await picker.getByPlaceholder("Search city…").fill("Tokyo");
     await picker.getByRole("option", { name: /^Tokyo/ }).click();
     await expect(picker).toBeHidden();
 

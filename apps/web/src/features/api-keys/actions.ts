@@ -1,5 +1,6 @@
 "use server";
 
+import { Effect } from "effect";
 import { refresh } from "next/cache";
 
 import { isApiAccessEnabled } from "@/features/api-keys/data";
@@ -10,6 +11,7 @@ import {
 } from "@/features/api-keys/schema";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { loadOptionalUser } from "@/features/user/loaders";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
@@ -51,10 +53,21 @@ export const createApiKeyAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const { space } = await requireApiAccess();
 
-    const result = await createApiKey({
-      spaceId: space.id,
-      name: parsedInput.name,
-    });
+    // The limit is an outcome the dialog explains, so it stays a value.
+    const result = await runEffect(
+      createApiKey({
+        spaceId: space.id,
+        name: parsedInput.name,
+      }).pipe(
+        Effect.map(({ apiKey }) => ({ ok: true, apiKey }) as const),
+        Effect.catchTag("ApiKeyLimitReachedError", () =>
+          Effect.succeed({
+            ok: false,
+            reason: "max_api_keys_exceeded",
+          } as const),
+        ),
+      ),
+    );
 
     if (result.ok) {
       track(ctx.user, {
@@ -76,7 +89,32 @@ export const revokeApiKeyAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const { space } = await requireApiAccess();
 
-    await revokeApiKey({ spaceId: space.id, id: parsedInput.id });
+    // The settings page only lists the space's own active keys, so each of
+    // these is a stale page or a forged id: all go to the error handler.
+    await runEffect(
+      revokeApiKey({ spaceId: space.id, id: parsedInput.id }).pipe(
+        Effect.catchTags({
+          ApiKeyNotFoundError: () =>
+            Effect.fail(
+              new AppError({ code: "NOT_FOUND", message: "API key not found" }),
+            ),
+          ApiKeyForbiddenError: () =>
+            Effect.fail(
+              new AppError({
+                code: "FORBIDDEN",
+                message: "You do not have permission to revoke this API key",
+              }),
+            ),
+          ApiKeyAlreadyRevokedError: () =>
+            Effect.fail(
+              new AppError({
+                code: "FORBIDDEN",
+                message: "API key is already revoked",
+              }),
+            ),
+        }),
+      ),
+    );
 
     track(ctx.user, {
       event: "developer:api_key_revoke",

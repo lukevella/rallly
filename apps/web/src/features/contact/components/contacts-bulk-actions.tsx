@@ -21,6 +21,7 @@ import {
   removeContactsFromGroupAction,
 } from "../group/actions";
 import { ContactGroupFormDialog } from "../group/components/contact-group-form-dialog";
+import { CONTACT_GROUP_MAX_CONTACTS } from "../group/constants";
 import type { ContactGroupDTO } from "../group/types";
 import { ContactsBulkDelete } from "./contacts-bulk-delete";
 
@@ -63,15 +64,23 @@ export function ContactsBulkActions({
   const isPending = addToGroup.isPending || removeFromGroup.isPending;
   const otherGroups = groups.filter(({ id }) => id !== group?.id);
 
-  const showFailure = (reason: "space_changed" | "not_found") => {
+  const showFailure = (
+    reason: "space_changed" | "not_found" | "group_full",
+  ) => {
     toast.error(
       reason === "not_found"
         ? t("contactGroupNotFound", {
             defaultValue: "This group no longer exists",
           })
-        : t("contactGroupSpaceChanged", {
-            defaultValue: "You switched to another space. Nothing was changed.",
-          }),
+        : reason === "group_full"
+          ? t("contactGroupFull", {
+              defaultValue: "A group can have up to {max, number} contacts",
+              max: CONTACT_GROUP_MAX_CONTACTS,
+            })
+          : t("contactGroupSpaceChanged", {
+              defaultValue:
+                "You switched to another space. Nothing was changed.",
+            }),
     );
   };
 

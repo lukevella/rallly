@@ -6,6 +6,7 @@ import { env } from "@/env";
 import { loadCredential } from "@/features/credentials/data";
 import { updateOAuthCredentialTokens } from "@/features/credentials/mutations";
 import type { OAuthCredentials } from "@/features/credentials/schema";
+import { runEffect } from "@/lib/effect/run";
 import { OAuth2RequestError } from "@/lib/oauth/errors";
 import { MicrosoftOAuthClient } from "@/lib/oauth/providers/microsoft";
 import { WebexOAuthClient } from "@/lib/oauth/providers/webex";
@@ -14,24 +15,42 @@ import { MICROSOFT_TEAMS_SCOPES, WEBEX_SCOPES } from "./constants";
 import { getConferencingConnectionForProvider } from "./data";
 import type { Conferencing, ConferencingProvider } from "./schema";
 import {
+  googleErrorSchema,
+  meetSpaceResponseSchema,
+  teamsMeetingProbeResponseSchema,
+  teamsMeetingResponseSchema,
+  webexMeetingResponseSchema,
+  zoomMeetingResponseSchema,
+} from "./schema";
+import {
   canCreateMeetSpaces,
   formatWebexDateTime,
   getMicrosoftTeamsAuthority,
   getWebexMeetingWindow,
   isTeamsMeetingRefusal,
-  meetSpaceResponseSchema,
   meetSpaceToConferencing,
-  parseGoogleError,
-  teamsMeetingProbeResponseSchema,
-  teamsMeetingResponseSchema,
   teamsMeetingToConferencing,
-  webexMeetingResponseSchema,
   webexMeetingToConferencing,
-  zoomMeetingResponseSchema,
   zoomMeetingToConferencing,
 } from "./utils";
 
 const logger = createLogger("conferencing/service");
+
+export function parseGoogleError(error: unknown) {
+  const parsed = googleErrorSchema.safeParse(error);
+  if (!parsed.success) {
+    return null;
+  }
+  const { status, data } = parsed.data.response;
+  if (typeof data?.error === "string") {
+    return { status, code: data.error };
+  }
+  return {
+    status,
+    code: data?.error.status,
+    reason: data?.error.details?.find((detail) => detail.reason)?.reason,
+  };
+}
 
 export type CreateConferencingMeetingResult =
   | { ok: true; conferencing: Conferencing }
@@ -213,7 +232,7 @@ async function refreshZoomTokenIfExpired({
 
   // Zoom rotates the refresh token on every refresh; the old one is dead,
   // so the new pair is persisted before anything else can fail.
-  await updateOAuthCredentialTokens({ id: credential.id, tokens });
+  await runEffect(updateOAuthCredentialTokens({ id: credential.id, tokens }));
 
   return {
     accessToken: tokens.accessToken,
@@ -249,7 +268,7 @@ async function refreshMicrosoftTokenIfExpired({
 
   // Every refresh returns a new refresh token; persist it before the meeting
   // call so a failure there does not leave the stored one behind.
-  await updateOAuthCredentialTokens({ id: credential.id, tokens });
+  await runEffect(updateOAuthCredentialTokens({ id: credential.id, tokens }));
 
   return {
     accessToken: tokens.accessToken,
@@ -282,7 +301,7 @@ async function refreshWebexTokenIfExpired({
     credential.secret.refreshToken,
   );
 
-  await updateOAuthCredentialTokens({ id: credential.id, tokens });
+  await runEffect(updateOAuthCredentialTokens({ id: credential.id, tokens }));
 
   return {
     accessToken: tokens.accessToken,

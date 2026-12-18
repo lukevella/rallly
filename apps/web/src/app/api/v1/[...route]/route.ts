@@ -20,6 +20,7 @@ import { getAvailableConferencingProviders } from "@/features/conferencing/const
 import { getConnectedConferencingProviders } from "@/features/conferencing/data";
 import type { PollConferencing } from "@/features/conferencing/schema";
 import { moderatedLinkText } from "@/features/conferencing/utils";
+import { EmailBudgetStore } from "@/features/email-budget/service";
 import { moderateContent } from "@/features/moderation/mutations";
 import { MAX_POLL_OPTIONS } from "@/features/poll/constants";
 import {
@@ -44,7 +45,7 @@ import {
   generateTimeSlots,
   parseStartTime,
 } from "@/lib/datetime/slot-generator";
-import { runtime } from "@/lib/effect/runtime";
+import { runEffect } from "@/lib/effect/run";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { isMaintenanceModeEnabled } from "@/lib/maintenance";
 import { flushPostHog, identifyGroup, track } from "@/lib/posthog";
@@ -612,18 +613,20 @@ app.post(
 
     // Same gate as the app. The strike goes to the key holder, who is the
     // paying account, whichever member the poll is organized by.
-    const moderation = await moderateContent({
-      userId: spaceOwnerId,
-      content: {
-        Title: input.title,
-        Description: input.description ?? "",
-        Location: input.location ?? "",
-        Conferencing:
-          conferencing?.provider === "custom"
-            ? `${conferencing.label} ${moderatedLinkText(conferencing.uri)}`
-            : "",
-      },
-    });
+    const moderation = await runEffect(
+      moderateContent({
+        userId: spaceOwnerId,
+        content: {
+          Title: input.title,
+          Description: input.description ?? "",
+          Location: input.location ?? "",
+          Conferencing:
+            conferencing?.provider === "custom"
+              ? `${conferencing.label} ${moderatedLinkText(conferencing.uri)}`
+              : "",
+        },
+      }),
+    );
 
     if (moderation.verdict === "flagged") {
       return c.json(
@@ -635,7 +638,9 @@ app.post(
       );
     }
 
-    const trackPollCreated = (poll: Awaited<ReturnType<typeof createPoll>>) => {
+    const trackPollCreated = (
+      poll: Effect.Success<ReturnType<typeof createPoll>>,
+    ) => {
       const kind = poll.options.some((o) => o.duration > 0) ? "time" : "date";
 
       identifyGroup({
@@ -697,9 +702,7 @@ app.post(
     ) => {
       const now = new Date();
       const limit = c.get("pollQuota")?.limit ?? null;
-      const slot = await runtime.runPromise(
-        reserveApiPollSlot({ spaceId, now, limit }),
-      );
+      const slot = await runEffect(reserveApiPollSlot({ spaceId, now, limit }));
       if (!slot.reserved) {
         return {
           ok: false as const,
@@ -709,11 +712,19 @@ app.post(
         };
       }
 
-      let poll: Awaited<ReturnType<typeof createPoll>>;
+      let poll: Effect.Success<ReturnType<typeof createPoll>>;
       try {
-        poll = await createPoll(params);
+        poll = await runEffect(
+          createPoll(params).pipe(
+            // API keys belong to Pro spaces, which have no open poll limit,
+            // so this is never expected; it fails the request as before.
+            Effect.catchTag("OpenPollLimitReachedError", (error) =>
+              Effect.die(error),
+            ),
+          ),
+        );
       } catch (error) {
-        await runtime.runPromise(
+        await runEffect(
           releaseApiPollSlot({ spaceId, period: slot.period }).pipe(
             Effect.ignore,
           ),
@@ -727,7 +738,9 @@ app.post(
         // The reservation's month, which can be a month later than the one
         // the middleware read if the request crossed a UTC month boundary.
         c.header("X-Poll-Quota-Reset", startOfNextUtcMonth(now).toISOString());
-        after(() => queueApiPollQuotaWarning({ spaceId, limit, count, now }));
+        after(() =>
+          runEffect(queueApiPollQuotaWarning({ spaceId, limit, count, now })),
+        );
       }
 
       return { ok: true as const, poll };
@@ -1361,13 +1374,15 @@ app.post(
     const { spaceId, spaceOwnerId } = c.get("apiAuth");
     const { email, name } = c.req.valid("json");
 
-    const result = await sendPollInvite({
-      pollId,
-      spaceId,
-      userId: spaceOwnerId,
-      email,
-      name,
-    });
+    const result = await runEffect(
+      sendPollInvite({
+        pollId,
+        spaceId,
+        userId: spaceOwnerId,
+        email,
+        name,
+      }),
+    );
 
     if (!result.ok) {
       const error = inviteErrors[result.reason];
@@ -1504,7 +1519,7 @@ app.post(
     description: [
       "Schedules a poll on one of its options: the poll stops taking responses, its status becomes `scheduled` and the calendar event is created, as when the organizer finalizes it in the app. The poll must belong to the space associated with the API key. A poll is scheduled once; scheduling it again fails with `POLL_ALREADY_SCHEDULED`.",
       "",
-      "`notify` chooses who Rallly emails the time to: nobody (`none`, the default), every participant with an email address (`all`), or the participants you list in `notifyParticipantIds` (`selected`). The poll organizer always gets their own email with the calendar file.",
+      "`notify` chooses who Rallly emails the time to: nobody (`none`, the default), every participant with an email address (`all`), or the participants you list in `notifyParticipantIds` (`selected`). The poll organizer gets their own email with the calendar file unless `notifyOrganizer` is `false`.",
       "",
       "When the poll has a video call, the meeting is created first. If the provider fails, nothing is scheduled and the request can be retried.",
       "",
@@ -1567,17 +1582,20 @@ app.post(
     const { spaceId, spaceOwnerId } = c.get("apiAuth");
     const input = c.req.valid("json");
 
-    const result = await schedulePoll({
-      pollId,
-      optionId: input.optionId,
-      userId: spaceOwnerId,
-      spaceId,
-      notify:
-        input.notify === "selected"
-          ? { mode: "selected", participantIds: input.notifyParticipantIds }
-          : { mode: input.notify },
-      source: "api",
-    });
+    const result = await runEffect(
+      schedulePoll({
+        pollId,
+        optionId: input.optionId,
+        userId: spaceOwnerId,
+        spaceId,
+        notify:
+          input.notify === "selected"
+            ? { mode: "selected", participantIds: input.notifyParticipantIds }
+            : { mode: input.notify },
+        notifyOrganizer: input.notifyOrganizer,
+        source: "api",
+      }).pipe(Effect.provide(EmailBudgetStore.layer)),
+    );
 
     if (!result.ok) {
       if (result.reason === "conferencingFailed") {
@@ -1643,7 +1661,9 @@ app.delete(
     const { spaceId } = c.get("apiAuth");
 
     // API keys are space credentials, not a person, so the actor is unknown.
-    const result = await deletePoll({ pollId, spaceId, userId: null });
+    const result = await runEffect(
+      deletePoll({ pollId, spaceId, userId: null }),
+    );
 
     if (!result) {
       return c.json(

@@ -3,6 +3,7 @@
 import { displayedCurrencies, getProPricing } from "@rallly/billing";
 import { createLogger } from "@rallly/logger";
 import { absoluteUrl } from "@rallly/utils/absolute-url";
+import { Effect } from "effect";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import * as z from "zod";
@@ -24,7 +25,7 @@ import type {
   SubscriptionMetadata,
 } from "@/features/billing/schema";
 import { cancellationReasonSchema } from "@/features/billing/schema";
-import { getStripe } from "@/features/billing/service";
+import { getStripe, StripeClient } from "@/features/billing/service";
 import {
   canChangeBillingInterval,
   isEarlySupporter,
@@ -36,12 +37,21 @@ import {
   getSpaceSeatCount,
 } from "@/features/space/data";
 import { defineAbilityForMember } from "@/features/space/member/ability";
+import type { DatabaseError } from "@/lib/effect/db";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
 import { validateRedirectUrl } from "@/lib/utils/redirect";
 
 const logger = createLogger("billing");
+
+/** Every billing mutation's only requirement is Stripe. */
+function runStripeMutation<A>(
+  effect: Effect.Effect<A, DatabaseError, StripeClient>,
+) {
+  return runEffect(effect.pipe(Effect.provide(StripeClient.layer)));
+}
 
 const returnPathSchema = z
   .string()
@@ -119,7 +129,9 @@ export const upgradeToProAction = authActionClient
       getNonprofitDiscountGrantedAt(space.id),
     ]);
     const discount = buildCheckoutDiscountParams(
-      nonprofitGrantedAt ? await ensureNonprofitCoupon() : null,
+      nonprofitGrantedAt
+        ? await runStripeMutation(ensureNonprofitCoupon())
+        : null,
     );
 
     const createCheckoutSession = (checkoutCurrency?: string) =>
@@ -291,15 +303,17 @@ export const switchToYearlyAction = authActionClient
     });
 
     redirect(
-      await createStripeSubscriptionUpdateConfirmation({
-        customerId,
-        subscriptionId: subscription.id,
-        subscriptionItemId: subscription.subscriptionItemId,
-        priceSetIds: [priceSet.monthly.id, priceSet.yearly.id],
-        currentPriceId: subscription.priceId,
-        item: { price: priceSet.yearly.id, quantity: subscription.quantity },
-        returnFlow: "interval",
-      }),
+      await runStripeMutation(
+        createStripeSubscriptionUpdateConfirmation({
+          customerId,
+          subscriptionId: subscription.id,
+          subscriptionItemId: subscription.subscriptionItemId,
+          priceSetIds: [priceSet.monthly.id, priceSet.yearly.id],
+          currentPriceId: subscription.priceId,
+          item: { price: priceSet.yearly.id, quantity: subscription.quantity },
+          returnFlow: "interval",
+        }),
+      ),
     );
   });
 
@@ -340,15 +354,17 @@ export const updateSeatsAction = authActionClient
     });
 
     redirect(
-      await createStripeSubscriptionUpdateConfirmation({
-        customerId,
-        subscriptionId: subscription.id,
-        subscriptionItemId: subscription.subscriptionItemId,
-        priceSetIds: [priceSet.monthly.id, priceSet.yearly.id],
-        currentPriceId: subscription.priceId,
-        item: { quantity: newSeatCount },
-        returnFlow: "seats",
-      }),
+      await runStripeMutation(
+        createStripeSubscriptionUpdateConfirmation({
+          customerId,
+          subscriptionId: subscription.id,
+          subscriptionItemId: subscription.subscriptionItemId,
+          priceSetIds: [priceSet.monthly.id, priceSet.yearly.id],
+          currentPriceId: subscription.priceId,
+          item: { quantity: newSeatCount },
+          returnFlow: "seats",
+        }),
+      ),
     );
   });
 
@@ -367,11 +383,13 @@ export const cancelPlanAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const { space, subscription } = await requireManagedSubscription(ctx.user);
 
-    await scheduleSubscriptionCancellation({
-      subscriptionId: subscription.id,
-      reason: parsedInput.reason,
-      comment: parsedInput.comment || undefined,
-    });
+    await runStripeMutation(
+      scheduleSubscriptionCancellation({
+        subscriptionId: subscription.id,
+        reason: parsedInput.reason,
+        comment: parsedInput.comment || undefined,
+      }),
+    );
 
     track(ctx.user, {
       event: "space_billing:cancel_plan_submit",
@@ -400,7 +418,9 @@ export const resumePlanAction = authActionClient
 
     const { space, subscription } = await requireManagedSubscription(ctx.user);
 
-    await resumeSubscriptionRenewal({ subscriptionId: subscription.id });
+    await runStripeMutation(
+      resumeSubscriptionRenewal({ subscriptionId: subscription.id }),
+    );
 
     track(ctx.user, {
       event: "space_billing:resume_plan_click",
@@ -424,7 +444,9 @@ export const openBillingDetailsAction = authActionClient
       groups: { space: space.id },
     });
 
-    redirect(await createAccountPortalSession({ customerId }));
+    redirect(
+      await runStripeMutation(createAccountPortalSession({ customerId })),
+    );
   });
 
 export const openPaymentMethodUpdateAction = authActionClient
@@ -437,5 +459,7 @@ export const openPaymentMethodUpdateAction = authActionClient
       groups: { space: space.id },
     });
 
-    redirect(await createPaymentMethodUpdateSession({ customerId }));
+    redirect(
+      await runStripeMutation(createPaymentMethodUpdateSession({ customerId })),
+    );
   });

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   formatEventDateTime,
   getEventListStatus,
+  getEventPhase,
+  getRegistrationRefusal,
   pastScheduledEventWhere,
   upcomingScheduledEventWhere,
 } from "./utils";
@@ -302,6 +304,116 @@ describe("getEventListStatus", () => {
     );
     expect(getEventListStatus({ ...args, status: "unconfirmed" })).toBe(
       "unconfirmed",
+    );
+  });
+});
+
+describe("getEventPhase", () => {
+  const allDay = {
+    status: "confirmed" as const,
+    start: new Date("2026-06-26T00:00:00Z"),
+    end: new Date("2026-06-27T00:00:00Z"),
+    allDay: true,
+  };
+  const phaseAt = (timeZone: string | null, now: string) =>
+    getEventPhase({ ...allDay, timeZone, now: new Date(now) });
+
+  it("starts an all-day event at midnight in its own zone", () => {
+    expect(phaseAt("America/New_York", "2026-06-26T03:59:59Z")).toBe(
+      "upcoming",
+    );
+    expect(phaseAt("America/New_York", "2026-06-26T04:00:00Z")).toBe(
+      "inProgress",
+    );
+    expect(phaseAt("Asia/Tokyo", "2026-06-25T14:59:59Z")).toBe("upcoming");
+    expect(phaseAt("Asia/Tokyo", "2026-06-25T15:00:00Z")).toBe("inProgress");
+  });
+
+  it("ends an all-day event after its last day in its own zone", () => {
+    expect(phaseAt("America/New_York", "2026-06-27T03:59:59Z")).toBe(
+      "inProgress",
+    );
+    expect(phaseAt("America/New_York", "2026-06-27T04:00:01Z")).toBe("ended");
+  });
+
+  it("uses UTC for an all-day event with no zone", () => {
+    expect(phaseAt(null, "2026-06-25T23:59:59Z")).toBe("upcoming");
+    expect(phaseAt(null, "2026-06-26T00:00:00Z")).toBe("inProgress");
+  });
+
+  // Clocks in Cairo go from 00:00 to 01:00 on 30 April 2027.
+  it("starts at the first moment of a day whose midnight is skipped", () => {
+    const event = {
+      ...allDay,
+      start: new Date("2027-04-30T00:00:00Z"),
+      end: new Date("2027-05-01T00:00:00Z"),
+      timeZone: "Africa/Cairo",
+    };
+    expect(
+      getEventPhase({ ...event, now: new Date("2027-04-29T21:59:59Z") }),
+    ).toBe("upcoming");
+    expect(
+      getEventPhase({ ...event, now: new Date("2027-04-29T22:00:00Z") }),
+    ).toBe("inProgress");
+  });
+
+  it("ignores the zone for a timed event", () => {
+    const timed = {
+      ...allDay,
+      allDay: false,
+      start,
+      end,
+      timeZone: "Asia/Tokyo",
+    };
+    expect(
+      getEventPhase({ ...timed, now: new Date("2026-06-26T12:59:59Z") }),
+    ).toBe("upcoming");
+    expect(getEventPhase({ ...timed, now: start })).toBe("inProgress");
+  });
+});
+
+describe("getRegistrationRefusal", () => {
+  const event = {
+    status: "confirmed" as const,
+    start,
+    end,
+    allDay: false,
+    timeZone: "Europe/London",
+    deletedAt: null,
+    capacity: 3,
+    registrationOpen: true,
+  };
+  const now = new Date("2026-06-26T12:00:00Z");
+
+  it.each([
+    ["a space is left", {}, 2, null],
+    ["the last space is taken", {}, 3, "full"],
+    ["the limit was lowered below the number registered", {}, 5, "full"],
+    ["the limit is zero", { capacity: 0 }, 0, "full"],
+    ["there is no limit", { capacity: null }, 500, null],
+    ["registration is closed", { registrationOpen: false }, 0, "closed"],
+    ["the event is canceled", { status: "canceled" as const }, 0, "closed"],
+    ["it is closed and full", { registrationOpen: false }, 3, "closed"],
+    ["the event is deleted", { deletedAt: now }, 0, "not_found"],
+  ])("when %s", (_, changes, acceptedCount, expected) => {
+    expect(
+      getRegistrationRefusal({
+        event: { ...event, ...changes },
+        acceptedCount,
+        now,
+      }),
+    ).toBe(expected);
+  });
+
+  it("closes when the event starts", () => {
+    expect(
+      getRegistrationRefusal({ event, acceptedCount: 0, now: start }),
+    ).toBe("closed");
+  });
+
+  it("finds nothing to register for when the event is missing", () => {
+    expect(getRegistrationRefusal({ event: null, acceptedCount: 0, now })).toBe(
+      "not_found",
     );
   });
 });

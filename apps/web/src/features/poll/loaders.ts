@@ -6,6 +6,12 @@ import { cache } from "react";
 import { listPollActivity } from "@/features/activity/data";
 import { loadConferencingOptions } from "@/features/conferencing/loaders";
 import {
+  listContactGroupIdsByEmail,
+  listContactGroups,
+} from "@/features/contact/group/data";
+import { contactEmailSchema } from "@/features/contact/schema";
+import { canUseContacts } from "@/features/contact/utils";
+import {
   canUserManagePoll,
   getLastOpenPollActivityAt,
   getPoll,
@@ -17,8 +23,12 @@ import {
   listPollParticipants,
 } from "@/features/poll/data";
 import { getPollInvitePath } from "@/features/poll/invite/utils";
+import type { ParticipantContactGroups } from "@/features/poll/participant/types";
 import type { PollStatus } from "@/features/poll/schema";
-import { loadActiveSpaceContentScope } from "@/features/space/loaders";
+import {
+  loadActiveSpace,
+  loadActiveSpaceContentScope,
+} from "@/features/space/loaders";
 import { getUser } from "@/features/user/data";
 import { getSession, getSessionState } from "@/lib/auth";
 import { getPathname } from "@/lib/pathname";
@@ -81,6 +91,12 @@ const loadPollWithAvailability = cache(async (pollId: string) =>
 export const loadPollAvailability = cache(async (pollId: string) => {
   const poll = await loadPollWithAvailability(pollId);
   return poll?.availability ?? null;
+});
+
+/** See `getPollWithAvailability`. Null when the poll is missing or deleted. */
+export const loadGuestPollClaim = cache(async (pollId: string) => {
+  const poll = await loadPollWithAvailability(pollId);
+  return poll?.guestClaim ?? null;
 });
 
 /**
@@ -198,6 +214,56 @@ export const loadOptionalManagedPoll = cache(async (pollId: string) => {
 
   return result.status === "ok" ? result.data : null;
 });
+
+/**
+ * Who is signed in, when the poll exists but they can't manage it. Null
+ * otherwise: a missing poll keeps the plain 404.
+ */
+export const loadOptionalPollNoAccess = cache(async (pollId: string) => {
+  const result = await resolveAdminPoll(pollId);
+
+  if (result.status !== "forbidden") {
+    return null;
+  }
+
+  return { email: result.user.email };
+});
+
+/**
+ * The space's contact groups and which of them the poll's participants are
+ * in. Null where contacts aren't offered, or the poll is in another space.
+ */
+export const loadOptionalParticipantContactGroups = cache(
+  async (pollId: string): Promise<ParticipantContactGroups | null> => {
+    const [{ poll, participants }, space] = await Promise.all([
+      loadManagedPoll(pollId),
+      loadActiveSpace(),
+    ]);
+
+    if (poll.spaceId !== space.id || !canUseContacts(space)) {
+      return null;
+    }
+
+    const people = participants.flatMap(({ id, email }) => {
+      const parsed = contactEmailSchema.safeParse(email);
+      return parsed.success ? [{ id, email: parsed.data }] : [];
+    });
+    const [groups, groupIdsByEmail] = await Promise.all([
+      listContactGroups({ spaceId: space.id }),
+      listContactGroupIdsByEmail({
+        spaceId: space.id,
+        emails: people.map(({ email }) => email),
+      }),
+    ]);
+
+    return {
+      groups,
+      groupIdsByParticipant: Object.fromEntries(
+        people.map(({ id, email }) => [id, groupIdsByEmail.get(email) ?? []]),
+      ),
+    };
+  },
+);
 
 // The meeting is minted from the poll owner's account at booking, whoever
 // edits the poll, so the form offers what the owner can use.

@@ -1,6 +1,12 @@
-import * as z from "zod";
 import { instantToWallTime } from "@/lib/datetime/wall-time";
-import type { Conferencing, ConferencingProvider } from "./schema";
+import type {
+  Conferencing,
+  ConferencingProvider,
+  MeetSpaceResponse,
+  TeamsMeetingResponse,
+  WebexMeetingResponse,
+  ZoomMeetingResponse,
+} from "./schema";
 
 // Which OAuth integration backs each provider. Google Meet shares the Google
 // OAuth app (and credential row) with Google Calendar; Microsoft Teams shares
@@ -36,14 +42,8 @@ export const conferencingProviderLabels: Record<ConferencingProvider, string> =
     webex: "Webex",
   };
 
-export const zoomMeetingResponseSchema = z.object({
-  id: z.number(),
-  join_url: z.url(),
-  password: z.string().optional(),
-});
-
 export function zoomMeetingToConferencing(
-  meeting: z.infer<typeof zoomMeetingResponseSchema>,
+  meeting: ZoomMeetingResponse,
 ): Conferencing {
   return {
     provider: "zoom",
@@ -53,13 +53,8 @@ export function zoomMeetingToConferencing(
   };
 }
 
-export const meetSpaceResponseSchema = z.object({
-  meetingUri: z.url(),
-  meetingCode: z.string().optional(),
-});
-
 export function meetSpaceToConferencing(
-  space: z.infer<typeof meetSpaceResponseSchema>,
+  space: MeetSpaceResponse,
 ): Conferencing {
   return {
     provider: "meet",
@@ -77,55 +72,8 @@ export function canCreateMeetSpaces(grantedScopes: string[]) {
   return grantedScopes.includes(GOOGLE_MEET_SCOPE);
 }
 
-const googleErrorSchema = z.object({
-  response: z.object({
-    status: z.number(),
-    data: z
-      .object({
-        // The token endpoint names the error; the APIs describe it.
-        error: z.union([
-          z.string(),
-          z.object({
-            status: z.string().optional(),
-            details: z
-              .array(z.object({ reason: z.string().optional() }))
-              .optional(),
-          }),
-        ]),
-      })
-      .optional()
-      .catch(undefined),
-  }),
-});
-
-export function parseGoogleError(error: unknown) {
-  const parsed = googleErrorSchema.safeParse(error);
-  if (!parsed.success) {
-    return null;
-  }
-  const { status, data } = parsed.data.response;
-  if (typeof data?.error === "string") {
-    return { status, code: data.error };
-  }
-  return {
-    status,
-    code: data?.error.status,
-    reason: data?.error.details?.find((detail) => detail.reason)?.reason,
-  };
-}
-
-export const teamsMeetingResponseSchema = z.object({
-  joinWebUrl: z.url(),
-  joinMeetingIdSettings: z
-    .object({
-      joinMeetingId: z.string().nullish(),
-      passcode: z.string().nullish(),
-    })
-    .nullish(),
-});
-
 export function teamsMeetingToConferencing(
-  meeting: z.infer<typeof teamsMeetingResponseSchema>,
+  meeting: TeamsMeetingResponse,
 ): Conferencing {
   return {
     provider: "teams",
@@ -134,11 +82,6 @@ export function teamsMeetingToConferencing(
     password: meeting.joinMeetingIdSettings?.passcode || undefined,
   };
 }
-
-// The meeting Rallly creates and deletes to check an account at connect time.
-export const teamsMeetingProbeResponseSchema = z.object({
-  id: z.string().min(1),
-});
 
 // Graph answers a request the account is not entitled to make with a client
 // error: no Teams license, Teams never opened, or a policy that blocks
@@ -154,14 +97,8 @@ export function isTeamsMeetingRefusal(status: number) {
   );
 }
 
-export const webexMeetingResponseSchema = z.object({
-  webLink: z.url(),
-  meetingNumber: z.string().nullish(),
-  password: z.string().nullish(),
-});
-
 export function webexMeetingToConferencing(
-  meeting: z.infer<typeof webexMeetingResponseSchema>,
+  meeting: WebexMeetingResponse,
 ): Conferencing {
   return {
     provider: "webex",

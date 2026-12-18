@@ -99,7 +99,7 @@ export default async function Page(props: {
           descriptionClassName="max-w-[600px]"
           announcement={
             <HeroAnnouncement
-              href="/blog/finalizing-polls-is-now-free"
+              href="/blog/introducing-contacts"
               badge={
                 <Trans
                   t={t}
@@ -112,8 +112,8 @@ export default async function Page(props: {
               <Trans
                 t={t}
                 ns="home"
-                i18nKey="freeFinalizeAnnouncement"
-                defaults="Finalizing polls is now free"
+                i18nKey="contactsAnnouncement"
+                defaults="Save contacts and invite whole groups"
               />
             </HeroAnnouncement>
           }

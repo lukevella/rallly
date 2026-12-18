@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { Label } from "@rallly/ui/label";
-import { RadioGroup, RadioGroupItem } from "@rallly/ui/radio-group";
+import { RadioGroup } from "@rallly/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -23,10 +23,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@rallly/ui/select";
-import { Switch } from "@rallly/ui/switch";
 import { Tabs, TabsContent } from "@rallly/ui/tabs";
 import {
-  BadgePercentIcon,
   CalendarSearchIcon,
   ClockIcon,
   EyeOffIcon,
@@ -40,7 +38,9 @@ import {
 } from "lucide-react";
 import React from "react";
 import { PageIcon } from "@/components/page-icons";
+import { PlanRadioGroupItem } from "@/features/billing/components/plan-radio-group-item";
 import { UpgradeButton } from "@/features/billing/components/upgrade-button";
+import { YearlyBillingSwitch } from "@/features/billing/components/yearly-billing-switch";
 import type { SpaceTier } from "@/features/space/schema";
 import { spaceTierSchema } from "@/features/space/schema";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -81,38 +81,6 @@ function SubHeading({ children }: { children?: React.ReactNode }) {
     <h3 className="font-medium text-muted-foreground text-xs uppercase">
       {children}
     </h3>
-  );
-}
-
-function PlanRadioGroupItem({
-  value,
-  id,
-  title,
-  price,
-  priceLabel,
-}: {
-  value: string;
-  id: string;
-  title: React.ReactNode;
-  price: React.ReactNode;
-  priceLabel?: React.ReactNode;
-}) {
-  return (
-    <label
-      htmlFor={id}
-      className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border border-popover-border p-4 transition-colors has-data-checked:border-primary has-data-checked:bg-primary/5 has-data-checked:ring-primary"
-    >
-      <RadioGroupItem value={value} id={id} />
-      <div className="flex-1">
-        <h3 className="font-medium text-sm">{title}</h3>
-      </div>
-      <div className="flex items-baseline gap-1">
-        <p className="font-medium text-sm">{price}</p>
-        {priceLabel && (
-          <p className="text-muted-foreground text-xs">{priceLabel}</p>
-        )}
-      </div>
-    </label>
   );
 }
 
@@ -322,7 +290,7 @@ export function PayWallDialog({
         >
           <div className="flex flex-col p-6">
             <DialogHeader>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3 pr-6 md:pr-0">
                 <div className="flex items-center gap-3">
                   <PageIcon size="sm" color="primary">
                     <SparklesIcon />
@@ -371,13 +339,11 @@ export function PayWallDialog({
               >
                 <PlanRadioGroupItem
                   value="hobby"
-                  id="hobby"
                   title={PLAN_NAMES.HOBBY}
                   price={<Trans i18nKey="planFree" defaults="Free" />}
                 />
                 <PlanRadioGroupItem
                   value="pro"
-                  id="pro"
                   title={PLAN_NAMES.PRO}
                   price={getProPrice()}
                   priceLabel={
@@ -396,44 +362,20 @@ export function PayWallDialog({
 
             <div className="space-y-4 pt-4">
               {selectedPlan === "pro" && (
-                <label
-                  htmlFor="annual-switch"
-                  className="relative flex select-none items-start justify-between gap-4 overflow-hidden rounded-lg bg-gray-50 p-4 ring ring-button-outline ring-inset hover:bg-gray-100 dark:bg-gray-700/50 dark:hover:bg-gray-700"
-                >
-                  <BadgePercentIcon className="pointer-events-none absolute -top-5 right-16 size-24 opacity-5" />
-
-                  <div className="flex-1">
-                    <div className="text-sm">
-                      <Trans
-                        i18nKey="yearlyBilling"
-                        defaults="Yearly billing"
-                      />
-                    </div>
-                    <div className="mt-1 text-muted-foreground text-sm">
-                      <Trans
-                        defaults="{yearlyPrice} per year, save {savings}."
-                        i18nKey="yearlyBillingDescription"
-                        values={{
-                          yearlyPrice: formatMinorUnitAmount({
-                            amount: amounts.yearly,
-                            currency,
-                            locale,
-                          }),
-                          savings: formatMinorUnitAmount({
-                            amount: amounts.monthly * 12 - amounts.yearly,
-                            currency,
-                            locale,
-                          }),
-                        }}
-                      />
-                    </div>
-                  </div>
-                  <Switch
-                    checked={isAnnual}
-                    onCheckedChange={setIsAnnual}
-                    id="annual-switch"
-                  />
-                </label>
+                <YearlyBillingSwitch
+                  checked={isAnnual}
+                  onCheckedChange={setIsAnnual}
+                  yearlyPrice={formatMinorUnitAmount({
+                    amount: amounts.yearly,
+                    currency,
+                    locale,
+                  })}
+                  savings={formatMinorUnitAmount({
+                    amount: amounts.monthly * 12 - amounts.yearly,
+                    currency,
+                    locale,
+                  })}
+                />
               )}
               {selectedPlan === "pro" && (
                 <TabsContent value="pro">

@@ -7,7 +7,7 @@ import { prisma } from "@rallly/database";
 import { sendRawEmail } from "@rallly/emails";
 import { sendLicenseKeyEmail } from "@rallly/emails/templates/license-key";
 import * as Sentry from "@sentry/nextjs";
-import { Effect } from "effect";
+import { Clock, Data, Effect } from "effect";
 import { getInstanceBranding } from "@/emails/branding";
 import { env } from "@/env";
 import { subscriptionFeedbackEmailDelayMs } from "@/features/billing/constants";
@@ -17,7 +17,7 @@ import {
   customerMetadataSchema,
   subscriptionMetadataSchema,
 } from "@/features/billing/schema";
-import { getStripe } from "@/features/billing/service";
+import { StripeClient } from "@/features/billing/service";
 import {
   getSpaceTierGroupProperties,
   getSubscriptionDetails,
@@ -32,9 +32,10 @@ import {
   QueuedEmailFailed,
   QueuedEmailSkipped,
 } from "@/features/email-queue/service";
-import { licenseManager } from "@/features/licensing/mutations";
 import { licenseCheckoutMetadataSchema } from "@/features/licensing/schema";
+import { licenseManager } from "@/features/licensing/service";
 import { spaceExists } from "@/features/space/data";
+import { fromPrisma } from "@/lib/effect/db";
 import { identifyGroup, posthog } from "@/lib/posthog";
 
 function reportUnreadableApiPollAddon(subscription: Stripe.Subscription) {
@@ -47,11 +48,62 @@ function reportUnreadableApiPollAddon(subscription: Stripe.Subscription) {
   }
 }
 
-async function getExpandedSubscription(subscriptionId: string) {
-  return getStripe().subscriptions.retrieve(subscriptionId, {
-    expand: ["items.data.price.currency_options"],
+/**
+ * An event this handler cannot process: its payload or the state it points
+ * at is not what the handler needs. The route answers with a non-2xx so
+ * Stripe retries it, and reports it to Sentry.
+ */
+export class StripeWebhookEventError extends Data.TaggedError(
+  "StripeWebhookEventError",
+)<{ message: string }> {}
+
+/** The licensing API or the mailer rejected; `cause` is their error. */
+class LicenseDeliveryError extends Data.TaggedError("LicenseDeliveryError")<{
+  cause: unknown;
+}> {}
+
+function licenseDelivery<A>(request: () => Promise<A>) {
+  return Effect.tryPromise({
+    try: request,
+    catch: (cause) => new LicenseDeliveryError({ cause }),
   });
 }
+
+const getExpandedSubscription = Effect.fnUntraced(function* (
+  subscriptionId: string,
+) {
+  const stripe = yield* StripeClient;
+  return yield* stripe.request((client) =>
+    client.subscriptions.retrieve(subscriptionId, {
+      expand: ["items.data.price.currency_options"],
+    }),
+  );
+});
+
+/**
+ * The user and space a subscription event is for, or null when the space
+ * was cascade-deleted with its owner: there is nothing to sync, and failing
+ * would make Stripe retry the event.
+ */
+const getSubscriptionOwner = Effect.fnUntraced(function* (
+  subscription: Stripe.Subscription,
+) {
+  const res = subscriptionMetadataSchema.safeParse(subscription.metadata);
+
+  if (!res.success) {
+    return yield* new StripeWebhookEventError({
+      message: "Invalid subscription metadata",
+    });
+  }
+
+  const { userId, spaceId } = res.data;
+
+  if (!(yield* fromPrisma(() => spaceExists(spaceId)))) {
+    return null;
+  }
+
+  return { userId, spaceId };
+});
 
 /**
  * Recomputes a space's tier from its subscriptions so the tier reflects whether
@@ -92,7 +144,11 @@ async function syncSpaceTier(tx: Prisma.TransactionClient, spaceId: string) {
 
 async function queueSubscriptionFeedbackEmail(
   tx: Prisma.TransactionClient,
-  { userId, subscriptionId }: { userId: string; subscriptionId: string },
+  {
+    userId,
+    subscriptionId,
+    now,
+  }: { userId: string; subscriptionId: string; now: number },
 ) {
   // Stripe can deliver the same event more than once
   const alreadyQueued = await tx.queuedEmail.count({
@@ -104,7 +160,7 @@ async function queueSubscriptionFeedbackEmail(
       userId,
       batchId: subscriptionId,
       subjectIds: [subscriptionId],
-      sendAfter: new Date(Date.now() + subscriptionFeedbackEmailDelayMs),
+      sendAfter: new Date(now + subscriptionFeedbackEmailDelayMs),
     });
   }
 }
@@ -135,124 +191,141 @@ function captureSubscriptionCreate({
   });
 }
 
-async function createOrUpdatePaymentMethod(
+function upsertPaymentMethod(
   userId: string,
   paymentMethod: Stripe.PaymentMethod,
 ) {
-  await prisma.paymentMethod.upsert({
-    where: {
-      id: paymentMethod.id,
-    },
-    create: {
-      id: paymentMethod.id,
-      userId,
-      type: paymentMethod.type,
-      data: paymentMethod[paymentMethod.type] as Prisma.JsonObject,
-    },
-    update: {
-      type: paymentMethod.type,
-      data: paymentMethod[paymentMethod.type] as Prisma.JsonObject,
-    },
-  });
+  return fromPrisma(() =>
+    prisma.paymentMethod.upsert({
+      where: {
+        id: paymentMethod.id,
+      },
+      create: {
+        id: paymentMethod.id,
+        userId,
+        type: paymentMethod.type,
+        data: paymentMethod[paymentMethod.type] as Prisma.JsonObject,
+      },
+      update: {
+        type: paymentMethod.type,
+        data: paymentMethod[paymentMethod.type] as Prisma.JsonObject,
+      },
+    }),
+  );
 }
 
-async function onCheckoutSessionCompleted(event: Stripe.Event) {
+const onCheckoutSessionCompleted = Effect.fnUntraced(function* (
+  event: Stripe.Event,
+) {
   const checkoutSession = event.data.object as Stripe.Checkout.Session;
 
-  if (checkoutSession.subscription === null) {
-    const { success, data } = licenseCheckoutMetadataSchema.safeParse(
-      checkoutSession.metadata,
-    );
+  if (checkoutSession.subscription !== null) {
+    return;
+  }
 
-    if (!success) {
-      // If there is no metadata than this is likely a donation from a payment link
-      console.info("No metadata found for session: ", checkoutSession.id);
-      return;
-    }
+  const { success, data } = licenseCheckoutMetadataSchema.safeParse(
+    checkoutSession.metadata,
+  );
 
-    const { licenseType, version, seats } = data;
+  if (!success) {
+    // If there is no metadata than this is likely a donation from a payment link
+    console.info("No metadata found for session: ", checkoutSession.id);
+    return;
+  }
 
-    const customerDetails = checkoutSession.customer_details;
+  const { licenseType, version, seats } = data;
 
-    if (!customerDetails) {
-      throw new Error(
-        `No customer details found for session: ${checkoutSession.id}`,
-      );
-    }
+  const customerDetails = checkoutSession.customer_details;
 
-    const { email } = customerDetails;
+  if (!customerDetails) {
+    return yield* new StripeWebhookEventError({
+      message: `No customer details found for session: ${checkoutSession.id}`,
+    });
+  }
 
-    if (!email) {
-      throw new Error(
-        `No email found for customer details in session: ${checkoutSession.id}`,
-      );
-    }
+  const { email } = customerDetails;
 
-    const license = await licenseManager.createLicense({
+  if (!email) {
+    return yield* new StripeWebhookEventError({
+      message: `No email found for customer details in session: ${checkoutSession.id}`,
+    });
+  }
+
+  const license = yield* licenseDelivery(() =>
+    licenseManager.createLicense({
       type: licenseType,
       licenseeEmail: email,
       licenseeName: customerDetails.name ?? undefined,
       version,
       seats,
       idempotencyKey: checkoutSession.id,
+    }),
+  );
+
+  if (!license || !license.data) {
+    return yield* new StripeWebhookEventError({
+      message: `Failed to create license for session: ${checkoutSession.id} - ${license?.error}`,
     });
+  }
 
-    if (!license || !license.data) {
-      throw new Error(
-        `Failed to create license for session: ${checkoutSession.id} - ${license?.error}`,
-      );
-    }
+  const licenseKey = license.data.key;
+  const branding = yield* fromPrisma(() => getInstanceBranding());
 
-    await sendLicenseKeyEmail({
+  yield* licenseDelivery(() =>
+    sendLicenseKeyEmail({
       to: email,
       from: { name: "Luke from Rallly", address: env.SUPPORT_EMAIL },
-      branding: await getInstanceBranding(),
+      branding,
       props: {
-        licenseKey: license.data.key,
+        licenseKey,
         seats,
         tier: licenseType,
       },
-    });
+    }),
+  );
 
-    posthog()?.capture({
-      distinctId: email,
-      event: "license_purchase",
-      properties: {
-        licenseType,
-        seats,
-        version,
-        stripeEventId: event.id,
-        $set: {
-          tier: licenseType,
-        },
+  posthog()?.capture({
+    distinctId: email,
+    event: "license_purchase",
+    properties: {
+      licenseType,
+      seats,
+      version,
+      stripeEventId: event.id,
+      $set: {
+        tier: licenseType,
       },
-    });
-  }
+    },
+  });
+});
+
+function onCheckoutSessionExpired(event: Stripe.Event) {
+  return Effect.sync(() => {
+    const session = event.data.object as Stripe.Checkout.Session;
+    // When a Checkout Session expires, the customer's email isn't returned in
+    // the webhook payload unless they give consent for promotional content
+    const email = session.customer_details?.email;
+    const recoveryUrl = session.after_expiration?.recovery?.url;
+    const userId = session.metadata?.userId;
+
+    if (!userId) {
+      Sentry.captureMessage("No user ID found in Checkout Session metadata");
+      return;
+    }
+
+    // Do nothing if the Checkout Session has no email or recovery URL
+    if (!email || !recoveryUrl) {
+      Sentry.captureMessage(
+        "No email or recovery URL found in Checkout Session",
+      );
+      return;
+    }
+
+    // TODO (Luke Vella) [2025-08-04]: We may want to send the user an email to users who do not complete checkout
+  });
 }
 
-async function onCheckoutSessionExpired(event: Stripe.Event) {
-  const session = event.data.object as Stripe.Checkout.Session;
-  // When a Checkout Session expires, the customer's email isn't returned in
-  // the webhook payload unless they give consent for promotional content
-  const email = session.customer_details?.email;
-  const recoveryUrl = session.after_expiration?.recovery?.url;
-  const userId = session.metadata?.userId;
-
-  if (!userId) {
-    Sentry.captureMessage("No user ID found in Checkout Session metadata");
-    return;
-  }
-
-  // Do nothing if the Checkout Session has no email or recovery URL
-  if (!email || !recoveryUrl) {
-    Sentry.captureMessage("No email or recovery URL found in Checkout Session");
-    return;
-  }
-
-  // TODO (Luke Vella) [2025-08-04]: We may want to send the user an email to users who do not complete checkout
-}
-
-async function onCustomerCreated(event: Stripe.Event) {
+const onCustomerCreated = Effect.fnUntraced(function* (event: Stripe.Event) {
   const customer = event.data.object as Stripe.Customer;
 
   const res = customerMetadataSchema.safeParse(customer.metadata);
@@ -265,32 +338,38 @@ async function onCustomerCreated(event: Stripe.Event) {
   const { userId } = res.data;
 
   // Update the user with the customer id
-  await prisma.user.update({
-    where: {
-      id: userId,
-    },
-    data: {
-      customerId: customer.id,
-    },
-  });
-}
+  yield* fromPrisma(() =>
+    prisma.user.update({
+      where: {
+        id: userId,
+      },
+      data: {
+        customerId: customer.id,
+      },
+    }),
+  );
+});
 
-async function onCustomerDeleted(event: Stripe.Event) {
+const onCustomerDeleted = Effect.fnUntraced(function* (event: Stripe.Event) {
   const customer = event.data.object as Stripe.Customer;
 
   // Find and update the user with this customerId
-  await prisma.user.updateMany({
-    where: {
-      customerId: customer.id,
-    },
-    data: {
-      customerId: null,
-    },
-  });
-}
+  yield* fromPrisma(() =>
+    prisma.user.updateMany({
+      where: {
+        customerId: customer.id,
+      },
+      data: {
+        customerId: null,
+      },
+    }),
+  );
+});
 
-async function onCustomerSubscriptionCreated(event: Stripe.Event) {
-  const subscription = await getExpandedSubscription(
+const onCustomerSubscriptionCreated = Effect.fnUntraced(function* (
+  event: Stripe.Event,
+) {
+  const subscription = yield* getExpandedSubscription(
     (event.data.object as Stripe.Subscription).id,
   );
 
@@ -299,58 +378,56 @@ async function onCustomerSubscriptionCreated(event: Stripe.Event) {
   const row = toSubscriptionRow(subscription);
   reportUnreadableApiPollAddon(subscription);
 
-  const res = subscriptionMetadataSchema.safeParse(subscription.metadata);
+  const owner = yield* getSubscriptionOwner(subscription);
 
-  if (!res.success) {
-    throw new Error("Invalid subscription metadata");
-  }
-
-  const { userId, spaceId } = res.data;
-
-  // Cascade-deleted with its owner — nothing to sync, and failing would
-  // make Stripe retry the event
-  if (!(await spaceExists(spaceId))) {
+  if (!owner) {
     return;
   }
 
-  const tier = await prisma.$transaction(async (tx) => {
-    await tx.subscription.upsert({
-      where: { id: subscription.id },
-      create: {
-        id: subscription.id,
-        userId,
-        active: isActive,
-        ...row,
-        status: subscription.status,
-        createdAt: toDate(subscription.created),
-        periodStart: toDate(subscription.current_period_start),
-        periodEnd: toDate(subscription.current_period_end),
-        cancelAtPeriodEnd: subscription.cancel_at_period_end,
-        spaceId,
-      },
-      update: {
-        id: subscription.id,
-        userId,
-        active: isActive,
-        ...row,
-        status: subscription.status,
-        createdAt: toDate(subscription.created),
-        periodStart: toDate(subscription.current_period_start),
-        periodEnd: toDate(subscription.current_period_end),
-        cancelAtPeriodEnd: subscription.cancel_at_period_end,
-        spaceId,
-      },
-    });
+  const { userId, spaceId } = owner;
+  const now = yield* Clock.currentTimeMillis;
 
-    if (activated) {
-      await queueSubscriptionFeedbackEmail(tx, {
-        userId,
-        subscriptionId: subscription.id,
+  const tier = yield* fromPrisma(() =>
+    prisma.$transaction(async (tx) => {
+      await tx.subscription.upsert({
+        where: { id: subscription.id },
+        create: {
+          id: subscription.id,
+          userId,
+          active: isActive,
+          ...row,
+          status: subscription.status,
+          createdAt: toDate(subscription.created),
+          periodStart: toDate(subscription.current_period_start),
+          periodEnd: toDate(subscription.current_period_end),
+          cancelAtPeriodEnd: subscription.cancel_at_period_end,
+          spaceId,
+        },
+        update: {
+          id: subscription.id,
+          userId,
+          active: isActive,
+          ...row,
+          status: subscription.status,
+          createdAt: toDate(subscription.created),
+          periodStart: toDate(subscription.current_period_start),
+          periodEnd: toDate(subscription.current_period_end),
+          cancelAtPeriodEnd: subscription.cancel_at_period_end,
+          spaceId,
+        },
       });
-    }
 
-    return syncSpaceTier(tx, spaceId);
-  });
+      if (activated) {
+        await queueSubscriptionFeedbackEmail(tx, {
+          userId,
+          subscriptionId: subscription.id,
+          now,
+        });
+      }
+
+      return syncSpaceTier(tx, spaceId);
+    }),
+  );
 
   if (tier === null) {
     return;
@@ -373,53 +450,53 @@ async function onCustomerSubscriptionCreated(event: Stripe.Event) {
       tier,
     });
   }
-}
+});
 
-async function onCustomerSubscriptionDeleted(event: Stripe.Event) {
-  const stripe = getStripe();
-  const subscription = await getExpandedSubscription(
+const onCustomerSubscriptionDeleted = Effect.fnUntraced(function* (
+  event: Stripe.Event,
+) {
+  const stripe = yield* StripeClient;
+  const subscription = yield* getExpandedSubscription(
     (event.data.object as Stripe.Subscription).id,
   );
 
   // void any unpaid invoices
-  const invoices = await stripe.invoices.list({
-    subscription: subscription.id,
-    status: "open",
-  });
+  const invoices = yield* stripe.request((client) =>
+    client.invoices.list({
+      subscription: subscription.id,
+      status: "open",
+    }),
+  );
 
   for (const invoice of invoices.data) {
-    await stripe.invoices.voidInvoice(invoice.id);
+    yield* stripe.request((client) => client.invoices.voidInvoice(invoice.id));
   }
 
-  const res = subscriptionMetadataSchema.safeParse(subscription.metadata);
+  const owner = yield* getSubscriptionOwner(subscription);
 
-  if (!res.success) {
-    throw new Error("Invalid subscription metadata");
-  }
-
-  const { userId, spaceId } = res.data;
-
-  // Cascade-deleted with its owner — nothing to sync, and failing would
-  // make Stripe retry the event
-  if (!(await spaceExists(spaceId))) {
+  if (!owner) {
     return;
   }
 
-  const tier = await prisma.$transaction(async (tx) => {
-    // updateMany so a missing row (e.g. already cascade-deleted with the user
-    // or space) doesn't abort the transaction before the tier sync runs
-    await tx.subscription.updateMany({
-      where: {
-        id: subscription.id,
-      },
-      data: {
-        active: false,
-        status: "canceled",
-      },
-    });
+  const { userId, spaceId } = owner;
 
-    return syncSpaceTier(tx, spaceId);
-  });
+  const tier = yield* fromPrisma(() =>
+    prisma.$transaction(async (tx) => {
+      // updateMany so a missing row (e.g. already cascade-deleted with the
+      // user or space) doesn't abort the transaction before the tier sync runs
+      await tx.subscription.updateMany({
+        where: {
+          id: subscription.id,
+        },
+        data: {
+          active: false,
+          status: "canceled",
+        },
+      });
+
+      return syncSpaceTier(tx, spaceId);
+    }),
+  );
 
   if (tier === null) {
     return;
@@ -472,14 +549,16 @@ async function onCustomerSubscriptionDeleted(event: Stripe.Event) {
       space: spaceId,
     },
   });
-}
+});
 
-async function onCustomerSubscriptionUpdated(event: Stripe.Event) {
+const onCustomerSubscriptionUpdated = Effect.fnUntraced(function* (
+  event: Stripe.Event,
+) {
   if (event.type !== "customer.subscription.updated") {
     return;
   }
 
-  const subscription = await getExpandedSubscription(
+  const subscription = yield* getExpandedSubscription(
     (event.data.object as Stripe.Subscription).id,
   );
 
@@ -488,57 +567,55 @@ async function onCustomerSubscriptionUpdated(event: Stripe.Event) {
   const row = toSubscriptionRow(subscription);
   reportUnreadableApiPollAddon(subscription);
 
-  const res = subscriptionMetadataSchema.safeParse(subscription.metadata);
+  const owner = yield* getSubscriptionOwner(subscription);
 
-  if (!res.success) {
-    throw new Error("Invalid subscription metadata");
-  }
-
-  const { userId, spaceId } = res.data;
-
-  // Cascade-deleted with its owner — nothing to sync, and failing would
-  // make Stripe retry the event
-  if (!(await spaceExists(spaceId))) {
+  if (!owner) {
     return;
   }
 
+  const { userId, spaceId } = owner;
+  const now = yield* Clock.currentTimeMillis;
+
   // Update the subscription in the database
-  const tier = await prisma.$transaction(async (tx) => {
-    await tx.subscription.upsert({
-      where: {
-        id: subscription.id,
-      },
-      update: {
-        active: isActive,
-        ...row,
-        status: subscription.status,
-        periodStart: toDate(subscription.current_period_start),
-        periodEnd: toDate(subscription.current_period_end),
-        cancelAtPeriodEnd: subscription.cancel_at_period_end,
-      },
-      create: {
-        id: subscription.id,
-        userId,
-        spaceId,
-        active: isActive,
-        ...row,
-        status: subscription.status,
-        createdAt: toDate(subscription.created),
-        periodStart: toDate(subscription.current_period_start),
-        periodEnd: toDate(subscription.current_period_end),
-        cancelAtPeriodEnd: subscription.cancel_at_period_end,
-      },
-    });
-
-    if (activated) {
-      await queueSubscriptionFeedbackEmail(tx, {
-        userId,
-        subscriptionId: subscription.id,
+  const tier = yield* fromPrisma(() =>
+    prisma.$transaction(async (tx) => {
+      await tx.subscription.upsert({
+        where: {
+          id: subscription.id,
+        },
+        update: {
+          active: isActive,
+          ...row,
+          status: subscription.status,
+          periodStart: toDate(subscription.current_period_start),
+          periodEnd: toDate(subscription.current_period_end),
+          cancelAtPeriodEnd: subscription.cancel_at_period_end,
+        },
+        create: {
+          id: subscription.id,
+          userId,
+          spaceId,
+          active: isActive,
+          ...row,
+          status: subscription.status,
+          createdAt: toDate(subscription.created),
+          periodStart: toDate(subscription.current_period_start),
+          periodEnd: toDate(subscription.current_period_end),
+          cancelAtPeriodEnd: subscription.cancel_at_period_end,
+        },
       });
-    }
 
-    return syncSpaceTier(tx, spaceId);
-  });
+      if (activated) {
+        await queueSubscriptionFeedbackEmail(tx, {
+          userId,
+          subscriptionId: subscription.id,
+          now,
+        });
+      }
+
+      return syncSpaceTier(tx, spaceId);
+    }),
+  );
 
   if (tier === null) {
     return;
@@ -576,9 +653,13 @@ async function onCustomerSubscriptionUpdated(event: Stripe.Event) {
       tier,
     });
   }
-}
+});
 
-async function onPaymentMethodAttached(event: Stripe.Event) {
+/**
+ * Upserts a payment method for the user who owns its customer. `upsert` so
+ * an update succeeds even if the attach event was missed.
+ */
+const syncPaymentMethod = Effect.fnUntraced(function* (event: Stripe.Event) {
   const paymentMethod = event.data.object as Stripe.PaymentMethod;
 
   // Only handle payment methods that are attached to a customer
@@ -587,92 +668,89 @@ async function onPaymentMethodAttached(event: Stripe.Event) {
   }
 
   // Find the user associated with this customer
-  const user = await prisma.user.findFirst({
-    where: {
-      customerId: paymentMethod.customer as string,
-    },
-  });
+  const user = yield* fromPrisma(() =>
+    prisma.user.findFirst({
+      where: {
+        customerId: paymentMethod.customer as string,
+      },
+    }),
+  );
 
   if (!user) {
-    throw new Error(`No user found for customer ${paymentMethod.customer}`);
+    return yield* new StripeWebhookEventError({
+      message: `No user found for customer ${paymentMethod.customer}`,
+    });
   }
 
-  // Upsert the payment method in our database
-  await createOrUpdatePaymentMethod(user.id, paymentMethod);
-}
+  yield* upsertPaymentMethod(user.id, paymentMethod);
+});
 
-async function onPaymentMethodDetached(event: Stripe.Event) {
+function onPaymentMethodDetached(event: Stripe.Event) {
   const paymentMethod = event.data.object as Stripe.PaymentMethod;
 
   // deleteMany so repeated detach events don't throw when the record is gone
-  await prisma.paymentMethod.deleteMany({
-    where: {
-      id: paymentMethod.id,
-    },
-  });
+  return fromPrisma(() =>
+    prisma.paymentMethod.deleteMany({
+      where: {
+        id: paymentMethod.id,
+      },
+    }),
+  );
 }
 
-async function onPaymentMethodUpdated(event: Stripe.Event) {
-  const paymentMethod = event.data.object as Stripe.PaymentMethod;
+/**
+ * Syncs one Stripe event into the database. `handled` is false for an event
+ * type this app does not subscribe to. A failure Stripe should retry is
+ * `StripeWebhookEventError` or a database error; a Stripe, licensing or mail
+ * failure is a defect carrying the original error.
+ */
+export const handleStripeWebhookEvent = Effect.fn(
+  "billing.handleStripeWebhookEvent",
+)(
+  function* (event: Stripe.Event) {
+    switch (event.type) {
+      case "checkout.session.completed":
+        yield* onCheckoutSessionCompleted(event);
+        break;
+      case "checkout.session.expired":
+        yield* onCheckoutSessionExpired(event);
+        break;
+      case "customer.created":
+        yield* onCustomerCreated(event);
+        break;
+      case "customer.deleted":
+        yield* onCustomerDeleted(event);
+        break;
+      case "customer.subscription.created":
+        yield* onCustomerSubscriptionCreated(event);
+        break;
+      case "customer.subscription.deleted":
+        yield* onCustomerSubscriptionDeleted(event);
+        break;
+      case "customer.subscription.updated":
+        yield* onCustomerSubscriptionUpdated(event);
+        break;
+      case "payment_method.attached":
+        yield* syncPaymentMethod(event);
+        break;
+      case "payment_method.detached":
+        yield* onPaymentMethodDetached(event);
+        break;
+      case "payment_method.automatically_updated":
+      case "payment_method.updated":
+        yield* syncPaymentMethod(event);
+        break;
+      default:
+        return { handled: false };
+    }
 
-  if (!paymentMethod.customer) {
-    return;
-  }
-
-  // Find the user associated with this customer
-  const user = await prisma.user.findFirst({
-    where: {
-      customerId: paymentMethod.customer as string,
-    },
-  });
-
-  if (!user) {
-    throw new Error(`No user found for customer ${paymentMethod.customer}`);
-  }
-
-  // Upsert so the event succeeds even if the attach event was missed
-  await createOrUpdatePaymentMethod(user.id, paymentMethod);
-}
-
-export async function handleStripeWebhookEvent(event: Stripe.Event) {
-  switch (event.type) {
-    case "checkout.session.completed":
-      await onCheckoutSessionCompleted(event);
-      break;
-    case "checkout.session.expired":
-      await onCheckoutSessionExpired(event);
-      break;
-    case "customer.created":
-      await onCustomerCreated(event);
-      break;
-    case "customer.deleted":
-      await onCustomerDeleted(event);
-      break;
-    case "customer.subscription.created":
-      await onCustomerSubscriptionCreated(event);
-      break;
-    case "customer.subscription.deleted":
-      await onCustomerSubscriptionDeleted(event);
-      break;
-    case "customer.subscription.updated":
-      await onCustomerSubscriptionUpdated(event);
-      break;
-    case "payment_method.attached":
-      await onPaymentMethodAttached(event);
-      break;
-    case "payment_method.detached":
-      await onPaymentMethodDetached(event);
-      break;
-    case "payment_method.automatically_updated":
-    case "payment_method.updated":
-      await onPaymentMethodUpdated(event);
-      break;
-    default:
-      return { handled: false };
-  }
-
-  return { handled: true };
-}
+    return { handled: true };
+  },
+  Effect.catchTags({
+    StripeRequestError: (error) => Effect.die(error.cause),
+    LicenseDeliveryError: (error) => Effect.die(error.cause),
+  }),
+);
 
 const failWith = (message: string) => () => new QueuedEmailFailed({ message });
 

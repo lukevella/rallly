@@ -28,6 +28,7 @@ export function getPublicScheduledEvent(id: string) {
       status: true,
       deletedAt: true,
       capacity: true,
+      registrationOpen: true,
       hideAttendees: true,
       userId: true,
       spaceId: true,
@@ -313,6 +314,7 @@ function transformEvent(event: RawEventData) {
   return {
     ...dto,
     createdBy: {
+      id: event.user.id,
       name: event.user.name,
       image: event.user.image ?? undefined,
     },

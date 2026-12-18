@@ -27,8 +27,8 @@ import { ProBadge } from "@/features/billing/components/pro-badge";
 import { reopenPollAction } from "@/features/poll/actions";
 import { usePoll } from "@/features/poll/client";
 import { ClosePollDialog } from "@/features/poll/components/close-poll-dialog";
+import { DeletePollDialog } from "@/features/poll/components/delete-poll-dialog";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
-import { DeletePollDialog } from "@/features/poll/components/manage-poll/delete-poll-dialog";
 import { NotificationMenuItem } from "@/features/poll/components/poll-notifications";
 import { ReopenScheduledPollDialog } from "@/features/poll/components/reopen-scheduled-poll-dialog";
 import {
@@ -163,7 +163,12 @@ export function PollAdminMenu() {
         pollTitle={poll.title}
         {...duplicateDialog.dialogProps}
       />
-      <DeletePollDialog urlId={poll.id} {...deleteDialog.dialogProps} />
+      <DeletePollDialog
+        pollId={poll.id}
+        title={poll.title}
+        redirectTo="/polls"
+        {...deleteDialog.dialogProps}
+      />
       <ClosePollDialog pollId={poll.id} {...closeDialog.dialogProps} />
       <ReopenScheduledPollDialog
         pollId={poll.id}

@@ -103,7 +103,7 @@ Sentry.init({
 });
 
 // Errors React catches in an error boundary reach the boundary instead; see
-// app/[locale]/error.tsx and app/global-error.tsx.
+// app/error.tsx and app/global-error.tsx.
 window.addEventListener("error", (event) =>
   reloadOnceForChunkError(event.error),
 );

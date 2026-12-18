@@ -1,8 +1,10 @@
 "use server";
 
+import { Effect } from "effect";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { EmailBudgetStore } from "@/features/email-budget/service";
 import { hasPollAdminAccess } from "@/features/poll/data";
 import {
   adoptOrphanedPolls,
@@ -36,6 +38,7 @@ import { isQuickCreateEnabled } from "@/features/quick-create/constants";
 import { queueReviewRequest } from "@/features/review-request/mutations";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { createSpaceContentScope } from "@/features/space/utils";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
 import {
@@ -43,17 +46,40 @@ import {
   authActionClient,
 } from "@/lib/safe-action/server";
 
+/**
+ * The poll mutations' refusals that go to the safe-action error handler, as
+ * the `AppError`s they threw before the mutations moved to Effect.
+ */
+const pollNotFound = () =>
+  Effect.fail(new AppError({ code: "NOT_FOUND", message: "Poll not found" }));
+const conferencingNotConnected = () =>
+  Effect.fail(
+    new AppError({
+      code: "CONFERENCING_NOT_CONNECTED",
+      message: "Conferencing provider is not connected",
+    }),
+  );
+const pollRateLimited = () =>
+  Effect.fail(
+    new AppError({
+      code: "TOO_MANY_REQUESTS",
+      message: "You are making too many requests.",
+    }),
+  );
+
 export const setPollMutedAction = authActionClient
   .metadata({ actionName: "set_poll_muted" })
   .inputSchema(setPollMutedSchema)
   .action(async ({ ctx, parsedInput }) => {
     const { pollId, muted } = parsedInput;
 
-    const result = await setPollMuted({
-      pollId,
-      userId: ctx.user.id,
-      muted,
-    });
+    const result = await runEffect(
+      setPollMuted({
+        pollId,
+        userId: ctx.user.id,
+        muted,
+      }),
+    );
 
     if (result.ok) {
       track(ctx.user, {
@@ -92,11 +118,13 @@ export const adoptOrphanedPollsAction = authActionClient
       });
     }
 
-    await adoptOrphanedPolls({
-      userId: ctx.user.id,
-      spaceId: space.id,
-      source: "poll_page",
-    });
+    await runEffect(
+      adoptOrphanedPolls({
+        userId: ctx.user.id,
+        spaceId: space.id,
+        source: "poll_page",
+      }),
+    );
 
     refresh();
   });
@@ -121,13 +149,16 @@ export const claimGuestPollAction = authActionClient
       return { ok: false as const, reason: "no_space" as const };
     }
 
-    const claimed = await claimGuestPoll({
-      pollId: parsedInput.pollId,
-      userId: ctx.user.id,
-      email: ctx.user.email,
-      spaceId: space.id,
-    });
+    const claimed = await runEffect(
+      claimGuestPoll({
+        pollId: parsedInput.pollId,
+        userId: ctx.user.id,
+        email: ctx.user.email,
+        spaceId: space.id,
+      }),
+    );
     if (!claimed) {
+      refresh();
       return { ok: false as const, reason: "not_claimable" as const };
     }
 
@@ -136,6 +167,8 @@ export const claimGuestPollAction = authActionClient
       properties: { poll_id: parsedInput.pollId },
       groups: { poll: parsedInput.pollId, space: space.id },
     });
+
+    refresh();
 
     return { ok: true as const };
   });
@@ -155,7 +188,9 @@ export const deletePollAction = anyUserActionClient
       });
     }
 
-    const deleted = await deletePoll({ pollId, userId: ctx.user.id });
+    const deleted = await runEffect(
+      deletePoll({ pollId, userId: ctx.user.id }),
+    );
 
     if (deleted) {
       track(ctx.user, {
@@ -164,13 +199,16 @@ export const deletePollAction = anyUserActionClient
       });
     }
 
+    // Before the redirect: it marks the response as revalidated, so the client
+    // drops the router cache and renders the destination fresh instead of
+    // reusing a list that still holds this poll.
+    refresh();
+
     // Leaving on the server: the action's response would otherwise re-render
     // the page of the poll that no longer exists.
     if (redirectTo) {
       redirect(redirectTo);
     }
-
-    refresh();
   });
 
 export const deletePollsAction = authActionClient
@@ -192,16 +230,18 @@ export const deletePollsAction = authActionClient
     }
 
     const { spaceId: _, ...selection } = parsedInput;
-    const result = await deletePolls({
-      // What this member can manage, which is also what the list shows
-      scope: createSpaceContentScope({ space, userId: ctx.user.id }),
-      userId: ctx.user.id,
-      selection:
-        // The list ignores the member filter where it is hidden
-        selection.mode === "all" && !space.shared
-          ? { ...selection, member: undefined }
-          : selection,
-    });
+    const result = await runEffect(
+      deletePolls({
+        // What this member can manage, which is also what the list shows
+        scope: createSpaceContentScope({ space, userId: ctx.user.id }),
+        userId: ctx.user.id,
+        selection:
+          // The list ignores the member filter where it is hidden
+          selection.mode === "all" && !space.shared
+            ? { ...selection, member: undefined }
+            : selection,
+      }),
+    );
 
     if (result.ok) {
       track(ctx.user, {
@@ -232,12 +272,14 @@ const pollEditorActionClient = anyUserActionClient.use(
 export const createPollAction = pollEditorActionClient
   .metadata({ actionName: "create_poll" })
   .use(async ({ ctx, next }) => {
-    await limitPollCreation({
-      userId: ctx.user.id,
-      isGuest: ctx.user.isGuest,
-      ip: ctx.event.ip,
-      event: ctx.event,
-    });
+    await runEffect(
+      limitPollCreation({
+        userId: ctx.user.id,
+        isGuest: ctx.user.isGuest,
+        ip: ctx.event.ip,
+        event: ctx.event,
+      }).pipe(Effect.catchTag("PollRateLimitedError", pollRateLimited)),
+    );
     return next();
   })
   .inputSchema(createPollSchema)
@@ -253,11 +295,18 @@ export const createPollAction = pollEditorActionClient
       });
     }
 
-    const result = await createPollAsUser({
-      user: ctx.user,
-      spaceId: activeSpace?.id ?? null,
-      input,
-    });
+    const result = await runEffect(
+      createPollAsUser({
+        user: ctx.user,
+        spaceId: activeSpace?.id ?? null,
+        input,
+      }).pipe(
+        Effect.catchTag(
+          "ConferencingNotConnectedError",
+          conferencingNotConnected,
+        ),
+      ),
+    );
 
     if (!result.ok) {
       return result;
@@ -266,14 +315,19 @@ export const createPollAction = pollEditorActionClient
     if (!ctx.user.isGuest) {
       const { id: userId, locale } = ctx.user;
       after(() =>
-        sendPollCreatedEmail({
-          userId,
-          locale,
-          pollId: result.data.id,
-          title: result.title,
-        }),
+        runEffect(
+          sendPollCreatedEmail({
+            userId,
+            locale,
+            pollId: result.data.id,
+            title: result.title,
+          }),
+        ),
       );
     }
+
+    // The poll list and the open poll count may be in the router's cache.
+    refresh();
 
     return { ok: true as const, data: result.data };
   });
@@ -281,7 +335,11 @@ export const createPollAction = pollEditorActionClient
 export const updatePollAction = pollEditorActionClient
   .metadata({ actionName: "update_poll" })
   .use(async ({ ctx, next }) => {
-    await limitPollUpdate({ userId: ctx.user.id, event: ctx.event });
+    await runEffect(
+      limitPollUpdate({ userId: ctx.user.id, event: ctx.event }).pipe(
+        Effect.catchTag("PollRateLimitedError", pollRateLimited),
+      ),
+    );
     return next();
   })
   .inputSchema(updatePollSchema)
@@ -295,7 +353,14 @@ export const updatePollAction = pollEditorActionClient
       });
     }
 
-    return updatePollAsUser({ user: ctx.user, input });
+    return runEffect(
+      updatePollAsUser({ user: ctx.user, input }).pipe(
+        Effect.catchTags({
+          PollNotFoundError: pollNotFound,
+          ConferencingNotConnectedError: conferencingNotConnected,
+        }),
+      ),
+    );
   });
 
 // Guests manage the polls they created with Quick Create, so they can close
@@ -320,7 +385,7 @@ export const closePollAction = anyUserActionClient
       });
     }
 
-    await closeManagedPoll({ pollId, userId: ctx.user.id });
+    await runEffect(closeManagedPoll({ pollId, userId: ctx.user.id }));
 
     track(ctx.user, {
       event: "poll_close",
@@ -343,11 +408,13 @@ export const reopenPollAction = authActionClient
       });
     }
 
-    const result = await reopenPoll({
-      pollId,
-      user: ctx.user,
-      notifyParticipants,
-    });
+    const result = await runEffect(
+      reopenPoll({
+        pollId,
+        user: ctx.user,
+        notifyParticipants,
+      }),
+    );
 
     if (!result.ok) {
       return result;
@@ -392,19 +459,23 @@ export const bookPollAction = authActionClient
       });
     }
 
-    const result = await schedulePoll({
-      pollId,
-      optionId,
-      userId: ctx.user.id,
-      notify,
-      source: "app",
-    });
+    const result = await runEffect(
+      schedulePoll({
+        pollId,
+        optionId,
+        userId: ctx.user.id,
+        notify,
+        source: "app",
+      }).pipe(Effect.provide(EmailBudgetStore.layer)),
+    );
 
     if (!result.ok) {
       switch (result.reason) {
         case "notFound":
           throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
         case "optionNotFound":
+          // The option was removed elsewhere; show the ones that are left.
+          refresh();
           throw new AppError({
             code: "NOT_FOUND",
             message: "Option not found",
@@ -413,16 +484,19 @@ export const bookPollAction = authActionClient
         // The dialog says it failed; nothing here is a server fault.
         case "alreadyScheduled":
         case "unknownParticipants":
+          refresh();
           return { ok: false as const, reason: result.reason };
         case "conferencingFailed":
           throw new AppError({ code: result.code, message: result.message });
       }
     }
 
-    await queueReviewRequest({
-      userId: ctx.user.id,
-      participantCount: result.participantCount,
-    });
+    await runEffect(
+      queueReviewRequest({
+        userId: ctx.user.id,
+        participantCount: result.participantCount,
+      }),
+    );
 
     refresh();
 
@@ -453,14 +527,17 @@ export const duplicatePollAction = authActionClient
       });
     }
 
-    const result = await duplicatePoll({
-      pollId,
-      title: newTitle,
-      userId: ctx.user.id,
-      activeSpaceTier: space.tier,
-    });
+    const result = await runEffect(
+      duplicatePoll({
+        pollId,
+        title: newTitle,
+        userId: ctx.user.id,
+        activeSpaceTier: space.tier,
+      }),
+    );
 
     if (result.ok) {
+      refresh();
       return result;
     }
 

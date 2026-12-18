@@ -1,47 +1,28 @@
 import "server-only";
 
-import type { Prisma, TimeFormat } from "@rallly/database";
+import type { Prisma } from "@rallly/database";
 import { prisma } from "@rallly/database";
+import { Clock, Data, Effect } from "effect";
 import { isOwnAvatarKey } from "@/features/user/utils";
 import { authLib } from "@/lib/auth";
 import { SESSION_TTL_SECONDS } from "@/lib/auth-config";
+import { fromPrisma } from "@/lib/effect/db";
 import { deleteStoredAsset } from "@/lib/storage/asset-upload";
 
-export async function createUser({
-  name,
-  email,
-  emailVerified,
-  image,
-  timeZone,
-  timeFormat,
-  locale,
-  weekStart,
-}: {
-  name: string;
-  email: string;
-  emailVerified?: boolean;
-  image?: string;
-  timeZone?: string;
-  timeFormat?: TimeFormat;
-  locale?: string;
-  weekStart?: number;
-}) {
-  const user = await prisma.user.create({
-    data: {
-      name,
-      email,
-      emailVerified,
-      image,
-      timeZone,
-      timeFormat,
-      locale,
-      weekStart,
-      role: "user",
-    },
-  });
+type InternalAdapter = Awaited<typeof authLib.$context>["internalAdapter"];
 
-  return user;
+// Better-Auth's internal adapter writes through the same Prisma client, and
+// for sessions through secondary storage. A rejection is a store failure like
+// any Prisma call, so it fails with `DatabaseError` and `runEffect` rethrows
+// the adapter's own error.
+function fromAuthAdapter<A>(run: (adapter: InternalAdapter) => Promise<A>) {
+  return fromPrisma(async () => run((await authLib.$context).internalAdapter));
 }
+
+/** Deleting an object from storage rejected; `cause` is the S3 error. */
+class AvatarDeleteError extends Data.TaggedError("AvatarDeleteError")<{
+  cause: unknown;
+}> {}
 
 // There are deliberately no self-profile mutations (name, image,
 // localization) here. Writes whose target user is defined by the session
@@ -57,20 +38,19 @@ export async function createUser({
 // The admin plugin's setRole endpoint is not used because it authorizes
 // against the caller's possibly stale session — authorization is the caller's
 // responsibility.
-export async function updateUserRole({
+export const updateUserRole = Effect.fn("user.updateUserRole")(function* ({
   userId,
   role,
 }: {
   userId: string;
   role: "user" | "admin";
 }) {
-  const { internalAdapter } = await authLib.$context;
+  const updatedAt = new Date(yield* Clock.currentTimeMillis);
 
-  await internalAdapter.updateUser(userId, {
-    role,
-    updatedAt: new Date(),
-  });
-}
+  yield* fromAuthAdapter((adapter) =>
+    adapter.updateUser(userId, { role, updatedAt }),
+  );
+});
 
 // Bans must go through Better-Auth rather than Prisma so the user's sessions
 // are actually revoked — with secondary storage enabled, sessions live in
@@ -83,73 +63,96 @@ export async function updateUserRole({
 // also cancel the user's subscriptions; billing cannot be imported here
 // without a feature cycle.
 
-export async function banUser({
+export const banUser = Effect.fn("user.banUser")(function* ({
   userId,
   reason,
 }: {
   userId: string;
   reason?: string;
 }) {
-  const { internalAdapter } = await authLib.$context;
+  const now = new Date(yield* Clock.currentTimeMillis);
 
-  await internalAdapter.updateUser(userId, {
-    banned: true,
-    banReason: reason ?? null,
-    updatedAt: new Date(),
-  });
+  yield* fromAuthAdapter((adapter) =>
+    adapter.updateUser(userId, {
+      banned: true,
+      banReason: reason ?? null,
+      updatedAt: now,
+    }),
+  );
 
-  await internalAdapter.deleteUserSessions(userId);
+  yield* fromAuthAdapter((adapter) => adapter.deleteUserSessions(userId));
 
-  await prisma.user.update({
-    where: { id: userId },
-    data: { bannedAt: new Date() },
-  });
-}
+  yield* fromPrisma(() =>
+    prisma.user.update({
+      where: { id: userId },
+      data: { bannedAt: now },
+    }),
+  );
+});
 
-export async function unbanUser({ userId }: { userId: string }) {
-  const { internalAdapter } = await authLib.$context;
+export const unbanUser = Effect.fn("user.unbanUser")(function* ({
+  userId,
+}: {
+  userId: string;
+}) {
+  const updatedAt = new Date(yield* Clock.currentTimeMillis);
 
-  await internalAdapter.updateUser(userId, {
-    banned: false,
-    banReason: null,
-    banExpires: null,
-    updatedAt: new Date(),
-  });
+  yield* fromAuthAdapter((adapter) =>
+    adapter.updateUser(userId, {
+      banned: false,
+      banReason: null,
+      banExpires: null,
+      updatedAt,
+    }),
+  );
 
-  await prisma.user.update({
-    where: { id: userId },
-    data: { bannedAt: null },
-  });
-}
+  yield* fromPrisma(() =>
+    prisma.user.update({
+      where: { id: userId },
+      data: { bannedAt: null },
+    }),
+  );
+});
 
 // Sessions are revoked through Better-Auth's internal adapter for the same
 // reason as bans: with secondary storage they live in Redis, and only
 // Better-Auth's own APIs delete those keys.
-export async function hardDeleteUser({ userId }: { userId: string }) {
-  const { internalAdapter } = await authLib.$context;
+//
+// A storage failure is a defect carrying the S3 error itself, so `runEffect`
+// rethrows it exactly as the Promise version threw it and the user row stays
+// for the caller to retry.
+export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
+  function* ({ userId }: { userId: string }) {
+    yield* fromAuthAdapter((adapter) => adapter.deleteUserSessions(userId));
 
-  await internalAdapter.deleteUserSessions(userId);
+    // The avatar lives in object storage, outside the cascade. Only an object
+    // this user uploaded is deleted: the column is owner-writable and may name
+    // an external URL (OAuth provider avatars) or someone else's object.
+    const user = yield* fromPrisma(() =>
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { image: true },
+      }),
+    );
 
-  // The avatar lives in object storage, outside the cascade. Only an object
-  // this user uploaded is deleted: the column is owner-writable and may name
-  // an external URL (OAuth provider avatars) or someone else's object.
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { image: true },
-  });
+    const image = user?.image;
+    if (image && isOwnAvatarKey({ key: image, userId })) {
+      yield* Effect.tryPromise({
+        try: () => deleteStoredAsset(image),
+        catch: (cause) => new AvatarDeleteError({ cause }),
+      });
+    }
 
-  if (user?.image && isOwnAvatarKey({ key: user.image, userId })) {
-    await deleteStoredAsset(user.image);
-  }
-
-  // Cascades cover content the user owns. Everything on other people's polls
-  // and events (participants, votes, invites, activity log) is that record's
-  // data, not the account's — deletion never mutates it, so finalized
-  // outcomes, attendance, and activity history can't change when an account
-  // disappears. The FK SetNulls unlink participants and event invites;
-  // PollActivity's soft refs persist as inert identity that resolves to nothing.
-  await prisma.user.delete({ where: { id: userId } });
-}
+    // Cascades cover content the user owns. Everything on other people's polls
+    // and events (participants, votes, invites, activity log) is that record's
+    // data, not the account's — deletion never mutates it, so finalized
+    // outcomes, attendance, and activity history can't change when an account
+    // disappears. The FK SetNulls unlink participants and event invites;
+    // PollActivity's soft refs persist as inert identity that resolves to nothing.
+    yield* fromPrisma(() => prisma.user.delete({ where: { id: userId } }));
+  },
+  Effect.catchTag("AvatarDeleteError", (error) => Effect.die(error.cause)),
+);
 
 const DELETE_ORPHANED_ANONYMOUS_USERS_BATCH_SIZE = 500;
 
@@ -202,8 +205,12 @@ const DELETE_ORPHANED_ANONYMOUS_USERS_MAX_PER_RUN = 500;
  * application-code invariant, not a database constraint, so the filter does
  * not rely on it holding.
  */
-export async function deleteOrphanedAnonymousUsers() {
-  const cutoff = new Date(Date.now() - SESSION_TTL_SECONDS * 1000);
+export const deleteOrphanedAnonymousUsers = Effect.fn(
+  "user.deleteOrphanedAnonymousUsers",
+)(function* () {
+  const cutoff = new Date(
+    (yield* Clock.currentTimeMillis) - SESSION_TTL_SECONDS * 1000,
+  );
 
   // Both guards live here so read and delete share exactly one predicate.
   const orphanedAnonymousFilter = {
@@ -229,18 +236,20 @@ export async function deleteOrphanedAnonymousUsers() {
   let deleted = 0;
 
   while (deleted < DELETE_ORPHANED_ANONYMOUS_USERS_MAX_PER_RUN) {
-    const batch = await prisma.user.findMany({
-      where: orphanedAnonymousFilter,
-      select: { id: true },
-      // Without an order Prisma sorts by id, and the planner walks the whole
-      // users primary key expecting orphans to be common. Ordering on
-      // last_seen_at scans only the idle anonymous range of its index.
-      orderBy: { lastSeenAt: "asc" },
-      take: Math.min(
-        DELETE_ORPHANED_ANONYMOUS_USERS_BATCH_SIZE,
-        DELETE_ORPHANED_ANONYMOUS_USERS_MAX_PER_RUN - deleted,
-      ),
-    });
+    const batch = yield* fromPrisma(() =>
+      prisma.user.findMany({
+        where: orphanedAnonymousFilter,
+        select: { id: true },
+        // Without an order Prisma sorts by id, and the planner walks the whole
+        // users primary key expecting orphans to be common. Ordering on
+        // last_seen_at scans only the idle anonymous range of its index.
+        orderBy: { lastSeenAt: "asc" },
+        take: Math.min(
+          DELETE_ORPHANED_ANONYMOUS_USERS_BATCH_SIZE,
+          DELETE_ORPHANED_ANONYMOUS_USERS_MAX_PER_RUN - deleted,
+        ),
+      }),
+    );
 
     if (batch.length === 0) {
       break;
@@ -250,11 +259,16 @@ export async function deleteOrphanedAnonymousUsers() {
     // created — or an account linked out of anonymous — between this snapshot
     // and the delete would otherwise be cascaded away. Any batched id that
     // fails the re-check is simply left for the next findMany to exclude.
-    const { count } = await prisma.user.deleteMany({
-      where: {
-        AND: [orphanedAnonymousFilter, { id: { in: batch.map((u) => u.id) } }],
-      },
-    });
+    const { count } = yield* fromPrisma(() =>
+      prisma.user.deleteMany({
+        where: {
+          AND: [
+            orphanedAnonymousFilter,
+            { id: { in: batch.map((u) => u.id) } },
+          ],
+        },
+      }),
+    );
 
     deleted += count;
 
@@ -269,4 +283,4 @@ export async function deleteOrphanedAnonymousUsers() {
   }
 
   return deleted;
-}
+});

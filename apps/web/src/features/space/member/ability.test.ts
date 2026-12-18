@@ -97,4 +97,32 @@ describe("defineAbilityForMember", () => {
       );
     });
   });
+
+  describe("canceling a scheduled event", () => {
+    const event = { spaceId: SPACE_ID, userId: MEMBER_ID };
+
+    it.each([
+      { name: "owner", userId: OWNER_ID, role: "admin" as const },
+      { name: "admin", userId: ADMIN_ID, role: "admin" as const },
+      { name: "member", userId: "user-other", role: "member" as const },
+    ])("denies the $name when someone else created it", ({ userId, role }) => {
+      const ability = defineAbilityForMember({
+        user: { id: userId },
+        space: { id: SPACE_ID, ownerId: OWNER_ID, role },
+      });
+      expect(
+        ability.can("cancel", subject("ScheduledEvent", { ...event })),
+      ).toBe(false);
+    });
+
+    it("allows its creator", () => {
+      const ability = defineAbilityForMember({
+        user: { id: MEMBER_ID },
+        space: { id: SPACE_ID, ownerId: OWNER_ID, role: "member" },
+      });
+      expect(
+        ability.can("cancel", subject("ScheduledEvent", { ...event })),
+      ).toBe(true);
+    });
+  });
 });

@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
+import { Effect } from "effect";
+import { createContact } from "@/features/contact/mutations";
 import { createUserInDb, loginWithEmail } from "./test-utils";
 
 const runId = Date.now().toString(36);
@@ -376,6 +378,100 @@ test("adding or importing in a group includes existing contacts", async ({
   ]);
 });
 
+test("a group takes up to 100 contacts, all or none", async ({ page }) => {
+  const { email, spaceId } = await createContactsSpace("limit", people(104));
+  const group = await createGroup(spaceId, "Board", people(98));
+  await loginWithEmail(page, { email });
+  const full = page.getByText("A group can have up to 100 contacts");
+
+  // Person 01 is in it already, but the other three don't fit.
+  await page.goto("/contacts");
+  for (const name of ["Person 01", "Person 100", "Person 101", "Person 102"]) {
+    await contactCheckbox(page, name).click();
+  }
+  await bulkActions(page).getByRole("button", { name: "Add to group" }).click();
+  await page.getByRole("menuitem", { name: "Board" }).click();
+  await expect(full).toBeVisible();
+  expect(await memberNames(spaceId, "Board")).toHaveLength(98);
+
+  // Nor can a new group start with too many.
+  await page.goto("/contacts");
+  await contactCheckbox(page, "Person 01").click();
+  await bulkActions(page)
+    .getByRole("button", { name: "Select all 104" })
+    .click();
+  await bulkActions(page).getByRole("button", { name: "Add to group" }).click();
+  await page.getByRole("menuitem", { name: "New group" }).click();
+  const newGroup = page.getByRole("dialog", { name: "New group" });
+  await newGroup.getByRole("textbox", { name: "Group name" }).fill("Everyone");
+  await newGroup.getByRole("button", { name: "Create group" }).click();
+  await expect(full).toBeVisible();
+  expect(await prisma.contactGroup.count({ where: { spaceId } })).toBe(1);
+
+  // An import that doesn't fit saves no contacts either.
+  await page.goto(`/contacts?group=${group.id}`);
+  await page.getByRole("button", { name: "Import" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Import contacts" });
+  const chooseFile = (count: number) =>
+    dialog.getByTestId("import-contacts-input").setInputFiles({
+      name: "contacts.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        [
+          "name,email",
+          ...Array.from(
+            { length: count },
+            (_, i) => `New ${i},new-${i}@example.com`,
+          ),
+        ].join("\n"),
+      ),
+    });
+  await chooseFile(101);
+  await expect(
+    dialog.getByText("A group can have up to 100 contacts"),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Import 101 contacts" }),
+  ).toBeDisabled();
+  await chooseFile(3);
+  await dialog.getByRole("button", { name: "Import 3 contacts" }).click();
+  await expect(dialog.getByText("Nothing was imported.")).toBeVisible();
+  expect(await prisma.contact.count({ where: { spaceId } })).toBe(104);
+
+  // Contacts added at the same time can't take it past the limit together.
+  const results = await Promise.all(
+    Array.from({ length: 5 }, (_, i) =>
+      Effect.runPromise(
+        createContact({
+          spaceId,
+          email: `late-${i}@example.com`,
+          name: `Late ${i}`,
+          source: "manual",
+          createdById: null,
+          groupId: group.id,
+        }).pipe(
+          Effect.as(true),
+          Effect.catchTag("ContactGroupFullError", () => Effect.succeed(false)),
+        ),
+      ),
+    ),
+  );
+  expect(results.filter(Boolean)).toHaveLength(2);
+  expect(await memberNames(spaceId, "Board")).toHaveLength(100);
+  expect(await prisma.contact.count({ where: { spaceId } })).toBe(106);
+
+  await page.goto(`/contacts?group=${group.id}`);
+  await page.getByRole("button", { name: "Add contact" }).first().click();
+  const addDialog = page.getByRole("dialog", { name: "Add contact" });
+  await addDialog.getByRole("textbox", { name: "Name" }).fill("One More");
+  await addDialog
+    .getByRole("textbox", { name: "Email" })
+    .fill("one-more@example.com");
+  await addDialog.getByRole("button", { name: "Add contact" }).click();
+  await expect(full).toBeVisible();
+  expect(await memberNames(spaceId, "Board")).toHaveLength(100);
+});
+
 test("a group from another space is never shown or changed", async ({
   page,
 }) => {
@@ -401,10 +497,14 @@ test("removing a group filter while a search is pending keeps it removed", async
 
   await expect(contactCheckbox(page, "Person 01")).toBeVisible();
 
+  const search = page.getByPlaceholder("Search contacts by name or email...");
+  // Next removes its hidden copy of streamed content on a timer, which would
+  // never run once the clock is paused.
+  await expect(search).toHaveCount(1);
+
   // Holds the search's debounce until the filter is gone.
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 60_000);
-  const search = page.getByPlaceholder("Search contacts by name or email...");
   await search.fill("person");
   await page.getByRole("button", { name: "Remove Board filter" }).click();
   await page.waitForURL((url) => !url.searchParams.has("group"));

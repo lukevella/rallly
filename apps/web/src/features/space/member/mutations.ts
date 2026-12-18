@@ -5,6 +5,7 @@ import { prisma } from "@rallly/database";
 import { sendSpaceInviteEmail } from "@rallly/emails/templates/space-invite";
 import { createLogger } from "@rallly/logger";
 import { absoluteUrl } from "@rallly/utils/absolute-url";
+import { Clock, Data, Effect } from "effect";
 import { revalidatePath, updateTag } from "next/cache";
 import { getInstanceBranding } from "@/emails/branding";
 import type { PollActivityWrite } from "@/features/activity/mutations";
@@ -16,32 +17,71 @@ import { getTotalSeatsForSpace } from "@/features/space/data";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type { MemberRole } from "@/features/space/schema";
 import { toDBRole } from "@/features/space/utils";
+import { DatabaseError, fromPrisma } from "@/lib/effect/db";
 
 const logger = createLogger("space/member/mutations");
 
-function revalidateMembersPage() {
-  revalidatePath("/[locale]/(space)/(dashboard)/members", "page");
-}
+/** The invitee is already a member of the space. */
+export class AlreadyMemberError extends Data.TaggedError(
+  "AlreadyMemberError",
+) {}
+
+/** An invite with the same role is already waiting for the invitee. */
+export class InvitePendingError extends Data.TaggedError(
+  "InvitePendingError",
+) {}
+
+/** Every seat the space pays for is taken. */
+export class NotEnoughSeatsError extends Data.TaggedError(
+  "NotEnoughSeatsError",
+) {}
+
+/** The invite email could not be sent, so the invite was withdrawn. */
+export class InviteEmailFailedError extends Data.TaggedError(
+  "InviteEmailFailedError",
+) {}
+
+/** No invite for this user's email: withdrawn, or already accepted. */
+export class InviteNotFoundError extends Data.TaggedError(
+  "InviteNotFoundError",
+) {}
+
+/**
+ * The member chosen to receive a removed member's content is not an
+ * effective member of the space. Thrown inside the removal transaction so it
+ * rolls back, then surfaced as a typed error.
+ */
+export class RecipientNotAvailableError extends Data.TaggedError(
+  "RecipientNotAvailableError",
+) {}
+
+/** A send that failed; `cause` is the mailer's error. */
+class InviteEmailSendError extends Data.TaggedError("InviteEmailSendError")<{
+  cause: unknown;
+}> {}
+
+const revalidateMembersPage = Effect.sync(() =>
+  revalidatePath("/(space)/(dashboard)/members", "page"),
+);
 
 /**
  * Returns false when the user is not an effective member of the space.
  */
-export async function setActiveSpace({
-  userId,
-  spaceId,
-}: {
-  userId: string;
-  spaceId: string;
-}) {
-  const { count } = await prisma.spaceMember.updateMany({
-    where: { spaceId, ...effectiveSpaceMemberWhere({ userId }) },
-    data: { lastSelectedAt: new Date() },
-  });
+export const setActiveSpace = Effect.fn("space.member.setActiveSpace")(
+  function* ({ userId, spaceId }: { userId: string; spaceId: string }) {
+    const now = new Date(yield* Clock.currentTimeMillis);
+    const { count } = yield* fromPrisma(() =>
+      prisma.spaceMember.updateMany({
+        where: { spaceId, ...effectiveSpaceMemberWhere({ userId }) },
+        data: { lastSelectedAt: now },
+      }),
+    );
 
-  return count > 0;
-}
+    return count > 0;
+  },
+);
 
-export async function inviteMember({
+export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
   spaceId,
   spaceName,
   email,
@@ -54,145 +94,182 @@ export async function inviteMember({
   role: MemberRole;
   inviter: { id: string; name: string; locale?: string };
 }) {
-  const existingUser = await prisma.user.findUnique({
-    where: { email },
-    include: {
-      memberOf: {
-        where: { spaceId },
+  const existingUser = yield* fromPrisma(() =>
+    prisma.user.findUnique({
+      where: { email },
+      include: {
+        memberOf: {
+          where: { spaceId },
+        },
       },
-    },
-  });
+    }),
+  );
 
   if (existingUser?.memberOf && existingUser.memberOf.length > 0) {
-    return { ok: false as const, reason: "ALREADY_MEMBER" as const };
+    return yield* new AlreadyMemberError();
   }
 
-  const existingInvite = await prisma.spaceMemberInvite.findUnique({
-    where: {
-      spaceId_email: { spaceId, email },
-    },
-  });
+  const existingInvite = yield* fromPrisma(() =>
+    prisma.spaceMemberInvite.findUnique({
+      where: {
+        spaceId_email: { spaceId, email },
+      },
+    }),
+  );
 
   if (existingInvite) {
     if (existingInvite.role !== toDBRole(role)) {
-      await prisma.spaceMemberInvite.update({
-        where: { id: existingInvite.id },
-        data: { role: toDBRole(role) },
-      });
+      yield* fromPrisma(() =>
+        prisma.spaceMemberInvite.update({
+          where: { id: existingInvite.id },
+          data: { role: toDBRole(role) },
+        }),
+      );
 
-      revalidateMembersPage();
+      yield* revalidateMembersPage;
 
-      return { ok: true as const, code: "INVITE_UPDATED" as const };
+      return { code: "INVITE_UPDATED" as const };
     }
 
-    return { ok: false as const, reason: "INVITE_PENDING" as const };
+    return yield* new InvitePendingError();
   }
 
   // Seat availability only gates new invites
-  const [usedSeats, totalSeats] = await Promise.all([
-    prisma.spaceMember.count({ where: { spaceId } }),
-    getTotalSeatsForSpace(spaceId),
-  ]);
+  const [usedSeats, totalSeats] = yield* fromPrisma(() =>
+    Promise.all([
+      prisma.spaceMember.count({ where: { spaceId } }),
+      getTotalSeatsForSpace(spaceId),
+    ]),
+  );
 
   if (usedSeats >= totalSeats) {
-    return { ok: false as const, reason: "NOT_ENOUGH_SEATS" as const };
+    return yield* new NotEnoughSeatsError();
   }
 
-  const invite = await prisma.spaceMemberInvite.create({
-    data: {
-      spaceId,
-      email,
-      role: toDBRole(role),
-      inviterId: inviter.id,
-    },
-  });
-
-  try {
-    await sendSpaceInviteEmail({
-      to: email,
-      locale: existingUser?.locale ?? inviter.locale,
-      branding: await getInstanceBranding(),
-      props: {
-        spaceName,
-        inviterName: inviter.name,
-        spaceRole: role,
-        inviteUrl: absoluteUrl(`/accept-invite/${invite.id}`),
+  const invite = yield* fromPrisma(() =>
+    prisma.spaceMemberInvite.create({
+      data: {
+        spaceId,
+        email,
+        role: toDBRole(role),
+        inviterId: inviter.id,
       },
-    });
-  } catch {
-    await prisma.spaceMemberInvite.delete({ where: { id: invite.id } });
-    return { ok: false as const, reason: "INVITE_FAILED" as const };
-  }
+    }),
+  );
 
-  revalidateMembersPage();
+  // Any failure to send, branding lookup included, withdraws the invite.
+  yield* Effect.tryPromise({
+    try: async () =>
+      sendSpaceInviteEmail({
+        to: email,
+        locale: existingUser?.locale ?? inviter.locale,
+        branding: await getInstanceBranding(),
+        props: {
+          spaceName,
+          inviterName: inviter.name,
+          spaceRole: role,
+          inviteUrl: absoluteUrl(`/accept-invite/${invite.id}`),
+        },
+      }),
+    catch: (cause) => new InviteEmailSendError({ cause }),
+  }).pipe(
+    Effect.catchTag("InviteEmailSendError", () =>
+      fromPrisma(() =>
+        prisma.spaceMemberInvite.delete({ where: { id: invite.id } }),
+      ).pipe(Effect.andThen(Effect.fail(new InviteEmailFailedError()))),
+    ),
+  );
 
-  return { ok: true as const, code: "INVITE_SENT" as const };
-}
+  yield* revalidateMembersPage;
 
-export async function acceptInvite({
+  return { code: "INVITE_SENT" as const };
+});
+
+export const acceptInvite = Effect.fn("space.member.acceptInvite")(function* ({
   spaceId,
   user,
 }: {
   spaceId: string;
   user: { id: string; email: string };
 }) {
-  const invite = await prisma.spaceMemberInvite.findUnique({
-    where: {
-      spaceId_email: { spaceId, email: user.email },
-    },
-  });
+  const invite = yield* fromPrisma(() =>
+    prisma.spaceMemberInvite.findUnique({
+      where: {
+        spaceId_email: { spaceId, email: user.email },
+      },
+    }),
+  );
 
   if (!invite) {
-    return { ok: false as const, reason: "INVITE_NOT_FOUND" as const };
+    return yield* new InviteNotFoundError();
   }
 
-  const result = await prisma.$transaction(async (tx) => {
-    const [usedSeats, totalSeats] = await Promise.all([
-      tx.spaceMember.count({ where: { spaceId } }),
-      getTotalSeatsForSpace(spaceId),
-    ]);
+  const result = yield* fromPrisma(() =>
+    prisma.$transaction(async (tx) => {
+      const [usedSeats, totalSeats] = await Promise.all([
+        tx.spaceMember.count({ where: { spaceId } }),
+        getTotalSeatsForSpace(spaceId),
+      ]);
 
-    if (usedSeats >= totalSeats) {
-      return { ok: false as const, reason: "NOT_ENOUGH_SEATS" as const };
-    }
+      // Nothing is written yet, so returning commits an empty transaction.
+      if (usedSeats >= totalSeats) {
+        return { ok: false as const };
+      }
 
-    await tx.spaceMember.create({
-      data: {
-        spaceId,
-        userId: user.id,
-        role: invite.role,
-      },
-    });
+      await tx.spaceMember.create({
+        data: {
+          spaceId,
+          userId: user.id,
+          role: invite.role,
+        },
+      });
 
-    await tx.spaceMemberInvite.delete({
-      where: { id: invite.id },
-    });
+      await tx.spaceMemberInvite.delete({
+        where: { id: invite.id },
+      });
 
-    return { ok: true as const, memberCount: usedSeats + 1 };
-  });
+      return { ok: true as const, memberCount: usedSeats + 1 };
+    }),
+  );
 
   if (!result.ok) {
-    return result;
+    return yield* new NotEnoughSeatsError();
   }
 
-  try {
-    await setActiveSpace({ userId: user.id, spaceId });
-  } catch (error) {
-    logger.warn({ error }, "Failed to update user's active space");
-  }
+  // The membership is in; failing to make it the active space is not
+  // worth failing the accept for.
+  yield* setActiveSpace({ userId: user.id, spaceId }).pipe(
+    Effect.catchTag("DatabaseError", (error) =>
+      Effect.sync(() =>
+        logger.warn(
+          { error: error.cause },
+          "Failed to update user's active space",
+        ),
+      ),
+    ),
+  );
 
-  revalidateMembersPage();
+  yield* revalidateMembersPage;
 
-  return result;
-}
+  return { memberCount: result.memberCount };
+});
 
-export async function cancelInvite({ inviteId }: { inviteId: string }) {
-  await prisma.spaceMemberInvite.delete({
-    where: { id: inviteId },
-  });
+export const cancelInvite = Effect.fn("space.member.cancelInvite")(function* ({
+  inviteId,
+}: {
+  inviteId: string;
+}) {
+  yield* fromPrisma(() =>
+    prisma.spaceMemberInvite.delete({
+      where: { id: inviteId },
+    }),
+  );
 
-  revalidateMembersPage();
-}
+  yield* revalidateMembersPage;
+});
+
+// The helpers below take the caller's interactive transaction client, so
+// they stay Promise based like `recordPollActivities` (RAL-1821).
 
 /** Content in one space, by id. */
 export type SpaceContentIds = {
@@ -237,7 +314,7 @@ async function findOwnedContentIds(
  * status. Ids outside the space are ignored. Each poll that changes hands
  * records poll_organizer_changed so its history explains the new organizer.
  */
-export async function reassignSpaceContent(
+async function reassignSpaceContent(
   tx: Prisma.TransactionClient,
   {
     spaceId,
@@ -307,7 +384,7 @@ export async function reassignSpaceContent(
  * Returns the canceled events: their attendees are told once the caller's
  * transaction commits.
  */
-export async function deleteSpaceContent(
+async function deleteSpaceContent(
   tx: Prisma.TransactionClient,
   {
     spaceId,
@@ -372,150 +449,152 @@ export async function deleteSpaceContent(
   return { canceledEventIds };
 }
 
-class RecipientNotAvailableError extends Error {}
-
 /**
  * Removes the membership and settles everything the member created in the
  * space, in one transaction so a failure leaves the membership in place:
  * reassigned to a current, effective member of the space, or deleted.
  */
-export async function removeMember({
+export const removeMember = Effect.fn("space.member.removeMember")(function* ({
   memberId,
   actor,
   content,
-  now,
   timeZone,
 }: {
   memberId: string;
   actor: { id: string; name: string; email: string };
   content: { reassignToUserId: string } | { delete: true };
-  now: Date;
   timeZone: string;
 }) {
-  let result: {
-    spaceId: string;
-    removedUserId: string;
-    memberCount: number;
-    contentIds: SpaceContentIds;
-    canceledEventIds: string[];
-  };
+  const now = new Date(yield* Clock.currentTimeMillis);
 
-  try {
-    result = await prisma.$transaction(async (tx) => {
-      const removedMember = await tx.spaceMember.delete({
-        where: { id: memberId },
-      });
-      const { spaceId, userId } = removedMember;
-
-      const contentIds = await findOwnedContentIds(tx, { spaceId, userId });
-      let canceledEventIds: string[] = [];
-
-      if ("reassignToUserId" in content) {
-        // Checked after the delete so the member leaving can't receive it.
-        const recipient = await tx.spaceMember.findFirst({
-          where: {
-            spaceId,
-            ...effectiveSpaceMemberWhere({ userId: content.reassignToUserId }),
-          },
-          select: { id: true },
+  const result = yield* Effect.tryPromise({
+    try: () =>
+      prisma.$transaction(async (tx) => {
+        const removedMember = await tx.spaceMember.delete({
+          where: { id: memberId },
         });
+        const { spaceId, userId } = removedMember;
 
-        if (!recipient) {
-          throw new RecipientNotAvailableError();
+        const contentIds = await findOwnedContentIds(tx, {
+          spaceId,
+          userId,
+        });
+        let canceledEventIds: string[] = [];
+
+        if ("reassignToUserId" in content) {
+          // Checked after the delete so the member leaving can't receive it.
+          const recipient = await tx.spaceMember.findFirst({
+            where: {
+              spaceId,
+              ...effectiveSpaceMemberWhere({
+                userId: content.reassignToUserId,
+              }),
+            },
+            select: { id: true },
+          });
+
+          if (!recipient) {
+            // Thrown to roll the delete back.
+            throw new RecipientNotAvailableError();
+          }
+
+          await reassignSpaceContent(tx, {
+            spaceId,
+            actorId: actor.id,
+            toUserId: content.reassignToUserId,
+            reason: "member_removed",
+            content: contentIds,
+          });
+        } else {
+          ({ canceledEventIds } = await deleteSpaceContent(tx, {
+            spaceId,
+            actorId: actor.id,
+            content: contentIds,
+            now,
+            timeZone,
+          }));
         }
 
-        await reassignSpaceContent(tx, {
-          spaceId,
-          actorId: actor.id,
-          toUserId: content.reassignToUserId,
-          reason: "member_removed",
-          content: contentIds,
+        const memberCount = await tx.spaceMember.count({
+          where: { spaceId },
         });
-      } else {
-        ({ canceledEventIds } = await deleteSpaceContent(tx, {
+
+        return {
           spaceId,
-          actorId: actor.id,
-          content: contentIds,
-          now,
-          timeZone,
-        }));
-      }
-
-      const memberCount = await tx.spaceMember.count({ where: { spaceId } });
-
-      return {
-        spaceId,
-        removedUserId: userId,
-        memberCount,
-        contentIds,
-        canceledEventIds,
-      };
-    });
-  } catch (error) {
-    if (error instanceof RecipientNotAvailableError) {
-      return { ok: false as const, reason: "RECIPIENT_NOT_AVAILABLE" as const };
-    }
-    throw error;
-  }
+          removedUserId: userId,
+          memberCount,
+          contentIds,
+          canceledEventIds,
+        };
+      }),
+    catch: (cause) =>
+      cause instanceof RecipientNotAvailableError
+        ? cause
+        : new DatabaseError({ cause }),
+  });
 
   for (const eventId of result.canceledEventIds) {
-    try {
-      await sendScheduledEventCanceledEmails({
-        eventId,
-        organizer: { name: actor.name, email: actor.email },
-      });
-    } catch (error) {
-      logger.error(
-        { error, eventId },
-        "Failed to send cancellation emails for a removed member's event",
+    const logFailure = (error: unknown) =>
+      Effect.sync(() =>
+        logger.error(
+          { error, eventId },
+          "Failed to send cancellation emails for a removed member's event",
+        ),
       );
+    // The member is already removed: a failed notification is logged, as a
+    // database error or a defect, and never fails the removal.
+    yield* sendScheduledEventCanceledEmails({
+      eventId,
+      organizer: { name: actor.name, email: actor.email },
+    }).pipe(
+      Effect.catchTag("DatabaseError", (error) => logFailure(error.cause)),
+      Effect.catchDefect(logFailure),
+    );
+  }
+
+  yield* Effect.sync(() => {
+    for (const eventId of result.contentIds.eventIds) {
+      updateTag(scheduledEventTag(eventId));
     }
-  }
 
-  for (const eventId of result.contentIds.eventIds) {
-    updateTag(scheduledEventTag(eventId));
-  }
+    logger.info(
+      {
+        spaceId: result.spaceId,
+        actorId: actor.id,
+        removedUserId: result.removedUserId,
+        memberCount: result.memberCount,
+        outcome: "reassignToUserId" in content ? "reassign" : "delete",
+        recipientUserId:
+          "reassignToUserId" in content ? content.reassignToUserId : null,
+        pollCount: result.contentIds.pollIds.length,
+        eventCount: result.contentIds.eventIds.length,
+        eventTypeCount: result.contentIds.eventTypeIds.length,
+        sheetCount: result.contentIds.sheetIds.length,
+        canceledEventCount: result.canceledEventIds.length,
+        ...result.contentIds,
+        canceledEventIds: result.canceledEventIds,
+      },
+      "Space member removed",
+    );
+  });
 
-  logger.info(
-    {
-      spaceId: result.spaceId,
-      actorId: actor.id,
-      removedUserId: result.removedUserId,
-      memberCount: result.memberCount,
-      outcome: "reassignToUserId" in content ? "reassign" : "delete",
-      recipientUserId:
-        "reassignToUserId" in content ? content.reassignToUserId : null,
-      pollCount: result.contentIds.pollIds.length,
-      eventCount: result.contentIds.eventIds.length,
-      eventTypeCount: result.contentIds.eventTypeIds.length,
-      sheetCount: result.contentIds.sheetIds.length,
-      canceledEventCount: result.canceledEventIds.length,
-      ...result.contentIds,
-      canceledEventIds: result.canceledEventIds,
-    },
-    "Space member removed",
-  );
-
-  revalidateMembersPage();
+  yield* revalidateMembersPage;
 
   return {
-    ok: true as const,
     removedUserId: result.removedUserId,
     memberCount: result.memberCount,
   };
-}
+});
 
-export async function changeMemberRole({
-  memberId,
-  role,
-}: {
-  memberId: string;
-  role: MemberRole;
-}) {
-  await prisma.spaceMember.update({
-    where: { id: memberId },
-    data: { role: toDBRole(role) },
-  });
+export const changeMemberRole = Effect.fn("space.member.changeMemberRole")(
+  function* ({ memberId, role }: { memberId: string; role: MemberRole }) {
+    yield* fromPrisma(() =>
+      prisma.spaceMember.update({
+        where: { id: memberId },
+        data: { role: toDBRole(role) },
+      }),
+    );
 
-  revalidateMembersPage();
-}
+    yield* revalidateMembersPage;
+  },
+);

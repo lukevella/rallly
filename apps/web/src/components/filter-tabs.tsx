@@ -1,6 +1,10 @@
 "use client";
 
 import { cn } from "@rallly/ui";
+import {
+  SelectionIndicator,
+  segmentRadiusClassName,
+} from "@rallly/ui/selection-indicator";
 import { useRouter, useSearchParams } from "next/navigation";
 import React from "react";
 import { Link } from "@/components/link";
@@ -42,8 +46,12 @@ export function FilterTabs<T extends string>({
   return (
     <nav
       aria-label={label}
-      className="inline-flex h-9 shrink-0 items-center gap-0.5 rounded-control border border-input bg-muted p-0.5 dark:bg-gray-900"
+      className="relative inline-flex h-9 shrink-0 items-center gap-0.5 rounded-control border border-input bg-muted p-0.5 dark:bg-gray-900"
     >
+      <SelectionIndicator
+        selector='[aria-current="page"]'
+        attributes={["aria-current"]}
+      />
       {options.map((option) => {
         const selected = option.value === selectedValue;
         const href = hrefFor(option.value);
@@ -62,9 +70,10 @@ export function FilterTabs<T extends string>({
             }}
             aria-current={selected ? "page" : undefined}
             className={cn(
-              "inline-flex h-full items-center whitespace-nowrap rounded-control-sm px-3 text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+              "relative inline-flex h-full items-center whitespace-nowrap px-3 text-sm transition-colors duration-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+              segmentRadiusClassName,
               selected
-                ? "bg-card text-foreground shadow-xs dark:bg-gray-800"
+                ? "text-foreground [:not([data-indicator])>&]:bg-card [:not([data-indicator])>&]:shadow-xs dark:[:not([data-indicator])>&]:bg-gray-800"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >

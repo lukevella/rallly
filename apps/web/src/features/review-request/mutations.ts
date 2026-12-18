@@ -3,13 +3,14 @@ import "server-only";
 import { prisma } from "@rallly/database";
 import { sendReviewRequestEmail } from "@rallly/emails/templates/review-request";
 import { createLogger } from "@rallly/logger";
-import { Effect } from "effect";
+import { Cause, Clock, Effect } from "effect";
 import { getInstanceBranding } from "@/emails/branding";
 import { queueEmails } from "@/features/email-queue/mutations";
 import {
   QueuedEmailFailed,
   QueuedEmailSkipped,
 } from "@/features/email-queue/service";
+import { DatabaseError, fromPrisma } from "@/lib/effect/db";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { track } from "@/lib/posthog";
 import {
@@ -25,70 +26,82 @@ const logger = createLogger("review-request");
 /**
  * Decides whether the user should be asked for a review after finalizing a
  * poll, and if so queues the email and records the ask so it is sent once per
- * user. Never throws: it runs after the poll is already finalized, so a
- * failure here must not fail the finalize request.
+ * user. Never fails: it runs after the poll is already finalized, so a
+ * failure here is logged and must not fail the finalize request. The `never`
+ * error channel holds that.
  */
-export async function queueReviewRequest(params: {
-  userId: string;
-  participantCount: number;
-}) {
-  try {
-    await queueReviewRequestOrThrow(params);
-  } catch (error) {
-    logger.error({ error, userId: params.userId }, "Review request failed");
-  }
-}
-
-async function queueReviewRequestOrThrow({
-  userId,
-  participantCount,
-}: {
-  userId: string;
-  participantCount: number;
-}) {
-  if (!isFeatureEnabled("reviewRequests")) {
-    return;
-  }
-
-  const finalizedPollCount = await countFinalizedPolls(userId);
-
-  if (!isEligibleForReviewRequest({ finalizedPollCount, participantCount })) {
-    return;
-  }
-
-  const queued = await prisma.$transaction(async (tx) => {
-    // Conditional on the column being unset, so two finalizations racing
-    // each other still ask only once.
-    const { count } = await tx.user.updateMany({
-      where: { id: userId, reviewRequestedAt: null },
-      data: { reviewRequestedAt: new Date() },
-    });
-    if (count === 0) {
-      return false;
+export const queueReviewRequest = Effect.fn("reviewRequest.queueReviewRequest")(
+  function* ({
+    userId,
+    participantCount,
+  }: {
+    userId: string;
+    participantCount: number;
+  }) {
+    if (!isFeatureEnabled("reviewRequests")) {
+      return;
     }
-    await queueEmails(tx, {
-      kind: "review_request",
-      userId,
-      batchId: userId,
-      subjectIds: [userId],
-      sendAfter: new Date(Date.now() + reviewRequestEmailDelayMs),
-    });
-    return true;
-  });
 
-  if (queued) {
-    track(
-      { id: userId, isGuest: false },
-      {
-        event: "review_request:email_queue",
-        properties: {
-          finalized_poll_count: finalizedPollCount,
-          participant_count: participantCount,
-        },
-      },
+    const finalizedPollCount = yield* fromPrisma(() =>
+      countFinalizedPolls(userId),
     );
-  }
-}
+
+    if (!isEligibleForReviewRequest({ finalizedPollCount, participantCount })) {
+      return;
+    }
+
+    const nowMs = yield* Clock.currentTimeMillis;
+    const queued = yield* fromPrisma(() =>
+      prisma.$transaction(async (tx) => {
+        // Conditional on the column being unset, so two finalizations racing
+        // each other still ask only once.
+        const { count } = await tx.user.updateMany({
+          where: { id: userId, reviewRequestedAt: null },
+          data: { reviewRequestedAt: new Date(nowMs) },
+        });
+        if (count === 0) {
+          return false;
+        }
+        await queueEmails(tx, {
+          kind: "review_request",
+          userId,
+          batchId: userId,
+          subjectIds: [userId],
+          sendAfter: new Date(nowMs + reviewRequestEmailDelayMs),
+        });
+        return true;
+      }),
+    );
+
+    if (queued) {
+      track(
+        { id: userId, isGuest: false },
+        {
+          event: "review_request:email_queue",
+          properties: {
+            finalized_poll_count: finalizedPollCount,
+            participant_count: participantCount,
+          },
+        },
+      );
+    }
+  },
+  (effect, { userId }) =>
+    effect.pipe(
+      Effect.catchCause((cause) =>
+        Effect.sync(() => {
+          const error = Cause.squash(cause);
+          logger.error(
+            {
+              error: error instanceof DatabaseError ? error.cause : error,
+              userId,
+            },
+            "Review request failed",
+          );
+        }),
+      ),
+    ),
+);
 
 const failWith = (message: string) => () => new QueuedEmailFailed({ message });
 

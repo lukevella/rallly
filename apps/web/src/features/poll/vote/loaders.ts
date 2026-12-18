@@ -1,12 +1,8 @@
 import "server-only";
 
 import { cache } from "react";
-import {
-  canUserManagePoll,
-  getGuestPollClaim,
-  listPollComments,
-} from "@/features/poll/data";
-import { loadPollDetails } from "@/features/poll/loaders";
+import { canUserManagePoll, listPollComments } from "@/features/poll/data";
+import { loadGuestPollClaim, loadPollDetails } from "@/features/poll/loaders";
 import { filterCommentsForViewer, normalizeEmail } from "@/features/poll/utils";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { loadOptionalUser } from "@/features/user/loaders";
@@ -96,7 +92,7 @@ export const loadOptionalInviteViewerAccess = cache(async (pollId: string) => {
     return "manage" as const;
   }
 
-  const claim = await getGuestPollClaim(pollId);
+  const claim = await loadGuestPollClaim(pollId);
 
   if (!claim?.ownerIsGuest || !claim.recoveryEmail) {
     return null;

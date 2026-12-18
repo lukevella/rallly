@@ -7,6 +7,7 @@ export interface FeatureFlagConfig {
   registration: boolean;
   calendars: boolean;
   conferencing: boolean;
+  events: boolean;
   eventTypes: boolean;
   quickCreate: boolean;
   inProcessRateLimit: boolean;
@@ -18,7 +19,6 @@ export interface FeatureFlagConfig {
   apiPollQuota: boolean;
   createPollPrompt: boolean;
   hostedLegalLinks: boolean;
-  contacts: boolean;
 }
 
 export type Feature = keyof FeatureFlagConfig;

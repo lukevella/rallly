@@ -1,97 +1,90 @@
 "use client";
 
 import { posthog } from "@rallly/posthog/client";
+import { buttonVariants } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
-import { useDialog } from "@rallly/ui/dialog";
-import { CalendarCheck2Icon, Share2Icon } from "lucide-react";
-import { PollTimesScope, usePoll } from "@/features/poll/client";
-import { FinalizePollDialog } from "@/features/poll/components/finalize-poll-dialog";
+import { LogInIcon, Share2Icon } from "lucide-react";
+import { Link } from "@/components/link";
+import { usePoll } from "@/features/poll/client";
 import {
   SharePollDialog,
   useSharePollDialog,
 } from "@/features/poll/components/share-dialog";
-import { pollEventProperties } from "@/features/poll/utils";
+import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 
 type ActionBarProps = {
-  canFinalize: boolean;
   onShare: () => void;
-  onFinalize: () => void;
+  /** Null for a signed in host, who has nothing to log in to. */
+  login: { href: string; onClick: () => void } | null;
 };
 
-/**
- * Finalize is the call to action for as long as there is something to
- * finalize; a new poll opens the share dialog on its own, so Share stays
- * secondary here.
- */
-function DesktopActionBar({
-  canFinalize,
-  onShare,
-  onFinalize,
-}: ActionBarProps) {
+function DesktopActionBar({ onShare, login }: ActionBarProps) {
   return (
     <>
-      <Button variant={canFinalize ? "default" : "primary"} onClick={onShare}>
+      <Button variant={login ? "default" : "primary"} onClick={onShare}>
         <Share2Icon data-icon="inline-start" />
         <Trans i18nKey="share" defaults="Share" />
       </Button>
-      {canFinalize ? (
-        <Button variant="primary" onClick={onFinalize}>
-          <CalendarCheck2Icon data-icon="inline-start" />
-          <Trans i18nKey="finalize" defaults="Finalize" />
-        </Button>
+      {login ? (
+        <Link {...login} className={buttonVariants({ variant: "primary" })}>
+          <LogInIcon data-icon="inline-start" />
+          <Trans i18nKey="logInToManage" defaults="Log in to manage" />
+        </Link>
       ) : null}
     </>
   );
 }
 
-function MobileActionBar({ canFinalize, onShare, onFinalize }: ActionBarProps) {
+function MobileActionBar({ onShare, login }: ActionBarProps) {
   const { t } = useTranslation();
   return (
     <>
       <Button
-        variant={canFinalize ? "default" : "primary"}
+        variant={login ? "default" : "primary"}
         size="icon"
         aria-label={t("share", { defaultValue: "Share" })}
         onClick={onShare}
       >
         <Share2Icon />
       </Button>
-      {canFinalize ? (
-        <Button
-          variant="primary"
-          size="icon"
-          aria-label={t("finalize", { defaultValue: "Finalize" })}
-          onClick={onFinalize}
+      {login ? (
+        <Link
+          {...login}
+          className={buttonVariants({ variant: "primary", size: "icon" })}
+          aria-label={t("logInToManage", { defaultValue: "Log in to manage" })}
         >
-          <CalendarCheck2Icon />
-        </Button>
+          <LogInIcon />
+        </Link>
       ) : null}
     </>
   );
 }
 
 /**
- * The header's share and finalize actions. Both bars render and CSS picks
- * one, so the server markup is right for either screen size; the dialogs
- * live outside the bars so each mounts once.
+ * The legacy page's share and log in actions. The page only serves polls in
+ * no space, which can't be finalized: logging in moves a guest's polls into
+ * their space. Both bars render and CSS picks one, so the server markup is
+ * right for either screen size; the dialog lives outside the bars so it
+ * mounts once.
  */
 export function PollPrimaryActions() {
   const poll = usePoll();
+  const { user } = useUser();
   const share = useSharePollDialog(poll.id);
-  const finalizeDialog = useDialog();
-  const canFinalize = poll.status === "open" || poll.status === "closed";
 
   const actionBarProps: ActionBarProps = {
-    canFinalize,
     onShare: () => share.open("manual"),
-    onFinalize: () => {
-      posthog?.capture(
-        "poll_finalize:dialog_open",
-        pollEventProperties({ pollId: poll.id, spaceId: poll.spaceId }),
-      );
-      finalizeDialog.trigger();
-    },
+    login:
+      user?.isGuest === false
+        ? null
+        : {
+            href: `/login?redirectTo=${encodeURIComponent(`/polls/${poll.id}`)}`,
+            onClick: () =>
+              posthog?.capture("poll_admin:login_to_manage_click", {
+                poll_id: poll.id,
+              }),
+          },
   };
 
   return (
@@ -107,9 +100,6 @@ export function PollPrimaryActions() {
         pollId={poll.id}
         inviteLink={poll.inviteLink}
       />
-      <PollTimesScope>
-        <FinalizePollDialog {...finalizeDialog.dialogProps} />
-      </PollTimesScope>
     </>
   );
 }

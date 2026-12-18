@@ -21,8 +21,7 @@ import {
 import { cancelRsvp, createRsvp } from "@/features/scheduled-event/mutations";
 import {
   formatEventDateTime,
-  getEventPhase,
-  isEventFull,
+  getRegistrationRefusal,
 } from "@/features/scheduled-event/utils";
 import { getLocale } from "@/i18n/server/get-locale";
 import { authLib, getSession } from "@/lib/auth";
@@ -31,41 +30,11 @@ import {
   getDeviceTimeZone,
 } from "@/lib/datetime/server";
 import type { TimeFormat } from "@/lib/datetime/types";
-import { AppError } from "@/lib/errors/app-error";
+import { runEffect } from "@/lib/effect/run";
 import { actionClient, authActionClient } from "@/lib/safe-action/server";
 import { createIcsEvent } from "@/lib/utils/ics";
 
 const logger = createLogger("scheduled-event");
-
-// Re-validates the registration gate server-side — never trust that the client
-// only offered registration when the event was actually open.
-async function assertRegistrationOpen(eventId: string) {
-  const event = await getPublicScheduledEvent(eventId);
-
-  if (!event || event.deletedAt) {
-    throw new AppError({ code: "NOT_FOUND", message: "Event not found" });
-  }
-
-  const phase = getEventPhase({
-    status: event.status,
-    start: event.start,
-    end: event.end,
-    now: new Date(),
-  });
-
-  if (phase !== "upcoming") {
-    throw new AppError({
-      code: "FORBIDDEN",
-      message: "Registration is closed for this event",
-    });
-  }
-
-  const acceptedCount = await getEventAcceptedCount({ eventId });
-
-  if (isEventFull({ capacity: event.capacity, acceptedCount })) {
-    throw new AppError({ code: "FORBIDDEN", message: "Event is full" });
-  }
-}
 
 // Runs inside `after()` so the form response never waits on it. A missing
 // event or a failed ICS build downgrades gracefully — the email still goes
@@ -198,7 +167,20 @@ export const submitRsvpAction = actionClient
   .action(async ({ parsedInput }) => {
     const { eventId, name, email, status } = parsedInput;
 
-    await assertRegistrationOpen(eventId);
+    // createRsvp makes the binding check. This one keeps a visitor who is
+    // refused from being given a guest account below.
+    const [event, acceptedCount] = await Promise.all([
+      getPublicScheduledEvent(eventId),
+      getEventAcceptedCount({ eventId }),
+    ]);
+    const reason = getRegistrationRefusal({
+      event,
+      acceptedCount,
+      now: new Date(),
+    });
+    if (reason) {
+      return { ok: false, reason } as const;
+    }
 
     // Tie the registration to a session so guests can manage it (e.g. cancel)
     // without an account. Reuse an existing session — anonymous or real —
@@ -225,15 +207,17 @@ export const submitRsvpAction = actionClient
         getDeviceTimeZone(),
       ]);
 
-    const result = await createRsvp({
-      eventId,
-      name,
-      email,
-      status,
-      inviteeId,
-      locale,
-      timeZone: deviceTimeZone,
-    });
+    const result = await runEffect(
+      createRsvp({
+        eventId,
+        name,
+        email,
+        status,
+        inviteeId,
+        locale,
+        timeZone: deviceTimeZone,
+      }),
+    );
 
     if (result.ok) {
       after(() =>
@@ -259,8 +243,6 @@ export const registerForEventAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const { eventId } = parsedInput;
 
-    await assertRegistrationOpen(eventId);
-
     // The device zone, not the poll preview override, is where the invitee
     // is: it anchors floating times in this and later attachments.
     const [locale, { timeZone, timeFormat }, deviceTimeZone] =
@@ -270,15 +252,17 @@ export const registerForEventAction = authActionClient
         getDeviceTimeZone(),
       ]);
 
-    const result = await createRsvp({
-      eventId,
-      name: ctx.user.name,
-      email: ctx.user.email,
-      status: "accepted",
-      inviteeId: ctx.user.id,
-      locale,
-      timeZone: deviceTimeZone,
-    });
+    const result = await runEffect(
+      createRsvp({
+        eventId,
+        name: ctx.user.name,
+        email: ctx.user.email,
+        status: "accepted",
+        inviteeId: ctx.user.id,
+        locale,
+        timeZone: deviceTimeZone,
+      }),
+    );
 
     if (result.ok) {
       after(() =>
@@ -308,7 +292,9 @@ export const cancelRsvpAction = actionClient
     }),
   )
   .action(async ({ parsedInput }) => {
-    const result = await cancelRsvp({ inviteUid: parsedInput.inviteUid });
+    const result = await runEffect(
+      cancelRsvp({ inviteUid: parsedInput.inviteUid }),
+    );
 
     // A not_found result means the RSVP is already gone, so the page is
     // stale either way.

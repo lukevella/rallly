@@ -1,6 +1,8 @@
 "use server";
 
 import { subject } from "@casl/ability";
+import { Effect } from "effect";
+import { refresh } from "next/cache";
 import { defineAbilityForSpace } from "@/features/space/ability";
 import { getActiveSpaceForUser, getMember } from "@/features/space/data";
 import { defineAbilityForMember } from "@/features/space/member/ability";
@@ -21,6 +23,7 @@ import {
 } from "@/features/space/member/schema";
 import { getDeviceTimeZone } from "@/lib/datetime/server";
 import { normalizeTimeZone } from "@/lib/datetime/utils";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
@@ -60,17 +63,32 @@ export const inviteMemberAction = authActionClient
       });
     }
 
-    const result = await inviteMember({
-      spaceId: space.id,
-      spaceName: space.name,
-      email: parsedInput.email,
-      role: parsedInput.role,
-      inviter: {
-        id: ctx.user.id,
-        name: ctx.user.name,
-        locale: ctx.user.locale,
-      },
-    });
+    // Every refusal is an outcome the invite dialog explains.
+    const result = await runEffect(
+      inviteMember({
+        spaceId: space.id,
+        spaceName: space.name,
+        email: parsedInput.email,
+        role: parsedInput.role,
+        inviter: {
+          id: ctx.user.id,
+          name: ctx.user.name,
+          locale: ctx.user.locale,
+        },
+      }).pipe(
+        Effect.map(({ code }) => ({ ok: true, code }) as const),
+        Effect.catchTags({
+          AlreadyMemberError: () =>
+            Effect.succeed({ ok: false, reason: "ALREADY_MEMBER" } as const),
+          InvitePendingError: () =>
+            Effect.succeed({ ok: false, reason: "INVITE_PENDING" } as const),
+          NotEnoughSeatsError: () =>
+            Effect.succeed({ ok: false, reason: "NOT_ENOUGH_SEATS" } as const),
+          InviteEmailFailedError: () =>
+            Effect.succeed({ ok: false, reason: "INVITE_FAILED" } as const),
+        }),
+      ),
+    );
 
     if (result.ok && result.code === "INVITE_SENT") {
       track(ctx.user, {
@@ -93,10 +111,20 @@ export const acceptInviteAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     // Authorized by the invite row matching the signed-in user's email,
     // not by space membership — resolved inside the mutation.
-    const result = await acceptInvite({
-      spaceId: parsedInput.spaceId,
-      user: { id: ctx.user.id, email: ctx.user.email },
-    });
+    const result = await runEffect(
+      acceptInvite({
+        spaceId: parsedInput.spaceId,
+        user: { id: ctx.user.id, email: ctx.user.email },
+      }).pipe(
+        Effect.map(({ memberCount }) => ({ ok: true, memberCount }) as const),
+        Effect.catchTags({
+          InviteNotFoundError: () =>
+            Effect.succeed({ ok: false, reason: "INVITE_NOT_FOUND" } as const),
+          NotEnoughSeatsError: () =>
+            Effect.succeed({ ok: false, reason: "NOT_ENOUGH_SEATS" } as const),
+        }),
+      ),
+    );
 
     if (result.ok) {
       identifyGroup({
@@ -116,6 +144,9 @@ export const acceptInviteAction = authActionClient
           space: parsedInput.spaceId,
         },
       });
+    } else {
+      // The invite was withdrawn or the seats ran out since the page loaded.
+      refresh();
     }
 
     return result;
@@ -152,7 +183,7 @@ export const cancelInviteAction = authActionClient
       });
     }
 
-    await cancelInvite({ inviteId: parsedInput.inviteId });
+    await runEffect(cancelInvite({ inviteId: parsedInput.inviteId }));
   });
 
 export const removeMemberAction = authActionClient
@@ -207,16 +238,31 @@ export const removeMemberAction = authActionClient
       content = { delete: true };
     }
 
-    const result = await removeMember({
-      memberId: parsedInput.memberId,
-      actor: { id: ctx.user.id, name: ctx.user.name, email: ctx.user.email },
-      content,
-      now: new Date(),
-      timeZone:
-        (await getDeviceTimeZone()) ??
-        normalizeTimeZone(ctx.user.timeZone) ??
-        "UTC",
-    });
+    const timeZone =
+      (await getDeviceTimeZone()) ??
+      normalizeTimeZone(ctx.user.timeZone) ??
+      "UTC";
+
+    // The recipient left between page load and submit: the dialog says so.
+    const result = await runEffect(
+      removeMember({
+        memberId: parsedInput.memberId,
+        actor: { id: ctx.user.id, name: ctx.user.name, email: ctx.user.email },
+        content,
+        timeZone,
+      }).pipe(
+        Effect.map(
+          ({ removedUserId, memberCount }) =>
+            ({ ok: true, removedUserId, memberCount }) as const,
+        ),
+        Effect.catchTag("RecipientNotAvailableError", () =>
+          Effect.succeed({
+            ok: false,
+            reason: "RECIPIENT_NOT_AVAILABLE",
+          } as const),
+        ),
+      ),
+    );
 
     if (!result.ok) {
       return result;
@@ -279,8 +325,10 @@ export const changeMemberRoleAction = authActionClient
       });
     }
 
-    await changeMemberRole({
-      memberId: parsedInput.memberId,
-      role: parsedInput.role,
-    });
+    await runEffect(
+      changeMemberRole({
+        memberId: parsedInput.memberId,
+        role: parsedInput.role,
+      }),
+    );
   });

@@ -3,6 +3,7 @@
 import { sendNewCommentEmail } from "@rallly/emails/templates/new-comment";
 import { createLogger } from "@rallly/logger";
 import { absoluteUrl } from "@rallly/utils/absolute-url";
+import { Effect } from "effect";
 import { after } from "next/server";
 import { getInstanceBranding } from "@/emails/branding";
 import { env } from "@/env";
@@ -15,6 +16,7 @@ import {
   deleteCommentSchema,
 } from "@/features/poll/comment/schema";
 import { hasPollAdminAccess } from "@/features/poll/data";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { flushPostHog, track, trackSystemEvent } from "@/lib/posthog";
 import {
@@ -97,13 +99,22 @@ export const addCommentAction = anyUserActionClient
   .action(async ({ ctx, parsedInput }) => {
     const { pollId, authorName, content } = parsedInput;
 
-    const result = await addComment({
-      pollId,
-      userId: ctx.user.id,
-      isGuest: ctx.user.isGuest,
-      authorName,
-      content,
-    });
+    // A refused comment is an outcome the client renders: the poll was
+    // deleted or its comments turned off since the page loaded.
+    const result = await runEffect(
+      addComment({
+        pollId,
+        userId: ctx.user.id,
+        isGuest: ctx.user.isGuest,
+        authorName,
+        content,
+      }).pipe(
+        Effect.map((comment) => ({ ok: true as const, comment })),
+        Effect.catchTag("CommentRefusedError", ({ reason }) =>
+          Effect.succeed({ ok: false as const, reason }),
+        ),
+      ),
+    );
 
     if (!result.ok) {
       return result;
@@ -151,7 +162,7 @@ export const deleteCommentAction = anyUserActionClient
       });
     }
 
-    await deleteComment({ commentId });
+    await runEffect(deleteComment({ commentId }));
 
     track(ctx.user, {
       event: "poll_comment_delete",

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
+import { Effect } from "effect";
 import { createPollFromForm } from "@/features/poll/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { LoginPage } from "./login-page";
@@ -62,15 +63,17 @@ function makePoll({
   spaceId: string | null;
   isGuest?: boolean;
 }) {
-  return createPollFromForm({
-    userId,
-    isGuest,
-    spaceId: spaceId as AuthorizedSpaceId | null,
-    input: {
-      title: "Over the limit",
-      options: [{ startDate: "2099-01-01" }],
-    },
-  });
+  return Effect.runPromise(
+    createPollFromForm({
+      userId,
+      isGuest,
+      spaceId: spaceId as AuthorizedSpaceId | null,
+      input: {
+        title: "Over the limit",
+        options: [{ startDate: "2099-01-01" }],
+      },
+    }),
+  );
 }
 
 // Reopens from the poll page's status card and waits for the refusal.

@@ -51,6 +51,13 @@ function setAcquisitionCookie(
 }
 
 export function setRefCookie(req: NextRequest, res: NextResponse) {
+  // A server action posts to the page's URL, so it carries the ref of a click
+  // the GET already recorded. Setting a cookie on it makes Next refetch the
+  // page (see setLocaleCookie).
+  if (req.method !== "GET") {
+    return;
+  }
+
   const ref = parseRefParam(req.nextUrl.searchParams.get("ref"));
   if (!ref) {
     return;

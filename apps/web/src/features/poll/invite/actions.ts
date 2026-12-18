@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { hasPollAdminAccess } from "@/features/poll/data";
 import { getPollSpaceTier } from "@/features/poll/invite/data";
 import {
@@ -13,6 +14,7 @@ import {
   sendPollInvitesSchema,
 } from "@/features/poll/invite/schema";
 import type { InviteeSource } from "@/features/poll/invite/types";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
 import {
@@ -41,11 +43,13 @@ export const sendPollInvitesAction = authActionClient
     // Read before sending: a failure afterwards would report delivered
     // invites as an error.
     const space = await getPollSpaceTier({ pollId });
-    const result = await sendPollInvites({
-      pollId,
-      userId: ctx.user.id,
-      invitees,
-    });
+    const result = await runEffect(
+      sendPollInvites({
+        pollId,
+        userId: ctx.user.id,
+        invitees,
+      }),
+    );
 
     const usage = "usage" in result ? result.usage : null;
 
@@ -115,11 +119,13 @@ export const revokePollInviteAction = authActionClient
       throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
     }
 
-    const result = await revokePollInvite({
-      pollId,
-      inviteId,
-      userId: ctx.user.id,
-    });
+    const result = await runEffect(
+      revokePollInvite({
+        pollId,
+        inviteId,
+        userId: ctx.user.id,
+      }),
+    );
 
     track(
       { id: ctx.user.id, isGuest: false },
@@ -134,6 +140,8 @@ export const revokePollInviteAction = authActionClient
       },
     );
 
+    refresh();
+
     return result;
   });
 
@@ -143,5 +151,5 @@ export const recordPollInviteOpenAction = actionClient
   .metadata({ actionName: "record_poll_invite_open" })
   .inputSchema(recordPollInviteOpenSchema)
   .action(async ({ parsedInput }) => {
-    await recordPollInviteOpen(parsedInput);
+    await runEffect(recordPollInviteOpen(parsedInput));
   });
