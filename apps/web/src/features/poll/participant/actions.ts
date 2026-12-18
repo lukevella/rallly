@@ -58,6 +58,7 @@ import {
 } from "@/features/poll/participant/schema";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { getLocale } from "@/i18n/server/get-locale";
+import type { DatabaseError } from "@/lib/effect/db";
 import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { flushPostHog, track, trackSystemEvent } from "@/lib/posthog";
@@ -86,8 +87,8 @@ type Actor = { id: string; isGuest: boolean };
 const refused = ({ reason }: ParticipantWriteRefusedError) =>
   Effect.succeed({ ok: false as const, reason });
 
-const edited = <E, R>(
-  self: Effect.Effect<void, E | ParticipantWriteRefusedError, R>,
+const edited = (
+  self: Effect.Effect<void, ParticipantWriteRefusedError | DatabaseError>,
 ) =>
   self.pipe(
     Effect.as({ ok: true as const }),
