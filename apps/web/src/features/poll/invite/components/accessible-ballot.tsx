@@ -96,7 +96,6 @@ import { useDateTimeConfig } from "@/lib/datetime/client";
 import {
   formatDateParts,
   formatDateTime,
-  formatDateTimeRange,
   formatDuration,
 } from "@/lib/datetime/format";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
@@ -844,11 +843,12 @@ export function AccessibleBallot({
       return date(option.startTime, "weekdayMonthDay");
     }
     const start = new Date(option.startTime);
-    return formatDateTimeRange(
-      start,
-      new Date(start.getTime() + option.duration * 60_000),
-      { preset: "time", locale, timeFormat, timeZone: displayTimeZone },
-    );
+    // Formatted apart, not as a range, so the start keeps its own AM or PM
+    // when the end is muted.
+    return {
+      start: time(start),
+      end: time(new Date(start.getTime() + option.duration * 60_000)),
+    };
   };
 
   const dayHeading = (
@@ -1785,12 +1785,21 @@ export function AccessibleBallot({
                                 label={
                                   typeof timeLabel === "string"
                                     ? timeLabel
-                                    : timeLabel.day
+                                    : "start" in timeLabel
+                                      ? timeLabel.start
+                                      : timeLabel.day
                                 }
                                 weekday={
-                                  typeof timeLabel === "string"
-                                    ? undefined
-                                    : timeLabel.weekday
+                                  typeof timeLabel === "object" &&
+                                  "weekday" in timeLabel
+                                    ? timeLabel.weekday
+                                    : undefined
+                                }
+                                end={
+                                  typeof timeLabel === "object" &&
+                                  "end" in timeLabel
+                                    ? timeLabel.end
+                                    : undefined
                                 }
                                 timesChangedAt={timesChangedAt}
                                 total={total}

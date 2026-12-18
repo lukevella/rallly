@@ -46,6 +46,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   legend,
   label,
   weekday,
+  end,
   timesChangedAt,
   total,
   tallies,
@@ -62,6 +63,8 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   label: string;
   /** A date poll's weekday, shown beside the day. */
   weekday?: string;
+  /** The end of a timed option, shown quieter after its start. */
+  end?: string;
   /** When the viewer last changed the time zone or format. */
   timesChangedAt: React.RefObject<number>;
   total: number;
@@ -135,7 +138,13 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
         className="flex min-h-9 min-w-0 flex-1 items-center text-sm tabular-nums lg:[@media(pointer:fine)]:min-h-9.5"
       >
         <BallotTimeText
-          value={weekday === undefined ? label : { day: label, weekday }}
+          value={
+            weekday !== undefined
+              ? { day: label, weekday }
+              : end !== undefined
+                ? { start: label, end }
+                : label
+          }
           changedAt={timesChangedAt}
         />
       </span>
