@@ -40,16 +40,23 @@ export class ContactsCountChangedError extends Data.TaggedError(
 
 /**
  * Runs an interactive transaction. A domain error thrown inside to roll it
- * back fails the Effect as itself instead of as a `DatabaseError`.
+ * back, one of `domainErrors`, fails the Effect as itself instead of as a
+ * `DatabaseError`.
  */
-function transaction<A>(fn: (tx: Prisma.TransactionClient) => Promise<A>) {
+function transaction<
+  A,
+  const DomainErrors extends ReadonlyArray<new (...args: never[]) => Error>,
+>(
+  fn: (tx: Prisma.TransactionClient) => Promise<A>,
+  ...domainErrors: DomainErrors
+) {
   return fromPrisma(() => prisma.$transaction(fn)).pipe(
     Effect.catchTag("DatabaseError", (error) =>
-      error.cause instanceof ContactGroupFullError ||
-      error.cause instanceof ContactGroupNotFoundError ||
-      error.cause instanceof ContactsCountChangedError
-        ? Effect.fail(error.cause)
-        : Effect.fail(error),
+      Effect.fail(
+        domainErrors.some((domainError) => error.cause instanceof domainError)
+          ? (error.cause as InstanceType<DomainErrors[number]>)
+          : error,
+      ),
     ),
   );
 }
@@ -58,7 +65,7 @@ function transaction<A>(fn: (tx: Prisma.TransactionClient) => Promise<A>) {
  * Puts the contact who already has an address in a group, keeping the name
  * someone gave them.
  */
-function addExistingContactToGroup({
+const addExistingContactToGroup = Effect.fnUntraced(function* ({
   spaceId,
   email,
   groupId,
@@ -67,24 +74,26 @@ function addExistingContactToGroup({
   email: string;
   groupId: string;
 }) {
-  return transaction(async (tx) => {
-    await lockContactGroup(tx, { spaceId, groupId });
-    const contact = await tx.contact.findUnique({
-      where: { spaceId_email: { spaceId, email } },
-      select: { id: true },
-    });
-    const joined = contact
-      ? await joinContactGroup(tx, { groupId, contactIds: [contact.id] })
-      : 0;
-    return contact && joined > 0 ? contact.id : null;
-  }).pipe(
-    Effect.flatMap((contactId) =>
-      contactId
-        ? Effect.succeed({ contactId, created: false })
-        : Effect.fail(new ContactEmailTakenError()),
-    ),
+  const contactId = yield* transaction(
+    async (tx) => {
+      await lockContactGroup(tx, { spaceId, groupId });
+      const contact = await tx.contact.findUnique({
+        where: { spaceId_email: { spaceId, email } },
+        select: { id: true },
+      });
+      const joined = contact
+        ? await joinContactGroup(tx, { groupId, contactIds: [contact.id] })
+        : 0;
+      return contact && joined > 0 ? contact.id : null;
+    },
+    ContactGroupFullError,
+    ContactGroupNotFoundError,
   );
-}
+  if (!contactId) {
+    return yield* new ContactEmailTakenError();
+  }
+  return { contactId, created: false };
+});
 
 export const createContact = Effect.fn("contact.createContact")(function* ({
   spaceId,
@@ -102,29 +111,36 @@ export const createContact = Effect.fn("contact.createContact")(function* ({
   /** A group the contact joins. */
   groupId?: string;
 }) {
-  return yield* transaction(async (tx) => {
-    if (groupId) {
-      await lockContactGroup(tx, { spaceId, groupId });
-    }
-    // The unique (spaceId, email) index makes this atomic: a concurrent
-    // duplicate fails instead of racing past an existence check.
-    const contact = await tx.contact.create({
-      data: { spaceId, email, name, source, createdById },
-      select: { id: true },
-    });
-    if (groupId) {
-      await joinContactGroup(tx, { groupId, contactIds: [contact.id] });
-    }
-    return { contactId: contact.id, created: true };
-  }).pipe(
-    Effect.catchTag("DatabaseError", (error) => {
-      if (!isUniqueViolation(error.cause)) {
-        return Effect.fail(error);
+  return yield* transaction(
+    async (tx) => {
+      if (groupId) {
+        await lockContactGroup(tx, { spaceId, groupId });
       }
-      return groupId
-        ? addExistingContactToGroup({ spaceId, email, groupId })
-        : Effect.fail(new ContactEmailTakenError());
-    }),
+      // The unique (spaceId, email) index makes this atomic: a concurrent
+      // duplicate fails instead of racing past an existence check.
+      const contact = await tx.contact.create({
+        data: { spaceId, email, name, source, createdById },
+        select: { id: true },
+      });
+      if (groupId) {
+        await joinContactGroup(tx, { groupId, contactIds: [contact.id] });
+      }
+      return { contactId: contact.id, created: true };
+    },
+    ContactGroupFullError,
+    ContactGroupNotFoundError,
+  ).pipe(
+    Effect.catchTag("DatabaseError", (error) =>
+      Effect.gen(function* () {
+        if (!isUniqueViolation(error.cause)) {
+          return yield* error;
+        }
+        if (!groupId) {
+          return yield* new ContactEmailTakenError();
+        }
+        return yield* addExistingContactToGroup({ spaceId, email, groupId });
+      }),
+    ),
   );
 });
 
@@ -168,10 +184,14 @@ async function joinContactGroupAsPerson(
 export const addPersonToContactGroup = Effect.fn(
   "contact.addPersonToContactGroup",
 )(function* ({ groupId, ...person }: Person & { groupId: string }) {
-  return yield* transaction(async (tx) => {
-    await lockContactGroup(tx, { spaceId: person.spaceId, groupId });
-    return joinContactGroupAsPerson(tx, { groupId, person });
-  });
+  return yield* transaction(
+    async (tx) => {
+      await lockContactGroup(tx, { spaceId: person.spaceId, groupId });
+      return joinContactGroupAsPerson(tx, { groupId, person });
+    },
+    ContactGroupFullError,
+    ContactGroupNotFoundError,
+  );
 });
 
 /**
@@ -192,13 +212,13 @@ export const createContactGroupWithPerson = Effect.fn(
         person,
       });
       return { group, ...joined };
-    });
+    }, ContactGroupFullError);
   },
   // Only the group's name can clash: a contact who exists is skipped.
   Effect.catchTag("DatabaseError", (error) =>
-    isUniqueViolation(error.cause)
-      ? Effect.fail(new ContactGroupNameTakenError())
-      : Effect.fail(error),
+    Effect.fail(
+      isUniqueViolation(error.cause) ? new ContactGroupNameTakenError() : error,
+    ),
   ),
 );
 
@@ -227,9 +247,9 @@ export const updateContact = Effect.fn("contact.updateContact")(
     }
   },
   Effect.catchTag("DatabaseError", (error) =>
-    isUniqueViolation(error.cause)
-      ? Effect.fail(new ContactEmailTakenError())
-      : Effect.fail(error),
+    Effect.fail(
+      isUniqueViolation(error.cause) ? new ContactEmailTakenError() : error,
+    ),
   ),
 );
 
@@ -282,7 +302,7 @@ export const deleteContacts = Effect.fn("contact.deleteContacts")(function* ({
       throw new ContactsCountChangedError({ count: deleted.count });
     }
     return deleted.count;
-  });
+  }, ContactsCountChangedError);
   return { count };
 });
 
@@ -304,41 +324,45 @@ export const importContacts = Effect.fn("contact.importContacts")(function* ({
   groupId?: string;
 }) {
   const source: ContactSource = "import";
-  return yield* transaction(async (tx) => {
-    if (groupId) {
-      await lockContactGroup(tx, { spaceId, groupId });
-    }
+  return yield* transaction(
+    async (tx) => {
+      if (groupId) {
+        await lockContactGroup(tx, { spaceId, groupId });
+      }
 
-    const { count: created } = await tx.contact.createMany({
-      data: contacts.map(({ email, name }) => ({
-        spaceId,
-        email,
-        name,
-        source,
-        createdById,
-      })),
-      skipDuplicates: true,
-    });
-
-    let addedToGroup = 0;
-    if (groupId) {
-      const imported = await tx.contact.findMany({
-        where: {
+      const { count: created } = await tx.contact.createMany({
+        data: contacts.map(({ email, name }) => ({
           spaceId,
-          email: { in: contacts.map(({ email }) => email) },
-        },
-        select: { id: true },
+          email,
+          name,
+          source,
+          createdById,
+        })),
+        skipDuplicates: true,
       });
-      addedToGroup = await joinContactGroup(tx, {
-        groupId,
-        contactIds: imported.map(({ id }) => id),
-      });
-    }
 
-    return {
-      created,
-      skipped: contacts.length - created,
-      addedToGroup,
-    };
-  });
+      let addedToGroup = 0;
+      if (groupId) {
+        const imported = await tx.contact.findMany({
+          where: {
+            spaceId,
+            email: { in: contacts.map(({ email }) => email) },
+          },
+          select: { id: true },
+        });
+        addedToGroup = await joinContactGroup(tx, {
+          groupId,
+          contactIds: imported.map(({ id }) => id),
+        });
+      }
+
+      return {
+        created,
+        skipped: contacts.length - created,
+        addedToGroup,
+      };
+    },
+    ContactGroupFullError,
+    ContactGroupNotFoundError,
+  );
 });

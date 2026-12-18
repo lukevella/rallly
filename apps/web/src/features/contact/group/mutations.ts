@@ -32,16 +32,24 @@ export class ContactGroupNameTakenError extends Data.TaggedError(
 ) {}
 
 /**
- * Runs an interactive transaction. A group error thrown inside to roll it
- * back fails the Effect as itself instead of as a `DatabaseError`.
+ * Runs an interactive transaction. A domain error thrown inside to roll it
+ * back, one of `domainErrors`, fails the Effect as itself instead of as a
+ * `DatabaseError`.
  */
-function transaction<A>(fn: (tx: Prisma.TransactionClient) => Promise<A>) {
+function transaction<
+  A,
+  const DomainErrors extends ReadonlyArray<new (...args: never[]) => Error>,
+>(
+  fn: (tx: Prisma.TransactionClient) => Promise<A>,
+  ...domainErrors: DomainErrors
+) {
   return fromPrisma(() => prisma.$transaction(fn)).pipe(
     Effect.catchTag("DatabaseError", (error) =>
-      error.cause instanceof ContactGroupFullError ||
-      error.cause instanceof ContactGroupNotFoundError
-        ? Effect.fail(error.cause)
-        : Effect.fail(error),
+      Effect.fail(
+        domainErrors.some((domainError) => error.cause instanceof domainError)
+          ? (error.cause as InstanceType<DomainErrors[number]>)
+          : error,
+      ),
     ),
   );
 }
@@ -132,12 +140,12 @@ export const createContactGroup = Effect.fn("contact.createContactGroup")(
           })
         : 0;
       return { group, count };
-    });
+    }, ContactGroupFullError);
   },
   Effect.catchTag("DatabaseError", (error) =>
-    isUniqueViolation(error.cause)
-      ? Effect.fail(new ContactGroupNameTakenError())
-      : Effect.fail(error),
+    Effect.fail(
+      isUniqueViolation(error.cause) ? new ContactGroupNameTakenError() : error,
+    ),
   ),
 );
 
@@ -162,9 +170,9 @@ export const renameContactGroup = Effect.fn("contact.renameContactGroup")(
     }
   },
   Effect.catchTag("DatabaseError", (error) =>
-    isUniqueViolation(error.cause)
-      ? Effect.fail(new ContactGroupNameTakenError())
-      : Effect.fail(error),
+    Effect.fail(
+      isUniqueViolation(error.cause) ? new ContactGroupNameTakenError() : error,
+    ),
   ),
 );
 
@@ -193,10 +201,14 @@ export const addContactsToGroup = Effect.fn("contact.addContactsToGroup")(
     groupId: string;
     selection: ContactSelection;
   }) {
-    const count = yield* transaction(async (tx) => {
-      await lockContactGroup(tx, { spaceId, groupId });
-      return addSelectedContacts(tx, { spaceId, groupId, selection });
-    });
+    const count = yield* transaction(
+      async (tx) => {
+        await lockContactGroup(tx, { spaceId, groupId });
+        return addSelectedContacts(tx, { spaceId, groupId, selection });
+      },
+      ContactGroupFullError,
+      ContactGroupNotFoundError,
+    );
     return { count };
   },
 );
