@@ -18,6 +18,7 @@ import { hardDeleteUser } from "@/features/user/mutations";
 import { getLocale } from "@/i18n/server/get-locale";
 import { isSelfHosted } from "@/lib/constants";
 import { formatDateTime } from "@/lib/datetime/format";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { deletePostHogPerson, track, trackSystemEvent } from "@/lib/posthog";
 import {
@@ -51,7 +52,9 @@ export const scheduleAccountDeletionAction = authActionClient
       });
     }
 
-    const deletedAt = await scheduleAccountDeletion({ userId: ctx.user.id });
+    const deletedAt = await runEffect(
+      scheduleAccountDeletion({ userId: ctx.user.id }),
+    );
 
     let stoppedRenewals: number;
     try {
@@ -59,7 +62,7 @@ export const scheduleAccountDeletionAction = authActionClient
         userId: ctx.user.id,
       });
     } catch (error) {
-      await cancelAccountDeletion({ userId: ctx.user.id });
+      await runEffect(cancelAccountDeletion({ userId: ctx.user.id }));
       throw error;
     }
 
@@ -123,7 +126,7 @@ export const cancelAccountDeletionAction = authActionClient
   .metadata({ actionName: "cancel_account_deletion" })
   .use(createRateLimitMiddleware({ requests: 10, duration: "1 h", by: "user" }))
   .action(async ({ ctx }) => {
-    await cancelAccountDeletion({ userId: ctx.user.id });
+    await runEffect(cancelAccountDeletion({ userId: ctx.user.id }));
     await resumeUserSubscriptionRenewals({ userId: ctx.user.id });
 
     track(ctx.user, { event: "account_deletion_cancel" });

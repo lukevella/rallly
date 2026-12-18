@@ -1,76 +1,97 @@
 import "server-only";
 
 import { Prisma, prisma } from "@rallly/database";
+import { Clock, Data, Effect } from "effect";
 import type { EventTypeInput } from "@/features/event-types/schema";
 import type { AuthorizedSpaceId } from "@/features/space/types";
+import { fromPrisma } from "@/lib/effect/db";
 
-export async function createEventType({
-  spaceId,
-  hostId,
-  input,
-}: {
-  spaceId: AuthorizedSpaceId;
-  hostId: string;
-  input: EventTypeInput;
-}) {
-  const created = await prisma.eventType.create({
-    data: {
-      spaceId,
-      hostId,
-      name: input.name,
-      duration: input.duration,
-      capacity: input.capacity,
-      description: input.description,
-      location: input.location ?? Prisma.JsonNull,
-    },
-    select: { id: true },
-  });
+/**
+ * No live event type in the space has this id: deleted already, from
+ * another space, or never existed.
+ */
+export class EventTypeNotFoundError extends Data.TaggedError(
+  "EventTypeNotFoundError",
+) {}
 
-  return created.id;
-}
+export const createEventType = Effect.fn("eventTypes.createEventType")(
+  function* ({
+    spaceId,
+    hostId,
+    input,
+  }: {
+    spaceId: AuthorizedSpaceId;
+    hostId: string;
+    input: EventTypeInput;
+  }) {
+    const created = yield* fromPrisma(() =>
+      prisma.eventType.create({
+        data: {
+          spaceId,
+          hostId,
+          name: input.name,
+          duration: input.duration,
+          capacity: input.capacity,
+          description: input.description,
+          location: input.location ?? Prisma.JsonNull,
+        },
+        select: { id: true },
+      }),
+    );
+
+    return created.id;
+  },
+);
 
 /**
  * Scoped by space in the where clause, so an id from another space or an
- * already deleted event type updates nothing. Returns whether a row changed.
+ * already deleted event type updates nothing and fails as not found.
  */
-export async function updateEventType({
-  spaceId,
-  id,
-  input,
-}: {
-  spaceId: AuthorizedSpaceId;
-  id: string;
-  input: EventTypeInput;
-}) {
-  const { count } = await prisma.eventType.updateMany({
-    where: { id, spaceId, deleted: false },
-    data: {
-      name: input.name,
-      duration: input.duration,
-      capacity: input.capacity,
-      description: input.description,
-      location: input.location ?? Prisma.JsonNull,
-    },
-  });
+export const updateEventType = Effect.fn("eventTypes.updateEventType")(
+  function* ({
+    spaceId,
+    id,
+    input,
+  }: {
+    spaceId: AuthorizedSpaceId;
+    id: string;
+    input: EventTypeInput;
+  }) {
+    const { count } = yield* fromPrisma(() =>
+      prisma.eventType.updateMany({
+        where: { id, spaceId, deleted: false },
+        data: {
+          name: input.name,
+          duration: input.duration,
+          capacity: input.capacity,
+          description: input.description,
+          location: input.location ?? Prisma.JsonNull,
+        },
+      }),
+    );
 
-  return count > 0;
-}
+    if (count === 0) {
+      return yield* new EventTypeNotFoundError();
+    }
+  },
+);
 
 /**
  * Scoped by space in the where clause, so an id from another space or an
- * already deleted event type deletes nothing. Returns whether a row changed.
+ * already deleted event type deletes nothing and fails as not found.
  */
-export async function softDeleteEventType({
-  spaceId,
-  id,
-}: {
-  spaceId: AuthorizedSpaceId;
-  id: string;
-}) {
-  const { count } = await prisma.eventType.updateMany({
-    where: { id, spaceId, deleted: false },
-    data: { deleted: true, deletedAt: new Date() },
-  });
+export const softDeleteEventType = Effect.fn("eventTypes.softDeleteEventType")(
+  function* ({ spaceId, id }: { spaceId: AuthorizedSpaceId; id: string }) {
+    const now = new Date(yield* Clock.currentTimeMillis);
+    const { count } = yield* fromPrisma(() =>
+      prisma.eventType.updateMany({
+        where: { id, spaceId, deleted: false },
+        data: { deleted: true, deletedAt: now },
+      }),
+    );
 
-  return count > 0;
-}
+    if (count === 0) {
+      return yield* new EventTypeNotFoundError();
+    }
+  },
+);
