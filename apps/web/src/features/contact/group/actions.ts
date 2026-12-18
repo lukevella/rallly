@@ -1,6 +1,8 @@
 "use server";
 
+import { Effect } from "effect";
 import { refresh } from "next/cache";
+import { runEffect } from "@/lib/effect/run";
 import { track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
 import { getContactsSpaceForUser } from "../data";
@@ -18,6 +20,12 @@ import {
   renameContactGroupSchema,
 } from "./schema";
 
+// Refusals are outcomes the dialogs explain, so they stay values.
+const refuse =
+  <const Reason extends string>(reason: Reason) =>
+  () =>
+    Effect.succeed({ ok: false, reason } as const);
+
 export const createContactGroupAction = authActionClient
   .metadata({ actionName: "create_contact_group" })
   .inputSchema(createContactGroupSchema)
@@ -31,11 +39,19 @@ export const createContactGroupAction = authActionClient
       return { ok: false, reason: "space_changed" } as const;
     }
 
-    const result = await createContactGroup({
-      spaceId: space.id,
-      name: parsedInput.name,
-      selection: parsedInput.selection,
-    });
+    const result = await runEffect(
+      createContactGroup({
+        spaceId: space.id,
+        name: parsedInput.name,
+        selection: parsedInput.selection,
+      }).pipe(
+        Effect.map((created) => ({ ok: true, ...created }) as const),
+        Effect.catchTags({
+          ContactGroupFullError: refuse("group_full"),
+          ContactGroupNameTakenError: refuse("name_taken"),
+        }),
+      ),
+    );
 
     if (result.ok) {
       track(ctx.user, {
@@ -61,11 +77,19 @@ export const renameContactGroupAction = authActionClient
       return { ok: false, reason: "space_changed" } as const;
     }
 
-    const result = await renameContactGroup({
-      spaceId: space.id,
-      id: parsedInput.id,
-      name: parsedInput.name,
-    });
+    const result = await runEffect(
+      renameContactGroup({
+        spaceId: space.id,
+        id: parsedInput.id,
+        name: parsedInput.name,
+      }).pipe(
+        Effect.as({ ok: true } as const),
+        Effect.catchTags({
+          ContactGroupNotFoundError: refuse("not_found"),
+          ContactGroupNameTakenError: refuse("name_taken"),
+        }),
+      ),
+    );
 
     if (result.ok) {
       track(ctx.user, {
@@ -92,10 +116,15 @@ export const deleteContactGroupAction = authActionClient
       return { ok: false, reason: "space_changed" } as const;
     }
 
-    const result = await deleteContactGroup({
-      spaceId: space.id,
-      id: parsedInput.id,
-    });
+    const result = await runEffect(
+      deleteContactGroup({
+        spaceId: space.id,
+        id: parsedInput.id,
+      }).pipe(
+        Effect.as({ ok: true } as const),
+        Effect.catchTag("ContactGroupNotFoundError", refuse("not_found")),
+      ),
+    );
 
     if (result.ok) {
       track(ctx.user, {
@@ -121,11 +150,19 @@ export const addContactsToGroupAction = authActionClient
       return { ok: false, reason: "space_changed" } as const;
     }
 
-    const result = await addContactsToGroup({
-      spaceId: space.id,
-      groupId: parsedInput.groupId,
-      selection: parsedInput.selection,
-    });
+    const result = await runEffect(
+      addContactsToGroup({
+        spaceId: space.id,
+        groupId: parsedInput.groupId,
+        selection: parsedInput.selection,
+      }).pipe(
+        Effect.map(({ count }) => ({ ok: true, count }) as const),
+        Effect.catchTags({
+          ContactGroupNotFoundError: refuse("not_found"),
+          ContactGroupFullError: refuse("group_full"),
+        }),
+      ),
+    );
 
     if (result.ok) {
       track(ctx.user, {
@@ -150,11 +187,13 @@ export const removeContactsFromGroupAction = authActionClient
       return { ok: false, reason: "space_changed" } as const;
     }
 
-    const result = await removeContactsFromGroup({
-      spaceId: space.id,
-      groupId: parsedInput.groupId,
-      selection: parsedInput.selection,
-    });
+    const result = await runEffect(
+      removeContactsFromGroup({
+        spaceId: space.id,
+        groupId: parsedInput.groupId,
+        selection: parsedInput.selection,
+      }).pipe(Effect.map(({ count }) => ({ ok: true, count }) as const)),
+    );
 
     track(ctx.user, {
       event: "contacts:group_contacts_remove",
