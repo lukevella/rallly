@@ -2,6 +2,7 @@
 
 import { subject } from "@casl/ability";
 import { prisma } from "@rallly/database";
+import { Effect } from "effect";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { createMiddleware } from "next-safe-action";
@@ -30,6 +31,7 @@ import {
   updateSpaceSharedSchema,
   updateSpaceShowBrandingSchema,
 } from "@/features/space/schema";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
 import {
@@ -74,7 +76,40 @@ async function leaveSpaceAndTrack({
   user: { id: string; isGuest: boolean };
   spaceId: string;
 }) {
-  const { memberCount } = await leaveSpace({ userId: user.id, spaceId });
+  // Every refusal is a state the UI does not offer the action in, so all of
+  // them go to the safe-action error handler.
+  const { memberCount } = await runEffect(
+    leaveSpace({ userId: user.id, spaceId }).pipe(
+      Effect.catchTags({
+        SpaceNotFoundError: () =>
+          Effect.fail(
+            new AppError({ code: "NOT_FOUND", message: "Space not found" }),
+          ),
+        SpaceOwnerCannotLeaveError: () =>
+          Effect.fail(
+            new AppError({
+              code: "FORBIDDEN",
+              message:
+                "Space owners cannot leave their space. Transfer ownership first.",
+            }),
+          ),
+        NotSpaceMemberError: () =>
+          Effect.fail(
+            new AppError({
+              code: "NOT_FOUND",
+              message: "You are not a member of this space",
+            }),
+          ),
+        LastSpaceError: () =>
+          Effect.fail(
+            new AppError({
+              code: "FORBIDDEN",
+              message: "Cannot leave your last remaining space",
+            }),
+          ),
+      }),
+    ),
+  );
 
   identifyGroup({
     groupType: "space",
@@ -128,10 +163,12 @@ export const setActiveSpaceAction = authActionClient
     }),
   )
   .action(async ({ ctx, parsedInput }) => {
-    const updated = await setActiveSpace({
-      userId: ctx.user.id,
-      spaceId: parsedInput.spaceId,
-    });
+    const updated = await runEffect(
+      setActiveSpace({
+        userId: ctx.user.id,
+        spaceId: parsedInput.spaceId,
+      }),
+    );
 
     if (!updated) {
       throw new AppError({
@@ -162,10 +199,12 @@ export const createSpaceAction = authActionClient
   .use(createRateLimitMiddleware({ requests: 5, duration: "1 m", by: "user" }))
   .inputSchema(createSpaceSchema)
   .action(async ({ ctx, parsedInput }) => {
-    const space = await createSpace({
-      name: parsedInput.name,
-      ownerId: ctx.user.id,
-    });
+    const space = await runEffect(
+      createSpace({
+        name: parsedInput.name,
+        ownerId: ctx.user.id,
+      }),
+    );
 
     identifyGroup({
       groupType: "space",
@@ -226,7 +265,7 @@ export const deleteSpaceAction = authActionClient
       });
     }
 
-    await deleteSpace({ spaceId: space.id });
+    await runEffect(deleteSpace({ spaceId: space.id }));
 
     track(ctx.user, {
       event: "space_delete",
@@ -264,11 +303,13 @@ export const updateSpaceAction = authActionClient
       });
     }
 
-    await updateSpace({
-      spaceId: space.id,
-      name: parsedInput.name,
-      primaryColor: parsedInput.primaryColor,
-    });
+    await runEffect(
+      updateSpace({
+        spaceId: space.id,
+        name: parsedInput.name,
+        primaryColor: parsedInput.primaryColor,
+      }),
+    );
 
     if (parsedInput.name) {
       identifyGroup({
@@ -316,10 +357,12 @@ export const updateSpaceShowBrandingAction = authActionClient
       });
     }
 
-    await updateSpaceShowBranding({
-      spaceId: space.id,
-      showBranding: parsedInput.showBranding,
-    });
+    await runEffect(
+      updateSpaceShowBranding({
+        spaceId: space.id,
+        showBranding: parsedInput.showBranding,
+      }),
+    );
 
     identifyGroup({
       groupType: "space",
@@ -365,10 +408,12 @@ export const updateSpaceHideAttributionAction = authActionClient
       });
     }
 
-    await updateSpaceHideAttribution({
-      spaceId: space.id,
-      hideAttribution: parsedInput.hideAttribution,
-    });
+    await runEffect(
+      updateSpaceHideAttribution({
+        spaceId: space.id,
+        hideAttribution: parsedInput.hideAttribution,
+      }),
+    );
 
     identifyGroup({
       groupType: "space",
@@ -413,10 +458,12 @@ export const updateSpaceSharedAction = authActionClient
       });
     }
 
-    await updateSpaceShared({
-      spaceId: space.id,
-      shared: parsedInput.shared,
-    });
+    await runEffect(
+      updateSpaceShared({
+        spaceId: space.id,
+        shared: parsedInput.shared,
+      }),
+    );
 
     identifyGroup({
       groupType: "space",
@@ -464,10 +511,12 @@ export const updateSpaceImageAction = authActionClient
       entityId: space.id,
     });
 
-    await updateSpaceImage({
-      spaceId: space.id,
-      imageKey: parsedInput.imageKey,
-    });
+    await runEffect(
+      updateSpaceImage({
+        spaceId: space.id,
+        imageKey: parsedInput.imageKey,
+      }),
+    );
 
     refresh();
   });
@@ -476,7 +525,9 @@ export const removeSpaceImageAction = authActionClient
   .metadata({ actionName: "remove_space_image" })
   .use(spaceUpdateAbilityMiddleware)
   .action(async ({ ctx }) => {
-    await updateSpaceImage({ spaceId: ctx.space.id, imageKey: null });
+    await runEffect(
+      updateSpaceImage({ spaceId: ctx.space.id, imageKey: null }),
+    );
 
     refresh();
   });

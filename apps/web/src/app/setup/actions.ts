@@ -82,12 +82,14 @@ export const setupSpaceAction = authActionClient
     const industry =
       parsedInput.spaceType === "work" ? parsedInput.industry : undefined;
 
-    const space = await createSpace({
-      name,
-      ownerId: ctx.user.id,
-      spaceType: parsedInput.spaceType,
-      industry,
-    });
+    const space = await runEffect(
+      createSpace({
+        name,
+        ownerId: ctx.user.id,
+        spaceType: parsedInput.spaceType,
+        industry,
+      }),
+    );
 
     // Guest linking migrates polls without a space; pull them into the one
     // just created.

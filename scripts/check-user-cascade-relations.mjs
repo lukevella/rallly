@@ -166,9 +166,7 @@ if (cascadingRelations.length === 0) {
 // `<relation>: { none: {} }` counts: that is the shape that retains a guest
 // who owns one.
 const purgeSource = fs.readFileSync(PURGE_FILE, "utf8");
-const purgeStart = purgeSource.indexOf(
-  `export async function ${PURGE_FUNCTION}`,
-);
+const purgeStart = purgeSource.indexOf(`export const ${PURGE_FUNCTION} =`);
 
 if (purgeStart === -1) {
   console.error(

@@ -1475,24 +1475,22 @@ export const createPollAsUser = Effect.fn("poll.createPollAsUser")(function* ({
   spaceId: AuthorizedSpaceId | null;
   input: CreatePollInput;
 }) {
-  const moderation = yield* fromPromise(() =>
-    moderateContent({
-      userId: user.id,
-      userEmail: user.email,
-      content: {
-        Title: input.title,
-        Description: input.description || "",
-        Location: input.location || "",
-        // The pasted URL goes in with its label so a benign label cannot
-        // hide a scam destination from moderation. Only the origin and
-        // path: a Zoom join link carries the meeting password in its query.
-        Conferencing:
-          input.conferencing?.provider === "custom"
-            ? `${input.conferencing.label} ${moderatedLinkText(input.conferencing.uri)}`
-            : "",
-      },
-    }),
-  );
+  const moderation = yield* moderateContent({
+    userId: user.id,
+    userEmail: user.email,
+    content: {
+      Title: input.title,
+      Description: input.description || "",
+      Location: input.location || "",
+      // The pasted URL goes in with its label so a benign label cannot
+      // hide a scam destination from moderation. Only the origin and
+      // path: a Zoom join link carries the meeting password in its query.
+      Conferencing:
+        input.conferencing?.provider === "custom"
+          ? `${input.conferencing.label} ${moderatedLinkText(input.conferencing.uri)}`
+          : "",
+    },
+  });
 
   if (moderation.verdict !== "safe") {
     track(user, {
@@ -1646,21 +1644,19 @@ export const updatePollAsUser = Effect.fn("poll.updatePollAsUser")(function* ({
     }
   }
 
-  const moderation = yield* fromPromise(() =>
-    moderateContent({
-      userId: user.id,
-      userEmail: user.email,
-      content: {
-        Title: input.title || "",
-        Description: input.description || "",
-        Location: input.location || "",
-        Conferencing:
-          conferencing?.provider === "custom"
-            ? `${conferencing.label} ${moderatedLinkText(conferencing.uri)}`
-            : "",
-      },
-    }),
-  );
+  const moderation = yield* moderateContent({
+    userId: user.id,
+    userEmail: user.email,
+    content: {
+      Title: input.title || "",
+      Description: input.description || "",
+      Location: input.location || "",
+      Conferencing:
+        conferencing?.provider === "custom"
+          ? `${conferencing.label} ${moderatedLinkText(conferencing.uri)}`
+          : "",
+    },
+  });
 
   if (moderation.verdict !== "safe") {
     track(user, {
