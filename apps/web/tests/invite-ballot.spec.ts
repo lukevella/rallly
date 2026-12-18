@@ -426,6 +426,26 @@ test.describe("invite ballot", () => {
     await context.close();
   });
 
+  test("the mark opens a menu to pick an answer", async ({ browser }) => {
+    await seedPoll({ id: "ballot-spec-picker", allowTentativeVotes: true });
+    const { context, page } = await freshPage(browser);
+    await page.goto("/invite/ballot-spec-picker");
+
+    const option = options(page).first();
+    await option.getByTestId("ballot-vote-picker").hover();
+    await page.getByRole("menuitemradio", { name: "If need be" }).click();
+    await expect(radio(option, "If need be")).toBeChecked();
+    await expect(page.getByRole("menu")).toBeHidden();
+
+    await option.getByTestId("ballot-vote-picker").click();
+    await expect(
+      page.getByRole("menuitemradio", { name: "If need be" }),
+    ).toBeChecked();
+    await page.getByRole("menuitemradio", { name: "No" }).click();
+    await expect(radio(option, "No")).toBeChecked();
+    await context.close();
+  });
+
   test("answers are a radio group a keyboard can work", async ({ browser }) => {
     await seedPoll({ id: "ballot-spec-keyboard", allowTentativeVotes: true });
     const { context, page } = await freshPage(browser);

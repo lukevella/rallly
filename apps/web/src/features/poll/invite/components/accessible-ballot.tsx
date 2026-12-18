@@ -100,6 +100,10 @@ import {
   formatTimeRangeEnds,
 } from "@/lib/datetime/format";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
+import {
+  BallotVotePickerMenu,
+  createBallotVotePickerHandle,
+} from "./ballot-vote-picker";
 import type { BallotVoteSource } from "./ballot-vote-row";
 import { BallotVoteRow } from "./ballot-vote-row";
 import { VoteSummary } from "./vote-summary";
@@ -593,6 +597,12 @@ export function AccessibleBallot({
       setVote(optionId, vote);
     },
     [setVote, t],
+  );
+  // One menu for every row's mark, so a long poll doesn't mount one per row.
+  const [pickerHandle] = React.useState(createBallotVotePickerHandle);
+  const onPick = React.useCallback(
+    (optionId: string, vote: BallotVote) => onVote(optionId, vote, "radio"),
+    [onVote],
   );
 
   // Turning a shortcut off puts back whatever it replaced, so pressing one by
@@ -1818,6 +1828,7 @@ export function AccessibleBallot({
                                 tallies={ballot.tallies}
                                 activeResponseId={state.activeResponseId}
                                 breakdownFloating={breakdownFloating}
+                                pickerHandle={pickerHandle}
                                 onVote={onVote}
                               />
                             );
@@ -1826,6 +1837,11 @@ export function AccessibleBallot({
                       );
                     })}
                   </div>
+                  <BallotVotePickerMenu
+                    handle={pickerHandle}
+                    allowTentativeVotes={ballot.allowTentativeVotes}
+                    onPick={onPick}
+                  />
                 </div>
 
                 {isNew ? (

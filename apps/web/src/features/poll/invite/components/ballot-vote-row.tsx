@@ -6,7 +6,8 @@ import VoteIcon from "@/features/poll/components/vote-icon";
 import { BallotOptionBreakdown } from "@/features/poll/invite/components/ballot-breakdown";
 import { BallotCount } from "@/features/poll/invite/components/ballot-count";
 import { BallotTimeText } from "@/features/poll/invite/components/ballot-time-text";
-import { BallotVoteMark } from "@/features/poll/invite/components/ballot-vote-mark";
+import type { BallotVotePickerHandle } from "@/features/poll/invite/components/ballot-vote-picker";
+import { BallotVotePickerTrigger } from "@/features/poll/invite/components/ballot-vote-picker";
 import type {
   Ballot,
   BallotTallies,
@@ -52,6 +53,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   tallies,
   activeResponseId,
   breakdownFloating,
+  pickerHandle,
   onVote,
 }: {
   option: Ballot["options"][number];
@@ -75,6 +77,8 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
    * absent when names are withheld.
    */
   breakdownFloating?: boolean;
+  /** Opens the ballot's one menu for picking an answer outright. */
+  pickerHandle: BallotVotePickerHandle;
   onVote: (optionId: string, vote: BallotVote, from: BallotVoteSource) => void;
 }) {
   const { t } = useTranslation();
@@ -105,7 +109,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
       }}
       className={cn(
         "group relative isolate flex min-h-12.5 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 overflow-hidden rounded-control-lg border bg-card py-1.5 pr-3.5 pl-3 lg:[@media(pointer:fine)]:min-h-10 lg:[@media(pointer:fine)]:py-0",
-        "cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]",
+        "cursor-pointer touch-manipulation select-none [-webkit-tap-highlight-color:transparent]",
         rowHoverClassName[vote ?? "none"],
         vote === "yes" && "border-green-400 dark:border-green-500/60",
         vote === "ifNeedBe" && "border-amber-400 dark:border-amber-500/60",
@@ -130,8 +134,13 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
           }}
         />
       ) : null}
-      {/* The row shows one mark, as the answer it cycles. */}
-      <BallotVoteMark vote={vote} />
+      {/* The row shows one mark, as the answer it cycles; the mark opens a
+    menu to pick one outright. */}
+      <BallotVotePickerTrigger
+        handle={pickerHandle}
+        optionId={optionId}
+        vote={vote}
+      />
       <span
         aria-hidden="true"
         data-testid="option-time"
