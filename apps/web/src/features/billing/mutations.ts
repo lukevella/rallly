@@ -8,149 +8,174 @@ import {
 } from "@rallly/billing/lib/portal";
 import { prisma } from "@rallly/database";
 import { absoluteUrl } from "@rallly/utils/absolute-url";
+import { Effect } from "effect";
 import { isBillingEnabled } from "@/features/billing/constants";
 import type {
   BillingReturnFlow,
   CancellationReason,
 } from "@/features/billing/schema";
-import { getStripe } from "@/features/billing/service";
+import { StripeClient } from "@/features/billing/service";
 import {
   groupPortalPricesByProduct,
   isStripeResourceMissingError,
 } from "@/features/billing/utils";
+import { fromPrisma } from "@/lib/effect/db";
 
-async function findConfigurationByMetadata(
+// Every exported mutation ends with a `StripeRequestError` catch that turns
+// any Stripe failure it does not branch on into a defect carrying the Stripe
+// error itself, so `runEffect` rethrows it exactly as the Promise version
+// threw it and no caller has to fold an error it can only rethrow.
+
+const findConfigurationByMetadata = Effect.fnUntraced(function* (
   match: Record<string, string>,
-): Promise<string | undefined> {
+) {
+  const stripe = yield* StripeClient;
   // Auto-paginate so a match isn't missed when many stale configs still exist
   // (pre-cleanup). The live configs are the newest, so this returns on the
   // first page in practice.
-  const configs = getStripe().billingPortal.configurations.list({
-    active: true,
-    limit: 100,
-  });
-  for await (const config of configs) {
-    const metadata = config.metadata ?? {};
-    if (
-      Object.entries(match).every(([key, value]) => metadata[key] === value)
-    ) {
-      return config.id;
+  return yield* stripe.request(async (client) => {
+    const configs = client.billingPortal.configurations.list({
+      active: true,
+      limit: 100,
+    });
+    for await (const config of configs) {
+      const metadata = config.metadata ?? {};
+      if (
+        Object.entries(match).every(([key, value]) => metadata[key] === value)
+      ) {
+        return config.id;
+      }
     }
-  }
-  return undefined;
-}
+    return undefined;
+  });
+});
 
-async function createFlowsConfiguration({
+const createFlowsConfiguration = Effect.fnUntraced(function* ({
   priceIds,
   currentPriceId,
 }: {
   priceIds: string[];
   currentPriceId: string;
 }) {
-  const stripe = getStripe();
+  const stripe = yield* StripeClient;
   const priceKey = portalConfigPriceKey(priceIds);
 
-  const prices = await Promise.all(
-    [...new Set(priceIds)].map(async (priceId) => {
-      const price = await stripe.prices.retrieve(priceId);
-      return {
-        id: price.id,
-        product: price.product as string,
-        interval: price.recurring?.interval ?? null,
-      };
-    }),
+  const prices = yield* Effect.forEach(
+    [...new Set(priceIds)],
+    (priceId) =>
+      stripe
+        .request((client) => client.prices.retrieve(priceId))
+        .pipe(
+          Effect.map((price) => ({
+            id: price.id,
+            product: price.product as string,
+            interval: price.recurring?.interval ?? null,
+          })),
+        ),
+    { concurrency: "unbounded" },
   );
   const pricesByProduct = groupPortalPricesByProduct({
     prices,
     currentPriceId,
   });
 
-  return stripe.billingPortal.configurations.create(
-    {
-      business_profile: {
-        headline: "Update your subscription",
-      },
-      features: {
-        subscription_update: {
-          enabled: true,
-          default_allowed_updates: ["price", "quantity"],
-          // Invoice prorations immediately so seat additions are charged right
-          // away rather than deferred onto the next renewal invoice.
-          proration_behavior: "always_invoice",
-          products: [...pricesByProduct.entries()].map(([product, prices]) => ({
-            product,
-            prices,
-          })),
+  return yield* stripe.request((client) =>
+    client.billingPortal.configurations.create(
+      {
+        business_profile: {
+          headline: "Update your subscription",
         },
-        // Cancellation is in-app so the retention moment is ours.
-        subscription_cancel: { enabled: false },
-        payment_method_update: { enabled: true },
-        invoice_history: { enabled: true },
+        features: {
+          subscription_update: {
+            enabled: true,
+            default_allowed_updates: ["price", "quantity"],
+            // Invoice prorations immediately so seat additions are charged
+            // right away rather than deferred onto the next renewal invoice.
+            proration_behavior: "always_invoice",
+            products: [...pricesByProduct.entries()].map(
+              ([product, prices]) => ({
+                product,
+                prices,
+              }),
+            ),
+          },
+          // Cancellation is in-app so the retention moment is ours.
+          subscription_cancel: { enabled: false },
+          payment_method_update: { enabled: true },
+          invoice_history: { enabled: true },
+        },
+        metadata: {
+          purpose: PORTAL_CONFIG_PURPOSE.flows,
+          prices: priceKey,
+        },
       },
-      metadata: {
-        purpose: PORTAL_CONFIG_PURPOSE.flows,
-        prices: priceKey,
+      {
+        // Collapse concurrent first-time creation across processes into a
+        // single config; the cleanup script would otherwise leave duplicates
+        // active forever.
+        idempotencyKey: `portal-config-flows-${priceKey}`,
       },
-    },
-    {
-      // Collapse concurrent first-time creation across processes into a
-      // single config; the cleanup script would otherwise leave duplicates
-      // active forever.
-      idempotencyKey: `portal-config-flows-${priceKey}`,
-    },
+    ),
   );
-}
+});
 
-async function createAccountConfiguration() {
-  return getStripe().billingPortal.configurations.create(
-    {
-      business_profile: {
-        headline: "Manage your billing details",
-      },
-      features: {
-        customer_update: {
-          enabled: true,
-          allowed_updates: ["name", "address", "tax_id"],
+const createAccountConfiguration = Effect.fnUntraced(function* () {
+  const stripe = yield* StripeClient;
+  return yield* stripe.request((client) =>
+    client.billingPortal.configurations.create(
+      {
+        business_profile: {
+          headline: "Manage your billing details",
         },
-        payment_method_update: { enabled: true },
-        invoice_history: { enabled: true },
-        // Stripe's create type requires these even when disabled.
-        subscription_update: {
-          enabled: false,
-          default_allowed_updates: null,
-          products: null,
+        features: {
+          customer_update: {
+            enabled: true,
+            allowed_updates: ["name", "address", "tax_id"],
+          },
+          payment_method_update: { enabled: true },
+          invoice_history: { enabled: true },
+          // Stripe's create type requires these even when disabled.
+          subscription_update: {
+            enabled: false,
+            default_allowed_updates: null,
+            products: null,
+          },
+          subscription_cancel: { enabled: false },
         },
-        subscription_cancel: { enabled: false },
+        metadata: {
+          purpose: PORTAL_CONFIG_PURPOSE.account,
+          version: ACCOUNT_PORTAL_CONFIG_VERSION,
+        },
       },
-      metadata: {
-        purpose: PORTAL_CONFIG_PURPOSE.account,
-        version: ACCOUNT_PORTAL_CONFIG_VERSION,
+      {
+        idempotencyKey: `portal-config-account-v${ACCOUNT_PORTAL_CONFIG_VERSION}`,
       },
-    },
-    {
-      idempotencyKey: `portal-config-account-v${ACCOUNT_PORTAL_CONFIG_VERSION}`,
-    },
+    ),
   );
+});
+
+// Remembered per server process and per identity once resolved, so warm
+// invocations skip the lookup; a failed attempt is not, so the next call
+// retries. Concurrent first uses may both look up, and both creates collapse
+// into one config through the idempotency key.
+const configurationIds = new Map<string, string>();
+
+function memoiseConfigurationId<E, R>(
+  key: string,
+  resolve: Effect.Effect<string, E, R>,
+) {
+  return Effect.suspend(() => {
+    const cached = configurationIds.get(key);
+    if (cached) {
+      return Effect.succeed(cached);
+    }
+    return resolve.pipe(
+      Effect.tap((id) => Effect.sync(() => configurationIds.set(key, id))),
+    );
+  });
 }
 
-// Memoised per server process and per identity. Dedupes concurrent callers
-// and survives across warm invocations; resets on failure so the next call
-// retries.
-const configurationIdPromises = new Map<string, Promise<string>>();
-
-function memoiseConfigurationId(key: string, resolve: () => Promise<string>) {
-  let promise = configurationIdPromises.get(key);
-  if (!promise) {
-    promise = resolve().catch((error) => {
-      configurationIdPromises.delete(key);
-      throw error;
-    });
-    configurationIdPromises.set(key, promise);
-  }
-  return promise;
-}
-
-export function getFlowsPortalConfigurationId({
+function getFlowsPortalConfigurationId({
   priceIds,
   currentPriceId,
 }: {
@@ -158,35 +183,38 @@ export function getFlowsPortalConfigurationId({
   currentPriceId: string;
 }) {
   const priceKey = portalConfigPriceKey(priceIds);
-  return memoiseConfigurationId(`flows:${priceKey}`, async () => {
-    const existing = await findConfigurationByMetadata({
-      purpose: PORTAL_CONFIG_PURPOSE.flows,
-      prices: priceKey,
-    });
-    if (existing) {
-      return existing;
-    }
-    return (await createFlowsConfiguration({ priceIds, currentPriceId })).id;
-  });
+  return memoiseConfigurationId(
+    `flows:${priceKey}`,
+    Effect.gen(function* () {
+      const existing = yield* findConfigurationByMetadata({
+        purpose: PORTAL_CONFIG_PURPOSE.flows,
+        prices: priceKey,
+      });
+      if (existing) {
+        return existing;
+      }
+      return (yield* createFlowsConfiguration({ priceIds, currentPriceId })).id;
+    }),
+  );
 }
 
-export function getAccountPortalConfigurationId() {
+function getAccountPortalConfigurationId() {
   return memoiseConfigurationId(
     `account:${ACCOUNT_PORTAL_CONFIG_VERSION}`,
-    async () => {
-      const existing = await findConfigurationByMetadata({
+    Effect.gen(function* () {
+      const existing = yield* findConfigurationByMetadata({
         purpose: PORTAL_CONFIG_PURPOSE.account,
         version: ACCOUNT_PORTAL_CONFIG_VERSION,
       });
       if (existing) {
         return existing;
       }
-      return (await createAccountConfiguration()).id;
-    },
+      return (yield* createAccountConfiguration()).id;
+    }),
   );
 }
 
-export function billingReturnUrl(flow: BillingReturnFlow) {
+function billingReturnUrl(flow: BillingReturnFlow) {
   return absoluteUrl("/api/stripe/return", { flow });
 }
 
@@ -202,47 +230,55 @@ export function billingReturnUrl(flow: BillingReturnFlow) {
  * Where it shares a product and interval with a price in the set, it takes
  * that price's place (see groupPortalPricesByProduct).
  */
-export async function createStripeSubscriptionUpdateConfirmation({
-  customerId,
-  subscriptionId,
-  subscriptionItemId,
-  priceSetIds,
-  currentPriceId,
-  item,
-  returnFlow,
-}: {
-  customerId: string;
-  subscriptionId: string;
-  subscriptionItemId: string;
-  priceSetIds: string[];
-  currentPriceId: string;
-  item: { quantity?: number; price?: string };
-  returnFlow: BillingReturnFlow;
-}) {
-  const configurationId = await getFlowsPortalConfigurationId({
-    priceIds: [...priceSetIds, currentPriceId],
+export const createStripeSubscriptionUpdateConfirmation = Effect.fn(
+  "billing.createStripeSubscriptionUpdateConfirmation",
+)(
+  function* ({
+    customerId,
+    subscriptionId,
+    subscriptionItemId,
+    priceSetIds,
     currentPriceId,
-  });
+    item,
+    returnFlow,
+  }: {
+    customerId: string;
+    subscriptionId: string;
+    subscriptionItemId: string;
+    priceSetIds: string[];
+    currentPriceId: string;
+    item: { quantity?: number; price?: string };
+    returnFlow: BillingReturnFlow;
+  }) {
+    const stripe = yield* StripeClient;
+    const configurationId = yield* getFlowsPortalConfigurationId({
+      priceIds: [...priceSetIds, currentPriceId],
+      currentPriceId,
+    });
 
-  const portalSession = await getStripe().billingPortal.sessions.create({
-    customer: customerId,
-    configuration: configurationId,
-    return_url: absoluteUrl("/settings/billing"),
-    flow_data: {
-      type: "subscription_update_confirm",
-      subscription_update_confirm: {
-        subscription: subscriptionId,
-        items: [{ id: subscriptionItemId, ...item }],
-      },
-      after_completion: {
-        type: "redirect",
-        redirect: { return_url: billingReturnUrl(returnFlow) },
-      },
-    },
-  });
+    const portalSession = yield* stripe.request((client) =>
+      client.billingPortal.sessions.create({
+        customer: customerId,
+        configuration: configurationId,
+        return_url: absoluteUrl("/settings/billing"),
+        flow_data: {
+          type: "subscription_update_confirm",
+          subscription_update_confirm: {
+            subscription: subscriptionId,
+            items: [{ id: subscriptionItemId, ...item }],
+          },
+          after_completion: {
+            type: "redirect",
+            redirect: { return_url: billingReturnUrl(returnFlow) },
+          },
+        },
+      }),
+    );
 
-  return portalSession.url;
-}
+    return portalSession.url;
+  },
+  Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
+);
 
 const cancellationFeedback = {
   one_off_event: "unused",
@@ -260,91 +296,125 @@ const cancellationFeedback = {
 // finer reason rides in metadata, which Stripe's fixed list cannot carry.
 // Stripe is the source of truth; the row is written too so the page shows
 // "Ends" as soon as the action returns.
-export async function scheduleSubscriptionCancellation({
-  subscriptionId,
-  reason,
-  comment,
-}: {
-  subscriptionId: string;
-  reason: CancellationReason;
-  comment?: string;
-}) {
-  await getStripe().subscriptions.update(subscriptionId, {
-    cancel_at_period_end: true,
-    cancellation_details: {
-      feedback: cancellationFeedback[reason],
-      comment: comment ?? "",
-    },
-    metadata: { cancelReason: reason },
-  });
-  await prisma.subscription.update({
-    where: { id: subscriptionId },
-    data: { cancelAtPeriodEnd: true },
-  });
-}
+export const scheduleSubscriptionCancellation = Effect.fn(
+  "billing.scheduleSubscriptionCancellation",
+)(
+  function* ({
+    subscriptionId,
+    reason,
+    comment,
+  }: {
+    subscriptionId: string;
+    reason: CancellationReason;
+    comment?: string;
+  }) {
+    const stripe = yield* StripeClient;
+    yield* stripe.request((client) =>
+      client.subscriptions.update(subscriptionId, {
+        cancel_at_period_end: true,
+        cancellation_details: {
+          feedback: cancellationFeedback[reason],
+          comment: comment ?? "",
+        },
+        metadata: { cancelReason: reason },
+      }),
+    );
+    yield* fromPrisma(() =>
+      prisma.subscription.update({
+        where: { id: subscriptionId },
+        data: { cancelAtPeriodEnd: true },
+      }),
+    );
+  },
+  Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
+);
 
 /**
  * The account portal: invoices, payment methods, billing address and tax id.
  * Its configuration disables every subscription control, so the plan can only
  * be changed from our own card.
  */
-export async function createAccountPortalSession({
-  customerId,
-}: {
-  customerId: string;
-}) {
-  const session = await getStripe().billingPortal.sessions.create({
-    customer: customerId,
-    configuration: await getAccountPortalConfigurationId(),
-    return_url: absoluteUrl("/settings/billing"),
-  });
-  return session.url;
-}
+export const createAccountPortalSession = Effect.fn(
+  "billing.createAccountPortalSession",
+)(
+  function* ({ customerId }: { customerId: string }) {
+    const stripe = yield* StripeClient;
+    const configuration = yield* getAccountPortalConfigurationId();
+    const session = yield* stripe.request((client) =>
+      client.billingPortal.sessions.create({
+        customer: customerId,
+        configuration,
+        return_url: absoluteUrl("/settings/billing"),
+      }),
+    );
+    return session.url;
+  },
+  Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
+);
 
-export async function createPaymentMethodUpdateSession({
-  customerId,
-}: {
-  customerId: string;
-}) {
-  const session = await getStripe().billingPortal.sessions.create({
-    customer: customerId,
-    configuration: await getAccountPortalConfigurationId(),
-    return_url: absoluteUrl("/settings/billing"),
-    flow_data: {
-      type: "payment_method_update",
-      after_completion: {
-        type: "redirect",
-        redirect: { return_url: billingReturnUrl("payment_method") },
-      },
-    },
-  });
-  return session.url;
-}
+export const createPaymentMethodUpdateSession = Effect.fn(
+  "billing.createPaymentMethodUpdateSession",
+)(
+  function* ({ customerId }: { customerId: string }) {
+    const stripe = yield* StripeClient;
+    const configuration = yield* getAccountPortalConfigurationId();
+    const session = yield* stripe.request((client) =>
+      client.billingPortal.sessions.create({
+        customer: customerId,
+        configuration,
+        return_url: absoluteUrl("/settings/billing"),
+        flow_data: {
+          type: "payment_method_update",
+          after_completion: {
+            type: "redirect",
+            redirect: { return_url: billingReturnUrl("payment_method") },
+          },
+        },
+      }),
+    );
+    return session.url;
+  },
+  Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
+);
 
 // Stripe is the source of truth and the webhook writes the same value, but
 // the page re-renders as soon as the action returns, so the row is updated
 // here too rather than showing "Ends" for a few seconds after resuming.
-export async function resumeSubscriptionRenewal({
-  subscriptionId,
-}: {
-  subscriptionId: string;
-}) {
-  await getStripe().subscriptions.update(subscriptionId, {
-    cancel_at_period_end: false,
-    cancellation_details: { feedback: "", comment: "" },
-    metadata: { cancelReason: "" },
-  });
-  await prisma.subscription.update({
-    where: { id: subscriptionId },
-    data: { cancelAtPeriodEnd: false },
-  });
-}
+export const resumeSubscriptionRenewal = Effect.fn(
+  "billing.resumeSubscriptionRenewal",
+)(
+  function* ({ subscriptionId }: { subscriptionId: string }) {
+    const stripe = yield* StripeClient;
+    yield* stripe.request((client) =>
+      client.subscriptions.update(subscriptionId, {
+        cancel_at_period_end: false,
+        cancellation_details: { feedback: "", comment: "" },
+        metadata: { cancelReason: "" },
+      }),
+    );
+    yield* fromPrisma(() =>
+      prisma.subscription.update({
+        where: { id: subscriptionId },
+        data: { cancelAtPeriodEnd: false },
+      }),
+    );
+  },
+  Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
+);
+
+const findActiveSubscriptionIds = (userId: string) =>
+  fromPrisma(() =>
+    prisma.subscription.findMany({
+      where: { userId, active: true },
+      select: { id: true },
+    }),
+  );
 
 // Scheduling an account deletion must guarantee no further charges without
 // destroying anything: cancel_at_period_end stops the renewal while keeping
 // the paid-for time, and is reversible if the deletion is cancelled.
 // Database state syncs via the customer.subscription.updated webhook.
-async function setUserSubscriptionRenewals({
+const setUserSubscriptionRenewals = Effect.fnUntraced(function* ({
   userId,
   cancelAtPeriodEnd,
 }: {
@@ -355,92 +425,110 @@ async function setUserSubscriptionRenewals({
     return 0;
   }
 
-  const subscriptions = await prisma.subscription.findMany({
-    where: { userId, active: true },
-    select: { id: true },
-  });
+  const subscriptions = yield* findActiveSubscriptionIds(userId);
 
   if (subscriptions.length === 0) {
     return 0;
   }
 
-  const stripe = getStripe();
+  const stripe = yield* StripeClient;
 
   for (const subscription of subscriptions) {
-    try {
-      await stripe.subscriptions.update(subscription.id, {
-        cancel_at_period_end: cancelAtPeriodEnd,
-      });
-    } catch (error) {
-      if (!isStripeResourceMissingError(error)) {
-        throw error;
-      }
-    }
+    yield* stripe
+      .request((client) =>
+        client.subscriptions.update(subscription.id, {
+          cancel_at_period_end: cancelAtPeriodEnd,
+        }),
+      )
+      .pipe(
+        Effect.asVoid,
+        // Already gone in Stripe: nothing left to do.
+        Effect.catchIf(
+          (error) => isStripeResourceMissingError(error.cause),
+          () => Effect.void,
+        ),
+      );
   }
 
   return subscriptions.length;
-}
+});
 
-export async function stopUserSubscriptionRenewals({
-  userId,
-}: {
-  userId: string;
-}) {
-  return setUserSubscriptionRenewals({ userId, cancelAtPeriodEnd: true });
-}
+export const stopUserSubscriptionRenewals = Effect.fn(
+  "billing.stopUserSubscriptionRenewals",
+)(
+  function* ({ userId }: { userId: string }) {
+    return yield* setUserSubscriptionRenewals({
+      userId,
+      cancelAtPeriodEnd: true,
+    });
+  },
+  Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
+);
 
-export async function resumeUserSubscriptionRenewals({
-  userId,
-}: {
-  userId: string;
-}) {
-  return setUserSubscriptionRenewals({ userId, cancelAtPeriodEnd: false });
-}
+export const resumeUserSubscriptionRenewals = Effect.fn(
+  "billing.resumeUserSubscriptionRenewals",
+)(
+  function* ({ userId }: { userId: string }) {
+    return yield* setUserSubscriptionRenewals({
+      userId,
+      cancelAtPeriodEnd: false,
+    });
+  },
+  Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
+);
 
 // Database state (subscription row, space tier) is synced by the
 // customer.subscription.deleted webhook, the same path portal
 // cancellations take.
-export async function cancelUserSubscriptions({ userId }: { userId: string }) {
-  if (!isBillingEnabled) {
-    return;
-  }
-
-  const subscriptions = await prisma.subscription.findMany({
-    where: { userId, active: true },
-    select: { id: true },
-  });
-
-  if (subscriptions.length === 0) {
-    return;
-  }
-
-  const stripe = getStripe();
-
-  for (const subscription of subscriptions) {
-    try {
-      await stripe.subscriptions.cancel(subscription.id);
-    } catch (error) {
-      if (!isStripeResourceMissingError(error)) {
-        throw error;
-      }
+export const cancelUserSubscriptions = Effect.fn(
+  "billing.cancelUserSubscriptions",
+)(
+  function* ({ userId }: { userId: string }) {
+    if (!isBillingEnabled) {
+      return;
     }
-  }
-}
 
-export async function deleteStripeCustomer({
-  customerId,
-}: {
-  customerId: string;
-}) {
-  if (!isBillingEnabled) {
-    return;
-  }
+    const subscriptions = yield* findActiveSubscriptionIds(userId);
 
-  try {
-    await getStripe().customers.del(customerId);
-  } catch (error) {
-    if (!isStripeResourceMissingError(error)) {
-      throw error;
+    if (subscriptions.length === 0) {
+      return;
     }
-  }
-}
+
+    const stripe = yield* StripeClient;
+
+    for (const subscription of subscriptions) {
+      yield* stripe
+        .request((client) => client.subscriptions.cancel(subscription.id))
+        .pipe(
+          Effect.asVoid,
+          // Already gone in Stripe: nothing left to do.
+          Effect.catchIf(
+            (error) => isStripeResourceMissingError(error.cause),
+            () => Effect.void,
+          ),
+        );
+    }
+  },
+  Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
+);
+
+export const deleteStripeCustomer = Effect.fn("billing.deleteStripeCustomer")(
+  function* ({ customerId }: { customerId: string }) {
+    if (!isBillingEnabled) {
+      return;
+    }
+
+    const stripe = yield* StripeClient;
+    yield* stripe
+      .request((client) => client.customers.del(customerId))
+      .pipe(
+        Effect.asVoid,
+        // Already gone in Stripe: nothing left to do.
+        Effect.catchIf(
+          (error) => isStripeResourceMissingError(error.cause),
+          () => Effect.void,
+        ),
+      );
+  },
+  Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
+);
