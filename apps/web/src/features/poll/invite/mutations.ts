@@ -264,10 +264,7 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
     const token = generateAccessToken();
     const inviteUrl = shortUrl(getPollInvitePath({ pollId, token }));
 
-    // A reactivated invite keeps its id and gains a second invite_sent event,
-    // so the rollback below must only touch events from this attempt.
-    const attemptStartedAt = new Date(yield* Clock.currentTimeMillis);
-    const period = startOfUtcMonth(attemptStartedAt);
+    const period = startOfUtcMonth(new Date(yield* Clock.currentTimeMillis));
     // Charged to the poll's space, whoever in it sends. A space that
     // sends its own invites is spared the meter only where nothing caps it: the
     // free allowance is a plan limit, not a reputation guard.
@@ -426,13 +423,17 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
               if (spaceId) {
                 await releaseEmailInviteSlot(tx, { spaceId, period });
               }
+              // A reactivated invite keeps its id and gains a second
+              // invite_sent event, and a later send can reactivate it again
+              // while this one is in flight. Only this attempt's link carries
+              // its token, so matching it leaves every other send's event.
               await tx.pollActivity.deleteMany({
                 where: {
                   pollId,
                   inviteId: invite.id,
                   type: "invite_sent",
                   userId,
-                  createdAt: { gte: attemptStartedAt },
+                  payload: { path: ["inviteUrl"], equals: inviteUrl },
                 },
               });
               // Matching the token as well as the id leaves a later send that
