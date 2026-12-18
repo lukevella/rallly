@@ -1504,7 +1504,7 @@ app.post(
     description: [
       "Schedules a poll on one of its options: the poll stops taking responses, its status becomes `scheduled` and the calendar event is created, as when the organizer finalizes it in the app. The poll must belong to the space associated with the API key. A poll is scheduled once; scheduling it again fails with `POLL_ALREADY_SCHEDULED`.",
       "",
-      "`notify` chooses who Rallly emails the time to: nobody (`none`, the default), every participant with an email address (`all`), or the participants you list in `notifyParticipantIds` (`selected`). The poll organizer always gets their own email with the calendar file.",
+      "`notify` chooses who Rallly emails the time to: nobody (`none`, the default), every participant with an email address (`all`), or the participants you list in `notifyParticipantIds` (`selected`). The poll organizer gets their own email with the calendar file unless `notifyOrganizer` is `false`.",
       "",
       "When the poll has a video call, the meeting is created first. If the provider fails, nothing is scheduled and the request can be retried.",
       "",
@@ -1576,6 +1576,7 @@ app.post(
         input.notify === "selected"
           ? { mode: "selected", participantIds: input.notifyParticipantIds }
           : { mode: input.notify },
+      notifyOrganizer: input.notifyOrganizer,
       source: "api",
     });
 

@@ -781,6 +781,12 @@ const optionIdField = z.string().min(1).meta({
   example: "cm5h8x2k40000q9l4f7e2d3an",
 });
 
+const notifyOrganizerField = z.boolean().default(true).meta({
+  description:
+    "Whether Rallly emails the poll organizer the booked time with a calendar file. Defaults to `true`. Set it to `false` when your own system already tells the organizer. Participant emails follow `notify` either way.",
+  example: false,
+});
+
 export const schedulePollInputSchema = z
   .union(
     [
@@ -792,6 +798,7 @@ export const schedulePollInputSchema = z
               "`none` (the default) emails nobody. `all` emails every participant with an email address at the moment the poll is scheduled, including anyone who responded after you last fetched the participants.",
             example: "all",
           }),
+          notifyOrganizer: notifyOrganizerField,
         })
         .meta({
           id: "SchedulePollNotifyAllOrNoneInput",
@@ -813,6 +820,7 @@ export const schedulePollInputSchema = z
                 "The participants to email. Every id must be a participant of the poll; participants without an email address are skipped.",
               example: ["cm5h8x2k40001q9l4a1b2c3d4"],
             }),
+          notifyOrganizer: notifyOrganizerField,
         })
         .meta({
           id: "SchedulePollNotifySelectedInput",
@@ -844,7 +852,7 @@ export const schedulePollInputSchema = z
   .meta({
     id: "SchedulePollInput",
     description:
-      '`notify` chooses who Rallly emails the chosen time to. `notifyParticipantIds` is required with `notify: "selected"` and not allowed otherwise.',
+      '`notify` chooses which participants Rallly emails the chosen time to. `notifyParticipantIds` is required with `notify: "selected"` and not allowed otherwise. `notifyOrganizer` chooses whether the organizer gets their own email.',
   });
 
 export const schedulePollSuccessResponseSchema = z

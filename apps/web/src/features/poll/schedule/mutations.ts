@@ -284,6 +284,7 @@ export async function schedulePoll({
   optionId,
   userId,
   notify,
+  notifyOrganizer = true,
   spaceId: scopeSpaceId,
   source,
 }: {
@@ -291,6 +292,8 @@ export async function schedulePoll({
   optionId: string;
   userId: string;
   notify: ScheduleNotify;
+  /** Whether the organizer gets the "Date booked" email. API callers may opt out. */
+  notifyOrganizer?: boolean;
   /** Restricts the poll to a space, for callers whose proof is the space (API keys). */
   spaceId?: AuthorizedSpaceId;
   source: "app" | "api";
@@ -714,29 +717,31 @@ export async function schedulePoll({
     timeFormat: host.timeFormat,
   });
 
-  after(async () =>
-    sendFinalizeHostEmail({
-      to: host.email,
-      locale: hostLocale,
-      branding: await getInstanceBranding(),
-      icalEvent: {
-        filename: "invite.ics",
-        method: "publish",
-        content: hostIcsContent,
-      },
-      props: {
-        name: host.name,
-        pollUrl: absoluteUrl(`/polls/${poll.id}`),
-        location: poll.location || undefined,
-        conferencing: emailConferencing,
-        title: poll.title,
-        attendees: attendees.map((p) => p.name),
-        invitedCount: budget.allowed,
-        date,
-        time,
-      },
-    }),
-  );
+  if (notifyOrganizer) {
+    after(async () =>
+      sendFinalizeHostEmail({
+        to: host.email,
+        locale: hostLocale,
+        branding: await getInstanceBranding(),
+        icalEvent: {
+          filename: "invite.ics",
+          method: "publish",
+          content: hostIcsContent,
+        },
+        props: {
+          name: host.name,
+          pollUrl: absoluteUrl(`/polls/${poll.id}`),
+          location: poll.location || undefined,
+          conferencing: emailConferencing,
+          title: poll.title,
+          attendees: attendees.map((p) => p.name),
+          invitedCount: budget.allowed,
+          date,
+          time,
+        },
+      }),
+    );
+  }
 
   scheduleQueuedEmailDelivery({ batchId: scheduledEvent.id });
 
@@ -748,6 +753,7 @@ export async function schedulePoll({
       properties: {
         source,
         notify_mode: notify.mode,
+        notify_organizer: notifyOrganizer,
         attendee_count: attendees.length,
         days_since_created: Math.trunc(
           (Date.now() - poll.createdAt.getTime()) / 86_400_000,
