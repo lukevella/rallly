@@ -1399,7 +1399,8 @@ export function AccessibleBallot({
                     so the answers keep most of the card. */}
                 {barNote ? (
                   <div className="col-start-2 [--chat-bubble-max-height:25svh]">
-                    <ChatBubble>{barNote}</ChatBubble>
+                    {/* Keyed by response, so another one is measured and collapsed afresh. */}
+                    <ChatBubble key={active.id}>{barNote}</ChatBubble>
                   </div>
                 ) : null}
               </div>
