@@ -258,14 +258,14 @@ export const addParticipant = Effect.fn("poll.participant.addParticipant")(
       }),
     );
 
-    revalidatePollPages();
+    yield* revalidatePollPages();
 
     return result;
   },
   // The page that sent a refused write is stale, so show it the poll as it
   // is now.
   Effect.tapErrorTag("ParticipantWriteRefusedError", () =>
-    Effect.sync(revalidatePollPages),
+    revalidatePollPages(),
   ),
 );
 
@@ -338,12 +338,12 @@ export const updateParticipantVotes = Effect.fn(
       }),
     );
 
-    revalidatePollPages();
+    yield* revalidatePollPages();
   },
   // The page that sent a refused write is stale, so show it the poll as it
   // is now.
   Effect.tapErrorTag("ParticipantWriteRefusedError", () =>
-    Effect.sync(revalidatePollPages),
+    revalidatePollPages(),
   ),
 );
 
@@ -392,12 +392,12 @@ export const renameParticipant = Effect.fn(
       }),
     );
 
-    revalidatePollPages();
+    yield* revalidatePollPages();
   },
   // The page that sent a refused write is stale, so show it the poll as it
   // is now.
   Effect.tapErrorTag("ParticipantWriteRefusedError", () =>
-    Effect.sync(revalidatePollPages),
+    revalidatePollPages(),
   ),
 );
 
@@ -464,12 +464,12 @@ export const deleteParticipant = Effect.fn(
       }),
     );
 
-    revalidatePollPages();
+    yield* revalidatePollPages();
   },
   // The page that sent a refused write is stale, so show it the poll as it
   // is now.
   Effect.tapErrorTag("ParticipantWriteRefusedError", () =>
-    Effect.sync(revalidatePollPages),
+    revalidatePollPages(),
   ),
 );
 

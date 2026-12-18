@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
+import { Effect } from "effect";
 import { updatePoll } from "@/features/poll/mutations";
 import type { EditOptionsPage } from "./edit-options-page";
 import { NewPollPage } from "./new-poll-page";
@@ -207,10 +208,12 @@ test.describe("floating poll time zone", () => {
       select: { id: true },
     });
     expect(
-      await updatePoll({
-        userId: host.id,
-        input: { pollId: votedPollId, timeZone: "Europe/London" },
-      }),
+      await Effect.runPromise(
+        updatePoll({
+          userId: host.id,
+          input: { pollId: votedPollId, timeZone: "Europe/London" },
+        }),
+      ),
     ).toEqual({ ok: false, error: { code: "TIME_ZONE_LOCKED_BY_VOTES" } });
 
     const after = await loadPoll(votedPollId);

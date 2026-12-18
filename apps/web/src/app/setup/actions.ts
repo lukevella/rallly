@@ -63,11 +63,13 @@ export const setupSpaceAction = authActionClient
       // Create and adopt aren't atomic: a previous submit may have created
       // the space and failed before adoption, so retries still pull
       // orphaned polls in (a no-op when there are none).
-      await adoptOrphanedPolls({
-        userId: ctx.user.id,
-        spaceId: ownedSpace.id,
-        source: "setup",
-      });
+      await runEffect(
+        adoptOrphanedPolls({
+          userId: ctx.user.id,
+          spaceId: ownedSpace.id,
+          source: "setup",
+        }),
+      );
       refresh();
       return;
     }
@@ -91,11 +93,13 @@ export const setupSpaceAction = authActionClient
 
     // Guest linking migrates polls without a space; pull them into the one
     // just created.
-    await adoptOrphanedPolls({
-      userId: ctx.user.id,
-      spaceId: space.id,
-      source: "setup",
-    });
+    await runEffect(
+      adoptOrphanedPolls({
+        userId: ctx.user.id,
+        spaceId: space.id,
+        source: "setup",
+      }),
+    );
 
     identifyGroup({
       distinctId: ctx.user.id,

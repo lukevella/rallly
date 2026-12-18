@@ -106,15 +106,13 @@ export const addComment = Effect.fn("poll.comment.addComment")(
           : new DatabaseError({ cause }),
     });
 
-    revalidatePollPages();
+    yield* revalidatePollPages();
 
     return comment;
   },
   // The page that sent a refused comment is stale, so show it the poll as it
   // is now.
-  Effect.tapErrorTag("CommentRefusedError", () =>
-    Effect.sync(revalidatePollPages),
-  ),
+  Effect.tapErrorTag("CommentRefusedError", () => revalidatePollPages()),
 );
 
 export const deleteComment = Effect.fn("poll.comment.deleteComment")(
@@ -122,6 +120,6 @@ export const deleteComment = Effect.fn("poll.comment.deleteComment")(
     yield* fromPrisma(() =>
       prisma.comment.delete({ where: { id: commentId } }),
     );
-    revalidatePollPages();
+    yield* revalidatePollPages();
   },
 );
