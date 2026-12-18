@@ -15,9 +15,11 @@ export interface TimePickerProps {
   value: string;
   /**
    * The start time when this picks an end: the end lands within the 24 hours
-   * after it, and its duration shows next to the input.
+   * after it.
    */
   after?: string;
+  /** Show the slot's duration next to an end time. */
+  showDuration?: boolean;
   /** The poll's zone; start times its clocks skip are refused. */
   timeZone?: string;
   className?: string;
@@ -29,6 +31,7 @@ const TimePicker: React.FunctionComponent<TimePickerProps> = ({
   onChange,
   className,
   after,
+  showDuration,
   timeZone,
 }) => {
   const { locale, timeFormat } = useDateTimeConfig();
@@ -56,9 +59,9 @@ const TimePicker: React.FunctionComponent<TimePickerProps> = ({
           }
         }}
       />
-      {after ? (
+      {after && showDuration ? (
         <Duration
-          className="whitespace-nowrap text-muted-foreground text-sm"
+          className="whitespace-nowrap text-muted-foreground text-xs"
           minutes={wallTimeDiffInMinutes(after, value)}
         />
       ) : null}
