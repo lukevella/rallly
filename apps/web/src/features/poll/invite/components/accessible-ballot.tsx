@@ -666,7 +666,12 @@ export function AccessibleBallot({
       setAnswersBeforeShortcut(state.answers);
       sourcesBeforeShortcut.current = answerSources.current;
     }
-    answerSources.current = {};
+    // Only the options the shortcut answers lose their source: a past time
+    // answered by hand keeps its answer, so it keeps how it was given.
+    const replaced = new Set(votable.map((option) => option.id));
+    answerSources.current = Object.fromEntries(
+      Object.entries(answerSources.current).filter(([id]) => !replaced.has(id)),
+    );
     usedMarkAll.current = true;
     capture("poll_vote:mark_all_click", { answer: vote, undo: false });
     state.setVotes(
@@ -1066,6 +1071,8 @@ export function AccessibleBallot({
                 deleteDialog.dismiss();
                 capture("poll_vote:response_delete");
                 usedMarkAll.current = false;
+                answerSources.current = {};
+                sourcesBeforeShortcut.current = null;
                 setJustSaved(null);
                 setStatus(
                   t("screenReaderAnswersDeleted", {
