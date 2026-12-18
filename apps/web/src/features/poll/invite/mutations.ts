@@ -444,16 +444,20 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
     // commit whose acknowledgement was lost records nothing twice. If the host
     // removed and re-invited the address while this email was in flight, the
     // row now carries another token: the old link is dead, so no event is
-    // published for it.
+    // published for it. Its pending event stays instead, because the email
+    // did go out and must keep counting toward the sender's daily cap.
     const recordInviteSent = fromPrisma(() =>
       prisma.$transaction(async (tx) => {
-        const { count: pending } = await tx.pollActivity.deleteMany({
-          where: pendingActivityWhere,
-        });
         const current = await tx.pollInvite.count({
           where: { id: invite.id, token, revokedAt: null },
         });
-        if (pending > 0 && current > 0) {
+        if (current === 0) {
+          return;
+        }
+        const { count: pending } = await tx.pollActivity.deleteMany({
+          where: pendingActivityWhere,
+        });
+        if (pending > 0) {
           await recordPollActivities(tx, [inviteSentActivity(invite.id)]);
         }
       }),
@@ -712,7 +716,10 @@ export const sendPollInvites = Effect.fn("pollInvite.sendPollInvites")(
 
     // Added up rather than read again: a failed read here would report
     // delivered invites as an error.
-    const sentCount = results.filter(({ reason }) => reason === null).length;
+    // A kept invite still holds its usage slot, so it counts as spent.
+    const sentCount = results.filter(
+      ({ reason }) => reason === null || reason === "sendFailedInviteKept",
+    ).length;
     return {
       ok: true,
       results,
