@@ -16,6 +16,7 @@ import { getTotalSeatsForSpace } from "@/features/space/data";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type { MemberRole } from "@/features/space/schema";
 import { toDBRole } from "@/features/space/utils";
+import { runEffect } from "@/lib/effect/run";
 
 const logger = createLogger("space/member/mutations");
 
@@ -460,10 +461,12 @@ export async function removeMember({
 
   for (const eventId of result.canceledEventIds) {
     try {
-      await sendScheduledEventCanceledEmails({
-        eventId,
-        organizer: { name: actor.name, email: actor.email },
-      });
+      await runEffect(
+        sendScheduledEventCanceledEmails({
+          eventId,
+          organizer: { name: actor.name, email: actor.email },
+        }),
+      );
     } catch (error) {
       logger.error(
         { error, eventId },

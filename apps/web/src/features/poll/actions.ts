@@ -36,6 +36,7 @@ import { isQuickCreateEnabled } from "@/features/quick-create/constants";
 import { queueReviewRequest } from "@/features/review-request/mutations";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { createSpaceContentScope } from "@/features/space/utils";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
 import {
@@ -431,10 +432,12 @@ export const bookPollAction = authActionClient
       }
     }
 
-    await queueReviewRequest({
-      userId: ctx.user.id,
-      participantCount: result.participantCount,
-    });
+    await runEffect(
+      queueReviewRequest({
+        userId: ctx.user.id,
+        participantCount: result.participantCount,
+      }),
+    );
 
     refresh();
 
