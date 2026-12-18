@@ -534,22 +534,21 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
   });
 
   for (const eventId of result.canceledEventIds) {
-    // scheduled-event is still Promise based: yield its Effect directly
-    // once its migration lands (RAL-1827).
-    yield* Effect.tryPromise(() =>
-      sendScheduledEventCanceledEmails({
-        eventId,
-        organizer: { name: actor.name, email: actor.email },
-      }),
-    ).pipe(
-      Effect.catch((error) =>
-        Effect.sync(() =>
-          logger.error(
-            { error: error.cause, eventId },
-            "Failed to send cancellation emails for a removed member's event",
-          ),
+    const logFailure = (error: unknown) =>
+      Effect.sync(() =>
+        logger.error(
+          { error, eventId },
+          "Failed to send cancellation emails for a removed member's event",
         ),
-      ),
+      );
+    // The member is already removed: a failed notification is logged, as a
+    // database error or a defect, and never fails the removal.
+    yield* sendScheduledEventCanceledEmails({
+      eventId,
+      organizer: { name: actor.name, email: actor.email },
+    }).pipe(
+      Effect.catchTag("DatabaseError", (error) => logFailure(error.cause)),
+      Effect.catchDefect(logFailure),
     );
   }
 
