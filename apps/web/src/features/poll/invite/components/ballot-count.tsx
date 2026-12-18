@@ -66,7 +66,15 @@ export function BallotCount({
   breakdown,
 }: {
   value: number;
-  breakdown?: { handle: BallotBreakdownHandle; optionId: string };
+  /**
+   * `outOfTabOrder` leaves the button to arrow keys and screen reader
+   * navigation, for a row whose Tab stop is something else.
+   */
+  breakdown?: {
+    handle: BallotBreakdownHandle;
+    optionId: string;
+    outOfTabOrder?: boolean;
+  };
 }) {
   const content = (
     <>
@@ -84,6 +92,7 @@ export function BallotCount({
       <PopoverTrigger
         handle={breakdown.handle}
         payload={breakdown.optionId}
+        tabIndex={breakdown.outOfTabOrder ? -1 : undefined}
         data-testid="ballot-tally"
         openOnHover
         render={<button type="button" />}

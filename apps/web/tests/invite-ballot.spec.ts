@@ -478,6 +478,31 @@ test.describe("invite ballot", () => {
     await context.close();
   });
 
+  test("tab moves between options and the arrows reach the count", async ({
+    browser,
+  }) => {
+    await seedPoll({ id: "ballot-spec-arrows" });
+    const { context, page } = await freshPage(browser);
+    await page.goto("/invite/ballot-spec-arrows");
+
+    const first = options(page).nth(0);
+    const second = options(page).nth(1);
+    await picker(first).focus();
+    await page.keyboard.press("Tab");
+    await expect(picker(second)).toBeFocused();
+
+    const tally = second.getByTestId("ballot-tally");
+    await page.keyboard.press("ArrowRight");
+    await expect(tally).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(tally).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(picker(second)).toBeFocused();
+    await context.close();
+  });
+
   test("only yes and no when the poll does not allow if need be", async ({
     browser,
   }) => {

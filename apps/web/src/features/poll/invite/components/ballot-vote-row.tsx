@@ -86,7 +86,6 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   const countId = `count-${optionId}`;
 
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: a click and tap shortcut; the picker inside is the keyboard path
     <fieldset
       data-testid="ballot-vote-row"
       data-vote={vote ?? "none"}
@@ -96,6 +95,27 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
         // they do their own thing.
         if ((event.target as Element).closest("button")) return;
         onVote(optionId, nextVote(vote, allowTentativeVotes), "row");
+      }}
+      // Tab moves between options, so each row is one stop; the arrows move
+      // between its mark and its count.
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        const target = event.target as Element;
+        const from = target
+          .closest("[data-testid]")
+          ?.getAttribute("data-testid");
+        const to =
+          event.key === "ArrowRight" && from === "ballot-vote-picker"
+            ? "ballot-tally"
+            : event.key === "ArrowLeft" && from === "ballot-tally"
+              ? "ballot-vote-picker"
+              : null;
+        const next = to
+          ? event.currentTarget.querySelector(`button[data-testid=${to}]`)
+          : null;
+        if (!(next instanceof HTMLElement)) return;
+        event.preventDefault();
+        next.focus();
       }}
       className={cn(
         "group relative isolate flex min-h-12.5 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 overflow-hidden rounded-control-lg border bg-card py-1.5 pr-3.5 pl-3 lg:[@media(pointer:fine)]:min-h-10 lg:[@media(pointer:fine)]:py-0",
@@ -159,7 +179,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
             breakdown={
               breakdownHandle === undefined
                 ? undefined
-                : { handle: breakdownHandle, optionId }
+                : { handle: breakdownHandle, optionId, outOfTabOrder: true }
             }
           />
         </span>
