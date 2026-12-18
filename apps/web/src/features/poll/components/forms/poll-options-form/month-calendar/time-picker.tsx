@@ -54,7 +54,9 @@ const TimePicker: React.FunctionComponent<TimePickerProps> = ({
         value={value.slice(11, 16)}
         onChange={(time) => {
           const picked = resolvePickedTime({ value, time, after, timeZone });
-          if (picked && picked !== value) {
+          // Same minute means nothing was edited, even if `value` was saved
+          // without seconds and `picked` has them.
+          if (picked && picked.slice(0, 16) !== value.slice(0, 16)) {
             onChange?.(picked);
           }
         }}

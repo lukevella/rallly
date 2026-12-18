@@ -57,11 +57,19 @@ export const removeAllOptionsForDay = (
 
 const DAY_MINUTES = 24 * 60;
 
+/** Wall times may be saved without seconds; compare them in one shape. */
+const withSeconds = (wallTime: string) =>
+  wallTime.length === 16 ? `${wallTime}:00` : wallTime;
+
 /**
- * The wall-clock time a time input's `HH:mm` lands on. A start time stays on
+ * The wall-clock time a time input's `HH:mm` lands on. Seconds the time
+ * already had are kept: they aren't editable, and dropping them would change
+ * the saved timestamp the option is identified by. A start time stays on
  * `value`'s day, and is `null` when the poll's zone skips it as its clocks
  * spring forward. An end time is the first such time after `after`, so an end
- * at or before the start rolls over to the next day.
+ * at or before the start rolls over to the next day; it takes the start's
+ * seconds so the slot stays a whole number of minutes, which is how its
+ * duration is stored.
  */
 export function resolvePickedTime({
   value,
@@ -75,15 +83,15 @@ export function resolvePickedTime({
   timeZone?: string;
 }) {
   if (after) {
-    // Carry the start's seconds so the slot stays a whole number of minutes,
-    // which is how its duration is stored.
-    const sameDay = `${after.slice(0, 10)}T${time}:${after.slice(17, 19) || "00"}`;
-    return sameDay > after
+    const start = withSeconds(after);
+    const sameDay = `${start.slice(0, 10)}T${time}${start.slice(16)}`;
+    return sameDay > start
       ? sameDay
       : addMinutesToWallTime(sameDay, DAY_MINUTES);
   }
-  const picked = `${value.slice(0, 10)}T${time}:00`;
-  if (timeZone && picked !== value && !wallTimeExists(picked, timeZone)) {
+  const current = withSeconds(value);
+  const picked = `${current.slice(0, 10)}T${time}${current.slice(16)}`;
+  if (timeZone && picked !== current && !wallTimeExists(picked, timeZone)) {
     return null;
   }
   return picked;

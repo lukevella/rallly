@@ -68,6 +68,25 @@ describe("resolvePickedTime", () => {
     ).toBe("2027-03-14T02:30:00");
   });
 
+  it("keeps a start time's seconds so restoring it restores the timestamp", () => {
+    expect(
+      resolvePickedTime({ value: "2027-03-15T09:07:30", time: "09:08" }),
+    ).toBe("2027-03-15T09:08:30");
+    expect(
+      resolvePickedTime({ value: "2027-03-15T09:08:30", time: "09:07" }),
+    ).toBe("2027-03-15T09:07:30");
+  });
+
+  it("rolls an end equal to a start saved without seconds to the next day", () => {
+    expect(
+      resolvePickedTime({
+        value: "2027-03-01T10:00",
+        time: "09:00",
+        after: "2027-03-01T09:00",
+      }),
+    ).toBe("2027-03-02T09:00:00");
+  });
+
   it("keeps an end time a whole number of minutes after a start with seconds", () => {
     expect(
       resolvePickedTime({
