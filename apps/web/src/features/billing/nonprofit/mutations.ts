@@ -1,27 +1,15 @@
 import "server-only";
 
-import { Data, Effect } from "effect";
+import { Effect } from "effect";
 import {
   NONPROFIT_COUPON_ID,
   NONPROFIT_DISCOUNT_PERCENT,
 } from "@/features/billing/nonprofit/constants";
-import { getStripe } from "@/features/billing/service";
+import { StripeClient } from "@/features/billing/service";
 import {
   isStripeErrorCode,
   isStripeResourceMissingError,
 } from "@/features/billing/utils";
-
-/** A Stripe call rejected; `cause` is the Stripe error. */
-class StripeRequestError extends Data.TaggedError("StripeRequestError")<{
-  cause: unknown;
-}> {}
-
-function stripeRequest<A>(request: () => Promise<A>) {
-  return Effect.tryPromise({
-    try: request,
-    catch: (cause) => new StripeRequestError({ cause }),
-  });
-}
 
 let couponEnsured = false;
 
@@ -41,33 +29,35 @@ export const ensureNonprofitCoupon = Effect.fn("billing.ensureNonprofitCoupon")(
       return NONPROFIT_COUPON_ID;
     }
 
-    const stripe = getStripe();
+    const stripe = yield* StripeClient;
 
-    yield* stripeRequest(() =>
-      stripe.coupons.retrieve(NONPROFIT_COUPON_ID),
-    ).pipe(
-      Effect.asVoid,
-      Effect.catchIf(
-        (error) => isStripeResourceMissingError(error.cause),
-        () =>
-          stripeRequest(() =>
-            stripe.coupons.create({
-              id: NONPROFIT_COUPON_ID,
-              percent_off: NONPROFIT_DISCOUNT_PERCENT,
-              duration: "forever",
-              name: "Nonprofit discount",
-            }),
-          ).pipe(
-            Effect.asVoid,
-            // Two processes racing on first use: the other one won.
-            Effect.catchIf(
-              (error) =>
-                isStripeErrorCode(error.cause, "resource_already_exists"),
-              () => Effect.void,
-            ),
-          ),
-      ),
-    );
+    yield* stripe
+      .request((client) => client.coupons.retrieve(NONPROFIT_COUPON_ID))
+      .pipe(
+        Effect.asVoid,
+        Effect.catchIf(
+          (error) => isStripeResourceMissingError(error.cause),
+          () =>
+            stripe
+              .request((client) =>
+                client.coupons.create({
+                  id: NONPROFIT_COUPON_ID,
+                  percent_off: NONPROFIT_DISCOUNT_PERCENT,
+                  duration: "forever",
+                  name: "Nonprofit discount",
+                }),
+              )
+              .pipe(
+                Effect.asVoid,
+                // Two processes racing on first use: the other one won.
+                Effect.catchIf(
+                  (error) =>
+                    isStripeErrorCode(error.cause, "resource_already_exists"),
+                  () => Effect.void,
+                ),
+              ),
+        ),
+      );
 
     couponEnsured = true;
     return NONPROFIT_COUPON_ID;
