@@ -75,7 +75,9 @@ export function resolvePickedTime({
   timeZone?: string;
 }) {
   if (after) {
-    const sameDay = `${after.slice(0, 10)}T${time}:00`;
+    // Carry the start's seconds so the slot stays a whole number of minutes,
+    // which is how its duration is stored.
+    const sameDay = `${after.slice(0, 10)}T${time}:${after.slice(17, 19) || "00"}`;
     return sameDay > after
       ? sameDay
       : addMinutesToWallTime(sameDay, DAY_MINUTES);

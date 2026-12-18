@@ -22,9 +22,9 @@ import {
 export type TimeInputHourCycle = 12 | 24;
 export type DayPeriod = "am" | "pm";
 
-/** Parses a 24-hour `HH:mm` string; anything else is `null`. */
+/** Parses a 24-hour `HH:mm` (or `HH:mm:ss`) string; anything else is `null`. */
 export function parseTimeString(value: string | null | undefined) {
-  const match = value ? /^(\d{1,2}):(\d{2})/.exec(value) : null;
+  const match = value ? /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(value) : null;
   if (!match) {
     return null;
   }

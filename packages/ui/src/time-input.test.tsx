@@ -60,6 +60,7 @@ describe("time string helpers", () => {
     expect(parseTimeString("23:59:00")).toEqual({ hour: 23, minute: 59 });
     expect(parseTimeString("24:00")).toBeNull();
     expect(parseTimeString("noon")).toBeNull();
+    expect(parseTimeString("09:30xyz")).toBeNull();
     expect(parseTimeString(null)).toBeNull();
   });
 

@@ -68,6 +68,16 @@ describe("resolvePickedTime", () => {
     ).toBe("2027-03-14T02:30:00");
   });
 
+  it("keeps an end time a whole number of minutes after a start with seconds", () => {
+    expect(
+      resolvePickedTime({
+        value: "2027-03-15T10:00:30",
+        time: "10:00",
+        after: "2027-03-15T09:00:30",
+      }),
+    ).toBe("2027-03-15T10:00:30");
+  });
+
   it("rolls an end time at or before the start over to the next day", () => {
     expect(
       resolvePickedTime({
