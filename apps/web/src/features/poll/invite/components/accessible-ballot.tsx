@@ -378,24 +378,6 @@ export function AccessibleBallot({
     });
 
   /** Written out in words: readers skip or mangle the en dash in a range. */
-  // With one length for every option the sidebar says it once, so each option
-  // needs only its start. A saved response still lists full ranges, as the record of it.
-  const firstDuration = ballot.options[0]?.duration ?? 0;
-  const sharedDuration =
-    !ballot.isDatePoll &&
-    firstDuration > 0 &&
-    ballot.options.every((option) => option.duration === firstDuration)
-      ? firstDuration
-      : null;
-  const votingLabel = (option: Ballot["options"][number]) =>
-    sharedDuration
-      ? t("screenReaderOptionStartLabel", {
-          defaultValue: "{date}, {start}",
-          date: date(option.startTime, "dateFull"),
-          start: time(new Date(option.startTime)),
-        })
-      : optionLabel(option);
-
   const optionLabel = (option: Ballot["options"][number]) => {
     const start = new Date(option.startTime);
     if (ballot.isDatePoll || option.duration === 0) {
@@ -862,18 +844,11 @@ export function AccessibleBallot({
       return date(option.startTime, "weekdayMonthDay");
     }
     const start = new Date(option.startTime);
-    return sharedDuration
-      ? time(start)
-      : formatDateTimeRange(
-          start,
-          new Date(start.getTime() + option.duration * 60_000),
-          {
-            preset: "time",
-            locale,
-            timeFormat,
-            timeZone: displayTimeZone,
-          },
-        );
+    return formatDateTimeRange(
+      start,
+      new Date(start.getTime() + option.duration * 60_000),
+      { preset: "time", locale, timeFormat, timeZone: displayTimeZone },
+    );
   };
 
   const dayHeading = (
@@ -1803,9 +1778,9 @@ export function AccessibleBallot({
                                     ? t("screenReaderPastOption", {
                                         defaultValue:
                                           "{option} (already passed)",
-                                        option: votingLabel(option),
+                                        option: optionLabel(option),
                                       })
-                                    : votingLabel(option)
+                                    : optionLabel(option)
                                 }
                                 label={
                                   typeof timeLabel === "string"
