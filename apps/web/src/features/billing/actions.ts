@@ -36,6 +36,7 @@ import {
   getSpaceSeatCount,
 } from "@/features/space/data";
 import { defineAbilityForMember } from "@/features/space/member/ability";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
@@ -119,7 +120,7 @@ export const upgradeToProAction = authActionClient
       getNonprofitDiscountGrantedAt(space.id),
     ]);
     const discount = buildCheckoutDiscountParams(
-      nonprofitGrantedAt ? await ensureNonprofitCoupon() : null,
+      nonprofitGrantedAt ? await runEffect(ensureNonprofitCoupon()) : null,
     );
 
     const createCheckoutSession = (checkoutCurrency?: string) =>
