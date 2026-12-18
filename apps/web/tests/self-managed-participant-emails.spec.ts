@@ -36,12 +36,12 @@ async function seedPoll({
 }
 
 async function respond(page: Page, { name, email }: Record<string, string>) {
-  const option = page
+  await page
     .getByRole("main")
-    .locator("fieldset:has(input[type=radio])")
-    .first();
-  await option.getByRole("radio", { name: "Yes", exact: true }).focus();
-  await page.keyboard.press("Space");
+    .getByTestId("ballot-vote-picker")
+    .first()
+    .focus();
+  await page.keyboard.press("1");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Name").fill(name);
   await page.getByRole("textbox", { name: "Email (optional)" }).fill(email);

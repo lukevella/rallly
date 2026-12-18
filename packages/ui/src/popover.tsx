@@ -5,13 +5,19 @@ import type * as React from "react";
 
 import { cn } from "./lib/utils";
 
-function Popover({ ...props }: PopoverPrimitive.Root.Props) {
+function Popover<Payload>({ ...props }: PopoverPrimitive.Root.Props<Payload>) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }
 
-function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
+function PopoverTrigger<Payload>({
+  ...props
+}: PopoverPrimitive.Trigger.Props<Payload>) {
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
+
+/** Lets one popover serve triggers rendered outside it, each with a payload. */
+const createPopoverHandle = PopoverPrimitive.createHandle;
+type PopoverHandle<Payload> = PopoverPrimitive.Handle<Payload>;
 
 function PopoverContent({
   className,
@@ -82,7 +88,9 @@ function PopoverDescription({
   );
 }
 
+export type { PopoverHandle };
 export {
+  createPopoverHandle,
   Popover,
   PopoverContent,
   PopoverDescription,

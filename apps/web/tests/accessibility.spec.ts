@@ -88,14 +88,14 @@ test.describe("accessibility (axe-core, WCAG 2.1 A/AA)", () => {
 
     test("desktop layout", async ({ page }) => {
       await page.goto(inviteUrl);
-      await page.getByRole("radio").first().waitFor({ state: "attached" });
+      await page.getByTestId("ballot-vote-picker").first().waitFor();
       expect(await scan(page)).toEqual([]);
     });
 
     test("mobile layout", async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 667 });
       await page.goto(inviteUrl);
-      await page.getByRole("radio").first().waitFor({ state: "attached" });
+      await page.getByTestId("ballot-vote-picker").first().waitFor();
       expect(await scan(page)).toEqual([]);
     });
   });
@@ -118,17 +118,14 @@ test.describe("accessibility (axe-core, WCAG 2.1 A/AA)", () => {
 
     test("options", async ({ page }) => {
       await page.goto(voteUrl);
-      await page.getByRole("radio").first().waitFor({ state: "attached" });
+      await page.getByTestId("ballot-vote-picker").first().waitFor();
       expect(await scan(page)).toEqual([]);
     });
 
     test("details step", async ({ page }) => {
       await page.goto(voteUrl);
-      await page
-        .getByRole("radio", { name: "Yes", exact: true })
-        .first()
-        .focus();
-      await page.keyboard.press("Space");
+      await page.getByTestId("ballot-vote-picker").first().focus();
+      await page.keyboard.press("1");
       await page.getByRole("button", { name: "Continue" }).click();
       await page.getByLabel("Name").waitFor();
       expect(await scan(page)).toEqual([]);

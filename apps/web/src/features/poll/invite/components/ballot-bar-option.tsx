@@ -2,6 +2,7 @@
 
 import { cn } from "@rallly/ui";
 import { CalendarCheckIcon } from "lucide-react";
+import type * as React from "react";
 import VoteIcon from "@/features/poll/components/vote-icon";
 import { useTranslation } from "@/i18n/client";
 import type { BallotVote } from "../types";
@@ -71,7 +72,7 @@ export function BallotBarOption({
   /** The time the organizer picked. */
   chosen?: boolean;
   /** Makes the count open who answered what. Ignored on a row that is itself a button. */
-  breakdown?: React.ReactNode;
+  breakdown?: React.ComponentProps<typeof BallotCount>["breakdown"];
 }) {
   const { t } = useTranslation();
   const answer = {

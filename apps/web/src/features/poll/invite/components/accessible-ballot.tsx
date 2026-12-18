@@ -100,6 +100,14 @@ import {
   formatTimeRangeEnds,
 } from "@/lib/datetime/format";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
+import {
+  BallotBreakdownPopover,
+  createBallotBreakdownHandle,
+} from "./ballot-count";
+import {
+  BallotVotePickerMenu,
+  createBallotVotePickerHandle,
+} from "./ballot-vote-picker";
 import type { BallotVoteSource } from "./ballot-vote-row";
 import { BallotVoteRow } from "./ballot-vote-row";
 import { VoteSummary } from "./vote-summary";
@@ -429,6 +437,42 @@ export function AccessibleBallot({
     });
   };
   const usedMarkAll = React.useRef(false);
+  // How each answer changed since the last save was last given, so a save
+  // can say whether people pick from the menu or cycle the row to get there.
+  // A shortcut's answers are left out: used_mark_all covers those. Saving
+  // changes counts only the answers that differ from the saved response, the
+  // same test that decides there is something to save.
+  const answerSources = React.useRef<Record<string, BallotVoteSource>>({});
+  const sourcesBeforeShortcut = React.useRef<Record<
+    string,
+    BallotVoteSource
+  > | null>(null);
+  const answerSourceCounts = (
+    votes: { optionId: string; type: BallotVote }[],
+    { onlyChanged }: { onlyChanged: boolean },
+  ) => {
+    const counts = {
+      answers_via_row: 0,
+      answers_via_menu: 0,
+      answers_via_key: 0,
+      if_need_be_via_row: 0,
+      if_need_be_via_menu: 0,
+      if_need_be_via_key: 0,
+    };
+    for (const vote of votes) {
+      const source = answerSources.current[vote.optionId];
+      if (!source) continue;
+      if (
+        onlyChanged &&
+        vote.type === (state.savedAnswers[vote.optionId] ?? "no")
+      ) {
+        continue;
+      }
+      counts[`answers_via_${source}`]++;
+      if (vote.type === "ifNeedBe") counts[`if_need_be_via_${source}`]++;
+    }
+    return counts;
+  };
   const trackedPast = {
     ...past,
     toggle: () => {
@@ -579,7 +623,7 @@ export function AccessibleBallot({
   const onVote = React.useCallback(
     (optionId: string, vote: BallotVote, from: BallotVoteSource) => {
       if (pendingRef.current) {
-        if (from === "radio") {
+        if (from !== "row") {
           setStatus(
             t("voteSaveInProgress", {
               defaultValue:
@@ -590,9 +634,17 @@ export function AccessibleBallot({
         return;
       }
       setAnswersBeforeShortcut(null);
+      answerSources.current[optionId] = from;
       setVote(optionId, vote);
     },
     [setVote, t],
+  );
+  // One menu for every row's mark, so a long poll doesn't mount one per row.
+  const [pickerHandle] = React.useState(createBallotVotePickerHandle);
+  const onPick = React.useCallback(
+    (optionId: string, vote: BallotVote, via: "menu" | "key") =>
+      onVote(optionId, vote, via),
+    [onVote],
   );
 
   // Turning a shortcut off puts back whatever it replaced, so pressing one by
@@ -604,6 +656,8 @@ export function AccessibleBallot({
       if (!answersBeforeShortcut) return;
       const before = answersBeforeShortcut;
       capture("poll_vote:mark_all_click", { answer: vote, undo: true });
+      answerSources.current = sourcesBeforeShortcut.current ?? {};
+      sourcesBeforeShortcut.current = null;
       state.setVotes(
         Object.fromEntries(
           votable.map((option) => [option.id, before[option.id] ?? null]),
@@ -619,7 +673,14 @@ export function AccessibleBallot({
     }
     if (!answersBeforeShortcut) {
       setAnswersBeforeShortcut(state.answers);
+      sourcesBeforeShortcut.current = answerSources.current;
     }
+    // Only the options the shortcut answers lose their source: a past time
+    // answered by hand keeps its answer, so it keeps how it was given.
+    const replaced = new Set(votable.map((option) => option.id));
+    answerSources.current = Object.fromEntries(
+      Object.entries(answerSources.current).filter(([id]) => !replaced.has(id)),
+    );
     usedMarkAll.current = true;
     capture("poll_vote:mark_all_click", { answer: vote, undo: false });
     state.setVotes(
@@ -795,10 +856,16 @@ export function AccessibleBallot({
         no_count: countOf("no"),
         used_mark_all: usedMarkAll.current,
         has_note: Boolean(String(data.get("note") ?? "").trim()),
+        ...answerSourceCounts(votes, { onlyChanged: false }),
       });
     } else {
-      capture("poll_vote:changes_save");
+      capture(
+        "poll_vote:changes_save",
+        answerSourceCounts(votes, { onlyChanged: true }),
+      );
     }
+    answerSources.current = {};
+    sourcesBeforeShortcut.current = null;
     // The next response, after this one is deleted, starts with none used.
     usedMarkAll.current = false;
     setStatus(
@@ -810,6 +877,8 @@ export function AccessibleBallot({
 
   const discardChanges = () => {
     capture("poll_vote:changes_discard");
+    answerSources.current = {};
+    sourcesBeforeShortcut.current = null;
     setErrors([]);
     setSaveError(null);
     setAnswersBeforeShortcut(null);
@@ -888,6 +957,8 @@ export function AccessibleBallot({
     ballot.tallies && !ballot.hideParticipants
       ? ballot.isDatePoll || ballot.floating
       : undefined;
+  // One popover for every count, so a long poll doesn't mount one per row.
+  const [breakdownHandle] = React.useState(createBallotBreakdownHandle);
 
   // Outside the voting form: React events cross portals, so the form in here
   // would submit that one too.
@@ -1012,6 +1083,8 @@ export function AccessibleBallot({
                 deleteDialog.dismiss();
                 capture("poll_vote:response_delete");
                 usedMarkAll.current = false;
+                answerSources.current = {};
+                sourcesBeforeShortcut.current = null;
                 setJustSaved(null);
                 setStatus(
                   t("screenReaderAnswersDeleted", {
@@ -1216,7 +1289,7 @@ export function AccessibleBallot({
           <dl className="flex flex-col gap-2.5 empty:hidden">{eventFacts}</dl>
         </div>
 
-        {/* A visual key for the icon-only answers; the radios name themselves. */}
+        {/* A visual key for the icon-only answers; the picker names them itself. */}
         {/* Only beside the options it is a key to. */}
         {ballot.canRespond && !showThanks ? (
           <div
@@ -1613,19 +1686,9 @@ export function AccessibleBallot({
                                 }
                                 total={total}
                                 breakdown={
-                                  ballot.tallies &&
-                                  breakdownFloating !== undefined ? (
-                                    <BallotOptionBreakdown
-                                      option={option}
-                                      floating={breakdownFloating}
-                                      tallies={ballot.tallies}
-                                      votes={
-                                        ballot.tallies.votes[optionId] ?? []
-                                      }
-                                      activeResponseId={state.activeResponseId}
-                                      liveVote={vote}
-                                    />
-                                  ) : undefined
+                                  breakdownFloating === undefined
+                                    ? undefined
+                                    : { handle: breakdownHandle, optionId }
                                 }
                               />
                             );
@@ -1701,8 +1764,8 @@ export function AccessibleBallot({
                   </h2>
                   <p id="availability" className="sr-only">
                     <Trans
-                      i18nKey="screenReaderInstructions"
-                      defaults="{count, plural, one {There is # option.} other {There are # options.}} Each one is a group of answers, with the date and time as its name. Anything you leave unanswered is saved as no."
+                      i18nKey="screenReaderBallotInstructions"
+                      defaults="{count, plural, one {There is # option.} other {There are # options.}} Each one is a group named by its date and time, with a button that says your answer. Press it to choose an answer from a menu. Anything you leave unanswered is saved as no."
                       values={{ count: votable.length }}
                     />
                   </p>
@@ -1817,7 +1880,12 @@ export function AccessibleBallot({
                                 total={total}
                                 tallies={ballot.tallies}
                                 activeResponseId={state.activeResponseId}
-                                breakdownFloating={breakdownFloating}
+                                breakdownHandle={
+                                  breakdownFloating === undefined
+                                    ? undefined
+                                    : breakdownHandle
+                                }
+                                pickerHandle={pickerHandle}
                                 onVote={onVote}
                               />
                             );
@@ -1826,6 +1894,7 @@ export function AccessibleBallot({
                       );
                     })}
                   </div>
+                  <BallotVotePickerMenu handle={pickerHandle} onPick={onPick} />
                 </div>
 
                 {isNew ? (
@@ -2189,6 +2258,24 @@ export function AccessibleBallot({
               </form>
             )}
             {responseDialogs}
+            {ballot.tallies && breakdownFloating !== undefined ? (
+              <BallotBreakdownPopover handle={breakdownHandle}>
+                {(optionId) => {
+                  const option = optionsById.get(optionId);
+                  if (!option || !ballot.tallies) return null;
+                  return (
+                    <BallotOptionBreakdown
+                      option={option}
+                      floating={breakdownFloating}
+                      tallies={ballot.tallies}
+                      votes={ballot.tallies.votes[optionId] ?? []}
+                      activeResponseId={state.activeResponseId}
+                      liveVote={state.answers[optionId]}
+                    />
+                  );
+                }}
+              </BallotBreakdownPopover>
+            ) : null}
           </div>
         </div>
       </div>

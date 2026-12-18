@@ -4,20 +4,16 @@ import { expect } from "@playwright/test";
 export class InvitePage {
   constructor(public readonly page: Page) {}
 
-  /** Each option is a group of radios named by its date and time. */
+  /** Each option is a group named by its date and time. */
   options() {
-    return this.page
-      .getByRole("main")
-      .locator("fieldset:has(input[type=radio])");
+    return this.page.getByRole("main").getByTestId("ballot-vote-row");
   }
 
-  /** With a mouse the radios shrink away, so answer the way a keyboard does. */
+  /** Answer the way a keyboard does: open the option's picker and choose. */
   async answer(index: number, name: "Yes" | "If need be" | "No") {
-    await this.options()
-      .nth(index)
-      .getByRole("radio", { name, exact: true })
-      .focus();
-    await this.page.keyboard.press("Space");
+    await this.options().nth(index).getByTestId("ballot-vote-picker").focus();
+    await this.page.keyboard.press("Enter");
+    await this.page.getByRole("menuitemradio", { name, exact: true }).click();
   }
 
   async addParticipant(name: string, email?: string) {

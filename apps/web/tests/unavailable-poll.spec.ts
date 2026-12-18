@@ -46,12 +46,8 @@ test.describe("unavailable poll invite page", () => {
     // refusal lands.
     await page.goto(`/invite/${poll.id}`);
     await expect(main.getByText(scamTitle).first()).toBeVisible();
-    await main
-      .locator("fieldset:has(input[type=radio])")
-      .first()
-      .getByRole("radio", { name: "Yes", exact: true })
-      .focus();
-    await page.keyboard.press("Space");
+    await main.getByTestId("ballot-vote-picker").first().focus();
+    await page.keyboard.press("1");
     await page.getByRole("button", { name: "Continue" }).click();
     await page.getByLabel("Name").fill("Victim");
 
