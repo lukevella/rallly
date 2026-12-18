@@ -185,9 +185,9 @@ function PollResultsContent({
   );
 
   const hasTimes = options.some((option) => option.duration > 0);
-  // One duration for every option is stated in the poll details, so the end
-  // time would only repeat it.
-  const showEndTime =
+  // One duration for every option is stated in the poll details, so the
+  // table would only repeat it.
+  const showDuration =
     hasTimes &&
     !options.every((option) => option.duration === options[0]?.duration);
   const bestIds = bestOptionIds(ranked);
@@ -327,7 +327,7 @@ function PollResultsContent({
             floating={floating}
             hasTimes={hasTimes}
             bestIds={bestIds}
-            showDuration={showEndTime}
+            showDuration={showDuration}
             namesPreference={namesPreference}
             onNamesPreferenceChange={setNamesPreference}
             onPick={onPick}
@@ -338,7 +338,6 @@ function PollResultsContent({
             participants={participants}
             floating={floating}
             hasTimes={hasTimes}
-            showEndTime={showEndTime}
             bestIds={bestIds}
             pickLabel={pickLabel}
             onPick={onPick}
@@ -583,30 +582,16 @@ function OptionDay({
   );
 }
 
-/**
- * Start, dash and end as three cells of the list's grid, so times align; just
- * the start when every option lasts as long.
- */
+/** Start, dash and end as three cells of the list's grid, so times align. */
 function OptionTime({
   option,
   floating,
-  showEnd,
 }: {
   option: Option;
   floating: boolean;
-  showEnd: boolean;
 }) {
   const { formatDateTime } = useDateTime();
   const zone = optionZone(option, floating);
-  if (!showEnd) {
-    return (
-      <span className="whitespace-nowrap text-end tabular-nums max-sm:text-start">
-        {option.duration > 0
-          ? formatDateTime(option.startTime, "time", zone)
-          : null}
-      </span>
-    );
-  }
   if (option.duration === 0) {
     return (
       <>
@@ -702,7 +687,6 @@ function ResultsList({
   participants,
   floating,
   hasTimes,
-  showEndTime,
   bestIds,
   pickLabel,
   onPick,
@@ -711,7 +695,6 @@ function ResultsList({
   participants: Participant[];
   floating: boolean;
   hasTimes: boolean;
-  showEndTime: boolean;
   bestIds: Set<string>;
   /** Omitted once a date can no longer be picked. */
   pickLabel?: (option: TableOption) => string;
@@ -739,11 +722,7 @@ function ResultsList({
           // Its cells join the row's grid on wider screens; on phones they
           // run inline, left aligned, across the rest of the first line.
           <span className="contents max-sm:col-[2/-1] max-sm:flex">
-            <OptionTime
-              option={option}
-              floating={floating}
-              showEnd={showEndTime}
-            />
+            <OptionTime option={option} floating={floating} />
           </span>
         ) : null}
         <div className="max-sm:col-[1/3] max-sm:row-start-2">
@@ -796,11 +775,7 @@ function ResultsList({
           // Month, then the day.
           "auto",
           "auto",
-          ...(showEndTime
-            ? ["auto", "auto", "auto"]
-            : hasTimes
-              ? ["auto"]
-              : []),
+          ...(hasTimes ? ["auto", "auto", "auto"] : []),
           "minmax(3rem,1fr)",
           "auto",
           ...(onPick ? ["auto"] : []),
