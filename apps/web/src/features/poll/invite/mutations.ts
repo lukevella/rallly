@@ -448,10 +448,13 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
     // did go out and must keep counting toward the sender's daily cap.
     const recordInviteSent = fromPrisma(() =>
       prisma.$transaction(async (tx) => {
-        const current = await tx.pollInvite.count({
-          where: { id: invite.id, token, revokedAt: null },
-        });
-        if (current === 0) {
+        // FOR UPDATE holds the row until this commits, so a revoke or
+        // re-invite cannot land between this check and the event.
+        const current = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM poll_invites
+          WHERE id = ${invite.id} AND token = ${token} AND revoked_at IS NULL
+          FOR UPDATE`;
+        if (current.length === 0) {
           return;
         }
         const { count: pending } = await tx.pollActivity.deleteMany({
