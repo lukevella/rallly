@@ -93,7 +93,7 @@ export async function sendPollInviteEmail({
   ...rest
 }: SendArgs<PollInviteEmailProps>) {
   const { t } = await createEmailI18n(locale);
-  await sendRenderedEmail({
+  return sendRenderedEmail({
     to,
     subject: t("pollInvite_subject", {
       defaultValue: "{hostName} invited you to respond to {pollTitle}",

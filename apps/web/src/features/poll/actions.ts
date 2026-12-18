@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { EmailBudgetStore } from "@/features/email-budget/service";
 import { hasPollAdminAccess } from "@/features/poll/data";
 import {
   adoptOrphanedPolls,
@@ -458,13 +459,15 @@ export const bookPollAction = authActionClient
       });
     }
 
-    const result = await schedulePoll({
-      pollId,
-      optionId,
-      userId: ctx.user.id,
-      notify,
-      source: "app",
-    });
+    const result = await runEffect(
+      schedulePoll({
+        pollId,
+        optionId,
+        userId: ctx.user.id,
+        notify,
+        source: "app",
+      }).pipe(Effect.provide(EmailBudgetStore.layer)),
+    );
 
     if (!result.ok) {
       switch (result.reason) {
