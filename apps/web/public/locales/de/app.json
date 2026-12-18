@@ -1257,7 +1257,7 @@
   "screenReaderNoteHint": "Nur der Organisator kann dies sehen",
   "screenReaderOptionCount": "{count, plural, =0 {Noch niemand hat angegeben, dass er zu dieser Zeit Zeit hat} one {# Person hat zu dieser Zeit Zeit} other {# Personen haben zu dieser Zeit Zeit}}",
   "screenReaderOptionLabel": "{date}, {start} bis {end}",
-  "screenReaderOptionStartLabel": "{date}, {start}",
+  "screenReaderOptionOvernightLabel": "{date}, {start} bis {endDate}, {end}",
   "screenReaderPastOption": "{option} (bereits vergangen)",
   "screenReaderRemoveNote": "Notiz entfernen",
   "screenReaderSaveChanges": "Änderungen speichern",

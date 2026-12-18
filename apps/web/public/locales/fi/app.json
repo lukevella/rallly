@@ -1257,7 +1257,7 @@
   "screenReaderNoteHint": "Vain järjestäjä näkee tämän",
   "screenReaderOptionCount": "{count, plural, =0 {Kukaan ei ole vielä ilmoittanut pääsevänsä tähän aikaan} one {# henkilö pääsee tähän aikaan} other {# henkilöä pääsee tähän aikaan}}",
   "screenReaderOptionLabel": "{date}, {start}–{end}",
-  "screenReaderOptionStartLabel": "{date}, {start}",
+  "screenReaderOptionOvernightLabel": "{date}, {start}–{endDate}, {end}",
   "screenReaderPastOption": "{option} (aika on jo mennyt)",
   "screenReaderRemoveNote": "Poista huomautus",
   "screenReaderSaveChanges": "Tallenna muutokset",

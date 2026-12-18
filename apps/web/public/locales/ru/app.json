@@ -1257,7 +1257,7 @@
   "screenReaderNoteHint": "Эту заметку увидит только организатор",
   "screenReaderOptionCount": "{count, plural, =0 {Пока никто не сообщил, что может прийти в это время} one {# участник может прийти в это время} few {# участника могут прийти в это время} many {# участников могут прийти в это время} other {# участника могут прийти в это время}}",
   "screenReaderOptionLabel": "{date}, с {start} до {end}",
-  "screenReaderOptionStartLabel": "{date}, {start}",
+  "screenReaderOptionOvernightLabel": "{date}, с {start} до {endDate}, {end}",
   "screenReaderPastOption": "{option} (время уже прошло)",
   "screenReaderRemoveNote": "Удалить заметку",
   "screenReaderSaveChanges": "Сохранить изменения",

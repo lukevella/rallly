@@ -1257,7 +1257,7 @@
   "screenReaderNoteHint": "Tuto poznámku uvidí pouze organizátor",
   "screenReaderOptionCount": "{count, plural, =0 {Nikdo zatím nepotvrdil, že mu tento termín vyhovuje} one {# účastník může v tomto termínu} few {# účastníci mohou v tomto termínu} many {# účastníků může v tomto termínu} other {# účastníků může v tomto termínu}}",
   "screenReaderOptionLabel": "{date}, od {start} do {end}",
-  "screenReaderOptionStartLabel": "{date}, {start}",
+  "screenReaderOptionOvernightLabel": "{date}, od {start} do {endDate}, {end}",
   "screenReaderPastOption": "{option} (již proběhlo)",
   "screenReaderRemoveNote": "Odstranit poznámku",
   "screenReaderSaveChanges": "Uložit změny",

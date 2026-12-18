@@ -1257,7 +1257,7 @@
   "screenReaderNoteHint": "只有组织者可以看到此内容",
   "screenReaderOptionCount": "{count, plural, =0 {目前还没有人表示可以参加} other {# 人可以参加}}",
   "screenReaderOptionLabel": "{date}，{start} 至 {end}",
-  "screenReaderOptionStartLabel": "{date}，{start}",
+  "screenReaderOptionOvernightLabel": "{date}，{start} 至 {endDate}，{end}",
   "screenReaderPastOption": "{option}（已过去）",
   "screenReaderRemoveNote": "移除备注",
   "screenReaderSaveChanges": "保存更改",

@@ -1257,7 +1257,7 @@
   "screenReaderNoteHint": "Tylko organizator to zobaczy",
   "screenReaderOptionCount": "{count, plural, =0 {Nikt jeszcze nie zadeklarował, że może się spotkać w tym terminie} one {# osoba może się spotkać w tym terminie} few {# osoby mogą się spotkać w tym terminie} many {# osób może się spotkać w tym terminie} other {# osoby mogą się spotkać w tym terminie}}",
   "screenReaderOptionLabel": "{date}, od {start} do {end}",
-  "screenReaderOptionStartLabel": "{date}, {start}",
+  "screenReaderOptionOvernightLabel": "{date}, od {start} do {endDate}, {end}",
   "screenReaderPastOption": "{option} (termin już minął)",
   "screenReaderRemoveNote": "Usuń notatkę",
   "screenReaderSaveChanges": "Zapisz zmiany",

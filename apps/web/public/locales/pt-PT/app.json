@@ -1257,7 +1257,7 @@
   "screenReaderNoteHint": "Apenas o organizador verá isto",
   "screenReaderOptionCount": "{count, plural, =0 {Ainda ninguém indicou que pode participar} one {# pessoa pode participar} other {# pessoas podem participar}}",
   "screenReaderOptionLabel": "{date}, das {start} às {end}",
-  "screenReaderOptionStartLabel": "{date}, {start}",
+  "screenReaderOptionOvernightLabel": "{date}, das {start} a {endDate}, às {end}",
   "screenReaderPastOption": "{option} (já passou)",
   "screenReaderRemoveNote": "Remover nota",
   "screenReaderSaveChanges": "Guardar alterações",

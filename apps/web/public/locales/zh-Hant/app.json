@@ -1257,7 +1257,7 @@
   "screenReaderNoteHint": "只有主辦人看得到這則留言",
   "screenReaderOptionCount": "{count, plural, =0 {目前沒有人表示可以參加} other {# 人可以參加}}",
   "screenReaderOptionLabel": "{date}，{start} 至 {end}",
-  "screenReaderOptionStartLabel": "{date}，{start}",
+  "screenReaderOptionOvernightLabel": "{date} {start} 至 {endDate} {end}",
   "screenReaderPastOption": "{option}（已過期）",
   "screenReaderRemoveNote": "移除留言",
   "screenReaderSaveChanges": "儲存變更",

@@ -1257,7 +1257,7 @@
   "screenReaderNoteHint": "Μόνο ο διοργανωτής θα το δει",
   "screenReaderOptionCount": "{count, plural, =0 {Κανείς δεν έχει δηλώσει ακόμη ότι μπορεί να παρευρεθεί} one {# άτομο μπορεί να παρευρεθεί} other {# άτομα μπορούν να παρευρεθούν}}",
   "screenReaderOptionLabel": "{date}, {start} έως {end}",
-  "screenReaderOptionStartLabel": "{date}, {start}",
+  "screenReaderOptionOvernightLabel": "{date}, {start} έως {endDate}, {end}",
   "screenReaderPastOption": "{option} (έχει ήδη παρέλθει)",
   "screenReaderRemoveNote": "Αφαίρεση σημείωσης",
   "screenReaderSaveChanges": "Αποθήκευση αλλαγών",

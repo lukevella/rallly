@@ -1257,7 +1257,7 @@
   "screenReaderNoteHint": "Endast organisatören ser detta",
   "screenReaderOptionCount": "{count, plural, =0 {Ingen har ännu sagt att de kan delta} one {# person kan delta} other {# personer kan delta}}",
   "screenReaderOptionLabel": "{date}, {start} till {end}",
-  "screenReaderOptionStartLabel": "{date}, {start}",
+  "screenReaderOptionOvernightLabel": "{date}, {start} till {endDate}, {end}",
   "screenReaderPastOption": "{option} (har redan passerat)",
   "screenReaderRemoveNote": "Ta bort anteckning",
   "screenReaderSaveChanges": "Spara ändringar",
