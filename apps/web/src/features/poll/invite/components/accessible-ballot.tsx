@@ -587,7 +587,7 @@ export function AccessibleBallot({
   const onVote = React.useCallback(
     (optionId: string, vote: BallotVote, from: BallotVoteSource) => {
       if (pendingRef.current) {
-        if (from === "radio") {
+        if (from === "picker") {
           setStatus(
             t("voteSaveInProgress", {
               defaultValue:
@@ -605,7 +605,7 @@ export function AccessibleBallot({
   // One menu for every row's mark, so a long poll doesn't mount one per row.
   const [pickerHandle] = React.useState(createBallotVotePickerHandle);
   const onPick = React.useCallback(
-    (optionId: string, vote: BallotVote) => onVote(optionId, vote, "radio"),
+    (optionId: string, vote: BallotVote) => onVote(optionId, vote, "picker"),
     [onVote],
   );
 
@@ -1232,7 +1232,7 @@ export function AccessibleBallot({
           <dl className="flex flex-col gap-2.5 empty:hidden">{eventFacts}</dl>
         </div>
 
-        {/* A visual key for the icon-only answers; the radios name themselves. */}
+        {/* A visual key for the icon-only answers; the picker names them itself. */}
         {/* Only beside the options it is a key to. */}
         {ballot.canRespond && !showThanks ? (
           <div
@@ -1837,11 +1837,7 @@ export function AccessibleBallot({
                       );
                     })}
                   </div>
-                  <BallotVotePickerMenu
-                    handle={pickerHandle}
-                    allowTentativeVotes={ballot.allowTentativeVotes}
-                    onPick={onPick}
-                  />
+                  <BallotVotePickerMenu handle={pickerHandle} onPick={onPick} />
                 </div>
 
                 {isNew ? (

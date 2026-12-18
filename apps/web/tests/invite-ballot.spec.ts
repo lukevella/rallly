@@ -76,19 +76,25 @@ async function seedPoll({
   });
 }
 
-/** Each option is a group of radios named by its date and time. */
+/** Each option is a group named by its date and time. */
 function options(page: Page) {
-  return page.getByRole("main").locator("fieldset:has(input[type=radio])");
+  return page.getByRole("main").getByTestId("ballot-vote-row");
 }
 
-/** With a mouse the radios shrink away, so answer the way a keyboard does. */
+/** Answer the way a keyboard does: open the option's picker and choose. */
 async function answer(option: ReturnType<typeof options>, name: string) {
-  await option.getByRole("radio", { name, exact: true }).focus();
-  await option.page().keyboard.press("Space");
+  await picker(option).focus();
+  await option.page().keyboard.press("Enter");
+  await option.page().getByRole("menuitemradio", { name, exact: true }).click();
 }
 
-function radio(option: ReturnType<typeof options>, name: string) {
-  return option.getByRole("radio", { name, exact: true });
+function picker(option: ReturnType<typeof options>) {
+  return option.getByTestId("ballot-vote-picker");
+}
+
+/** Holds when the option's picker announces this answer. */
+async function expectAnswer(option: ReturnType<typeof options>, name: string) {
+  await expect(picker(option)).toHaveAccessibleName(`Your answer: ${name}`);
 }
 
 async function addParticipant(page: Page, name: string) {
@@ -188,15 +194,15 @@ test.describe("invite ballot", () => {
     await expect(save).toHaveCount(0);
 
     const option = options(page).nth(1);
-    await expect(radio(option, "No")).toBeChecked();
+    await expectAnswer(option, "No");
     await answer(option, "Yes");
-    await expect(radio(option, "Yes")).toBeChecked();
+    await expectAnswer(option, "Yes");
     await save.click();
     await expect(changesSaved(page)).toBeVisible();
     await expect(save).toHaveCount(0);
 
     await page.reload();
-    await expect(radio(options(page).nth(1), "Yes")).toBeChecked();
+    await expectAnswer(options(page).nth(1), "Yes");
     // The notice is for the moment of saving, not for a later visit.
     await expect(changesSaved(page)).toHaveCount(0);
     await context.close();
@@ -250,7 +256,7 @@ test.describe("invite ballot", () => {
     const discard = page.getByRole("button", { name: "Discard" });
     await discard.click();
     await expect(discard).toHaveCount(0);
-    await expect(radio(options(page).nth(1), "No")).toBeChecked();
+    await expectAnswer(options(page).nth(1), "No");
     await expect(
       options(page).nth(1).getByTestId("ballot-tally"),
     ).toContainText("0 available");
@@ -332,7 +338,7 @@ test.describe("invite ballot", () => {
 
     await page.getByRole("button", { name: "View or change response" }).click();
     await expect(responseBar(page)).toContainText("Thanked");
-    await expect(radio(options(page).nth(0), "Yes")).toBeChecked();
+    await expectAnswer(options(page).nth(0), "Yes");
     await context.close();
   });
 
@@ -360,7 +366,7 @@ test.describe("invite ballot", () => {
     // The past option sorts first and stays open to change.
     const pastOption = options(page).first();
     await answer(pastOption, "Yes");
-    await expect(radio(pastOption, "Yes")).toBeChecked();
+    await expectAnswer(pastOption, "Yes");
 
     await page.getByRole("button", { name: "Show 1 past time" }).click();
     await expect(options(page)).toHaveCount(3);
@@ -416,13 +422,13 @@ test.describe("invite ballot", () => {
 
     const option = options(page).first();
     await option.click();
-    await expect(radio(option, "Yes")).toBeChecked();
+    await expectAnswer(option, "Yes");
     await option.click();
-    await expect(radio(option, "If need be")).toBeChecked();
+    await expectAnswer(option, "If need be");
     await option.click();
-    await expect(radio(option, "No")).toBeChecked();
+    await expectAnswer(option, "No");
     await option.click();
-    await expect(radio(option, "Yes")).toBeChecked();
+    await expectAnswer(option, "Yes");
     await context.close();
   });
 
@@ -434,7 +440,7 @@ test.describe("invite ballot", () => {
     const option = options(page).first();
     await option.getByTestId("ballot-vote-picker").hover();
     await page.getByRole("menuitemradio", { name: "If need be" }).click();
-    await expect(radio(option, "If need be")).toBeChecked();
+    await expectAnswer(option, "If need be");
     await expect(page.getByRole("menu")).toBeHidden();
 
     await option.getByTestId("ballot-vote-picker").click();
@@ -442,23 +448,33 @@ test.describe("invite ballot", () => {
       page.getByRole("menuitemradio", { name: "If need be" }),
     ).toBeChecked();
     await page.getByRole("menuitemradio", { name: "No" }).click();
-    await expect(radio(option, "No")).toBeChecked();
+    await expectAnswer(option, "No");
     await context.close();
   });
 
-  test("answers are a radio group a keyboard can work", async ({ browser }) => {
+  test("number keys pick an answer from the mark", async ({ browser }) => {
     await seedPoll({ id: "ballot-spec-keyboard", allowTentativeVotes: true });
     const { context, page } = await freshPage(browser);
     await page.goto("/invite/ballot-spec-keyboard");
 
     const option = options(page).first();
     await expect(option).toHaveAccessibleName(/\d/);
-    await expect(option.getByRole("radio")).toHaveCount(3);
+    await expect(picker(option)).toHaveAccessibleName("Not answered");
 
-    await answer(option, "Yes");
-    await expect(radio(option, "Yes")).toBeChecked();
-    await page.keyboard.press("ArrowRight");
-    await expect(radio(option, "If need be")).toBeChecked();
+    await picker(option).focus();
+    await page.keyboard.press("1");
+    await expectAnswer(option, "Yes");
+    await page.keyboard.press("2");
+    await expectAnswer(option, "If need be");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    // In the open menu, a number picks and closes it.
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("3");
+    await expectAnswer(option, "No");
+    await expect(page.getByRole("menu")).toBeHidden();
+    await expect(picker(option)).toBeFocused();
     await context.close();
   });
 
@@ -472,7 +488,8 @@ test.describe("invite ballot", () => {
     const { context, page } = await freshPage(browser);
     await page.goto("/invite/ballot-spec-no-tentative");
 
-    await expect(options(page).first().getByRole("radio")).toHaveCount(2);
+    await picker(options(page).first()).click();
+    await expect(page.getByRole("menuitemradio")).toHaveCount(2);
     await context.close();
   });
 
@@ -483,12 +500,11 @@ test.describe("invite ballot", () => {
     });
     const page = await context.newPage();
     await page.goto("/invite/ballot-spec-focus");
-    await page.getByRole("radio").first().waitFor({ state: "attached" });
-    await page.getByRole("radio").first().focus();
+    await page.getByTestId("ballot-vote-picker").first().focus();
     for (let stop = 0; stop < 6; stop++) {
       const focused = await page.evaluate(() => {
         const element = document.activeElement;
-        if (!(element instanceof HTMLInputElement)) {
+        if (!(element instanceof HTMLButtonElement)) {
           return null;
         }
         const box = element.getBoundingClientRect();
@@ -496,7 +512,7 @@ test.describe("invite ballot", () => {
           box.left + box.width / 2,
           box.top + box.height / 2,
         );
-        return { covered: hit !== element };
+        return { covered: !hit || !element.contains(hit) };
       });
       if (!focused) {
         break;
@@ -521,7 +537,7 @@ test.describe("invite ballot", () => {
     await help.getByRole("button", { name: "Close" }).click();
     await expect(help).toBeHidden();
 
-    await expect(radio(option, "Yes")).toBeChecked();
+    await expectAnswer(option, "Yes");
     await context.close();
   });
 
