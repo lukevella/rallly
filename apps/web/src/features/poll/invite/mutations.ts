@@ -40,6 +40,7 @@ const logger = createLogger("poll/invite/mutations");
 // DatabaseError that carries them out of `fromPrisma`.
 class InviteClaimedElsewhere extends Error {}
 class FreeLimitReached extends Error {}
+class DailyLimitReached extends Error {}
 
 /**
  * The invite email was not delivered: the send threw, or the mail transport
@@ -292,6 +293,22 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
 
     const reserved = yield* fromPrisma(() =>
       prisma.$transaction(async (tx) => {
+        if (sendsEmail) {
+          // The check before the transaction fails fast; this one holds. The
+          // lock serializes the sender's sends so each one counts the others'
+          // pending events. Taken before the allowance lock, always in this
+          // order, so two sends cannot deadlock.
+          // $executeRaw because Prisma can't deserialize the void the lock
+          // returns.
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`daily_email_invites:${userId}`}))`;
+          if (
+            (await countEmailInvitesSentToday({ db: tx, userId })) >=
+            MAX_EMAIL_INVITES_PER_DAY
+          ) {
+            throw new DailyLimitReached();
+          }
+        }
+
         let used: number | null = null;
         if (spaceId && ownerId) {
           used = await reserveEmailInviteSlot(tx, {
@@ -338,6 +355,16 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
         // published. A space that sends its own invites gets the link now.
         if (!sendsEmail) {
           await recordPollActivities(tx, [inviteSentActivity(row.id)]);
+        } else {
+          await recordPollActivities(tx, [
+            {
+              pollId,
+              type: "invite_pending",
+              userId,
+              inviteId: row.id,
+              payload: { inviteUrl },
+            },
+          ]);
         }
 
         return {
@@ -353,6 +380,12 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
       Effect.catchTag(
         "DatabaseError",
         (error): Effect.Effect<SendPollInviteResult, DatabaseError> => {
+          if (error.cause instanceof DailyLimitReached) {
+            return Effect.succeed({
+              ok: false as const,
+              reason: "dailyLimit" as const,
+            });
+          }
           if (error.cause instanceof FreeLimitReached) {
             return Effect.succeed({
               ok: false as const,
@@ -393,13 +426,24 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
       return { ok: true, invite, usage };
     }
 
+    // This attempt's pending event. A reactivated invite keeps its id, so the
+    // link (which carries this attempt's token) tells it from another send's.
+    const pendingActivityWhere = {
+      pollId,
+      inviteId: invite.id,
+      type: "invite_pending",
+      userId,
+      payload: { path: ["inviteUrl"], equals: inviteUrl },
+    } satisfies Prisma.PollActivityWhereInput;
+
     // The email is out, so the invite stands whatever happens next. A failed
     // write here loses the event (and its webhook) rather than failing a
     // send that a retry would then refuse as already invited.
     const recordInviteSent = fromPrisma(() =>
-      prisma.$transaction((tx) =>
-        recordPollActivities(tx, [inviteSentActivity(invite.id)]),
-      ),
+      prisma.$transaction(async (tx) => {
+        await tx.pollActivity.deleteMany({ where: pendingActivityWhere });
+        await recordPollActivities(tx, [inviteSentActivity(invite.id)]);
+      }),
     ).pipe(
       Effect.tap(() => Effect.sync(() => scheduleWebhookDispatch({ pollId }))),
       Effect.catchTag("DatabaseError", (error) =>
@@ -450,13 +494,14 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
           const revokedAt = new Date(yield* Clock.currentTimeMillis);
           // Undo the row and its usage slot so the list never shows an
           // invite that was never delivered. A reactivated row goes back to
-          // revoked. No invite_sent was recorded for this attempt, so there
-          // is no event to take back.
+          // revoked. No invite_sent was recorded for this attempt; its
+          // pending event goes so the daily cap gets the send back.
           return yield* fromPrisma(() =>
             prisma.$transaction(async (tx) => {
               if (spaceId) {
                 await releaseEmailInviteSlot(tx, { spaceId, period });
               }
+              await tx.pollActivity.deleteMany({ where: pendingActivityWhere });
               // Matching the token as well as the id leaves a later send that
               // re-rotated the row alone.
               if (existing) {
