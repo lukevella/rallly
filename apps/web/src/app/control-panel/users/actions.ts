@@ -63,7 +63,7 @@ export const deleteUserAction = adminActionClient
 
     await deletePostHogPerson({ distinctId: userId });
 
-    await hardDeleteUser({ userId });
+    await runEffect(hardDeleteUser({ userId }));
 
     refresh();
 
@@ -108,10 +108,12 @@ export const banUserAction = adminActionClient
       });
     }
 
-    await banUserForAbuse({
-      userId,
-      reason: reason || "Banned from the control panel",
-    });
+    await runEffect(
+      banUserForAbuse({
+        userId,
+        reason: reason || "Banned from the control panel",
+      }),
+    );
 
     refresh();
   });

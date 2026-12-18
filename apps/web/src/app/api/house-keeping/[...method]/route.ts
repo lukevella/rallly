@@ -49,7 +49,7 @@ app.use("*", async (c, next) => {
 });
 
 app.get("/delete-inactive-polls", async (c) => {
-  const markedDeleted = await deleteInactivePolls();
+  const markedDeleted = await runEffect(deleteInactivePolls());
 
   logger.info(
     { task: "delete-inactive-polls", markedDeleted },
@@ -65,7 +65,7 @@ app.get("/delete-inactive-polls", async (c) => {
 });
 
 app.get("/auto-close-polls", async (c) => {
-  const closed = await autoClosePolls();
+  const closed = await runEffect(autoClosePolls());
 
   logger.info(
     { task: "auto-close-polls", closed },
@@ -81,7 +81,7 @@ app.get("/auto-close-polls", async (c) => {
 });
 
 app.get("/remove-deleted-polls", async (c) => {
-  const totalDeletedPolls = await removeDeletedPolls();
+  const totalDeletedPolls = await runEffect(removeDeletedPolls());
 
   logger.info(
     { task: "remove-deleted-polls", deletedPolls: totalDeletedPolls },
@@ -149,7 +149,7 @@ async function removeDeletedUsers() {
 
         await deletePostHogPerson({ distinctId: user.id });
 
-        await hardDeleteUser({ userId: user.id });
+        await runEffect(hardDeleteUser({ userId: user.id }));
 
         // Personless by design — the person this event is about was just
         // erased, so it must not create or attach to a profile.
@@ -197,7 +197,7 @@ app.get("/remove-deleted-users", async (c) => {
 });
 
 app.get("/delete-orphaned-anonymous-users", async (c) => {
-  const deleted = await deleteOrphanedAnonymousUsers();
+  const deleted = await runEffect(deleteOrphanedAnonymousUsers());
 
   // Runs hourly and most runs find nothing, so stay quiet unless there was
   // work — otherwise the signal is buried in 24 no-op lines a day.

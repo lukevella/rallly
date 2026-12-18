@@ -6,6 +6,7 @@ import type { WideEvent } from "@rallly/logger";
 import { createLogger } from "@rallly/logger";
 import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
 import { nanoid } from "@rallly/utils/nanoid";
+import { Cause, Clock, Data, Effect } from "effect";
 import { revalidatePath } from "next/cache";
 import { getInstanceBranding } from "@/emails/branding";
 import { recordPollActivities } from "@/features/activity/mutations";
@@ -25,6 +26,7 @@ import {
   OpenPollLimitError,
   reportAdoptionOverLimit,
 } from "@/features/poll/limit/mutations";
+import type { OpenPollUsage } from "@/features/poll/limit/types";
 import {
   getLegacyDateOptionFixes,
   normalizeEmail,
@@ -43,7 +45,7 @@ import {
   wallTimeDiffInMinutes,
   wallTimeToInstant,
 } from "@/lib/datetime/wall-time";
-import { runEffect } from "@/lib/effect/run";
+import { fromPrisma } from "@/lib/effect/db";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
 import { createRateLimitGuard } from "@/lib/rate-limit";
@@ -53,6 +55,43 @@ import type {
   DeletePollsInput,
   UpdatePollInput,
 } from "./schema";
+
+/** No live poll has this id, or the caller cannot reach it. */
+export class PollNotFoundError extends Data.TaggedError("PollNotFoundError") {}
+
+/**
+ * The poll names a conferencing provider the account that mints its meeting
+ * has not connected: a stale form after a disconnect in another tab.
+ */
+export class ConferencingNotConnectedError extends Data.TaggedError(
+  "ConferencingNotConnectedError",
+) {}
+
+/** The poll creation or edit rate limit refused the request. */
+export class PollRateLimitedError extends Data.TaggedError(
+  "PollRateLimitedError",
+) {}
+
+/** The organizer already has as many open polls as their tier allows. */
+export class OpenPollLimitReachedError extends Data.TaggedError(
+  "OpenPollLimitReachedError",
+)<{ usage: OpenPollUsage }> {}
+
+/**
+ * A still-Promise dependency whose failure no caller branches on (moderation,
+ * the mailer, cancellation emails). A rejection becomes a defect carrying the
+ * error itself, which `runEffect` rethrows exactly as the Promise code threw
+ * it. Replaced by a direct `yield*` once the dependency is an Effect.
+ */
+function fromPromise<A>(thunk: () => PromiseLike<A>) {
+  return Effect.tryPromise({ try: thunk, catch: (cause) => cause }).pipe(
+    Effect.orDie,
+  );
+}
+
+const nowDate = Clock.currentTimeMillis.pipe(
+  Effect.map((millis) => new Date(millis)),
+);
 
 export type PollOption = {
   startTime: Date;
@@ -137,7 +176,12 @@ const toPollResponse = <
   participantCount: _count.participants,
 });
 
-export const createPoll = async ({
+/**
+ * Creates a poll for the API: options arrive as instants and the space is
+ * proven by the API key. Fails with `OpenPollLimitReachedError` when the
+ * organizer is at their open poll limit.
+ */
+export const createPoll = Effect.fn("poll.createPoll")(function* ({
   userId,
   title,
   description,
@@ -152,53 +196,68 @@ export const createPoll = async ({
   allowTentativeVotes,
   options,
   spaceId,
-}: CreatePollParams) => {
+}: CreatePollParams) {
   const kind = options.some((o) => o.duration > 0) ? "time" : "date";
 
-  const poll = await prisma.$transaction(async (tx) => {
-    await assertOpenPollCapacity(tx, { userId, spaceId });
+  const poll = yield* fromPrisma(() =>
+    prisma
+      .$transaction(async (tx) => {
+        await assertOpenPollCapacity(tx, { userId, spaceId });
 
-    const poll = await tx.poll.create({
-      data: {
-        id: nanoid(),
-        title,
-        description,
-        location,
-        conferencing,
-        // Options arrive as instants, so a poll created here is never
-        // floating. Times sent with offsets were normalized to UTC, which is
-        // then the zone they were entered in.
-        timeZone: kind === "time" ? (timeZone ?? "UTC") : timeZone,
-        displayTimeZone: kind === "time" ? displayTimeZone : null,
-        floating: false,
-        requireParticipantEmail,
-        hideParticipants,
-        hideScores,
-        disableComments,
-        allowTentativeVotes,
-        userId,
-        spaceId,
-        kind,
-        options: { createMany: { data: options } },
-      },
-      select: pollResponseSelect,
-    });
+        const poll = await tx.poll.create({
+          data: {
+            id: nanoid(),
+            title,
+            description,
+            location,
+            conferencing,
+            // Options arrive as instants, so a poll created here is never
+            // floating. Times sent with offsets were normalized to UTC,
+            // which is then the zone they were entered in.
+            timeZone: kind === "time" ? (timeZone ?? "UTC") : timeZone,
+            displayTimeZone: kind === "time" ? displayTimeZone : null,
+            floating: false,
+            requireParticipantEmail,
+            hideParticipants,
+            hideScores,
+            disableComments,
+            allowTentativeVotes,
+            userId,
+            spaceId,
+            kind,
+            options: { createMany: { data: options } },
+          },
+          select: pollResponseSelect,
+        });
 
-    await recordPollActivities(tx, [
-      {
-        pollId: poll.id,
-        type: "poll_created",
-        userId,
-        payload: { title },
-      },
-    ]);
-    scheduleWebhookDispatch({ pollId: poll.id });
+        await recordPollActivities(tx, [
+          {
+            pollId: poll.id,
+            type: "poll_created",
+            userId,
+            payload: { title },
+          },
+        ]);
+        scheduleWebhookDispatch({ pollId: poll.id });
 
-    return poll;
-  });
+        return poll;
+      })
+      // Thrown inside the transaction so it rolls back, then taken back
+      // out here as the outcome it is.
+      .catch((error) => {
+        if (error instanceof OpenPollLimitError) {
+          return error;
+        }
+        throw error;
+      }),
+  );
+
+  if (poll instanceof OpenPollLimitError) {
+    return yield* new OpenPollLimitReachedError({ usage: poll.usage });
+  }
 
   return toPollResponse(poll);
-};
+});
 
 /**
  * Closes a poll manually. Idempotent: closing an already-closed poll returns
@@ -210,7 +269,7 @@ export const createPoll = async ({
  * `userId` attributes the activity event when the actor is known; API key
  * callers act as the space rather than a user and leave it unset.
  */
-export const closePoll = async ({
+export const closePoll = Effect.fn("poll.closePoll")(function* ({
   pollId,
   spaceId,
   userId,
@@ -218,54 +277,56 @@ export const closePoll = async ({
   pollId: string;
   spaceId: AuthorizedSpaceId;
   userId?: string;
-}) => {
-  return prisma.$transaction(async (tx) => {
-    // The lock scheduling takes, so a booking that commits while this runs
-    // is seen below instead of being overwritten with "closed".
-    await tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`;
+}) {
+  return yield* fromPrisma(() =>
+    prisma.$transaction(async (tx) => {
+      // The lock scheduling takes, so a booking that commits while this runs
+      // is seen below instead of being overwritten with "closed".
+      await tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`;
 
-    const poll = await tx.poll.findFirst({
-      where: {
-        id: pollId,
-        spaceId,
-        deletedAt: null,
-      },
-      select: pollResponseSelect,
-    });
+      const poll = await tx.poll.findFirst({
+        where: {
+          id: pollId,
+          spaceId,
+          deletedAt: null,
+        },
+        select: pollResponseSelect,
+      });
 
-    if (!poll) {
-      return null;
-    }
+      if (!poll) {
+        return null;
+      }
 
-    if (poll.status === "closed" || poll.status === "scheduled") {
-      return toPollResponse(poll);
-    }
+      if (poll.status === "closed" || poll.status === "scheduled") {
+        return toPollResponse(poll);
+      }
 
-    const closedPoll = await tx.poll.update({
-      where: { id: pollId },
-      data: { status: "closed", closedReason: "manual" },
-      select: pollResponseSelect,
-    });
+      const closedPoll = await tx.poll.update({
+        where: { id: pollId },
+        data: { status: "closed", closedReason: "manual" },
+        select: pollResponseSelect,
+      });
 
-    await recordPollActivities(tx, [
-      {
-        pollId,
-        type: "poll_closed",
-        userId: userId ?? null,
-        payload: { reason: "manual" },
-      },
-    ]);
-    scheduleWebhookDispatch({ pollId: pollId });
+      await recordPollActivities(tx, [
+        {
+          pollId,
+          type: "poll_closed",
+          userId: userId ?? null,
+          payload: { reason: "manual" },
+        },
+      ]);
+      scheduleWebhookDispatch({ pollId: pollId });
 
-    return toPollResponse(closedPoll);
-  });
-};
+      return toPollResponse(closedPoll);
+    }),
+  );
+});
 
 /**
  * Muting is a per-owner notification preference, so the scope is the owner's
  * userId rather than a space.
  */
-export const setPollMuted = async ({
+export const setPollMuted = Effect.fn("poll.setPollMuted")(function* ({
   pollId,
   userId,
   muted,
@@ -273,24 +334,26 @@ export const setPollMuted = async ({
   pollId: string;
   userId: string;
   muted: boolean;
-}) => {
-  const { count } = await prisma.poll.updateMany({
-    where: {
-      id: pollId,
-      userId,
-      deletedAt: null,
-    },
-    data: { muted },
-  });
+}) {
+  const { count } = yield* fromPrisma(() =>
+    prisma.poll.updateMany({
+      where: {
+        id: pollId,
+        userId,
+        deletedAt: null,
+      },
+      data: { muted },
+    }),
+  );
 
   if (count === 0) {
     return { ok: false as const, reason: "notFound" as const };
   }
 
   return { ok: true as const };
-};
+});
 
-export const deletePoll = async ({
+export const deletePoll = Effect.fn("poll.deletePoll")(function* ({
   pollId,
   spaceId,
   userId,
@@ -304,26 +367,34 @@ export const deletePoll = async ({
   spaceId?: AuthorizedSpaceId;
   /** The actor, or null when it is unknown (API keys are not a person). */
   userId: string | null;
-}) => {
-  return prisma.$transaction(async (tx) => {
-    // Conditional so two concurrent deletes record one transition, not two.
-    const { count } = await tx.poll.updateMany({
-      where: { id: pollId, deletedAt: null, ...(spaceId ? { spaceId } : {}) },
-      data: { deleted: true, deletedAt: new Date() },
-    });
+}) {
+  const now = yield* nowDate;
 
-    if (count === 0) {
-      return null;
-    }
+  return yield* fromPrisma(() =>
+    prisma.$transaction(async (tx) => {
+      // Conditional so two concurrent deletes record one transition, not two.
+      const { count } = await tx.poll.updateMany({
+        where: {
+          id: pollId,
+          deletedAt: null,
+          ...(spaceId ? { spaceId } : {}),
+        },
+        data: { deleted: true, deletedAt: now },
+      });
 
-    await recordPollActivities(tx, [
-      { pollId, type: "poll_deleted", userId, payload: {} },
-    ]);
-    scheduleWebhookDispatch({ pollId: pollId });
+      if (count === 0) {
+        return null;
+      }
 
-    return { id: pollId };
-  });
-};
+      await recordPollActivities(tx, [
+        { pollId, type: "poll_deleted", userId, payload: {} },
+      ]);
+      scheduleWebhookDispatch({ pollId: pollId });
+
+      return { id: pollId };
+    }),
+  );
+});
 
 class MoreThanConfirmedError extends Error {
   constructor(readonly count: number) {
@@ -338,7 +409,7 @@ class MoreThanConfirmedError extends Error {
  * through: deleting more than was confirmed rolls back and returns the real
  * count to confirm instead.
  */
-export async function deletePolls({
+export const deletePolls = Effect.fn("poll.deletePolls")(function* ({
   scope,
   userId,
   selection,
@@ -365,53 +436,68 @@ export async function deletePolls({
           updatedAt: { lte: selection.asOf },
         };
 
-  try {
-    const pollIds = await prisma.$transaction(async (tx) => {
-      const polls = await tx.poll.findMany({ where, select: { id: true } });
-      if (selection.mode === "all" && polls.length > selection.confirmedCount) {
-        throw new MoreThanConfirmedError(polls.length);
-      }
-      if (polls.length === 0) {
-        return [];
-      }
-      // The write rechecks the whole filter, so a poll closed, edited or
-      // deleted by another request since the read stays as it is, and only
-      // the rows this request changed get an activity.
-      const deleted = await tx.poll.updateManyAndReturn({
-        where: { AND: [where, { id: { in: polls.map(({ id }) => id) } }] },
-        data: { deleted: true, deletedAt: new Date() },
-        select: { id: true },
-      });
-      const ids = deleted.map(({ id }) => id);
-      if (ids.length === 0) {
+  const now = yield* nowDate;
+
+  const pollIds = yield* fromPrisma(() =>
+    prisma
+      .$transaction(async (tx) => {
+        const polls = await tx.poll.findMany({ where, select: { id: true } });
+        if (
+          selection.mode === "all" &&
+          polls.length > selection.confirmedCount
+        ) {
+          throw new MoreThanConfirmedError(polls.length);
+        }
+        if (polls.length === 0) {
+          return [];
+        }
+        // The write rechecks the whole filter, so a poll closed, edited or
+        // deleted by another request since the read stays as it is, and only
+        // the rows this request changed get an activity.
+        const deleted = await tx.poll.updateManyAndReturn({
+          where: { AND: [where, { id: { in: polls.map(({ id }) => id) } }] },
+          data: { deleted: true, deletedAt: now },
+          select: { id: true },
+        });
+        const ids = deleted.map(({ id }) => id);
+        if (ids.length === 0) {
+          return ids;
+        }
+        await recordPollActivities(
+          tx,
+          ids.map((pollId) => ({
+            pollId,
+            type: "poll_deleted" as const,
+            userId,
+            payload: {},
+          })),
+        );
         return ids;
-      }
-      await recordPollActivities(
-        tx,
-        ids.map((pollId) => ({
-          pollId,
-          type: "poll_deleted" as const,
-          userId,
-          payload: {},
-        })),
-      );
-      return ids;
-    });
+      })
+      .catch((error) => {
+        if (error instanceof MoreThanConfirmedError) {
+          return error;
+        }
+        throw error;
+      }),
+  );
 
-    // Delivery is scoped to the space, so one dispatch covers every poll.
-    const [firstPollId] = pollIds;
-    if (firstPollId) {
-      scheduleWebhookDispatch({ pollId: firstPollId });
-    }
-
-    return { ok: true, count: pollIds.length } as const;
-  } catch (e) {
-    if (e instanceof MoreThanConfirmedError) {
-      return { ok: false, reason: "count_changed", count: e.count } as const;
-    }
-    throw e;
+  if (pollIds instanceof MoreThanConfirmedError) {
+    return {
+      ok: false,
+      reason: "count_changed",
+      count: pollIds.count,
+    } as const;
   }
-}
+
+  // Delivery is scoped to the space, so one dispatch covers every poll.
+  const [firstPollId] = pollIds;
+  if (firstPollId) {
+    scheduleWebhookDispatch({ pollId: firstPollId });
+  }
+
+  return { ok: true, count: pollIds.length } as const;
+});
 
 /**
  * Assigns a user's space-less polls to the given space. Guest linking can
@@ -419,37 +505,46 @@ export async function deletePolls({
  * space provisioning on sign-up, and an existing account may have lost all
  * its spaces), so every place that creates a user's space adopts them.
  */
-export async function adoptOrphanedPolls({
-  userId,
-  spaceId,
-  source,
-}: {
-  userId: string;
-  spaceId: string;
-  source: "setup" | "poll_page";
-}) {
-  const adoptedOpenCount = await countAdoptableOpenPolls({
-    userId,
-    spaceId: null,
-  });
-
-  await prisma.poll.updateMany({
-    where: {
-      userId,
-      spaceId: null,
-    },
-    data: {
-      spaceId,
-    },
-  });
-
-  await reportAdoptionOverLimit({
+export const adoptOrphanedPolls = Effect.fn("poll.adoptOrphanedPolls")(
+  function* ({
     userId,
     spaceId,
-    adoptedOpenCount,
     source,
-  });
-}
+  }: {
+    userId: string;
+    spaceId: string;
+    source: "setup" | "poll_page";
+  }) {
+    const adoptedOpenCount = yield* fromPrisma(() =>
+      countAdoptableOpenPolls({
+        userId,
+        spaceId: null,
+      }),
+    );
+
+    yield* fromPrisma(() =>
+      prisma.poll.updateMany({
+        where: {
+          userId,
+          spaceId: null,
+        },
+        data: {
+          spaceId,
+        },
+      }),
+    );
+
+    // Never rejects: it is reporting only.
+    yield* Effect.promise(() =>
+      reportAdoptionOverLimit({
+        userId,
+        spaceId,
+        adoptedOpenCount,
+        source,
+      }),
+    );
+  },
+);
 
 /**
  * Marks inactive polls as deleted. A poll is inactive when every date has
@@ -460,49 +555,54 @@ export async function adoptOrphanedPolls({
  * Only marks polls as deleted if they belong to spaces without an active
  * subscription or if they don't have a space associated with them.
  */
-export async function deleteInactivePolls() {
-  // Define the 30-day threshold once
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+export const deleteInactivePolls = Effect.fn("poll.deleteInactivePolls")(
+  function* () {
+    const now = yield* nowDate;
+    // Define the 30-day threshold once
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-  // Mark inactive polls as deleted in a single query
-  const { count: markedDeleted } = await prisma.poll.updateMany({
-    where: {
-      deleted: false,
-      // All poll dates passed at least 30 days ago
-      options: {
-        none: {
-          startTime: { gt: thirtyDaysAgo },
-        },
-      },
-      // We don't delete polls that belong to a space with an active subscription
-      OR: [
-        { spaceId: null },
-        {
-          space: {
-            tier: {
-              not: "pro",
+    // Mark inactive polls as deleted in a single query
+    const { count: markedDeleted } = yield* fromPrisma(() =>
+      prisma.poll.updateMany({
+        where: {
+          deleted: false,
+          // All poll dates passed at least 30 days ago
+          options: {
+            none: {
+              startTime: { gt: thirtyDaysAgo },
             },
           },
+          // We don't delete polls that belong to a space with an active subscription
+          OR: [
+            { spaceId: null },
+            {
+              space: {
+                tier: {
+                  not: "pro",
+                },
+              },
+            },
+          ],
+          // Poll is inactive: not edited, and no participant activity (new or
+          // updated responses) or new comments in the last 30 days
+          updatedAt: { lt: thirtyDaysAgo },
+          participants: {
+            none: { updatedAt: { gte: thirtyDaysAgo } },
+          },
+          comments: {
+            none: { createdAt: { gte: thirtyDaysAgo } },
+          },
         },
-      ],
-      // Poll is inactive: not edited, and no participant activity (new or
-      // updated responses) or new comments in the last 30 days
-      updatedAt: { lt: thirtyDaysAgo },
-      participants: {
-        none: { updatedAt: { gte: thirtyDaysAgo } },
-      },
-      comments: {
-        none: { createdAt: { gte: thirtyDaysAgo } },
-      },
-    },
-    data: {
-      deleted: true,
-      deletedAt: new Date(),
-    },
-  });
+        data: {
+          deleted: true,
+          deletedAt: now,
+        },
+      }),
+    );
 
-  return markedDeleted;
-}
+    return markedDeleted;
+  },
+);
 
 const AUTO_CLOSE_POLLS_BATCH_SIZE = 500;
 // Well inside the house-keeping route's maxDuration.
@@ -529,14 +629,14 @@ const AUTO_CLOSE_POLLS_BUDGET_MS = 120_000;
  * batch inside the webhook fan-out's overlap window. Stops starting batches
  * after `budgetMs`; any remainder is picked up by the next run.
  */
-export async function autoClosePolls({
+export const autoClosePolls = Effect.fn("poll.autoClosePolls")(function* ({
   batchSize = AUTO_CLOSE_POLLS_BATCH_SIZE,
   budgetMs = AUTO_CLOSE_POLLS_BUDGET_MS,
 }: {
   batchSize?: number;
   budgetMs?: number;
 } = {}) {
-  const startedAt = Date.now();
+  const startedAt = yield* Clock.currentTimeMillis;
   let totalClosed = 0;
 
   const isDue = Prisma.sql`
@@ -552,109 +652,124 @@ export async function autoClosePolls({
     )
   `;
 
-  const due = await prisma.$queryRaw<{ id: string }[]>`
-    SELECT p.id FROM polls p WHERE ${isDue}
-  `;
+  const due = yield* fromPrisma(
+    () => prisma.$queryRaw<{ id: string }[]>`
+      SELECT p.id FROM polls p WHERE ${isDue}
+    `,
+  );
 
   for (let i = 0; i < due.length; i += batchSize) {
-    if (Date.now() - startedAt >= budgetMs) {
+    if ((yield* Clock.currentTimeMillis) - startedAt >= budgetMs) {
       break;
     }
 
     const ids = due.slice(i, i + batchSize).map(({ id }) => id);
 
-    const closed = await prisma.$transaction(
-      async (tx) => {
-        // FOR UPDATE conflicts with the KEY SHARE lock an option insert takes
-        // on its poll, so this waits out in-flight inserts and the UPDATE's
-        // fresh snapshot sees them. Ordered so overlapping runs can't deadlock.
-        await tx.$queryRaw`
-          SELECT p.id FROM polls p
-          WHERE p.id = ANY(${ids})
-          ORDER BY p.id
-          FOR UPDATE
-        `;
+    const closed = yield* fromPrisma(() =>
+      prisma.$transaction(
+        async (tx) => {
+          // FOR UPDATE conflicts with the KEY SHARE lock an option insert
+          // takes on its poll, so this waits out in-flight inserts and the
+          // UPDATE's fresh snapshot sees them. Ordered so overlapping runs
+          // can't deadlock.
+          await tx.$queryRaw`
+            SELECT p.id FROM polls p
+            WHERE p.id = ANY(${ids})
+            ORDER BY p.id
+            FOR UPDATE
+          `;
 
-        const rows = await tx.$queryRaw<{ id: string }[]>`
-        UPDATE polls p
-        SET status = 'closed', closed_reason = 'auto'
-        WHERE p.id = ANY(${ids}) AND ${isDue}
-        RETURNING p.id
-      `;
+          const rows = await tx.$queryRaw<{ id: string }[]>`
+            UPDATE polls p
+            SET status = 'closed', closed_reason = 'auto'
+            WHERE p.id = ANY(${ids}) AND ${isDue}
+            RETURNING p.id
+          `;
 
-        await recordPollActivities(
-          tx,
-          rows.map(({ id }) => ({
-            pollId: id,
-            type: "poll_closed" as const,
-            userId: null,
-            payload: { reason: "auto" as const },
-          })),
-        );
+          await recordPollActivities(
+            tx,
+            rows.map(({ id }) => ({
+              pollId: id,
+              type: "poll_closed" as const,
+              userId: null,
+              payload: { reason: "auto" as const },
+            })),
+          );
 
-        return rows.length;
-      },
-      { timeout: 30_000 },
+          return rows.length;
+        },
+        { timeout: 30_000 },
+      ),
     );
 
     totalClosed += closed;
   }
 
   return totalClosed;
-}
+});
 
 const REMOVE_DELETED_POLLS_BATCH_SIZE = 100;
 
 /**
  * Remove polls and corresponding data that have been marked deleted for more than 7 days.
  */
-export async function removeDeletedPolls() {
-  // First get the ids of all the polls that have been marked as deleted for at least 7 days
-  let totalDeletedPolls = 0;
-  let hasMore = true;
+export const removeDeletedPolls = Effect.fn("poll.removeDeletedPolls")(
+  function* () {
+    // First get the ids of all the polls that have been marked as deleted for at least 7 days
+    let totalDeletedPolls = 0;
 
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const sevenDaysAgo = new Date(
+      (yield* Clock.currentTimeMillis) - 7 * 24 * 60 * 60 * 1000,
+    );
 
-  while (hasMore) {
-    const batch = await prisma.poll.findMany({
-      where: {
-        deleted: true,
-        deletedAt: {
-          lt: sevenDaysAgo,
-        },
-      },
-      select: { id: true },
-      take: REMOVE_DELETED_POLLS_BATCH_SIZE,
-    });
+    for (;;) {
+      const batch = yield* fromPrisma(() =>
+        prisma.poll.findMany({
+          where: {
+            deleted: true,
+            deletedAt: {
+              lt: sevenDaysAgo,
+            },
+          },
+          select: { id: true },
+          take: REMOVE_DELETED_POLLS_BATCH_SIZE,
+        }),
+      );
 
-    if (batch.length === 0) {
-      hasMore = false;
-      break;
+      if (batch.length === 0) {
+        break;
+      }
+
+      const deleted = yield* fromPrisma(() =>
+        prisma.poll.deleteMany({
+          where: {
+            id: { in: batch.map((poll) => poll.id) },
+          },
+        }),
+      );
+
+      totalDeletedPolls += deleted.count;
     }
 
-    const deleted = await prisma.poll.deleteMany({
-      where: {
-        id: { in: batch.map((poll) => poll.id) },
-      },
-    });
-
-    totalDeletedPolls += deleted.count;
-  }
-
-  return totalDeletedPolls;
-}
+    return totalDeletedPolls;
+  },
+);
 
 /**
  * The two pages that render a poll's responses and comments. Nothing they
  * read is cached, so this only makes the action response carry a fresh
  * render of the page that called it and drops the router's copy of both.
  */
-export function revalidatePollPages() {
-  // "layout" so the nested /vote route is covered too; as a "page" it
-  // would keep serving a response the viewer has just deleted.
-  revalidatePath("/invite/[urlId]", "layout");
-  revalidatePath("/(optional-space)/poll/[urlId]", "layout");
-}
+export const revalidatePollPages = Effect.fn("poll.revalidatePollPages")(
+  function* () {
+    yield* Effect.sync(() => {
+      // "layout" so the nested /vote route is covered too; as a "page" it
+      // would keep serving a response the viewer has just deleted.
+      revalidatePath("/invite/[urlId]", "layout");
+      revalidatePath("/(optional-space)/poll/[urlId]", "layout");
+    });
+  },
+);
 
 /**
  * Moves a guest's poll to the account that proved its recovery email, into
@@ -662,7 +777,7 @@ export function revalidatePollPages() {
  * on it. True when the poll already belongs to that account. False when it is
  * gone, in another account, or was created with another email.
  */
-export async function claimGuestPoll({
+export const claimGuestPoll = Effect.fn("poll.claimGuestPoll")(function* ({
   pollId,
   userId,
   email,
@@ -674,191 +789,205 @@ export async function claimGuestPoll({
   spaceId: string;
 }) {
   // A claim already made, from another tab or a back navigation, succeeds.
-  const ownsPoll = async () =>
-    !!(await prisma.poll.findFirst({
+  const ownsPoll = fromPrisma(() =>
+    prisma.poll.findFirst({
       where: { id: pollId, deleted: false, userId },
       select: { id: true },
-    }));
-  if (await ownsPoll()) {
+    }),
+  ).pipe(Effect.map((poll) => !!poll));
+
+  if (yield* ownsPoll) {
     return true;
   }
 
-  const claimed = await prisma.$transaction(async (tx) => {
-    const poll = await tx.poll.findFirst({
-      where: {
-        id: pollId,
-        deleted: false,
-        user: { isAnonymous: true },
-        recoveryEmail: { equals: email, mode: "insensitive" },
-      },
-      select: { userId: true, status: true },
-    });
+  const claimed = yield* fromPrisma(() =>
+    prisma.$transaction(async (tx) => {
+      const poll = await tx.poll.findFirst({
+        where: {
+          id: pollId,
+          deleted: false,
+          user: { isAnonymous: true },
+          recoveryEmail: { equals: email, mode: "insensitive" },
+        },
+        select: { userId: true, status: true },
+      });
 
-    if (!poll?.userId) {
-      return null;
-    }
-    const guestId = poll.userId;
+      if (!poll?.userId) {
+        return null;
+      }
+      const guestId = poll.userId;
 
-    // Guarded on the guest still owning it, so a concurrent claim moves
-    // nothing twice.
-    const { count } = await tx.poll.updateMany({
-      where: { id: pollId, userId: guestId, deleted: false },
-      data: { userId, spaceId },
-    });
-    if (count === 0) {
-      return null;
-    }
+      // Guarded on the guest still owning it, so a concurrent claim moves
+      // nothing twice.
+      const { count } = await tx.poll.updateMany({
+        where: { id: pollId, userId: guestId, deleted: false },
+        data: { userId, spaceId },
+      });
+      if (count === 0) {
+        return null;
+      }
 
-    await Promise.all([
-      tx.participant.updateMany({
-        where: { pollId, userId: guestId },
-        data: { userId },
-      }),
-      tx.comment.updateMany({
-        where: { pollId, userId: guestId },
-        data: { userId },
-      }),
-      tx.pollActivity.updateMany({
-        where: { pollId, userId: guestId },
-        data: { userId },
-      }),
-    ]);
+      await Promise.all([
+        tx.participant.updateMany({
+          where: { pollId, userId: guestId },
+          data: { userId },
+        }),
+        tx.comment.updateMany({
+          where: { pollId, userId: guestId },
+          data: { userId },
+        }),
+        tx.pollActivity.updateMany({
+          where: { pollId, userId: guestId },
+          data: { userId },
+        }),
+      ]);
 
-    return { adoptedOpenCount: poll.status === "open" ? 1 : 0 };
-  });
+      return { adoptedOpenCount: poll.status === "open" ? 1 : 0 };
+    }),
+  );
 
   if (!claimed) {
     // Another tab's claim may have landed between the check and the move.
-    return ownsPoll();
+    return yield* ownsPoll;
   }
 
-  await reportAdoptionOverLimit({
-    userId,
-    spaceId,
-    adoptedOpenCount: claimed.adoptedOpenCount,
-    source: "claim",
-  });
+  // Never rejects: it is reporting only.
+  yield* Effect.promise(() =>
+    reportAdoptionOverLimit({
+      userId,
+      spaceId,
+      adoptedOpenCount: claimed.adoptedOpenCount,
+      source: "claim",
+    }),
+  );
 
   return true;
-}
+});
 
 /**
  * Creates a poll from the web form: option times arrive as wall times in the
  * poll's entry zone, the creator may be a guest (no space), and a guest's
  * recovery email is kept. The API creates polls through `createPoll`.
  */
-export async function createPollFromForm({
-  userId,
-  isGuest,
-  spaceId,
-  input,
-}: {
-  userId: string;
-  isGuest: boolean;
-  spaceId: AuthorizedSpaceId | null;
-  input: CreatePollInput;
-}) {
-  const createdTimes = toCreatedPollTimes({
-    options: input.options,
-    timeZone: input.timeZone,
-    displayTimeZone: input.displayTimeZone,
-  });
-  if (!createdTimes) {
-    return {
-      ok: false as const,
-      error: { code: "TIME_ZONE_REQUIRED" as const },
-    };
-  }
-  const {
-    kind,
-    timeZone,
-    displayTimeZone,
-    options: optionsData,
-  } = createdTimes;
-  const pollId = nanoid();
-  const { title } = input;
-
-  const poll = await prisma
-    .$transaction(async (tx) => {
-      await assertOpenPollCapacity(tx, {
-        userId,
-        spaceId,
-      });
-
-      const poll = await tx.poll.create({
-        include: {
-          options: {
-            select: {
-              id: true,
-            },
-          },
-        },
-        data: {
-          id: pollId,
-          title,
-          timeZone,
-          displayTimeZone,
-          location: input.location,
-          conferencing: input.conferencing,
-          description: input.description,
-          userId,
-          kind,
-          options: {
-            createMany: {
-              data: optionsData,
-            },
-          },
-          hideParticipants: input.hideParticipants,
-          disableComments: input.disableComments,
-          allowTentativeVotes: input.allowTentativeVotes,
-          hideScores: input.hideScores,
-          requireParticipantEmail: input.requireParticipantEmail,
-          recoveryEmail:
-            isGuest && input.recoveryEmail
-              ? normalizeEmail(input.recoveryEmail)
-              : null,
-          spaceId,
-        },
-      });
-
-      await recordPollActivities(tx, [
-        {
-          pollId,
-          type: "poll_created",
-          userId,
-          payload: { title },
-        },
-      ]);
-      scheduleWebhookDispatch({ pollId });
-
-      return poll;
-    })
-    .catch((error) => {
-      if (error instanceof OpenPollLimitError) {
-        return error;
-      }
-      throw error;
+export const createPollFromForm = Effect.fn("poll.createPollFromForm")(
+  function* ({
+    userId,
+    isGuest,
+    spaceId,
+    input,
+  }: {
+    userId: string;
+    isGuest: boolean;
+    spaceId: AuthorizedSpaceId | null;
+    input: CreatePollInput;
+  }) {
+    const createdTimes = toCreatedPollTimes({
+      options: input.options,
+      timeZone: input.timeZone,
+      displayTimeZone: input.displayTimeZone,
     });
+    if (!createdTimes) {
+      return {
+        ok: false as const,
+        error: { code: "TIME_ZONE_REQUIRED" as const },
+      };
+    }
+    const {
+      kind,
+      timeZone,
+      displayTimeZone,
+      options: optionsData,
+    } = createdTimes;
+    const pollId = nanoid();
+    const { title } = input;
 
-  if (poll instanceof OpenPollLimitError) {
-    return {
-      ok: false as const,
-      error: {
-        code: "OPEN_POLL_LIMIT_REACHED" as const,
-        usage: poll.usage,
-      },
-    };
-  }
+    const poll = yield* fromPrisma(() =>
+      prisma
+        .$transaction(async (tx) => {
+          await assertOpenPollCapacity(tx, {
+            userId,
+            spaceId,
+          });
 
-  return { ok: true as const, poll, kind, displayTimeZone };
-}
+          const poll = await tx.poll.create({
+            include: {
+              options: {
+                select: {
+                  id: true,
+                },
+              },
+            },
+            data: {
+              id: pollId,
+              title,
+              timeZone,
+              displayTimeZone,
+              location: input.location,
+              conferencing: input.conferencing,
+              description: input.description,
+              userId,
+              kind,
+              options: {
+                createMany: {
+                  data: optionsData,
+                },
+              },
+              hideParticipants: input.hideParticipants,
+              disableComments: input.disableComments,
+              allowTentativeVotes: input.allowTentativeVotes,
+              hideScores: input.hideScores,
+              requireParticipantEmail: input.requireParticipantEmail,
+              recoveryEmail:
+                isGuest && input.recoveryEmail
+                  ? normalizeEmail(input.recoveryEmail)
+                  : null,
+              spaceId,
+            },
+          });
+
+          await recordPollActivities(tx, [
+            {
+              pollId,
+              type: "poll_created",
+              userId,
+              payload: { title },
+            },
+          ]);
+          scheduleWebhookDispatch({ pollId });
+
+          return poll;
+        })
+        // Thrown inside the transaction so it rolls back, then returned as
+        // the outcome it is: the form explains the limit.
+        .catch((error) => {
+          if (error instanceof OpenPollLimitError) {
+            return error;
+          }
+          throw error;
+        }),
+    );
+
+    if (poll instanceof OpenPollLimitError) {
+      return {
+        ok: false as const,
+        error: {
+          code: "OPEN_POLL_LIMIT_REACHED" as const,
+          usage: poll.usage,
+        },
+      };
+    }
+
+    return { ok: true as const, poll, kind, displayTimeZone };
+  },
+);
 
 // Mirrors the auto-close-polls house-keeping task: an option ends at
 // start + duration, with all-day options (duration 0) treated as 24h.
-const optionEndsInFuture = (option: { startTime: Date; duration: number }) =>
-  option.startTime.getTime() +
-    (option.duration === 0 ? 24 * 60 : option.duration) * 60_000 >
-  Date.now();
+const optionEndsAfter =
+  (now: number) => (option: { startTime: Date; duration: number }) =>
+    option.startTime.getTime() +
+      (option.duration === 0 ? 24 * 60 : option.duration) * 60_000 >
+    now;
 
 const toOptionSnapshot = (option: {
   id: string;
@@ -891,7 +1020,7 @@ class UpdatePollRejectedError extends Error {
  * a future option. Returns null when the poll is gone, and the poll as saved
  * on success.
  */
-export async function updatePoll({
+export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
   userId,
   input,
 }: {
@@ -899,320 +1028,325 @@ export async function updatePoll({
   input: UpdatePollInput;
 }) {
   const { pollId, conferencing } = input;
+  // Read at the reopen decision, under the poll lock: an option that ends
+  // while the edit waits for the lock must not reopen the poll.
+  const clock = yield* Clock.Clock;
 
   // Set inside the transaction: once it commits, a concurrent edit can
   // change the setting before any later read.
   let savedRequireEmail: boolean | undefined;
 
-  const result = await prisma
-    .$transaction(async (tx) => {
-      // Lock the poll row for the rest of the transaction. Concurrent edits
-      // then queue, so each reads the values the previous one committed and
-      // records the right previous value. It is also the lock vote writes
-      // take, which the tentative vote check below relies on.
-      await tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`;
+  const result = yield* fromPrisma(() =>
+    prisma
+      .$transaction(async (tx) => {
+        // Lock the poll row for the rest of the transaction. Concurrent edits
+        // then queue, so each reads the values the previous one committed and
+        // records the right previous value. It is also the lock vote writes
+        // take, which the tentative vote check below relies on.
+        await tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`;
 
-      // Prior persisted values, read before the update so poll_updated is
-      // recorded only when a detail or setting actually changes (the edit
-      // forms always send some fields, e.g. timeZone on option-only edits).
-      const prior = await tx.poll.findUnique({
-        where: { id: pollId },
-        select: {
-          title: true,
-          location: true,
-          conferencing: true,
-          description: true,
-          timeZone: true,
-          displayTimeZone: true,
-          floating: true,
-          hideParticipants: true,
-          hideScores: true,
-          disableComments: true,
-          allowTentativeVotes: true,
-          requireParticipantEmail: true,
-          status: true,
-          closedReason: true,
-          userId: true,
-          spaceId: true,
-        },
-      });
-
-      if (!prior) {
-        return null;
-      }
-
-      const entryTimeZone = resolveEditEntryTimeZone({
-        priorTimeZone: prior.timeZone,
-        inputTimeZone: input.timeZone,
-      });
-
-      const newOptions =
-        input.optionsToAdd?.map((optionValue) => {
-          const [start, end] = optionValue.split("/");
-
-          if (end) {
-            return {
-              startTime: wallTimeToInstant(start, entryTimeZone ?? "UTC"),
-              duration: wallTimeDiffInMinutes(start, end),
-              pollId,
-            };
-          } else {
-            return {
-              startTime: wallTimeToInstant(start, "UTC"),
-              duration: 0,
-              pollId,
-            };
-          }
-        }) ?? [];
-
-      // Turning the tentative option off would strand votes already cast as
-      // "if need be": they stay valid and visible, but their owner could no
-      // longer re-save that response, since the vote type is then rejected.
-      // Locked only in that direction and only when such votes exist, so a
-      // poll whose responses are all yes/no can still be switched, and an
-      // organizer who turned it off can always turn it back on.
-      if (input.allowTentativeVotes === false && prior.allowTentativeVotes) {
-        // The row lock taken above makes a tentative vote committing
-        // concurrently either land before this count sees it or wait and
-        // then fail its own check.
-        const tentativeVoteCount = await tx.vote.count({
-          where: { pollId, type: "ifNeedBe" },
-        });
-
-        if (tentativeVoteCount > 0) {
-          throw new UpdatePollRejectedError("TENTATIVE_VOTES_IN_USE");
-        }
-      }
-
-      // Reopen an auto-closed poll when new future dates are added. Manually
-      // closed polls stay closed — that was the organizer's decision. The
-      // transition is conditional so concurrent modifies can't both record
-      // a poll_reopened event. An organizer at the active poll limit keeps
-      // the edit but not the reopen; reopening by hand explains the limit.
-      let reopened = false;
-      if (
-        newOptions.some(optionEndsInFuture) &&
-        prior.status === "closed" &&
-        prior.closedReason === "auto" &&
-        (!prior.userId ||
-          (
-            await checkOpenPollCapacity(tx, {
-              userId: prior.userId,
-              spaceId: prior.spaceId,
-            })
-          ).ok)
-      ) {
-        const { count } = await tx.poll.updateMany({
-          where: { id: pollId, status: "closed", closedReason: "auto" },
-          data: { status: "open", closedReason: null },
-        });
-        reopened = count === 1;
-      }
-
-      // Snapshot before the delete: option_deleted events carry the dates
-      // they removed, since the rows are gone once the activity renders.
-      const deletedOptions =
-        input.optionsToDelete && input.optionsToDelete.length > 0
-          ? await tx.option.findMany({
-              where: {
-                pollId,
-                id: {
-                  in: input.optionsToDelete,
-                },
-              },
-              select: { id: true, startTime: true, duration: true },
-            })
-          : [];
-
-      if (deletedOptions.length > 0) {
-        await tx.option.deleteMany({
-          where: {
-            pollId,
-            id: {
-              in: deletedOptions.map((option) => option.id),
-            },
+        // Prior persisted values, read before the update so poll_updated is
+        // recorded only when a detail or setting actually changes (the edit
+        // forms always send some fields, e.g. timeZone on option-only edits).
+        const prior = await tx.poll.findUnique({
+          where: { id: pollId },
+          select: {
+            title: true,
+            location: true,
+            conferencing: true,
+            description: true,
+            timeZone: true,
+            displayTimeZone: true,
+            floating: true,
+            hideParticipants: true,
+            hideScores: true,
+            disableComments: true,
+            allowTentativeVotes: true,
+            requireParticipantEmail: true,
+            status: true,
+            closedReason: true,
+            userId: true,
+            spaceId: true,
           },
         });
-      }
 
-      const addedOptions =
-        newOptions.length > 0
-          ? await tx.option.createManyAndReturn({
-              data: newOptions,
-              select: { id: true, startTime: true, duration: true },
-            })
-          : [];
-
-      const remainingOptions = await tx.option.count({ where: { pollId } });
-      if (remainingOptions === 0) {
-        throw new UpdatePollRejectedError("NO_OPTIONS");
-      }
-
-      const maxDuration = await tx.option.aggregate({
-        where: { pollId },
-        _max: { duration: true },
-      });
-      const kind = (maxDuration._max.duration ?? 0) > 0 ? "time" : "date";
-
-      const zones = resolveEditedPollZones({
-        kind,
-        prior,
-        input: {
-          timeZone: input.timeZone,
-          displayTimeZone: input.displayTimeZone,
-        },
-      });
-      if (!zones) {
-        throw new UpdatePollRejectedError("TIME_ZONE_REQUIRED");
-      }
-      if (zones.endsFloating) {
-        // Counted after the option edits above, so only votes that would
-        // move to another instant block it. The row lock keeps a vote from
-        // committing in between.
-        const voteCount = await tx.vote.count({ where: { pollId } });
-        if (voteCount > 0) {
-          throw new UpdatePollRejectedError("TIME_ZONE_LOCKED_BY_VOTES");
+        if (!prior) {
+          return null;
         }
-      }
-      const nextTimeZone = zones.timeZone;
 
-      if (kind === "date") {
-        const dateOptions = await tx.option.findMany({
-          where: { pollId },
-          select: { id: true, startTime: true, duration: true },
+        const entryTimeZone = resolveEditEntryTimeZone({
+          priorTimeZone: prior.timeZone,
+          inputTimeZone: input.timeZone,
         });
-        for (const fix of getLegacyDateOptionFixes(
-          dateOptions,
-          prior.timeZone,
-        )) {
-          await tx.option.update({
-            where: { id: fix.id },
-            data: { startTime: fix.startTime },
+
+        const newOptions =
+          input.optionsToAdd?.map((optionValue) => {
+            const [start, end] = optionValue.split("/");
+
+            if (end) {
+              return {
+                startTime: wallTimeToInstant(start, entryTimeZone ?? "UTC"),
+                duration: wallTimeDiffInMinutes(start, end),
+                pollId,
+              };
+            } else {
+              return {
+                startTime: wallTimeToInstant(start, "UTC"),
+                duration: 0,
+                pollId,
+              };
+            }
+          }) ?? [];
+
+        // Turning the tentative option off would strand votes already cast as
+        // "if need be": they stay valid and visible, but their owner could no
+        // longer re-save that response, since the vote type is then rejected.
+        // Locked only in that direction and only when such votes exist, so a
+        // poll whose responses are all yes/no can still be switched, and an
+        // organizer who turned it off can always turn it back on.
+        if (input.allowTentativeVotes === false && prior.allowTentativeVotes) {
+          // The row lock taken above makes a tentative vote committing
+          // concurrently either land before this count sees it or wait and
+          // then fail its own check.
+          const tentativeVoteCount = await tx.vote.count({
+            where: { pollId, type: "ifNeedBe" },
+          });
+
+          if (tentativeVoteCount > 0) {
+            throw new UpdatePollRejectedError("TENTATIVE_VOTES_IN_USE");
+          }
+        }
+
+        // Reopen an auto-closed poll when new future dates are added. Manually
+        // closed polls stay closed — that was the organizer's decision. The
+        // transition is conditional so concurrent modifies can't both record
+        // a poll_reopened event. An organizer at the active poll limit keeps
+        // the edit but not the reopen; reopening by hand explains the limit.
+        let reopened = false;
+        if (
+          newOptions.some(optionEndsAfter(clock.currentTimeMillisUnsafe())) &&
+          prior.status === "closed" &&
+          prior.closedReason === "auto" &&
+          (!prior.userId ||
+            (
+              await checkOpenPollCapacity(tx, {
+                userId: prior.userId,
+                spaceId: prior.spaceId,
+              })
+            ).ok)
+        ) {
+          const { count } = await tx.poll.updateMany({
+            where: { id: pollId, status: "closed", closedReason: "auto" },
+            data: { status: "open", closedReason: null },
+          });
+          reopened = count === 1;
+        }
+
+        // Snapshot before the delete: option_deleted events carry the dates
+        // they removed, since the rows are gone once the activity renders.
+        const deletedOptions =
+          input.optionsToDelete && input.optionsToDelete.length > 0
+            ? await tx.option.findMany({
+                where: {
+                  pollId,
+                  id: {
+                    in: input.optionsToDelete,
+                  },
+                },
+                select: { id: true, startTime: true, duration: true },
+              })
+            : [];
+
+        if (deletedOptions.length > 0) {
+          await tx.option.deleteMany({
+            where: {
+              pollId,
+              id: {
+                in: deletedOptions.map((option) => option.id),
+              },
+            },
           });
         }
-      }
 
-      // Conditional on status so a booking that lands after the caller's
-      // check rolls this edit back instead of it silently missing the event.
-      const { count: updated } = await tx.poll.updateMany({
-        where: {
-          id: pollId,
-          status: { not: "scheduled" },
-        },
-        data: {
-          title: input.title,
-          location: input.location,
-          conferencing: conferencing === null ? Prisma.DbNull : conferencing,
-          description: input.description,
-          timeZone: zones.timeZone,
-          displayTimeZone: zones.displayTimeZone,
-          floating: zones.floating,
-          hideScores: input.hideScores,
-          hideParticipants: input.hideParticipants,
-          disableComments: input.disableComments,
-          allowTentativeVotes: input.allowTentativeVotes,
-          requireParticipantEmail: input.requireParticipantEmail,
+        const addedOptions =
+          newOptions.length > 0
+            ? await tx.option.createManyAndReturn({
+                data: newOptions,
+                select: { id: true, startTime: true, duration: true },
+              })
+            : [];
+
+        const remainingOptions = await tx.option.count({ where: { pollId } });
+        if (remainingOptions === 0) {
+          throw new UpdatePollRejectedError("NO_OPTIONS");
+        }
+
+        const maxDuration = await tx.option.aggregate({
+          where: { pollId },
+          _max: { duration: true },
+        });
+        const kind = (maxDuration._max.duration ?? 0) > 0 ? "time" : "date";
+
+        const zones = resolveEditedPollZones({
           kind,
-        },
-      });
+          prior,
+          input: {
+            timeZone: input.timeZone,
+            displayTimeZone: input.displayTimeZone,
+          },
+        });
+        if (!zones) {
+          throw new UpdatePollRejectedError("TIME_ZONE_REQUIRED");
+        }
+        if (zones.endsFloating) {
+          // Counted after the option edits above, so only votes that would
+          // move to another instant block it. The row lock keeps a vote from
+          // committing in between.
+          const voteCount = await tx.vote.count({ where: { pollId } });
+          if (voteCount > 0) {
+            throw new UpdatePollRejectedError("TIME_ZONE_LOCKED_BY_VOTES");
+          }
+        }
+        const nextTimeZone = zones.timeZone;
 
-      if (updated === 0) {
-        throw new UpdatePollRejectedError("POLL_SCHEDULED");
-      }
+        if (kind === "date") {
+          const dateOptions = await tx.option.findMany({
+            where: { pollId },
+            select: { id: true, startTime: true, duration: true },
+          });
+          for (const fix of getLegacyDateOptionFixes(
+            dateOptions,
+            prior.timeZone,
+          )) {
+            await tx.option.update({
+              where: { id: fix.id },
+              data: { startTime: fix.startTime },
+            });
+          }
+        }
 
-      const changes = getPollChanges({
-        prior: {
-          title: prior.title,
-          description: prior.description,
-          location: prior.location,
-          conferencing: parsePollConferencing(prior.conferencing, {
-            pollId,
-          }),
-          timeZone: zones.activity.from,
-          hideParticipants: prior.hideParticipants,
-          hideScores: prior.hideScores,
-          disableComments: prior.disableComments,
-          allowTentativeVotes: prior.allowTentativeVotes,
-          requireParticipantEmail: prior.requireParticipantEmail,
-        },
-        next: {
-          title: input.title,
-          description: input.description,
-          location: input.location,
-          conferencing,
-          timeZone: zones.activity.to,
-          hideParticipants: input.hideParticipants,
-          hideScores: input.hideScores,
-          disableComments: input.disableComments,
-          allowTentativeVotes: input.allowTentativeVotes,
-          requireParticipantEmail: input.requireParticipantEmail,
-        },
-      });
+        // Conditional on status so a booking that lands after the caller's
+        // check rolls this edit back instead of it silently missing the event.
+        const { count: updated } = await tx.poll.updateMany({
+          where: {
+            id: pollId,
+            status: { not: "scheduled" },
+          },
+          data: {
+            title: input.title,
+            location: input.location,
+            conferencing: conferencing === null ? Prisma.DbNull : conferencing,
+            description: input.description,
+            timeZone: zones.timeZone,
+            displayTimeZone: zones.displayTimeZone,
+            floating: zones.floating,
+            hideScores: input.hideScores,
+            hideParticipants: input.hideParticipants,
+            disableComments: input.disableComments,
+            allowTentativeVotes: input.allowTentativeVotes,
+            requireParticipantEmail: input.requireParticipantEmail,
+            kind,
+          },
+        });
 
-      savedRequireEmail = changes.some(
-        (change) => change.field === "requireParticipantEmail",
-      )
-        ? input.requireParticipantEmail
-        : undefined;
+        if (updated === 0) {
+          throw new UpdatePollRejectedError("POLL_SCHEDULED");
+        }
 
-      await recordPollActivities(tx, [
-        ...(deletedOptions.length > 0
-          ? [
-              {
-                pollId,
-                type: "options_deleted" as const,
-                userId,
-                payload: {
-                  options: deletedOptions.map(toOptionSnapshot),
-                  timeZone: prior.timeZone,
+        const changes = getPollChanges({
+          prior: {
+            title: prior.title,
+            description: prior.description,
+            location: prior.location,
+            conferencing: parsePollConferencing(prior.conferencing, {
+              pollId,
+            }),
+            timeZone: zones.activity.from,
+            hideParticipants: prior.hideParticipants,
+            hideScores: prior.hideScores,
+            disableComments: prior.disableComments,
+            allowTentativeVotes: prior.allowTentativeVotes,
+            requireParticipantEmail: prior.requireParticipantEmail,
+          },
+          next: {
+            title: input.title,
+            description: input.description,
+            location: input.location,
+            conferencing,
+            timeZone: zones.activity.to,
+            hideParticipants: input.hideParticipants,
+            hideScores: input.hideScores,
+            disableComments: input.disableComments,
+            allowTentativeVotes: input.allowTentativeVotes,
+            requireParticipantEmail: input.requireParticipantEmail,
+          },
+        });
+
+        savedRequireEmail = changes.some(
+          (change) => change.field === "requireParticipantEmail",
+        )
+          ? input.requireParticipantEmail
+          : undefined;
+
+        await recordPollActivities(tx, [
+          ...(deletedOptions.length > 0
+            ? [
+                {
+                  pollId,
+                  type: "options_deleted" as const,
+                  userId,
+                  payload: {
+                    options: deletedOptions.map(toOptionSnapshot),
+                    timeZone: prior.timeZone,
+                  },
                 },
-              },
-            ]
-          : []),
-        ...(addedOptions.length > 0
-          ? [
-              {
-                pollId,
-                type: "options_added" as const,
-                userId,
-                payload: {
-                  options: addedOptions.map(toOptionSnapshot),
-                  timeZone: nextTimeZone,
+              ]
+            : []),
+          ...(addedOptions.length > 0
+            ? [
+                {
+                  pollId,
+                  type: "options_added" as const,
+                  userId,
+                  payload: {
+                    options: addedOptions.map(toOptionSnapshot),
+                    timeZone: nextTimeZone,
+                  },
                 },
-              },
-            ]
-          : []),
-        ...(changes.length > 0
-          ? [
-              {
-                pollId,
-                type: "poll_updated" as const,
-                userId,
-                payload: { changes },
-              },
-            ]
-          : []),
-        ...(reopened
-          ? [
-              {
-                pollId,
-                type: "poll_reopened" as const,
-                userId,
-                payload: {},
-              },
-            ]
-          : []),
-      ]);
-      scheduleWebhookDispatch({ pollId });
+              ]
+            : []),
+          ...(changes.length > 0
+            ? [
+                {
+                  pollId,
+                  type: "poll_updated" as const,
+                  userId,
+                  payload: { changes },
+                },
+              ]
+            : []),
+          ...(reopened
+            ? [
+                {
+                  pollId,
+                  type: "poll_reopened" as const,
+                  userId,
+                  payload: {},
+                },
+              ]
+            : []),
+        ]);
+        scheduleWebhookDispatch({ pollId });
 
-      return { ok: true as const };
-    })
-    .catch((error) => {
-      if (error instanceof UpdatePollRejectedError) {
-        return { ok: false as const, error: { code: error.code } };
-      }
-      throw error;
-    });
+        return { ok: true as const };
+      })
+      .catch((error) => {
+        if (error instanceof UpdatePollRejectedError) {
+          return { ok: false as const, error: { code: error.code } };
+        }
+        throw error;
+      }),
+  );
 
   if (!result) {
     return null;
@@ -1222,39 +1356,41 @@ export async function updatePoll({
     return result;
   }
 
-  const poll = await prisma.poll.findUnique({
-    where: { id: pollId },
-    select: {
-      title: true,
-      status: true,
-      kind: true,
-      createdAt: true,
-      location: true,
-      description: true,
-      disableComments: true,
-      allowTentativeVotes: true,
-      requireParticipantEmail: true,
-      hideParticipants: true,
-      hideScores: true,
-      timeZone: true,
-      muted: true,
-      space: { select: { tier: true } },
-      _count: {
-        select: {
-          participants: true,
-          comments: true,
-          options: true,
+  const poll = yield* fromPrisma(() =>
+    prisma.poll.findUnique({
+      where: { id: pollId },
+      select: {
+        title: true,
+        status: true,
+        kind: true,
+        createdAt: true,
+        location: true,
+        description: true,
+        disableComments: true,
+        allowTentativeVotes: true,
+        requireParticipantEmail: true,
+        hideParticipants: true,
+        hideScores: true,
+        timeZone: true,
+        muted: true,
+        space: { select: { tier: true } },
+        _count: {
+          select: {
+            participants: true,
+            comments: true,
+            options: true,
+          },
         },
       },
-    },
-  });
+    }),
+  );
 
   if (!poll) {
     return null;
   }
 
   return { ok: true as const, poll, savedRequireEmail };
-}
+});
 
 /** The person creating or editing a poll, as both write paths know them. */
 type PollAuthor = {
@@ -1272,6 +1408,20 @@ const guestPollCreationIpLimit = createRateLimitGuard(20, "1 d");
 const pollUpdateLimit = createRateLimitGuard(10, "1 m");
 
 /**
+ * Runs a rate limit guard. Its refusal is `PollRateLimitedError`; anything
+ * else (Redis down) is a defect carrying the guard's error.
+ */
+function guard(check: () => Promise<void>) {
+  return Effect.tryPromise({ try: check, catch: (cause) => cause }).pipe(
+    Effect.catch((cause) =>
+      cause instanceof AppError && cause.code === "TOO_MANY_REQUESTS"
+        ? Effect.fail(new PollRateLimitedError())
+        : Effect.die(cause),
+    ),
+  );
+}
+
+/**
  * Refuses poll creation past 20 an hour per user and, for guests, 20 a day
  * per address: a guest's id is a cookie, so the hourly per-user limit resets
  * with a cleared cookie. Only about 700 guests create 4 or more polls in a
@@ -1279,41 +1429,46 @@ const pollUpdateLimit = createRateLimitGuard(10, "1 m");
  * and campuses where many guests share one address. An unknown address is
  * not limited, so unrelated visitors never share one bucket.
  */
-export async function limitPollCreation({
-  userId,
-  isGuest,
-  ip,
-  event,
-}: {
-  userId: string;
-  isGuest: boolean;
-  ip?: string;
-  event?: WideEvent;
-}) {
-  await pollCreationLimit(`create_poll:${userId}`, event);
-  if (isGuest && ip) {
-    await guestPollCreationIpLimit(`create_poll:guest_ip:${ip}`, event);
-  }
-}
+export const limitPollCreation = Effect.fn("poll.limitPollCreation")(
+  function* ({
+    userId,
+    isGuest,
+    ip,
+    event,
+  }: {
+    userId: string;
+    isGuest: boolean;
+    ip?: string;
+    event?: WideEvent;
+  }) {
+    yield* guard(() => pollCreationLimit(`create_poll:${userId}`, event));
+    if (isGuest && ip) {
+      yield* guard(() =>
+        guestPollCreationIpLimit(`create_poll:guest_ip:${ip}`, event),
+      );
+    }
+  },
+);
 
 /** Refuses poll edits past 10 a minute per user. */
-export async function limitPollUpdate({
+export const limitPollUpdate = Effect.fn("poll.limitPollUpdate")(function* ({
   userId,
   event,
 }: {
   userId: string;
   event?: WideEvent;
 }) {
-  await pollUpdateLimit(`update_poll:${userId}`, event);
-}
+  yield* guard(() => pollUpdateLimit(`update_poll:${userId}`, event));
+});
 
 /**
  * Creates a poll for a user who may create one in `spaceId` (null for a
  * guest): moderation, the conferencing check, the write and analytics.
- * Expected refusals come back as values. Authorization, resolving the space
+ * Expected refusals come back as values; a stale conferencing choice fails
+ * with `ConferencingNotConnectedError`. Authorization, resolving the space
  * and sending `sendPollCreatedEmail` are the caller's.
  */
-export async function createPollAsUser({
+export const createPollAsUser = Effect.fn("poll.createPollAsUser")(function* ({
   user,
   spaceId,
   input,
@@ -1322,7 +1477,7 @@ export async function createPollAsUser({
   spaceId: AuthorizedSpaceId | null;
   input: CreatePollInput;
 }) {
-  const moderation = await moderateContent({
+  const moderation = yield* moderateContent({
     userId: user.id,
     userEmail: user.email,
     content: {
@@ -1368,16 +1523,13 @@ export async function createPollAsUser({
   if (conferencing && conferencing.provider !== "custom") {
     const connected = user.isGuest
       ? []
-      : await getConnectedConferencingProviders(user.id);
+      : yield* fromPrisma(() => getConnectedConferencingProviders(user.id));
     if (!connected.includes(conferencing.provider)) {
-      throw new AppError({
-        code: "CONFERENCING_NOT_CONNECTED",
-        message: "Conferencing provider is not connected",
-      });
+      return yield* new ConferencingNotConnectedError();
     }
   }
 
-  const result = await createPollFromForm({
+  const result = yield* createPollFromForm({
     userId: user.id,
     isGuest: user.isGuest,
     spaceId,
@@ -1438,14 +1590,16 @@ export async function createPollAsUser({
   });
 
   return { ok: true as const, data: { id: poll.id }, title: poll.title };
-}
+});
 
 /**
  * Applies an edit for a user the caller has checked holds admin access to
  * the poll: the scheduled and conferencing checks, moderation, the write and
- * analytics. Expected refusals come back as values.
+ * analytics. Expected refusals come back as values; a poll that is gone
+ * fails with `PollNotFoundError` and a stale conferencing choice with
+ * `ConferencingNotConnectedError`.
  */
-export async function updatePollAsUser({
+export const updatePollAsUser = Effect.fn("poll.updatePollAsUser")(function* ({
   user,
   input,
 }: {
@@ -1454,10 +1608,12 @@ export async function updatePollAsUser({
 }) {
   const { pollId } = input;
 
-  const current = await getPollEditState({ pollId, userId: user.id });
+  const current = yield* fromPrisma(() =>
+    getPollEditState({ pollId, userId: user.id }),
+  );
 
   if (!current) {
-    throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
+    return yield* new PollNotFoundError();
   }
 
   // The booked event holds its own copy of the poll's details, so an edit
@@ -1481,18 +1637,16 @@ export async function updatePollAsUser({
     conferencing.provider !== "custom" &&
     conferencing.provider !== priorConferencing?.provider
   ) {
-    const connected = current.userId
-      ? await getConnectedConferencingProviders(current.userId)
+    const ownerId = current.userId;
+    const connected = ownerId
+      ? yield* fromPrisma(() => getConnectedConferencingProviders(ownerId))
       : [];
     if (!connected.includes(conferencing.provider)) {
-      throw new AppError({
-        code: "CONFERENCING_NOT_CONNECTED",
-        message: "Conferencing provider is not connected",
-      });
+      return yield* new ConferencingNotConnectedError();
     }
   }
 
-  const moderation = await moderateContent({
+  const moderation = yield* moderateContent({
     userId: user.id,
     userEmail: user.email,
     content: {
@@ -1524,10 +1678,10 @@ export async function updatePollAsUser({
     };
   }
 
-  const result = await updatePoll({ userId: user.id, input });
+  const result = yield* updatePoll({ userId: user.id, input });
 
   if (!result) {
-    throw new AppError({ code: "NOT_FOUND", message: "Poll not found" });
+    return yield* new PollNotFoundError();
   }
 
   if (!result.ok) {
@@ -1628,44 +1782,52 @@ export async function updatePollAsUser({
   }
 
   return { ok: true as const };
-}
+});
 
 /**
  * Tells a registered creator their poll is ready, at the address the account
  * has when it sends. Does nothing when the account is gone.
  */
-export async function sendPollCreatedEmail({
-  userId,
-  locale,
-  pollId,
-  title,
-}: {
-  userId: string;
-  locale?: string | null;
-  pollId: string;
-  title: string;
-}) {
-  const creator = await prisma.user.findUnique({
-    select: { email: true, name: true },
-    where: { id: userId },
-  });
+export const sendPollCreatedEmail = Effect.fn("poll.sendPollCreatedEmail")(
+  function* ({
+    userId,
+    locale,
+    pollId,
+    title,
+  }: {
+    userId: string;
+    locale?: string | null;
+    pollId: string;
+    title: string;
+  }) {
+    const creator = yield* fromPrisma(() =>
+      prisma.user.findUnique({
+        select: { email: true, name: true },
+        where: { id: userId },
+      }),
+    );
 
-  if (!creator) {
-    return;
-  }
+    if (!creator) {
+      return;
+    }
 
-  await sendNewPollEmail({
-    to: creator.email,
-    locale: locale ?? undefined,
-    branding: await getInstanceBranding(),
-    props: {
-      title,
-      name: creator.name,
-      adminLink: absoluteUrl(`/polls/${pollId}`),
-      participantLink: shortUrl(`/invite/${pollId}`),
-    },
-  });
-}
+    const branding = yield* fromPromise(() => getInstanceBranding());
+
+    yield* fromPromise(() =>
+      sendNewPollEmail({
+        to: creator.email,
+        locale: locale ?? undefined,
+        branding,
+        props: {
+          title,
+          name: creator.name,
+          adminLink: absoluteUrl(`/polls/${pollId}`),
+          participantLink: shortUrl(`/invite/${pollId}`),
+        },
+      }),
+    );
+  },
+);
 
 const lifecycleLogger = createLogger("poll/mutations");
 
@@ -1673,53 +1835,55 @@ const lifecycleLogger = createLogger("poll/mutations");
  * Closes a poll from its admin page. The caller proves admin access to the
  * poll; `userId` is the member or guest closing it.
  */
-export async function closeManagedPoll({
+export const closeManagedPoll = Effect.fn("poll.closeManagedPoll")(function* ({
   pollId,
   userId,
 }: {
   pollId: string;
   userId: string;
 }) {
-  await prisma.$transaction(async (tx) => {
-    // Conditional transition, matching closePoll: an already-closed poll
-    // keeps its closedReason (so an auto-close stays "auto"), and only the
-    // call that actually flips the status appends a lifecycle event —
-    // repeated or concurrent calls can't record a close that didn't happen.
-    // A scheduled poll is final; closing it would let reopen delete the
-    // booked event.
-    const { count } = await tx.poll.updateMany({
-      where: {
-        id: pollId,
-        status: { notIn: ["closed", "scheduled"] },
-      },
-      data: {
-        status: "closed",
-        closedReason: "manual",
-      },
-    });
+  yield* fromPrisma(() =>
+    prisma.$transaction(async (tx) => {
+      // Conditional transition, matching closePoll: an already-closed poll
+      // keeps its closedReason (so an auto-close stays "auto"), and only the
+      // call that actually flips the status appends a lifecycle event —
+      // repeated or concurrent calls can't record a close that didn't happen.
+      // A scheduled poll is final; closing it would let reopen delete the
+      // booked event.
+      const { count } = await tx.poll.updateMany({
+        where: {
+          id: pollId,
+          status: { notIn: ["closed", "scheduled"] },
+        },
+        data: {
+          status: "closed",
+          closedReason: "manual",
+        },
+      });
 
-    if (count === 0) {
-      return;
-    }
+      if (count === 0) {
+        return;
+      }
 
-    await recordPollActivities(tx, [
-      {
-        pollId,
-        type: "poll_closed",
-        userId,
-        payload: { reason: "manual" },
-      },
-    ]);
-    scheduleWebhookDispatch({ pollId });
-  });
-}
+      await recordPollActivities(tx, [
+        {
+          pollId,
+          type: "poll_closed",
+          userId,
+          payload: { reason: "manual" },
+        },
+      ]);
+      scheduleWebhookDispatch({ pollId });
+    }),
+  );
+});
 
 /**
  * Reopens a closed or scheduled poll. A scheduled poll's event is canceled
  * and, when `notifyParticipants` is set, its attendees are emailed. The
  * caller proves admin access to the poll; `user` is the member reopening it.
  */
-export async function reopenPoll({
+export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
   pollId,
   user,
   notifyParticipants,
@@ -1728,8 +1892,8 @@ export async function reopenPoll({
   user: { id: string; name: string; email: string };
   notifyParticipants: boolean;
 }) {
-  const { refusal, canceledEventId, organizer } = await prisma.$transaction(
-    async (tx) => {
+  const { refusal, canceledEventId, organizer } = yield* fromPrisma(() =>
+    prisma.$transaction(async (tx) => {
       // Row lock before the capacity check's advisory lock, the order
       // modify takes them in, so the two can't deadlock.
       await tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`;
@@ -1812,26 +1976,28 @@ export async function reopenPoll({
         canceledEventId,
         organizer: target?.user ?? null,
       };
-    },
+    }),
   );
 
   // The reopen has committed, so a failed send is reported, not thrown.
   let notificationsFailed = false;
   if (canceledEventId && notifyParticipants) {
-    try {
-      await runEffect(
-        sendScheduledEventCanceledEmails({
-          eventId: canceledEventId,
-          organizer: organizer ?? { name: user.name, email: user.email },
+    notificationsFailed = yield* sendScheduledEventCanceledEmails({
+      eventId: canceledEventId,
+      organizer: organizer ?? { name: user.name, email: user.email },
+    }).pipe(
+      Effect.as(false),
+      // Every failure, defects included, as the Promise try/catch did.
+      Effect.catchCause((cause) =>
+        Effect.sync(() => {
+          lifecycleLogger.error(
+            { error: Cause.squash(cause), pollId, eventId: canceledEventId },
+            "Cancellation emails failed after reopening a scheduled poll",
+          );
+          return true;
         }),
-      );
-    } catch (error) {
-      lifecycleLogger.error(
-        { error, pollId, eventId: canceledEventId },
-        "Cancellation emails failed after reopening a scheduled poll",
-      );
-      notificationsFailed = true;
-    }
+      ),
+    );
   }
 
   if (refusal) {
@@ -1842,7 +2008,7 @@ export async function reopenPoll({
   }
 
   return { ok: true as const, canceledEventId, notificationsFailed };
-}
+});
 
 /**
  * Copies a poll's settings and options into a new open poll owned by
@@ -1850,7 +2016,7 @@ export async function reopenPoll({
  * outside any space falls back to `activeSpaceTier`, the tier its admin page
  * shows. The caller proves admin access to the source poll.
  */
-export async function duplicatePoll({
+export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
   pollId,
   title,
   userId,
@@ -1861,32 +2027,34 @@ export async function duplicatePoll({
   userId: string;
   activeSpaceTier: SpaceTier;
 }) {
-  const poll = await prisma.poll.findUnique({
-    where: {
-      id: pollId,
-    },
-    select: {
-      location: true,
-      description: true,
-      timeZone: true,
-      displayTimeZone: true,
-      floating: true,
-      hideParticipants: true,
-      hideScores: true,
-      requireParticipantEmail: true,
-      disableComments: true,
-      allowTentativeVotes: true,
-      spaceId: true,
-      space: { select: { tier: true } },
-      kind: true,
-      options: {
-        select: {
-          startTime: true,
-          duration: true,
+  const poll = yield* fromPrisma(() =>
+    prisma.poll.findUnique({
+      where: {
+        id: pollId,
+      },
+      select: {
+        location: true,
+        description: true,
+        timeZone: true,
+        displayTimeZone: true,
+        floating: true,
+        hideParticipants: true,
+        hideScores: true,
+        requireParticipantEmail: true,
+        disableComments: true,
+        allowTentativeVotes: true,
+        spaceId: true,
+        space: { select: { tier: true } },
+        kind: true,
+        options: {
+          select: {
+            startTime: true,
+            duration: true,
+          },
         },
       },
-    },
-  });
+    }),
+  );
 
   if (!poll) {
     return { ok: false as const, error: { code: "NOT_FOUND" as const } };
@@ -1901,53 +2069,55 @@ export async function duplicatePoll({
     return { ok: false as const, error: { code: "PAYMENT_REQUIRED" as const } };
   }
 
-  const result = await prisma.$transaction(async (tx) => {
-    const capacity = await checkOpenPollCapacity(tx, {
-      userId,
-      spaceId: poll.spaceId,
-    });
-    if (!capacity.ok) {
-      return capacity;
-    }
-
-    const newPoll = await tx.poll.create({
-      select: {
-        id: true,
-      },
-      data: {
-        id: nanoid(),
-        title,
+  const result = yield* fromPrisma(() =>
+    prisma.$transaction(async (tx) => {
+      const capacity = await checkOpenPollCapacity(tx, {
         userId,
-        timeZone: poll.timeZone,
-        displayTimeZone: poll.displayTimeZone,
-        floating: poll.floating,
-        location: poll.location,
         spaceId: poll.spaceId,
-        requireParticipantEmail: poll.requireParticipantEmail,
-        description: poll.description,
-        hideParticipants: poll.hideParticipants,
-        hideScores: poll.hideScores,
-        disableComments: poll.disableComments,
-        allowTentativeVotes: poll.allowTentativeVotes,
-        kind: poll.kind,
-        options: {
-          create: poll.options,
+      });
+      if (!capacity.ok) {
+        return capacity;
+      }
+
+      const newPoll = await tx.poll.create({
+        select: {
+          id: true,
         },
-      },
-    });
+        data: {
+          id: nanoid(),
+          title,
+          userId,
+          timeZone: poll.timeZone,
+          displayTimeZone: poll.displayTimeZone,
+          floating: poll.floating,
+          location: poll.location,
+          spaceId: poll.spaceId,
+          requireParticipantEmail: poll.requireParticipantEmail,
+          description: poll.description,
+          hideParticipants: poll.hideParticipants,
+          hideScores: poll.hideScores,
+          disableComments: poll.disableComments,
+          allowTentativeVotes: poll.allowTentativeVotes,
+          kind: poll.kind,
+          options: {
+            create: poll.options,
+          },
+        },
+      });
 
-    await recordPollActivities(tx, [
-      {
-        pollId: newPoll.id,
-        type: "poll_created",
-        userId,
-        payload: { title },
-      },
-    ]);
-    scheduleWebhookDispatch({ pollId: newPoll.id });
+      await recordPollActivities(tx, [
+        {
+          pollId: newPoll.id,
+          type: "poll_created",
+          userId,
+          payload: { title },
+        },
+      ]);
+      scheduleWebhookDispatch({ pollId: newPoll.id });
 
-    return { ok: true as const, newPoll };
-  });
+      return { ok: true as const, newPoll };
+    }),
+  );
 
   if (!result.ok) {
     return {
@@ -1960,4 +2130,4 @@ export async function duplicatePoll({
   }
 
   return { ok: true as const, data: result.newPoll };
-}
+});

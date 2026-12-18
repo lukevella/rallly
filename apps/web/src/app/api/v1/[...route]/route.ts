@@ -614,18 +614,20 @@ app.post(
 
     // Same gate as the app. The strike goes to the key holder, who is the
     // paying account, whichever member the poll is organized by.
-    const moderation = await moderateContent({
-      userId: spaceOwnerId,
-      content: {
-        Title: input.title,
-        Description: input.description ?? "",
-        Location: input.location ?? "",
-        Conferencing:
-          conferencing?.provider === "custom"
-            ? `${conferencing.label} ${moderatedLinkText(conferencing.uri)}`
-            : "",
-      },
-    });
+    const moderation = await runEffect(
+      moderateContent({
+        userId: spaceOwnerId,
+        content: {
+          Title: input.title,
+          Description: input.description ?? "",
+          Location: input.location ?? "",
+          Conferencing:
+            conferencing?.provider === "custom"
+              ? `${conferencing.label} ${moderatedLinkText(conferencing.uri)}`
+              : "",
+        },
+      }),
+    );
 
     if (moderation.verdict === "flagged") {
       return c.json(
@@ -637,7 +639,9 @@ app.post(
       );
     }
 
-    const trackPollCreated = (poll: Awaited<ReturnType<typeof createPoll>>) => {
+    const trackPollCreated = (
+      poll: Effect.Success<ReturnType<typeof createPoll>>,
+    ) => {
       const kind = poll.options.some((o) => o.duration > 0) ? "time" : "date";
 
       identifyGroup({
@@ -709,9 +713,17 @@ app.post(
         };
       }
 
-      let poll: Awaited<ReturnType<typeof createPoll>>;
+      let poll: Effect.Success<ReturnType<typeof createPoll>>;
       try {
-        poll = await createPoll(params);
+        poll = await runEffect(
+          createPoll(params).pipe(
+            // API keys belong to Pro spaces, which have no open poll limit,
+            // so this is never expected; it fails the request as before.
+            Effect.catchTag("OpenPollLimitReachedError", (error) =>
+              Effect.die(error),
+            ),
+          ),
+        );
       } catch (error) {
         await runEffect(
           releaseApiPollSlot({ spaceId, period: slot.period }).pipe(
@@ -1657,7 +1669,9 @@ app.delete(
     const { spaceId } = c.get("apiAuth");
 
     // API keys are space credentials, not a person, so the actor is unknown.
-    const result = await deletePoll({ pollId, spaceId, userId: null });
+    const result = await runEffect(
+      deletePoll({ pollId, spaceId, userId: null }),
+    );
 
     if (!result) {
       return c.json(

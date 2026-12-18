@@ -3,7 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { sendRawEmail } from "@rallly/emails";
 import { createLogger } from "@rallly/logger";
-import { Effect } from "effect";
+import { Cause, Effect } from "effect";
 import { after } from "next/server";
 import { env } from "@/env";
 import { cancelUserSubscriptions } from "@/features/billing/mutations";
@@ -92,58 +92,81 @@ async function withinAiBudget(userId: string) {
 // subscription, so the ban and the cancellation are one step. A Stripe
 // failure is logged and never undoes the ban. Shared with the control
 // panel's manual ban, which is the same decision made by a person.
-export async function banUserForAbuse({
-  userId,
-  reason,
-}: {
-  userId: string;
-  reason: string;
-}) {
-  await banUser({ userId, reason });
-  try {
-    await runEffect(
-      cancelUserSubscriptions({ userId }).pipe(
-        Effect.provide(StripeClient.layer),
+export const banUserForAbuse = Effect.fn("moderation.banUserForAbuse")(
+  function* ({ userId, reason }: { userId: string; reason: string }) {
+    yield* banUser({ userId, reason });
+    // Any failure, a Stripe defect included, is logged and never undoes the
+    // ban.
+    yield* cancelUserSubscriptions({ userId }).pipe(
+      Effect.provide(StripeClient.layer),
+      Effect.catchCause((cause) =>
+        Effect.sync(() =>
+          logger.error(
+            { error: Cause.squash(cause), userId },
+            "User banned but their subscriptions could not be cancelled",
+          ),
+        ),
       ),
     );
-  } catch (error) {
-    logger.error(
-      { error, userId },
-      "User banned but their subscriptions could not be cancelled",
-    );
-  }
-}
+  },
+);
 
-async function recordStrike(userId: string, text: string) {
-  const repeat = await isRepeatFlag(userId, text);
+// "failed" is not "none": banUser writes the ban flag before it revokes
+// sessions and stamps bannedAt, so a failure may leave the user banned.
+type StrikeBan = "none" | "applied" | "failed";
+
+const recordStrike = Effect.fnUntraced(function* (
+  userId: string,
+  text: string,
+) {
+  const repeat = yield* Effect.promise(() => isRepeatFlag(userId, text));
   if (repeat !== false) {
-    return { count: null, banned: false, repeat: repeat === true };
+    return { count: null, ban: "none" as StrikeBan, repeat: repeat === true };
   }
-  let strike: Awaited<ReturnType<NonNullable<typeof strikes>["limit"]>> | null;
-  try {
-    strike = (await strikes?.limit(`moderation:${userId}`)) ?? null;
-  } catch (error) {
-    // The store is a counter here, not a gate: losing a strike is better
-    // than losing the support email that follows.
-    logger.error({ error, userId }, "Could not record moderation strike");
-    strike = null;
-  }
+  const strike = yield* Effect.tryPromise(
+    async () => (await strikes?.limit(`moderation:${userId}`)) ?? null,
+  ).pipe(
+    Effect.catch((error) =>
+      Effect.sync(() => {
+        // The store is a counter here, not a gate: losing a strike is better
+        // than losing the support email that follows.
+        logger.error(
+          { error: error.cause, userId },
+          "Could not record moderation strike",
+        );
+        return null;
+      }),
+    ),
+  );
   if (!strike) {
-    return { count: null, banned: false, repeat: false };
+    return { count: null, ban: "none" as StrikeBan, repeat: false };
   }
   const count = strike.success
     ? MODERATION_STRIKES_BEFORE_BAN - strike.remainingPoints
     : MODERATION_STRIKES_BEFORE_BAN;
-  const banned = count >= MODERATION_STRIKES_BEFORE_BAN;
-  if (banned) {
-    logger.warn({ userId, count }, "Moderation strike limit reached, banning");
-    await banUserForAbuse({
-      userId,
-      reason: `Automatic ban: ${count} pieces of content flagged by moderation within ${MODERATION_STRIKE_WINDOW}`,
-    });
+  if (count < MODERATION_STRIKES_BEFORE_BAN) {
+    return { count, ban: "none" as StrikeBan, repeat: false };
   }
-  return { count, banned, repeat: false };
-}
+  logger.warn({ userId, count }, "Moderation strike limit reached, banning");
+  // A failed ban must not cost the support email that follows: it reports
+  // the failure with the strike count, so support can check and finish it.
+  const ban = yield* banUserForAbuse({
+    userId,
+    reason: `Automatic ban: ${count} pieces of content flagged by moderation within ${MODERATION_STRIKE_WINDOW}`,
+  }).pipe(
+    Effect.as<StrikeBan>("applied"),
+    Effect.catch((error) =>
+      Effect.sync(() => {
+        logger.error(
+          { error: error.cause, userId, count },
+          "Strike limit reached but the user could not be banned",
+        );
+        return "failed" as const;
+      }),
+    ),
+  );
+  return { count, ban, repeat: false };
+});
 
 /**
  * Moderates content to detect spam, inappropriate content, or abuse
@@ -155,72 +178,96 @@ async function recordStrike(userId: string, text: string) {
  * recent abuse cases were Pro subscriptions. Flags on distinct content ban
  * the user (see recordStrike); resubmitting the same content does not.
  *
+ * The ban and the strike run after the response, through `runEffect`: they
+ * are not part of the verdict, so they never appear in this Effect's error
+ * channel.
+ *
  * @returns Moderation result with verdict and explanation
  */
-export async function moderateContent({
-  userId,
-  userEmail,
-  content,
-}: {
-  userId: string;
-  userEmail?: string;
-  content: Record<string, string>;
-}): Promise<ModerationResult> {
-  // Skip moderation if the feature is disabled in environment
-  if (env.MODERATION_ENABLED !== "true") {
-    return safeResult;
-  }
+export const moderateContent = Effect.fn("moderation.moderateContent")(
+  function* ({
+    userId,
+    userEmail,
+    content,
+  }: {
+    userId: string;
+    userEmail?: string;
+    content: Record<string, string>;
+  }): Effect.fn.Return<ModerationResult> {
+    // Skip moderation if the feature is disabled in environment
+    if (env.MODERATION_ENABLED !== "true") {
+      return safeResult;
+    }
 
-  // Check if OpenAI API key is available
-  if (!env.OPENAI_API_KEY) {
-    logger.warn(
-      "Content moderation is enabled but OPENAI_API_KEY is not set. AI-based moderation will be skipped.",
-    );
-    return safeResult;
-  }
-
-  const textToModerate = Object.entries(content)
-    .filter(([_, value]) => value.trim() !== "")
-    .map(([key, value]) => `${key}:\n${value}`)
-    .join("\n\n");
-
-  // Check for banned domains — auto-ban the user immediately
-  if (containsBannedDomain(textToModerate)) {
-    logger.warn({ userId }, "Banned domain detected, banning user");
-    after(() =>
-      banUserForAbuse({
-        userId,
-        reason: "Automatic ban: banned domain detected in content",
-      }),
-    );
-    return {
-      verdict: "flagged",
-      reason: "Content contains a banned domain",
-    };
-  }
-
-  // First check for suspicious patterns (faster)
-  const hasSuspiciousPatterns = containsSuspiciousPatterns(textToModerate);
-
-  // If suspicious patterns are found, perform AI moderation
-  if (hasSuspiciousPatterns) {
-    // Fail closed for suspicious content only: clean content never reaches
-    // this branch, so an exhausted budget blocks nothing a legitimate user
-    // writes at that volume.
-    if (!(await withinAiBudget(userId))) {
+    // Check if OpenAI API key is available
+    if (!env.OPENAI_API_KEY) {
       logger.warn(
-        { userId },
-        "Moderation AI budget exhausted, flagging without a model call",
+        "Content moderation is enabled but OPENAI_API_KEY is not set. AI-based moderation will be skipped.",
+      );
+      return safeResult;
+    }
+
+    const textToModerate = Object.entries(content)
+      .filter(([_, value]) => value.trim() !== "")
+      .map(([key, value]) => `${key}:\n${value}`)
+      .join("\n\n");
+
+    // Check for banned domains — auto-ban the user immediately
+    if (containsBannedDomain(textToModerate)) {
+      logger.warn({ userId }, "Banned domain detected, banning user");
+      after(() =>
+        runEffect(
+          banUserForAbuse({
+            userId,
+            reason: "Automatic ban: banned domain detected in content",
+          }),
+        ),
       );
       return {
         verdict: "flagged",
-        reason: `More than ${MODERATION_AI_CALLS_PER_DAY} pieces of suspicious content in 24 hours`,
+        reason: "Content contains a banned domain",
       };
     }
 
-    logger.info("Suspicious patterns detected, performing AI moderation check");
-    try {
-      const result = await classifyContent(textToModerate);
+    // First check for suspicious patterns (faster)
+    const hasSuspiciousPatterns = containsSuspiciousPatterns(textToModerate);
+
+    // If suspicious patterns are found, perform AI moderation
+    if (hasSuspiciousPatterns) {
+      // Fail closed for suspicious content only: clean content never reaches
+      // this branch, so an exhausted budget blocks nothing a legitimate user
+      // writes at that volume.
+      if (!(yield* Effect.promise(() => withinAiBudget(userId)))) {
+        logger.warn(
+          { userId },
+          "Moderation AI budget exhausted, flagging without a model call",
+        );
+        return {
+          verdict: "flagged",
+          reason: `More than ${MODERATION_AI_CALLS_PER_DAY} pieces of suspicious content in 24 hours`,
+        };
+      }
+
+      logger.info(
+        "Suspicious patterns detected, performing AI moderation check",
+      );
+      const result = yield* Effect.tryPromise(() =>
+        classifyContent(textToModerate),
+      ).pipe(
+        Effect.catch((error) =>
+          Effect.sync(() => {
+            logger.error(
+              { error: error.cause },
+              "Error during AI content moderation",
+            );
+            return null;
+          }),
+        ),
+      );
+
+      if (!result) {
+        return safeResult;
+      }
 
       if (result.verdict === "flagged") {
         logger.warn(
@@ -228,17 +275,26 @@ export async function moderateContent({
           `Content ${result.verdict} by AI moderation`,
         );
         after(async () => {
-          const strike = await recordStrike(userId, textToModerate);
+          const strike = await runEffect(recordStrike(userId, textToModerate));
           await sendRawEmail({
             to: env.SUPPORT_EMAIL,
-            subject: strike.banned
-              ? "User banned after repeated flagged content"
-              : `Content ${result.verdict} by moderation`,
+            subject:
+              strike.ban === "applied"
+                ? "User banned after repeated flagged content"
+                : strike.ban === "failed"
+                  ? "Automatic ban failed after repeated flagged content"
+                  : `Content ${result.verdict} by moderation`,
             text: [
               `User ID: ${userId}`,
               `User Email: ${userEmail ?? "unknown"}`,
               `Strike: ${strike.repeat ? "not counted, same content as an earlier flag" : `${strike.count ?? "not counted"} of ${MODERATION_STRIKES_BEFORE_BAN}`}`,
-              `Banned: ${strike.banned ? "Yes" : "No"}`,
+              `Banned: ${
+                strike.ban === "applied"
+                  ? "Yes"
+                  : strike.ban === "failed"
+                    ? "Unknown. The automatic ban failed partway and may already be applied; check the user in the control panel before banning by hand"
+                    : "No"
+              }`,
               `Verdict: ${result.verdict}`,
               `Reason: ${result.reason}`,
               "--------------------------------",
@@ -249,19 +305,8 @@ export async function moderateContent({
       }
 
       return result;
-    } catch (error) {
-      logger.error({ error }, "Error during AI content moderation");
-      return safeResult;
     }
-  }
 
-  return safeResult;
-}
-
-/**
- * Helper function to check if moderation is enabled
- * @returns True if moderation is enabled, false otherwise
- */
-export function isModerationEnabled(): boolean {
-  return env.MODERATION_ENABLED === "true";
-}
+    return safeResult;
+  },
+);
