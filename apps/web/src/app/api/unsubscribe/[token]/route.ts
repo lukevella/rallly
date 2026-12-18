@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { unsubscribeWithToken } from "@/features/notifications/mutations";
+import { runEffect } from "@/lib/effect/run";
 import { flushPostHog, track } from "@/lib/posthog";
 
 type Context = { params: Promise<{ token: string }> };
@@ -11,7 +12,7 @@ type Context = { params: Promise<{ token: string }> };
  */
 export async function POST(_request: Request, { params }: Context) {
   const { token } = await params;
-  const result = await unsubscribeWithToken({ token });
+  const result = await runEffect(unsubscribeWithToken({ token }));
 
   if (!result.ok && result.reason === "invalidToken") {
     return NextResponse.json({ error: "Invalid token" }, { status: 400 });
