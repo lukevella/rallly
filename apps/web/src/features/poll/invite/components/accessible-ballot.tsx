@@ -1752,8 +1752,8 @@ export function AccessibleBallot({
                   </h2>
                   <p id="availability" className="sr-only">
                     <Trans
-                      i18nKey="screenReaderInstructions"
-                      defaults="{count, plural, one {There is # option.} other {There are # options.}} Each one is a group of answers, with the date and time as its name. Anything you leave unanswered is saved as no."
+                      i18nKey="screenReaderBallotInstructions"
+                      defaults="{count, plural, one {There is # option.} other {There are # options.}} Each one is a group named by its date and time, with a button that says your answer. Press it to choose an answer from a menu. Anything you leave unanswered is saved as no."
                       values={{ count: votable.length }}
                     />
                   </p>
