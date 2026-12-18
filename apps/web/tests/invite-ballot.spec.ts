@@ -384,10 +384,16 @@ test.describe("invite ballot", () => {
     const { context, page } = await freshPage(browser);
     await page.goto("/invite/ballot-spec-all-past");
 
-    await expect(
-      page.getByText("All of these times have passed"),
-    ).toBeVisible();
+    await expect(page.getByText("All times are in the past")).toBeVisible();
     await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
+    // The passed times wait collapsed; the status card opens them.
+    await expect(options(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Show past times" }).click();
+    await expect(options(page)).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /^Past/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     await context.close();
   });
 

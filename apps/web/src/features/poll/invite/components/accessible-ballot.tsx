@@ -826,12 +826,12 @@ export function AccessibleBallot({
   const errorFor = (field: FieldError["field"]) =>
     errors.find((error) => error.field === field);
 
-  // With nothing left to attend, the past times are all there is to show.
-  // The time that was picked always shows, passed or not: it is the answer
-  // the page is there to give.
+  // Past times wait under their collapsed header until asked for, even when
+  // nothing else is left. The time that was picked always shows, passed or
+  // not: it is the answer the page is there to give.
   const shownOptions = !past.ready
     ? []
-    : past.show || votable.length === 0
+    : past.show
       ? ballot.options
       : ballot.options.filter(
           (option) => !past.ids.has(option.id) || option.id === chosenOptionId,
@@ -851,15 +851,15 @@ export function AccessibleBallot({
     shownOptions.filter((option) => !past.ids.has(option.id)),
   );
   const groups = [...pastGroups, ...upcomingGroups];
-  // With times either side, each run sits under a header that collapses it.
-  // Opening the past one is what shows the past times.
+  // Past times sit under a header that collapses them, and upcoming ones
+  // under their own beside it. Opening the past one shows the past times.
   const renderGroups = (
     renderGroup: (
       group: (typeof groups)[number],
       index: number,
     ) => React.ReactNode,
   ) =>
-    past.ids.size > 0 && votable.length > 0 ? (
+    past.ids.size > 0 ? (
       <>
         <BallotTimesSection
           kind="past"
@@ -869,18 +869,20 @@ export function AccessibleBallot({
         >
           {pastGroups.map(renderGroup)}
         </BallotTimesSection>
-        <BallotTimesSection
-          kind="upcoming"
-          count={votable.length}
-          open={upcomingOpen}
-          onToggle={() => setUpcomingOpen((open) => !open)}
-        >
-          {upcomingOpen
-            ? upcomingGroups.map((group, index) =>
-                renderGroup(group, pastGroups.length + index),
-              )
-            : null}
-        </BallotTimesSection>
+        {votable.length > 0 ? (
+          <BallotTimesSection
+            kind="upcoming"
+            count={votable.length}
+            open={upcomingOpen}
+            onToggle={() => setUpcomingOpen((open) => !open)}
+          >
+            {upcomingOpen
+              ? upcomingGroups.map((group, index) =>
+                  renderGroup(group, pastGroups.length + index),
+                )
+              : null}
+          </BallotTimesSection>
+        ) : null}
       </>
     ) : (
       groups.map(renderGroup)
@@ -1370,7 +1372,7 @@ export function AccessibleBallot({
                   {barState === "passed" ? (
                     <Trans
                       i18nKey="voteStatusPassed"
-                      defaults="These times have passed"
+                      defaults="All times are in the past"
                     />
                   ) : barState === "scheduled" ? (
                     poll.event ? (
@@ -1431,6 +1433,27 @@ export function AccessibleBallot({
                 }}
               >
                 <TrashIcon />
+              </Button>
+            ) : null}
+            {barState === "passed" ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="-me-2 shrink-0"
+                aria-expanded={past.show}
+                onClick={trackedPast.toggle}
+              >
+                {past.show ? (
+                  <Trans
+                    i18nKey="ballotHidePastTimes"
+                    defaults="Hide past times"
+                  />
+                ) : (
+                  <Trans
+                    i18nKey="ballotShowPastTimes"
+                    defaults="Show past times"
+                  />
+                )}
               </Button>
             ) : null}
           </section>
@@ -2083,17 +2106,9 @@ export function AccessibleBallot({
                   </section>
                 ) : null}
 
-                {isNew && votable.length === 0 ? (
-                  <Alert className="my-6">
-                    <HistoryIcon />
-                    <AlertDescription>
-                      <Trans
-                        i18nKey="voteAllOptionsPassed"
-                        defaults="All of these times have passed, so there is nothing left to answer. Contact the organizer if you still want to respond."
-                      />
-                    </AlertDescription>
-                  </Alert>
-                ) : showFooter ? (
+                {/* With every time passed there is nothing to submit; the status card
+                    says so and opens the past times. */}
+                {isNew && votable.length === 0 ? null : showFooter ? (
                   // For a saved response this is only here once there is something
                   // to save, or to say it was saved.
                   <div
