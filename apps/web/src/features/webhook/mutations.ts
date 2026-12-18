@@ -14,7 +14,6 @@ import { resolveSpaceTier } from "@/features/billing/utils";
 import type { DatabaseError } from "@/lib/effect/db";
 import { fromPrisma } from "@/lib/effect/db";
 import { runtime } from "@/lib/effect/runtime";
-import { AppError } from "@/lib/errors/app-error";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { defineAbilityForWebhooks } from "./ability";
 import {
@@ -517,6 +516,21 @@ export function scheduleWebhookDispatch({ pollId }: { pollId: string }) {
  * re-checks the target row against it before any write.
  */
 
+/** The space already has `MAX_WEBHOOKS_PER_SPACE` endpoints. */
+export class WebhookLimitReachedError extends Data.TaggedError(
+  "WebhookLimitReachedError",
+) {}
+
+/** No endpoint has this id: deleted elsewhere, or never existed. */
+export class WebhookNotFoundError extends Data.TaggedError(
+  "WebhookNotFoundError",
+) {}
+
+/** The endpoint belongs to a space other than the caller's. */
+export class WebhookForbiddenError extends Data.TaggedError(
+  "WebhookForbiddenError",
+) {}
+
 /**
  * Signing secret shown once at creation. 32 random bytes, prefixed so it is
  * recognisable in a receiver's config, and stored encrypted — the dispatcher
@@ -526,7 +540,7 @@ function generateWebhookSecret() {
   return `whsec_${randomBytes(32).toString("base64url")}`;
 }
 
-export async function createWebhook({
+export const createWebhook = Effect.fn("webhook.createWebhook")(function* ({
   spaceId,
   url,
   events,
@@ -535,33 +549,35 @@ export async function createWebhook({
   url: string;
   events: WebhookEventType[];
 }) {
-  const count = await prisma.spaceWebhook.count({ where: { spaceId } });
+  const count = yield* fromPrisma(() =>
+    prisma.spaceWebhook.count({ where: { spaceId } }),
+  );
 
-  // Expected outcome the caller handles specifically, so it's part of the
-  // return value; thrown errors are reserved for the global error handler.
   if (count >= MAX_WEBHOOKS_PER_SPACE) {
-    return { ok: false, reason: "max_webhooks_exceeded" } as const;
+    return yield* new WebhookLimitReachedError();
   }
 
   const secret = generateWebhookSecret();
 
-  const webhook = await prisma.spaceWebhook.create({
-    data: {
-      spaceId,
-      url,
-      events,
-      secret: encrypt(secret, env.SECRET_PASSWORD),
-      // Recorded here, not by the DB default, so a version bump in the
-      // constant is what new endpoints get.
-      version: WEBHOOK_VERSION,
-    },
-    select: { id: true },
-  });
+  const webhook = yield* fromPrisma(() =>
+    prisma.spaceWebhook.create({
+      data: {
+        spaceId,
+        url,
+        events,
+        secret: encrypt(secret, env.SECRET_PASSWORD),
+        // Recorded here, not by the DB default, so a version bump in the
+        // constant is what new endpoints get.
+        version: WEBHOOK_VERSION,
+      },
+      select: { id: true },
+    }),
+  );
 
-  return { ok: true, webhookId: webhook.id, secret } as const;
-}
+  return { webhookId: webhook.id, secret };
+});
 
-async function authorizeWebhook({
+const authorizeWebhook = Effect.fnUntraced(function* ({
   spaceId,
   webhookId,
   action,
@@ -570,48 +586,52 @@ async function authorizeWebhook({
   webhookId: string;
   action: "update" | "delete";
 }) {
-  const webhook = await prisma.spaceWebhook.findUnique({
-    where: { id: webhookId },
-    select: { spaceId: true },
-  });
+  const webhook = yield* fromPrisma(() =>
+    prisma.spaceWebhook.findUnique({
+      where: { id: webhookId },
+      select: { spaceId: true },
+    }),
+  );
 
   if (!webhook) {
-    throw new AppError({ code: "NOT_FOUND", message: "Webhook not found" });
+    return yield* new WebhookNotFoundError();
   }
 
   const ability = defineAbilityForWebhooks({ spaceId });
 
   if (ability.cannot(action, subject("Webhook", webhook))) {
-    throw new AppError({
-      code: "FORBIDDEN",
-      message: "You do not have permission to manage this webhook",
-    });
+    return yield* new WebhookForbiddenError();
   }
-}
+});
 
 /**
  * Re-enabling clears the failure count and moves the cursor to now: an
  * endpoint is usually disabled after a long outage, and replaying everything
  * that happened while it was dark is not what the owner asked for.
  */
-export async function setWebhookEnabled({
-  spaceId,
-  webhookId,
-  enabled,
-}: {
-  spaceId: string;
-  webhookId: string;
-  enabled: boolean;
-}) {
-  await authorizeWebhook({ spaceId, webhookId, action: "update" });
+export const setWebhookEnabled = Effect.fn("webhook.setWebhookEnabled")(
+  function* ({
+    spaceId,
+    webhookId,
+    enabled,
+  }: {
+    spaceId: string;
+    webhookId: string;
+    enabled: boolean;
+  }) {
+    yield* authorizeWebhook({ spaceId, webhookId, action: "update" });
 
-  await prisma.spaceWebhook.update({
-    where: { id: webhookId },
-    data: enabled
-      ? { enabled: true, consecutiveFailures: 0, cursor: new Date() }
-      : { enabled: false },
-  });
-}
+    const now = new Date(yield* Clock.currentTimeMillis);
+    yield* fromPrisma(() =>
+      prisma.spaceWebhook.update({
+        where: { id: webhookId },
+        data: enabled
+          ? { enabled: true, consecutiveFailures: 0, cursor: now }
+          : { enabled: false },
+      }),
+    );
+  },
+);
 
 /**
  * Sends a `ping` to one endpoint now, through the same signing and sender
@@ -629,73 +649,73 @@ export async function setWebhookEnabled({
  * recorded as exhausted for the same reason. The activity id is the event
  * id, since no activity produced it.
  */
-export async function sendWebhookTestEvent({
-  spaceId,
-  webhookId,
-}: {
-  spaceId: string;
-  webhookId: string;
-}) {
-  await authorizeWebhook({ spaceId, webhookId, action: "update" });
+export const sendWebhookTestEvent = Effect.fn("webhook.sendWebhookTestEvent")(
+  function* ({ spaceId, webhookId }: { spaceId: string; webhookId: string }) {
+    yield* authorizeWebhook({ spaceId, webhookId, action: "update" });
 
-  const webhook = await prisma.spaceWebhook.findUniqueOrThrow({
-    where: { id: webhookId },
-    select: { url: true, secret: true },
-  });
+    const webhook = yield* fromPrisma(() =>
+      prisma.spaceWebhook.findUniqueOrThrow({
+        where: { id: webhookId },
+        select: { url: true, secret: true },
+      }),
+    );
 
-  const id = `ping_${nanoid()}`;
-  const now = new Date();
-  const payload = buildWebhookTestPayload({ id, createdAt: now });
+    const id = `ping_${nanoid()}`;
+    const now = new Date(yield* Clock.currentTimeMillis);
+    const payload = buildWebhookTestPayload({ id, createdAt: now });
 
-  const result = await runtime.runPromise(
-    attemptDelivery({
+    const result = yield* attemptDelivery({
       id,
       eventType: payload.type,
       payload,
       webhook,
-    }).pipe(Effect.provide(WebhookSender.layer)),
-  );
+    });
 
-  await prisma.$transaction([
-    prisma.webhookDelivery.create({
-      data: {
-        id,
-        webhookId,
-        activityId: id,
-        eventType: payload.type,
-        payload: payload as unknown as Prisma.InputJsonObject,
-        status: result.ok ? "succeeded" : "exhausted",
-        attempts: 1,
-        lastResponseStatus: result.status,
-        lastError: result.ok ? null : result.error,
-      },
-    }),
-    ...(result.ok
-      ? [
-          prisma.spaceWebhook.update({
-            where: { id: webhookId },
-            data: { lastDeliveredAt: now },
-          }),
-          prisma.spaceWebhook.updateMany({
-            where: { id: webhookId, enabled: true },
-            data: { consecutiveFailures: 0 },
-          }),
-        ]
-      : []),
-  ]);
+    yield* fromPrisma(() =>
+      prisma.$transaction([
+        prisma.webhookDelivery.create({
+          data: {
+            id,
+            webhookId,
+            activityId: id,
+            eventType: payload.type,
+            payload: payload as unknown as Prisma.InputJsonObject,
+            status: result.ok ? "succeeded" : "exhausted",
+            attempts: 1,
+            lastResponseStatus: result.status,
+            lastError: result.ok ? null : result.error,
+          },
+        }),
+        ...(result.ok
+          ? [
+              prisma.spaceWebhook.update({
+                where: { id: webhookId },
+                data: { lastDeliveredAt: now },
+              }),
+              prisma.spaceWebhook.updateMany({
+                where: { id: webhookId, enabled: true },
+                data: { consecutiveFailures: 0 },
+              }),
+            ]
+          : []),
+      ]),
+    );
 
-  return result;
-}
+    return result;
+  },
+);
 
-export async function deleteWebhook({
+export const deleteWebhook = Effect.fn("webhook.deleteWebhook")(function* ({
   spaceId,
   webhookId,
 }: {
   spaceId: string;
   webhookId: string;
 }) {
-  await authorizeWebhook({ spaceId, webhookId, action: "delete" });
+  yield* authorizeWebhook({ spaceId, webhookId, action: "delete" });
 
   // Deliveries cascade with the endpoint.
-  await prisma.spaceWebhook.delete({ where: { id: webhookId } });
-}
+  yield* fromPrisma(() =>
+    prisma.spaceWebhook.delete({ where: { id: webhookId } }),
+  );
+});
