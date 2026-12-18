@@ -48,8 +48,19 @@
               "spaces/introduction",
               "spaces/members",
               "spaces/collaboration",
-              "spaces/billing",
               "spaces/custom-branding"
+            ]
+          },
+          {
+            "group": "Billing",
+            "pages": [
+              "billing/introduction",
+              "billing/upgrade",
+              "billing/switch-to-yearly",
+              "billing/seats",
+              "billing/payment-and-invoices",
+              "billing/cancel",
+              "billing/faq"
             ]
           },
           {
@@ -267,7 +278,11 @@
     },
     {
       "source": "/spaces/managing-seats",
-      "destination": "/spaces/billing"
+      "destination": "/billing/seats"
+    },
+    {
+      "source": "/spaces/billing",
+      "destination": "/billing/introduction"
     },
     {
       "source": "/spaces/contacts",
