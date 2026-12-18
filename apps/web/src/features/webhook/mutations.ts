@@ -13,7 +13,7 @@ import { env } from "@/env";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import type { DatabaseError } from "@/lib/effect/db";
 import { fromPrisma } from "@/lib/effect/db";
-import { runtime } from "@/lib/effect/runtime";
+import { runEffect } from "@/lib/effect/run";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { defineAbilityForWebhooks } from "./ability";
 import {
@@ -487,7 +487,7 @@ export function scheduleWebhookDispatch({ pollId }: { pollId: string }) {
         if (!spaceId) {
           return;
         }
-        const summary = await runtime.runPromise(
+        const summary = await runEffect(
           deliverWebhooks({ now: new Date(), scope: { spaceId } }).pipe(
             Effect.provide(WebhookSender.layer),
           ),

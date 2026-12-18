@@ -14,7 +14,7 @@ import {
   createZoomUrlValidationResponse,
   verifyZoomWebhookSignature,
 } from "@/features/conferencing/utils";
-import { runtime } from "@/lib/effect/runtime";
+import { runEffect } from "@/lib/effect/run";
 
 async function handleZoomEvent(req: NextRequest, event: WideEvent) {
   const secretToken = env.ZOOM_WEBHOOK_SECRET_TOKEN;
@@ -72,7 +72,7 @@ async function handleZoomEvent(req: NextRequest, event: WideEvent) {
         return NextResponse.json({ error: "Invalid body" }, { status: 400 });
       }
       event.zoomUserId = payload.data.user_id;
-      const result = await runtime.runPromise(
+      const result = await runEffect(
         removeDeauthorizedZoomUser({
           zoomUserId: payload.data.user_id,
           deauthorizedAt: new Date(payload.data.deauthorization_time),

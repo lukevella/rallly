@@ -41,7 +41,7 @@ import {
 import { formatEventDateTime } from "@/features/scheduled-event/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
-import { runtime } from "@/lib/effect/runtime";
+import { runEffect } from "@/lib/effect/run";
 import { track } from "@/lib/posthog";
 import { anchorFloatingTime, createIcsEvent } from "@/lib/utils/ics";
 
@@ -594,7 +594,7 @@ export async function schedulePoll({
         // either way; the host is told who was not emailed. A slow store
         // fails open, as a failing one does, so it cannot outlast the
         // transaction and cost the booking.
-        const budget = await runtime.runPromise(
+        const budget = await runEffect(
           chargeEmailBudget({
             ownerId: host.id,
             tier: resolveSpaceTier(space.tier),
