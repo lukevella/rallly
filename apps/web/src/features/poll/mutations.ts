@@ -6,7 +6,7 @@ import type { WideEvent } from "@rallly/logger";
 import { createLogger } from "@rallly/logger";
 import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
 import { nanoid } from "@rallly/utils/nanoid";
-import { Clock, Data, Effect } from "effect";
+import { Cause, Clock, Data, Effect } from "effect";
 import { revalidatePath } from "next/cache";
 import { getInstanceBranding } from "@/emails/branding";
 import { recordPollActivities } from "@/features/activity/mutations";
@@ -1984,19 +1984,16 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
   // The reopen has committed, so a failed send is reported, not thrown.
   let notificationsFailed = false;
   if (canceledEventId && notifyParticipants) {
-    notificationsFailed = yield* Effect.tryPromise({
-      try: () =>
-        sendScheduledEventCanceledEmails({
-          eventId: canceledEventId,
-          organizer: organizer ?? { name: user.name, email: user.email },
-        }),
-      catch: (cause) => cause,
+    notificationsFailed = yield* sendScheduledEventCanceledEmails({
+      eventId: canceledEventId,
+      organizer: organizer ?? { name: user.name, email: user.email },
     }).pipe(
       Effect.as(false),
-      Effect.catch((error) =>
+      // Every failure, defects included, as the Promise try/catch did.
+      Effect.catchCause((cause) =>
         Effect.sync(() => {
           lifecycleLogger.error(
-            { error, pollId, eventId: canceledEventId },
+            { error: Cause.squash(cause), pollId, eventId: canceledEventId },
             "Cancellation emails failed after reopening a scheduled poll",
           );
           return true;

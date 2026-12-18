@@ -135,13 +135,18 @@ vi.mock("@/lib/feature-flags/server", () => ({
   isFeatureEnabled: (feature: string) => enabledFeatures.has(feature),
 }));
 
-vi.mock("@/features/api-keys/quota/mutations", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@/features/api-keys/quota/mutations")
-  >()),
-  queueApiPollQuotaWarning: (...args: unknown[]) =>
-    mockQueueApiPollQuotaWarning(...args),
-}));
+vi.mock("@/features/api-keys/quota/mutations", async (importOriginal) => {
+  const { Effect } = await import("effect");
+  return {
+    ...(await importOriginal<
+      typeof import("@/features/api-keys/quota/mutations")
+    >()),
+    queueApiPollQuotaWarning: (...args: unknown[]) => {
+      mockQueueApiPollQuotaWarning(...args);
+      return Effect.void;
+    },
+  };
+});
 
 vi.mock("@/lib/kv", async () => ({
   redis: (await import("../../middleware/fake-redis")).createFakeRedis(),

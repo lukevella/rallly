@@ -491,10 +491,12 @@ export const bookPollAction = authActionClient
       }
     }
 
-    await queueReviewRequest({
-      userId: ctx.user.id,
-      participantCount: result.participantCount,
-    });
+    await runEffect(
+      queueReviewRequest({
+        userId: ctx.user.id,
+        participantCount: result.participantCount,
+      }),
+    );
 
     refresh();
 

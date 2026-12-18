@@ -8,6 +8,7 @@ import {
   cancelUserSubscriptions,
   deleteStripeCustomer,
 } from "@/features/billing/mutations";
+import { StripeClient } from "@/features/billing/service";
 import {
   autoClosePolls,
   deleteInactivePolls,
@@ -132,10 +133,18 @@ async function removeDeletedUsers() {
 
     for (const user of users) {
       try {
-        await cancelUserSubscriptions({ userId: user.id });
+        await runEffect(
+          cancelUserSubscriptions({ userId: user.id }).pipe(
+            Effect.provide(StripeClient.layer),
+          ),
+        );
 
         if (user.customerId) {
-          await deleteStripeCustomer({ customerId: user.customerId });
+          await runEffect(
+            deleteStripeCustomer({ customerId: user.customerId }).pipe(
+              Effect.provide(StripeClient.layer),
+            ),
+          );
         }
 
         await deletePostHogPerson({ distinctId: user.id });
