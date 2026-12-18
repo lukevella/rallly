@@ -7,6 +7,7 @@ import { cancelScheduledEvent } from "@/features/scheduled-event/mutations";
 import { cancelScheduledEventSchema } from "@/features/scheduled-event/schema";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { defineAbilityForMember } from "@/features/space/member/ability";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { authActionClient } from "@/lib/safe-action/server";
 
@@ -43,11 +44,13 @@ export const cancelScheduledEventAction = authActionClient
       });
     }
 
-    await cancelScheduledEvent({
-      eventId: event.id,
-      organizer: event.organizer,
-      notifyParticipants: parsedInput.notifyParticipants,
-    });
+    await runEffect(
+      cancelScheduledEvent({
+        eventId: event.id,
+        organizer: event.organizer,
+        notifyParticipants: parsedInput.notifyParticipants,
+      }),
+    );
 
     // The events list is server rendered.
     refresh();
