@@ -298,7 +298,7 @@ function AvailabilityRow({
   );
 }
 
-/** The date, with the start time under it when the option has one. */
+/** The date, with the time range under it when the option has one. */
 function OptionLabel({
   option,
   floating,
@@ -328,7 +328,17 @@ function OptionLabel({
       </div>
       {option.duration > 0 ? (
         <span className="text-muted-foreground text-sm tabular-nums leading-5">
-          {formatDateTime(option.startTime, "time", zone)}
+          {/* Each time stays whole, so a narrow column breaks at the dash. */}
+          <span className="whitespace-nowrap">
+            {formatDateTime(option.startTime, "time", zone)} –
+          </span>{" "}
+          <span className="whitespace-nowrap">
+            {formatDateTime(
+              new Date(option.startTime.getTime() + option.duration * 60_000),
+              "time",
+              zone,
+            )}
+          </span>
         </span>
       ) : null}
     </div>
