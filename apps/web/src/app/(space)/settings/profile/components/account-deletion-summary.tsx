@@ -62,7 +62,7 @@ export async function AccountDeletionSummary() {
             <p>
               <Trans
                 i18nKey="deleteAccountSubscriptionNotice"
-                defaults="Your Pro subscription will stop renewing now. If you cancel the deletion within {count, plural, one {# day} other {# days}}, it will continue as normal. After that, it ends when your account is deleted, even if your current billing period has not ended."
+                defaults="Your Pro subscription will stop renewing now. It will end when your current billing period ends or when your account is deleted in {count, plural, one {# day} other {# days}}, whichever comes first. If you cancel the deletion before then, your subscription will continue as normal."
                 values={{ count: ACCOUNT_DELETION_GRACE_DAYS }}
               />
             </p>

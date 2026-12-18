@@ -348,7 +348,7 @@
   "deleteAccountDialogTitle": "Delete account",
   "deleteAccountInstruction": "Please confirm your email address to delete your account",
   "deleteAccountRecoveryWindow": "You can cancel the deletion within {count, plural, one {# day} other {# days}}. After that, your account and data will be permanently deleted.",
-  "deleteAccountSubscriptionNotice": "Your Pro subscription will stop renewing now. If you cancel the deletion within {count, plural, one {# day} other {# days}}, it will continue as normal. After that, it ends when your account is deleted, even if your current billing period has not ended.",
+  "deleteAccountSubscriptionNotice": "Your Pro subscription will stop renewing now. It will end when your current billing period ends or when your account is deleted in {count, plural, one {# day} other {# days}}, whichever comes first. If you cancel the deletion before then, your subscription will continue as normal.",
   "deleteAccountUpcomingEvents": "{count, plural, one {# upcoming event} other {# upcoming events}}",
   "deleteContact": "Delete contact",
   "deleteContactConfirmation": "Delete {contact} from this space's contacts? Polls they were invited to are not affected.",
