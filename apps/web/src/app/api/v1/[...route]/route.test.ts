@@ -3861,6 +3861,7 @@ describe("API v1 - /polls", () => {
       ["dailyLimit", 429, "INVITE_LIMIT_EXCEEDED"],
       ["freeLimit", 429, "INVITE_LIMIT_EXCEEDED"],
       ["sendFailed", 502, "INVITE_EMAIL_FAILED"],
+      ["sendFailedInviteKept", 502, "INVITE_EMAIL_FAILED_INVITE_KEPT"],
     ])("should map %s to %i %s", async (reason, status, code) => {
       mockSendPollInvite.mockResolvedValue({ ok: false, reason });
       const res = await createInvite({ email: "alex@example.com" });

@@ -397,6 +397,7 @@ async function buildOpenApiSpec() {
               ]
             : []),
           "| 502 | `INVITE_EMAIL_FAILED` | The invite email could not be sent; no invite was created |",
+          "| 502 | `INVITE_EMAIL_FAILED_INVITE_KEPT` | The invite email could not be sent and the invite could not be removed; it stays pending until removed in the app |",
           "| 502 | `CONFERENCING_FAILED` | The video call provider could not create the meeting; the poll was not scheduled |",
           "| 503 | `SERVICE_UNAVAILABLE` | Maintenance, or the rate limit store cannot be reached |",
           "| 500 | `INTERNAL_ERROR` | Unexpected failure; the request id is logged |",
@@ -1278,6 +1279,12 @@ const inviteErrors = {
     code: "INVITE_EMAIL_FAILED",
     message: "The invite email could not be sent. No invite was created.",
   },
+  sendFailedInviteKept: {
+    status: 502,
+    code: "INVITE_EMAIL_FAILED_INVITE_KEPT",
+    message:
+      "The invite email could not be sent, and the invite could not be removed. Remove it in the app before inviting this address again.",
+  },
 } as const;
 
 app.post(
@@ -1344,7 +1351,7 @@ app.post(
       },
       502: {
         description:
-          "The invite email could not be sent (`INVITE_EMAIL_FAILED`). No invite was created, so the request can be retried.",
+          "The invite email could not be sent. With `INVITE_EMAIL_FAILED` no invite was created, so the request can be retried. With `INVITE_EMAIL_FAILED_INVITE_KEPT` the invite could not be removed either: it stays pending, without the link ever being sent, so inviting the address again fails with `ALREADY_INVITED` until the invite is removed in the app.",
         content: {
           "application/json": {
             schema: resolver(errorResponseSchema),
