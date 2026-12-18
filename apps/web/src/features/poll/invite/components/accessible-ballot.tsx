@@ -439,7 +439,9 @@ export function AccessibleBallot({
   const usedMarkAll = React.useRef(false);
   // How each answer changed since the last save was last given, so a save
   // can say whether people pick from the menu or cycle the row to get there.
-  // A shortcut's answers are left out: used_mark_all covers those.
+  // A shortcut's answers are left out: used_mark_all covers those. Saving
+  // changes counts only the answers that differ from the saved response, the
+  // same test that decides there is something to save.
   const answerSources = React.useRef<Record<string, BallotVoteSource>>({});
   const sourcesBeforeShortcut = React.useRef<Record<
     string,
@@ -447,6 +449,7 @@ export function AccessibleBallot({
   > | null>(null);
   const answerSourceCounts = (
     votes: { optionId: string; type: BallotVote }[],
+    { onlyChanged }: { onlyChanged: boolean },
   ) => {
     const counts = {
       answers_via_row: 0,
@@ -459,6 +462,12 @@ export function AccessibleBallot({
     for (const vote of votes) {
       const source = answerSources.current[vote.optionId];
       if (!source) continue;
+      if (
+        onlyChanged &&
+        vote.type === (state.savedAnswers[vote.optionId] ?? "no")
+      ) {
+        continue;
+      }
       counts[`answers_via_${source}`]++;
       if (vote.type === "ifNeedBe") counts[`if_need_be_via_${source}`]++;
     }
@@ -847,10 +856,13 @@ export function AccessibleBallot({
         no_count: countOf("no"),
         used_mark_all: usedMarkAll.current,
         has_note: Boolean(String(data.get("note") ?? "").trim()),
-        ...answerSourceCounts(votes),
+        ...answerSourceCounts(votes, { onlyChanged: false }),
       });
     } else {
-      capture("poll_vote:changes_save", answerSourceCounts(votes));
+      capture(
+        "poll_vote:changes_save",
+        answerSourceCounts(votes, { onlyChanged: true }),
+      );
     }
     answerSources.current = {};
     sourcesBeforeShortcut.current = null;
