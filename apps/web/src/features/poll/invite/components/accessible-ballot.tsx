@@ -74,6 +74,7 @@ import type { BallotTimeValue } from "@/features/poll/invite/components/ballot-t
 import { BallotTimeText } from "@/features/poll/invite/components/ballot-time-text";
 import { PastTimesToggle } from "@/features/poll/invite/components/past-times-toggle";
 import { RequestEditLink } from "@/features/poll/invite/components/request-edit-link";
+import { UpcomingTimesDivider } from "@/features/poll/invite/components/upcoming-times-divider";
 import type { Ballot, BallotVote } from "@/features/poll/invite/types";
 import {
   availableCount,
@@ -824,22 +825,34 @@ export function AccessibleBallot({
   const errorFor = (field: FieldError["field"]) =>
     errors.find((error) => error.field === field);
 
-  const groups = past.ready
-    ? groupBallotOptions({
-        // With nothing left to attend, the past times are all there is to show.
-        // The time that was picked always shows, passed or not: it is the answer
-        // the page is there to give.
-        options:
-          past.show || votable.length === 0
-            ? ballot.options
-            : ballot.options.filter(
-                (option) =>
-                  !past.ids.has(option.id) || option.id === chosenOptionId,
-              ),
-        isDatePoll: ballot.isDatePoll,
-        timeZone: displayTimeZone,
-      })
-    : [];
+  // With nothing left to attend, the past times are all there is to show.
+  // The time that was picked always shows, passed or not: it is the answer
+  // the page is there to give.
+  const shownOptions = !past.ready
+    ? []
+    : past.show || votable.length === 0
+      ? ballot.options
+      : ballot.options.filter(
+          (option) => !past.ids.has(option.id) || option.id === chosenOptionId,
+        );
+  // Past and upcoming times group apart, so a day that is half over shows
+  // under both, either side of the divider.
+  const groupOptions = (options: Ballot["options"]) =>
+    groupBallotOptions({
+      options,
+      isDatePoll: ballot.isDatePoll,
+      timeZone: displayTimeZone,
+    });
+  const pastGroups = groupOptions(
+    shownOptions.filter((option) => past.ids.has(option.id)),
+  );
+  const upcomingGroups = groupOptions(
+    shownOptions.filter((option) => !past.ids.has(option.id)),
+  );
+  const groups = [...pastGroups, ...upcomingGroups];
+  /** The divider goes before this group, when there are times either side. */
+  const firstUpcomingGroup =
+    pastGroups.length > 0 ? upcomingGroups[0] : undefined;
   const optionsById = new Map(ballot.options.map((o) => [o.id, o]));
 
   /** What a row shows on screen; the day heading above it carries the date. */
@@ -1568,70 +1581,75 @@ export function AccessibleBallot({
                   </p>
                 ) : null}
                 <div className="mt-5 flex flex-col gap-4">
-                  {groups.map((group) => {
+                  {groups.map((group, index) => {
                     const first = optionsById.get(group.optionIds[0] ?? "");
                     return (
-                      <section
-                        key={group.key}
-                        className="flex flex-col gap-1.5"
-                      >
-                        <h3 className="font-normal text-sm">
-                          <BallotTimeText
-                            value={dayHeading(first, group.key)}
-                            changedAt={timesChangedAt}
-                          />
-                        </h3>
-                        <ul className="flex flex-col gap-1.5">
-                          {group.optionIds.map((optionId) => {
-                            const option = optionsById.get(optionId);
-                            if (!option) return null;
-                            const vote = state.answers[optionId];
-                            return (
-                              <BallotBarOption
-                                key={optionId}
-                                label={rowTimeLabel(option)}
-                                timesChangedAt={timesChangedAt}
-                                fullLabel={optionLabel(option)}
-                                vote={vote}
-                                canVote={false}
-                                compact={true}
-                                showMark={Boolean(active)}
-                                chosen={optionId === chosenOptionId}
-                                isPast={false}
-                                onCycle={() => {}}
-                                count={
-                                  ballot.tallies
-                                    ? availableCount({
-                                        tallies: ballot.tallies,
-                                        votes:
-                                          ballot.tallies.votes[optionId] ?? [],
-                                        activeResponseId:
-                                          state.activeResponseId,
-                                        liveVote: vote,
-                                      })
-                                    : undefined
-                                }
-                                total={total}
-                                breakdown={
-                                  ballot.tallies &&
-                                  breakdownFloating !== undefined ? (
-                                    <BallotOptionBreakdown
-                                      option={option}
-                                      floating={breakdownFloating}
-                                      tallies={ballot.tallies}
-                                      votes={
-                                        ballot.tallies.votes[optionId] ?? []
-                                      }
-                                      activeResponseId={state.activeResponseId}
-                                      liveVote={vote}
-                                    />
-                                  ) : undefined
-                                }
-                              />
-                            );
-                          })}
-                        </ul>
-                      </section>
+                      <React.Fragment key={`${group.key}:${index}`}>
+                        {group === firstUpcomingGroup ? (
+                          <UpcomingTimesDivider />
+                        ) : null}
+                        <section className="flex flex-col gap-1.5">
+                          <h3 className="font-normal text-sm">
+                            <BallotTimeText
+                              value={dayHeading(first, group.key)}
+                              changedAt={timesChangedAt}
+                            />
+                          </h3>
+                          <ul className="flex flex-col gap-1.5">
+                            {group.optionIds.map((optionId) => {
+                              const option = optionsById.get(optionId);
+                              if (!option) return null;
+                              const vote = state.answers[optionId];
+                              return (
+                                <BallotBarOption
+                                  key={optionId}
+                                  label={rowTimeLabel(option)}
+                                  timesChangedAt={timesChangedAt}
+                                  fullLabel={optionLabel(option)}
+                                  vote={vote}
+                                  canVote={false}
+                                  compact={true}
+                                  showMark={Boolean(active)}
+                                  chosen={optionId === chosenOptionId}
+                                  isPast={false}
+                                  onCycle={() => {}}
+                                  count={
+                                    ballot.tallies
+                                      ? availableCount({
+                                          tallies: ballot.tallies,
+                                          votes:
+                                            ballot.tallies.votes[optionId] ??
+                                            [],
+                                          activeResponseId:
+                                            state.activeResponseId,
+                                          liveVote: vote,
+                                        })
+                                      : undefined
+                                  }
+                                  total={total}
+                                  breakdown={
+                                    ballot.tallies &&
+                                    breakdownFloating !== undefined ? (
+                                      <BallotOptionBreakdown
+                                        option={option}
+                                        floating={breakdownFloating}
+                                        tallies={ballot.tallies}
+                                        votes={
+                                          ballot.tallies.votes[optionId] ?? []
+                                        }
+                                        activeResponseId={
+                                          state.activeResponseId
+                                        }
+                                        liveVote={vote}
+                                      />
+                                    ) : undefined
+                                  }
+                                />
+                              );
+                            })}
+                          </ul>
+                        </section>
+                      </React.Fragment>
                     );
                   })}
                 </div>
@@ -1759,70 +1777,74 @@ export function AccessibleBallot({
                   ) : null}
 
                   <div className="mt-5 flex flex-col gap-4">
-                    {groups.map((group) => {
+                    {groups.map((group, index) => {
                       const first = optionsById.get(group.optionIds[0] ?? "");
                       return (
-                        <section
-                          key={group.key}
-                          className="flex flex-col gap-1.5"
-                        >
-                          <h3 className="font-normal text-sm">
-                            <BallotTimeText
-                              value={dayHeading(first, group.key)}
-                              changedAt={timesChangedAt}
-                            />
-                          </h3>
-                          {group.optionIds.map((optionId) => {
-                            const option = optionsById.get(optionId);
-                            if (!option) return null;
-                            // Past times stay open to change, so a response
-                            // can be corrected after the fact.
-                            const isPast = past.ids.has(optionId);
-                            const timeLabel = rowTimeLabel(option);
-                            return (
-                              <BallotVoteRow
-                                key={optionId}
-                                option={option}
-                                vote={state.answers[optionId]}
-                                allowTentativeVotes={ballot.allowTentativeVotes}
-                                legend={
-                                  isPast
-                                    ? t("screenReaderPastOption", {
-                                        defaultValue:
-                                          "{option} (already passed)",
-                                        option: optionLabel(option),
-                                      })
-                                    : optionLabel(option)
-                                }
-                                label={
-                                  typeof timeLabel === "string"
-                                    ? timeLabel
-                                    : "start" in timeLabel
-                                      ? timeLabel.start
-                                      : timeLabel.day
-                                }
-                                weekday={
-                                  typeof timeLabel === "object" &&
-                                  "weekday" in timeLabel
-                                    ? timeLabel.weekday
-                                    : undefined
-                                }
-                                end={
-                                  typeof timeLabel === "object" &&
-                                  "end" in timeLabel
-                                    ? timeLabel.end
-                                    : undefined
-                                }
-                                timesChangedAt={timesChangedAt}
-                                total={total}
-                                tallies={ballot.tallies}
-                                activeResponseId={state.activeResponseId}
-                                breakdownFloating={breakdownFloating}
-                                onVote={onVote}
+                        <React.Fragment key={`${group.key}:${index}`}>
+                          {group === firstUpcomingGroup ? (
+                            <UpcomingTimesDivider />
+                          ) : null}
+                          <section className="flex flex-col gap-1.5">
+                            <h3 className="font-normal text-sm">
+                              <BallotTimeText
+                                value={dayHeading(first, group.key)}
+                                changedAt={timesChangedAt}
                               />
-                            );
-                          })}
-                        </section>
+                            </h3>
+                            {group.optionIds.map((optionId) => {
+                              const option = optionsById.get(optionId);
+                              if (!option) return null;
+                              // Past times stay open to change, so a response
+                              // can be corrected after the fact.
+                              const isPast = past.ids.has(optionId);
+                              const timeLabel = rowTimeLabel(option);
+                              return (
+                                <BallotVoteRow
+                                  key={optionId}
+                                  option={option}
+                                  vote={state.answers[optionId]}
+                                  allowTentativeVotes={
+                                    ballot.allowTentativeVotes
+                                  }
+                                  legend={
+                                    isPast
+                                      ? t("screenReaderPastOption", {
+                                          defaultValue:
+                                            "{option} (already passed)",
+                                          option: optionLabel(option),
+                                        })
+                                      : optionLabel(option)
+                                  }
+                                  label={
+                                    typeof timeLabel === "string"
+                                      ? timeLabel
+                                      : "start" in timeLabel
+                                        ? timeLabel.start
+                                        : timeLabel.day
+                                  }
+                                  weekday={
+                                    typeof timeLabel === "object" &&
+                                    "weekday" in timeLabel
+                                      ? timeLabel.weekday
+                                      : undefined
+                                  }
+                                  end={
+                                    typeof timeLabel === "object" &&
+                                    "end" in timeLabel
+                                      ? timeLabel.end
+                                      : undefined
+                                  }
+                                  timesChangedAt={timesChangedAt}
+                                  total={total}
+                                  tallies={ballot.tallies}
+                                  activeResponseId={state.activeResponseId}
+                                  breakdownFloating={breakdownFloating}
+                                  onVote={onVote}
+                                />
+                              );
+                            })}
+                          </section>
+                        </React.Fragment>
                       );
                     })}
                   </div>

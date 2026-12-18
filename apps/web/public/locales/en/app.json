@@ -109,6 +109,7 @@
   "ballotErrorTentativeNotAllowed": "The organizer has turned off if need be. Change those answers and try again.",
   "ballotHidePast": "Hide past times",
   "ballotShowBreakdown": "{count} available, show who answered",
+  "ballotUpcomingTimes": "Upcoming times",
   "banned": "Banned",
   "banUser": "Ban user",
   "banUserDesc": "Are you sure you want to ban <b>{email}</b>? They will be signed out and won't be able to log in.",
