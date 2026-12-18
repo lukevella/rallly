@@ -4006,7 +4006,33 @@ describe("API v1 - /polls", () => {
         userId: "test-user-id",
         spaceId: "test-space-id",
         notify: { mode: "none" },
+        notifyOrganizer: true,
         source: "api",
+      });
+    });
+
+    it("should skip the organizer email when notifyOrganizer is false", async () => {
+      const res = await schedule({
+        optionId: "option-1",
+        notifyOrganizer: false,
+      });
+
+      expect(res.status).toBe(200);
+      expect(mockSchedulePoll.mock.calls[0]?.[0].notifyOrganizer).toBe(false);
+    });
+
+    it("should accept notifyOrganizer with selected participants", async () => {
+      const res = await schedule({
+        optionId: "option-1",
+        notify: "selected",
+        notifyParticipantIds: ["p1"],
+        notifyOrganizer: false,
+      });
+
+      expect(res.status).toBe(200);
+      expect(mockSchedulePoll.mock.calls[0]?.[0]).toMatchObject({
+        notify: { mode: "selected", participantIds: ["p1"] },
+        notifyOrganizer: false,
       });
     });
 
@@ -4067,6 +4093,10 @@ describe("API v1 - /polls", () => {
       ],
       ["an unknown mode", { optionId: "o", notify: "everyone" }],
       ["an unknown field", { optionId: "o", notifyAll: true }],
+      [
+        "a non-boolean notifyOrganizer",
+        { optionId: "o", notifyOrganizer: "no" },
+      ],
     ])("should reject %s", async (_label, body) => {
       const res = await schedule(body);
       await expectErrorEnvelope(res, { status: 400, code: "VALIDATION_ERROR" });
