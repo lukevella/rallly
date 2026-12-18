@@ -54,7 +54,7 @@ export function BallotTimesSection({
       <div
         id={contentId}
         className={cn(
-          "flex flex-col gap-6 empty:hidden lg:gap-4",
+          "flex flex-col gap-4 empty:hidden",
           kind === "past" &&
             "opacity-60 transition-opacity focus-within:opacity-100 hover:opacity-100",
         )}
