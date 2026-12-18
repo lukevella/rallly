@@ -159,16 +159,11 @@ export function BallotVotePickerMenu({
                   key={type}
                   value={type}
                   aria-keyshortcuts={String(index + 1)}
+                  shortcut={index + 1}
                 >
                   {/* Decorative: the label names the item. */}
                   <VoteIcon type={type} />
                   {answerLabels[type]}
-                  <span
-                    aria-hidden="true"
-                    className="ml-auto pl-4 text-muted-foreground text-xs tabular-nums"
-                  >
-                    {index + 1}
-                  </span>
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
