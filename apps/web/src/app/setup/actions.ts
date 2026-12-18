@@ -11,6 +11,7 @@ import { industrySchema } from "@/features/space/schema";
 import { inferIndustry } from "@/features/space/utils";
 import { jobTitleSchema } from "@/features/user/schema";
 import authLib from "@/lib/auth";
+import { runEffect } from "@/lib/effect/run";
 import { identifyGroup, track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
 
@@ -79,12 +80,14 @@ export const setupSpaceAction = authActionClient
     const industry =
       parsedInput.spaceType === "work" ? parsedInput.industry : undefined;
 
-    const space = await createSpace({
-      name,
-      ownerId: ctx.user.id,
-      spaceType: parsedInput.spaceType,
-      industry,
-    });
+    const space = await runEffect(
+      createSpace({
+        name,
+        ownerId: ctx.user.id,
+        spaceType: parsedInput.spaceType,
+        industry,
+      }),
+    );
 
     // Guest linking migrates polls without a space; pull them into the one
     // just created.

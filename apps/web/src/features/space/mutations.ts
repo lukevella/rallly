@@ -2,17 +2,36 @@ import "server-only";
 
 import type { SpaceTier, SpaceType } from "@rallly/database";
 import { prisma } from "@rallly/database";
+import { Clock, Data, Effect } from "effect";
 import { after } from "next/server";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import { getInstancePolicy } from "@/features/instance-policy/data";
 import { createSpaceDTO } from "@/features/space/utils";
-import { AppError } from "@/lib/errors/app-error";
+import { fromPrisma } from "@/lib/effect/db";
 import {
   deleteStoredAsset,
   replaceStoredAsset,
 } from "@/lib/storage/asset-upload";
 
-export async function createSpace({
+/** No space has this id: deleted elsewhere, or never existed. */
+export class SpaceNotFoundError extends Data.TaggedError(
+  "SpaceNotFoundError",
+) {}
+
+/** The owner tried to leave; ownership has to be transferred first. */
+export class SpaceOwnerCannotLeaveError extends Data.TaggedError(
+  "SpaceOwnerCannotLeaveError",
+) {}
+
+/** The user is not a member of the space they tried to leave. */
+export class NotSpaceMemberError extends Data.TaggedError(
+  "NotSpaceMemberError",
+) {}
+
+/** The user has no other space to make active, so cannot leave this one. */
+export class LastSpaceError extends Data.TaggedError("LastSpaceError") {}
+
+export const createSpace = Effect.fn("space.createSpace")(function* ({
   name = "Personal",
   ownerId,
   // Stored as what reads resolve an unpaid space to, so the row matches
@@ -27,29 +46,32 @@ export async function createSpace({
   spaceType?: SpaceType;
   industry?: string | null;
 }) {
-  const policy = await getInstancePolicy();
+  const policy = yield* fromPrisma(() => getInstancePolicy());
+  const now = new Date(yield* Clock.currentTimeMillis);
 
-  const space = await prisma.space.create({
-    data: {
-      name,
-      ownerId,
-      tier,
-      spaceType,
-      industry,
-      // New spaces start unshared; sharing everything is opt-in. Matches
-      // the column default — explicit here so the decision is visible in
-      // code, not just the schema. Stored as shared where the policy forces
-      // it so the row matches what reads coerce it to.
-      shared: policy.spacesAlwaysShared,
-      members: {
-        create: {
-          userId: ownerId,
-          role: "ADMIN",
-          lastSelectedAt: new Date(),
+  const space = yield* fromPrisma(() =>
+    prisma.space.create({
+      data: {
+        name,
+        ownerId,
+        tier,
+        spaceType,
+        industry,
+        // New spaces start unshared; sharing everything is opt-in. Matches
+        // the column default — explicit here so the decision is visible in
+        // code, not just the schema. Stored as shared where the policy forces
+        // it so the row matches what reads coerce it to.
+        shared: policy.spacesAlwaysShared,
+        members: {
+          create: {
+            userId: ownerId,
+            role: "ADMIN",
+            lastSelectedAt: now,
+          },
         },
       },
-    },
-  });
+    }),
+  );
 
   return createSpaceDTO({
     space: {
@@ -60,9 +82,9 @@ export async function createSpace({
     },
     policy,
   });
-}
+});
 
-export async function updateSpace({
+export const updateSpace = Effect.fn("space.updateSpace")(function* ({
   spaceId,
   name,
   primaryColor,
@@ -71,89 +93,109 @@ export async function updateSpace({
   name?: string;
   primaryColor?: string | null;
 }) {
-  await prisma.space.update({
-    where: { id: spaceId },
-    data: {
-      ...(name !== undefined && { name }),
-      ...(primaryColor !== undefined && { primaryColor }),
-    },
-  });
-}
+  yield* fromPrisma(() =>
+    prisma.space.update({
+      where: { id: spaceId },
+      data: {
+        ...(name !== undefined && { name }),
+        ...(primaryColor !== undefined && { primaryColor }),
+      },
+    }),
+  );
+});
 
-export async function updateSpaceShowBranding({
+export const updateSpaceShowBranding = Effect.fn(
+  "space.updateSpaceShowBranding",
+)(function* ({
   spaceId,
   showBranding,
 }: {
   spaceId: string;
   showBranding: boolean;
 }) {
-  await prisma.space.update({
-    where: { id: spaceId },
-    data: { showBranding },
-  });
-}
+  yield* fromPrisma(() =>
+    prisma.space.update({
+      where: { id: spaceId },
+      data: { showBranding },
+    }),
+  );
+});
 
-export async function updateSpaceHideAttribution({
+export const updateSpaceHideAttribution = Effect.fn(
+  "space.updateSpaceHideAttribution",
+)(function* ({
   spaceId,
   hideAttribution,
 }: {
   spaceId: string;
   hideAttribution: boolean;
 }) {
-  await prisma.space.update({
-    where: { id: spaceId },
-    data: { hideAttribution },
-  });
-}
+  yield* fromPrisma(() =>
+    prisma.space.update({
+      where: { id: spaceId },
+      data: { hideAttribution },
+    }),
+  );
+});
 
-export async function updateSpaceShared({
-  spaceId,
-  shared,
-}: {
-  spaceId: string;
-  shared: boolean;
-}) {
-  await prisma.space.update({
-    where: { id: spaceId },
-    data: { shared },
-  });
-}
+export const updateSpaceShared = Effect.fn("space.updateSpaceShared")(
+  function* ({ spaceId, shared }: { spaceId: string; shared: boolean }) {
+    yield* fromPrisma(() =>
+      prisma.space.update({
+        where: { id: spaceId },
+        data: { shared },
+      }),
+    );
+  },
+);
 
-export async function updateSpaceImage({
+export const updateSpaceImage = Effect.fn("space.updateSpaceImage")(function* ({
   spaceId,
   imageKey,
 }: {
   spaceId: string;
   imageKey: string | null;
 }) {
-  const space = await prisma.space.findUnique({
-    where: { id: spaceId },
-    select: { image: true },
-  });
+  const space = yield* fromPrisma(() =>
+    prisma.space.findUnique({
+      where: { id: spaceId },
+      select: { image: true },
+    }),
+  );
 
-  await replaceStoredAsset({
-    currentKey: space?.image,
-    nextKey: imageKey,
-    persist: async () => {
-      await prisma.space.update({
-        where: { id: spaceId },
-        data: { image: imageKey },
-      });
-    },
-  });
-}
+  // Only the Prisma write in `persist` can reject: the old asset is
+  // deleted in an `after()` hook.
+  yield* fromPrisma(() =>
+    replaceStoredAsset({
+      currentKey: space?.image,
+      nextKey: imageKey,
+      persist: async () => {
+        await prisma.space.update({
+          where: { id: spaceId },
+          data: { image: imageKey },
+        });
+      },
+    }),
+  );
+});
 
-export async function deleteSpace({ spaceId }: { spaceId: string }) {
-  const deletedSpace = await prisma.space.delete({
-    where: { id: spaceId },
-  });
+export const deleteSpace = Effect.fn("space.deleteSpace")(function* ({
+  spaceId,
+}: {
+  spaceId: string;
+}) {
+  const deletedSpace = yield* fromPrisma(() =>
+    prisma.space.delete({
+      where: { id: spaceId },
+    }),
+  );
 
   const imageKey = deletedSpace.image;
 
   if (imageKey) {
-    after(() => deleteStoredAsset(imageKey));
+    yield* Effect.sync(() => after(() => deleteStoredAsset(imageKey)));
   }
-}
+});
 
 /**
  * Removes the user's membership of a space and makes their most recently
@@ -161,64 +203,66 @@ export async function deleteSpace({ spaceId }: { spaceId: string }) {
  * must be transferred first), and neither can a user with no other space.
  * Returns the space's member count after the user has left.
  */
-export async function leaveSpace({
+export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
   userId,
   spaceId,
 }: {
   userId: string;
   spaceId: string;
 }) {
-  const space = await prisma.space.findUnique({
-    where: { id: spaceId },
-    select: { ownerId: true },
-  });
+  const space = yield* fromPrisma(() =>
+    prisma.space.findUnique({
+      where: { id: spaceId },
+      select: { ownerId: true },
+    }),
+  );
 
   if (!space) {
-    throw new AppError({ code: "NOT_FOUND", message: "Space not found" });
+    return yield* new SpaceNotFoundError();
   }
 
   if (space.ownerId === userId) {
-    throw new AppError({
-      code: "FORBIDDEN",
-      message:
-        "Space owners cannot leave their space. Transfer ownership first.",
-    });
+    return yield* new SpaceOwnerCannotLeaveError();
   }
 
-  const member = await prisma.spaceMember.findFirst({
-    where: { spaceId, userId },
-    select: { id: true },
-  });
+  const member = yield* fromPrisma(() =>
+    prisma.spaceMember.findFirst({
+      where: { spaceId, userId },
+      select: { id: true },
+    }),
+  );
 
   if (!member) {
-    throw new AppError({
-      code: "NOT_FOUND",
-      message: "You are not a member of this space",
-    });
+    return yield* new NotSpaceMemberError();
   }
 
-  const nextActiveMember = await prisma.spaceMember.findFirst({
-    where: { userId, NOT: { spaceId } },
-    orderBy: { lastSelectedAt: "desc" },
-    select: { id: true },
-  });
+  const nextActiveMember = yield* fromPrisma(() =>
+    prisma.spaceMember.findFirst({
+      where: { userId, NOT: { spaceId } },
+      orderBy: { lastSelectedAt: "desc" },
+      select: { id: true },
+    }),
+  );
 
   if (!nextActiveMember) {
-    throw new AppError({
-      code: "FORBIDDEN",
-      message: "Cannot leave your last remaining space",
-    });
+    return yield* new LastSpaceError();
   }
 
-  await prisma.$transaction([
-    prisma.spaceMember.delete({ where: { id: member.id } }),
-    prisma.spaceMember.update({
-      where: { id: nextActiveMember.id },
-      data: { lastSelectedAt: new Date() },
-    }),
-  ]);
+  const now = new Date(yield* Clock.currentTimeMillis);
 
-  const memberCount = await prisma.spaceMember.count({ where: { spaceId } });
+  yield* fromPrisma(() =>
+    prisma.$transaction([
+      prisma.spaceMember.delete({ where: { id: member.id } }),
+      prisma.spaceMember.update({
+        where: { id: nextActiveMember.id },
+        data: { lastSelectedAt: now },
+      }),
+    ]),
+  );
+
+  const memberCount = yield* fromPrisma(() =>
+    prisma.spaceMember.count({ where: { spaceId } }),
+  );
 
   return { memberCount };
-}
+});
