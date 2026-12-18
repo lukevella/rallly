@@ -258,7 +258,7 @@ export const CreatePoll = ({
                 "We couldn't start a session for you. Check that cookies are enabled and try again.",
             }),
       );
-      return;
+      return { rejected: false };
     }
     const zones = toPollTimeZones({
       options: formData?.options ?? [],
@@ -287,7 +287,7 @@ export const CreatePoll = ({
       .catch(() => null);
 
     if (!res) {
-      return;
+      return { rejected: true };
     }
 
     if (res.ok) {
@@ -326,6 +326,7 @@ export const CreatePoll = ({
     } else {
       showPollWriteError(res.error.code);
     }
+    return { rejected: false };
   };
 
   return (
@@ -424,8 +425,14 @@ export const CreatePoll = ({
           // Closes as the poll created dialog opens, not after it.
           open={recoveryEmailDialog.dialogProps.open && !createdPollId}
           onSubmit={async (recoveryEmail) => {
-            await createPoll(form.getValues(), recoveryEmail);
-            recoveryEmailDialog.dismiss();
+            const { rejected } = await createPoll(
+              form.getValues(),
+              recoveryEmail,
+            );
+            // Stays open so the guest can retry in place.
+            if (!rejected) {
+              recoveryEmailDialog.dismiss();
+            }
           }}
         />
       )}
