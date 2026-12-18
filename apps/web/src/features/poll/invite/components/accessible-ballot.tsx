@@ -1703,7 +1703,7 @@ export function AccessibleBallot({
                   </PollTimesScope>
                 ) : null}
                 {timeControls}
-                <div className="mt-5 flex flex-col gap-4">
+                <div className="mt-5 flex flex-col gap-6 lg:gap-4">
                   {renderGroups((group, index) => {
                     const first = optionsById.get(group.optionIds[0] ?? "");
                     return (
@@ -1869,7 +1869,7 @@ export function AccessibleBallot({
                     </div>
                   ) : null}
 
-                  <div className="mt-5 flex flex-col gap-4">
+                  <div className="mt-5 flex flex-col gap-6 lg:gap-4">
                     {renderGroups((group, index) => {
                       const first = optionsById.get(group.optionIds[0] ?? "");
                       return (
