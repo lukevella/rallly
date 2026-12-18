@@ -214,7 +214,7 @@ test.describe("invite ballot", () => {
     await page.goto(`/invite/ballot-spec-past-edit?token=${participant.token}`);
     await expect(responseBar(page)).toContainText("Other Person");
 
-    await page.getByRole("button", { name: "Show 1 past time" }).click();
+    await page.getByRole("button", { name: /^Past/ }).click();
     await answer(options(page).first(), "Yes");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(changesSaved(page)).toBeVisible();
@@ -355,14 +355,20 @@ test.describe("invite ballot", () => {
 
     await expect(options(page)).toHaveCount(3);
 
-    await page.getByRole("button", { name: "Show 1 past time" }).click();
+    await page.getByRole("button", { name: /^Past/ }).click();
     await expect(options(page)).toHaveCount(4);
     // The past option sorts first and stays open to change.
     const pastOption = options(page).first();
     await answer(pastOption, "Yes");
     await expect(radio(pastOption, "Yes")).toBeChecked();
 
-    await page.getByRole("button", { name: "Show 1 past time" }).click();
+    const upcoming = page.getByRole("button", { name: /^Upcoming/ });
+    await upcoming.click();
+    await expect(upcoming).toHaveAttribute("aria-expanded", "false");
+    await expect(options(page)).toHaveCount(1);
+    await upcoming.click();
+
+    await page.getByRole("button", { name: /^Past/ }).click();
     await expect(options(page)).toHaveCount(3);
     await context.close();
   });
