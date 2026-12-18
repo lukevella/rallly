@@ -2,6 +2,7 @@
 
 import { subject } from "@casl/ability";
 import { sendAccountDeletionScheduledEmail } from "@rallly/emails/templates/account-deletion-scheduled";
+import { Effect } from "effect";
 import { refresh } from "next/cache";
 import { after } from "next/server";
 import { getInstanceBranding } from "@/emails/branding";
@@ -9,6 +10,7 @@ import {
   resumeUserSubscriptionRenewals,
   stopUserSubscriptionRenewals,
 } from "@/features/billing/mutations";
+import { StripeClient } from "@/features/billing/service";
 import {
   cancelAccountDeletion,
   scheduleAccountDeletion,
@@ -58,9 +60,11 @@ export const scheduleAccountDeletionAction = authActionClient
 
     let stoppedRenewals: number;
     try {
-      stoppedRenewals = await stopUserSubscriptionRenewals({
-        userId: ctx.user.id,
-      });
+      stoppedRenewals = await runEffect(
+        stopUserSubscriptionRenewals({ userId: ctx.user.id }).pipe(
+          Effect.provide(StripeClient.layer),
+        ),
+      );
     } catch (error) {
       await runEffect(cancelAccountDeletion({ userId: ctx.user.id }));
       throw error;
@@ -116,7 +120,7 @@ export const deleteAccountAction = authActionClient
     }
 
     await deletePostHogPerson({ distinctId: ctx.user.id });
-    await hardDeleteUser({ userId: ctx.user.id });
+    await runEffect(hardDeleteUser({ userId: ctx.user.id }));
 
     // Personless by design — the person this event is about was just erased.
     trackSystemEvent({ event: "account_deletion_complete" });
@@ -127,7 +131,11 @@ export const cancelAccountDeletionAction = authActionClient
   .use(createRateLimitMiddleware({ requests: 10, duration: "1 h", by: "user" }))
   .action(async ({ ctx }) => {
     await runEffect(cancelAccountDeletion({ userId: ctx.user.id }));
-    await resumeUserSubscriptionRenewals({ userId: ctx.user.id });
+    await runEffect(
+      resumeUserSubscriptionRenewals({ userId: ctx.user.id }).pipe(
+        Effect.provide(StripeClient.layer),
+      ),
+    );
 
     track(ctx.user, { event: "account_deletion_cancel" });
 

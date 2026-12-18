@@ -1,6 +1,8 @@
 "use server";
 
+import { Effect } from "effect";
 import { refresh } from "next/cache";
+import { runEffect } from "@/lib/effect/run";
 import { track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
 import { getContactsSpaceForUser } from "./data";
@@ -19,6 +21,12 @@ import {
   updateContactSchema,
 } from "./schema";
 
+// Refusals are outcomes the dialogs explain, so they stay values.
+const refuse =
+  <const Reason extends string>(reason: Reason) =>
+  () =>
+    Effect.succeed({ ok: false, reason } as const);
+
 export const createContactAction = authActionClient
   .metadata({ actionName: "create_contact" })
   .inputSchema(addContactSchema)
@@ -32,14 +40,23 @@ export const createContactAction = authActionClient
       return { ok: false, reason: "space_changed" } as const;
     }
 
-    const result = await createContact({
-      spaceId: space.id,
-      email: parsedInput.email,
-      name: parsedInput.name,
-      source: "manual",
-      createdById: ctx.user.id,
-      groupId: parsedInput.groupId,
-    });
+    const result = await runEffect(
+      createContact({
+        spaceId: space.id,
+        email: parsedInput.email,
+        name: parsedInput.name,
+        source: "manual",
+        createdById: ctx.user.id,
+        groupId: parsedInput.groupId,
+      }).pipe(
+        Effect.map((created) => ({ ok: true, ...created }) as const),
+        Effect.catchTags({
+          ContactEmailTakenError: refuse("email_taken"),
+          ContactGroupNotFoundError: refuse("group_not_found"),
+          ContactGroupFullError: refuse("group_full"),
+        }),
+      ),
+    );
 
     if (result.ok) {
       if (result.created) {
@@ -69,12 +86,20 @@ export const importContactsAction = authActionClient
       return { ok: false, reason: "space_changed" } as const;
     }
 
-    const result = await importContacts({
-      spaceId: space.id,
-      contacts: parsedInput.contacts,
-      createdById: ctx.user.id,
-      groupId: parsedInput.groupId,
-    });
+    const result = await runEffect(
+      importContacts({
+        spaceId: space.id,
+        contacts: parsedInput.contacts,
+        createdById: ctx.user.id,
+        groupId: parsedInput.groupId,
+      }).pipe(
+        Effect.map((imported) => ({ ok: true, ...imported }) as const),
+        Effect.catchTags({
+          ContactGroupNotFoundError: refuse("group_not_found"),
+          ContactGroupFullError: refuse("group_full"),
+        }),
+      ),
+    );
 
     if (result.ok) {
       track(ctx.user, {
@@ -98,12 +123,20 @@ export const updateContactAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const space = await getContactsSpaceForUser(ctx.user.id);
 
-    const result = await updateContact({
-      spaceId: space.id,
-      id: parsedInput.id,
-      email: parsedInput.email,
-      name: parsedInput.name,
-    });
+    const result = await runEffect(
+      updateContact({
+        spaceId: space.id,
+        id: parsedInput.id,
+        email: parsedInput.email,
+        name: parsedInput.name,
+      }).pipe(
+        Effect.as({ ok: true } as const),
+        Effect.catchTags({
+          ContactNotFoundError: refuse("not_found"),
+          ContactEmailTakenError: refuse("email_taken"),
+        }),
+      ),
+    );
 
     if (result.ok) {
       track(ctx.user, {
@@ -123,10 +156,15 @@ export const deleteContactAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const space = await getContactsSpaceForUser(ctx.user.id);
 
-    const result = await deleteContact({
-      spaceId: space.id,
-      id: parsedInput.id,
-    });
+    const result = await runEffect(
+      deleteContact({
+        spaceId: space.id,
+        id: parsedInput.id,
+      }).pipe(
+        Effect.as({ ok: true } as const),
+        Effect.catchTag("ContactNotFoundError", refuse("not_found")),
+      ),
+    );
 
     if (result.ok) {
       track(ctx.user, {
@@ -155,10 +193,21 @@ export const deleteContactsAction = authActionClient
       return { ok: false, reason: "space_changed" } as const;
     }
 
-    const result = await deleteContacts({
-      spaceId: space.id,
-      selection: parsedInput,
-    });
+    const result = await runEffect(
+      deleteContacts({
+        spaceId: space.id,
+        selection: parsedInput,
+      }).pipe(
+        Effect.map(({ count }) => ({ ok: true, count }) as const),
+        Effect.catchTag("ContactsCountChangedError", ({ count }) =>
+          Effect.succeed({
+            ok: false,
+            reason: "count_changed",
+            count,
+          } as const),
+        ),
+      ),
+    );
 
     if (result.ok) {
       track(ctx.user, {

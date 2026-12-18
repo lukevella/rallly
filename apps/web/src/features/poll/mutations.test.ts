@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 
@@ -62,7 +63,7 @@ type DeleteWhere = {
 };
 
 async function capturedWhere() {
-  await deleteInactivePolls();
+  await Effect.runPromise(deleteInactivePolls());
   const args = mockUpdateMany.mock.calls[0][0] as { where: DeleteWhere };
   return args.where;
 }
@@ -170,7 +171,7 @@ describe("deleteInactivePolls", () => {
   });
 
   it("marks matching polls as deleted with a deletion timestamp", async () => {
-    await deleteInactivePolls();
+    await Effect.runPromise(deleteInactivePolls());
     expect(mockUpdateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: { deleted: true, deletedAt: NOW },
@@ -189,7 +190,9 @@ describe("closePoll", () => {
   it("returns null and does not update when the poll is not found", async () => {
     mockFindFirst.mockResolvedValue(null);
 
-    const result = await closePoll({ pollId: "missing", spaceId });
+    const result = await Effect.runPromise(
+      closePoll({ pollId: "missing", spaceId }),
+    );
 
     expect(result).toBeNull();
     expect(mockUpdate).not.toHaveBeenCalled();
@@ -212,7 +215,9 @@ describe("closePoll", () => {
     mockFindFirst.mockResolvedValue(openPoll);
     mockUpdate.mockResolvedValue(closedPoll);
 
-    const result = await closePoll({ pollId: "p1", spaceId });
+    const result = await Effect.runPromise(
+      closePoll({ pollId: "p1", spaceId }),
+    );
 
     expect(mockUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -231,7 +236,9 @@ describe("closePoll", () => {
   it("is idempotent and does not update an already-closed poll", async () => {
     mockFindFirst.mockResolvedValue(closedPoll);
 
-    const result = await closePoll({ pollId: "p1", spaceId });
+    const result = await Effect.runPromise(
+      closePoll({ pollId: "p1", spaceId }),
+    );
 
     expect(mockUpdate).not.toHaveBeenCalled();
     expect(mockActivityCreateMany).not.toHaveBeenCalled();
@@ -246,7 +253,9 @@ describe("closePoll", () => {
   it("leaves a scheduled poll unchanged", async () => {
     mockFindFirst.mockResolvedValue({ ...openPoll, status: "scheduled" });
 
-    const result = await closePoll({ pollId: "p1", spaceId });
+    const result = await Effect.runPromise(
+      closePoll({ pollId: "p1", spaceId }),
+    );
 
     expect(mockUpdate).not.toHaveBeenCalled();
     expect(mockActivityCreateMany).not.toHaveBeenCalled();
@@ -262,7 +271,7 @@ describe("closePoll", () => {
     mockFindFirst.mockResolvedValue(openPoll);
     mockUpdate.mockResolvedValue(closedPoll);
 
-    await closePoll({ pollId: "p1", spaceId, userId: "u1" });
+    await Effect.runPromise(closePoll({ pollId: "p1", spaceId, userId: "u1" }));
 
     expect(mockActivityCreateMany).toHaveBeenCalledWith({
       data: [
@@ -279,7 +288,7 @@ describe("closePoll", () => {
   it("scopes the lookup to the space and excludes deleted polls", async () => {
     mockFindFirst.mockResolvedValue(null);
 
-    await closePoll({ pollId: "p1", spaceId });
+    await Effect.runPromise(closePoll({ pollId: "p1", spaceId }));
 
     expect(mockFindFirst).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -297,11 +306,13 @@ describe("setPollMuted", () => {
   it("scopes the update to the owner and excludes deleted polls", async () => {
     mockUpdateMany.mockResolvedValue({ count: 1 });
 
-    const result = await setPollMuted({
-      pollId: "p1",
-      userId: "u1",
-      muted: true,
-    });
+    const result = await Effect.runPromise(
+      setPollMuted({
+        pollId: "p1",
+        userId: "u1",
+        muted: true,
+      }),
+    );
 
     expect(mockUpdateMany).toHaveBeenCalledWith({
       where: { id: "p1", userId: "u1", deletedAt: null },
@@ -313,11 +324,13 @@ describe("setPollMuted", () => {
   it("returns notFound when no poll matches the owner scope", async () => {
     mockUpdateMany.mockResolvedValue({ count: 0 });
 
-    const result = await setPollMuted({
-      pollId: "p1",
-      userId: "not-the-owner",
-      muted: true,
-    });
+    const result = await Effect.runPromise(
+      setPollMuted({
+        pollId: "p1",
+        userId: "not-the-owner",
+        muted: true,
+      }),
+    );
 
     expect(result).toEqual({ ok: false, reason: "notFound" });
   });
@@ -345,14 +358,16 @@ describe("createPoll", () => {
     (mockCreate.mock.calls[0][0] as { data: Record<string, unknown> }).data;
 
   it("stores the display zone on a non floating time poll", async () => {
-    await createPoll({
-      userId: "u1",
-      title: "Planning",
-      spaceId,
-      timeZone: "Europe/London",
-      displayTimeZone: "Europe/London",
-      options: [timedOption],
-    });
+    await Effect.runPromise(
+      createPoll({
+        userId: "u1",
+        title: "Planning",
+        spaceId,
+        timeZone: "Europe/London",
+        displayTimeZone: "Europe/London",
+        options: [timedOption],
+      }),
+    );
 
     expect(createdData()).toMatchObject({
       timeZone: "Europe/London",
@@ -362,14 +377,16 @@ describe("createPoll", () => {
   });
 
   it("stores no display zone when viewers see their own zone", async () => {
-    await createPoll({
-      userId: "u1",
-      title: "Planning",
-      spaceId,
-      timeZone: "Europe/London",
-      displayTimeZone: null,
-      options: [timedOption],
-    });
+    await Effect.runPromise(
+      createPoll({
+        userId: "u1",
+        title: "Planning",
+        spaceId,
+        timeZone: "Europe/London",
+        displayTimeZone: null,
+        options: [timedOption],
+      }),
+    );
 
     expect(createdData()).toMatchObject({
       timeZone: "Europe/London",
@@ -379,12 +396,14 @@ describe("createPoll", () => {
   });
 
   it("stores a date only poll as non floating with no display zone", async () => {
-    await createPoll({
-      userId: "u1",
-      title: "Planning",
-      spaceId,
-      options: [{ startTime: new Date("2027-03-01T00:00:00Z"), duration: 0 }],
-    });
+    await Effect.runPromise(
+      createPoll({
+        userId: "u1",
+        title: "Planning",
+        spaceId,
+        options: [{ startTime: new Date("2027-03-01T00:00:00Z"), duration: 0 }],
+      }),
+    );
 
     expect(createdData()).toMatchObject({
       floating: false,
@@ -393,12 +412,14 @@ describe("createPoll", () => {
   });
 
   it("never marks a time poll with no entry zone as floating", async () => {
-    await createPoll({
-      userId: "u1",
-      title: "Planning",
-      spaceId,
-      options: [timedOption],
-    });
+    await Effect.runPromise(
+      createPoll({
+        userId: "u1",
+        title: "Planning",
+        spaceId,
+        options: [timedOption],
+      }),
+    );
 
     expect(createdData()).toMatchObject({
       timeZone: "UTC",
@@ -409,13 +430,15 @@ describe("createPoll", () => {
   });
 
   it("keeps a pinned display zone when the times came with offsets", async () => {
-    await createPoll({
-      userId: "u1",
-      title: "Planning",
-      spaceId,
-      displayTimeZone: "Europe/Paris",
-      options: [timedOption],
-    });
+    await Effect.runPromise(
+      createPoll({
+        userId: "u1",
+        title: "Planning",
+        spaceId,
+        displayTimeZone: "Europe/Paris",
+        options: [timedOption],
+      }),
+    );
 
     expect(createdData()).toMatchObject({
       floating: false,

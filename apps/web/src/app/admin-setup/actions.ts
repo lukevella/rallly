@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { isInitialAdmin } from "@/features/instance-settings/utils";
 import { updateUserRole } from "@/features/user/mutations";
 import { authLib } from "@/lib/auth";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { authActionClient } from "@/lib/safe-action/server";
 
@@ -18,7 +19,7 @@ export const makeMeAdminAction = authActionClient
       });
     }
 
-    await updateUserRole({ userId: ctx.user.id, role: "admin" });
+    await runEffect(updateUserRole({ userId: ctx.user.id, role: "admin" }));
 
     // The session cookie cache still holds the old role, which would send
     // /control-panel straight back here. Re-issue it from the database

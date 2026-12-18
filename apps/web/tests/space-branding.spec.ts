@@ -125,11 +125,8 @@ test.describe("space branding on the invite page", () => {
       const context = await browser.newContext();
       const page = await context.newPage();
       await page.goto(`/invite/${POLL_ID}`);
-      await page
-        .getByRole("radio", { name: "Yes", exact: true })
-        .first()
-        .focus();
-      await page.keyboard.press("Space");
+      await page.getByTestId("ballot-vote-picker").first().focus();
+      await page.keyboard.press("1");
       await page.getByRole("button", { name: "Continue" }).click();
       await page.getByLabel("Name").fill("Prompt Check");
       await page.getByRole("button", { name: "Confirm" }).click();

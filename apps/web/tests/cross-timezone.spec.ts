@@ -77,9 +77,9 @@ async function readWhenHydrated(page: Page, testIdOrSelector: string) {
   return text?.trim() ?? "";
 }
 
-/** The first option's full date and time, as its radio group is named. */
+/** The first option's full date and time, as its group is named. */
 function readOptionLegend(page: Page) {
-  return readWhenHydrated(page, "main fieldset:has(input[type=radio]) legend");
+  return readWhenHydrated(page, "main [data-testid=ballot-vote-row] legend");
 }
 
 /** What the first option shows on screen: its day heading, then its row. */
@@ -393,7 +393,7 @@ test.describe("cross-timezone rendering", () => {
     const startIso = ZONED_POLL_START.toISOString();
     const timeB = await formatTimeInPage(page, startIso, ZONE_B); // 1:30 PM
     await expect(
-      page.locator("main fieldset:has(input[type=radio]) legend").first(),
+      page.locator("main [data-testid=ballot-vote-row] legend").first(),
     ).toContainText(timeB);
 
     await page.goto(`/invite/${ZONED_POLL_ID}`);

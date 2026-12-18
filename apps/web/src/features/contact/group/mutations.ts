@@ -1,6 +1,8 @@
 import "server-only";
 
 import { Prisma, prisma } from "@rallly/database";
+import { Data, Effect } from "effect";
+import { fromPrisma } from "@/lib/effect/db";
 import { selectedContactsWhere } from "../data";
 import type { ContactSelection } from "../schema";
 import { CONTACT_GROUP_MAX_CONTACTS } from "./constants";
@@ -11,17 +13,53 @@ function isUniqueViolation(e: unknown) {
   );
 }
 
-/** Thrown to roll back whatever would have taken a group past its limit. */
-export class ContactGroupFullError extends Error {
-  constructor() {
-    super("The group would have too many contacts");
-  }
+/**
+ * Joining would take the group past its limit. Thrown inside a transaction to
+ * roll back whatever would have, then surfaced as the Effect's failure.
+ */
+export class ContactGroupFullError extends Data.TaggedError(
+  "ContactGroupFullError",
+) {}
+
+/** No group in the space has this id: deleted already, or another space's. */
+export class ContactGroupNotFoundError extends Data.TaggedError(
+  "ContactGroupNotFoundError",
+) {}
+
+/** Another group in the space already has this name. */
+export class ContactGroupNameTakenError extends Data.TaggedError(
+  "ContactGroupNameTakenError",
+) {}
+
+/**
+ * Runs an interactive transaction. A domain error thrown inside to roll it
+ * back, one of `domainErrors`, fails the Effect as itself instead of as a
+ * `DatabaseError`.
+ */
+function transaction<
+  A,
+  const DomainErrors extends ReadonlyArray<new (...args: never[]) => Error>,
+>(
+  fn: (tx: Prisma.TransactionClient) => Promise<A>,
+  ...domainErrors: DomainErrors
+) {
+  return fromPrisma(() => prisma.$transaction(fn)).pipe(
+    Effect.catchTag("DatabaseError", (error) =>
+      Effect.fail(
+        domainErrors.some((domainError) => error.cause instanceof domainError)
+          ? (error.cause as InstanceType<DomainErrors[number]>)
+          : error,
+      ),
+    ),
+  );
 }
 
 /**
  * Locks a group until the transaction ends, so that contacts joining it at
- * the same time can't take it past its limit together. False when it isn't in
- * the space.
+ * the same time can't take it past its limit together. Throws
+ * `ContactGroupNotFoundError` when it isn't in the space.
+ *
+ * Stays Promise based: it runs inside the caller's interactive transaction.
  */
 export async function lockContactGroup(
   tx: Prisma.TransactionClient,
@@ -32,12 +70,17 @@ export async function lockContactGroup(
     WHERE id = ${groupId} AND space_id = ${spaceId}
     FOR UPDATE
   `;
-  return groups.length > 0;
+  if (groups.length === 0) {
+    throw new ContactGroupNotFoundError();
+  }
 }
 
 /**
  * Puts contacts in a group the transaction has locked or created. Returns how
- * many were not in it already. All of them join or, past the limit, none.
+ * many were not in it already. All of them join or, past the limit, none:
+ * throws `ContactGroupFullError`.
+ *
+ * Stays Promise based: it runs inside the caller's interactive transaction.
  */
 export async function joinContactGroup(
   tx: Prisma.TransactionClient,
@@ -74,17 +117,17 @@ async function addSelectedContacts(
   });
 }
 
-export async function createContactGroup({
-  spaceId,
-  name,
-  selection,
-}: {
-  spaceId: string;
-  name: string;
-  selection?: ContactSelection;
-}) {
-  try {
-    return await prisma.$transaction(async (tx) => {
+export const createContactGroup = Effect.fn("contact.createContactGroup")(
+  function* ({
+    spaceId,
+    name,
+    selection,
+  }: {
+    spaceId: string;
+    name: string;
+    selection?: ContactSelection;
+  }) {
+    return yield* transaction(async (tx) => {
       const group = await tx.contactGroup.create({
         data: { spaceId, name },
         select: { id: true, name: true },
@@ -96,93 +139,83 @@ export async function createContactGroup({
             selection,
           })
         : 0;
-      return { ok: true, group, count } as const;
-    });
-  } catch (e) {
-    if (e instanceof ContactGroupFullError) {
-      return { ok: false, reason: "group_full" } as const;
-    }
-    if (isUniqueViolation(e)) {
-      return { ok: false, reason: "name_taken" } as const;
-    }
-    throw e;
-  }
-}
+      return { group, count };
+    }, ContactGroupFullError);
+  },
+  Effect.catchTag("DatabaseError", (error) =>
+    Effect.fail(
+      isUniqueViolation(error.cause) ? new ContactGroupNameTakenError() : error,
+    ),
+  ),
+);
 
-export async function renameContactGroup({
-  spaceId,
-  id,
-  name,
-}: {
-  spaceId: string;
-  id: string;
-  name: string;
-}) {
-  try {
-    const { count } = await prisma.contactGroup.updateMany({
-      where: { id, spaceId },
-      data: { name },
-    });
+export const renameContactGroup = Effect.fn("contact.renameContactGroup")(
+  function* ({
+    spaceId,
+    id,
+    name,
+  }: {
+    spaceId: string;
+    id: string;
+    name: string;
+  }) {
+    const { count } = yield* fromPrisma(() =>
+      prisma.contactGroup.updateMany({
+        where: { id, spaceId },
+        data: { name },
+      }),
+    );
     if (count === 0) {
-      return { ok: false, reason: "not_found" } as const;
+      return yield* new ContactGroupNotFoundError();
     }
-    return { ok: true } as const;
-  } catch (e) {
-    if (isUniqueViolation(e)) {
-      return { ok: false, reason: "name_taken" } as const;
-    }
-    throw e;
-  }
-}
+  },
+  Effect.catchTag("DatabaseError", (error) =>
+    Effect.fail(
+      isUniqueViolation(error.cause) ? new ContactGroupNameTakenError() : error,
+    ),
+  ),
+);
 
 /** Deletes a group. Its contacts stay. */
-export async function deleteContactGroup({
-  spaceId,
-  id,
-}: {
-  spaceId: string;
-  id: string;
-}) {
-  const { count } = await prisma.contactGroup.deleteMany({
-    where: { id, spaceId },
-  });
-  if (count === 0) {
-    return { ok: false, reason: "not_found" } as const;
-  }
-  return { ok: true } as const;
-}
+export const deleteContactGroup = Effect.fn("contact.deleteContactGroup")(
+  function* ({ spaceId, id }: { spaceId: string; id: string }) {
+    const { count } = yield* fromPrisma(() =>
+      prisma.contactGroup.deleteMany({
+        where: { id, spaceId },
+      }),
+    );
+    if (count === 0) {
+      return yield* new ContactGroupNotFoundError();
+    }
+  },
+);
 
 /** `count` leaves out contacts who were in the group already. */
-export async function addContactsToGroup({
-  spaceId,
-  groupId,
-  selection,
-}: {
-  spaceId: string;
-  groupId: string;
-  selection: ContactSelection;
-}) {
-  try {
-    return await prisma.$transaction(async (tx) => {
-      if (!(await lockContactGroup(tx, { spaceId, groupId }))) {
-        return { ok: false, reason: "not_found" } as const;
-      }
-      const count = await addSelectedContacts(tx, {
-        spaceId,
-        groupId,
-        selection,
-      });
-      return { ok: true, count } as const;
-    });
-  } catch (e) {
-    if (e instanceof ContactGroupFullError) {
-      return { ok: false, reason: "group_full" } as const;
-    }
-    throw e;
-  }
-}
+export const addContactsToGroup = Effect.fn("contact.addContactsToGroup")(
+  function* ({
+    spaceId,
+    groupId,
+    selection,
+  }: {
+    spaceId: string;
+    groupId: string;
+    selection: ContactSelection;
+  }) {
+    const count = yield* transaction(
+      async (tx) => {
+        await lockContactGroup(tx, { spaceId, groupId });
+        return addSelectedContacts(tx, { spaceId, groupId, selection });
+      },
+      ContactGroupFullError,
+      ContactGroupNotFoundError,
+    );
+    return { count };
+  },
+);
 
-export async function removeContactsFromGroup({
+export const removeContactsFromGroup = Effect.fn(
+  "contact.removeContactsFromGroup",
+)(function* ({
   spaceId,
   groupId,
   selection,
@@ -191,11 +224,13 @@ export async function removeContactsFromGroup({
   groupId: string;
   selection: ContactSelection;
 }) {
-  const { count } = await prisma.contactGroupMember.deleteMany({
-    where: {
-      group: { id: groupId, spaceId },
-      contact: selectedContactsWhere({ spaceId, selection }),
-    },
-  });
-  return { ok: true, count } as const;
-}
+  const { count } = yield* fromPrisma(() =>
+    prisma.contactGroupMember.deleteMany({
+      where: {
+        group: { id: groupId, spaceId },
+        contact: selectedContactsWhere({ spaceId, selection }),
+      },
+    }),
+  );
+  return { count };
+});

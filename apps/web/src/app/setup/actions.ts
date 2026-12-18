@@ -11,6 +11,7 @@ import { industrySchema } from "@/features/space/schema";
 import { inferIndustry } from "@/features/space/utils";
 import { jobTitleSchema } from "@/features/user/schema";
 import authLib from "@/lib/auth";
+import { runEffect } from "@/lib/effect/run";
 import { identifyGroup, track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
 
@@ -62,11 +63,13 @@ export const setupSpaceAction = authActionClient
       // Create and adopt aren't atomic: a previous submit may have created
       // the space and failed before adoption, so retries still pull
       // orphaned polls in (a no-op when there are none).
-      await adoptOrphanedPolls({
-        userId: ctx.user.id,
-        spaceId: ownedSpace.id,
-        source: "setup",
-      });
+      await runEffect(
+        adoptOrphanedPolls({
+          userId: ctx.user.id,
+          spaceId: ownedSpace.id,
+          source: "setup",
+        }),
+      );
       refresh();
       return;
     }
@@ -79,20 +82,24 @@ export const setupSpaceAction = authActionClient
     const industry =
       parsedInput.spaceType === "work" ? parsedInput.industry : undefined;
 
-    const space = await createSpace({
-      name,
-      ownerId: ctx.user.id,
-      spaceType: parsedInput.spaceType,
-      industry,
-    });
+    const space = await runEffect(
+      createSpace({
+        name,
+        ownerId: ctx.user.id,
+        spaceType: parsedInput.spaceType,
+        industry,
+      }),
+    );
 
     // Guest linking migrates polls without a space; pull them into the one
     // just created.
-    await adoptOrphanedPolls({
-      userId: ctx.user.id,
-      spaceId: space.id,
-      source: "setup",
-    });
+    await runEffect(
+      adoptOrphanedPolls({
+        userId: ctx.user.id,
+        spaceId: space.id,
+        source: "setup",
+      }),
+    );
 
     identifyGroup({
       distinctId: ctx.user.id,

@@ -117,6 +117,8 @@ export function useBallotState({ ballot }: { ballot: Ballot }) {
     /** The response being answered, or undefined for a new one. */
     active,
     answers,
+    /** What the response holds as saved, to tell which answers changed. */
+    savedAnswers,
     setActiveResponseId: (id: string) => {
       const votes = findResponse(id)?.votes ?? {};
       setActiveResponseIdState(id);

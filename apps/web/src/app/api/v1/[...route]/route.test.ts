@@ -40,14 +40,26 @@ vi.mock("@/features/email-queue/mutations", () => ({
   queueEmails: vi.fn(),
 }));
 
-vi.mock("@/features/moderation/mutations", () => ({
-  moderateContent: vi.fn().mockResolvedValue({ verdict: "safe", reason: "" }),
-}));
+vi.mock("@/features/moderation/mutations", async () => {
+  const { Effect } = await import("effect");
+  return {
+    moderateContent: vi.fn(() =>
+      Effect.succeed({ verdict: "safe" as const, reason: "" }),
+    ),
+  };
+});
 
-vi.mock("@/features/poll/mutations", () => ({
-  deletePoll: (...args: unknown[]) => mockDeletePoll(...args),
-  createPoll: (...args: unknown[]) => mockCreatePoll(...args),
-}));
+// The mutations are Effects; the stubs lift the mocks' promises, and a
+// rejection reaches the route as the defect runEffect rethrows.
+vi.mock("@/features/poll/mutations", async () => {
+  const { Effect } = await import("effect");
+  return {
+    deletePoll: (...args: unknown[]) =>
+      Effect.promise(() => mockDeletePoll(...args)),
+    createPoll: (...args: unknown[]) =>
+      Effect.promise(() => mockCreatePoll(...args)),
+  };
+});
 
 vi.mock("@/features/poll/data", () => ({
   getPollResults: (...args: unknown[]) => mockGetPollResults(...args),
@@ -128,13 +140,18 @@ vi.mock("@/lib/feature-flags/server", () => ({
   isFeatureEnabled: (feature: string) => enabledFeatures.has(feature),
 }));
 
-vi.mock("@/features/api-keys/quota/mutations", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@/features/api-keys/quota/mutations")
-  >()),
-  queueApiPollQuotaWarning: (...args: unknown[]) =>
-    mockQueueApiPollQuotaWarning(...args),
-}));
+vi.mock("@/features/api-keys/quota/mutations", async (importOriginal) => {
+  const { Effect } = await import("effect");
+  return {
+    ...(await importOriginal<
+      typeof import("@/features/api-keys/quota/mutations")
+    >()),
+    queueApiPollQuotaWarning: (...args: unknown[]) => {
+      mockQueueApiPollQuotaWarning(...args);
+      return Effect.void;
+    },
+  };
+});
 
 vi.mock("@/lib/kv", async () => ({
   redis: (await import("../../middleware/fake-redis")).createFakeRedis(),
@@ -147,6 +164,7 @@ vi.mock("@/lib/posthog", () => ({
 }));
 
 import { logger } from "@rallly/logger";
+import { Effect } from "effect";
 import { after } from "next/server";
 import { hashApiKey, verifyApiKey } from "@/features/api-keys/utils";
 import { moderateContent } from "@/features/moderation/mutations";
@@ -452,10 +470,12 @@ describe("API v1 - /polls", () => {
 
   describe("content moderation", () => {
     it("rejects a flagged poll with INAPPROPRIATE_CONTENT", async () => {
-      vi.mocked(moderateContent).mockResolvedValueOnce({
-        verdict: "flagged",
-        reason: "phishing",
-      });
+      vi.mocked(moderateContent).mockReturnValueOnce(
+        Effect.succeed({
+          verdict: "flagged",
+          reason: "phishing",
+        } as const),
+      );
 
       const res = await app.request("/v1/polls", {
         method: "POST",
@@ -512,10 +532,12 @@ describe("API v1 - /polls", () => {
     });
 
     it("does not count a rejected request", async () => {
-      vi.mocked(moderateContent).mockResolvedValueOnce({
-        verdict: "flagged",
-        reason: "phishing",
-      });
+      vi.mocked(moderateContent).mockReturnValueOnce(
+        Effect.succeed({
+          verdict: "flagged",
+          reason: "phishing",
+        } as const),
+      );
 
       const res = await createRequest("Verify your account");
 
@@ -707,10 +729,12 @@ describe("API v1 - /polls", () => {
         const unknownOrganizerJson = await unknownOrganizer.json();
         expect(unknownOrganizerJson.error.code).toBe("ORGANIZER_NOT_MEMBER");
 
-        vi.mocked(moderateContent).mockResolvedValueOnce({
-          verdict: "flagged",
-          reason: "phishing",
-        });
+        vi.mocked(moderateContent).mockReturnValueOnce(
+          Effect.succeed({
+            verdict: "flagged",
+            reason: "phishing",
+          } as const),
+        );
         const moderationRejection = await createRequest(validDatePoll);
         expect(moderationRejection.status).toBe(400);
 

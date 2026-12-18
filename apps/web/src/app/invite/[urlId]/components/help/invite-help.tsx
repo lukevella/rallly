@@ -82,13 +82,13 @@ export async function InviteHelp({ poll }: { poll: PollDetails }) {
         defaultValue: "Choose your availability",
       }),
       description: poll.allowTentativeVotes
-        ? t("inviteHelpChooseRadioDescription", {
+        ? t("inviteHelpChooseDescription", {
             defaultValue:
-              "Each option can be answered yes, if need be or no. With a keyboard or screen reader, use the arrow keys or Space to choose. With a mouse, select the row to change the answer:",
+              "Each option can be answered yes, if need be or no. Select a row to change its answer, or select its icon to choose from a list. With a keyboard, press Tab to move between options and Enter to choose an answer, or press 1, 2 or 3 to answer straight away:",
           })
-        : t("inviteHelpChooseRadioNoTentativeDescription", {
+        : t("inviteHelpChooseNoTentativeDescription", {
             defaultValue:
-              "Each option can be answered yes or no. With a keyboard or screen reader, use the arrow keys or Space to choose. With a mouse, select the row to change the answer:",
+              "Each option can be answered yes or no. Select a row to change its answer, or select its icon to choose from a list. With a keyboard, press Tab to move between options and Enter to choose an answer, or press 1 or 2 to answer straight away:",
           }),
       extra: (
         <table className="mt-4 w-full text-left text-sm">

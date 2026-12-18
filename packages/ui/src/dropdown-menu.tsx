@@ -8,13 +8,21 @@ import type * as React from "react";
 
 import { cn } from "./lib/utils";
 
-function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
+function DropdownMenu<Payload>({
+  ...props
+}: MenuPrimitive.Root.Props<Payload>) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
 }
 
-function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
+function DropdownMenuTrigger<Payload>({
+  ...props
+}: MenuPrimitive.Trigger.Props<Payload>) {
   return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
 }
+
+/** Lets one menu serve triggers rendered outside it, each with a payload. */
+const createDropdownMenuHandle = MenuPrimitive.createHandle;
+type DropdownMenuHandle<Payload> = MenuPrimitive.Handle<Payload>;
 
 function DropdownMenuContent({
   className,
@@ -223,7 +231,9 @@ function DropdownMenuSubContent({
   );
 }
 
+export type { DropdownMenuHandle };
 export {
+  createDropdownMenuHandle,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,

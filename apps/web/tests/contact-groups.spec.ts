@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
+import { Effect } from "effect";
 import { createContact } from "@/features/contact/mutations";
 import { createUserInDb, loginWithEmail } from "./test-utils";
 
@@ -440,17 +441,22 @@ test("a group takes up to 100 contacts, all or none", async ({ page }) => {
   // Contacts added at the same time can't take it past the limit together.
   const results = await Promise.all(
     Array.from({ length: 5 }, (_, i) =>
-      createContact({
-        spaceId,
-        email: `late-${i}@example.com`,
-        name: `Late ${i}`,
-        source: "manual",
-        createdById: null,
-        groupId: group.id,
-      }),
+      Effect.runPromise(
+        createContact({
+          spaceId,
+          email: `late-${i}@example.com`,
+          name: `Late ${i}`,
+          source: "manual",
+          createdById: null,
+          groupId: group.id,
+        }).pipe(
+          Effect.as(true),
+          Effect.catchTag("ContactGroupFullError", () => Effect.succeed(false)),
+        ),
+      ),
     ),
   );
-  expect(results.filter(({ ok }) => ok)).toHaveLength(2);
+  expect(results.filter(Boolean)).toHaveLength(2);
   expect(await memberNames(spaceId, "Board")).toHaveLength(100);
   expect(await prisma.contact.count({ where: { spaceId } })).toBe(106);
 

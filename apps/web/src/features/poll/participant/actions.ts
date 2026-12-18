@@ -38,6 +38,7 @@ import {
 } from "@/features/poll/data";
 import { getPollInvitePath } from "@/features/poll/invite/utils";
 import { revalidatePollPages } from "@/features/poll/mutations";
+import type { ParticipantWriteRefusedError } from "@/features/poll/participant/mutations";
 import {
   addParticipant,
   deleteParticipant,
@@ -57,6 +58,7 @@ import {
 } from "@/features/poll/participant/schema";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { getLocale } from "@/i18n/server/get-locale";
+import type { DatabaseError } from "@/lib/effect/db";
 import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { flushPostHog, track, trackSystemEvent } from "@/lib/posthog";
@@ -79,6 +81,19 @@ const logger = createLogger("participants");
 const pollResponseGuard = createRateLimitGuard(200, "1 h");
 
 type Actor = { id: string; isGuest: boolean };
+
+// A refused write is an outcome the client renders: the poll closed, filled
+// up or lost the response since the page loaded.
+const refused = ({ reason }: ParticipantWriteRefusedError) =>
+  Effect.succeed({ ok: false as const, reason });
+
+const edited = (
+  self: Effect.Effect<void, ParticipantWriteRefusedError | DatabaseError>,
+) =>
+  self.pipe(
+    Effect.as({ ok: true as const }),
+    Effect.catchTag("ParticipantWriteRefusedError", refused),
+  );
 
 /**
  * Proves the caller may edit a response. Two proofs are accepted: the token
@@ -115,7 +130,7 @@ async function authorizeParticipantEdit({
 
   if (participant.poll.status !== "open") {
     // The page that sent this still shows the poll as open.
-    revalidatePollPages();
+    await runEffect(revalidatePollPages());
     return { ok: false as const, reason: "closed" as const };
   }
 
@@ -235,17 +250,22 @@ export const addParticipantAction = anyUserActionClient
     await pollResponseGuard(`add_participant:poll:${pollId}`, ctx.event);
     const locale = await getLocale();
 
-    const result = await addParticipant({
-      pollId,
-      userId: ctx.user.id,
-      locale,
-      name,
-      email,
-      note,
-      timeZone,
-      token,
-      votes,
-    });
+    const result = await runEffect(
+      addParticipant({
+        pollId,
+        userId: ctx.user.id,
+        locale,
+        name,
+        email,
+        note,
+        timeZone,
+        token,
+        votes,
+      }).pipe(
+        Effect.map((added) => ({ ok: true as const, ...added })),
+        Effect.catchTag("ParticipantWriteRefusedError", refused),
+      ),
+    );
 
     if (!result.ok) {
       return result;
@@ -350,12 +370,14 @@ export const updateParticipantVotesAction = optionalUserActionClient
 
     const { participant, actor } = authorization;
 
-    const result = await updateParticipantVotes({
-      participantId,
-      pollId: participant.pollId,
-      actorUserId: actor?.id,
-      votes,
-    });
+    const result = await runEffect(
+      updateParticipantVotes({
+        participantId,
+        pollId: participant.pollId,
+        actorUserId: actor?.id,
+        votes,
+      }).pipe(edited),
+    );
 
     if (result.ok && actor) {
       track(actor, {
@@ -385,12 +407,14 @@ export const renameParticipantAction = optionalUserActionClient
 
     const { participant, actor } = authorization;
 
-    return renameParticipant({
-      participantId,
-      pollId: participant.pollId,
-      actorUserId: actor?.id,
-      name,
-    });
+    return runEffect(
+      renameParticipant({
+        participantId,
+        pollId: participant.pollId,
+        actorUserId: actor?.id,
+        name,
+      }).pipe(edited),
+    );
   });
 
 export const deleteParticipantAction = optionalUserActionClient
@@ -411,11 +435,13 @@ export const deleteParticipantAction = optionalUserActionClient
 
     const { participant, actor, actorRole } = authorization;
 
-    const result = await deleteParticipant({
-      participantId,
-      pollId: participant.pollId,
-      actorUserId: actor?.id,
-    });
+    const result = await runEffect(
+      deleteParticipant({
+        participantId,
+        pollId: participant.pollId,
+        actorUserId: actor?.id,
+      }).pipe(edited),
+    );
 
     if (result.ok && actor) {
       track(actor, {
@@ -457,10 +483,12 @@ async function sendResponseEditLinks({
     return "no_response";
   }
 
-  await recordEditLinkRequests({
-    pollId: poll.id,
-    participantIds: poll.participants.map((participant) => participant.id),
-  });
+  await runEffect(
+    recordEditLinkRequests({
+      pollId: poll.id,
+      participantIds: poll.participants.map((participant) => participant.id),
+    }),
+  );
 
   // The space sends its own: the webhook tells it whose links were asked for.
   if (!sendsParticipantEmails(poll.space)) {
@@ -575,6 +603,12 @@ async function resolveParticipantContact({
   } as const;
 }
 
+// Contact refusals are outcomes the poll page explains, so they stay values.
+const refuseContact =
+  <const Reason extends string>(reason: Reason) =>
+  () =>
+    Effect.succeed({ ok: false, reason } as const);
+
 /** Saves someone who responded to a poll. */
 export const addParticipantToContactsAction = authActionClient
   .metadata({ actionName: "add_participant_to_contacts" })
@@ -590,13 +624,23 @@ export const addParticipantToContactsAction = authActionClient
       return person;
     }
 
-    const result = await createContact({
-      spaceId: person.spaceId,
-      email: person.email,
-      name: person.name,
-      source: "response",
-      createdById: ctx.user.id,
-    });
+    const result = await runEffect(
+      createContact({
+        spaceId: person.spaceId,
+        email: person.email,
+        name: person.name,
+        source: "response",
+        createdById: ctx.user.id,
+      }).pipe(
+        Effect.map((created) => ({ ok: true, ...created }) as const),
+        Effect.catchTags({
+          ContactEmailTakenError: refuseContact("email_taken"),
+          // Without a group these can't happen; kept as the values they were.
+          ContactGroupNotFoundError: refuseContact("group_not_found"),
+          ContactGroupFullError: refuseContact("group_full"),
+        }),
+      ),
+    );
 
     if (result.ok) {
       track(ctx.user, {
@@ -629,14 +673,22 @@ export const addParticipantToContactGroupAction = authActionClient
       return person;
     }
 
-    const result = await addPersonToContactGroup({
-      spaceId: person.spaceId,
-      email: person.email,
-      name: person.name,
-      source: "response",
-      createdById: ctx.user.id,
-      groupId: parsedInput.groupId,
-    });
+    const result = await runEffect(
+      addPersonToContactGroup({
+        spaceId: person.spaceId,
+        email: person.email,
+        name: person.name,
+        source: "response",
+        createdById: ctx.user.id,
+        groupId: parsedInput.groupId,
+      }).pipe(
+        Effect.map((joined) => ({ ok: true, ...joined }) as const),
+        Effect.catchTags({
+          ContactGroupNotFoundError: refuseContact("group_not_found"),
+          ContactGroupFullError: refuseContact("group_full"),
+        }),
+      ),
+    );
     refresh();
 
     if (!result.ok) {
@@ -681,11 +733,13 @@ export const removeParticipantFromContactGroupAction = authActionClient
       spaceId: person.spaceId,
       emails: [person.email],
     });
-    const { count } = await removeContactsFromGroup({
-      spaceId: person.spaceId,
-      groupId: parsedInput.groupId,
-      selection: { mode: "some", ids: contacts.map(({ id }) => id) },
-    });
+    const { count } = await runEffect(
+      removeContactsFromGroup({
+        spaceId: person.spaceId,
+        groupId: parsedInput.groupId,
+        selection: { mode: "some", ids: contacts.map(({ id }) => id) },
+      }),
+    );
     refresh();
 
     if (count > 0) {
@@ -714,14 +768,24 @@ export const createParticipantContactGroupAction = authActionClient
       return person;
     }
 
-    const result = await createContactGroupWithPerson({
-      spaceId: person.spaceId,
-      groupName: parsedInput.name,
-      email: person.email,
-      name: person.name,
-      source: "response",
-      createdById: ctx.user.id,
-    });
+    const result = await runEffect(
+      createContactGroupWithPerson({
+        spaceId: person.spaceId,
+        groupName: parsedInput.name,
+        email: person.email,
+        name: person.name,
+        source: "response",
+        createdById: ctx.user.id,
+      }).pipe(
+        Effect.map((created) => ({ ok: true, ...created }) as const),
+        Effect.catchTags({
+          ContactGroupNameTakenError: refuseContact("name_taken"),
+          // A new group can't be full with one person in it: a bug, not an
+          // outcome, so it reaches the error handler as it always did.
+          ContactGroupFullError: (error) => Effect.die(error),
+        }),
+      ),
+    );
 
     if (result.ok) {
       const groups = { space: person.spaceId, poll: person.pollId };

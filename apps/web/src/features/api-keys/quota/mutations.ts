@@ -2,10 +2,10 @@ import "server-only";
 
 import { prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
-import { Effect } from "effect";
+import { Cause, Effect } from "effect";
 import { queueEmails } from "@/features/email-queue/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
-import { fromPrisma } from "@/lib/effect/db";
+import { DatabaseError, fromPrisma } from "@/lib/effect/db";
 import { getQuotaWarningLevel, startOfUtcMonth, toMonthKey } from "./utils";
 
 const logger = createLogger("api-poll-quota");
@@ -82,91 +82,98 @@ export const releaseApiPollSlot = Effect.fn("apiPollQuota.releaseApiPollSlot")(
 
 /**
  * Queues the owner's warning when a reservation brings the space to 80% or
- * 100% of its limit, once per level per month. Never throws: it runs after
- * the poll is already created, so a failure here must not fail the request.
+ * 100% of its limit, once per level per month. Never fails: it runs after
+ * the poll is already created, so a failure here is logged and must not fail
+ * the request. The `never` error channel holds that.
  */
-export async function queueApiPollQuotaWarning(params: {
-  spaceId: AuthorizedSpaceId;
-  limit: number;
-  count: number;
-  now: Date;
-}) {
-  try {
-    await queueApiPollQuotaWarningOrThrow(params);
-  } catch (error) {
-    logger.error(
-      { error, spaceId: params.spaceId },
-      "API poll quota warning failed",
+export const queueApiPollQuotaWarning = Effect.fn(
+  "apiPollQuota.queueApiPollQuotaWarning",
+)(
+  function* ({
+    spaceId,
+    limit,
+    count,
+    now,
+  }: {
+    spaceId: AuthorizedSpaceId;
+    limit: number;
+    count: number;
+    now: Date;
+  }) {
+    if (!getQuotaWarningLevel({ count, limit })) {
+      return;
+    }
+
+    const period = startOfUtcMonth(now);
+    const where = { spaceId, resource: "api_poll" as const, period };
+
+    yield* fromPrisma(() =>
+      prisma.$transaction(async (tx) => {
+        // Another request can release a slot between this request's
+        // reservation and now, so the level comes from the stored count, not
+        // the reserved one.
+        const usage = await tx.spaceUsage.findUnique({
+          where: { spaceId_resource_period: where },
+          select: { count: true },
+        });
+        const level = usage
+          ? getQuotaWarningLevel({ count: usage.count, limit })
+          : null;
+        if (!level) {
+          return;
+        }
+        const subjectId = `${spaceId}:${toMonthKey(period)}:${level}`;
+
+        // Conditional on the column being unset, so concurrent reservations
+        // crossing the same level still warn only once.
+        const { count: claimed } = await tx.spaceUsage.updateMany({
+          where:
+            level === "at_limit"
+              ? { ...where, atLimitWarnedAt: null }
+              : { ...where, nearLimitWarnedAt: null },
+          data:
+            level === "at_limit"
+              ? { atLimitWarnedAt: now }
+              : { nearLimitWarnedAt: now },
+        });
+        if (claimed === 0) {
+          return;
+        }
+        if (level === "at_limit") {
+          // A count that drops back below the limit after a released slot
+          // must not send a near limit warning after this one.
+          await tx.spaceUsage.updateMany({
+            where: { ...where, nearLimitWarnedAt: null },
+            data: { nearLimitWarnedAt: now },
+          });
+        }
+
+        const space = await tx.space.findUniqueOrThrow({
+          where: { id: spaceId },
+          select: { ownerId: true },
+        });
+        await queueEmails(tx, {
+          kind: "api_poll_quota_warning",
+          userId: space.ownerId,
+          batchId: subjectId,
+          subjectIds: [subjectId],
+        });
+      }),
     );
-  }
-}
-
-async function queueApiPollQuotaWarningOrThrow({
-  spaceId,
-  limit,
-  count,
-  now,
-}: {
-  spaceId: AuthorizedSpaceId;
-  limit: number;
-  count: number;
-  now: Date;
-}) {
-  if (!getQuotaWarningLevel({ count, limit })) {
-    return;
-  }
-
-  const period = startOfUtcMonth(now);
-  const where = { spaceId, resource: "api_poll" as const, period };
-
-  await prisma.$transaction(async (tx) => {
-    // Another request can release a slot between this request's reservation
-    // and now, so the level comes from the stored count, not the reserved one.
-    const usage = await tx.spaceUsage.findUnique({
-      where: { spaceId_resource_period: where },
-      select: { count: true },
-    });
-    const level = usage
-      ? getQuotaWarningLevel({ count: usage.count, limit })
-      : null;
-    if (!level) {
-      return;
-    }
-    const subjectId = `${spaceId}:${toMonthKey(period)}:${level}`;
-
-    // Conditional on the column being unset, so concurrent reservations
-    // crossing the same level still warn only once.
-    const { count: claimed } = await tx.spaceUsage.updateMany({
-      where:
-        level === "at_limit"
-          ? { ...where, atLimitWarnedAt: null }
-          : { ...where, nearLimitWarnedAt: null },
-      data:
-        level === "at_limit"
-          ? { atLimitWarnedAt: now }
-          : { nearLimitWarnedAt: now },
-    });
-    if (claimed === 0) {
-      return;
-    }
-    if (level === "at_limit") {
-      // A count that drops back below the limit after a released slot must
-      // not send a near limit warning after this one.
-      await tx.spaceUsage.updateMany({
-        where: { ...where, nearLimitWarnedAt: null },
-        data: { nearLimitWarnedAt: now },
-      });
-    }
-
-    const space = await tx.space.findUniqueOrThrow({
-      where: { id: spaceId },
-      select: { ownerId: true },
-    });
-    await queueEmails(tx, {
-      kind: "api_poll_quota_warning",
-      userId: space.ownerId,
-      batchId: subjectId,
-      subjectIds: [subjectId],
-    });
-  });
-}
+  },
+  (effect, { spaceId }) =>
+    effect.pipe(
+      Effect.catchCause((cause) =>
+        Effect.sync(() => {
+          const error = Cause.squash(cause);
+          logger.error(
+            {
+              error: error instanceof DatabaseError ? error.cause : error,
+              spaceId,
+            },
+            "API poll quota warning failed",
+          );
+        }),
+      ),
+    ),
+);
