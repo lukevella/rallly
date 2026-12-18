@@ -13,6 +13,7 @@ import { unbanUser, updateUserRole } from "@/features/user/mutations";
 import { isOwnAvatarKey } from "@/features/user/utils";
 import authLib from "@/lib/auth";
 import { timeFormatSchema, weekStartSchema } from "@/lib/datetime/schema";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { track } from "@/lib/posthog";
@@ -276,7 +277,7 @@ export const changeRoleAction = adminActionClient
       });
     }
 
-    await updateUserRole({ userId: targetUser.id, role });
+    await runEffect(updateUserRole({ userId: targetUser.id, role }));
 
     refresh();
   });
@@ -316,7 +317,7 @@ export const unbanUserAction = adminActionClient
       });
     }
 
-    await unbanUser({ userId });
+    await runEffect(unbanUser({ userId }));
 
     refresh();
   });

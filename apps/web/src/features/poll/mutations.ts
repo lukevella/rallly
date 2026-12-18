@@ -43,6 +43,7 @@ import {
   wallTimeDiffInMinutes,
   wallTimeToInstant,
 } from "@/lib/datetime/wall-time";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
 import { createRateLimitGuard } from "@/lib/rate-limit";
@@ -1321,22 +1322,24 @@ export async function createPollAsUser({
   spaceId: AuthorizedSpaceId | null;
   input: CreatePollInput;
 }) {
-  const moderation = await moderateContent({
-    userId: user.id,
-    userEmail: user.email,
-    content: {
-      Title: input.title,
-      Description: input.description || "",
-      Location: input.location || "",
-      // The pasted URL goes in with its label so a benign label cannot
-      // hide a scam destination from moderation. Only the origin and
-      // path: a Zoom join link carries the meeting password in its query.
-      Conferencing:
-        input.conferencing?.provider === "custom"
-          ? `${input.conferencing.label} ${moderatedLinkText(input.conferencing.uri)}`
-          : "",
-    },
-  });
+  const moderation = await runEffect(
+    moderateContent({
+      userId: user.id,
+      userEmail: user.email,
+      content: {
+        Title: input.title,
+        Description: input.description || "",
+        Location: input.location || "",
+        // The pasted URL goes in with its label so a benign label cannot
+        // hide a scam destination from moderation. Only the origin and
+        // path: a Zoom join link carries the meeting password in its query.
+        Conferencing:
+          input.conferencing?.provider === "custom"
+            ? `${input.conferencing.label} ${moderatedLinkText(input.conferencing.uri)}`
+            : "",
+      },
+    }),
+  );
 
   if (moderation.verdict !== "safe") {
     track(user, {
@@ -1491,19 +1494,21 @@ export async function updatePollAsUser({
     }
   }
 
-  const moderation = await moderateContent({
-    userId: user.id,
-    userEmail: user.email,
-    content: {
-      Title: input.title || "",
-      Description: input.description || "",
-      Location: input.location || "",
-      Conferencing:
-        conferencing?.provider === "custom"
-          ? `${conferencing.label} ${moderatedLinkText(conferencing.uri)}`
-          : "",
-    },
-  });
+  const moderation = await runEffect(
+    moderateContent({
+      userId: user.id,
+      userEmail: user.email,
+      content: {
+        Title: input.title || "",
+        Description: input.description || "",
+        Location: input.location || "",
+        Conferencing:
+          conferencing?.provider === "custom"
+            ? `${conferencing.label} ${moderatedLinkText(conferencing.uri)}`
+            : "",
+      },
+    }),
+  );
 
   if (moderation.verdict !== "safe") {
     track(user, {

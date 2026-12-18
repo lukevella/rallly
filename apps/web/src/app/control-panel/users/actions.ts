@@ -10,6 +10,7 @@ import {
 import { banUserForAbuse } from "@/features/moderation/mutations";
 import { getUser, getUserDeletionDetails } from "@/features/user/data";
 import { hardDeleteUser } from "@/features/user/mutations";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { deletePostHogPerson } from "@/lib/posthog";
 import { adminActionClient } from "@/lib/safe-action/server";
@@ -52,7 +53,7 @@ export const deleteUserAction = adminActionClient
 
     await deletePostHogPerson({ distinctId: userId });
 
-    await hardDeleteUser({ userId });
+    await runEffect(hardDeleteUser({ userId }));
 
     refresh();
 
@@ -97,10 +98,12 @@ export const banUserAction = adminActionClient
       });
     }
 
-    await banUserForAbuse({
-      userId,
-      reason: reason || "Banned from the control panel",
-    });
+    await runEffect(
+      banUserForAbuse({
+        userId,
+        reason: reason || "Banned from the control panel",
+      }),
+    );
 
     refresh();
   });
