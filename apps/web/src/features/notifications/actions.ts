@@ -10,6 +10,7 @@ import {
   unsubscribeWithTokenSchema,
   updateNotificationPreferenceSchema,
 } from "@/features/notifications/schema";
+import { runEffect } from "@/lib/effect/run";
 import { track } from "@/lib/posthog";
 import { actionClient, authActionClient } from "@/lib/safe-action/server";
 
@@ -17,11 +18,13 @@ export const updateNotificationPreferenceAction = authActionClient
   .metadata({ actionName: "update_notification_preference" })
   .inputSchema(updateNotificationPreferenceSchema)
   .action(async ({ ctx, parsedInput }) => {
-    await updateNotificationPreference({
-      userId: ctx.user.id,
-      eventType: parsedInput.eventType,
-      enabled: parsedInput.enabled,
-    });
+    await runEffect(
+      updateNotificationPreference({
+        userId: ctx.user.id,
+        eventType: parsedInput.eventType,
+        enabled: parsedInput.enabled,
+      }),
+    );
 
     track(ctx.user, {
       event: "notification_preference_update",
@@ -39,7 +42,9 @@ export const unsubscribeWithTokenAction = actionClient
   .metadata({ actionName: "unsubscribe_with_token" })
   .inputSchema(unsubscribeWithTokenSchema)
   .action(async ({ parsedInput }) => {
-    const result = await unsubscribeWithToken({ token: parsedInput.token });
+    const result = await runEffect(
+      unsubscribeWithToken({ token: parsedInput.token }),
+    );
 
     if (result.ok) {
       track(

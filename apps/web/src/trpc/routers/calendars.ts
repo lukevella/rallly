@@ -6,6 +6,7 @@ import {
   setDefaultCalendar,
   syncCalendars,
 } from "@/features/calendars/mutations";
+import { runEffect } from "@/lib/effect/run";
 import { privateProcedure, router } from "../trpc";
 
 export const calendars = router({
@@ -15,12 +16,14 @@ export const calendars = router({
   disconnect: privateProcedure
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      return disconnectCalendarConnection(ctx.user.id, input.id);
+      return runEffect(disconnectCalendarConnection(ctx.user.id, input.id));
     }),
   sync: privateProcedure
     .input(z.object({ id: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      return syncCalendars({ userId: ctx.user.id, connectionId: input.id });
+      return runEffect(
+        syncCalendars({ userId: ctx.user.id, connectionId: input.id }),
+      );
     }),
   getDefault: privateProcedure.query(async ({ ctx }) => {
     return getDefaultCalendar(ctx.user.id);
@@ -28,10 +31,12 @@ export const calendars = router({
   setDefault: privateProcedure
     .input(z.object({ calendarId: z.string().nullable() }))
     .mutation(async ({ ctx, input }) => {
-      return setDefaultCalendar({
-        userId: ctx.user.id,
-        calendarId: input.calendarId,
-      });
+      return runEffect(
+        setDefaultCalendar({
+          userId: ctx.user.id,
+          calendarId: input.calendarId,
+        }),
+      );
     }),
   setSelection: privateProcedure
     .input(
@@ -41,10 +46,12 @@ export const calendars = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      return setCalendarSelection({
-        userId: ctx.user.id,
-        calendarId: input.calendarId,
-        isSelected: input.isSelected,
-      });
+      return runEffect(
+        setCalendarSelection({
+          userId: ctx.user.id,
+          calendarId: input.calendarId,
+          isSelected: input.isSelected,
+        }),
+      );
     }),
 });
