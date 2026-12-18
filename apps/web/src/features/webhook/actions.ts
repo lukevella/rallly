@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { loadOptionalUser } from "@/features/user/loaders";
-import { runAction } from "@/lib/effect/action";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
 import {
@@ -84,7 +84,7 @@ export const createWebhookAction = authActionClient
     const { space } = await requireWebhookAccess();
 
     // The limit is an outcome the dialog explains, so it stays a value.
-    const result = await runAction(
+    const result = await runEffect(
       createWebhook({
         spaceId: space.id,
         url: parsedInput.url,
@@ -120,7 +120,7 @@ export const setWebhookEnabledAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const { space } = await requireWebhookAccess();
 
-    await runAction(
+    await runEffect(
       setWebhookEnabled({
         spaceId: space.id,
         webhookId: parsedInput.webhookId,
@@ -146,7 +146,7 @@ export const deleteWebhookAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const { space } = await requireWebhookAccess();
 
-    await runAction(
+    await runEffect(
       deleteWebhook({
         spaceId: space.id,
         webhookId: parsedInput.webhookId,
@@ -173,7 +173,7 @@ export const sendWebhookTestEventAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     const { space } = await requireWebhookAccess();
 
-    const result = await runAction(
+    const result = await runEffect(
       sendWebhookTestEvent({
         spaceId: space.id,
         webhookId: parsedInput.webhookId,

@@ -44,7 +44,7 @@ import {
   generateTimeSlots,
   parseStartTime,
 } from "@/lib/datetime/slot-generator";
-import { runtime } from "@/lib/effect/runtime";
+import { runEffect } from "@/lib/effect/run";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { isMaintenanceModeEnabled } from "@/lib/maintenance";
 import { flushPostHog, identifyGroup, track } from "@/lib/posthog";
@@ -697,9 +697,7 @@ app.post(
     ) => {
       const now = new Date();
       const limit = c.get("pollQuota")?.limit ?? null;
-      const slot = await runtime.runPromise(
-        reserveApiPollSlot({ spaceId, now, limit }),
-      );
+      const slot = await runEffect(reserveApiPollSlot({ spaceId, now, limit }));
       if (!slot.reserved) {
         return {
           ok: false as const,
@@ -713,7 +711,7 @@ app.post(
       try {
         poll = await createPoll(params);
       } catch (error) {
-        await runtime.runPromise(
+        await runEffect(
           releaseApiPollSlot({ spaceId, period: slot.period }).pipe(
             Effect.ignore,
           ),

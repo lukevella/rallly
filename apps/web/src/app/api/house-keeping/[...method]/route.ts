@@ -21,7 +21,7 @@ import {
 } from "@/features/user/mutations";
 import { deliverWebhooks } from "@/features/webhook/mutations";
 import { WebhookSender } from "@/features/webhook/service";
-import { runtime } from "@/lib/effect/runtime";
+import { runEffect } from "@/lib/effect/run";
 import {
   deletePostHogPerson,
   flushPostHog,
@@ -212,9 +212,9 @@ app.get("/delete-orphaned-anonymous-users", async (c) => {
 app.get("/deliver-webhooks", async (c) => {
   // The scheduled run over every space. A write schedules its own scoped
   // run in-process (scheduleWebhookDispatch); this one is the guarantee.
-  // A DatabaseError rejects here and Hono answers 500, as an uncaught throw
-  // did before.
-  const summary = await runtime.runPromise(
+  // A failed query rejects here with its driver error and Hono answers 500,
+  // as an uncaught throw did before.
+  const summary = await runEffect(
     deliverWebhooks({ now: new Date() }).pipe(
       Effect.provide(WebhookSender.layer),
     ),

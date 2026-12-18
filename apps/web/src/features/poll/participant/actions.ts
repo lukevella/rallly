@@ -57,7 +57,7 @@ import {
 } from "@/features/poll/participant/schema";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { getLocale } from "@/i18n/server/get-locale";
-import { runtime } from "@/lib/effect/runtime";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { flushPostHog, track, trackSystemEvent } from "@/lib/posthog";
 import { createRateLimitGuard, createRatelimit } from "@/lib/rate-limit";
@@ -257,7 +257,7 @@ export const addParticipantAction = anyUserActionClient
       after(async () => {
         // Sent to an address the responder typed, so it is charged to the
         // poll owner: a host cannot use their poll to mail strangers.
-        const { allowed } = await runtime.runPromise(
+        const { allowed } = await runEffect(
           chargeEmailBudget({
             ownerId: poll.userId,
             tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
@@ -469,7 +469,7 @@ async function sendResponseEditLinks({
 
   // Sent to an address the visitor typed, so it is charged to the poll
   // owner, as the confirmation email is.
-  const { allowed } = await runtime.runPromise(
+  const { allowed } = await runEffect(
     chargeEmailBudget({
       ownerId: poll.userId,
       tier: resolveSpaceTier(poll.space?.tier ?? "hobby"),
