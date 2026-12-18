@@ -40,7 +40,11 @@ const logger = createLogger("poll/invite/mutations");
 class InviteClaimedElsewhere extends Error {}
 class FreeLimitReached extends Error {}
 
-/** The invite email was not handed to the mailer. Folded into `sendFailed`. */
+/**
+ * The invite email was not delivered: the send threw, or the mail transport
+ * refused it (the mailer logs that and resolves `false`). Folded into
+ * `sendFailed`.
+ */
 class PollInviteEmailError extends Data.TaggedError("PollInviteEmailError")<{
   cause: unknown;
 }> {}
@@ -398,7 +402,15 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
         }),
       catch: (cause) => new PollInviteEmailError({ cause }),
     }).pipe(
-      Effect.as<SendPollInviteResult>({ ok: true, invite, usage }),
+      Effect.flatMap((sent) =>
+        sent
+          ? Effect.succeed<SendPollInviteResult>({ ok: true, invite, usage })
+          : Effect.fail(
+              new PollInviteEmailError({
+                cause: new Error("The mail transport refused the invite email"),
+              }),
+            ),
+      ),
       Effect.catchTag("PollInviteEmailError", (error) =>
         Effect.gen(function* () {
           logger.error(
