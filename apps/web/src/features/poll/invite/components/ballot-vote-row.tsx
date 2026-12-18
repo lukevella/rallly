@@ -3,7 +3,7 @@
 import { cn } from "@rallly/ui";
 import * as React from "react";
 import VoteIcon from "@/features/poll/components/vote-icon";
-import { BallotOptionBreakdown } from "@/features/poll/invite/components/ballot-breakdown";
+import type { BallotBreakdownHandle } from "@/features/poll/invite/components/ballot-count";
 import { BallotCount } from "@/features/poll/invite/components/ballot-count";
 import { BallotTimeText } from "@/features/poll/invite/components/ballot-time-text";
 import type { BallotVotePickerHandle } from "@/features/poll/invite/components/ballot-vote-picker";
@@ -52,7 +52,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   total,
   tallies,
   activeResponseId,
-  breakdownFloating,
+  breakdownHandle,
   pickerHandle,
   onVote,
 }: {
@@ -73,10 +73,10 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   tallies: BallotTallies | null;
   activeResponseId: string | null;
   /**
-   * Makes the count open who answered what, true when the times float;
-   * absent when names are withheld.
+   * Makes the count open the ballot's popover of who answered what; absent
+   * when names are withheld.
    */
-  breakdownFloating?: boolean;
+  breakdownHandle?: BallotBreakdownHandle;
   /** Opens the ballot's one menu for picking an answer outright. */
   pickerHandle: BallotVotePickerHandle;
   onVote: (optionId: string, vote: BallotVote, from: BallotVoteSource) => void;
@@ -159,22 +159,15 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
       </span>
       {liveCount !== null && tallies ? (
         <span
-          aria-hidden={breakdownFloating === undefined ? true : undefined}
+          aria-hidden={breakdownHandle === undefined ? true : undefined}
           className="[&_[data-testid=ballot-tally]]:text-foreground"
         >
           <BallotCount
             value={liveCount}
             breakdown={
-              breakdownFloating === undefined ? undefined : (
-                <BallotOptionBreakdown
-                  option={option}
-                  floating={breakdownFloating}
-                  tallies={tallies}
-                  votes={votes}
-                  activeResponseId={activeResponseId}
-                  liveVote={vote}
-                />
-              )
+              breakdownHandle === undefined
+                ? undefined
+                : { handle: breakdownHandle, optionId }
             }
           />
         </span>

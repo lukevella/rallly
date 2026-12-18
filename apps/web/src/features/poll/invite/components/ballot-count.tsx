@@ -1,7 +1,13 @@
 "use client";
 
 import { cn } from "@rallly/ui";
-import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
+import type { PopoverHandle } from "@rallly/ui/popover";
+import {
+  createPopoverHandle,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@rallly/ui/popover";
 import { UserRoundIcon } from "lucide-react";
 import * as React from "react";
 import { Trans } from "@/i18n/client";
@@ -46,21 +52,22 @@ function RollingCount({ value }: { value: number }) {
   );
 }
 
+/** One per ballot: every count opens the same popover, given its option. */
+export type BallotBreakdownHandle = PopoverHandle<string>;
+
+export const createBallotBreakdownHandle = () => createPopoverHandle<string>();
+
 /**
  * How many people can make an option. With `breakdown` it is a button that
- * opens who answered what in a popover.
+ * opens the ballot's popover of who answered what for that option.
  */
 export function BallotCount({
   value,
   breakdown,
 }: {
   value: number;
-  breakdown?: React.ReactNode;
+  breakdown?: { handle: BallotBreakdownHandle; optionId: string };
 }) {
-  // Whether a click holds the breakdown open. Base UI lets a click close one
-  // that hover opened once 500ms have passed, so a click after reading it
-  // would shut it; here the click pins it instead, and leaving no longer closes it.
-  const pinnedRef = React.useRef(false);
   const content = (
     <>
       <UserRoundIcon className="size-3.5" aria-hidden="true" />
@@ -74,52 +81,30 @@ export function BallotCount({
 
   if (breakdown) {
     return (
-      <Popover
-        onOpenChange={(open, details) => {
-          if (open) {
-            pinnedRef.current = details.reason !== "trigger-hover";
-            return;
-          }
-          if (!pinnedRef.current && details.reason === "trigger-press") {
-            pinnedRef.current = true;
-            details.cancel();
-          } else if (pinnedRef.current && details.reason === "trigger-hover") {
-            details.cancel();
-          }
-        }}
+      <PopoverTrigger
+        handle={breakdown.handle}
+        payload={breakdown.optionId}
+        data-testid="ballot-tally"
+        openOnHover
+        render={<button type="button" />}
+        className={cn(
+          className,
+          // Inset by the same 3px from the row's top, bottom and right edges, with
+          // the radius that keeps it concentric with the row's corners. No
+          // backdrop blur: one per row in a scrolling list makes every
+          // floating layer on the page flicker as it scrolls.
+          "relative z-10 -my-1.5 -mr-2.75 h-10.5 cursor-pointer rounded-control border border-foreground/10 bg-background/50 px-2.5 shadow-xs transition-colors hover:border-foreground/20 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-popup-open:border-foreground/20 data-popup-open:bg-accent data-popup-open:text-foreground dark:bg-white/5 dark:data-popup-open:bg-accent dark:hover:bg-accent lg:[@media(pointer:fine)]:h-8",
+        )}
       >
-        <PopoverTrigger
-          data-testid="ballot-tally"
-          openOnHover
-          render={<button type="button" />}
-          className={cn(
-            className,
-            // Inset by the same 3px from the row's top, bottom and right edges, with
-            // the radius that keeps it concentric with the row's corners. No
-            // backdrop blur: one per row in a scrolling list makes every
-            // floating layer on the page flicker as it scrolls.
-            "relative z-10 -my-1.5 -mr-2.75 h-10.5 cursor-pointer rounded-control border border-foreground/10 bg-background/50 px-2.5 shadow-xs transition-colors hover:border-foreground/20 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-popup-open:border-foreground/20 data-popup-open:bg-accent data-popup-open:text-foreground dark:bg-white/5 dark:data-popup-open:bg-accent dark:hover:bg-accent lg:[@media(pointer:fine)]:h-8",
-          )}
-        >
-          {content}
-          <span className="sr-only">
-            <Trans
-              i18nKey="ballotShowBreakdown"
-              defaults="{count} available, show who answered"
-              values={{ count: value }}
-            />
-          </span>
-        </PopoverTrigger>
-        {/* React events cross the portal: keep clicks in here from reaching the
-            row, which would change the vote. */}
-        <PopoverContent
-          align="end"
-          className="w-80 max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
-          onClick={(event) => event.stopPropagation()}
-        >
-          {breakdown}
-        </PopoverContent>
-      </Popover>
+        {content}
+        <span className="sr-only">
+          <Trans
+            i18nKey="ballotShowBreakdown"
+            defaults="{count} available, show who answered"
+            values={{ count: value }}
+          />
+        </span>
+      </PopoverTrigger>
     );
   }
 
@@ -134,5 +119,54 @@ export function BallotCount({
         />
       </span>
     </span>
+  );
+}
+
+/**
+ * The one popover every count opens, rendered once for the ballot, so a long
+ * poll doesn't mount one per row. `children` draws the open option's
+ * breakdown from the ballot's live state.
+ */
+export function BallotBreakdownPopover({
+  handle,
+  children,
+}: {
+  handle: BallotBreakdownHandle;
+  children: (optionId: string) => React.ReactNode;
+}) {
+  // Whether a click holds the breakdown open. Base UI lets a click close one
+  // that hover opened once 500ms have passed, so a click after reading it
+  // would shut it; here the click pins it instead, and leaving no longer closes it.
+  const pinnedRef = React.useRef(false);
+  return (
+    <Popover
+      handle={handle}
+      onOpenChange={(open, details) => {
+        if (open) {
+          pinnedRef.current = details.reason !== "trigger-hover";
+          return;
+        }
+        if (!pinnedRef.current && details.reason === "trigger-press") {
+          pinnedRef.current = true;
+          details.cancel();
+        } else if (pinnedRef.current && details.reason === "trigger-hover") {
+          details.cancel();
+        }
+      }}
+    >
+      {({ payload }) =>
+        payload ? (
+          // React events cross the portal: keep clicks in here from reaching
+          // the row, which would change the vote.
+          <PopoverContent
+            align="end"
+            className="w-80 max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {children(payload)}
+          </PopoverContent>
+        ) : null
+      }
+    </Popover>
   );
 }

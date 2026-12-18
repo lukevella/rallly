@@ -101,6 +101,10 @@ import {
 } from "@/lib/datetime/format";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import {
+  BallotBreakdownPopover,
+  createBallotBreakdownHandle,
+} from "./ballot-count";
+import {
   BallotVotePickerMenu,
   createBallotVotePickerHandle,
 } from "./ballot-vote-picker";
@@ -898,6 +902,8 @@ export function AccessibleBallot({
     ballot.tallies && !ballot.hideParticipants
       ? ballot.isDatePoll || ballot.floating
       : undefined;
+  // One popover for every count, so a long poll doesn't mount one per row.
+  const [breakdownHandle] = React.useState(createBallotBreakdownHandle);
 
   // Outside the voting form: React events cross portals, so the form in here
   // would submit that one too.
@@ -1623,19 +1629,9 @@ export function AccessibleBallot({
                                 }
                                 total={total}
                                 breakdown={
-                                  ballot.tallies &&
-                                  breakdownFloating !== undefined ? (
-                                    <BallotOptionBreakdown
-                                      option={option}
-                                      floating={breakdownFloating}
-                                      tallies={ballot.tallies}
-                                      votes={
-                                        ballot.tallies.votes[optionId] ?? []
-                                      }
-                                      activeResponseId={state.activeResponseId}
-                                      liveVote={vote}
-                                    />
-                                  ) : undefined
+                                  breakdownFloating === undefined
+                                    ? undefined
+                                    : { handle: breakdownHandle, optionId }
                                 }
                               />
                             );
@@ -1827,7 +1823,11 @@ export function AccessibleBallot({
                                 total={total}
                                 tallies={ballot.tallies}
                                 activeResponseId={state.activeResponseId}
-                                breakdownFloating={breakdownFloating}
+                                breakdownHandle={
+                                  breakdownFloating === undefined
+                                    ? undefined
+                                    : breakdownHandle
+                                }
                                 pickerHandle={pickerHandle}
                                 onVote={onVote}
                               />
@@ -2205,6 +2205,24 @@ export function AccessibleBallot({
               </form>
             )}
             {responseDialogs}
+            {ballot.tallies && breakdownFloating !== undefined ? (
+              <BallotBreakdownPopover handle={breakdownHandle}>
+                {(optionId) => {
+                  const option = optionsById.get(optionId);
+                  if (!option || !ballot.tallies) return null;
+                  return (
+                    <BallotOptionBreakdown
+                      option={option}
+                      floating={breakdownFloating}
+                      tallies={ballot.tallies}
+                      votes={ballot.tallies.votes[optionId] ?? []}
+                      activeResponseId={state.activeResponseId}
+                      liveVote={state.answers[optionId]}
+                    />
+                  );
+                }}
+              </BallotBreakdownPopover>
+            ) : null}
           </div>
         </div>
       </div>
