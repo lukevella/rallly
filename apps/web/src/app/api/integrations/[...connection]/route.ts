@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { env } from "@/env";
 import {
   createCalendarConnection,
@@ -17,6 +18,7 @@ import {
 } from "@/features/conferencing/utils";
 import { saveOAuthCredentials } from "@/features/credentials/mutations";
 import { getSession } from "@/lib/auth";
+import { runEffect } from "@/lib/effect/run";
 import { OAuthConnectionRefusedError } from "@/lib/oauth/errors";
 import { GoogleOAuthClient } from "@/lib/oauth/providers/google";
 import { MicrosoftOAuthClient } from "@/lib/oauth/providers/microsoft";
@@ -51,22 +53,26 @@ function conferencingOnConnect({
   return async ({ provider, tokens, providerAccountId, userInfo }) => {
     const userId = await requireSessionUserId();
 
-    const credential = await saveOAuthCredentials({
-      userId,
-      provider,
-      providerAccountId,
-      tokens,
-    });
+    await runEffect(
+      Effect.gen(function* () {
+        const credential = yield* saveOAuthCredentials({
+          userId,
+          provider,
+          providerAccountId,
+          tokens,
+        });
 
-    await createConferencingConnection({
-      userId,
-      provider,
-      integrationId,
-      credentialId: credential.id,
-      providerAccountId,
-      userInfo,
-      displayName,
-    });
+        yield* createConferencingConnection({
+          userId,
+          provider,
+          integrationId,
+          credentialId: credential.id,
+          providerAccountId,
+          userInfo,
+          displayName,
+        });
+      }),
+    );
   };
 }
 
@@ -96,26 +102,30 @@ const { handler } = OAuthIntegration<Integration>({
           }) => {
             const userId = await requireSessionUserId();
 
-            // save credentials to database
-            const credential = await saveOAuthCredentials({
-              userId,
-              provider,
-              providerAccountId,
-              tokens,
-            });
+            await runEffect(
+              Effect.gen(function* () {
+                // save credentials to database
+                const credential = yield* saveOAuthCredentials({
+                  userId,
+                  provider,
+                  providerAccountId,
+                  tokens,
+                });
 
-            // create calendar connection
-            const connection = await createCalendarConnection({
-              userId,
-              provider,
-              integrationId,
-              credentialId: credential.id,
-              providerAccountId,
-              userInfo,
-              displayName: "Google Calendar",
-            });
+                // create calendar connection
+                const connection = yield* createCalendarConnection({
+                  userId,
+                  provider,
+                  integrationId,
+                  credentialId: credential.id,
+                  providerAccountId,
+                  userInfo,
+                  displayName: "Google Calendar",
+                });
 
-            await syncCalendars({ userId, connectionId: connection.id });
+                yield* syncCalendars({ userId, connectionId: connection.id });
+              }),
+            );
           },
         });
       }

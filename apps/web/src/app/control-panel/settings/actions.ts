@@ -9,6 +9,7 @@ import {
   instanceSettingsSchema,
 } from "@/features/instance-settings/schema";
 import { isSelfHosted } from "@/lib/constants";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { adminActionClient } from "@/lib/safe-action/server";
 
@@ -18,7 +19,7 @@ export const updateInstanceSettingsAction = adminActionClient
   })
   .inputSchema(instanceSettingsSchema)
   .action(async ({ parsedInput }) => {
-    await updateInstanceSettings(parsedInput);
+    await runEffect(updateInstanceSettings(parsedInput));
   });
 
 export const updateFooterLinksAction = adminActionClient
@@ -37,5 +38,5 @@ export const updateFooterLinksAction = adminActionClient
       });
     }
 
-    await updateInstanceFooterLinks(parsedInput.footerLinks);
+    await runEffect(updateInstanceFooterLinks(parsedInput.footerLinks));
   });
