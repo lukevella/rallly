@@ -137,14 +137,27 @@ const recordStrike = Effect.fnUntraced(function* (
   const count = strike.success
     ? MODERATION_STRIKES_BEFORE_BAN - strike.remainingPoints
     : MODERATION_STRIKES_BEFORE_BAN;
-  const banned = count >= MODERATION_STRIKES_BEFORE_BAN;
-  if (banned) {
-    logger.warn({ userId, count }, "Moderation strike limit reached, banning");
-    yield* banUserForAbuse({
-      userId,
-      reason: `Automatic ban: ${count} pieces of content flagged by moderation within ${MODERATION_STRIKE_WINDOW}`,
-    });
+  if (count < MODERATION_STRIKES_BEFORE_BAN) {
+    return { count, banned: false, repeat: false };
   }
+  logger.warn({ userId, count }, "Moderation strike limit reached, banning");
+  // A failed ban must not cost the support email that follows: it reports
+  // "Banned: No" with the strike count, so support can ban by hand.
+  const banned = yield* banUserForAbuse({
+    userId,
+    reason: `Automatic ban: ${count} pieces of content flagged by moderation within ${MODERATION_STRIKE_WINDOW}`,
+  }).pipe(
+    Effect.as(true),
+    Effect.catch((error) =>
+      Effect.sync(() => {
+        logger.error(
+          { error: error.cause, userId, count },
+          "Strike limit reached but the user could not be banned",
+        );
+        return false;
+      }),
+    ),
+  );
   return { count, banned, repeat: false };
 });
 
