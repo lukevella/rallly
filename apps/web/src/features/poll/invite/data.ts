@@ -216,6 +216,39 @@ export async function listBallotResponses({
 }
 
 /**
+ * The notes a viewer left on their own responses to the poll, by response id:
+ * those their session user made and those their link names. Kept out of the
+ * shared ballot read, since a note is only for its author and the organizer.
+ */
+export async function listOwnResponseNotes({
+  pollId,
+  userId,
+  participantIds,
+}: {
+  pollId: string;
+  userId: string | null;
+  participantIds: string[];
+}): Promise<Record<string, string>> {
+  if (!userId && participantIds.length === 0) {
+    return {};
+  }
+  const participants = await prisma.participant.findMany({
+    where: {
+      pollId,
+      note: { not: null },
+      OR: [
+        ...(userId ? [{ userId }] : []),
+        ...(participantIds.length > 0 ? [{ id: { in: participantIds } }] : []),
+      ],
+    },
+    select: { id: true, note: true },
+  });
+  return Object.fromEntries(
+    participants.flatMap(({ id, note }) => (note ? [[id, note]] : [])),
+  );
+}
+
+/**
  * People invited to, or who left their email on, the other polls this user can
  * see in the poll's space, most recent first, and the space's contact groups.
  * Without a query, those already in this poll are left out; with one, contacts

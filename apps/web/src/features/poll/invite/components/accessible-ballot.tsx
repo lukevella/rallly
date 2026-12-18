@@ -49,6 +49,7 @@ import { getCityFromTimezoneId } from "@/components/time-zone-picker/timezone-da
 import { AddToCalendarButton } from "@/features/calendars/components/add-to-calendar-button";
 import { PollConferencingSummary } from "@/features/conferencing/components/poll-conferencing-summary";
 import { PollTimesScope, usePollTimeZone } from "@/features/poll/client";
+import { ChatBubble } from "@/features/poll/components/chat-bubble";
 import { PollTimeZoneNote } from "@/features/poll/components/poll-time-zone-note";
 import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
 import { MAX_RESPONSE_NOTE_LENGTH } from "@/features/poll/constants";
@@ -528,6 +529,10 @@ export function AccessibleBallot({
   // lost edit link back instead, which an invite link never needs: it names its
   // response.
   const hasBar = !compactCard && barState !== "new";
+  const barNote =
+    (barState === "saved" || barState === "unsaved") && active?.note
+      ? active.note
+      : null;
   const showEditLinkRequest = !compactCard && barState === "new" && !token;
   const barMuted = "text-muted-foreground";
   const barGreen = "text-green-600 dark:text-green-400";
@@ -814,6 +819,7 @@ export function AccessibleBallot({
         state.markCreated({
           id: created.participant.id,
           name: String(data.get("name") ?? "").trim(),
+          note: String(data.get("note") ?? "").trim() || null,
         });
       }
       result = created;
@@ -1344,44 +1350,56 @@ export function AccessibleBallot({
             data-invite-status={barState}
             aria-label={t("voteStatusLabel", { defaultValue: "Status" })}
             // Pinned on a phone, where the page scrolls; the panel scrolls from lg.
-            className="sticky top-1.5 z-30 flex h-13 shrink-0 items-center justify-between gap-3 rounded-xl border bg-card px-4 text-sm lg:static lg:px-6"
+            className={cn(
+              "sticky top-1.5 z-30 flex min-h-13 shrink-0 items-center justify-between gap-3 rounded-xl border bg-card px-4 text-sm lg:static lg:px-6",
+              // A note grows the bar, and the delete button stays by the name.
+              barNote && "items-start py-2",
+            )}
           >
             {(barState === "saved" || barState === "unsaved") && active ? (
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1">
                 <span aria-hidden="true" className="flex shrink-0">
                   <OptimizedAvatarImage size="sm" name={active.name} />
                 </span>
-                {/* Takes focus when changes are saved, and says so. */}
-                <p
-                  ref={barTextRef}
-                  tabIndex={-1}
-                  className="min-w-0 truncate font-medium outline-none"
-                >
-                  {notice === "changes" ? (
-                    <span className="sr-only">
-                      <Trans
-                        i18nKey="voteNoticeChangesSaved"
-                        defaults="Changes saved"
-                      />{" "}
-                    </span>
-                  ) : null}
-                  {active.name}
-                </p>
-                <Button
-                  aria-label={t("screenReaderChangeName", {
-                    defaultValue: "Change name",
-                  })}
-                  variant="ghost"
-                  size="icon-sm"
-                  className="shrink-0 text-muted-foreground"
-                  onClick={() => {
-                    capture("poll_vote:change_name_click");
-                    setDetailsError(null);
-                    detailsDialog.trigger();
-                  }}
-                >
-                  <PencilIcon />
-                </Button>
+                <div className="flex min-w-0 items-center gap-2">
+                  {/* Takes focus when changes are saved, and says so. */}
+                  <p
+                    ref={barTextRef}
+                    tabIndex={-1}
+                    className="min-w-0 truncate font-medium outline-none"
+                  >
+                    {notice === "changes" ? (
+                      <span className="sr-only">
+                        <Trans
+                          i18nKey="voteNoticeChangesSaved"
+                          defaults="Changes saved"
+                        />{" "}
+                      </span>
+                    ) : null}
+                    {active.name}
+                  </p>
+                  <Button
+                    aria-label={t("screenReaderChangeName", {
+                      defaultValue: "Change name",
+                    })}
+                    variant="ghost"
+                    size="icon-sm"
+                    className="shrink-0 text-muted-foreground"
+                    onClick={() => {
+                      capture("poll_vote:change_name_click");
+                      setDetailsError(null);
+                      detailsDialog.trigger();
+                    }}
+                  >
+                    <PencilIcon />
+                  </Button>
+                </div>
+                {/* Under the name, past the avatar, as the organizer sees it. */}
+                {barNote ? (
+                  <div className="col-start-2">
+                    <ChatBubble>{barNote}</ChatBubble>
+                  </div>
+                ) : null}
               </div>
             ) : (
               <div className="flex min-w-0 items-center gap-2.5">

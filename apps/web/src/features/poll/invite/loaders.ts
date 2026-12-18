@@ -9,6 +9,7 @@ import {
   getFreeEmailInviteUsageCount,
   getPendingPollInvitee,
   listBallotResponses,
+  listOwnResponseNotes,
   listPollInvites,
 } from "./data";
 import {
@@ -35,6 +36,13 @@ export const loadInviteBallot = cache(
       return null;
     }
 
+    const userId = session?.user.id ?? null;
+    const notes = await listOwnResponseNotes({
+      pollId,
+      userId,
+      participantIds: linkedResponseIds,
+    });
+
     return projectBallot({
       source: {
         pollId: poll.id,
@@ -48,7 +56,7 @@ export const loadInviteBallot = cache(
         options: poll.options,
         responses,
       },
-      viewer: { userId: session?.user.id ?? null, linkedResponseIds },
+      viewer: { userId, linkedResponseIds, notes },
     });
   },
 );

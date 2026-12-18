@@ -41,7 +41,9 @@ describe("useBallotState", () => {
 
     rerender({
       data: ballot({
-        ownResponses: [{ id: "r1", name: "Ann B", votes: { o1: "yes" } }],
+        ownResponses: [
+          { id: "r1", name: "Ann B", note: null, votes: { o1: "yes" } },
+        ],
       }),
     });
     expect(result.current.active?.name).toBe("Ann B");
@@ -49,7 +51,9 @@ describe("useBallotState", () => {
 
   it("has nothing to save once a change is saved or discarded", () => {
     const saved = ballot({
-      ownResponses: [{ id: "r1", name: "Ann", votes: { o1: "yes" } }],
+      ownResponses: [
+        { id: "r1", name: "Ann", note: null, votes: { o1: "yes" } },
+      ],
     });
     const { result } = renderHook(() => useBallotState({ ballot: saved }));
     expect(result.current.canChange).toBe(true);
@@ -68,7 +72,9 @@ describe("useBallotState", () => {
 
   it("does not count an unanswered option set to no as a change", () => {
     const saved = ballot({
-      ownResponses: [{ id: "r1", name: "Ann", votes: { o1: "yes" } }],
+      ownResponses: [
+        { id: "r1", name: "Ann", note: null, votes: { o1: "yes" } },
+      ],
     });
     const { result } = renderHook(() => useBallotState({ ballot: saved }));
     act(() => result.current.setVote("o2", "no"));
@@ -90,13 +96,17 @@ describe("useBallotState", () => {
       ({ data }) => useBallotState({ ballot: data }),
       {
         initialProps: {
-          data: ballot({ ownResponses: [{ id: "r1", name: "Ann", votes }] }),
+          data: ballot({
+            ownResponses: [{ id: "r1", name: "Ann", note: null, votes }],
+          }),
         },
       },
     );
     act(() => result.current.setVote("o2", "yes"));
     rerender({
-      data: ballot({ ownResponses: [{ id: "r1", name: "Anna", votes }] }),
+      data: ballot({
+        ownResponses: [{ id: "r1", name: "Anna", note: null, votes }],
+      }),
     });
     expect(result.current.hasChanges).toBe(true);
     expect(result.current.answers).toEqual({ o1: "yes", o2: "yes" });
@@ -104,7 +114,9 @@ describe("useBallotState", () => {
 
   it("keeps in-progress answers when the same response arrives with votes in another order", () => {
     const first = ballot({
-      ownResponses: [{ id: "r1", name: "Ann", votes: { o1: "yes", o2: "no" } }],
+      ownResponses: [
+        { id: "r1", name: "Ann", note: null, votes: { o1: "yes", o2: "no" } },
+      ],
     });
     const { result, rerender } = renderHook(
       ({ data }) => useBallotState({ ballot: data }),
@@ -114,7 +126,7 @@ describe("useBallotState", () => {
     rerender({
       data: ballot({
         ownResponses: [
-          { id: "r1", name: "Ann", votes: { o2: "no", o1: "yes" } },
+          { id: "r1", name: "Ann", note: null, votes: { o2: "no", o1: "yes" } },
         ],
       }),
     });

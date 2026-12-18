@@ -44,6 +44,7 @@ import {
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { PollTimesScope, usePoll } from "@/features/poll/client";
 import { AddToContactsMenuItem } from "@/features/poll/components/add-to-contacts-menu-item";
+import { ChatBubble } from "@/features/poll/components/chat-bubble";
 import { optionZone } from "@/features/poll/components/option-date";
 import {
   NewParticipantContactGroupDialog,
@@ -68,7 +69,6 @@ import { useDateTime, useDateTimeConfig } from "@/lib/datetime/client";
 import { formatDateParts, formatDuration } from "@/lib/datetime/format";
 import { RelativeTime } from "@/lib/datetime/relative-time";
 import { AvailabilityPopover } from "./availability-popover";
-import { ChatBubble } from "./chat-bubble";
 import { FinalizeDialog } from "./finalize-dialog";
 import { PollPanel, PollSectionEmpty } from "./poll-section";
 import type { ResultsSort, ResultsView } from "./results-view-cookie";
