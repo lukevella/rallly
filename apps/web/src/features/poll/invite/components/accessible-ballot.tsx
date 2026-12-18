@@ -437,6 +437,33 @@ export function AccessibleBallot({
     });
   };
   const usedMarkAll = React.useRef(false);
+  // How each answer changed since the last save was last given, so a save
+  // can say whether people pick from the menu or cycle the row to get there.
+  // A shortcut's answers are left out: used_mark_all covers those.
+  const answerSources = React.useRef<Record<string, BallotVoteSource>>({});
+  const sourcesBeforeShortcut = React.useRef<Record<
+    string,
+    BallotVoteSource
+  > | null>(null);
+  const answerSourceCounts = (
+    votes: { optionId: string; type: BallotVote }[],
+  ) => {
+    const counts = {
+      answers_via_row: 0,
+      answers_via_menu: 0,
+      answers_via_key: 0,
+      if_need_be_via_row: 0,
+      if_need_be_via_menu: 0,
+      if_need_be_via_key: 0,
+    };
+    for (const vote of votes) {
+      const source = answerSources.current[vote.optionId];
+      if (!source) continue;
+      counts[`answers_via_${source}`]++;
+      if (vote.type === "ifNeedBe") counts[`if_need_be_via_${source}`]++;
+    }
+    return counts;
+  };
   const trackedPast = {
     ...past,
     toggle: () => {
@@ -587,7 +614,7 @@ export function AccessibleBallot({
   const onVote = React.useCallback(
     (optionId: string, vote: BallotVote, from: BallotVoteSource) => {
       if (pendingRef.current) {
-        if (from === "picker") {
+        if (from !== "row") {
           setStatus(
             t("voteSaveInProgress", {
               defaultValue:
@@ -598,6 +625,7 @@ export function AccessibleBallot({
         return;
       }
       setAnswersBeforeShortcut(null);
+      answerSources.current[optionId] = from;
       setVote(optionId, vote);
     },
     [setVote, t],
@@ -605,7 +633,8 @@ export function AccessibleBallot({
   // One menu for every row's mark, so a long poll doesn't mount one per row.
   const [pickerHandle] = React.useState(createBallotVotePickerHandle);
   const onPick = React.useCallback(
-    (optionId: string, vote: BallotVote) => onVote(optionId, vote, "picker"),
+    (optionId: string, vote: BallotVote, via: "menu" | "key") =>
+      onVote(optionId, vote, via),
     [onVote],
   );
 
@@ -618,6 +647,8 @@ export function AccessibleBallot({
       if (!answersBeforeShortcut) return;
       const before = answersBeforeShortcut;
       capture("poll_vote:mark_all_click", { answer: vote, undo: true });
+      answerSources.current = sourcesBeforeShortcut.current ?? {};
+      sourcesBeforeShortcut.current = null;
       state.setVotes(
         Object.fromEntries(
           votable.map((option) => [option.id, before[option.id] ?? null]),
@@ -633,7 +664,9 @@ export function AccessibleBallot({
     }
     if (!answersBeforeShortcut) {
       setAnswersBeforeShortcut(state.answers);
+      sourcesBeforeShortcut.current = answerSources.current;
     }
+    answerSources.current = {};
     usedMarkAll.current = true;
     capture("poll_vote:mark_all_click", { answer: vote, undo: false });
     state.setVotes(
@@ -809,10 +842,13 @@ export function AccessibleBallot({
         no_count: countOf("no"),
         used_mark_all: usedMarkAll.current,
         has_note: Boolean(String(data.get("note") ?? "").trim()),
+        ...answerSourceCounts(votes),
       });
     } else {
-      capture("poll_vote:changes_save");
+      capture("poll_vote:changes_save", answerSourceCounts(votes));
     }
+    answerSources.current = {};
+    sourcesBeforeShortcut.current = null;
     // The next response, after this one is deleted, starts with none used.
     usedMarkAll.current = false;
     setStatus(
@@ -824,6 +860,8 @@ export function AccessibleBallot({
 
   const discardChanges = () => {
     capture("poll_vote:changes_discard");
+    answerSources.current = {};
+    sourcesBeforeShortcut.current = null;
     setErrors([]);
     setSaveError(null);
     setAnswersBeforeShortcut(null);

@@ -105,7 +105,7 @@ export function BallotVotePickerMenu({
   onPick,
 }: {
   handle: BallotVotePickerHandle;
-  onPick: (optionId: string, vote: BallotVote) => void;
+  onPick: (optionId: string, vote: BallotVote, via: "menu" | "key") => void;
 }) {
   const answerLabels = useAnswerLabels();
   // Base UI lets a click close a menu that hover opened, so a click on the
@@ -144,14 +144,14 @@ export function BallotVotePickerMenu({
               );
               if (!choice) return;
               event.preventDefault();
-              onPick(payload.optionId, choice);
+              onPick(payload.optionId, choice, "key");
               handle.close();
             }}
           >
             <DropdownMenuRadioGroup
               value={payload.vote ?? null}
               onValueChange={(value: BallotVote) =>
-                onPick(payload.optionId, value)
+                onPick(payload.optionId, value, "menu")
               }
             >
               {answerChoices(payload.allowTentativeVotes).map((type, index) => (

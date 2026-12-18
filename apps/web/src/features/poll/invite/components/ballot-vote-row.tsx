@@ -26,8 +26,11 @@ const rowHoverClassName: Record<BallotVote | "none", string> = {
 
 const noVotes: (BallotVote | null)[] = [];
 
-/** Where an answer came from: the picker is told when it can't be taken. */
-export type BallotVoteSource = "row" | "picker";
+/**
+ * How an answer was given: a click on the row, a pick from the menu, or a
+ * number key. The picker is told when it can't be taken.
+ */
+export type BallotVoteSource = "row" | "menu" | "key";
 
 /**
  * One option to answer: a fieldset named by its full date and time, the
@@ -128,7 +131,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
         optionId={optionId}
         vote={vote}
         allowTentativeVotes={allowTentativeVotes}
-        onPick={(choice) => onVote(optionId, choice, "picker")}
+        onPick={(choice) => onVote(optionId, choice, "key")}
       />
       <span
         aria-hidden="true"
