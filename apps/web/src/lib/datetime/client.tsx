@@ -6,6 +6,7 @@ import type { DateTimePreset } from "@/lib/datetime/format";
 import {
   formatDateTime as baseFormatDateTime,
   formatDateTimeRange as baseFormatDateTimeRange,
+  formatTimeRangeEnds as baseFormatTimeRangeEnds,
   formatRelativeTime,
 } from "@/lib/datetime/format";
 import { getLocaleDefaults, getWeekdayNames } from "@/lib/datetime/locales";
@@ -108,6 +109,16 @@ export function useDateTime() {
           timeFormat,
           timeZone: opts?.timeZone ?? timeZone ?? "UTC",
           showTimeZone: opts?.showTimeZone,
+        }),
+      formatTimeRangeEnds: (
+        start: DateInput,
+        end: DateInput,
+        opts?: { timeZone?: string },
+      ) =>
+        baseFormatTimeRangeEnds(start, end, {
+          locale,
+          timeFormat,
+          timeZone: opts?.timeZone ?? timeZone ?? "UTC",
         }),
       toRelativeTime: (value: DateInput) => formatRelativeTime(value, locale),
       weekdays: () => getWeekdayNames(locale),

@@ -1257,6 +1257,7 @@
   "screenReaderNoteHint": "Only the organizer will see this",
   "screenReaderOptionCount": "{count, plural, =0 {No one has said they can make this yet} one {# person can make this} other {# people can make this}}",
   "screenReaderOptionLabel": "{date}, {start} to {end}",
+  "screenReaderOptionOvernightLabel": "{date}, {start} to {endDate}, {end}",
   "screenReaderPastOption": "{option} (already passed)",
   "screenReaderRemoveNote": "Remove note",
   "screenReaderSaveChanges": "Save changes",

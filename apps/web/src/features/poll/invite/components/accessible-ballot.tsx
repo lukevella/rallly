@@ -97,6 +97,7 @@ import {
   formatDateParts,
   formatDateTime,
   formatDuration,
+  formatTimeRangeEnds,
 } from "@/lib/datetime/format";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import type { BallotVoteSource } from "./ballot-vote-row";
@@ -382,12 +383,24 @@ export function AccessibleBallot({
     if (ballot.isDatePoll || option.duration === 0) {
       return date(option.startTime, "dateFull");
     }
-    return t("screenReaderOptionLabel", {
-      defaultValue: "{date}, {start} to {end}",
-      date: date(option.startTime, "dateFull"),
-      start: time(start),
-      end: time(new Date(start.getTime() + option.duration * 60_000)),
-    });
+    const end = new Date(start.getTime() + option.duration * 60_000);
+    const startDate = date(option.startTime, "dateFull");
+    const endDate = date(end.toISOString(), "dateFull");
+    // Words, not the "+1" a row shows, for an end on a later day.
+    return endDate === startDate
+      ? t("screenReaderOptionLabel", {
+          defaultValue: "{date}, {start} to {end}",
+          date: startDate,
+          start: time(start),
+          end: time(end),
+        })
+      : t("screenReaderOptionOvernightLabel", {
+          defaultValue: "{date}, {start} to {endDate}, {end}",
+          date: startDate,
+          start: time(start),
+          endDate,
+          end: time(end),
+        });
   };
 
   const answerLabels: Record<BallotVote, string> = {
@@ -843,12 +856,11 @@ export function AccessibleBallot({
       return date(option.startTime, "weekdayMonthDay");
     }
     const start = new Date(option.startTime);
-    // Formatted apart, not as a range, so the start keeps its own AM or PM
-    // when the end is muted.
-    return {
-      start: time(start),
-      end: time(new Date(start.getTime() + option.duration * 60_000)),
-    };
+    return formatTimeRangeEnds(
+      start,
+      new Date(start.getTime() + option.duration * 60_000),
+      { locale, timeFormat, timeZone: displayTimeZone },
+    );
   };
 
   const dayHeading = (
