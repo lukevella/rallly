@@ -32,7 +32,11 @@ export function ChatBubble({ children }: { children: React.ReactNode }) {
         ref={ref}
         className={cn(
           "wrap-break-word whitespace-pre-line text-pretty",
-          !expanded && "line-clamp-3",
+          // Expanded, the text scrolls within --chat-bubble-max-height when a
+          // surface sets it, and the toggle below stays in view.
+          expanded
+            ? "max-h-(--chat-bubble-max-height) overflow-y-auto"
+            : "line-clamp-3",
         )}
       >
         {children}

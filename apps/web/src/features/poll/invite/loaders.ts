@@ -1,5 +1,6 @@
 import "server-only";
 
+import * as Sentry from "@sentry/nextjs";
 import { cache } from "react";
 import { listParticipantIdsByToken } from "@/features/poll/data";
 import { loadManagedPoll, loadPollDetails } from "@/features/poll/loaders";
@@ -37,10 +38,14 @@ export const loadInviteBallot = cache(
     }
 
     const userId = session?.user.id ?? null;
+    // Notes are extra: if they can't be read, the ballot still loads without them.
     const notes = await listOwnResponseNotes({
       pollId,
       userId,
       participantIds: linkedResponseIds,
+    }).catch((error) => {
+      Sentry.captureException(error);
+      return {};
     });
 
     return projectBallot({

@@ -1396,9 +1396,9 @@ export function AccessibleBallot({
                 </div>
                 {/* Under the name, past the avatar, as the organizer sees it.
                     Expanded, a long note scrolls within a quarter of the screen,
-                    so the answers keep most of the card however short it is. */}
+                    so the answers keep most of the card. */}
                 {barNote ? (
-                  <div className="col-start-2 max-h-[25svh] overflow-y-auto">
+                  <div className="col-start-2 [--chat-bubble-max-height:25svh]">
                     <ChatBubble>{barNote}</ChatBubble>
                   </div>
                 ) : null}
