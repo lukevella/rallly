@@ -265,23 +265,30 @@ export const CreatePoll = ({
       timeZone: formData?.timeZone || user?.timeZone || getBrowserTimeZone(),
       displayTimeZone: formData?.displayTimeZone ?? null,
     });
-    const res = await makePoll.mutateAsync({
-      title: title,
-      location: formData?.location?.trim(),
-      conferencing: toPollConferencing(formData),
-      description: formData?.description?.trim(),
-      ...zones,
-      hideParticipants: formData?.hideParticipants,
-      disableComments: !formData?.enableComments,
-      hideScores: formData?.hideScores,
-      allowTentativeVotes: formData?.allowTentativeVotes,
-      requireParticipantEmail: formData?.requireParticipantEmail,
-      recoveryEmail,
-      options: required(formData?.options).map((option) => ({
-        startDate: option.type === "date" ? option.date : option.start,
-        endDate: option.type === "timeSlot" ? option.end : undefined,
-      })),
-    });
+    const res = await makePoll
+      .mutateAsync({
+        title: title,
+        location: formData?.location?.trim(),
+        conferencing: toPollConferencing(formData),
+        description: formData?.description?.trim(),
+        ...zones,
+        hideParticipants: formData?.hideParticipants,
+        disableComments: !formData?.enableComments,
+        hideScores: formData?.hideScores,
+        allowTentativeVotes: formData?.allowTentativeVotes,
+        requireParticipantEmail: formData?.requireParticipantEmail,
+        recoveryEmail,
+        options: required(formData?.options).map((option) => ({
+          startDate: option.type === "date" ? option.date : option.start,
+          endDate: option.type === "timeSlot" ? option.end : undefined,
+        })),
+      })
+      // The provider's mutation cache has already shown the error.
+      .catch(() => null);
+
+    if (!res) {
+      return;
+    }
 
     if (res.ok) {
       // The persist hook re-saves on every render, so clearing storage
