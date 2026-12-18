@@ -636,7 +636,9 @@ app.post(
       );
     }
 
-    const trackPollCreated = (poll: Awaited<ReturnType<typeof createPoll>>) => {
+    const trackPollCreated = (
+      poll: Effect.Success<ReturnType<typeof createPoll>>,
+    ) => {
       const kind = poll.options.some((o) => o.duration > 0) ? "time" : "date";
 
       identifyGroup({
