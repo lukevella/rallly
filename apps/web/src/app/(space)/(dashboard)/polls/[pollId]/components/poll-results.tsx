@@ -590,7 +590,7 @@ function OptionTime({
   option: Option;
   floating: boolean;
 }) {
-  const { formatDateTime } = useDateTime();
+  const { formatTimeRangeEnds } = useDateTime();
   const zone = optionZone(option, floating);
   if (option.duration === 0) {
     return (
@@ -601,14 +601,18 @@ function OptionTime({
       </>
     );
   }
-  const end = new Date(option.startTime.getTime() + option.duration * 60_000);
+  const { start, end } = formatTimeRangeEnds(
+    option.startTime,
+    new Date(option.startTime.getTime() + option.duration * 60_000),
+    zone,
+  );
   return (
     <span className="col-span-3 grid grid-cols-subgrid gap-x-2 whitespace-nowrap text-muted-foreground tabular-nums max-sm:flex max-sm:gap-x-1.5">
       <span className="text-end text-foreground max-sm:text-start">
-        {formatDateTime(option.startTime, "time", zone)}
+        {start}
       </span>
       <span>–</span>
-      <span>{formatDateTime(end, "time", zone)}</span>
+      <span>{end}</span>
     </span>
   );
 }

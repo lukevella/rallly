@@ -96,8 +96,8 @@ import { useDateTimeConfig } from "@/lib/datetime/client";
 import {
   formatDateParts,
   formatDateTime,
-  formatDateTimeRange,
   formatDuration,
+  formatTimeRangeEnds,
 } from "@/lib/datetime/format";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import type { BallotVoteSource } from "./ballot-vote-row";
@@ -378,35 +378,29 @@ export function AccessibleBallot({
     });
 
   /** Written out in words: readers skip or mangle the en dash in a range. */
-  // With one length for every option the sidebar says it once, so each option
-  // needs only its start. A saved response still lists full ranges, as the record of it.
-  const firstDuration = ballot.options[0]?.duration ?? 0;
-  const sharedDuration =
-    !ballot.isDatePoll &&
-    firstDuration > 0 &&
-    ballot.options.every((option) => option.duration === firstDuration)
-      ? firstDuration
-      : null;
-  const votingLabel = (option: Ballot["options"][number]) =>
-    sharedDuration
-      ? t("screenReaderOptionStartLabel", {
-          defaultValue: "{date}, {start}",
-          date: date(option.startTime, "dateFull"),
-          start: time(new Date(option.startTime)),
-        })
-      : optionLabel(option);
-
   const optionLabel = (option: Ballot["options"][number]) => {
     const start = new Date(option.startTime);
     if (ballot.isDatePoll || option.duration === 0) {
       return date(option.startTime, "dateFull");
     }
-    return t("screenReaderOptionLabel", {
-      defaultValue: "{date}, {start} to {end}",
-      date: date(option.startTime, "dateFull"),
-      start: time(start),
-      end: time(new Date(start.getTime() + option.duration * 60_000)),
-    });
+    const end = new Date(start.getTime() + option.duration * 60_000);
+    const startDate = date(option.startTime, "dateFull");
+    const endDate = date(end.toISOString(), "dateFull");
+    // Words, not the "+1" a row shows, for an end on a later day.
+    return endDate === startDate
+      ? t("screenReaderOptionLabel", {
+          defaultValue: "{date}, {start} to {end}",
+          date: startDate,
+          start: time(start),
+          end: time(end),
+        })
+      : t("screenReaderOptionOvernightLabel", {
+          defaultValue: "{date}, {start} to {endDate}, {end}",
+          date: startDate,
+          start: time(start),
+          endDate,
+          end: time(end),
+        });
   };
 
   const answerLabels: Record<BallotVote, string> = {
@@ -862,18 +856,11 @@ export function AccessibleBallot({
       return date(option.startTime, "weekdayMonthDay");
     }
     const start = new Date(option.startTime);
-    return sharedDuration
-      ? time(start)
-      : formatDateTimeRange(
-          start,
-          new Date(start.getTime() + option.duration * 60_000),
-          {
-            preset: "time",
-            locale,
-            timeFormat,
-            timeZone: displayTimeZone,
-          },
-        );
+    return formatTimeRangeEnds(
+      start,
+      new Date(start.getTime() + option.duration * 60_000),
+      { locale, timeFormat, timeZone: displayTimeZone },
+    );
   };
 
   const dayHeading = (
@@ -1803,19 +1790,28 @@ export function AccessibleBallot({
                                     ? t("screenReaderPastOption", {
                                         defaultValue:
                                           "{option} (already passed)",
-                                        option: votingLabel(option),
+                                        option: optionLabel(option),
                                       })
-                                    : votingLabel(option)
+                                    : optionLabel(option)
                                 }
                                 label={
                                   typeof timeLabel === "string"
                                     ? timeLabel
-                                    : timeLabel.day
+                                    : "start" in timeLabel
+                                      ? timeLabel.start
+                                      : timeLabel.day
                                 }
                                 weekday={
-                                  typeof timeLabel === "string"
-                                    ? undefined
-                                    : timeLabel.weekday
+                                  typeof timeLabel === "object" &&
+                                  "weekday" in timeLabel
+                                    ? timeLabel.weekday
+                                    : undefined
+                                }
+                                end={
+                                  typeof timeLabel === "object" &&
+                                  "end" in timeLabel
+                                    ? timeLabel.end
+                                    : undefined
                                 }
                                 timesChangedAt={timesChangedAt}
                                 total={total}

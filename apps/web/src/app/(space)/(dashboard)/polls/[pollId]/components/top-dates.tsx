@@ -298,7 +298,7 @@ function AvailabilityRow({
   );
 }
 
-/** The date, with the start time under it when the option has one. */
+/** The date, with the time range under it when the option has one. */
 function OptionLabel({
   option,
   floating,
@@ -310,8 +310,16 @@ function OptionLabel({
   size?: "default" | "lg";
   badge?: React.ReactNode;
 }) {
-  const { formatDateTime } = useDateTime();
+  const { formatDateTime, formatTimeRangeEnds } = useDateTime();
   const zone = optionZone(option, floating);
+  const times =
+    option.duration > 0
+      ? formatTimeRangeEnds(
+          option.startTime,
+          new Date(option.startTime.getTime() + option.duration * 60_000),
+          zone,
+        )
+      : null;
   return (
     <div className="flex min-w-0 flex-col">
       <div className="flex min-w-0 items-center gap-3">
@@ -326,9 +334,11 @@ function OptionLabel({
         </span>
         {badge}
       </div>
-      {option.duration > 0 ? (
+      {times ? (
         <span className="text-muted-foreground text-sm tabular-nums leading-5">
-          {formatDateTime(option.startTime, "time", zone)}
+          {/* Each time stays whole, so a narrow column breaks at the dash. */}
+          <span className="whitespace-nowrap">{times.start} –</span>{" "}
+          <span className="whitespace-nowrap">{times.end}</span>
         </span>
       ) : null}
     </div>

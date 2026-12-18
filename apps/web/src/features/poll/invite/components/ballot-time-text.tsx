@@ -9,8 +9,14 @@ const clearRing = "0 0 0 1px transparent";
 /** How long after a change a value still counts as moved by it. */
 const changeWindowMs = 300;
 
-/** A time as text, or a day of a date poll as aligned number and weekday. */
-export type BallotTimeValue = string | { day: string; weekday: string };
+/**
+ * A time as text, a time range whose end is quieter than its start, or a day
+ * of a date poll as aligned number and weekday.
+ */
+export type BallotTimeValue =
+  | string
+  | { start: string; end: string }
+  | { day: string; weekday: string };
 
 /**
  * A date or time the viewer can reformat. During a change, a value that moved
@@ -28,7 +34,11 @@ export function BallotTimeText({
 }) {
   const ref = React.useRef<HTMLSpanElement>(null);
   const key =
-    typeof value === "string" ? value : `${value.day} ${value.weekday}`;
+    typeof value === "string"
+      ? value
+      : "start" in value
+        ? `${value.start} ${value.end}`
+        : `${value.day} ${value.weekday}`;
   const previous = React.useRef<string | null>(null);
 
   React.useEffect(() => {
@@ -58,6 +68,11 @@ export function BallotTimeText({
     >
       {typeof value === "string" ? (
         value
+      ) : "start" in value ? (
+        <>
+          {value.start}{" "}
+          <span className="text-muted-foreground">– {value.end}</span>
+        </>
       ) : (
         <span className="flex gap-2">
           {/* Fixed width so the numbers line up down the list. */}

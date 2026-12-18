@@ -5,6 +5,7 @@ import {
   formatDateTime,
   formatDateTimeRange,
   formatRelativeTime,
+  formatTimeRangeEnds,
 } from "@/lib/datetime/format";
 import type { TimeFormat } from "@/lib/datetime/types";
 
@@ -221,6 +222,28 @@ describe("formatDateTimeRange", () => {
       ...ctx("en", "hours24", "Europe/London"),
     });
     expect(out).not.toContain("+");
+  });
+});
+
+describe("formatTimeRangeEnds", () => {
+  it("gives each end its own day period", () => {
+    const out = formatTimeRangeEnds(
+      at(16, 30),
+      at(19, 30),
+      ctx("en", "hours12"),
+    );
+    expect(out.start).toMatch(/^4:30\sPM$/);
+    expect(out.end).toMatch(/^7:30\sPM$/);
+  });
+
+  it("marks an end on a later day in the display zone", () => {
+    // 20:00–23:00 UTC is 21:00 Fri – 00:00 Sat in London (BST).
+    const out = formatTimeRangeEnds(
+      at(20),
+      at(23),
+      ctx("en", "hours24", "Europe/London"),
+    );
+    expect(out).toEqual({ start: "21:00", end: "00:00 +1" });
   });
 });
 
