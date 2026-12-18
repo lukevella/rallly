@@ -5,9 +5,11 @@ import { createLogger } from "@rallly/logger";
 import { updateTag } from "next/cache";
 import { INSTANCE_LICENSE_TAG } from "@/features/licensing/constants";
 import { validateLicenseKeyInputSchema } from "@/features/licensing/schema";
+import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { adminActionClient } from "@/lib/safe-action/server";
-import { licenseManager, setInstanceLicense } from "./mutations";
+import { setInstanceLicense } from "./mutations";
+import { licenseManager } from "./service";
 
 const logger = createLogger("licensing/actions");
 
@@ -107,7 +109,7 @@ export const validateLicenseKeyAction = adminActionClient
       });
     }
 
-    await setInstanceLicense(data);
+    await runEffect(setInstanceLicense(data));
 
     updateTag(INSTANCE_LICENSE_TAG);
 

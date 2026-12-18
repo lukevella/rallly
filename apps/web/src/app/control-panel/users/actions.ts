@@ -1,12 +1,14 @@
 "use server";
 
 import { subject } from "@casl/ability";
+import { Effect } from "effect";
 import { refresh } from "next/cache";
 import * as z from "zod";
 import {
   cancelUserSubscriptions,
   deleteStripeCustomer,
 } from "@/features/billing/mutations";
+import { StripeClient } from "@/features/billing/service";
 import { banUserForAbuse } from "@/features/moderation/mutations";
 import { getUser, getUserDeletionDetails } from "@/features/user/data";
 import { hardDeleteUser } from "@/features/user/mutations";
@@ -45,10 +47,18 @@ export const deleteUserAction = adminActionClient
 
     // Same external-store cleanup as the account deletion reaper so Stripe
     // and PostHog records don't outlive the account.
-    await cancelUserSubscriptions({ userId });
+    await runEffect(
+      cancelUserSubscriptions({ userId }).pipe(
+        Effect.provide(StripeClient.layer),
+      ),
+    );
 
     if (user.customerId) {
-      await deleteStripeCustomer({ customerId: user.customerId });
+      await runEffect(
+        deleteStripeCustomer({ customerId: user.customerId }).pipe(
+          Effect.provide(StripeClient.layer),
+        ),
+      );
     }
 
     await deletePostHogPerson({ distinctId: userId });

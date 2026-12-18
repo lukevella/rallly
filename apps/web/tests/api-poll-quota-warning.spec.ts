@@ -45,7 +45,9 @@ async function reserveTo({ now, count }: { now: Date; count: number }) {
 }
 
 function warn({ now, count }: { now: Date; count: number }) {
-  return queueApiPollQuotaWarning({ spaceId, limit, count, now });
+  return Effect.runPromise(
+    queueApiPollQuotaWarning({ spaceId, limit, count, now }),
+  );
 }
 
 function queuedSubjects(month: string) {

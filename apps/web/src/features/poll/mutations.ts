@@ -1823,10 +1823,12 @@ export async function reopenPoll({
   let notificationsFailed = false;
   if (canceledEventId && notifyParticipants) {
     try {
-      await sendScheduledEventCanceledEmails({
-        eventId: canceledEventId,
-        organizer: organizer ?? { name: user.name, email: user.email },
-      });
+      await runEffect(
+        sendScheduledEventCanceledEmails({
+          eventId: canceledEventId,
+          organizer: organizer ?? { name: user.name, email: user.email },
+        }),
+      );
     } catch (error) {
       lifecycleLogger.error(
         { error, pollId, eventId: canceledEventId },

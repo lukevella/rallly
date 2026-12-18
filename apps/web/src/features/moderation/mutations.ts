@@ -3,10 +3,11 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { sendRawEmail } from "@rallly/emails";
 import { createLogger } from "@rallly/logger";
-import { Effect } from "effect";
+import { Cause, Effect } from "effect";
 import { after } from "next/server";
 import { env } from "@/env";
 import { cancelUserSubscriptions } from "@/features/billing/mutations";
+import { StripeClient } from "@/features/billing/service";
 import { banUser } from "@/features/user/mutations";
 import { runEffect } from "@/lib/effect/run";
 import { createRatelimit } from "@/lib/rate-limit";
@@ -94,12 +95,14 @@ async function withinAiBudget(userId: string) {
 export const banUserForAbuse = Effect.fn("moderation.banUserForAbuse")(
   function* ({ userId, reason }: { userId: string; reason: string }) {
     yield* banUser({ userId, reason });
-    // Billing is still Promise based; lifted here until it moves to Effect.
-    yield* Effect.tryPromise(() => cancelUserSubscriptions({ userId })).pipe(
-      Effect.catch((error) =>
+    // Any failure, a Stripe defect included, is logged and never undoes the
+    // ban.
+    yield* cancelUserSubscriptions({ userId }).pipe(
+      Effect.provide(StripeClient.layer),
+      Effect.catchCause((cause) =>
         Effect.sync(() =>
           logger.error(
-            { error: error.cause, userId },
+            { error: Cause.squash(cause), userId },
             "User banned but their subscriptions could not be cancelled",
           ),
         ),
