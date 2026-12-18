@@ -108,13 +108,17 @@ export const banUserForAbuse = Effect.fn("moderation.banUserForAbuse")(
   },
 );
 
+// "failed" is not "none": banUser writes the ban flag before it revokes
+// sessions and stamps bannedAt, so a failure may leave the user banned.
+type StrikeBan = "none" | "applied" | "failed";
+
 const recordStrike = Effect.fnUntraced(function* (
   userId: string,
   text: string,
 ) {
   const repeat = yield* Effect.promise(() => isRepeatFlag(userId, text));
   if (repeat !== false) {
-    return { count: null, banned: false, repeat: repeat === true };
+    return { count: null, ban: "none" as StrikeBan, repeat: repeat === true };
   }
   const strike = yield* Effect.tryPromise(
     async () => (await strikes?.limit(`moderation:${userId}`)) ?? null,
@@ -132,33 +136,33 @@ const recordStrike = Effect.fnUntraced(function* (
     ),
   );
   if (!strike) {
-    return { count: null, banned: false, repeat: false };
+    return { count: null, ban: "none" as StrikeBan, repeat: false };
   }
   const count = strike.success
     ? MODERATION_STRIKES_BEFORE_BAN - strike.remainingPoints
     : MODERATION_STRIKES_BEFORE_BAN;
   if (count < MODERATION_STRIKES_BEFORE_BAN) {
-    return { count, banned: false, repeat: false };
+    return { count, ban: "none" as StrikeBan, repeat: false };
   }
   logger.warn({ userId, count }, "Moderation strike limit reached, banning");
   // A failed ban must not cost the support email that follows: it reports
-  // "Banned: No" with the strike count, so support can ban by hand.
-  const banned = yield* banUserForAbuse({
+  // the failure with the strike count, so support can check and finish it.
+  const ban = yield* banUserForAbuse({
     userId,
     reason: `Automatic ban: ${count} pieces of content flagged by moderation within ${MODERATION_STRIKE_WINDOW}`,
   }).pipe(
-    Effect.as(true),
+    Effect.as<StrikeBan>("applied"),
     Effect.catch((error) =>
       Effect.sync(() => {
         logger.error(
           { error: error.cause, userId, count },
           "Strike limit reached but the user could not be banned",
         );
-        return false;
+        return "failed" as const;
       }),
     ),
   );
-  return { count, banned, repeat: false };
+  return { count, ban, repeat: false };
 });
 
 /**
@@ -271,14 +275,23 @@ export const moderateContent = Effect.fn("moderation.moderateContent")(
           const strike = await runEffect(recordStrike(userId, textToModerate));
           await sendRawEmail({
             to: env.SUPPORT_EMAIL,
-            subject: strike.banned
-              ? "User banned after repeated flagged content"
-              : `Content ${result.verdict} by moderation`,
+            subject:
+              strike.ban === "applied"
+                ? "User banned after repeated flagged content"
+                : strike.ban === "failed"
+                  ? "Automatic ban failed after repeated flagged content"
+                  : `Content ${result.verdict} by moderation`,
             text: [
               `User ID: ${userId}`,
               `User Email: ${userEmail ?? "unknown"}`,
               `Strike: ${strike.repeat ? "not counted, same content as an earlier flag" : `${strike.count ?? "not counted"} of ${MODERATION_STRIKES_BEFORE_BAN}`}`,
-              `Banned: ${strike.banned ? "Yes" : "No"}`,
+              `Banned: ${
+                strike.ban === "applied"
+                  ? "Yes"
+                  : strike.ban === "failed"
+                    ? "Unknown. The automatic ban failed partway and may already be applied; check the user in the control panel before banning by hand"
+                    : "No"
+              }`,
               `Verdict: ${result.verdict}`,
               `Reason: ${result.reason}`,
               "--------------------------------",
