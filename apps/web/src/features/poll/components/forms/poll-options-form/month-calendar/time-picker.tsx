@@ -1,26 +1,24 @@
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@rallly/ui/select";
-import * as React from "react";
+"use client";
+
+import { TimeInput } from "@rallly/ui/time-input";
+import type * as React from "react";
 
 import { useTranslation } from "@/i18n/client";
 import { useDateTimeConfig } from "@/lib/datetime/client";
 import { Duration } from "@/lib/datetime/duration";
-import { formatDateTime } from "@/lib/datetime/format";
+import { getLocaleDefaults } from "@/lib/datetime/locales";
 import { wallTimeDiffInMinutes } from "@/lib/datetime/wall-time";
-import { getTimeOptions } from "../utils";
-import { FLOATING_TIME_ZONE, floatingToDate } from "../week-calendar-utils";
+import { resolvePickedTime } from "../utils";
 
 export interface TimePickerProps {
   /** Floating wall-clock time, YYYY-MM-DDTHH:mm:ss. */
-  value?: string;
-  /** When set, offers the 24 hours after this time instead of `value`'s day. */
+  value: string;
+  /**
+   * The start time when this picks an end: the end lands within the 24 hours
+   * after it, and its duration shows next to the input.
+   */
   after?: string;
-  /** The poll's zone; times its clocks skip aren't offered. */
+  /** The poll's zone; start times its clocks skip are refused. */
   timeZone?: string;
   className?: string;
   onChange?: (value: string) => void;
@@ -35,70 +33,36 @@ const TimePicker: React.FunctionComponent<TimePickerProps> = ({
 }) => {
   const { locale, timeFormat } = useDateTimeConfig();
   const { t } = useTranslation();
-  const [open, setOpen] = React.useState(false);
+  const hourCycle =
+    (timeFormat ?? getLocaleDefaults(locale).timeFormat) === "hours12"
+      ? 12
+      : 24;
 
-  const formatTime = (time: string) =>
-    formatDateTime(floatingToDate(time), {
-      preset: "time",
-      locale,
-      timeFormat,
-      timeZone: FLOATING_TIME_ZONE,
-    });
-
-  const options = React.useMemo(
-    () =>
-      value
-        ? open
-          ? getTimeOptions({ value, after, timeZone })
-          : [value]
-        : [],
-    [after, open, timeZone, value],
-  );
-
-  const renderOption = (option: string) => (
+  return (
     <div className="flex items-center gap-2">
-      <span>{formatTime(option)}</span>
+      <TimeInput
+        className={className}
+        aria-label={
+          after
+            ? t("endTime", { defaultValue: "End time" })
+            : t("startTime", { defaultValue: "Start time" })
+        }
+        hourCycle={hourCycle}
+        value={value.slice(11, 16)}
+        onChange={(time) => {
+          const picked = resolvePickedTime({ value, time, after, timeZone });
+          if (picked && picked !== value) {
+            onChange?.(picked);
+          }
+        }}
+      />
       {after ? (
         <Duration
-          className="text-muted-foreground text-sm"
-          minutes={wallTimeDiffInMinutes(after, option)}
+          className="whitespace-nowrap text-muted-foreground text-sm"
+          minutes={wallTimeDiffInMinutes(after, value)}
         />
       ) : null}
     </div>
-  );
-
-  return (
-    <Select
-      value={value}
-      onValueChange={(newValue) => {
-        if (newValue) {
-          onChange?.(newValue);
-        }
-      }}
-      open={open}
-      onOpenChange={setOpen}
-    >
-      <SelectTrigger className={className}>
-        <SelectValue
-          placeholder={t("timePickerSelectTime", {
-            defaultValue: "Select time",
-          })}
-        >
-          {(selected: string | null | undefined) =>
-            selected
-              ? renderOption(selected)
-              : t("timePickerSelectTime", { defaultValue: "Select time" })
-          }
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option} value={option}>
-            {renderOption(option)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   );
 };
 

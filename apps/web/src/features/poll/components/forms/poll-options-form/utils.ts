@@ -55,39 +55,34 @@ export const removeAllOptionsForDay = (
   });
 };
 
-const TIME_STEP_MINUTES = 15;
 const DAY_MINUTES = 24 * 60;
 
 /**
- * Wall-clock times a time picker offers, in 15 minute steps: the day of
- * `value`, or the 24 hours after `after`. Start times the poll's zone skips
- * when its clocks spring forward are left out; end times may fall in that
- * hour, and `value` itself always stays.
+ * The wall-clock time a time input's `HH:mm` lands on. A start time stays on
+ * `value`'s day, and is `null` when the poll's zone skips it as its clocks
+ * spring forward. An end time is the first such time after `after`, so an end
+ * at or before the start rolls over to the next day.
  */
-export function getTimeOptions({
+export function resolvePickedTime({
   value,
+  time,
   after,
   timeZone,
 }: {
   value: string;
+  time: string;
   after?: string;
   timeZone?: string;
 }) {
-  const options: string[] = [];
   if (after) {
-    for (let m = TIME_STEP_MINUTES; m <= DAY_MINUTES; m += TIME_STEP_MINUTES) {
-      options.push(addMinutesToWallTime(after, m));
-    }
-  } else {
-    const midnight = `${value.slice(0, 10)}T00:00:00`;
-    for (let m = 0; m < DAY_MINUTES; m += TIME_STEP_MINUTES) {
-      options.push(addMinutesToWallTime(midnight, m));
-    }
+    const sameDay = `${after.slice(0, 10)}T${time}:00`;
+    return sameDay > after
+      ? sameDay
+      : addMinutesToWallTime(sameDay, DAY_MINUTES);
   }
-  if (after || !timeZone) {
-    return options;
+  const picked = `${value.slice(0, 10)}T${time}:00`;
+  if (timeZone && picked !== value && !wallTimeExists(picked, timeZone)) {
+    return null;
   }
-  return options.filter(
-    (option) => option === value || wallTimeExists(option, timeZone),
-  );
+  return picked;
 }
