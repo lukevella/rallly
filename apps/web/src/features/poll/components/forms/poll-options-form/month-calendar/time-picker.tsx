@@ -51,6 +51,7 @@ const TimePicker: React.FunctionComponent<TimePickerProps> = ({
             : t("startTime", { defaultValue: "Start time" })
         }
         hourCycle={hourCycle}
+        locale={locale}
         value={value.slice(11, 16)}
         onChange={(time) => {
           const picked = resolvePickedTime({ value, time, after, timeZone });
