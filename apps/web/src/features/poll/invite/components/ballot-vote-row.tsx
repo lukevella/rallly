@@ -105,12 +105,14 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
         if ((event.target as Element).closest("button")) return;
         onVote(optionId, nextVote(vote, allowTentativeVotes), "row");
       }}
-      onFocus={() => {
-        if (!tabStop) onFocusRow(optionId);
-      }}
+      // Recorded even on the current stop, which may only be the fallback.
+      onFocus={() => onFocusRow(optionId)}
       // The rows share one Tab stop: up and down move between them, keeping
       // to the mark or the count, and left and right move between the two.
       onKeyDown={(event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+          return;
+        }
         const target = event.target as Element;
         const from =
           target.closest("[data-testid]")?.getAttribute("data-testid") ??

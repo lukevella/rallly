@@ -541,6 +541,25 @@ test.describe("invite ballot", () => {
     await context.close();
   });
 
+  test("opening the past times keeps the tab stop on the option left", async ({
+    browser,
+  }) => {
+    await seedPoll({ id: "ballot-spec-roving-past", withPastOption: true });
+    const { context, page } = await freshPage(browser);
+    await page.goto("/invite/ballot-spec-roving-past");
+
+    const upcoming = options(page).first();
+    await picker(upcoming).focus();
+    await page.getByRole("button", { name: /^Past/ }).click();
+    await expect(options(page)).toHaveCount(4);
+    await expect(picker(options(page).first())).toHaveAttribute(
+      "tabindex",
+      "-1",
+    );
+    await expect(picker(options(page).nth(1))).toHaveAttribute("tabindex", "0");
+    await context.close();
+  });
+
   test("only yes and no when the poll does not allow if need be", async ({
     browser,
   }) => {

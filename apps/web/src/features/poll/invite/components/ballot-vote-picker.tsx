@@ -91,7 +91,10 @@ export function BallotVotePickerTrigger({
       tabIndex={tabStop ? 0 : -1}
       onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
-        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        if (
+          !event.shiftKey &&
+          (event.key === "ArrowUp" || event.key === "ArrowDown")
+        ) {
           event.preventBaseUIHandler();
           return;
         }
