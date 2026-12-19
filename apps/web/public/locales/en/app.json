@@ -1252,7 +1252,7 @@
   "screenReaderErrorNoAnswers": "Answer at least one option.",
   "screenReaderFormHeading": "When can you make it?",
   "screenReaderLoading": "Loading the options",
-  "screenReaderMarkAllNo": "Can't make it",
+  "screenReaderMarkAllNo": "No to all",
   "screenReaderMarkAllYes": "Yes to all",
   "screenReaderMarkedAll": "{count, plural, one {# option set to {answer}} other {All # options set to {answer}}}",
   "screenReaderNameUpdated": "Your name was updated",

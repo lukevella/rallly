@@ -1863,7 +1863,7 @@ export function AccessibleBallot({
                       >
                         <Trans
                           i18nKey="screenReaderMarkAllNo"
-                          defaults="Can't make it"
+                          defaults="No to all"
                         />
                       </Button>
                     </div>
