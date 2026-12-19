@@ -144,6 +144,8 @@ export function BallotVotePickerMenu({
           // React events cross the portal: keep clicks in here from reaching
           // the row, which would cycle the answer again.
           <DropdownMenuContent
+            // The answer labels, readable in session replays
+            data-replay-unmask=""
             align="start"
             className="min-w-48"
             onClick={(event) => event.stopPropagation()}

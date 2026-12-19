@@ -1083,10 +1083,19 @@ export function AccessibleBallot({
               </p>
             ) : null}
             <DialogFooter>
-              <Button type="button" onClick={detailsDialog.dismiss}>
+              <Button
+                data-replay-unmask=""
+                type="button"
+                onClick={detailsDialog.dismiss}
+              >
                 <Trans i18nKey="cancel" defaults="Cancel" />
               </Button>
-              <Button type="submit" variant="primary" loading={savingDetails}>
+              <Button
+                data-replay-unmask=""
+                type="submit"
+                variant="primary"
+                loading={savingDetails}
+              >
                 <Trans i18nKey="save" defaults="Save" />
               </Button>
             </DialogFooter>
@@ -1118,10 +1127,11 @@ export function AccessibleBallot({
             </p>
           ) : null}
           <DialogFooter>
-            <Button onClick={deleteDialog.dismiss}>
+            <Button data-replay-unmask="" onClick={deleteDialog.dismiss}>
               <Trans i18nKey="cancel" defaults="Cancel" />
             </Button>
             <Button
+              data-replay-unmask=""
               variant="destructive"
               className="text-white dark:bg-rose-600 dark:hover:bg-rose-700"
               loading={deleting}
@@ -1522,6 +1532,7 @@ export function AccessibleBallot({
             ) : null}
             {barState === "passed" ? (
               <Button
+                data-replay-unmask=""
                 variant="ghost"
                 size="sm"
                 className="-me-2 shrink-0"
@@ -1621,6 +1632,7 @@ export function AccessibleBallot({
                   />
                 </p>
                 <Button
+                  data-replay-unmask=""
                   type="button"
                   className="mt-6"
                   onClick={() => {
@@ -1851,6 +1863,7 @@ export function AccessibleBallot({
                   {showShortcuts ? (
                     <div className="mt-4 flex flex-wrap gap-2">
                       <Button
+                        data-replay-unmask=""
                         type="button"
                         variant="ghost"
                         className={cn(ballotToggleClassName, shortcutClassName)}
@@ -1865,6 +1878,7 @@ export function AccessibleBallot({
                         />
                       </Button>
                       <Button
+                        data-replay-unmask=""
                         type="button"
                         variant="ghost"
                         className={cn(ballotToggleClassName, shortcutClassName)}
@@ -1982,7 +1996,11 @@ export function AccessibleBallot({
                       <Trans i18nKey="whoAreYou" defaults="Who are you?" />
                     </h2>
                     <div className="flex flex-col gap-1.5">
-                      <label htmlFor="name" className="font-medium">
+                      <label
+                        data-replay-unmask=""
+                        htmlFor="name"
+                        className="font-medium"
+                      >
                         <Trans i18nKey="name" defaults="Name" />
                       </label>
                       <Input
@@ -2012,7 +2030,11 @@ export function AccessibleBallot({
                       ) : null}
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <label htmlFor="email" className="font-medium">
+                      <label
+                        data-replay-unmask=""
+                        htmlFor="email"
+                        className="font-medium"
+                      >
                         <Trans i18nKey="email" defaults="Email" />
                         {ballot.requireParticipantEmail ? null : (
                           <span className="font-normal text-muted-foreground">
@@ -2123,7 +2145,11 @@ export function AccessibleBallot({
                     </div>
                     {showNote ? (
                       <div className="flex flex-col gap-1.5">
-                        <label htmlFor="note" className="font-medium">
+                        <label
+                          data-replay-unmask=""
+                          htmlFor="note"
+                          className="font-medium"
+                        >
                           <Trans i18nKey="note" defaults="Note" />
                         </label>
                         <InputGroup
@@ -2168,6 +2194,7 @@ export function AccessibleBallot({
                       </div>
                     ) : (
                       <Button
+                        data-replay-unmask=""
                         id="add-note"
                         type="button"
                         className="self-start"
@@ -2243,6 +2270,7 @@ export function AccessibleBallot({
                         >
                           {onDetailsStep ? (
                             <Button
+                              data-replay-unmask=""
                               type="button"
                               variant="ghost"
                               onClick={backToAvailability}
@@ -2252,6 +2280,7 @@ export function AccessibleBallot({
                           ) : null}
                           {!isNew && hasChanges ? (
                             <Button
+                              data-replay-unmask=""
                               type="button"
                               variant="ghost"
                               className={`${ballotBarButtonClassName} lg:h-9 lg:rounded-control`}
@@ -2265,6 +2294,7 @@ export function AccessibleBallot({
                           ) : null}
                           {isNew || hasChanges ? (
                             <Button
+                              data-replay-unmask=""
                               type="submit"
                               variant="primary"
                               className={cn(

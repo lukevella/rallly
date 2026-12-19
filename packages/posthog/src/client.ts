@@ -8,11 +8,17 @@ import { SessionReplayExtensions } from "posthog-js/dist/extension-bundles";
 import posthog from "posthog-js/dist/module.slim";
 import type React from "react";
 
-import { getPostHogInitOptions, isInReplaySample } from "./client-config";
+import {
+  getPostHogInitOptions,
+  isInInviteReplaySample,
+  isInReplaySample,
+} from "./client-config";
 
 let initialized = false;
 let syncedDistinctId: string | null | undefined;
 let lastPathname: string | undefined;
+let inviteReplayMounts = 0;
+let stopWatchingSessionId: (() => void) | undefined;
 
 /**
  * Captures a $pageview when a client-side navigation changes the path, which
@@ -69,22 +75,60 @@ function syncIdentity(distinctId: string | null | undefined) {
 }
 
 /**
- * Records signed-in users in the replay sample and nobody else. undefined
- * (the landing site) never starts a recording.
+ * Records signed-in users in the replay sample, sampled sessions on the
+ * invite page, and nobody else. undefined (the landing site) never starts a
+ * recording.
  */
 function syncSessionRecording(distinctId: string | null | undefined) {
-  const shouldRecord = !!distinctId && isInReplaySample(distinctId);
-  if (shouldRecord) {
+  if (distinctId && isInReplaySample(distinctId)) {
+    // The sample is chosen here, so skip the project's own sampling and
+    // linked flag; minimum duration still applies. Called even when a
+    // recorder is running: one started for the invite sample is still
+    // subject to the project's sample rate until this overrides it.
+    posthog.startSessionRecording(true);
+  } else if (
+    inviteReplayMounts > 0 &&
+    isInInviteReplaySample(posthog.get_session_id())
+  ) {
     if (!posthog.sessionRecordingStarted()) {
-      // The sample is chosen here, so skip the project's own sampling and
-      // linked flag; minimum duration still applies
-      posthog.startSessionRecording(true);
+      // Only the linked flag is skipped: the slim build cannot evaluate
+      // flags. The project's sample rate still applies on top of the code
+      // sample, so it can be turned down in PostHog without a deploy.
+      posthog.startSessionRecording({ linked_flag: true });
     }
   } else {
     // Unconditional: a recorder still loading reports not started, and
     // stopping also keeps it from starting once it loads
     posthog.stopSessionRecording();
   }
+}
+
+/**
+ * Lets a sampled share of sessions on the invite page be recorded while it
+ * is mounted (see INVITE_REPLAY_SAMPLE_PERCENT). Returns the cleanup, which
+ * stops the recording unless the signed-in user is in their own sample. A
+ * no-op when the client was never initialised, as on an instance with no
+ * PostHog key.
+ */
+export function startInviteReplay() {
+  if (!initialized) {
+    return () => {};
+  }
+  inviteReplayMounts++;
+  // The sample is per session, so a session that rotates while the page
+  // stays open (idle timeout, maximum length) is sampled afresh
+  stopWatchingSessionId ??= posthog.onSessionId(() =>
+    syncSessionRecording(syncedDistinctId),
+  );
+  syncSessionRecording(syncedDistinctId);
+  return () => {
+    inviteReplayMounts--;
+    if (inviteReplayMounts === 0) {
+      stopWatchingSessionId?.();
+      stopWatchingSessionId = undefined;
+    }
+    syncSessionRecording(syncedDistinctId);
+  };
 }
 
 /**
