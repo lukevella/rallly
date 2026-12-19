@@ -1861,7 +1861,24 @@ export function AccessibleBallot({
                   The shortcuts are for a first pass: a saved response is changed
                   a row at a time, not overwritten whole. */}
                   {showShortcuts ? (
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    // A named group, so a screen reader says what the pair is
+                    // for. Each button stays its own tab stop: two controls are
+                    // too few for a toolbar's arrow keys. The shortcuts leave
+                    // past times alone, so the name says so when there are any.
+                    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields, and these are buttons
+                    <div
+                      role="group"
+                      aria-label={
+                        past.ids.size > 0
+                          ? t("screenReaderMarkAllUpcomingGroup", {
+                              defaultValue: "Answer every upcoming option",
+                            })
+                          : t("screenReaderMarkAllGroup", {
+                              defaultValue: "Answer every option",
+                            })
+                      }
+                      className="mt-4 flex flex-wrap gap-2"
+                    >
                       <Button
                         data-replay-unmask=""
                         type="button"
@@ -1889,7 +1906,7 @@ export function AccessibleBallot({
                       >
                         <Trans
                           i18nKey="screenReaderMarkAllNo"
-                          defaults="Can't make it"
+                          defaults="No to all"
                         />
                       </Button>
                     </div>
