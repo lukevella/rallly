@@ -13,7 +13,7 @@ import type {
   BallotVote,
 } from "@/features/poll/invite/types";
 import { availableCount, nextVote } from "@/features/poll/invite/utils";
-import { useTranslation } from "@/i18n/client";
+import { Trans, useTranslation } from "@/i18n/client";
 
 /** The hover for the rows a mouse can cycle. */
 const rowHoverClassName: Record<BallotVote | "none", string> = {
@@ -25,6 +25,9 @@ const rowHoverClassName: Record<BallotVote | "none", string> = {
 };
 
 const noVotes: (BallotVote | null)[] = [];
+
+const kbdClassName =
+  "inline-flex min-w-5 items-center justify-center rounded border bg-muted px-1 font-sans text-[0.6875rem] leading-4";
 
 /**
  * How an answer was given: a click on the row, a pick from the menu, or a
@@ -129,10 +132,13 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
           event.key === "Home" ||
           event.key === "End"
         ) {
+          const list =
+            event.currentTarget.closest<HTMLElement>("[data-ballot-rows]");
+          // Once the arrows have been found, the hint has done its job.
+          if (list) list.dataset.arrowsUsed = "";
           const rows = Array.from(
-            event.currentTarget
-              .closest("[data-ballot-rows]")
-              ?.querySelectorAll("fieldset[data-testid=ballot-vote-row]") ?? [],
+            list?.querySelectorAll("fieldset[data-testid=ballot-vote-row]") ??
+              [],
           );
           const index = rows.indexOf(event.currentTarget);
           const row =
@@ -200,6 +206,19 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
                 : label
           }
           changedAt={timesChangedAt}
+        />
+      </span>
+      {/* For keyboard users, who would otherwise expect Tab to reach the next
+      option; screen readers are told in the ballot's instructions. */}
+      <span
+        aria-hidden="true"
+        data-testid="ballot-arrow-hint"
+        className="[[data-arrows-used]_&]:hidden! hidden items-center gap-1 text-muted-foreground text-xs group-has-[[data-testid=ballot-vote-picker]:focus-visible]:flex"
+      >
+        <Trans
+          i18nKey="ballotArrowKeysHint"
+          defaults="<kbd>↑</kbd><kbd>↓</kbd> to move"
+          components={{ kbd: <kbd className={kbdClassName} /> }}
         />
       </span>
       {liveCount !== null && tallies ? (

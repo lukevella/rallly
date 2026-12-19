@@ -105,6 +105,7 @@
   "back": "Back",
   "backToHome": "Back to home",
   "backToPoll": "Back to poll",
+  "ballotArrowKeysHint": "<kbd>↑</kbd><kbd>↓</kbd> to move",
   "ballotAvailableCount": "{count} available",
   "ballotErrorTentativeNotAllowed": "The organizer has turned off if need be. Change those answers and try again.",
   "ballotHidePastTimes": "Hide past times",

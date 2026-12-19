@@ -501,9 +501,12 @@ test.describe("invite ballot", () => {
     const second = options(page).nth(1);
     const last = options(page).last();
     await picker(first).focus();
+    // A hint says how to move, until the arrows have been used.
+    await expect(first.getByTestId("ballot-arrow-hint")).toBeVisible();
 
     // Up and down move between options without opening the menu.
     await page.keyboard.press("ArrowDown");
+    await expect(second.getByTestId("ballot-arrow-hint")).toBeHidden();
     await expect(picker(second)).toBeFocused();
     await expect(page.getByRole("menu")).toHaveCount(0);
     await page.keyboard.press("ArrowUp");
