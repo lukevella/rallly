@@ -211,8 +211,8 @@ export function HomePage({
             actions={
               <>
                 {/* Phones share this row with the menu button, so they get
-                    the sidebar's compact icon instead */}
-                <CreateButton className="md:hidden" />
+                    a compact icon instead */}
+                <CreateButton variant="primary" className="md:hidden" />
                 <Link
                   href="/new"
                   className={cn(
