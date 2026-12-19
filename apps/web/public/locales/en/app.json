@@ -1254,6 +1254,7 @@
   "screenReaderLoading": "Loading the options",
   "screenReaderMarkAllGroup": "Answer every option",
   "screenReaderMarkAllNo": "No to all",
+  "screenReaderMarkAllUpcomingGroup": "Answer every upcoming option",
   "screenReaderMarkAllYes": "Yes to all",
   "screenReaderMarkedAll": "{count, plural, one {# option set to {answer}} other {All # options set to {answer}}}",
   "screenReaderNameUpdated": "Your name was updated",

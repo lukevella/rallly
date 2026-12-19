@@ -1839,13 +1839,20 @@ export function AccessibleBallot({
                   {showShortcuts ? (
                     // A named group, so a screen reader says what the pair is
                     // for. Each button stays its own tab stop: two controls are
-                    // too few for a toolbar's arrow keys.
+                    // too few for a toolbar's arrow keys. The shortcuts leave
+                    // past times alone, so the name says so when there are any.
                     // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields, and these are buttons
                     <div
                       role="group"
-                      aria-label={t("screenReaderMarkAllGroup", {
-                        defaultValue: "Answer every option",
-                      })}
+                      aria-label={
+                        past.ids.size > 0
+                          ? t("screenReaderMarkAllUpcomingGroup", {
+                              defaultValue: "Answer every upcoming option",
+                            })
+                          : t("screenReaderMarkAllGroup", {
+                              defaultValue: "Answer every option",
+                            })
+                      }
                       className="mt-4 flex flex-wrap gap-2"
                     >
                       <Button
