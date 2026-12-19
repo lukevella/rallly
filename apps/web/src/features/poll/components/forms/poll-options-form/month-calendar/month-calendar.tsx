@@ -409,6 +409,10 @@ const MonthCalendar: React.FunctionComponent<DateTimePickerProps> = ({
                                 <TimePicker
                                   value={option.end}
                                   after={option.start}
+                                  // Only worth the space when the slots'
+                                  // lengths differ; otherwise the duration
+                                  // picker above already says it.
+                                  showDuration={isMixed}
                                   timeZone={timeZone}
                                   onChange={(newEnd) => {
                                     onChange([
