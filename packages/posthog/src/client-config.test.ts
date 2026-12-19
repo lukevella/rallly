@@ -85,12 +85,54 @@ describe("maskReplayText", () => {
     );
   });
 
-  it("masks every character inside a marked element on any path", () => {
-    const element = {
-      closest: (selector: string) =>
-        selector === "[data-replay-mask]" ? {} : null,
+  // Stands in for a text node's parent: answers closest() from the markers
+  // on it and its ancestors, nearest first
+  function elementUnder(...markers: ("mask" | "unmask")[]) {
+    const nearest = markers.at(-1);
+    return {
+      closest: () =>
+        nearest
+          ? {
+              hasAttribute: (name: string) => name === `data-replay-${nearest}`,
+            }
+          : null,
     } as unknown as Element;
-    expect(maskReplayText("Jessie", "/polls", element)).toBe("******");
+  }
+
+  it("masks every character inside a masked element on any path", () => {
+    expect(maskReplayText("Jessie", "/polls", elementUnder("mask"))).toBe(
+      "******",
+    );
+  });
+
+  it("keeps opted-in text readable on the invite page", () => {
+    expect(
+      maskReplayText(
+        "Mon 12 Jan",
+        "/invite/abc123",
+        elementUnder("mask", "unmask"),
+      ),
+    ).toBe("Mon 12 Jan");
+  });
+
+  it("masks a masked element nested inside an opted-in one", () => {
+    expect(
+      maskReplayText(
+        "Jessie",
+        "/invite/abc123",
+        elementUnder("mask", "unmask", "mask"),
+      ),
+    ).toBe("******");
+  });
+
+  it("still masks email addresses in opted-in text", () => {
+    expect(
+      maskReplayText(
+        "Sent to jessie@example.com",
+        "/invite/abc123",
+        elementUnder("unmask"),
+      ),
+    ).toBe(`Sent to ${"*".repeat(18)}`);
   });
 
   it("masks only email addresses elsewhere", () => {

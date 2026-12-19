@@ -38,31 +38,47 @@ export function getPostHogInitOptions(): Partial<PostHogConfig> {
 
 /**
  * Paths whose text is masked in full. The invite page is public and shows
- * participants' names in labels, lists and sentences ("Voting as Jessie"),
- * their comments, and the organizer's own title and description, so marking
- * each spot would leak the first one missed. Replays of it show layout and
- * interaction, with every character replaced.
+ * participants' names in labels, lists and sentences ("Thanks, Jessie"),
+ * their comments, and the organizer's own title and description, so
+ * marking each spot would leak the first one missed. Text there is masked
+ * unless an element opts it back in.
  */
 const fullyMaskedPathPrefixes = ["/invite/"];
 
 /**
- * Marks an element whose text is masked in full wherever it renders. The
- * path is read when the recorder serializes the text, which a client-side
- * navigation could in principle reach before the URL changes; the marker
- * goes with the content, so it holds either way. The path check still covers
- * what renders outside the marked element: portalled sheets and the title.
+ * Masks every character inside an element wherever it renders. The path is
+ * read when the recorder serializes the text, which a client-side navigation
+ * could in principle reach before the URL changes; the marker goes with the
+ * content, so it holds either way.
  */
 export const REPLAY_MASK_ATTRIBUTE = "data-replay-mask";
 
+/**
+ * Opts an element's text back in under a masked element or path, for text
+ * that is never personal: dates, times and the app's own fixed labels. Only
+ * email addresses are masked inside. Put it on the element that holds the
+ * text, never on a container that may hold a name, and nest
+ * data-replay-mask inside it for anything that does.
+ */
+export const REPLAY_UNMASK_ATTRIBUTE = "data-replay-unmask";
+
+/**
+ * The nearest marker decides; text under neither falls back to the path,
+ * which covers what renders outside the marked frame, such as portalled
+ * sheets and the document title.
+ */
 export function maskReplayText(
   text: string,
   pathname: string,
   element?: Element | null,
 ) {
-  if (
-    fullyMaskedPathPrefixes.some((prefix) => pathname.startsWith(prefix)) ||
-    element?.closest(`[${REPLAY_MASK_ATTRIBUTE}]`)
-  ) {
+  const marker = element?.closest(
+    `[${REPLAY_MASK_ATTRIBUTE}],[${REPLAY_UNMASK_ATTRIBUTE}]`,
+  );
+  const maskAll = marker
+    ? !marker.hasAttribute(REPLAY_UNMASK_ATTRIBUTE)
+    : fullyMaskedPathPrefixes.some((prefix) => pathname.startsWith(prefix));
+  if (maskAll) {
     return text.replace(/\S/g, "*");
   }
   return maskEmails(text);

@@ -27,6 +27,8 @@ export function BallotTimesSection({
     <div className="flex flex-col gap-4">
       <button
         type="button"
+        // "Past" or "Upcoming" and a count: readable in session replays
+        data-replay-unmask=""
         aria-expanded={open}
         aria-controls={contentId}
         onClick={onToggle}

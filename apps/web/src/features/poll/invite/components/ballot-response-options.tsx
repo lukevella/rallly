@@ -26,7 +26,8 @@ export function BallotResponseOptions({
   ];
 
   return (
-    <div>
+    // Fixed labels: readable in session replays
+    <div data-replay-unmask="">
       <h2 id={headingId} className="font-normal text-muted-foreground text-sm">
         <Trans i18nKey="responseOptions" defaults="Response options" />
       </h2>

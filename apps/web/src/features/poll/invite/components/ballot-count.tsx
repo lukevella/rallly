@@ -27,7 +27,13 @@ function RollingCount({ value }: { value: number }) {
     place: chars.length - 1 - index,
   }));
   return (
-    <span aria-hidden="true" className="inline tabular-nums">
+    <span
+      aria-hidden="true"
+      // A number: readable in session replays. Who answered is in the
+      // breakdown popover, which stays masked.
+      data-replay-unmask=""
+      className="inline tabular-nums"
+    >
       {places.map(({ digit: shown, place }) => (
         <span
           key={place}
