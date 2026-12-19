@@ -177,7 +177,7 @@ export const linkAnonymousUser = Effect.fn("auth.linkAnonymousUser")(function* (
   yield* Effect.gen(function* () {
     // Without a space, setup adopts the polls later and reports then.
     if (spaceId) {
-      // Still a Promise mutation (it runs inside poll's transactions); a
+      // A Promise mutation on the allowlist in check-feature-structure.mjs; a
       // rejection is a defect carrying the original error for Sentry.
       yield* Effect.promise(() =>
         reportAdoptionOverLimit({

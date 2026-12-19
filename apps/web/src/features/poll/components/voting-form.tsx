@@ -11,12 +11,12 @@ import {
   usePoll,
   useRole,
 } from "@/features/poll/client";
+import { NewParticipantForm } from "@/features/poll/components/new-participant-modal";
 import {
   normalizeVotes,
   useEditToken,
   useUpdateParticipantVotes,
-} from "@/features/poll/components/mutations";
-import { NewParticipantForm } from "@/features/poll/components/new-participant-modal";
+} from "@/features/poll/components/use-poll-actions";
 import { useTranslation } from "@/i18n/client";
 
 const formSchema = z.object({

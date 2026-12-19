@@ -34,10 +34,10 @@ import {
 } from "@/features/poll/components/forms/poll-options-form/utils";
 import { PollSettingsForm } from "@/features/poll/components/forms/poll-settings";
 import type { NewEventData } from "@/features/poll/components/forms/types";
-import { usePollWriteErrorToast } from "@/features/poll/components/mutations";
 import { PollCreatedDialog } from "@/features/poll/components/poll-created-dialog";
 import { RecoveryEmailDialog } from "@/features/poll/components/recovery-email-dialog";
 import { SelectedOptionsCount } from "@/features/poll/components/selected-options-count";
+import { usePollWriteErrorToast } from "@/features/poll/components/use-poll-actions";
 import {
   hideOpenPollLimit,
   showOpenPollLimit,

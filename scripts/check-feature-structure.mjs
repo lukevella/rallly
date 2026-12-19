@@ -10,6 +10,11 @@
  * that redirect or throw take the bare prefix; loaders that return null for
  * a missing actor are `loadOptional*`.
  *
+ * Every value export from a `mutations.ts` is an
+ * `Effect.fn("<feature>.<exportName>")` or a `Data.TaggedError` class. Type
+ * exports are free. Anything else needs an entry in
+ * PROMISE_MUTATION_ALLOWLIST with the reason it stays Promise based.
+ *
  * A useFilenamingConvention override in apps/web/biome.json mirrors this rule
  * at warn severity for in-editor feedback (JS/TS files only) — keep the two
  * in sync when the vocabulary changes.
@@ -46,8 +51,56 @@ const LOADER_DECLARATION_PATTERN =
 const LOADER_EXPORT_LIST_PATTERN = /^export\s*\{([^}]*)\}/gm;
 const LOADER_STAR_EXPORT_PATTERN = /^export\s*\*/m;
 
+/**
+ * Exports of a `mutations.ts` that are not an `Effect.fn`, each with the
+ * reason. Keyed by path under features/, then by export name. An entry whose
+ * export no longer exists, or has become an Effect, fails the check, so the
+ * list only shrinks.
+ */
+const JOINS_CALLER_TRANSACTION =
+  "Takes the caller's Prisma.TransactionClient and runs inside another mutation's interactive transaction. Effect has no transaction to join until there is a Prisma service.";
+
+const PROMISE_MUTATION_ALLOWLIST = {
+  "activity/mutations.ts": {
+    recordPollActivities: JOINS_CALLER_TRANSACTION,
+  },
+  "contact/group/mutations.ts": {
+    lockContactGroup: JOINS_CALLER_TRANSACTION,
+    joinContactGroup: JOINS_CALLER_TRANSACTION,
+  },
+  "email-queue/mutations.ts": {
+    queueEmails: JOINS_CALLER_TRANSACTION,
+  },
+  "poll/invite/mutations.ts": {
+    findPendingPollInvite: JOINS_CALLER_TRANSACTION,
+    findPollInviteForParticipant: JOINS_CALLER_TRANSACTION,
+    attachParticipantToInvite: JOINS_CALLER_TRANSACTION,
+  },
+  "poll/limit/mutations.ts": {
+    checkOpenPollCapacity: JOINS_CALLER_TRANSACTION,
+    assertOpenPollCapacity: JOINS_CALLER_TRANSACTION,
+    OpenPollLimitError:
+      "Thrown by assertOpenPollCapacity to roll back the caller's transaction, so it is an Error, not a tagged error in an Effect's error channel.",
+    countAdoptableOpenPolls:
+      "A count read that pairs with reportAdoptionOverLimit. The file was out of scope for the migration (RAL-1821).",
+    reportAdoptionOverLimit:
+      "Reporting only and never rejects. The file was out of scope for the migration (RAL-1821).",
+  },
+  "webhook/mutations.ts": {
+    scheduleWebhookDispatch:
+      "A synchronous fire-and-forget after() hook. It runs the Effect dispatcher through runEffect once the response is sent.",
+  },
+};
+
+const MUTATION_VALUE_EXPORT_PATTERN =
+  /^export\s+(?:declare\s+)?(?:abstract\s+)?(const|let|var|async\s+function\*?|function\*?|class|enum)\s+([A-Za-z0-9_$]+)/gm;
+const MUTATION_DEFAULT_EXPORT_PATTERN = /^export\s+default\b/m;
+const EFFECT_FN_PATTERN = /^\s*=\s*Effect\.fn\(\s*"([^"]*)"\s*,?\s*\)/;
+const TAGGED_ERROR_PATTERN = /^\s+extends\s+Data\.TaggedError\(/;
+
 const offenders = [];
 const loaderNameOffenders = [];
+const mutationOffenders = [];
 
 function loaderExportNames(source) {
   const names = [];
@@ -82,6 +135,57 @@ function checkLoaderExports(absolutePath, relativePath) {
   }
 }
 
+function checkMutationExports(absolutePath, relativePath) {
+  const source = fs.readFileSync(absolutePath, "utf8");
+  const allowlist = PROMISE_MUTATION_ALLOWLIST[relativePath] ?? {};
+  const seen = new Set();
+
+  if (
+    LOADER_STAR_EXPORT_PATTERN.test(source) ||
+    MUTATION_DEFAULT_EXPORT_PATTERN.test(source) ||
+    loaderExportNames(source.replace(MUTATION_VALUE_EXPORT_PATTERN, ""))
+      .length > 0
+  ) {
+    mutationOffenders.push(
+      `${relativePath}: export *, export default or export { } (export each mutation where it is declared)`,
+    );
+  }
+
+  for (const match of source.matchAll(MUTATION_VALUE_EXPORT_PATTERN)) {
+    const [declaration, keyword, name] = match;
+    const rest = source.slice(match.index + declaration.length);
+    seen.add(name);
+
+    const effectFn = keyword === "const" ? EFFECT_FN_PATTERN.exec(rest) : null;
+    const isTaggedError =
+      keyword === "class" && TAGGED_ERROR_PATTERN.test(rest);
+
+    if (effectFn || isTaggedError) {
+      if (name in allowlist) {
+        mutationOffenders.push(
+          `${relativePath}: ${name} is on the allowlist but no longer needs it; remove the entry`,
+        );
+      } else if (effectFn && !effectFn[1].endsWith(`.${name}`)) {
+        mutationOffenders.push(
+          `${relativePath}: ${name} has the span name "${effectFn[1]}"; name it "<feature>.${name}"`,
+        );
+      }
+      continue;
+    }
+    if (!(name in allowlist)) {
+      mutationOffenders.push(`${relativePath}: ${name} is not an Effect.fn`);
+    }
+  }
+
+  for (const name of Object.keys(allowlist)) {
+    if (!seen.has(name)) {
+      mutationOffenders.push(
+        `${relativePath}: ${name} is on the allowlist but is not exported; remove the entry`,
+      );
+    }
+  }
+}
+
 function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name.startsWith(".")) {
@@ -104,6 +208,8 @@ function walk(dir) {
       offenders.push(relativePath);
     } else if (entry.name === "loaders.ts") {
       checkLoaderExports(absolutePath, relativePath);
+    } else if (entry.name === "mutations.ts") {
+      checkMutationExports(absolutePath, relativePath);
     }
   }
 }
@@ -147,6 +253,27 @@ if (loaderNameOffenders.length > 0) {
   }
   console.error(
     "\nEvery export from a loaders.ts is named load*. Loaders that redirect or throw take the bare prefix; loaders that return null for a missing actor are loadOptional*.",
+  );
+  process.exit(1);
+}
+
+for (const relativePath of Object.keys(PROMISE_MUTATION_ALLOWLIST)) {
+  if (!fs.existsSync(path.join(FEATURES_DIR, relativePath))) {
+    mutationOffenders.push(
+      `${relativePath}: the file is on the allowlist but does not exist; remove the entry`,
+    );
+  }
+}
+
+if (mutationOffenders.length > 0) {
+  console.error(
+    `Found ${mutationOffenders.length} mutations.ts export(s) that break the Effect-only rule:\n`,
+  );
+  for (const offender of mutationOffenders.sort()) {
+    console.error(`  apps/web/src/features/${offender}`);
+  }
+  console.error(
+    '\nEvery value export from a mutations.ts is `export const name = Effect.fn("<feature>.name")(...)` or a `Data.TaggedError` class. Convert the export, or add it to PROMISE_MUTATION_ALLOWLIST in scripts/check-feature-structure.mjs with the reason it stays Promise based.',
   );
   process.exit(1);
 }
