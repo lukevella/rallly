@@ -76,7 +76,12 @@ export async function HomeCards({
         <RecentPollActivity value={lastPollActivityAt} />
       ) : null,
       action: (
-        <Link href="/polls" className={buttonVariants({ size: "sm" })}>
+        // /polls defaults to open polls, so with none open it would show an
+        // empty list; show every status instead.
+        <Link
+          href={openPollCount > 0 ? "/polls" : "/polls?status=all"}
+          className={buttonVariants({ size: "sm" })}
+        >
           <Trans
             t={t}
             i18n={i18n}
