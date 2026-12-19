@@ -12,6 +12,7 @@ import {
   CalendarXIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  MinusIcon,
   MoreVerticalIcon,
   PlusIcon,
   SparklesIcon,
@@ -383,7 +384,7 @@ const MonthCalendar: React.FunctionComponent<DateTimePickerProps> = ({
                             return (
                               <div
                                 key={index}
-                                className="flex items-center space-x-3"
+                                className="flex items-center gap-2"
                               >
                                 <TimePicker
                                   value={option.start}
@@ -406,6 +407,7 @@ const MonthCalendar: React.FunctionComponent<DateTimePickerProps> = ({
                                     onChangeDuration(slotDuration);
                                   }}
                                 />
+                                <MinusIcon className="size-4 shrink-0 text-muted-foreground" />
                                 <TimePicker
                                   value={option.end}
                                   after={option.start}
