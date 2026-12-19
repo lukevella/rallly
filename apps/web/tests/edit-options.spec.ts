@@ -222,21 +222,6 @@ test.describe("floating poll time zone", () => {
     expect(after.timeZone).toBeNull();
   });
 
-  // Remove with the deprecated polls.modify procedure.
-  test("the deprecated tRPC route refuses it too", async () => {
-    const before = await loadPoll(votedPollId);
-
-    // The body shape is the superjson transformer's.
-    const res = await page.request.post("/api/trpc/polls.modify", {
-      data: {
-        json: { pollId: votedPollId, timeZone: "Europe/London" },
-      },
-    });
-    expect(res.status()).toBe(400);
-
-    expect(await loadPoll(votedPollId)).toEqual(before);
-  });
-
   test("setting a zone moves focus to the time zone picker", async () => {
     await page.goto(`/poll/${unvotedPollId}/edit`);
     const setZone = page.getByRole("button", { name: "Set a time zone" });
