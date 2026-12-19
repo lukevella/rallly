@@ -135,8 +135,16 @@ export function useBallotState({ ballot }: { ballot: Ballot }) {
      * again cannot create a second one. It stands in for the page's copy
      * until that arrives, so the thanks shows at once.
      */
-    markCreated: ({ id, name }: { id: string; name: string }) => {
-      setCreated({ id, name, votes: answers });
+    markCreated: ({
+      id,
+      name,
+      note,
+    }: {
+      id: string;
+      name: string;
+      note: string | null;
+    }) => {
+      setCreated({ id, name, note, votes: answers });
       setActiveResponseIdState(id);
       setSavedAnswers(answers);
       setMode("saved");

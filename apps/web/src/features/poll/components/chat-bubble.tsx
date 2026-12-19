@@ -31,9 +31,24 @@ export function ChatBubble({ children }: { children: React.ReactNode }) {
       <p
         ref={ref}
         className={cn(
-          "whitespace-pre-line text-pretty",
-          !expanded && "line-clamp-3",
+          "wrap-break-word whitespace-pre-line text-pretty",
+          // Expanded, the text scrolls within --chat-bubble-max-height when a
+          // surface sets it, and the toggle below stays in view.
+          expanded
+            ? "max-h-(--chat-bubble-max-height) overflow-y-auto rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            : "line-clamp-3",
         )}
+        // While expanded, `clamped` means the text overflows its cap and
+        // scrolls, so it takes focus for keyboard scrolling.
+        {...(expanded && clamped
+          ? {
+              tabIndex: 0,
+              role: "region",
+              "aria-label": t("chatBubbleFullText", {
+                defaultValue: "Full text",
+              }),
+            }
+          : {})}
       >
         {children}
       </p>

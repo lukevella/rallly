@@ -19,6 +19,7 @@ import {
 } from "@/components/empty-state";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { AddToContactsMenuItem } from "@/features/poll/components/add-to-contacts-menu-item";
+import { ChatBubble } from "@/features/poll/components/chat-bubble";
 import {
   NewParticipantContactGroupDialog,
   ParticipantContactGroupsSubmenu,
@@ -31,7 +32,6 @@ import {
 import type { ParticipantContactGroups } from "@/features/poll/participant/types";
 import { Trans, useTranslation } from "@/i18n/client";
 import { RelativeTime } from "@/lib/datetime/relative-time";
-import { ChatBubble } from "./chat-bubble";
 import { PollPanel, PollSection, panelClassName } from "./poll-section";
 
 type Participant = {

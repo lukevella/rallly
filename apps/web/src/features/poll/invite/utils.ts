@@ -103,7 +103,12 @@ export function projectBallot({
   const ownResponses = source.responses
     .filter(isOwn)
     .sort((a, b) => Number(linked.has(b.id)) - Number(linked.has(a.id)))
-    .map(({ id, name, votes }) => ({ id, name, votes }));
+    .map(({ id, name, votes }) => ({
+      id,
+      name,
+      note: viewer.notes[id] ?? null,
+      votes,
+    }));
 
   const showScores = !source.hideScores || ownResponses.length > 0;
 

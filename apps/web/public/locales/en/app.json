@@ -173,6 +173,7 @@
   "changeRole": "Change role",
   "changeTimeZoneFrom": "Time zone: {city}. Change time zone",
   "charactersRemaining": "{count, plural, one {# character remaining} other {# characters remaining}}",
+  "chatBubbleFullText": "Full text",
   "checkForConflicts": "Toggle which calendars to check for conflicts",
   "checkYourEmail": "Check your email",
   "chooseColor": "Choose color",

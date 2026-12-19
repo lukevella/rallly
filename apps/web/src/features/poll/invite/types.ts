@@ -90,6 +90,8 @@ export type BallotSource = {
 export type BallotViewer = {
   userId: string | null;
   linkedResponseIds: string[];
+  /** The notes the viewer left on their own responses, by response id. */
+  notes: Record<string, string>;
 };
 
 /** Everyone's answers, with each person listed once however many options there are. */
@@ -130,6 +132,8 @@ export type Ballot = {
   ownResponses: {
     id: string;
     name: string;
+    /** What they wrote to the organizer, or null when they left no note. */
+    note: string | null;
     votes: Record<string, BallotVote>;
   }[];
 };

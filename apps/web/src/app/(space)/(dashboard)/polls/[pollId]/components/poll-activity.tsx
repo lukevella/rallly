@@ -36,6 +36,7 @@ import type { PollChange, PollFeedEvent } from "@/features/activity/schema";
 import type { PollConferencing } from "@/features/conferencing/schema";
 import { conferencingProviderLabels } from "@/features/conferencing/utils";
 import { PollTimesScope, usePollEventTimeZone } from "@/features/poll/client";
+import { ChatBubble } from "@/features/poll/components/chat-bubble";
 import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
 import type { PollComment } from "@/features/poll/types";
 import {
@@ -44,7 +45,6 @@ import {
 } from "@/features/scheduled-event/components/event-date-time";
 import { Trans, useTranslation } from "@/i18n/client";
 import { Time } from "@/lib/datetime/time";
-import { ChatBubble } from "./chat-bubble";
 
 type ActivityRow = {
   id: string;
