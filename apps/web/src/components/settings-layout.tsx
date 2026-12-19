@@ -46,7 +46,7 @@ export function SettingsPageTitle({
   return (
     <h1
       className={cn(
-        "font-semibold text-xl leading-tight tracking-tight",
+        "font-inter-display font-medium text-xl leading-snug tracking-[-0.01em]",
         className,
       )}
     >

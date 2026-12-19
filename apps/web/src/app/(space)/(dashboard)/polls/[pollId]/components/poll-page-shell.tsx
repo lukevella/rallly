@@ -54,7 +54,7 @@ export function PollPageShell({
     >
       <PageHeader>
         <PageColumn>
-          <PageTitle id="poll-title" showMenuButton={false}>
+          <PageTitle id="poll-title" showMenuButton={false} wrap>
             {poll.title}
           </PageTitle>
           <PollMetadata

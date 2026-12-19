@@ -37,7 +37,7 @@ export async function PollMetadata({
     poll.options.every((option) => option.duration === 0);
 
   return (
-    <dl className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 px-4 text-muted-foreground text-sm">
+    <dl className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-4 text-muted-foreground text-sm">
       {poll.status !== "canceled" ? (
         <div className="flex min-w-0 items-center">
           <dt className="sr-only">
