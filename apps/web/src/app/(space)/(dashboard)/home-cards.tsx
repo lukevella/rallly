@@ -47,9 +47,6 @@ export async function HomeCards({
 }) {
   const { t, i18n } = await getTranslation();
 
-  const openCount =
-    openPollUsage?.limit != null ? openPollUsage.openCount : openPollCount;
-
   const cards = [
     {
       id: "polls",
@@ -78,19 +75,18 @@ export async function HomeCards({
       detail: lastPollActivityAt ? (
         <RecentPollActivity value={lastPollActivityAt} />
       ) : null,
-      action:
-        openCount > 0 ? (
-          <Link href="/polls" className={buttonVariants({ size: "sm" })}>
-            <Trans
-              t={t}
-              i18n={i18n}
-              ns="app"
-              i18nKey="homeViewPolls"
-              defaults="View polls"
-            />
-            <ArrowRightIcon data-icon="inline-end" />
-          </Link>
-        ) : null,
+      action: (
+        <Link href="/polls" className={buttonVariants({ size: "sm" })}>
+          <Trans
+            t={t}
+            i18n={i18n}
+            ns="app"
+            i18nKey="homeViewPolls"
+            defaults="View polls"
+          />
+          <ArrowRightIcon data-icon="inline-end" />
+        </Link>
+      ),
     },
     {
       id: "events",
