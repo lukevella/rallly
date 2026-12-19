@@ -1101,7 +1101,7 @@
   "pollTopDatesSeeAll": "Alle resultaten bekijken",
   "pollWriteErrorNoOptions": "Een poll heeft minimaal één optie nodig",
   "pollWriteErrorScheduled": "Een geplande poll kan niet worden bewerkt",
-  "pollWriteErrorTentativeVotesInUse": "Optionele stemmen kunnen niet worden uitgeschakeld nadat deelnemers ze hebben gebruikt",
+  "pollWriteErrorTentativeVotesInUse": "‘Indien nodig’-antwoorden kunnen niet worden uitgeschakeld nadat deelnemers ze hebben gebruikt",
   "pollWriteErrorTimeZoneRequired": "Een poll met tijden heeft een tijdzone nodig",
   "poweredBy": "Aangedreven door",
   "preferences": "Voorkeuren",
