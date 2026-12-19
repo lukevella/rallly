@@ -30,7 +30,8 @@ export function getPostHogInitOptions(): Partial<PostHogConfig> {
       // maskTextFn only sees text matched by maskTextSelector, so match all
       // text; maskReplayText decides what each piece becomes
       maskTextSelector: "*",
-      maskTextFn: (text) => maskReplayText(text, window.location.pathname),
+      maskTextFn: (text, element) =>
+        maskReplayText(text, window.location.pathname, element),
     },
   };
 }
@@ -45,11 +46,23 @@ export function getPostHogInitOptions(): Partial<PostHogConfig> {
 const fullyMaskedPathPrefixes = ["/invite/"];
 
 /**
- * Checked against the path at the moment the recorder serializes the text,
- * so a page reached by client-side navigation is masked from its first frame.
+ * Marks an element whose text is masked in full wherever it renders. The
+ * path is read when the recorder serializes the text, which a client-side
+ * navigation could in principle reach before the URL changes; the marker
+ * goes with the content, so it holds either way. The path check still covers
+ * what renders outside the marked element: portalled sheets and the title.
  */
-export function maskReplayText(text: string, pathname: string) {
-  if (fullyMaskedPathPrefixes.some((prefix) => pathname.startsWith(prefix))) {
+export const REPLAY_MASK_ATTRIBUTE = "data-replay-mask";
+
+export function maskReplayText(
+  text: string,
+  pathname: string,
+  element?: Element | null,
+) {
+  if (
+    fullyMaskedPathPrefixes.some((prefix) => pathname.startsWith(prefix)) ||
+    element?.closest(`[${REPLAY_MASK_ATTRIBUTE}]`)
+  ) {
     return text.replace(/\S/g, "*");
   }
   return maskEmails(text);

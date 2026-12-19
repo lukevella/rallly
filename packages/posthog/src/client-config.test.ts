@@ -85,6 +85,14 @@ describe("maskReplayText", () => {
     );
   });
 
+  it("masks every character inside a marked element on any path", () => {
+    const element = {
+      closest: (selector: string) =>
+        selector === "[data-replay-mask]" ? {} : null,
+    } as unknown as Element;
+    expect(maskReplayText("Jessie", "/polls", element)).toBe("******");
+  });
+
   it("masks only email addresses elsewhere", () => {
     expect(maskReplayText("Signed in as jessie@example.com", "/polls")).toBe(
       `Signed in as ${"*".repeat(18)}`,

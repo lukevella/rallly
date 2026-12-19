@@ -18,6 +18,7 @@ let initialized = false;
 let syncedDistinctId: string | null | undefined;
 let lastPathname: string | undefined;
 let inviteReplayMounts = 0;
+let stopWatchingSessionId: (() => void) | undefined;
 
 /**
  * Captures a $pageview when a client-side navigation changes the path, which
@@ -80,11 +81,11 @@ function syncIdentity(distinctId: string | null | undefined) {
  */
 function syncSessionRecording(distinctId: string | null | undefined) {
   if (distinctId && isInReplaySample(distinctId)) {
-    if (!posthog.sessionRecordingStarted()) {
-      // The sample is chosen here, so skip the project's own sampling and
-      // linked flag; minimum duration still applies
-      posthog.startSessionRecording(true);
-    }
+    // The sample is chosen here, so skip the project's own sampling and
+    // linked flag; minimum duration still applies. Called even when a
+    // recorder is running: one started for the invite sample is still
+    // subject to the project's sample rate until this overrides it.
+    posthog.startSessionRecording(true);
   } else if (
     inviteReplayMounts > 0 &&
     isInInviteReplaySample(posthog.get_session_id())
@@ -114,9 +115,18 @@ export function startInviteReplay() {
     return () => {};
   }
   inviteReplayMounts++;
+  // The sample is per session, so a session that rotates while the page
+  // stays open (idle timeout, maximum length) is sampled afresh
+  stopWatchingSessionId ??= posthog.onSessionId(() =>
+    syncSessionRecording(syncedDistinctId),
+  );
   syncSessionRecording(syncedDistinctId);
   return () => {
     inviteReplayMounts--;
+    if (inviteReplayMounts === 0) {
+      stopWatchingSessionId?.();
+      stopWatchingSessionId = undefined;
+    }
     syncSessionRecording(syncedDistinctId);
   };
 }
