@@ -2,6 +2,20 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Agent-to-human communication
+
+Text written for a human to read goes 80% of the way to ASD-STE100 (Simplified Technical English). The goal is text that is clear and has one meaning, and is still short. In practice:
+- Short sentences: one instruction or fact per sentence, about 20 words or fewer.
+- Active voice and the imperative for instructions ("Run the migration", not "The migration should be run").
+- One word for one concept. Do not switch between synonyms ("space", "workspace", "team") for the same thing.
+- No idioms, metaphors or filler ("under the hood", "it's worth noting that", "basically").
+- Name the thing. Avoid "it", "this" or "that" when the reference is not clear from the same sentence.
+- Give the result first, then the reason.
+
+Where it applies: chat replies, plans, summaries, PR descriptions, commit message bodies and review comments.
+
+Where it does not apply: code, identifiers, code comments and other internal artifacts. Product UI copy has its own rules (see "UI Copy" under Code Standards), as do emails and the landing site.
+
 ## Project Overview
 
 Rallly is a meeting scheduling application built with Next.js that allows users to create polls to find the best meeting times. It supports both self-hosted and cloud-hosted deployments with a freemium model.
