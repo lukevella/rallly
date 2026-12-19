@@ -82,6 +82,51 @@ describe("TimeInput", () => {
     expect(value()).toBe("09:30");
   });
 
+  it("empties every segment when the value is reset to null", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <TimeInput aria-label="Start time" value="14:30" />,
+    );
+    const [hour] = screen.getAllByRole("spinbutton");
+    await user.click(hour as HTMLElement);
+    await user.keyboard("{Delete}");
+    rerender(<TimeInput aria-label="Start time" value={null} />);
+    for (const segment of screen.getAllByRole("spinbutton")) {
+      expect((segment as HTMLInputElement).value).toBe("");
+    }
+  });
+
+  it("keeps the time when the hour cycle changes after an edit", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <TimeInput
+        aria-label="Start time"
+        locale="en-US"
+        value="14:30"
+        hourCycle={12}
+        onChange={onChange}
+      />,
+    );
+    const [, minute] = screen.getAllByRole("spinbutton");
+    await user.click(minute as HTMLElement);
+    await user.keyboard("{Delete}");
+    rerender(
+      <TimeInput
+        aria-label="Start time"
+        locale="en-US"
+        value="14:30"
+        hourCycle={24}
+        onChange={onChange}
+      />,
+    );
+    const [hour, nextMinute] = screen.getAllByRole("spinbutton");
+    expect(hour?.getAttribute("aria-valuenow")).toBe("14");
+    await user.click(nextMinute as HTMLElement);
+    await user.keyboard("45");
+    expect(onChange).toHaveBeenLastCalledWith("14:45");
+  });
+
   it("does not call onChange while a segment is empty", async () => {
     const onChange = vi.fn();
     const { user, hour } = setup("14:30", 24, onChange);

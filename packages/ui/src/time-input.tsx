@@ -45,14 +45,21 @@ function TimeInput({
   // null while someone clears a segment. Show the field as empty until they
   // complete it again or the caller's value changes.
   const [isCleared, setIsCleared] = React.useState(false);
-  const [previousValue, setPreviousValue] = React.useState(value);
-  if (value !== previousValue) {
-    setPreviousValue(value);
+  // The primitive keeps the fields of a partial edit. A reset to null or a new
+  // hour cycle must discard them, so either one remounts it.
+  const [resetCount, setResetCount] = React.useState(0);
+  const [previous, setPrevious] = React.useState({ value, hourCycle });
+  if (value !== previous.value || hourCycle !== previous.hourCycle) {
+    setPrevious({ value, hourCycle });
     setIsCleared(false);
+    if (value === null || hourCycle !== previous.hourCycle) {
+      setResetCount((count) => count + 1);
+    }
   }
 
   return (
     <TimeInputPrimitive
+      key={resetCount}
       value={isCleared ? null : value}
       onValueChange={(next) => {
         setIsCleared(next === null);
