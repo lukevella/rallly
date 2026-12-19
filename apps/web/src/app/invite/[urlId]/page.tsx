@@ -17,6 +17,7 @@ import { PollTimeZoneProvider } from "@/features/poll/client";
 import { EventMetaDescription } from "@/features/poll/components/event-meta-description";
 import { AccessibleBallot } from "@/features/poll/invite/components/accessible-ballot";
 import { InviteOpenRecorder } from "@/features/poll/invite/components/invite-open-recorder";
+import { InviteSessionReplay } from "@/features/poll/invite/components/invite-session-replay";
 import { PollUnavailable } from "@/features/poll/invite/components/poll-unavailable";
 import {
   loadInviteBallot,
@@ -175,6 +176,7 @@ async function PageContent({ params, searchParams }: PageProps) {
   return (
     <>
       <SessionRefresher />
+      {isFeatureEnabled("inviteSessionReplay") ? <InviteSessionReplay /> : null}
       {token ? <InviteOpenRecorder pollId={poll.id} token={token} /> : null}
       <InviteFrame
         manageAccessBar={

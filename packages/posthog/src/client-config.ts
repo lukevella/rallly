@@ -22,17 +22,37 @@ export function getPostHogInitOptions(): Partial<PostHogConfig> {
     // copy that goes stale when the other signs in or out. The shared cookie
     // is the one source both see.
     cookieWinsOnConflict: true,
-    // Off until initPostHog starts it for a sampled user, so turning replay
-    // on in the project settings never records everyone
+    // Off until initPostHog starts it for a sampled user or page, so turning
+    // replay on in the project settings never records everyone
     disable_session_recording: true,
     session_recording: {
       maskAllInputs: true,
       // maskTextFn only sees text matched by maskTextSelector, so match all
-      // text; maskEmails returns everything but email addresses unchanged
+      // text; maskReplayText decides what each piece becomes
       maskTextSelector: "*",
-      maskTextFn: maskEmails,
+      maskTextFn: (text) => maskReplayText(text, window.location.pathname),
     },
   };
+}
+
+/**
+ * Paths whose text is masked in full. The invite page is public and shows
+ * participants' names in labels, lists and sentences ("Voting as Jessie"),
+ * their comments, and the organizer's own title and description, so marking
+ * each spot would leak the first one missed. Replays of it show layout and
+ * interaction, with every character replaced.
+ */
+const fullyMaskedPathPrefixes = ["/invite/"];
+
+/**
+ * Checked against the path at the moment the recorder serializes the text,
+ * so a page reached by client-side navigation is masked from its first frame.
+ */
+export function maskReplayText(text: string, pathname: string) {
+  if (fullyMaskedPathPrefixes.some((prefix) => pathname.startsWith(prefix))) {
+    return text.replace(/\S/g, "*");
+  }
+  return maskEmails(text);
 }
 
 const emailPattern = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
@@ -48,15 +68,38 @@ export function maskEmails(text: string) {
 export const REPLAY_SAMPLE_PERCENT = 5;
 
 /**
+ * Ceiling on the share of invite page sessions recorded. The page is the
+ * busiest in the app, about 280k sessions a week in December 2026, so this
+ * is at most about 6k recordings a month before the minimum duration drops
+ * the short ones. Recording also goes through the project's own sample rate
+ * (Session replay settings in PostHog), so lowering that thins invite
+ * replays further without a deploy; raising past this needs a code change.
+ */
+export const INVITE_REPLAY_SAMPLE_PERCENT = 0.5;
+
+// FNV-1a
+function hash(key: string) {
+  let value = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) {
+    value ^= key.charCodeAt(i);
+    value = Math.imul(value, 0x01000193);
+  }
+  return value >>> 0;
+}
+
+/**
  * Deterministic per user, so a sampled user is recorded on every visit and
  * replays show whole journeys rather than one session from many users.
  */
 export function isInReplaySample(userId: string) {
-  // FNV-1a
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < userId.length; i++) {
-    hash ^= userId.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0) % 100 < REPLAY_SAMPLE_PERCENT;
+  return hash(userId) % 100 < REPLAY_SAMPLE_PERCENT;
+}
+
+/**
+ * Deterministic per PostHog session, so reloading the invite page or opening
+ * another one in the same session keeps one answer and the recording stays
+ * whole. Resolves to a hundredth of a percent.
+ */
+export function isInInviteReplaySample(sessionId: string) {
+  return hash(sessionId) % 10_000 < INVITE_REPLAY_SAMPLE_PERCENT * 100;
 }

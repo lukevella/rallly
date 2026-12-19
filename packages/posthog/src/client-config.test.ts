@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   getPostHogInitOptions,
+  INVITE_REPLAY_SAMPLE_PERCENT,
+  isInInviteReplaySample,
   isInReplaySample,
   maskEmails,
+  maskReplayText,
   REPLAY_SAMPLE_PERCENT,
 } from "./client-config";
 
@@ -52,5 +55,39 @@ describe("maskEmails", () => {
 
   it("leaves text without an email untouched", () => {
     expect(maskEmails("Team standup")).toBe("Team standup");
+  });
+});
+
+describe("isInInviteReplaySample", () => {
+  it("gives the same answer for the same session every time", () => {
+    const sessionId = "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+    expect(isInInviteReplaySample(sessionId)).toBe(
+      isInInviteReplaySample(sessionId),
+    );
+  });
+
+  it("samples close to the configured share of sessions", () => {
+    const total = 200_000;
+    let sampled = 0;
+    for (let i = 0; i < total; i++) {
+      if (isInInviteReplaySample(`0193a1b2-${i.toString(16)}-7e5f`)) sampled++;
+    }
+    const percent = (sampled / total) * 100;
+    expect(percent).toBeGreaterThan(INVITE_REPLAY_SAMPLE_PERCENT * 0.8);
+    expect(percent).toBeLessThan(INVITE_REPLAY_SAMPLE_PERCENT * 1.2);
+  });
+});
+
+describe("maskReplayText", () => {
+  it("masks every character on the invite page and keeps the spacing", () => {
+    expect(maskReplayText("Voting as Jessie", "/invite/abc123")).toBe(
+      "****** ** ******",
+    );
+  });
+
+  it("masks only email addresses elsewhere", () => {
+    expect(maskReplayText("Signed in as jessie@example.com", "/polls")).toBe(
+      `Signed in as ${"*".repeat(18)}`,
+    );
   });
 });

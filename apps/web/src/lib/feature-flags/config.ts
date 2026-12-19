@@ -64,4 +64,8 @@ export const featureFlagConfig: FeatureFlagConfig = {
   // Links to the hosted product's terms and privacy policy. They don't cover
   // a self-hosted instance, whose operator sets their own.
   hostedLegalLinks: !isSelfHosted,
+  // Records a small sample of participants on the invite page for the hosted
+  // product's own research. An operator's participants are not ours to watch,
+  // even if their build carries a PostHog key.
+  inviteSessionReplay: !isSelfHosted,
 };
