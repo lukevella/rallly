@@ -1238,7 +1238,7 @@
   "scheduledPollLockedTitle": "This poll is scheduled",
   "screenReaderAnswersDeleted": "Your answers were deleted",
   "screenReaderAnswersRestored": "Your earlier answers are back",
-  "screenReaderBallotInstructions": "{count, plural, one {There is # option.} other {There are # options.}} Each one is a group named by its date and time, with a button that says your answer. Press it to choose an answer from a menu. Anything you leave unanswered is saved as no.",
+  "screenReaderBallotInstructions": "{count, plural, one {There is # option.} other {There are # options.}} Each one is a group named by its date and time, with a button that says your answer. Press it to choose an answer from a menu. Use the up and down arrow keys to move between options. Anything you leave unanswered is saved as no.",
   "screenReaderChangeName": "Change name",
   "screenReaderChangeResponse": "Change your response",
   "screenReaderChangeTimeZone": "{city} time. Change time zone",

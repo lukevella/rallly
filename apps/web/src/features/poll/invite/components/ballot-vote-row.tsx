@@ -50,6 +50,8 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   activeResponseId,
   breakdownHandle,
   pickerHandle,
+  tabStop,
+  onFocusRow,
   onVote,
 }: {
   option: Ballot["options"][number];
@@ -75,6 +77,10 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   breakdownHandle?: BallotBreakdownHandle;
   /** Opens the ballot's one menu for picking an answer outright. */
   pickerHandle: BallotVotePickerHandle;
+  /** Whether Tab lands on this row: the rows share one stop. */
+  tabStop: boolean;
+  /** Makes this row the one Tab lands on. */
+  onFocusRow: (optionId: string) => void;
   onVote: (optionId: string, vote: BallotVote, from: BallotVoteSource) => void;
 }) {
   const { t } = useTranslation();
@@ -96,23 +102,49 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
         if ((event.target as Element).closest("button")) return;
         onVote(optionId, nextVote(vote, allowTentativeVotes), "row");
       }}
-      // Tab moves between options, so each row is one stop; the arrows move
-      // between its mark and its count.
+      onFocus={() => {
+        if (!tabStop) onFocusRow(optionId);
+      }}
+      // The rows share one Tab stop: up and down move between them, keeping
+      // to the mark or the count, and left and right move between the two.
       onKeyDown={(event) => {
-        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
         const target = event.target as Element;
-        const from = target
-          .closest("[data-testid]")
-          ?.getAttribute("data-testid");
-        const to =
-          event.key === "ArrowRight" && from === "ballot-vote-picker"
-            ? "ballot-tally"
-            : event.key === "ArrowLeft" && from === "ballot-tally"
-              ? "ballot-vote-picker"
-              : null;
-        const next = to
-          ? event.currentTarget.querySelector(`button[data-testid=${to}]`)
-          : null;
+        const from =
+          target.closest("[data-testid]")?.getAttribute("data-testid") ??
+          "ballot-vote-picker";
+        let next: Element | null | undefined;
+        if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+          const to =
+            event.key === "ArrowRight" && from === "ballot-vote-picker"
+              ? "ballot-tally"
+              : event.key === "ArrowLeft" && from === "ballot-tally"
+                ? "ballot-vote-picker"
+                : null;
+          next = to
+            ? event.currentTarget.querySelector(`button[data-testid=${to}]`)
+            : null;
+        } else if (
+          event.key === "ArrowUp" ||
+          event.key === "ArrowDown" ||
+          event.key === "Home" ||
+          event.key === "End"
+        ) {
+          const rows = Array.from(
+            event.currentTarget
+              .closest("[data-ballot-rows]")
+              ?.querySelectorAll("fieldset[data-testid=ballot-vote-row]") ?? [],
+          );
+          const index = rows.indexOf(event.currentTarget);
+          const row =
+            event.key === "Home"
+              ? rows[0]
+              : event.key === "End"
+                ? rows.at(-1)
+                : rows[index + (event.key === "ArrowUp" ? -1 : 1)];
+          next =
+            row?.querySelector(`button[data-testid=${from}]`) ??
+            row?.querySelector("button[data-testid=ballot-vote-picker]");
+        }
         if (!(next instanceof HTMLElement)) return;
         event.preventDefault();
         next.focus();
@@ -151,6 +183,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
         optionId={optionId}
         vote={vote}
         allowTentativeVotes={allowTentativeVotes}
+        tabStop={tabStop}
         onPick={(choice) => onVote(optionId, choice, "key")}
       />
       <span

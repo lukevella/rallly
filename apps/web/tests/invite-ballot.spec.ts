@@ -490,7 +490,7 @@ test.describe("invite ballot", () => {
     await context.close();
   });
 
-  test("tab moves between options and the arrows reach the count", async ({
+  test("the options are one tab stop that the arrows move through", async ({
     browser,
   }) => {
     await seedPoll({ id: "ballot-spec-arrows" });
@@ -499,10 +499,30 @@ test.describe("invite ballot", () => {
 
     const first = options(page).nth(0);
     const second = options(page).nth(1);
+    const last = options(page).last();
     await picker(first).focus();
+
+    // Up and down move between options without opening the menu.
+    await page.keyboard.press("ArrowDown");
+    await expect(picker(second)).toBeFocused();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.keyboard.press("ArrowUp");
+    await expect(picker(first)).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(picker(last)).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(picker(first)).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+
+    // Tab leaves the options, and coming back lands where it left.
     await page.keyboard.press("Tab");
+    await expect(
+      page.locator("fieldset[data-testid=ballot-vote-row] :focus"),
+    ).toHaveCount(0);
+    await page.keyboard.press("Shift+Tab");
     await expect(picker(second)).toBeFocused();
 
+    // Left and right reach the count, and up and down keep to it.
     const tally = second.getByTestId("ballot-tally");
     await page.keyboard.press("ArrowRight");
     await expect(tally).toBeFocused();
@@ -510,6 +530,9 @@ test.describe("invite ballot", () => {
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(tally).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(first.getByTestId("ballot-tally")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowLeft");
     await expect(picker(second)).toBeFocused();
     await context.close();
@@ -555,7 +578,7 @@ test.describe("invite ballot", () => {
         break;
       }
       expect(focused.covered).toBe(false);
-      await page.keyboard.press("Tab");
+      await page.keyboard.press("ArrowDown");
     }
     await context.close();
   });

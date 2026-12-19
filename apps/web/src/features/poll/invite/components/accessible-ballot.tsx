@@ -643,6 +643,7 @@ export function AccessibleBallot({
   );
   // One menu for every row's mark, so a long poll doesn't mount one per row.
   const [pickerHandle] = React.useState(createBallotVotePickerHandle);
+  const [focusedRowId, setFocusedRowId] = React.useState<string | null>(null);
   const onPick = React.useCallback(
     (optionId: string, vote: BallotVote, via: "menu" | "key") =>
       onVote(optionId, vote, via),
@@ -957,6 +958,17 @@ export function AccessibleBallot({
       groups.map(renderGroup)
     );
   const optionsById = new Map(ballot.options.map((o) => [o.id, o]));
+  // The rows share one Tab stop, kept on the last one focused while it is
+  // shown and on the first otherwise.
+  const shownRowIds = (
+    past.ids.size > 0
+      ? [...pastGroups, ...(upcomingOpen ? upcomingGroups : [])]
+      : groups
+  ).flatMap((group) => group.optionIds);
+  const tabStopId =
+    focusedRowId !== null && shownRowIds.includes(focusedRowId)
+      ? focusedRowId
+      : shownRowIds[0];
 
   /** What a row shows on screen; the day heading above it carries the date. */
   const rowTimeLabel = (option: Ballot["options"][number]): BallotTimeValue => {
@@ -1828,7 +1840,7 @@ export function AccessibleBallot({
                   <p id="availability" className="sr-only">
                     <Trans
                       i18nKey="screenReaderBallotInstructions"
-                      defaults="{count, plural, one {There is # option.} other {There are # options.}} Each one is a group named by its date and time, with a button that says your answer. Press it to choose an answer from a menu. Anything you leave unanswered is saved as no."
+                      defaults="{count, plural, one {There is # option.} other {There are # options.}} Each one is a group named by its date and time, with a button that says your answer. Press it to choose an answer from a menu. Use the up and down arrow keys to move between options. Anything you leave unanswered is saved as no."
                       values={{ count: votable.length }}
                     />
                   </p>
@@ -1869,7 +1881,7 @@ export function AccessibleBallot({
                     </div>
                   ) : null}
 
-                  <div className="mt-5 flex flex-col gap-4">
+                  <div data-ballot-rows className="mt-5 flex flex-col gap-4">
                     {renderGroups((group, index) => {
                       const first = optionsById.get(group.optionIds[0] ?? "");
                       return (
@@ -1934,6 +1946,8 @@ export function AccessibleBallot({
                                     : breakdownHandle
                                 }
                                 pickerHandle={pickerHandle}
+                                tabStop={optionId === tabStopId}
+                                onFocusRow={setFocusedRowId}
                                 onVote={onVote}
                               />
                             );
