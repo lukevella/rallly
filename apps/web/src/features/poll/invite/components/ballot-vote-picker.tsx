@@ -49,20 +49,24 @@ function useAnswerLabels(): Record<BallotVote, string> {
 
 /**
  * A row's mark and its answer: a menu button that opens the ballot's menu to
- * pick an answer, opened by a click, a hover, Enter, Space or an arrow key.
- * A number key picks an answer without opening it.
+ * pick an answer, opened by a click, a hover, Enter or Space. The up and down
+ * arrows are left to the ballot, which moves between rows with them. A number
+ * key picks an answer without opening it.
  */
 export function BallotVotePickerTrigger({
   handle,
   optionId,
   vote,
   allowTentativeVotes,
+  tabStop,
   onPick,
 }: {
   handle: BallotVotePickerHandle;
   optionId: string;
   vote: BallotVote | undefined;
   allowTentativeVotes: boolean;
+  /** Whether Tab lands here: the ballot's rows share one stop. */
+  tabStop: boolean;
   onPick: (vote: BallotVote) => void;
 }) {
   const { t } = useTranslation();
@@ -84,7 +88,14 @@ export function BallotVotePickerTrigger({
               defaultValue: "Not answered",
             })
       }
+      tabIndex={tabStop ? 0 : -1}
       onKeyDown={(event) => {
+        // Up and down never open the menu, modified or not; the ballot moves
+        // between rows with the unmodified ones.
+        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          event.preventBaseUIHandler();
+          return;
+        }
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         const choice = choiceForKey(event.key, allowTentativeVotes);
         if (!choice) return;
