@@ -32,6 +32,16 @@ export function getPostHogInitOptions(): Partial<PostHogConfig> {
       maskTextSelector: "*",
       maskTextFn: (text, element) =>
         maskReplayText(text, window.location.pathname, element),
+      // Names also live in attributes: a delete button's aria-label, an
+      // avatar's alt, the poll's Open Graph tags
+      maskAttributeFn: (name, value, element) =>
+        maskReplayAttribute(name, value, window.location.pathname, element),
+      // Every URL the recording keeps (page URLs and network requests)
+      // passes through here
+      maskCapturedNetworkRequestFn: (request) => ({
+        ...request,
+        name: redactUrlCredentials(request.name),
+      }),
     },
   };
 }
@@ -82,6 +92,50 @@ export function maskReplayText(
     return text.replace(/\S/g, "*");
   }
   return maskEmails(text);
+}
+
+/**
+ * Attributes that carry readable text. The rest (classes, ids, styles,
+ * hrefs) are left alone, or the replay loses its layout.
+ */
+const textAttributes = new Set([
+  "alt",
+  "aria-description",
+  "aria-label",
+  "aria-placeholder",
+  "aria-valuetext",
+  "content",
+  "placeholder",
+  "title",
+]);
+
+/** The same rule as maskReplayText, for attributes that carry text. */
+export function maskReplayAttribute(
+  name: string,
+  value: string,
+  pathname: string,
+  element?: Element | null,
+) {
+  if (!textAttributes.has(name.toLowerCase())) {
+    return value;
+  }
+  return maskReplayText(value, pathname, element);
+}
+
+/**
+ * Query parameters that carry a credential: an emailed invite link's token,
+ * under either name the invite page accepts. It lets its holder see the
+ * invitee's details and edit their response.
+ */
+const credentialParams = ["token", "invite"];
+
+const credentialParamPattern = new RegExp(
+  `([?&](?:${credentialParams.join("|")})=)[^&#]*`,
+  "gi",
+);
+
+export function redactUrlCredentials(url: string) {
+  return url.replace(credentialParamPattern, "$1[redacted]");
 }
 
 const emailPattern = /[^\s@]+@[^\s@]+\.[^\s@]+/g;

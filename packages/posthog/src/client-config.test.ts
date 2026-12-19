@@ -5,8 +5,10 @@ import {
   isInInviteReplaySample,
   isInReplaySample,
   maskEmails,
+  maskReplayAttribute,
   maskReplayText,
   REPLAY_SAMPLE_PERCENT,
+  redactUrlCredentials,
 } from "./client-config";
 
 describe("getPostHogInitOptions", () => {
@@ -138,6 +140,45 @@ describe("maskReplayText", () => {
   it("masks only email addresses elsewhere", () => {
     expect(maskReplayText("Signed in as jessie@example.com", "/polls")).toBe(
       `Signed in as ${"*".repeat(18)}`,
+    );
+  });
+});
+
+describe("maskReplayAttribute", () => {
+  it("masks text attributes on the invite page", () => {
+    expect(
+      maskReplayAttribute(
+        "aria-label",
+        "Delete Jessie's comment",
+        "/invite/abc123",
+      ),
+    ).toBe("****** ******** *******");
+  });
+
+  it("leaves attributes that do not carry text alone", () => {
+    expect(maskReplayAttribute("class", "flex gap-2", "/invite/abc123")).toBe(
+      "flex gap-2",
+    );
+  });
+});
+
+describe("redactUrlCredentials", () => {
+  it("redacts invite tokens under either name", () => {
+    expect(
+      redactUrlCredentials(
+        "https://app.rallly.co/invite/abc?token=s3cret&utm_source=email#top",
+      ),
+    ).toBe(
+      "https://app.rallly.co/invite/abc?token=[redacted]&utm_source=email#top",
+    );
+    expect(redactUrlCredentials("/invite/abc?x=1&invite=s3cret")).toBe(
+      "/invite/abc?x=1&invite=[redacted]",
+    );
+  });
+
+  it("leaves URLs without a credential unchanged", () => {
+    expect(redactUrlCredentials("https://app.rallly.co/invite/abc")).toBe(
+      "https://app.rallly.co/invite/abc",
     );
   });
 });
