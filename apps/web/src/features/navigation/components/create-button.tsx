@@ -6,16 +6,10 @@ import { PlusIcon } from "lucide-react";
 import { Link } from "@/components/link";
 import { Trans, useTranslation } from "@/i18n/client";
 
-// The app-wide create action. Ghost matches SearchButton beside it in the
-// sidebar; primary is the page header's call to action on phones. Polls are
-// the only type today; this becomes a menu trigger once there is a choice.
-export function CreateButton({
-  className,
-  variant = "ghost",
-}: {
-  className?: string;
-  variant?: "ghost" | "primary";
-}) {
+// The app-wide create action, styled like SearchButton beside it in the
+// sidebar. Polls are the only type today; this becomes a menu trigger once
+// there is a choice.
+export function CreateButton({ className }: { className?: string }) {
   const { t } = useTranslation();
   return (
     <Tooltip>
@@ -25,9 +19,9 @@ export function CreateButton({
             href="/new"
             aria-label={t("create", { defaultValue: "Create" })}
             className={buttonVariants({
-              variant,
+              variant: "ghost",
               size: "icon",
-              className: cn(variant === "ghost" && "rounded-full", className),
+              className: cn("rounded-full", className),
             })}
           />
         }
