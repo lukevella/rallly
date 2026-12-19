@@ -90,14 +90,13 @@ export function BallotVotePickerTrigger({
       }
       tabIndex={tabStop ? 0 : -1}
       onKeyDown={(event) => {
-        if (event.altKey || event.ctrlKey || event.metaKey) return;
-        if (
-          !event.shiftKey &&
-          (event.key === "ArrowUp" || event.key === "ArrowDown")
-        ) {
+        // Up and down never open the menu, modified or not; the ballot moves
+        // between rows with the unmodified ones.
+        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
           event.preventBaseUIHandler();
           return;
         }
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
         const choice = choiceForKey(event.key, allowTentativeVotes);
         if (!choice) return;
         event.preventDefault();
