@@ -1,6 +1,5 @@
 @import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
-@import "@ui-sdk/core/web.css" layer(components);
 @import "@rallly/tailwind-config";
 
 /* Any app specific overrides will go here */
