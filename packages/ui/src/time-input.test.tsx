@@ -64,12 +64,31 @@ describe("TimeInput", () => {
     expect(screen.getByRole("group", { name: "Start time" })).toBeTruthy();
   });
 
+  it("marks every segment invalid when isInvalid is set", () => {
+    render(<TimeInput aria-label="Start time" value="14:30" isInvalid />);
+    for (const segment of screen.getAllByRole("spinbutton")) {
+      expect(segment.getAttribute("aria-invalid")).toBe("true");
+    }
+  });
+
+  it("keeps a cleared segment empty until it is filled again", async () => {
+    const onChange = vi.fn();
+    const { user, hour, value } = setup("14:30", 24, onChange);
+    await user.click(hour);
+    await user.keyboard("{Delete}");
+    expect((hour as HTMLInputElement).value).toBe("");
+    await user.keyboard("09");
+    expect(onChange).toHaveBeenLastCalledWith("09:30");
+    expect(value()).toBe("09:30");
+  });
+
   it("does not call onChange while a segment is empty", async () => {
     const onChange = vi.fn();
     const { user, hour } = setup("14:30", 24, onChange);
     await user.click(hour);
     await user.keyboard("{Delete}");
     expect(onChange).not.toHaveBeenCalled();
+    expect(hour?.getAttribute("aria-valuenow")).toBeNull();
   });
 });
 

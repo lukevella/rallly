@@ -1,6 +1,10 @@
 "use client";
 
-import { TimeInput as TimeInputPrimitive } from "@ui-sdk/react/time-input";
+import {
+  TimeInput as TimeInputPrimitive,
+  TimeInputSegment,
+} from "@ui-sdk/react/time-input";
+import * as React from "react";
 
 import { cn } from "./lib/utils";
 
@@ -37,10 +41,21 @@ function TimeInput({
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
 }: TimeInputProps) {
+  // onChange only reports complete times, so the caller's value never becomes
+  // null while someone clears a segment. Show the field as empty until they
+  // complete it again or the caller's value changes.
+  const [isCleared, setIsCleared] = React.useState(false);
+  const [previousValue, setPreviousValue] = React.useState(value);
+  if (value !== previousValue) {
+    setPreviousValue(value);
+    setIsCleared(false);
+  }
+
   return (
     <TimeInputPrimitive
-      value={value}
+      value={isCleared ? null : value}
       onValueChange={(next) => {
+        setIsCleared(next === null);
         if (next) {
           onChange?.(next.slice(0, 5));
         }
@@ -69,7 +84,21 @@ function TimeInput({
         "[&_[data-slot=time-input-segment][data-type=dayPeriod]]:field-sizing-content [&_[data-slot=time-input-segment][data-type=dayPeriod]]:w-auto [&_[data-slot=time-input-segment][data-type=dayPeriod]]:min-w-[calc(2ch+4px)]",
         className,
       )}
-    />
+    >
+      {({ segments }) =>
+        segments.map((segment) =>
+          segment.editable ? (
+            <TimeInputSegment
+              key={segment.key}
+              segment={segment}
+              aria-invalid={isInvalid || undefined}
+            />
+          ) : (
+            <TimeInputSegment key={segment.key} segment={segment} />
+          ),
+        )
+      }
+    </TimeInputPrimitive>
   );
 }
 
