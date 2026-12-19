@@ -1267,7 +1267,7 @@ export function AccessibleBallot({
       id="main-content"
       tabIndex={-1}
       className={cn(
-        "flex w-full flex-1 flex-col gap-1.5 lg:grid lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] lg:items-stretch",
+        "flex w-full flex-1 flex-col gap-3 lg:grid lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:gap-1.5",
         // The card takes this width: the full one for the answers, and only what
         // the form or the thanks need after that. Its height is the screen's,
         // up to that width, and fixed so nothing inside resizes it: the
@@ -1382,7 +1382,7 @@ export function AccessibleBallot({
           on a phone, beside them from lg. */}
       <div
         className={cn(
-          "flex min-w-0 flex-col gap-1.5 lg:col-start-2 lg:min-h-0",
+          "flex min-w-0 flex-col gap-3 lg:col-start-2 lg:min-h-0 lg:gap-1.5",
           showThanks && "max-lg:flex-1",
         )}
       >
