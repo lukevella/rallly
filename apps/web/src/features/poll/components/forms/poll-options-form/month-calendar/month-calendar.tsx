@@ -390,7 +390,12 @@ const MonthCalendar: React.FunctionComponent<DateTimePickerProps> = ({
                                   value={option.start}
                                   timeZone={timeZone}
                                   onChange={(newStart) => {
-                                    // replace enter with updated start time
+                                    // Moving a slot keeps its own length, even when
+                                    // new slots use a different duration.
+                                    const minutes = wallTimeDiffInMinutes(
+                                      option.start,
+                                      option.end,
+                                    );
                                     onChange([
                                       ...options.slice(0, index),
                                       {
@@ -398,13 +403,12 @@ const MonthCalendar: React.FunctionComponent<DateTimePickerProps> = ({
                                         start: newStart,
                                         end: addMinutesToWallTime(
                                           newStart,
-                                          slotDuration,
+                                          minutes,
                                         ),
                                       },
                                       ...options.slice(index + 1),
                                     ]);
                                     onNavigate(navigationDateOf(newStart));
-                                    onChangeDuration(slotDuration);
                                   }}
                                 />
                                 <MinusIcon className="size-4 shrink-0 text-muted-foreground" />
