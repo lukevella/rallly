@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -19,9 +18,9 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { deleteContactGroupAction } from "../actions";
 import { ContactGroupFormDialog } from "./contact-group-form-dialog";
 
@@ -36,27 +35,33 @@ export function ContactGroupActions({
   const { t } = useTranslation();
   const renameDialog = useDialog();
   const deleteDialog = useDialog();
-  const deleteGroup = useMutation(
-    mutationOptions(deleteContactGroupAction, {
-      onSuccess: (result) => {
-        if (!result.ok && result.reason === "space_changed") {
-          toast.error(
-            t("contactGroupSpaceChanged", {
-              defaultValue:
-                "You switched to another space. Nothing was changed.",
-            }),
-          );
-          return;
-        }
-        toast.success(
-          t("contactGroupDeleted", { defaultValue: "Group deleted" }),
+  const deleteGroup = useSafeAction(deleteContactGroupAction);
+
+  // Handled at the call site, not in hook callbacks: deleting the group can
+  // unmount this component before the hook's callbacks run.
+  const handleDelete = async () => {
+    try {
+      const result = await deleteGroup.executeOrThrow({
+        spaceId,
+        id: group.id,
+      });
+      if (!result.ok && result.reason === "space_changed") {
+        toast.error(
+          t("contactGroupSpaceChanged", {
+            defaultValue: "You switched to another space. Nothing was changed.",
+          }),
         );
-      },
-      onSettled: () => {
-        deleteDialog.dismiss();
-      },
-    }),
-  );
+        return;
+      }
+      toast.success(
+        t("contactGroupDeleted", { defaultValue: "Group deleted" }),
+      );
+    } catch {
+      // useSafeAction reports the error
+    } finally {
+      deleteDialog.dismiss();
+    }
+  };
 
   return (
     <>
@@ -112,7 +117,7 @@ export function ContactGroupActions({
             <Button
               variant="destructive"
               loading={deleteGroup.isPending}
-              onClick={() => deleteGroup.mutate({ spaceId, id: group.id })}
+              onClick={handleDelete}
             >
               <Trans i18nKey="delete" defaults="Delete" />
             </Button>

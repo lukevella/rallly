@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
@@ -11,10 +10,10 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { FolderMinusIcon, FolderPlusIcon, PlusIcon } from "lucide-react";
 import { useListSelection } from "@/components/list-selection";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { useContactsNavigation, useGetContactSelection } from "../client";
 import {
   addContactsToGroupAction,
@@ -57,10 +56,8 @@ export function ContactsBulkActions({
       ? groups.find(({ id }) => id === groupIds[0])
       : undefined;
   const newGroupDialog = useDialog();
-  const addToGroup = useMutation(mutationOptions(addContactsToGroupAction));
-  const removeFromGroup = useMutation(
-    mutationOptions(removeContactsFromGroupAction),
-  );
+  const addToGroup = useSafeAction(addContactsToGroupAction);
+  const removeFromGroup = useSafeAction(removeContactsFromGroupAction);
   const isPending = addToGroup.isPending || removeFromGroup.isPending;
   const otherGroups = groups.filter(({ id }) => id !== group?.id);
 
@@ -90,7 +87,7 @@ export function ContactsBulkActions({
       return;
     }
     try {
-      const result = await addToGroup.mutateAsync({
+      const result = await addToGroup.executeOrThrow({
         spaceId,
         groupId: target.id,
         selection,
@@ -109,7 +106,7 @@ export function ContactsBulkActions({
         }),
       );
     } catch {
-      // The mutation cache toasts the error
+      // useSafeAction reports the error
     }
   };
 
@@ -119,7 +116,7 @@ export function ContactsBulkActions({
       return;
     }
     try {
-      const result = await removeFromGroup.mutateAsync({
+      const result = await removeFromGroup.executeOrThrow({
         spaceId,
         groupId: current.id,
         selection,
@@ -138,7 +135,7 @@ export function ContactsBulkActions({
         }),
       );
     } catch {
-      // The mutation cache toasts the error
+      // useSafeAction reports the error
     }
   };
 

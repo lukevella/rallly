@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { cn } from "@rallly/ui";
 import { Alert, AlertDescription, AlertTitle } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
@@ -15,7 +14,6 @@ import {
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import {
   AlertTriangleIcon,
   DownloadIcon,
@@ -24,6 +22,7 @@ import {
 import React from "react";
 import { Trans, useTranslation } from "@/i18n/client";
 import { toCsv } from "@/lib/csv";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { importContactsAction } from "../actions";
 import {
   CONTACTS_IMPORT_MAX_FILE_SIZE,
@@ -105,7 +104,7 @@ function ImportContactsForm({
   // Only the file chosen last may set the review: an earlier, larger one can
   // finish reading after it.
   const latestRead = React.useRef(0);
-  const importContacts = useMutation(mutationOptions(importContactsAction));
+  const importContacts = useSafeAction(importContactsAction);
 
   const readFile = async (file: File) => {
     const read = ++latestRead.current;
@@ -157,7 +156,7 @@ function ImportContactsForm({
     }
     setError(null);
     try {
-      const result = await importContacts.mutateAsync({
+      const result = await importContacts.executeOrThrow({
         spaceId,
         contacts: review.contacts,
         groupId: group?.id,
@@ -213,7 +212,7 @@ function ImportContactsForm({
       );
       onDone();
     } catch {
-      // The mutation cache toasts the error
+      // useSafeAction reports the error
     }
   };
 

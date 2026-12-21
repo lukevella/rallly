@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -20,11 +19,11 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useListSelection } from "@/components/list-selection";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { deleteContactAction } from "../actions";
 import {
   addContactsToGroupAction,
@@ -52,10 +51,8 @@ export function ContactActions({
   const newGroupDialog = useDialog();
   const deleteDialog = useDialog();
   const viewedGroupIds = useSearchParams().getAll("group");
-  const addToGroup = useMutation(mutationOptions(addContactsToGroupAction));
-  const removeFromGroup = useMutation(
-    mutationOptions(removeContactsFromGroupAction),
-  );
+  const addToGroup = useSafeAction(addContactsToGroupAction);
+  const removeFromGroup = useSafeAction(removeContactsFromGroupAction);
 
   const toggleGroup = async ({
     groupId,
@@ -72,9 +69,9 @@ export function ContactActions({
       selection: { mode: "some" as const, ids: [contact.id] },
     };
     if (checked) {
-      return addToGroup.mutateAsync(input);
+      return addToGroup.executeOrThrow(input);
     }
-    const result = await removeFromGroup.mutateAsync(input);
+    const result = await removeFromGroup.executeOrThrow(input);
     // In none of the filtered groups any more, the row leaves the list, so it
     // can't stay ticked.
     if (
@@ -87,17 +84,21 @@ export function ContactActions({
     return result;
   };
 
-  const deleteContact = useMutation(
-    mutationOptions(deleteContactAction, {
-      onSuccess: () => {
-        forget(contact.id);
-        toast.success(t("contactDeleted", { defaultValue: "Contact deleted" }));
-      },
-      onSettled: () => {
-        deleteDialog.dismiss();
-      },
-    }),
-  );
+  const deleteContact = useSafeAction(deleteContactAction);
+
+  // Handled at the call site, not in hook callbacks: the deleted row (and
+  // this component with it) can unmount before the hook's callbacks run.
+  const handleDelete = async () => {
+    try {
+      await deleteContact.executeOrThrow({ id: contact.id });
+      forget(contact.id);
+      toast.success(t("contactDeleted", { defaultValue: "Contact deleted" }));
+    } catch {
+      // useSafeAction reports the error
+    } finally {
+      deleteDialog.dismiss();
+    }
+  };
 
   return (
     <>
@@ -166,7 +167,7 @@ export function ContactActions({
             <Button
               variant="destructive"
               loading={deleteContact.isPending}
-              onClick={() => deleteContact.mutate({ id: contact.id })}
+              onClick={handleDelete}
             >
               <Trans i18nKey="delete" defaults="Delete" />
             </Button>

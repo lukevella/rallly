@@ -111,7 +111,7 @@ export function ContactGroupsSubmenu({
           showError(result.reason);
         }
       } catch {
-        // The mutation cache toasts the error
+        // useSafeAction reports the error
       }
     });
   };
