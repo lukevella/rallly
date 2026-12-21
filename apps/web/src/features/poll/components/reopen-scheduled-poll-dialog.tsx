@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
 import {
@@ -12,7 +11,6 @@ import {
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import React from "react";
 import { reopenPollAction } from "@/features/poll/actions";
 import {
@@ -21,6 +19,7 @@ import {
 } from "@/features/poll/limit/client";
 import { NotifyCancellationField } from "@/features/scheduled-event/components/notify-cancellation-field";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 /** Reopens a scheduled poll, which cancels its event. */
 export function ReopenScheduledPollDialog({
@@ -30,29 +29,27 @@ export function ReopenScheduledPollDialog({
   const { t } = useTranslation();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   // The action refreshes the server rendered page, so the new status shows.
-  const reopenPoll = useMutation(
-    mutationOptions(reopenPollAction, {
-      onSuccess: (res) => {
-        props.onOpenChange?.(false);
-        if (!res) {
-          return;
-        }
-        const refusal = getOpenPollLimitRefusal(res);
-        if (refusal) {
-          showOpenPollLimit("reopen", refusal.usage);
-          return;
-        }
-        if (res.ok && res.notificationsFailed) {
-          toast.error(
-            t("reopenScheduledPollNotifyFailed", {
-              defaultValue:
-                "The poll was reopened, but participants couldn't be emailed.",
-            }),
-          );
-        }
-      },
-    }),
-  );
+  const reopenPoll = useSafeAction(reopenPollAction, {
+    onSuccess: ({ data: res }) => {
+      props.onOpenChange?.(false);
+      if (!res) {
+        return;
+      }
+      const refusal = getOpenPollLimitRefusal(res);
+      if (refusal) {
+        showOpenPollLimit("reopen", refusal.usage);
+        return;
+      }
+      if (res.ok && res.notificationsFailed) {
+        toast.error(
+          t("reopenScheduledPollNotifyFailed", {
+            defaultValue:
+              "The poll was reopened, but participants couldn't be emailed.",
+          }),
+        );
+      }
+    },
+  });
   return (
     <Dialog {...props}>
       <DialogContent>
@@ -81,7 +78,7 @@ export function ReopenScheduledPollDialog({
           <Button
             variant="primary"
             loading={reopenPoll.isPending}
-            onClick={() => reopenPoll.mutate({ pollId, notifyParticipants })}
+            onClick={() => reopenPoll.execute({ pollId, notifyParticipants })}
           >
             <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
           </Button>

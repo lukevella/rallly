@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import { DropdownMenuItem } from "@rallly/ui/dropdown-menu";
 import {
@@ -12,12 +11,12 @@ import {
   PopoverTrigger,
 } from "@rallly/ui/popover";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { BellIcon, BellOffIcon } from "lucide-react";
 import { setPollMutedAction } from "@/features/poll/actions";
 import { usePoll } from "@/features/poll/client";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 /**
  * Muting is the owner's preference, so only the owner sees the controls.
@@ -28,9 +27,12 @@ function usePollNotifications() {
   const poll = usePoll();
   const { user, ownsObject } = useUser();
   const { t } = useTranslation();
-  const setPollMuted = useMutation(
-    mutationOptions(setPollMutedAction, {
-      onSuccess: (data, input) => {
+  const { executeOrThrow, isPending } = useSafeAction(setPollMutedAction);
+  // The menu item unmounts as the menu closes, so the result is handled at
+  // the call site: a hook callback would no longer run.
+  const execute = (input: Parameters<typeof executeOrThrow>[0]) => {
+    executeOrThrow(input).then(
+      (data) => {
         if (!data.ok) {
           return;
         }
@@ -44,7 +46,7 @@ function usePollNotifications() {
               action: {
                 label: t("undo", { defaultValue: "Undo" }),
                 onClick: () => {
-                  setPollMuted.mutate({ pollId: input.pollId, muted: false });
+                  execute({ pollId: input.pollId, muted: false });
                 },
               },
             },
@@ -60,13 +62,15 @@ function usePollNotifications() {
           );
         }
       },
-    }),
-  );
+      // useSafeAction reports the error
+      () => {},
+    );
+  };
 
   return {
     poll,
     canManage: !user?.isGuest && ownsObject(poll),
-    setPollMuted,
+    setPollMuted: { execute, isPending },
   };
 }
 
@@ -82,7 +86,7 @@ export function NotificationMenuItem() {
     <DropdownMenuItem
       disabled={setPollMuted.isPending}
       onClick={() => {
-        setPollMuted.mutate({ pollId: poll.id, muted: !poll.muted });
+        setPollMuted.execute({ pollId: poll.id, muted: !poll.muted });
       }}
     >
       {poll.muted ? <BellIcon /> : <BellOffIcon />}
@@ -142,7 +146,7 @@ export function MutedPollMetadata() {
               loading={setPollMuted.isPending}
               disabled={setPollMuted.isPending}
               onClick={() => {
-                setPollMuted.mutate({ pollId: poll.id, muted: false });
+                setPollMuted.execute({ pollId: poll.id, muted: false });
               }}
             >
               <BellIcon data-icon="inline-start" aria-hidden="true" />

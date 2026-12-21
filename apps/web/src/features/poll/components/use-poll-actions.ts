@@ -1,6 +1,4 @@
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import React from "react";
 import { updatePollAction } from "@/features/poll/actions";
@@ -16,6 +14,7 @@ import {
 } from "@/features/poll/participant/actions";
 import { useTranslation } from "@/i18n/client";
 import type { AppErrorCode } from "@/lib/errors/app-error";
+import { useSafeAction } from "@/lib/safe-action/client";
 import type { ParticipantForm } from "./types";
 
 export const normalizeVotes = (
@@ -185,17 +184,22 @@ export const usePollWriteErrorToast = () => {
 export const useUpdatePollMutation = () => {
   const router = useRouter();
   const showPollWriteError = usePollWriteErrorToast();
-  return useMutation(
-    mutationOptions(updatePollAction, {
-      onSuccess: (data) => {
-        if (!data.ok) {
-          showPollWriteError(data.error.code);
-          return;
-        }
-        // The poll is served from the layout's server props; the edit pages
-        // navigate back to it, so the refresh has to precede that navigation.
-        router.refresh();
-      },
-    }),
+  const { executeOrThrow, isPending } = useSafeAction(updatePollAction);
+  // Handled here rather than in a hook callback so it runs before the
+  // caller's own handling of the result.
+  const updatePoll = React.useCallback(
+    async (input: Parameters<typeof executeOrThrow>[0]) => {
+      const data = await executeOrThrow(input);
+      if (!data.ok) {
+        showPollWriteError(data.error.code);
+        return data;
+      }
+      // The poll is served from the layout's server props; the edit pages
+      // navigate back to it, so the refresh has to precede that navigation.
+      router.refresh();
+      return data;
+    },
+    [executeOrThrow, router, showPollWriteError],
   );
+  return { executeOrThrow: updatePoll, isPending };
 };

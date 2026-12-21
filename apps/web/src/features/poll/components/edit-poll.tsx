@@ -209,7 +209,9 @@ export function EditPoll({
   const form = useForm<NewEventData>({ defaultValues });
 
   const onSubmit = form.handleSubmit((data) => {
-    const input: Parameters<typeof update.mutate>[0] = { pollId: poll.id };
+    const input: Parameters<typeof update.executeOrThrow>[0] = {
+      pollId: poll.id,
+    };
 
     // Compared against the starting values rather than dirtyFields: the
     // Remove buttons clear a field with setValue, which doesn't mark it dirty.
@@ -253,13 +255,15 @@ export function EditPoll({
     }
 
     const submit = () => {
-      update.mutate(input, {
-        onSuccess: (res) => {
+      update.executeOrThrow(input).then(
+        (res) => {
           if (res.ok) {
             router.push(returnHref);
           }
         },
-      });
+        // useSafeAction reports the error
+        () => {},
+      );
     };
 
     const deletesVotedOptions = dateChanges?.optionsToDelete.some(

@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
 import {
@@ -13,11 +12,11 @@ import {
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { isNavigationError } from "next-safe-action";
 
 import { deletePollAction } from "@/features/poll/actions";
 import { Trans } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export function DeletePollDialog({
   pollId,
@@ -31,11 +30,9 @@ export function DeletePollDialog({
   redirectTo?: "/polls";
   onDeleted?: () => void;
 }) {
-  // Settled in mutation options, not per-call callbacks: refreshing a list
-  // can unmount this dialog before those callbacks would run.
-  const deletePoll = useMutation(
-    mutationOptions(deletePollAction, { onSuccess: () => onDeleted?.() }),
-  );
+  // Settled at the call site, not in a hook callback: refreshing a list can
+  // unmount this dialog before a hook callback would run.
+  const deletePoll = useSafeAction(deletePollAction);
 
   return (
     <Dialog {...props}>
@@ -62,7 +59,8 @@ export function DeletePollDialog({
             render={<Button variant="destructive" />}
             onClick={() => {
               const deleted = deletePoll
-                .mutateAsync({ pollId, redirectTo })
+                .executeOrThrow({ pollId, redirectTo })
+                .then(() => onDeleted?.())
                 .catch((error) => {
                   // A redirect means the poll is gone and Next.js is leaving the page
                   if (isNavigationError(error)) return;

@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { cn, passwordManagerIgnoreProps } from "@rallly/ui";
 import { Autocomplete, AutocompleteInput } from "@rallly/ui/autocomplete";
@@ -20,7 +19,7 @@ import {
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
-import { keepPreviousData, useMutation } from "@tanstack/react-query";
+import { keepPreviousData } from "@tanstack/react-query";
 import {
   DownloadIcon,
   FileSpreadsheetIcon,
@@ -52,6 +51,7 @@ import type {
 import type { PollStatus } from "@/features/poll/schema";
 import { Trans, useTranslation } from "@/i18n/client";
 import { toCsv } from "@/lib/csv";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { trpc } from "@/trpc/client";
 
@@ -259,95 +259,93 @@ function InviteByEmailForm({
 
   const isOverAllowance = remaining !== null && sendable.length > remaining;
 
-  const sendInvites = useMutation(
-    mutationOptions(sendPollInvitesAction, {
-      onSuccess: (data) => {
-        // The allowance and the responses are the page's server data.
-        router.refresh();
+  const sendInvites = useSafeAction(sendPollInvitesAction, {
+    onSuccess: ({ data }) => {
+      // The allowance and the responses are the page's server data.
+      router.refresh();
 
-        if (!data.ok) {
-          switch (data.reason) {
-            case "freeLimit":
-              // Spent elsewhere while this was open. The refresh brings the
-              // new count, and with it the reason.
-              return;
-            case "dailyLimit":
-              setError(
-                t("inviteDialogDailyLimit", {
-                  defaultValue:
-                    "{remaining, plural, =0 {You can't send any more invites today} one {You can only send 1 more invite today} other {You can only send # more invites today}}",
-                  remaining: data.remaining,
-                }),
-              );
-              return;
-            case "pollClosed":
-              setError(
-                t("shareDialogPollClosed", {
-                  defaultValue: "Reopen the poll to send invites",
-                }),
-              );
-              return;
-            default:
-              setError(
-                t("actionErrorNotFound", {
-                  defaultValue: "The resource was not found",
-                }),
-              );
-              return;
-          }
+      if (!data.ok) {
+        switch (data.reason) {
+          case "freeLimit":
+            // Spent elsewhere while this was open. The refresh brings the
+            // new count, and with it the reason.
+            return;
+          case "dailyLimit":
+            setError(
+              t("inviteDialogDailyLimit", {
+                defaultValue:
+                  "{remaining, plural, =0 {You can't send any more invites today} one {You can only send 1 more invite today} other {You can only send # more invites today}}",
+                remaining: data.remaining,
+              }),
+            );
+            return;
+          case "pollClosed":
+            setError(
+              t("shareDialogPollClosed", {
+                defaultValue: "Reopen the poll to send invites",
+              }),
+            );
+            return;
+          default:
+            setError(
+              t("actionErrorNotFound", {
+                defaultValue: "The resource was not found",
+              }),
+            );
+            return;
         }
+      }
 
-        const failures = new Map(
-          data.results.flatMap(({ email, reason }) =>
-            reason ? [[email, reason] as const] : [],
-          ),
-        );
-        const sentCount = data.results.length - failures.size;
-        if (sentCount > 0) {
-          toast.success(
-            t("inviteDialogSent", {
-              defaultValue:
-                "{count, plural, one {1 invite sent} other {# invites sent}}",
-              count: sentCount,
-            }),
-          );
-        }
-        if (failures.size === 0) {
-          onSent();
-          return;
-        }
-
-        toast.error(
-          t("inviteDialogSomeNotSent", {
+      const failures = new Map(
+        data.results.flatMap(({ email, reason }) =>
+          reason ? [[email, reason] as const] : [],
+        ),
+      );
+      const sentCount = data.results.length - failures.size;
+      if (sentCount > 0) {
+        toast.success(
+          t("inviteDialogSent", {
             defaultValue:
-              "{count, plural, one {1 invite wasn't sent} other {# invites weren't sent}}",
-            count: failures.size,
+              "{count, plural, one {1 invite sent} other {# invites sent}}",
+            count: sentCount,
           }),
         );
-        const attempted = new Set(data.results.map(({ email }) => email));
-        updateRecipients(
-          latestRecipients.current.flatMap((recipient) => {
-            if (!attempted.has(recipient.email)) {
-              return [recipient];
-            }
-            const reason = failures.get(recipient.email);
-            if (!reason) {
-              return [];
-            }
-            return [
-              {
-                ...recipient,
-                failure:
-                  reason === "alreadyInvited" || reason === "alreadyResponded"
-                    ? reason
-                    : ("notSent" as const),
-              },
-            ];
-          }),
-        );
-      },
-    }),
-  );
+      }
+      if (failures.size === 0) {
+        onSent();
+        return;
+      }
+
+      toast.error(
+        t("inviteDialogSomeNotSent", {
+          defaultValue:
+            "{count, plural, one {1 invite wasn't sent} other {# invites weren't sent}}",
+          count: failures.size,
+        }),
+      );
+      const attempted = new Set(data.results.map(({ email }) => email));
+      updateRecipients(
+        latestRecipients.current.flatMap((recipient) => {
+          if (!attempted.has(recipient.email)) {
+            return [recipient];
+          }
+          const reason = failures.get(recipient.email);
+          if (!reason) {
+            return [];
+          }
+          return [
+            {
+              ...recipient,
+              failure:
+                reason === "alreadyInvited" || reason === "alreadyResponded"
+                  ? reason
+                  : ("notSent" as const),
+            },
+          ];
+        }),
+      );
+    },
+  });
 
   const setTooManyError = () => {
     setError(
@@ -483,7 +481,7 @@ function InviteByEmailForm({
       return;
     }
     setError(null);
-    sendInvites.mutate({
+    sendInvites.execute({
       pollId,
       invitees: sendable.map(({ email, name, source }) => ({
         email,

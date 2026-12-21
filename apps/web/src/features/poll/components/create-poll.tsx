@@ -1,5 +1,4 @@
 "use client";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { buttonVariants, cn } from "@rallly/ui";
 import { badgeVariants } from "@rallly/ui/badge";
@@ -15,7 +14,6 @@ import { useDialog } from "@rallly/ui/dialog";
 import { Form } from "@rallly/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { ArrowLeftIcon, CheckIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React from "react";
@@ -48,6 +46,7 @@ import { useUser } from "@/features/user/client";
 import { UserDropdown } from "@/features/user/components/user-dropdown";
 import { Trans, useTranslation } from "@/i18n/client";
 import { wallTimeDiffInMinutes } from "@/lib/datetime/wall-time";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { createSessionStorage } from "@/lib/session-storage";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 
@@ -214,7 +213,7 @@ export const CreatePoll = ({
     onDataRestored: handleDataRestored,
   });
 
-  const makePoll = useMutation(mutationOptions(createPollAction));
+  const makePoll = useSafeAction(createPollAction);
   const showPollWriteError = usePollWriteErrorToast();
 
   // Explain the limit before the organizer fills in a form they can't submit.
@@ -266,7 +265,7 @@ export const CreatePoll = ({
       displayTimeZone: formData?.displayTimeZone ?? null,
     });
     const res = await makePoll
-      .mutateAsync({
+      .executeOrThrow({
         title: title,
         location: formData?.location?.trim(),
         conferencing: toPollConferencing(formData),
@@ -283,7 +282,7 @@ export const CreatePoll = ({
           endDate: option.type === "timeSlot" ? option.end : undefined,
         })),
       })
-      // The provider's mutation cache has already shown the error.
+      // useSafeAction has already shown the error.
       .catch(() => null);
 
     if (!res) {

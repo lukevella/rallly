@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { cn } from "@rallly/ui";
 import { Badge } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
@@ -16,7 +15,6 @@ import { Skeleton } from "@rallly/ui/skeleton";
 import { toast } from "@rallly/ui/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import { shortUrl } from "@rallly/utils/absolute-url";
-import { useMutation } from "@tanstack/react-query";
 import {
   createColumnHelper,
   getCoreRowModel,
@@ -59,6 +57,7 @@ import {
 } from "@/features/poll/limit/client";
 import type { PollClosedReason, PollStatus } from "@/features/poll/schema";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 type PollRow = {
   id: string;
@@ -131,8 +130,8 @@ function PollRowActions({
   const deletePollDialog = useDialog();
   const duplicateDialog = useDialog();
   // The actions refresh the server rendered list and status counts.
-  const closePoll = useMutation(mutationOptions(closePollAction));
-  const reopenPoll = useMutation(mutationOptions(reopenPollAction));
+  const closePoll = useSafeAction(closePollAction);
+  const reopenPoll = useSafeAction(reopenPollAction);
   return (
     <div className="relative z-10 flex items-center gap-x-1">
       <DropdownMenu>
@@ -192,7 +191,7 @@ function PollRowActions({
           {status === "open" && (
             <DropdownMenuItem
               onClick={() => {
-                toast.promise(closePoll.mutateAsync({ pollId: id }), {
+                toast.promise(closePoll.executeOrThrow({ pollId: id }), {
                   loading: <Trans i18nKey="loading" defaults="Loading..." />,
                   success: (
                     <Trans i18nKey="pollClosed" defaults="Poll closed" />
@@ -210,11 +209,11 @@ function PollRowActions({
                 const toastId = toast.loading(
                   <Trans i18nKey="loading" defaults="Loading..." />,
                 );
-                // Settled from the promise, not per-call callbacks: the
-                // action refreshes the list, which can unmount this row
-                // before those callbacks would run.
+                // Settled from the promise, not hook callbacks: the action
+                // refreshes the list, which can unmount this row before
+                // those callbacks would run.
                 reopenPoll
-                  .mutateAsync({ pollId: id })
+                  .executeOrThrow({ pollId: id })
                   .then((res) => {
                     const refusal = res && getOpenPollLimitRefusal(res);
                     if (refusal) {

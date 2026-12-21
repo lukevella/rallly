@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
@@ -11,7 +10,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
-import { useMutation } from "@tanstack/react-query";
 import {
   CircleStopIcon,
   CopyIcon,
@@ -37,6 +35,7 @@ import {
 } from "@/features/poll/limit/client";
 import { pollEventProperties } from "@/features/poll/utils";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 /** The poll admin header's overflow menu. Reads the poll from the poll context. */
 export function PollAdminMenu() {
@@ -49,16 +48,14 @@ export function PollAdminMenu() {
   const reopenScheduledDialog = useDialog();
   // These pages are server rendered; the action refreshes them, so a
   // status change shows.
-  const reopenPoll = useMutation(
-    mutationOptions(reopenPollAction, {
-      onSuccess: (res) => {
-        const refusal = res && getOpenPollLimitRefusal(res);
-        if (refusal) {
-          showOpenPollLimit("reopen", refusal.usage);
-        }
-      },
-    }),
-  );
+  const reopenPoll = useSafeAction(reopenPollAction, {
+    onSuccess: ({ data: res }) => {
+      const refusal = res && getOpenPollLimitRefusal(res);
+      if (refusal) {
+        showOpenPollLimit("reopen", refusal.usage);
+      }
+    },
+  });
 
   return (
     <>
@@ -135,7 +132,7 @@ export function PollAdminMenu() {
           ) : null}
           {poll.status === "closed" ? (
             <DropdownMenuItem
-              onClick={() => reopenPoll.mutate({ pollId: poll.id })}
+              onClick={() => reopenPoll.execute({ pollId: poll.id })}
             >
               <PlayIcon />
               <Trans i18nKey="reopenPoll" defaults="Reopen poll" />

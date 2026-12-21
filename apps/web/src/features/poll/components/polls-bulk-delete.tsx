@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -13,7 +12,6 @@ import {
   useDialog,
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { Trash2Icon } from "lucide-react";
 import React from "react";
 import {
@@ -21,6 +19,7 @@ import {
   useListSelection,
 } from "@/components/list-selection";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { deletePollsAction } from "../actions";
 import { POLLS_BULK_DELETE_MAX_IDS } from "../constants";
 import type { DeletePollsInput, PollStatus } from "../schema";
@@ -62,49 +61,46 @@ export function PollsBulkDelete({
     countChanged?: boolean;
   } | null>(null);
 
-  const deletePolls = useMutation(
-    mutationOptions(deletePollsAction, {
-      onSuccess: (result) => {
-        if (!result.ok && result.reason === "count_changed") {
-          const { count } = result;
-          setConfirming((current) =>
-            current?.input.mode === "all"
-              ? {
-                  input: { ...current.input, confirmedCount: count },
-                  count,
-                  countChanged: true,
-                }
-              : current,
-          );
-          return;
-        }
+  const deletePolls = useSafeAction(deletePollsAction, {
+    onSuccess: ({ data: result }) => {
+      if (!result.ok && result.reason === "count_changed") {
+        const { count } = result;
+        setConfirming((current) =>
+          current?.input.mode === "all"
+            ? {
+                input: { ...current.input, confirmedCount: count },
+                count,
+                countChanged: true,
+              }
+            : current,
+        );
+        return;
+      }
 
-        dialog.dismiss();
-        clear();
+      dialog.dismiss();
+      clear();
 
-        if (!result.ok) {
-          toast.error(
-            t("pollsDeleteSpaceChanged", {
-              defaultValue:
-                "You switched to another space. Nothing was deleted.",
-            }),
-          );
-          return;
-        }
-
-        toast.success(
-          t("pollsDeleted", {
-            defaultValue:
-              "{count, plural, one {1 poll deleted} other {# polls deleted}}",
-            count: result.count,
+      if (!result.ok) {
+        toast.error(
+          t("pollsDeleteSpaceChanged", {
+            defaultValue: "You switched to another space. Nothing was deleted.",
           }),
         );
-      },
-      onError: () => {
-        dialog.dismiss();
-      },
-    }),
-  );
+        return;
+      }
+
+      toast.success(
+        t("pollsDeleted", {
+          defaultValue:
+            "{count, plural, one {1 poll deleted} other {# polls deleted}}",
+          count: result.count,
+        }),
+      );
+    },
+    onError: () => {
+      dialog.dismiss();
+    },
+  });
 
   return (
     <>
@@ -205,7 +201,7 @@ export function PollsBulkDelete({
               disabled={deletePolls.isPending}
               onClick={() => {
                 if (confirming) {
-                  deletePolls.mutate(confirming.input);
+                  deletePolls.execute(confirming.input);
                 }
               }}
             >

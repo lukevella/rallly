@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import type { DialogProps } from "@rallly/ui/dialog";
 import {
   Dialog,
@@ -9,7 +8,6 @@ import {
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { ContactGroupNameForm } from "@/features/contact/group/components/contact-group-form-dialog";
 import { ContactGroupsSubmenu } from "@/features/contact/group/components/contact-groups-submenu";
 import {
@@ -19,6 +17,7 @@ import {
 } from "@/features/poll/participant/actions";
 import type { ParticipantContactGroups } from "@/features/poll/participant/types";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 /**
  * The contact groups a participant is in, ticked and unticked from their
@@ -37,11 +36,9 @@ export function ParticipantContactGroupsSubmenu({
   onNewGroup: () => void;
 }) {
   const { t } = useTranslation();
-  const addToGroup = useMutation(
-    mutationOptions(addParticipantToContactGroupAction),
-  );
-  const removeFromGroup = useMutation(
-    mutationOptions(removeParticipantFromContactGroupAction),
+  const addToGroup = useSafeAction(addParticipantToContactGroupAction);
+  const removeFromGroup = useSafeAction(
+    removeParticipantFromContactGroupAction,
   );
   const groupIds = contactGroups?.groupIdsByParticipant[participantId];
 
@@ -56,9 +53,12 @@ export function ParticipantContactGroupsSubmenu({
       groupIds={groupIds}
       onToggle={async ({ groupId, checked }) => {
         if (!checked) {
-          return removeFromGroup.mutateAsync({ participantId, groupId });
+          return removeFromGroup.executeOrThrow({ participantId, groupId });
         }
-        const result = await addToGroup.mutateAsync({ participantId, groupId });
+        const result = await addToGroup.executeOrThrow({
+          participantId,
+          groupId,
+        });
         // The tick shows the group; that they were saved too is news.
         if (result.ok && result.created) {
           toast.success(
@@ -81,9 +81,7 @@ export function NewParticipantContactGroupDialog({
   ...dialogProps
 }: DialogProps & { participantId: string }) {
   const { t } = useTranslation();
-  const createGroup = useMutation(
-    mutationOptions(createParticipantContactGroupAction),
-  );
+  const createGroup = useSafeAction(createParticipantContactGroupAction);
 
   return (
     <Dialog {...dialogProps}>
@@ -99,7 +97,7 @@ export function NewParticipantContactGroupDialog({
           }
           isPending={createGroup.isPending}
           onSubmit={async (name) => {
-            const result = await createGroup.mutateAsync({
+            const result = await createGroup.executeOrThrow({
               participantId,
               name,
             });
