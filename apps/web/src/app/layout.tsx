@@ -44,7 +44,9 @@ async function loadData(locale: string) {
   const [brandingConfig, instancePolicy, { i18n }] = await Promise.all([
     getInstanceBrandingConfig(),
     loadInstancePolicy(),
-    initI18next({ lng: locale }),
+    // Only what every route needs. The rest comes from AppProviders, which
+    // the invite route leaves out.
+    initI18next({ lng: locale, ns: "invite" }),
   ]);
 
   return {

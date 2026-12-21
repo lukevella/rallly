@@ -81,7 +81,7 @@ async function PageContent({ params, searchParams }: PageProps) {
       loadInstanceBranding(),
       loadInstancePolicy(),
       loadOptionalInviteViewerAccess(urlId),
-      getTranslation(),
+      getTranslation("invite"),
       loadVoteComments(urlId),
     ]),
   );

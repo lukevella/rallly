@@ -12,13 +12,15 @@ export function InviteHelpSheet({
   pollId: string;
   children: React.ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
 
   return (
     <InviteSheet
       label={t("inviteNavHelp", { defaultValue: "Help" })}
       icon={<CircleHelpIcon />}
-      title={<Trans i18nKey="inviteHelpTitle" defaults="How to vote" />}
+      title={
+        <Trans ns="invite" i18nKey="inviteHelpTitle" defaults="How to vote" />
+      }
       className="sm:max-w-xl"
       onOpen={() =>
         posthog?.capture("poll_vote:help_open", { poll_id: pollId })

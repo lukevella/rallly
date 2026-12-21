@@ -10,7 +10,7 @@ export function BallotResponseOptions({
 }: {
   allowTentativeVotes: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const headingId = React.useId();
   const options = [
     { type: "yes" as const, label: t("yes", { defaultValue: "Yes" }) },
@@ -29,7 +29,11 @@ export function BallotResponseOptions({
     // Fixed labels: readable in session replays
     <div data-replay-unmask="">
       <h2 id={headingId} className="font-normal text-muted-foreground text-sm">
-        <Trans i18nKey="responseOptions" defaults="Response options" />
+        <Trans
+          ns="invite"
+          i18nKey="responseOptions"
+          defaults="Response options"
+        />
       </h2>
       <ul
         aria-labelledby={headingId}

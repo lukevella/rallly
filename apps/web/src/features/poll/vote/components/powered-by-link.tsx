@@ -31,7 +31,7 @@ export function PoweredByLink({
         });
       }}
     >
-      <Trans i18nKey="poweredBy" defaults="Powered by" />
+      <Trans ns="invite" i18nKey="poweredBy" defaults="Powered by" />
       <LogoWordmark aria-hidden="true" className="h-3.5 w-auto" />
       <span className="sr-only"> {DEFAULT_APP_NAME}</span>
     </Link>

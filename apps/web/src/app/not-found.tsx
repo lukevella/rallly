@@ -11,7 +11,7 @@ import { isMaintenanceModeEnabled } from "@/lib/maintenance";
 
 export default async function NotFoundPage() {
   const [{ t }, footerLinks] = await Promise.all([
-    getTranslation(),
+    getTranslation("invite"),
     // Missing assets get here without passing the proxy, so in maintenance
     // mode this page has to render while the database is unreachable.
     isMaintenanceModeEnabled() ? [] : loadFooterLinks(),

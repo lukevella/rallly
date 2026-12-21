@@ -74,7 +74,7 @@ export function BallotBarOption({
   /** Makes the count open who answered what. Ignored on a row that is itself a button. */
   breakdown?: React.ComponentProps<typeof BallotCount>["breakdown"];
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const answer = {
     yes: t("yes", { defaultValue: "Yes" }),
     ifNeedBe: t("ifNeedBe", { defaultValue: "If need be" }),

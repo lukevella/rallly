@@ -26,6 +26,7 @@ export function VoteSummary({
         <span className="flex items-center gap-2">
           <VoteIcon type="yes" />
           <Trans
+            ns="invite"
             i18nKey="voteSummaryAvailable"
             defaults="{availableCount} of {total} available"
             values={{ availableCount, total: votes.length }}
@@ -35,6 +36,7 @@ export function VoteSummary({
         <span className="flex items-center gap-2">
           <VoteIcon type="no" />
           <Trans
+            ns="invite"
             i18nKey="voteSummaryNotAvailable"
             defaults="You're not available"
           />
@@ -44,6 +46,7 @@ export function VoteSummary({
         <span className="flex items-center gap-2">
           <VoteIcon type="ifNeedBe" />
           <Trans
+            ns="invite"
             i18nKey="voteSummaryIfNeedBe"
             defaults="{count} if need be"
             values={{ count: ifNeedBeCount }}

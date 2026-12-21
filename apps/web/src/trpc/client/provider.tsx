@@ -33,7 +33,7 @@ function isAbortError(error: TRPCClientError<AppRouter>) {
 }
 
 export function TRPCProvider(props: { children: React.ReactNode }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const [queryClient] = React.useState(() => {
     function showNetworkErrorToast() {
       toast.error(

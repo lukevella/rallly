@@ -37,7 +37,7 @@ export function TimeZoneList({
   timeZone: string;
   onSelect: (timeZone: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const [query, setQuery] = React.useState("");
 
   const selected = toRuntimeCanonicalIanaId(timeZone);
@@ -63,6 +63,7 @@ export function TimeZoneList({
       <CommandList className="p-1">
         <CommandEmpty>
           <Trans
+            ns="invite"
             i18nKey="timeZoneSelect__noOption"
             defaults="No option found"
           />

@@ -69,7 +69,7 @@ export function OptionDateHeader({
           </p>
         ) : (
           <p className="text-muted-foreground text-xs">
-            <Trans i18nKey="allDay" defaults="All day" />
+            <Trans ns="invite" i18nKey="allDay" defaults="All day" />
           </p>
         )}
       </div>

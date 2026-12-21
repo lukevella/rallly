@@ -28,7 +28,7 @@ export function AddToCalendarButton({
       <DropdownMenuTrigger
         render={<Button size={size} className={className} />}
       >
-        <Trans i18nKey="addToCalendar" defaults="Add to calendar" />
+        <Trans ns="invite" i18nKey="addToCalendar" defaults="Add to calendar" />
         <ChevronDownIcon data-icon="inline-end" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="min-w-(--anchor-width)">
