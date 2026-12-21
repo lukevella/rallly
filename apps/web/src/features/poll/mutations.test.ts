@@ -26,7 +26,7 @@ const {
   const mockFindFirst = vi.fn();
   const mockUpdate = vi.fn();
   const mockCreate = vi.fn();
-  const mockActivityCreateMany = vi.fn();
+  const mockActivityCreateMany = vi.fn().mockResolvedValue({ count: 1 });
   const client = {
     poll: {
       updateMany: mockUpdateMany,
