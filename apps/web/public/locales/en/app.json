@@ -111,6 +111,7 @@
   "ballotHidePastTimes": "Hide past times",
   "ballotShowBreakdown": "{count} available, show who answered",
   "ballotShowPastTimes": "Show past times",
+  "ballotTapAgainHint": "Tap again for if need be",
   "ballotVotePickerAnswer": "Your answer: {answer}",
   "ballotVotePickerNoAnswer": "Not answered",
   "banned": "Banned",
