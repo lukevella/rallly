@@ -147,29 +147,37 @@ function isPropertyAccess(node, objectName, propertyName) {
 }
 
 /**
+ * Looks through wrappers that only change the type: `satisfies`, `as`,
+ * parentheses and `!`.
+ */
+function unwrapExpression(node) {
+  let expression = node;
+  while (
+    expression &&
+    (ts.isSatisfiesExpression(expression) ||
+      ts.isAsExpression(expression) ||
+      ts.isParenthesizedExpression(expression) ||
+      ts.isNonNullExpression(expression))
+  ) {
+    expression = expression.expression;
+  }
+  return expression;
+}
+
+/**
  * The span name of an applied `Effect.fn("<span>")(...)`, or undefined when
- * the initializer is anything else. Wrappers that only change the type
- * (`satisfies`, `as`, parentheses, `!`) are looked through.
+ * the initializer is anything else. Type-only wrappers around the applied
+ * call or around the `Effect.fn("<span>")` factory are looked through.
  */
 function effectFnSpanName(initializer) {
-  let applied = initializer;
-  while (
-    applied &&
-    (ts.isSatisfiesExpression(applied) ||
-      ts.isAsExpression(applied) ||
-      ts.isParenthesizedExpression(applied) ||
-      ts.isNonNullExpression(applied))
-  ) {
-    applied = applied.expression;
-  }
-  if (
-    !applied ||
-    !ts.isCallExpression(applied) ||
-    !ts.isCallExpression(applied.expression)
-  ) {
+  const applied = unwrapExpression(initializer);
+  if (!applied || !ts.isCallExpression(applied)) {
     return undefined;
   }
-  const call = applied.expression;
+  const call = unwrapExpression(applied.expression);
+  if (!ts.isCallExpression(call)) {
+    return undefined;
+  }
   const [spanName] = call.arguments;
   if (
     isPropertyAccess(call.expression, "Effect", "fn") &&
