@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import { Effect } from "effect";
 import { createContact } from "@/features/contact/mutations";
+import { Database } from "@/lib/effect/db";
 import { createUserInDb, loginWithEmail } from "./test-utils";
 
 const runId = Date.now().toString(36);
@@ -452,6 +453,7 @@ test("a group takes up to 100 contacts, all or none", async ({ page }) => {
         }).pipe(
           Effect.as(true),
           Effect.catchTag("ContactGroupFullError", () => Effect.succeed(false)),
+          Effect.provide(Database.layer(() => prisma)),
         ),
       ),
     ),

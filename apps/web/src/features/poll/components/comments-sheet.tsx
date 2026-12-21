@@ -50,14 +50,14 @@ import {
   useRole,
 } from "@/features/poll/client";
 import {
-  useAddComment,
-  useDeleteComment,
-} from "@/features/poll/components/mutations";
-import {
   Participant,
   ParticipantName,
 } from "@/features/poll/components/participant";
 import TruncatedLinkify from "@/features/poll/components/truncated-linkify";
+import {
+  useAddComment,
+  useDeleteComment,
+} from "@/features/poll/components/use-poll-actions";
 import {
   MAX_COMMENT_AUTHOR_NAME_LENGTH,
   MAX_COMMENT_LENGTH,

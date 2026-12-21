@@ -4,6 +4,7 @@ import { prisma } from "@rallly/database";
 import { Effect } from "effect";
 import { createPollFromForm } from "@/features/poll/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
+import { Database } from "@/lib/effect/db";
 import { LoginPage } from "./login-page";
 import { NewPollPage } from "./new-poll-page";
 import {
@@ -72,7 +73,7 @@ function makePoll({
         title: "Over the limit",
         options: [{ startDate: "2099-01-01" }],
       },
-    }),
+    }).pipe(Effect.provide(Database.layer(() => prisma))),
   );
 }
 

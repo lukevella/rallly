@@ -114,6 +114,7 @@ export function BallotCount({
         {content}
         <span className="sr-only">
           <Trans
+            ns="invite"
             i18nKey="ballotShowBreakdown"
             defaults="{count} available, show who answered"
             values={{ count: value }}
@@ -128,6 +129,7 @@ export function BallotCount({
       {content}
       <span className="sr-only">
         <Trans
+          ns="invite"
           i18nKey="ballotAvailableCount"
           defaults="{count} available"
           values={{ count: value }}

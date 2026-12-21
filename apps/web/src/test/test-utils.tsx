@@ -26,7 +26,7 @@ function TestWrapper({ children, locale = "en" }: TestWrapperProps) {
 
   // Initialize synchronously for tests
   i18n.init({
-    ...getOptions(locale),
+    ...getOptions(locale, ["app", "invite"]),
     react: {
       useSuspense: false, // Important for tests
     },

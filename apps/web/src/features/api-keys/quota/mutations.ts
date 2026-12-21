@@ -5,7 +5,12 @@ import { createLogger } from "@rallly/logger";
 import { Cause, Effect } from "effect";
 import { queueEmails } from "@/features/email-queue/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
-import { DatabaseError, fromPrisma } from "@/lib/effect/db";
+import {
+  DatabaseError,
+  fromPrisma,
+  Transaction,
+  transaction,
+} from "@/lib/effect/db";
 import { getQuotaWarningLevel, startOfUtcMonth, toMonthKey } from "./utils";
 
 const logger = createLogger("api-poll-quota");
@@ -107,15 +112,19 @@ export const queueApiPollQuotaWarning = Effect.fn(
     const period = startOfUtcMonth(now);
     const where = { spaceId, resource: "api_poll" as const, period };
 
-    yield* fromPrisma(() =>
-      prisma.$transaction(async (tx) => {
+    yield* transaction(
+      Effect.gen(function* () {
+        const tx = yield* Transaction;
+
         // Another request can release a slot between this request's
         // reservation and now, so the level comes from the stored count, not
         // the reserved one.
-        const usage = await tx.spaceUsage.findUnique({
-          where: { spaceId_resource_period: where },
-          select: { count: true },
-        });
+        const usage = yield* fromPrisma(() =>
+          tx.spaceUsage.findUnique({
+            where: { spaceId_resource_period: where },
+            select: { count: true },
+          }),
+        );
         const level = usage
           ? getQuotaWarningLevel({ count: usage.count, limit })
           : null;
@@ -126,33 +135,39 @@ export const queueApiPollQuotaWarning = Effect.fn(
 
         // Conditional on the column being unset, so concurrent reservations
         // crossing the same level still warn only once.
-        const { count: claimed } = await tx.spaceUsage.updateMany({
-          where:
-            level === "at_limit"
-              ? { ...where, atLimitWarnedAt: null }
-              : { ...where, nearLimitWarnedAt: null },
-          data:
-            level === "at_limit"
-              ? { atLimitWarnedAt: now }
-              : { nearLimitWarnedAt: now },
-        });
+        const { count: claimed } = yield* fromPrisma(() =>
+          tx.spaceUsage.updateMany({
+            where:
+              level === "at_limit"
+                ? { ...where, atLimitWarnedAt: null }
+                : { ...where, nearLimitWarnedAt: null },
+            data:
+              level === "at_limit"
+                ? { atLimitWarnedAt: now }
+                : { nearLimitWarnedAt: now },
+          }),
+        );
         if (claimed === 0) {
           return;
         }
         if (level === "at_limit") {
           // A count that drops back below the limit after a released slot
           // must not send a near limit warning after this one.
-          await tx.spaceUsage.updateMany({
-            where: { ...where, nearLimitWarnedAt: null },
-            data: { nearLimitWarnedAt: now },
-          });
+          yield* fromPrisma(() =>
+            tx.spaceUsage.updateMany({
+              where: { ...where, nearLimitWarnedAt: null },
+              data: { nearLimitWarnedAt: now },
+            }),
+          );
         }
 
-        const space = await tx.space.findUniqueOrThrow({
-          where: { id: spaceId },
-          select: { ownerId: true },
-        });
-        await queueEmails(tx, {
+        const space = yield* fromPrisma(() =>
+          tx.space.findUniqueOrThrow({
+            where: { id: spaceId },
+            select: { ownerId: true },
+          }),
+        );
+        yield* queueEmails({
           kind: "api_poll_quota_warning",
           userId: space.ownerId,
           batchId: subjectId,

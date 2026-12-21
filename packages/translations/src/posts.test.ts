@@ -107,11 +107,13 @@ describe("runPosts", () => {
   });
 
   it("gives the translator the app's labels for the locale", async () => {
-    const app = (locale: string) =>
-      join(tmp, "apps/web/public/locales", locale, "app.json");
-    put(app("en"), JSON.stringify({ share: "Share" }));
-    put(app("de"), JSON.stringify({ share: "Teilen" }));
-    put(en("alpha"), `${post("Alpha")}\nClick **Share**.\n`);
+    const web = (locale: string, namespace: string) =>
+      join(tmp, "apps/web/public/locales", locale, `${namespace}.json`);
+    put(web("en", "app"), JSON.stringify({ share: "Share" }));
+    put(web("de", "app"), JSON.stringify({ share: "Teilen" }));
+    put(web("en", "invite"), JSON.stringify({ share: "Vote" }));
+    put(web("de", "invite"), JSON.stringify({ share: "Abstimmen" }));
+    put(en("alpha"), `${post("Alpha")}\nClick **Share**, then **Vote**.\n`);
     const systems = new Map<string, string>();
     const complete: Complete = async (params) => {
       const { messages } = params as { messages: { content: string }[] };
@@ -123,6 +125,7 @@ describe("runPosts", () => {
     };
     await go({ complete });
     expect(systems.get("Alpha")).toContain('"Share" → "Teilen"');
+    expect(systems.get("Alpha")).toContain('"Vote" → "Abstimmen"');
     expect(systems.get("Beta")).not.toContain("## App labels");
   });
 

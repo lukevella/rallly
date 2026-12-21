@@ -34,7 +34,7 @@ import { usePollOrNull } from "@/features/poll/client";
 import {
   useAddParticipant,
   useEditToken,
-} from "@/features/poll/components/mutations";
+} from "@/features/poll/components/use-poll-actions";
 import VoteIcon from "@/features/poll/components/vote-icon";
 import { MAX_RESPONSE_NOTE_LENGTH } from "@/features/poll/constants";
 import { useUser } from "@/features/user/client";

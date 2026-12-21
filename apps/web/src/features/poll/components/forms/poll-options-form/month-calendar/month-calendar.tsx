@@ -556,7 +556,7 @@ const MonthCalendar: React.FunctionComponent<DateTimePickerProps> = ({
                                     onChange(
                                       removeAllOptionsForDay(
                                         options,
-                                        new Date(dateString),
+                                        new Date(middayOf(dateString)),
                                       ),
                                     );
                                   }}
