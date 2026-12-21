@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Prisma, prisma } from "@rallly/database";
+import { Prisma } from "@rallly/database";
 import { sendNewPollEmail } from "@rallly/emails/templates/new-poll";
 import type { WideEvent } from "@rallly/logger";
 import { createLogger } from "@rallly/logger";
@@ -44,7 +44,12 @@ import {
   wallTimeDiffInMinutes,
   wallTimeToInstant,
 } from "@/lib/datetime/wall-time";
-import { fromPrisma, Transaction, transaction } from "@/lib/effect/db";
+import {
+  Database,
+  fromPrisma,
+  Transaction,
+  transaction,
+} from "@/lib/effect/db";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
 import { createRateLimitGuard } from "@/lib/rate-limit";
@@ -347,8 +352,10 @@ export const setPollMuted = Effect.fn("poll.setPollMuted")(function* ({
   userId: string;
   muted: boolean;
 }) {
+  const { client: db } = yield* Database;
+
   const { count } = yield* fromPrisma(() =>
-    prisma.poll.updateMany({
+    db.poll.updateMany({
       where: {
         id: pollId,
         userId,
@@ -536,6 +543,8 @@ export const adoptOrphanedPolls = Effect.fn("poll.adoptOrphanedPolls")(
     spaceId: string;
     source: "setup" | "poll_page";
   }) {
+    const { client: db } = yield* Database;
+
     const adoptedOpenCount = yield* fromPrisma(() =>
       countAdoptableOpenPolls({
         userId,
@@ -544,7 +553,7 @@ export const adoptOrphanedPolls = Effect.fn("poll.adoptOrphanedPolls")(
     );
 
     yield* fromPrisma(() =>
-      prisma.poll.updateMany({
+      db.poll.updateMany({
         where: {
           userId,
           spaceId: null,
@@ -578,13 +587,15 @@ export const adoptOrphanedPolls = Effect.fn("poll.adoptOrphanedPolls")(
  */
 export const deleteInactivePolls = Effect.fn("poll.deleteInactivePolls")(
   function* () {
+    const { client: db } = yield* Database;
+
     const now = yield* nowDate;
     // Define the 30-day threshold once
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
     // Mark inactive polls as deleted in a single query
     const { count: markedDeleted } = yield* fromPrisma(() =>
-      prisma.poll.updateMany({
+      db.poll.updateMany({
         where: {
           deleted: false,
           // All poll dates passed at least 30 days ago
@@ -657,6 +668,8 @@ export const autoClosePolls = Effect.fn("poll.autoClosePolls")(function* ({
   batchSize?: number;
   budgetMs?: number;
 } = {}) {
+  const { client: db } = yield* Database;
+
   const startedAt = yield* Clock.currentTimeMillis;
   let totalClosed = 0;
 
@@ -674,7 +687,7 @@ export const autoClosePolls = Effect.fn("poll.autoClosePolls")(function* ({
   `;
 
   const due = yield* fromPrisma(
-    () => prisma.$queryRaw<{ id: string }[]>`
+    () => db.$queryRaw<{ id: string }[]>`
       SELECT p.id FROM polls p WHERE ${isDue}
     `,
   );
@@ -739,6 +752,8 @@ const REMOVE_DELETED_POLLS_BATCH_SIZE = 100;
  */
 export const removeDeletedPolls = Effect.fn("poll.removeDeletedPolls")(
   function* () {
+    const { client: db } = yield* Database;
+
     // First get the ids of all the polls that have been marked as deleted for at least 7 days
     let totalDeletedPolls = 0;
 
@@ -748,7 +763,7 @@ export const removeDeletedPolls = Effect.fn("poll.removeDeletedPolls")(
 
     for (;;) {
       const batch = yield* fromPrisma(() =>
-        prisma.poll.findMany({
+        db.poll.findMany({
           where: {
             deleted: true,
             deletedAt: {
@@ -765,7 +780,7 @@ export const removeDeletedPolls = Effect.fn("poll.removeDeletedPolls")(
       }
 
       const deleted = yield* fromPrisma(() =>
-        prisma.poll.deleteMany({
+        db.poll.deleteMany({
           where: {
             id: { in: batch.map((poll) => poll.id) },
           },
@@ -812,9 +827,11 @@ export const claimGuestPoll = Effect.fn("poll.claimGuestPoll")(function* ({
   email: string;
   spaceId: string;
 }) {
+  const { client: db } = yield* Database;
+
   // A claim already made, from another tab or a back navigation, succeeds.
   const ownsPoll = fromPrisma(() =>
-    prisma.poll.findFirst({
+    db.poll.findFirst({
       where: { id: pollId, deleted: false, userId },
       select: { id: true },
     }),
@@ -824,17 +841,21 @@ export const claimGuestPoll = Effect.fn("poll.claimGuestPoll")(function* ({
     return true;
   }
 
-  const claimed = yield* fromPrisma(() =>
-    prisma.$transaction(async (tx) => {
-      const poll = await tx.poll.findFirst({
-        where: {
-          id: pollId,
-          deleted: false,
-          user: { isAnonymous: true },
-          recoveryEmail: { equals: email, mode: "insensitive" },
-        },
-        select: { userId: true, status: true },
-      });
+  const claimed = yield* transaction(
+    Effect.gen(function* () {
+      const tx = yield* Transaction;
+
+      const poll = yield* fromPrisma(() =>
+        tx.poll.findFirst({
+          where: {
+            id: pollId,
+            deleted: false,
+            user: { isAnonymous: true },
+            recoveryEmail: { equals: email, mode: "insensitive" },
+          },
+          select: { userId: true, status: true },
+        }),
+      );
 
       if (!poll?.userId) {
         return null;
@@ -843,28 +864,32 @@ export const claimGuestPoll = Effect.fn("poll.claimGuestPoll")(function* ({
 
       // Guarded on the guest still owning it, so a concurrent claim moves
       // nothing twice.
-      const { count } = await tx.poll.updateMany({
-        where: { id: pollId, userId: guestId, deleted: false },
-        data: { userId, spaceId },
-      });
+      const { count } = yield* fromPrisma(() =>
+        tx.poll.updateMany({
+          where: { id: pollId, userId: guestId, deleted: false },
+          data: { userId, spaceId },
+        }),
+      );
       if (count === 0) {
         return null;
       }
 
-      await Promise.all([
-        tx.participant.updateMany({
-          where: { pollId, userId: guestId },
-          data: { userId },
-        }),
-        tx.comment.updateMany({
-          where: { pollId, userId: guestId },
-          data: { userId },
-        }),
-        tx.pollActivity.updateMany({
-          where: { pollId, userId: guestId },
-          data: { userId },
-        }),
-      ]);
+      yield* fromPrisma(() =>
+        Promise.all([
+          tx.participant.updateMany({
+            where: { pollId, userId: guestId },
+            data: { userId },
+          }),
+          tx.comment.updateMany({
+            where: { pollId, userId: guestId },
+            data: { userId },
+          }),
+          tx.pollActivity.updateMany({
+            where: { pollId, userId: guestId },
+            data: { userId },
+          }),
+        ]),
+      );
 
       return { adoptedOpenCount: poll.status === "open" ? 1 : 0 };
     }),
@@ -1047,6 +1072,8 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
   userId: string;
   input: UpdatePollInput;
 }) {
+  const { client: db } = yield* Database;
+
   const { pollId, conferencing } = input;
 
   const result = yield* transaction(
@@ -1406,7 +1433,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
   scheduleWebhookDispatch({ pollId });
 
   const poll = yield* fromPrisma(() =>
-    prisma.poll.findUnique({
+    db.poll.findUnique({
       where: { id: pollId },
       select: {
         title: true,
@@ -1850,8 +1877,10 @@ export const sendPollCreatedEmail = Effect.fn("poll.sendPollCreatedEmail")(
     pollId: string;
     title: string;
   }) {
+    const { client: db } = yield* Database;
+
     const creator = yield* fromPrisma(() =>
-      prisma.user.findUnique({
+      db.user.findUnique({
         select: { email: true, name: true },
         where: { id: userId },
       }),
@@ -2108,8 +2137,10 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
   userId: string;
   activeSpaceTier: SpaceTier;
 }) {
+  const { client: db } = yield* Database;
+
   const poll = yield* fromPrisma(() =>
-    prisma.poll.findUnique({
+    db.poll.findUnique({
       where: {
         id: pollId,
       },

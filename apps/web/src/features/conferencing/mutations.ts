@@ -1,11 +1,10 @@
 import "server-only";
 
-import { prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { Effect } from "effect";
 import { after } from "next/server";
 import { loadCredential } from "@/features/credentials/data";
-import { fromPrisma } from "@/lib/effect/db";
+import { batch, Database, fromPrisma } from "@/lib/effect/db";
 import type { UserInfo } from "@/lib/oauth/types";
 import { revokeZoomToken } from "./service";
 
@@ -30,8 +29,10 @@ export const createConferencingConnection = Effect.fn(
   displayName: string;
   userInfo: UserInfo;
 }) {
+  const { client: db } = yield* Database;
+
   const connection = yield* fromPrisma(() =>
-    prisma.conferencingConnection.upsert({
+    db.conferencingConnection.upsert({
       where: {
         user_provider_account_unique: {
           userId,
@@ -58,7 +59,7 @@ export const createConferencingConnection = Effect.fn(
   // A poll names only the provider, so a second account for the same
   // integration would never host a meeting. Connecting one replaces the rest.
   const replaced = yield* fromPrisma(() =>
-    prisma.conferencingConnection.findMany({
+    db.conferencingConnection.findMany({
       where: { userId, integrationId, id: { not: connection.id } },
       select: { id: true, provider: true, credentialId: true },
     }),
@@ -74,8 +75,10 @@ export const createConferencingConnection = Effect.fn(
 export const disconnectConferencingConnection = Effect.fn(
   "conferencing.disconnectConferencingConnection",
 )(function* ({ userId, id }: { userId: string; id: string }) {
+  const { client: db } = yield* Database;
+
   const connection = yield* fromPrisma(() =>
-    prisma.conferencingConnection.findFirst({
+    db.conferencingConnection.findFirst({
       where: { id, userId },
       select: { id: true, provider: true, credentialId: true },
     }),
@@ -118,18 +121,16 @@ const removeConferencingConnection = Effect.fnUntraced(function* ({
 
   // A Google credential can also back a calendar connection on the same
   // account, so the credential goes only once nothing references it.
-  const [, { count }] = yield* fromPrisma(() =>
-    prisma.$transaction([
-      prisma.conferencingConnection.delete({ where: { id } }),
-      prisma.credential.deleteMany({
-        where: {
-          id: credentialId,
-          calendarConnections: { none: {} },
-          conferencingConnections: { none: {} },
-        },
-      }),
-    ]),
-  );
+  const [, { count }] = yield* batch((db) => [
+    db.conferencingConnection.delete({ where: { id } }),
+    db.credential.deleteMany({
+      where: {
+        id: credentialId,
+        calendarConnections: { none: {} },
+        conferencingConnections: { none: {} },
+      },
+    }),
+  ]);
 
   if (count > 0 && credential) {
     // The disconnect is done once the rows are gone; Zoom need not answer first.
@@ -157,18 +158,16 @@ export const removeDeauthorizedZoomUser = Effect.fn(
     providerAccountId: zoomUserId,
     updatedAt: { lte: deauthorizedAt },
   };
-  const [connections, credentials] = yield* fromPrisma(() =>
-    prisma.$transaction([
-      prisma.conferencingConnection.deleteMany({ where: revoked }),
-      prisma.credential.deleteMany({
-        where: {
-          ...revoked,
-          calendarConnections: { none: {} },
-          conferencingConnections: { none: {} },
-        },
-      }),
-    ]),
-  );
+  const [connections, credentials] = yield* batch((db) => [
+    db.conferencingConnection.deleteMany({ where: revoked }),
+    db.credential.deleteMany({
+      where: {
+        ...revoked,
+        calendarConnections: { none: {} },
+        conferencingConnections: { none: {} },
+      },
+    }),
+  ]);
   return {
     removedConnections: connections.count,
     removedCredentials: credentials.count,

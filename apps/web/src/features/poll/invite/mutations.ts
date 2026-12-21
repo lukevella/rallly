@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Prisma, prisma } from "@rallly/database";
+import { Prisma } from "@rallly/database";
 import { sendPollInviteEmail } from "@rallly/emails/templates/poll-invite";
 import { createLogger } from "@rallly/logger";
 import { shortUrl } from "@rallly/utils/absolute-url";
@@ -31,8 +31,13 @@ import {
 } from "@/features/poll/invite/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
-import type { Database, DatabaseError } from "@/lib/effect/db";
-import { fromPrisma, Transaction, transaction } from "@/lib/effect/db";
+import type { DatabaseError } from "@/lib/effect/db";
+import {
+  Database,
+  fromPrisma,
+  Transaction,
+  transaction,
+} from "@/lib/effect/db";
 
 const logger = createLogger("poll/invite/mutations");
 
@@ -183,10 +188,12 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
     /** Restricts the poll to a space, for callers whose proof is the space (API keys). */
     spaceId?: AuthorizedSpaceId;
   }): Effect.fn.Return<SendPollInviteResult, DatabaseError, Database> {
+    const { client: db } = yield* Database;
+
     const [poll, sender] = yield* Effect.all(
       [
         fromPrisma(() =>
-          prisma.poll.findFirst({
+          db.poll.findFirst({
             where: {
               id: pollId,
               deleted: false,
@@ -211,7 +218,7 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
           }),
         ),
         fromPrisma(() =>
-          prisma.user.findUnique({
+          db.user.findUnique({
             where: { id: userId },
             select: { name: true, email: true, locale: true },
           }),
@@ -255,7 +262,7 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
     // Participant.email is plain text, so the match is made insensitive here;
     // PollInvite.email is citext and its unique index handles it.
     const participant = yield* fromPrisma(() =>
-      prisma.participant.findFirst({
+      db.participant.findFirst({
         where: {
           pollId,
           email: { equals: email, mode: "insensitive" },
@@ -269,7 +276,7 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
     }
 
     const existing = yield* fromPrisma(() =>
-      prisma.pollInvite.findUnique({
+      db.pollInvite.findUnique({
         where: { pollId_email: { pollId, email } },
         select: {
           id: true,
@@ -654,12 +661,14 @@ export const sendPollInvites = Effect.fn("pollInvite.sendPollInvites")(
     userId: string;
     invitees: PollInvitee[];
   }): Effect.fn.Return<SendPollInvitesResult, DatabaseError, Database> {
+    const { client: db } = yield* Database;
+
     const unique = [
       ...new Map(invitees.map((invitee) => [invitee.email, invitee])).values(),
     ];
 
     const poll = yield* fromPrisma(() =>
-      prisma.poll.findFirst({
+      db.poll.findFirst({
         where: { id: pollId, deleted: false },
         select: {
           status: true,

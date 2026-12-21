@@ -1,12 +1,11 @@
 import "server-only";
 
 import type { Prisma } from "@rallly/database";
-import { prisma } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
 import { isOwnAvatarKey } from "@/features/user/utils";
 import { authLib } from "@/lib/auth";
 import { SESSION_TTL_SECONDS } from "@/lib/auth-config";
-import { fromPrisma } from "@/lib/effect/db";
+import { Database, fromPrisma } from "@/lib/effect/db";
 import { deleteStoredAsset } from "@/lib/storage/asset-upload";
 
 type InternalAdapter = Awaited<typeof authLib.$context>["internalAdapter"];
@@ -70,6 +69,8 @@ export const banUser = Effect.fn("user.banUser")(function* ({
   userId: string;
   reason?: string;
 }) {
+  const { client: db } = yield* Database;
+
   const now = new Date(yield* Clock.currentTimeMillis);
 
   yield* fromAuthAdapter((adapter) =>
@@ -83,7 +84,7 @@ export const banUser = Effect.fn("user.banUser")(function* ({
   yield* fromAuthAdapter((adapter) => adapter.deleteUserSessions(userId));
 
   yield* fromPrisma(() =>
-    prisma.user.update({
+    db.user.update({
       where: { id: userId },
       data: { bannedAt: now },
     }),
@@ -95,6 +96,8 @@ export const unbanUser = Effect.fn("user.unbanUser")(function* ({
 }: {
   userId: string;
 }) {
+  const { client: db } = yield* Database;
+
   const updatedAt = new Date(yield* Clock.currentTimeMillis);
 
   yield* fromAuthAdapter((adapter) =>
@@ -107,7 +110,7 @@ export const unbanUser = Effect.fn("user.unbanUser")(function* ({
   );
 
   yield* fromPrisma(() =>
-    prisma.user.update({
+    db.user.update({
       where: { id: userId },
       data: { bannedAt: null },
     }),
@@ -123,13 +126,15 @@ export const unbanUser = Effect.fn("user.unbanUser")(function* ({
 // for the caller to retry.
 export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
   function* ({ userId }: { userId: string }) {
+    const { client: db } = yield* Database;
+
     yield* fromAuthAdapter((adapter) => adapter.deleteUserSessions(userId));
 
     // The avatar lives in object storage, outside the cascade. Only an object
     // this user uploaded is deleted: the column is owner-writable and may name
     // an external URL (OAuth provider avatars) or someone else's object.
     const user = yield* fromPrisma(() =>
-      prisma.user.findUnique({
+      db.user.findUnique({
         where: { id: userId },
         select: { image: true },
       }),
@@ -149,7 +154,7 @@ export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
     // outcomes, attendance, and activity history can't change when an account
     // disappears. The FK SetNulls unlink participants and event invites;
     // PollActivity's soft refs persist as inert identity that resolves to nothing.
-    yield* fromPrisma(() => prisma.user.delete({ where: { id: userId } }));
+    yield* fromPrisma(() => db.user.delete({ where: { id: userId } }));
   },
   Effect.catchTag("AvatarDeleteError", (error) => Effect.die(error.cause)),
 );
@@ -208,6 +213,8 @@ const DELETE_ORPHANED_ANONYMOUS_USERS_MAX_PER_RUN = 500;
 export const deleteOrphanedAnonymousUsers = Effect.fn(
   "user.deleteOrphanedAnonymousUsers",
 )(function* () {
+  const { client: db } = yield* Database;
+
   const cutoff = new Date(
     (yield* Clock.currentTimeMillis) - SESSION_TTL_SECONDS * 1000,
   );
@@ -237,7 +244,7 @@ export const deleteOrphanedAnonymousUsers = Effect.fn(
 
   while (deleted < DELETE_ORPHANED_ANONYMOUS_USERS_MAX_PER_RUN) {
     const batch = yield* fromPrisma(() =>
-      prisma.user.findMany({
+      db.user.findMany({
         where: orphanedAnonymousFilter,
         select: { id: true },
         // Without an order Prisma sorts by id, and the planner walks the whole
@@ -260,7 +267,7 @@ export const deleteOrphanedAnonymousUsers = Effect.fn(
     // and the delete would otherwise be cascaded away. Any batched id that
     // fails the re-check is simply left for the next findMany to exclude.
     const { count } = yield* fromPrisma(() =>
-      prisma.user.deleteMany({
+      db.user.deleteMany({
         where: {
           AND: [
             orphanedAnonymousFilter,

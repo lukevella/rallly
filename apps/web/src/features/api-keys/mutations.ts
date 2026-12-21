@@ -1,11 +1,10 @@
 import "server-only";
 
 import { subject } from "@casl/ability";
-import { prisma } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
 import { defineAbilityForApiKeys } from "@/features/api-keys/ability";
 import { generateApiKey } from "@/features/api-keys/utils";
-import { fromPrisma } from "@/lib/effect/db";
+import { Database, fromPrisma } from "@/lib/effect/db";
 import { MAX_ACTIVE_API_KEYS_PER_SPACE } from "./schema";
 
 /** The space already has `MAX_ACTIVE_API_KEYS_PER_SPACE` active keys. */
@@ -35,9 +34,11 @@ export const createApiKey = Effect.fn("apiKeys.createApiKey")(function* ({
   spaceId: string;
   name: string;
 }) {
+  const { client: db } = yield* Database;
+
   const now = new Date(yield* Clock.currentTimeMillis);
   const activeCount = yield* fromPrisma(() =>
-    prisma.spaceApiKey.count({
+    db.spaceApiKey.count({
       where: {
         spaceId,
         revokedAt: null,
@@ -55,7 +56,7 @@ export const createApiKey = Effect.fn("apiKeys.createApiKey")(function* ({
   );
 
   yield* fromPrisma(() =>
-    prisma.spaceApiKey.create({
+    db.spaceApiKey.create({
       data: {
         spaceId,
         name,
@@ -75,8 +76,10 @@ export const revokeApiKey = Effect.fn("apiKeys.revokeApiKey")(function* ({
   spaceId: string;
   id: string;
 }) {
+  const { client: db } = yield* Database;
+
   const apiKey = yield* fromPrisma(() =>
-    prisma.spaceApiKey.findUnique({
+    db.spaceApiKey.findUnique({
       where: { id },
       select: { spaceId: true, revokedAt: true },
     }),
@@ -100,7 +103,7 @@ export const revokeApiKey = Effect.fn("apiKeys.revokeApiKey")(function* ({
   // success (and emit duplicate lifecycle events). The loser updates 0 rows.
   const now = new Date(yield* Clock.currentTimeMillis);
   const { count } = yield* fromPrisma(() =>
-    prisma.spaceApiKey.updateMany({
+    db.spaceApiKey.updateMany({
       where: { id, revokedAt: null },
       data: { revokedAt: now },
     }),

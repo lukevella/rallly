@@ -1,11 +1,11 @@
 import "server-only";
 
-import { prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { Cause, Effect } from "effect";
 import { queueEmails } from "@/features/email-queue/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import {
+  Database,
   DatabaseError,
   fromPrisma,
   Transaction,
@@ -34,6 +34,8 @@ export const reserveApiPollSlot = Effect.fn("apiPollQuota.reserveApiPollSlot")(
     now: Date;
     limit: number | null;
   }) {
+    const { client: db } = yield* Database;
+
     const period = startOfUtcMonth(now);
 
     if (limit !== null && limit <= 0) {
@@ -41,7 +43,7 @@ export const reserveApiPollSlot = Effect.fn("apiPollQuota.reserveApiPollSlot")(
     }
 
     const rows = yield* fromPrisma(
-      () => prisma.$queryRaw<{ count: number }[]>`
+      () => db.$queryRaw<{ count: number }[]>`
         INSERT INTO space_usage (space_id, resource, period, count, updated_at)
         VALUES (${spaceId}, 'api_poll', ${toPeriodDate(period)}::date, 1, NOW())
         ON CONFLICT (space_id, resource, period) DO UPDATE
@@ -73,8 +75,10 @@ export const releaseApiPollSlot = Effect.fn("apiPollQuota.releaseApiPollSlot")(
     spaceId: AuthorizedSpaceId;
     period: Date;
   }) {
+    const { client: db } = yield* Database;
+
     yield* fromPrisma(
-      () => prisma.$executeRaw`
+      () => db.$executeRaw`
         UPDATE space_usage
         SET count = GREATEST(count - 1, 0), updated_at = NOW()
         WHERE space_id = ${spaceId}

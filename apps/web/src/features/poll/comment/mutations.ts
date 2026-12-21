@@ -1,17 +1,20 @@
 import "server-only";
 
-import { prisma } from "@rallly/database";
 import { Data, Effect } from "effect";
 import { MAX_COMMENT_AUTHOR_NAME_LENGTH } from "@/features/poll/constants";
 import { revalidatePollPages } from "@/features/poll/mutations";
-import { DatabaseError, fromPrisma } from "@/lib/effect/db";
+import {
+  Database,
+  fromPrisma,
+  Transaction,
+  transaction,
+} from "@/lib/effect/db";
 
 type CommentRefusal = "notFound" | "disabled";
 
 /**
  * The poll no longer accepts comments. The page that sent this is stale, so
- * the caller renders the reason. Thrown inside the transaction callback to
- * roll it back and lifted back into the error channel.
+ * the caller renders the reason. Failing with it rolls the transaction back.
  */
 export class CommentRefusedError extends Data.TaggedError(
   "CommentRefusedError",
@@ -31,8 +34,10 @@ export const addComment = Effect.fn("poll.comment.addComment")(
     authorName: string;
     content: string;
   }) {
+    const { client: db } = yield* Database;
+
     const poll = yield* fromPrisma(() =>
-      prisma.poll.findUnique({
+      db.poll.findUnique({
         where: { id: pollId },
         select: {
           user: { select: { banned: true } },
@@ -51,7 +56,7 @@ export const addComment = Effect.fn("poll.comment.addComment")(
 
     if (!isGuest) {
       const user = yield* fromPrisma(() =>
-        prisma.user.findUniqueOrThrow({
+        db.user.findUniqueOrThrow({
           where: { id: userId },
           select: { name: true },
         }),
@@ -62,30 +67,32 @@ export const addComment = Effect.fn("poll.comment.addComment")(
       name = user.name.trim().slice(0, MAX_COMMENT_AUTHOR_NAME_LENGTH);
     }
 
-    const comment = yield* Effect.tryPromise({
-      try: () =>
-        prisma.$transaction(async (tx) => {
-          // Locked so the host's delete or comments-off transition, which
-          // updates the same row, cannot commit between this check and the
-          // insert.
-          const [lockedPoll] = await tx.$queryRaw<
-            { deleted: boolean; disable_comments: boolean }[]
-          >`
+    const comment = yield* transaction(
+      Effect.gen(function* () {
+        const tx = yield* Transaction;
+
+        // Locked so the host's delete or comments-off transition, which
+        // updates the same row, cannot commit between this check and the
+        // insert.
+        const [lockedPoll] = yield* fromPrisma(
+          () => tx.$queryRaw<{ deleted: boolean; disable_comments: boolean }[]>`
             SELECT deleted, disable_comments
             FROM polls WHERE id = ${pollId} FOR UPDATE
-          `;
+          `,
+        );
 
-          if (!lockedPoll || lockedPoll.deleted) {
-            throw new CommentRefusedError({ reason: "notFound" });
-          }
+        if (!lockedPoll || lockedPoll.deleted) {
+          return yield* new CommentRefusedError({ reason: "notFound" });
+        }
 
-          // The comment UI is hidden when the host turns comments off, but
-          // the setting is only real if the mutation enforces it too.
-          if (lockedPoll.disable_comments) {
-            throw new CommentRefusedError({ reason: "disabled" });
-          }
+        // The comment UI is hidden when the host turns comments off, but
+        // the setting is only real if the mutation enforces it too.
+        if (lockedPoll.disable_comments) {
+          return yield* new CommentRefusedError({ reason: "disabled" });
+        }
 
-          return tx.comment.create({
+        return yield* fromPrisma(() =>
+          tx.comment.create({
             data: {
               content,
               pollId,
@@ -98,13 +105,10 @@ export const addComment = Effect.fn("poll.comment.addComment")(
               authorName: true,
               poll: { select: { id: true, title: true } },
             },
-          });
-        }),
-      catch: (cause) =>
-        cause instanceof CommentRefusedError
-          ? cause
-          : new DatabaseError({ cause }),
-    });
+          }),
+        );
+      }),
+    );
 
     yield* revalidatePollPages();
 
@@ -117,9 +121,9 @@ export const addComment = Effect.fn("poll.comment.addComment")(
 
 export const deleteComment = Effect.fn("poll.comment.deleteComment")(
   function* ({ commentId }: { commentId: string }) {
-    yield* fromPrisma(() =>
-      prisma.comment.delete({ where: { id: commentId } }),
-    );
+    const { client: db } = yield* Database;
+
+    yield* fromPrisma(() => db.comment.delete({ where: { id: commentId } }));
     yield* revalidatePollPages();
   },
 );

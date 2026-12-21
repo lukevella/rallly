@@ -1,7 +1,6 @@
 import "server-only";
 
 import type { Stripe } from "@rallly/billing";
-import { prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { Clock, Data, Effect } from "effect";
 import type {
@@ -11,7 +10,7 @@ import type {
   LicenseType,
 } from "@/features/licensing/schema";
 import { generateLicenseKey } from "@/features/licensing/utils";
-import { fromPrisma } from "@/lib/effect/db";
+import { batch, Database, fromPrisma } from "@/lib/effect/db";
 
 const logger = createLogger("licensing/manager");
 
@@ -39,6 +38,8 @@ export const createLicense = Effect.fn("licensing.createLicense")(function* ({
   version,
   idempotencyKey,
 }: CreateLicenseInput) {
+  const { client: db } = yield* Database;
+
   const data = {
     licenseKey: generateLicenseKey({ version }),
     version,
@@ -54,12 +55,12 @@ export const createLicense = Effect.fn("licensing.createLicense")(function* ({
   // atomically resolve to the existing license instead of racing the insert
   const license = yield* fromPrisma(() =>
     idempotencyKey
-      ? prisma.license.upsert({
+      ? db.license.upsert({
           where: { idempotencyKey },
           update: {},
           create: { ...data, idempotencyKey },
         })
-      : prisma.license.create({ data }),
+      : db.license.create({ data }),
   );
 
   return { key: license.licenseKey };
@@ -211,23 +212,21 @@ export const setInstanceLicense = Effect.fn("licensing.setInstanceLicense")(
     type: LicenseType;
     whiteLabelAddon: boolean;
   }) {
-    yield* fromPrisma(() =>
-      prisma.$transaction([
-        prisma.instanceLicense.deleteMany(),
-        prisma.instanceLicense.create({
-          data: {
-            licenseKey: license.key,
-            licenseeName: license.licenseeName,
-            licenseeEmail: license.licenseeEmail,
-            issuedAt: license.issuedAt,
-            expiresAt: license.expiresAt,
-            seats: license.seats,
-            type: license.type,
-            whiteLabelAddon: license.whiteLabelAddon,
-          },
-        }),
-      ]),
-    );
+    yield* batch((db) => [
+      db.instanceLicense.deleteMany(),
+      db.instanceLicense.create({
+        data: {
+          licenseKey: license.key,
+          licenseeName: license.licenseeName,
+          licenseeEmail: license.licenseeEmail,
+          issuedAt: license.issuedAt,
+          expiresAt: license.expiresAt,
+          seats: license.seats,
+          type: license.type,
+          whiteLabelAddon: license.whiteLabelAddon,
+        },
+      }),
+    ]);
   },
 );
 
@@ -248,8 +247,10 @@ export const validateLicenseKey = Effect.fn("licensing.validateLicenseKey")(
     ipAddress?: string;
     userAgent?: string;
   }) {
+    const { client: db } = yield* Database;
+
     const license = yield* fromPrisma(() =>
-      prisma.license.findUnique({
+      db.license.findUnique({
         where: {
           licenseKey: key,
         },
@@ -284,7 +285,7 @@ export const validateLicenseKey = Effect.fn("licensing.validateLicenseKey")(
     }
 
     yield* fromPrisma(() =>
-      prisma.licenseValidation.create({
+      db.licenseValidation.create({
         data: {
           licenseId: license.id,
           ipAddress,

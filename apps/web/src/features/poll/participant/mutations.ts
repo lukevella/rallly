@@ -1,7 +1,6 @@
 import "server-only";
 
 import type { VoteType } from "@rallly/database";
-import { prisma } from "@rallly/database";
 import { generateAccessToken } from "@rallly/utils/nanoid";
 import { Clock, Data, Effect } from "effect";
 import { recordPollActivities } from "@/features/activity/mutations";
@@ -13,7 +12,12 @@ import {
 } from "@/features/poll/invite/mutations";
 import { revalidatePollPages } from "@/features/poll/mutations";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
-import { fromPrisma, Transaction, transaction } from "@/lib/effect/db";
+import {
+  Database,
+  fromPrisma,
+  Transaction,
+  transaction,
+} from "@/lib/effect/db";
 
 type WriteRefusal = "notFound" | "closed" | "full" | "tentativeVotesNotAllowed";
 
@@ -128,8 +132,10 @@ export const addParticipant = Effect.fn("poll.participant.addParticipant")(
     token?: string;
     votes: { optionId: string; type: VoteType }[];
   }) {
+    const { client: db } = yield* Database;
+
     const poll = yield* fromPrisma(() =>
-      prisma.poll.findUnique({
+      db.poll.findUnique({
         where: { id: pollId },
         select: {
           user: { select: { banned: true } },

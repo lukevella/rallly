@@ -1,6 +1,5 @@
 import "server-only";
 
-import { prisma } from "@rallly/database";
 import { sendSpaceInviteEmail } from "@rallly/emails/templates/space-invite";
 import { createLogger } from "@rallly/logger";
 import { absoluteUrl } from "@rallly/utils/absolute-url";
@@ -16,7 +15,12 @@ import { getTotalSeatsForSpace } from "@/features/space/data";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type { MemberRole } from "@/features/space/schema";
 import { toDBRole } from "@/features/space/utils";
-import { fromPrisma, Transaction, transaction } from "@/lib/effect/db";
+import {
+  Database,
+  fromPrisma,
+  Transaction,
+  transaction,
+} from "@/lib/effect/db";
 
 const logger = createLogger("space/member/mutations");
 
@@ -68,9 +72,11 @@ const revalidateMembersPage = Effect.sync(() =>
  */
 export const setActiveSpace = Effect.fn("space.member.setActiveSpace")(
   function* ({ userId, spaceId }: { userId: string; spaceId: string }) {
+    const { client: db } = yield* Database;
+
     const now = new Date(yield* Clock.currentTimeMillis);
     const { count } = yield* fromPrisma(() =>
-      prisma.spaceMember.updateMany({
+      db.spaceMember.updateMany({
         where: { spaceId, ...effectiveSpaceMemberWhere({ userId }) },
         data: { lastSelectedAt: now },
       }),
@@ -93,8 +99,10 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
   role: MemberRole;
   inviter: { id: string; name: string; locale?: string };
 }) {
+  const { client: db } = yield* Database;
+
   const existingUser = yield* fromPrisma(() =>
-    prisma.user.findUnique({
+    db.user.findUnique({
       where: { email },
       include: {
         memberOf: {
@@ -109,7 +117,7 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
   }
 
   const existingInvite = yield* fromPrisma(() =>
-    prisma.spaceMemberInvite.findUnique({
+    db.spaceMemberInvite.findUnique({
       where: {
         spaceId_email: { spaceId, email },
       },
@@ -119,7 +127,7 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
   if (existingInvite) {
     if (existingInvite.role !== toDBRole(role)) {
       yield* fromPrisma(() =>
-        prisma.spaceMemberInvite.update({
+        db.spaceMemberInvite.update({
           where: { id: existingInvite.id },
           data: { role: toDBRole(role) },
         }),
@@ -136,7 +144,7 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
   // Seat availability only gates new invites
   const [usedSeats, totalSeats] = yield* fromPrisma(() =>
     Promise.all([
-      prisma.spaceMember.count({ where: { spaceId } }),
+      db.spaceMember.count({ where: { spaceId } }),
       getTotalSeatsForSpace(spaceId),
     ]),
   );
@@ -146,7 +154,7 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
   }
 
   const invite = yield* fromPrisma(() =>
-    prisma.spaceMemberInvite.create({
+    db.spaceMemberInvite.create({
       data: {
         spaceId,
         email,
@@ -174,7 +182,7 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
   }).pipe(
     Effect.catchTag("InviteEmailSendError", () =>
       fromPrisma(() =>
-        prisma.spaceMemberInvite.delete({ where: { id: invite.id } }),
+        db.spaceMemberInvite.delete({ where: { id: invite.id } }),
       ).pipe(Effect.andThen(Effect.fail(new InviteEmailFailedError()))),
     ),
   );
@@ -191,8 +199,10 @@ export const acceptInvite = Effect.fn("space.member.acceptInvite")(function* ({
   spaceId: string;
   user: { id: string; email: string };
 }) {
+  const { client: db } = yield* Database;
+
   const invite = yield* fromPrisma(() =>
-    prisma.spaceMemberInvite.findUnique({
+    db.spaceMemberInvite.findUnique({
       where: {
         spaceId_email: { spaceId, email: user.email },
       },
@@ -203,37 +213,40 @@ export const acceptInvite = Effect.fn("space.member.acceptInvite")(function* ({
     return yield* new InviteNotFoundError();
   }
 
-  const result = yield* fromPrisma(() =>
-    prisma.$transaction(async (tx) => {
-      const [usedSeats, totalSeats] = await Promise.all([
-        tx.spaceMember.count({ where: { spaceId } }),
-        getTotalSeatsForSpace(spaceId),
-      ]);
+  const memberCount = yield* transaction(
+    Effect.gen(function* () {
+      const tx = yield* Transaction;
 
-      // Nothing is written yet, so returning commits an empty transaction.
+      const [usedSeats, totalSeats] = yield* fromPrisma(() =>
+        Promise.all([
+          tx.spaceMember.count({ where: { spaceId } }),
+          getTotalSeatsForSpace(spaceId),
+        ]),
+      );
+
       if (usedSeats >= totalSeats) {
-        return { ok: false as const };
+        return yield* new NotEnoughSeatsError();
       }
 
-      await tx.spaceMember.create({
-        data: {
-          spaceId,
-          userId: user.id,
-          role: invite.role,
-        },
-      });
+      yield* fromPrisma(() =>
+        tx.spaceMember.create({
+          data: {
+            spaceId,
+            userId: user.id,
+            role: invite.role,
+          },
+        }),
+      );
 
-      await tx.spaceMemberInvite.delete({
-        where: { id: invite.id },
-      });
+      yield* fromPrisma(() =>
+        tx.spaceMemberInvite.delete({
+          where: { id: invite.id },
+        }),
+      );
 
-      return { ok: true as const, memberCount: usedSeats + 1 };
+      return usedSeats + 1;
     }),
   );
-
-  if (!result.ok) {
-    return yield* new NotEnoughSeatsError();
-  }
 
   // The membership is in; failing to make it the active space is not
   // worth failing the accept for.
@@ -250,7 +263,7 @@ export const acceptInvite = Effect.fn("space.member.acceptInvite")(function* ({
 
   yield* revalidateMembersPage;
 
-  return { memberCount: result.memberCount };
+  return { memberCount };
 });
 
 export const cancelInvite = Effect.fn("space.member.cancelInvite")(function* ({
@@ -258,8 +271,10 @@ export const cancelInvite = Effect.fn("space.member.cancelInvite")(function* ({
 }: {
   inviteId: string;
 }) {
+  const { client: db } = yield* Database;
+
   yield* fromPrisma(() =>
-    prisma.spaceMemberInvite.delete({
+    db.spaceMemberInvite.delete({
       where: { id: inviteId },
     }),
   );
@@ -622,8 +637,10 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
 
 export const changeMemberRole = Effect.fn("space.member.changeMemberRole")(
   function* ({ memberId, role }: { memberId: string; role: MemberRole }) {
+    const { client: db } = yield* Database;
+
     yield* fromPrisma(() =>
-      prisma.spaceMember.update({
+      db.spaceMember.update({
         where: { id: memberId },
         data: { role: toDBRole(role) },
       }),

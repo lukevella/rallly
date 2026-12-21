@@ -1,8 +1,13 @@
 import "server-only";
 
-import { Prisma, prisma } from "@rallly/database";
+import { Prisma } from "@rallly/database";
 import { Data, Effect } from "effect";
-import { fromPrisma, Transaction, transaction } from "@/lib/effect/db";
+import {
+  Database,
+  fromPrisma,
+  Transaction,
+  transaction,
+} from "@/lib/effect/db";
 import { selectedContactsWhere } from "./data";
 import {
   ContactGroupNameTakenError,
@@ -226,10 +231,12 @@ export const updateContact = Effect.fn("contact.updateContact")(
     email: string;
     name: string;
   }) {
+    const { client: db } = yield* Database;
+
     // Scoped by space in the where clause, so an id from another space
     // updates nothing.
     const { count } = yield* fromPrisma(() =>
-      prisma.contact.updateMany({
+      db.contact.updateMany({
         where: { id, spaceId },
         data: { email, name },
       }),
@@ -252,8 +259,10 @@ export const deleteContact = Effect.fn("contact.deleteContact")(function* ({
   spaceId: string;
   id: string;
 }) {
+  const { client: db } = yield* Database;
+
   const { count } = yield* fromPrisma(() =>
-    prisma.contact.deleteMany({
+    db.contact.deleteMany({
       where: { id, spaceId },
     }),
   );
@@ -277,9 +286,11 @@ export const deleteContacts = Effect.fn("contact.deleteContacts")(function* ({
     | Omit<Extract<DeleteContactsInput, { mode: "some" }>, "spaceId">
     | Omit<Extract<DeleteContactsInput, { mode: "all" }>, "spaceId">;
 }) {
+  const { client: db } = yield* Database;
+
   if (selection.mode === "some") {
     const { count } = yield* fromPrisma(() =>
-      prisma.contact.deleteMany({
+      db.contact.deleteMany({
         where: selectedContactsWhere({ spaceId, selection }),
       }),
     );

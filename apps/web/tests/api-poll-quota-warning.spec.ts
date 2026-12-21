@@ -38,7 +38,9 @@ async function reserveTo({ now, count }: { now: Date; count: number }) {
   let reached = 0;
   while (reached < count) {
     const result = await Effect.runPromise(
-      reserveApiPollSlot({ spaceId, now, limit: null }),
+      reserveApiPollSlot({ spaceId, now, limit: null }).pipe(
+        Effect.provide(Database.layer(() => prisma)),
+      ),
     );
     if (!result.reserved) throw new Error("Expected a reservation");
     reached = result.count;

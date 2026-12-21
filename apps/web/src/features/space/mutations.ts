@@ -1,13 +1,12 @@
 import "server-only";
 
 import type { SpaceTier, SpaceType } from "@rallly/database";
-import { prisma } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
 import { after } from "next/server";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import { getInstancePolicy } from "@/features/instance-policy/data";
 import { createSpaceDTO } from "@/features/space/utils";
-import { fromPrisma } from "@/lib/effect/db";
+import { batch, Database, fromPrisma } from "@/lib/effect/db";
 import {
   deleteStoredAsset,
   replaceStoredAsset,
@@ -46,11 +45,13 @@ export const createSpace = Effect.fn("space.createSpace")(function* ({
   spaceType?: SpaceType;
   industry?: string | null;
 }) {
+  const { client: db } = yield* Database;
+
   const policy = yield* fromPrisma(() => getInstancePolicy());
   const now = new Date(yield* Clock.currentTimeMillis);
 
   const space = yield* fromPrisma(() =>
-    prisma.space.create({
+    db.space.create({
       data: {
         name,
         ownerId,
@@ -93,8 +94,10 @@ export const updateSpace = Effect.fn("space.updateSpace")(function* ({
   name?: string;
   primaryColor?: string | null;
 }) {
+  const { client: db } = yield* Database;
+
   yield* fromPrisma(() =>
-    prisma.space.update({
+    db.space.update({
       where: { id: spaceId },
       data: {
         ...(name !== undefined && { name }),
@@ -113,8 +116,10 @@ export const updateSpaceShowBranding = Effect.fn(
   spaceId: string;
   showBranding: boolean;
 }) {
+  const { client: db } = yield* Database;
+
   yield* fromPrisma(() =>
-    prisma.space.update({
+    db.space.update({
       where: { id: spaceId },
       data: { showBranding },
     }),
@@ -130,8 +135,10 @@ export const updateSpaceHideAttribution = Effect.fn(
   spaceId: string;
   hideAttribution: boolean;
 }) {
+  const { client: db } = yield* Database;
+
   yield* fromPrisma(() =>
-    prisma.space.update({
+    db.space.update({
       where: { id: spaceId },
       data: { hideAttribution },
     }),
@@ -140,8 +147,10 @@ export const updateSpaceHideAttribution = Effect.fn(
 
 export const updateSpaceShared = Effect.fn("space.updateSpaceShared")(
   function* ({ spaceId, shared }: { spaceId: string; shared: boolean }) {
+    const { client: db } = yield* Database;
+
     yield* fromPrisma(() =>
-      prisma.space.update({
+      db.space.update({
         where: { id: spaceId },
         data: { shared },
       }),
@@ -156,8 +165,10 @@ export const updateSpaceImage = Effect.fn("space.updateSpaceImage")(function* ({
   spaceId: string;
   imageKey: string | null;
 }) {
+  const { client: db } = yield* Database;
+
   const space = yield* fromPrisma(() =>
-    prisma.space.findUnique({
+    db.space.findUnique({
       where: { id: spaceId },
       select: { image: true },
     }),
@@ -170,7 +181,7 @@ export const updateSpaceImage = Effect.fn("space.updateSpaceImage")(function* ({
       currentKey: space?.image,
       nextKey: imageKey,
       persist: async () => {
-        await prisma.space.update({
+        await db.space.update({
           where: { id: spaceId },
           data: { image: imageKey },
         });
@@ -184,8 +195,10 @@ export const deleteSpace = Effect.fn("space.deleteSpace")(function* ({
 }: {
   spaceId: string;
 }) {
+  const { client: db } = yield* Database;
+
   const deletedSpace = yield* fromPrisma(() =>
-    prisma.space.delete({
+    db.space.delete({
       where: { id: spaceId },
     }),
   );
@@ -210,8 +223,10 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
   userId: string;
   spaceId: string;
 }) {
+  const { client: db } = yield* Database;
+
   const space = yield* fromPrisma(() =>
-    prisma.space.findUnique({
+    db.space.findUnique({
       where: { id: spaceId },
       select: { ownerId: true },
     }),
@@ -226,7 +241,7 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
   }
 
   const member = yield* fromPrisma(() =>
-    prisma.spaceMember.findFirst({
+    db.spaceMember.findFirst({
       where: { spaceId, userId },
       select: { id: true },
     }),
@@ -237,7 +252,7 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
   }
 
   const nextActiveMember = yield* fromPrisma(() =>
-    prisma.spaceMember.findFirst({
+    db.spaceMember.findFirst({
       where: { userId, NOT: { spaceId } },
       orderBy: { lastSelectedAt: "desc" },
       select: { id: true },
@@ -250,18 +265,16 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
 
   const now = new Date(yield* Clock.currentTimeMillis);
 
-  yield* fromPrisma(() =>
-    prisma.$transaction([
-      prisma.spaceMember.delete({ where: { id: member.id } }),
-      prisma.spaceMember.update({
-        where: { id: nextActiveMember.id },
-        data: { lastSelectedAt: now },
-      }),
-    ]),
-  );
+  yield* batch((db) => [
+    db.spaceMember.delete({ where: { id: member.id } }),
+    db.spaceMember.update({
+      where: { id: nextActiveMember.id },
+      data: { lastSelectedAt: now },
+    }),
+  ]);
 
   const memberCount = yield* fromPrisma(() =>
-    prisma.spaceMember.count({ where: { spaceId } }),
+    db.spaceMember.count({ where: { spaceId } }),
   );
 
   return { memberCount };

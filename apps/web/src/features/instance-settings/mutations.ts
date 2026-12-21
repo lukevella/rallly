@@ -1,9 +1,8 @@
 import "server-only";
 
-import { prisma } from "@rallly/database";
 import { Effect } from "effect";
 import { updateTag } from "next/cache";
-import { fromPrisma } from "@/lib/effect/db";
+import { Database, fromPrisma } from "@/lib/effect/db";
 import { replaceStoredAsset } from "@/lib/storage/asset-upload";
 import { instanceSettingsTag } from "./constants";
 import type { BrandingLogoType, FooterLink } from "./schema";
@@ -17,9 +16,11 @@ export const updateInstanceSettings = Effect.fn(
   primaryColorDark?: string;
   hideAttribution?: boolean;
 }) {
+  const { client: db } = yield* Database;
+
   // The id 1 row is seeded by migration, so it always exists
   yield* fromPrisma(() =>
-    prisma.instanceSettings.update({
+    db.instanceSettings.update({
       where: {
         id: 1,
       },
@@ -39,8 +40,10 @@ export const updateInstanceLogo = Effect.fn(
   logoType: BrandingLogoType;
   imageKey: string | null;
 }) {
+  const { client: db } = yield* Database;
+
   const instanceSettings = yield* fromPrisma(() =>
-    prisma.instanceSettings.findUnique({
+    db.instanceSettings.findUnique({
       where: {
         id: 1,
       },
@@ -59,7 +62,7 @@ export const updateInstanceLogo = Effect.fn(
       currentKey: instanceSettings?.[logoType],
       nextKey: imageKey,
       persist: async () => {
-        await prisma.instanceSettings.update({
+        await db.instanceSettings.update({
           where: {
             id: 1,
           },
@@ -77,8 +80,10 @@ export const updateInstanceLogo = Effect.fn(
 export const updateInstanceFooterLinks = Effect.fn(
   "instanceSettings.updateInstanceFooterLinks",
 )(function* (footerLinks: FooterLink[]) {
+  const { client: db } = yield* Database;
+
   yield* fromPrisma(() =>
-    prisma.instanceSettings.update({
+    db.instanceSettings.update({
       where: {
         id: 1,
       },
