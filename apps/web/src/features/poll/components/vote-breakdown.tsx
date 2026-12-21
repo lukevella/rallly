@@ -108,13 +108,13 @@ function VoteDot({ type }: { type?: VoteType }) {
     >
       <span className="sr-only">
         {type === "yes" ? (
-          <Trans i18nKey="yes" defaults="Yes" />
+          <Trans ns="invite" i18nKey="yes" defaults="Yes" />
         ) : type === "ifNeedBe" ? (
-          <Trans i18nKey="ifNeedBe" defaults="If need be" />
+          <Trans ns="invite" i18nKey="ifNeedBe" defaults="If need be" />
         ) : type === "no" ? (
-          <Trans i18nKey="no" defaults="No" />
+          <Trans ns="invite" i18nKey="no" defaults="No" />
         ) : (
-          <Trans i18nKey="pending" defaults="Pending" />
+          <Trans ns="invite" i18nKey="pending" defaults="Pending" />
         )}
       </span>
     </span>

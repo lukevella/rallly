@@ -30,8 +30,8 @@ import type {
   NewEventData,
   PollOptionsData,
 } from "@/features/poll/components/forms/types";
-import { useUpdatePollMutation } from "@/features/poll/components/mutations";
 import { SelectedOptionsCount } from "@/features/poll/components/selected-options-count";
+import { useUpdatePollMutation } from "@/features/poll/components/use-poll-actions";
 import type { PollDetails } from "@/features/poll/types";
 import {
   filterParticipantsByVote,

@@ -24,7 +24,6 @@ import {
 } from "@/components/page";
 import { RefreshOnFocus } from "@/components/refresh-on-focus";
 import { SearchInput } from "@/components/search-input";
-import { CreateButton } from "@/features/navigation/components/create-button";
 import type { Status } from "@/features/scheduled-event/schema";
 import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -209,25 +208,33 @@ export function HomePage({
         <PageColumn className="pb-3">
           <PageTitle
             actions={
-              <>
-                {/* Phones share this row with the menu button, so they get
-                    the sidebar's compact icon instead */}
-                <CreateButton className="md:hidden" />
-                <Link
-                  href="/new"
-                  className={cn(
-                    buttonVariants({ variant: "primary" }),
-                    "max-md:hidden",
-                  )}
-                >
-                  <Trans i18nKey="create" defaults="Create" />
-                </Link>
-              </>
+              <Link
+                href="/new"
+                className={cn(
+                  buttonVariants({ variant: "primary" }),
+                  "max-md:hidden",
+                )}
+              >
+                <Trans i18nKey="create" defaults="Create" />
+              </Link>
             }
           >
             {title}
           </PageTitle>
           {subtitle}
+          {/* Phones share the title row with the menu button, so the create
+              action gets its own full-width row below the greeting */}
+          <div className="px-4 pt-4 md:hidden">
+            <Link
+              href="/new"
+              className={cn(
+                buttonVariants({ variant: "primary", size: "lg" }),
+                "w-full",
+              )}
+            >
+              <Trans i18nKey="create" defaults="Create" />
+            </Link>
+          </div>
         </PageColumn>
       </PageHeader>
       <PageContent>

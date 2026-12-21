@@ -220,7 +220,7 @@ test.describe("invite ballot", () => {
     await page.goto(`/invite/ballot-spec-past-edit?token=${participant.token}`);
     await expect(responseBar(page)).toContainText("Other Person");
 
-    await page.getByRole("button", { name: "Show 1 past time" }).click();
+    await page.getByRole("button", { name: /^Past/ }).click();
     await answer(options(page).first(), "Yes");
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(changesSaved(page)).toBeVisible();
@@ -361,14 +361,20 @@ test.describe("invite ballot", () => {
 
     await expect(options(page)).toHaveCount(3);
 
-    await page.getByRole("button", { name: "Show 1 past time" }).click();
+    await page.getByRole("button", { name: /^Past/ }).click();
     await expect(options(page)).toHaveCount(4);
     // The past option sorts first and stays open to change.
     const pastOption = options(page).first();
     await answer(pastOption, "Yes");
     await expectAnswer(pastOption, "Yes");
 
-    await page.getByRole("button", { name: "Show 1 past time" }).click();
+    const upcoming = page.getByRole("button", { name: /^Upcoming/ });
+    await upcoming.click();
+    await expect(upcoming).toHaveAttribute("aria-expanded", "false");
+    await expect(options(page)).toHaveCount(1);
+    await upcoming.click();
+
+    await page.getByRole("button", { name: /^Past/ }).click();
     await expect(options(page)).toHaveCount(3);
     await context.close();
   });
@@ -384,10 +390,16 @@ test.describe("invite ballot", () => {
     const { context, page } = await freshPage(browser);
     await page.goto("/invite/ballot-spec-all-past");
 
-    await expect(
-      page.getByText("All of these times have passed"),
-    ).toBeVisible();
+    await expect(page.getByText("All times are in the past")).toBeVisible();
     await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
+    // The passed times wait collapsed; the status card opens them.
+    await expect(options(page)).toHaveCount(0);
+    await page.getByRole("button", { name: "Show past times" }).click();
+    await expect(options(page)).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /^Past/ })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     await context.close();
   });
 
@@ -478,7 +490,7 @@ test.describe("invite ballot", () => {
     await context.close();
   });
 
-  test("tab moves between options and the arrows reach the count", async ({
+  test("the options are one tab stop that the arrows move through", async ({
     browser,
   }) => {
     await seedPoll({ id: "ballot-spec-arrows" });
@@ -487,10 +499,33 @@ test.describe("invite ballot", () => {
 
     const first = options(page).nth(0);
     const second = options(page).nth(1);
+    const last = options(page).last();
     await picker(first).focus();
+    // A hint says how to move, until the arrows have been used.
+    await expect(first.getByTestId("ballot-arrow-hint")).toBeVisible();
+
+    // Up and down move between options without opening the menu.
+    await page.keyboard.press("ArrowDown");
+    await expect(second.getByTestId("ballot-arrow-hint")).toBeHidden();
+    await expect(picker(second)).toBeFocused();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.keyboard.press("ArrowUp");
+    await expect(picker(first)).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(picker(last)).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(picker(first)).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+
+    // Tab leaves the options, and coming back lands where it left.
     await page.keyboard.press("Tab");
+    await expect(
+      page.locator("fieldset[data-testid=ballot-vote-row] :focus"),
+    ).toHaveCount(0);
+    await page.keyboard.press("Shift+Tab");
     await expect(picker(second)).toBeFocused();
 
+    // Left and right reach the count, and up and down keep to it.
     const tally = second.getByTestId("ballot-tally");
     await page.keyboard.press("ArrowRight");
     await expect(tally).toBeFocused();
@@ -498,8 +533,30 @@ test.describe("invite ballot", () => {
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(tally).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(first.getByTestId("ballot-tally")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowLeft");
     await expect(picker(second)).toBeFocused();
+    await context.close();
+  });
+
+  test("opening the past times keeps the tab stop on the option left", async ({
+    browser,
+  }) => {
+    await seedPoll({ id: "ballot-spec-roving-past", withPastOption: true });
+    const { context, page } = await freshPage(browser);
+    await page.goto("/invite/ballot-spec-roving-past");
+
+    const upcoming = options(page).first();
+    await picker(upcoming).focus();
+    await page.getByRole("button", { name: /^Past/ }).click();
+    await expect(options(page)).toHaveCount(4);
+    await expect(picker(options(page).first())).toHaveAttribute(
+      "tabindex",
+      "-1",
+    );
+    await expect(picker(options(page).nth(1))).toHaveAttribute("tabindex", "0");
     await context.close();
   });
 
@@ -543,7 +600,7 @@ test.describe("invite ballot", () => {
         break;
       }
       expect(focused.covered).toBe(false);
-      await page.keyboard.press("Tab");
+      await page.keyboard.press("ArrowDown");
     }
     await context.close();
   });

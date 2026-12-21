@@ -39,7 +39,7 @@ function choiceForKey(key: string, allowTentativeVotes: boolean) {
 }
 
 function useAnswerLabels(): Record<BallotVote, string> {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   return {
     yes: t("yes", { defaultValue: "Yes" }),
     ifNeedBe: t("ifNeedBe", { defaultValue: "If need be" }),
@@ -49,23 +49,27 @@ function useAnswerLabels(): Record<BallotVote, string> {
 
 /**
  * A row's mark and its answer: a menu button that opens the ballot's menu to
- * pick an answer, opened by a click, a hover, Enter, Space or an arrow key.
- * A number key picks an answer without opening it.
+ * pick an answer, opened by a click, a hover, Enter or Space. The up and down
+ * arrows are left to the ballot, which moves between rows with them. A number
+ * key picks an answer without opening it.
  */
 export function BallotVotePickerTrigger({
   handle,
   optionId,
   vote,
   allowTentativeVotes,
+  tabStop,
   onPick,
 }: {
   handle: BallotVotePickerHandle;
   optionId: string;
   vote: BallotVote | undefined;
   allowTentativeVotes: boolean;
+  /** Whether Tab lands here: the ballot's rows share one stop. */
+  tabStop: boolean;
   onPick: (vote: BallotVote) => void;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const answerLabels = useAnswerLabels();
   return (
     <DropdownMenuTrigger
@@ -84,7 +88,14 @@ export function BallotVotePickerTrigger({
               defaultValue: "Not answered",
             })
       }
+      tabIndex={tabStop ? 0 : -1}
       onKeyDown={(event) => {
+        // Up and down never open the menu, modified or not; the ballot moves
+        // between rows with the unmodified ones.
+        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+          event.preventBaseUIHandler();
+          return;
+        }
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         const choice = choiceForKey(event.key, allowTentativeVotes);
         if (!choice) return;
@@ -133,6 +144,8 @@ export function BallotVotePickerMenu({
           // React events cross the portal: keep clicks in here from reaching
           // the row, which would cycle the answer again.
           <DropdownMenuContent
+            // The answer labels, readable in session replays
+            data-replay-unmask=""
             align="start"
             className="min-w-48"
             onClick={(event) => event.stopPropagation()}
@@ -159,16 +172,11 @@ export function BallotVotePickerMenu({
                   key={type}
                   value={type}
                   aria-keyshortcuts={String(index + 1)}
+                  shortcut={index + 1}
                 >
                   {/* Decorative: the label names the item. */}
                   <VoteIcon type={type} />
                   {answerLabels[type]}
-                  <span
-                    aria-hidden="true"
-                    className="ml-auto pl-4 text-muted-foreground text-xs tabular-nums"
-                  >
-                    {index + 1}
-                  </span>
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>

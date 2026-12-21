@@ -6,9 +6,9 @@ import { Trans } from "@/i18n/client";
 import type { InviteFrameAnalytics } from "./analytics";
 import { captureFrameEvent } from "./analytics";
 
-// Matches max-h-36. Content up to one line past it is shown in full: a toggle
+// Matches max-h-60. Content up to one line past it is shown in full: a toggle
 // that reveals a single line costs more than it saves.
-const collapsedHeightRem = 9;
+const collapsedHeightRem = 15;
 const slackRem = 1.75;
 
 /**
@@ -69,7 +69,7 @@ export function CollapsibleDescription({
         id={id}
         className={cn(
           collapsed &&
-            "max-h-36 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_60%,transparent)]",
+            "max-h-60 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_60%,transparent)]",
         )}
       >
         <div ref={contentRef}>{children}</div>
@@ -88,9 +88,17 @@ export function CollapsibleDescription({
           className="mt-1 text-foreground text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         >
           {expanded ? (
-            <Trans i18nKey="descriptionShowLess" defaults="Show less" />
+            <Trans
+              ns="invite"
+              i18nKey="descriptionShowLess"
+              defaults="Show less"
+            />
           ) : (
-            <Trans i18nKey="descriptionShowMore" defaults="Show more" />
+            <Trans
+              ns="invite"
+              i18nKey="descriptionShowMore"
+              defaults="Show more"
+            />
           )}
         </button>
       ) : null}

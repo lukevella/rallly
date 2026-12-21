@@ -155,6 +155,16 @@ export const pollActivitySchema = z.discriminatedUnion("type", [
     }),
   }),
   z.object({
+    // An invite email is being sent. Held only while the send is in flight,
+    // so the sender's daily cap counts it before invite_sent is recorded;
+    // replaced by invite_sent on success and deleted on failure. Never shown
+    // in the feed or sent as a webhook.
+    type: z.literal("invite_pending"),
+    ...actor,
+    inviteId: z.string(),
+    payload: z.object({ inviteUrl: z.string() }),
+  }),
+  z.object({
     // Someone typed this response's email to get its edit link again. The
     // requester is anonymous: the address is unverified.
     type: z.literal("edit_link_requested"),
@@ -249,7 +259,10 @@ export type PollActivityEvent = z.infer<typeof pollActivitySchema>;
 export type PollActivityType = PollActivityEvent["type"];
 
 /** Recorded for webhooks only; the activity feed doesn't show them. */
-export const FEED_HIDDEN_ACTIVITY_TYPES = ["edit_link_requested"] as const;
+export const FEED_HIDDEN_ACTIVITY_TYPES = [
+  "edit_link_requested",
+  "invite_pending",
+] as const;
 
 export type PollFeedEvent = Exclude<
   PollActivityEvent,

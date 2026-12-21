@@ -42,25 +42,36 @@ export async function getFreeEmailInviteUsageCount({
 }
 
 /**
- * Invites a user had emailed in the last 24 hours, across all their polls.
- * The activity log records who sent what; a failed send deletes its event, so
- * it does not count. Each event records whether it was emailed, so a space
- * switching to sending its own emails does not hand back quota already spent.
+ * Invites a user had emailed in the last 24 hours, across all their polls,
+ * plus those whose email is still being sent. The activity log records who
+ * sent what: invite_sent is written once an email has gone out, and
+ * invite_pending holds its place while the send is in flight, so concurrent
+ * sends cannot all pass the cap. A failed send deletes its pending event, so
+ * it does not count. Each sent event records whether it was emailed, so a
+ * space switching to sending its own emails does not hand back quota already
+ * spent.
  */
 export async function countEmailInvitesSentToday({
+  db = prisma,
   userId,
 }: {
+  db?: Prisma.TransactionClient;
   userId: string;
 }) {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  return prisma.pollActivity.count({
+  return db.pollActivity.count({
     where: {
-      type: "invite_sent",
       userId,
       createdAt: { gte: since },
       OR: [
-        { payload: { path: ["emailed"], equals: true } },
-        { payload: { path: ["emailed"], equals: Prisma.AnyNull } },
+        { type: "invite_pending" },
+        {
+          type: "invite_sent",
+          OR: [
+            { payload: { path: ["emailed"], equals: true } },
+            { payload: { path: ["emailed"], equals: Prisma.AnyNull } },
+          ],
+        },
       ],
     },
   });

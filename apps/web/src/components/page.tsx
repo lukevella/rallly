@@ -75,6 +75,7 @@ export function PageTitle({
   actions,
   id,
   showMenuButton = true,
+  wrap = false,
   className,
 }: React.PropsWithChildren<{
   /** Sits right after the title, such as a status. */
@@ -83,13 +84,18 @@ export function PageTitle({
   id?: string;
   /** Off when the page puts the menu button in the top bar (`menuInNav`). */
   showMenuButton?: boolean;
+  /** Wraps a long title onto more lines instead of truncating it. */
+  wrap?: boolean;
   className?: string;
 }>) {
   return (
     <div className={cn("flex min-h-9 items-center gap-2 px-4", className)}>
       <h1
         id={id}
-        className="min-w-0 truncate font-semibold text-foreground text-xl tracking-tight md:text-2xl"
+        className={cn(
+          "min-w-0 font-inter-display font-medium text-foreground text-xl leading-snug tracking-[-0.01em]",
+          wrap ? "text-pretty break-words" : "truncate",
+        )}
       >
         {children}
       </h1>
@@ -111,7 +117,7 @@ export function PageTitleSkeleton({
 }) {
   return (
     <div className="flex min-h-9 items-center gap-2 px-4">
-      <Skeleton aria-hidden className="h-7 w-28 md:h-8" />
+      <Skeleton aria-hidden className="h-7 w-28" />
       {showMenuButton ? <MobileMenuButton /> : null}
     </div>
   );

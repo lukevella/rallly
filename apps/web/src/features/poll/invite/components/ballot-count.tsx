@@ -27,7 +27,13 @@ function RollingCount({ value }: { value: number }) {
     place: chars.length - 1 - index,
   }));
   return (
-    <span aria-hidden="true" className="inline tabular-nums">
+    <span
+      aria-hidden="true"
+      // A number: readable in session replays. Who answered is in the
+      // breakdown popover, which stays masked.
+      data-replay-unmask=""
+      className="inline tabular-nums"
+    >
       {places.map(({ digit: shown, place }) => (
         <span
           key={place}
@@ -108,6 +114,7 @@ export function BallotCount({
         {content}
         <span className="sr-only">
           <Trans
+            ns="invite"
             i18nKey="ballotShowBreakdown"
             defaults="{count} available, show who answered"
             values={{ count: value }}
@@ -122,6 +129,7 @@ export function BallotCount({
       {content}
       <span className="sr-only">
         <Trans
+          ns="invite"
           i18nKey="ballotAvailableCount"
           defaults="{count} available"
           values={{ count: value }}

@@ -33,7 +33,7 @@ Misschien merk je dat Rallly sneller aanvoelt dan vroeger. Achter de schermen is
 
 ## Bijgewerkte scoreberekening
 
-Scores worden nu iets anders weergegeven. Bij elke optie staat een getal dat aangeeft hoeveel deelnemers beschikbaar zijn, inclusief deelnemers die "Optioneel" hebben gestemd. De opties met de hoogste score worden groen gemarkeerd en een oranje cirkel geeft aan dat een of meer deelnemers "Optioneel" hebben gestemd.
+Scores worden nu iets anders weergegeven. Bij elke optie staat een getal dat aangeeft hoeveel deelnemers beschikbaar zijn, inclusief deelnemers die "Indien nodig" hebben gestemd. De opties met de hoogste score worden groen gemarkeerd en een oranje cirkel geeft aan dat een of meer deelnemers "Indien nodig" hebben gestemd.
 
 ![Bijgewerkte scoreberekening](/static/images/introducing-rallly-3-0/updated-scoring.png)
 

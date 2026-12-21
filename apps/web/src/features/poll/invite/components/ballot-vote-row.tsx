@@ -13,7 +13,7 @@ import type {
   BallotVote,
 } from "@/features/poll/invite/types";
 import { availableCount, nextVote } from "@/features/poll/invite/utils";
-import { useTranslation } from "@/i18n/client";
+import { Trans, useTranslation } from "@/i18n/client";
 
 /** The hover for the rows a mouse can cycle. */
 const rowHoverClassName: Record<BallotVote | "none", string> = {
@@ -25,6 +25,9 @@ const rowHoverClassName: Record<BallotVote | "none", string> = {
 };
 
 const noVotes: (BallotVote | null)[] = [];
+
+const kbdClassName =
+  "inline-flex min-w-5 items-center justify-center rounded border bg-muted px-1 font-sans text-[0.6875rem] leading-4";
 
 /**
  * How an answer was given: a click on the row, a pick from the menu, or a
@@ -50,6 +53,8 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   activeResponseId,
   breakdownHandle,
   pickerHandle,
+  tabStop,
+  onFocusRow,
   onVote,
 }: {
   option: Ballot["options"][number];
@@ -75,9 +80,13 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   breakdownHandle?: BallotBreakdownHandle;
   /** Opens the ballot's one menu for picking an answer outright. */
   pickerHandle: BallotVotePickerHandle;
+  /** Whether Tab lands on this row: the rows share one stop. */
+  tabStop: boolean;
+  /** Makes this row the one Tab lands on. */
+  onFocusRow: (optionId: string) => void;
   onVote: (optionId: string, vote: BallotVote, from: BallotVoteSource) => void;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const optionId = option.id;
   const votes = tallies?.votes[optionId] ?? noVotes;
   const liveCount = tallies
@@ -96,23 +105,54 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
         if ((event.target as Element).closest("button")) return;
         onVote(optionId, nextVote(vote, allowTentativeVotes), "row");
       }}
-      // Tab moves between options, so each row is one stop; the arrows move
-      // between its mark and its count.
+      // Recorded even on the current stop, which may only be the fallback.
+      onFocus={() => onFocusRow(optionId)}
+      // The rows share one Tab stop: up and down move between them, keeping
+      // to the mark or the count, and left and right move between the two.
       onKeyDown={(event) => {
-        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+          return;
+        }
         const target = event.target as Element;
-        const from = target
-          .closest("[data-testid]")
-          ?.getAttribute("data-testid");
-        const to =
-          event.key === "ArrowRight" && from === "ballot-vote-picker"
-            ? "ballot-tally"
-            : event.key === "ArrowLeft" && from === "ballot-tally"
-              ? "ballot-vote-picker"
-              : null;
-        const next = to
-          ? event.currentTarget.querySelector(`button[data-testid=${to}]`)
-          : null;
+        const from =
+          target.closest("[data-testid]")?.getAttribute("data-testid") ??
+          "ballot-vote-picker";
+        let next: Element | null | undefined;
+        if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+          const to =
+            event.key === "ArrowRight" && from === "ballot-vote-picker"
+              ? "ballot-tally"
+              : event.key === "ArrowLeft" && from === "ballot-tally"
+                ? "ballot-vote-picker"
+                : null;
+          next = to
+            ? event.currentTarget.querySelector(`button[data-testid=${to}]`)
+            : null;
+        } else if (
+          event.key === "ArrowUp" ||
+          event.key === "ArrowDown" ||
+          event.key === "Home" ||
+          event.key === "End"
+        ) {
+          const list =
+            event.currentTarget.closest<HTMLElement>("[data-ballot-rows]");
+          // Once the arrows have been found, the hint has done its job.
+          if (list) list.dataset.arrowsUsed = "";
+          const rows = Array.from(
+            list?.querySelectorAll("fieldset[data-testid=ballot-vote-row]") ??
+              [],
+          );
+          const index = rows.indexOf(event.currentTarget);
+          const row =
+            event.key === "Home"
+              ? rows[0]
+              : event.key === "End"
+                ? rows.at(-1)
+                : rows[index + (event.key === "ArrowUp" ? -1 : 1)];
+          next =
+            row?.querySelector(`button[data-testid=${from}]`) ??
+            row?.querySelector("button[data-testid=ballot-vote-picker]");
+        }
         if (!(next instanceof HTMLElement)) return;
         event.preventDefault();
         next.focus();
@@ -151,6 +191,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
         optionId={optionId}
         vote={vote}
         allowTentativeVotes={allowTentativeVotes}
+        tabStop={tabStop}
         onPick={(choice) => onVote(optionId, choice, "key")}
       />
       <span
@@ -167,6 +208,20 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
                 : label
           }
           changedAt={timesChangedAt}
+        />
+      </span>
+      {/* For keyboard users, who would otherwise expect Tab to reach the next
+      option; screen readers are told in the ballot's instructions. */}
+      <span
+        aria-hidden="true"
+        data-testid="ballot-arrow-hint"
+        className="[[data-arrows-used]_&]:hidden! hidden items-center gap-1 text-muted-foreground text-xs group-has-[[data-testid=ballot-vote-picker]:focus-visible]:flex"
+      >
+        <Trans
+          ns="invite"
+          i18nKey="ballotArrowKeysHint"
+          defaults="<kbd>↑</kbd><kbd>↓</kbd> to move"
+          components={{ kbd: <kbd className={kbdClassName} /> }}
         />
       </span>
       {liveCount !== null && tallies ? (

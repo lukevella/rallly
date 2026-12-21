@@ -73,7 +73,7 @@ import { BallotResponseOptions } from "@/features/poll/invite/components/ballot-
 import { BallotTimeControls } from "@/features/poll/invite/components/ballot-time-controls";
 import type { BallotTimeValue } from "@/features/poll/invite/components/ballot-time-text";
 import { BallotTimeText } from "@/features/poll/invite/components/ballot-time-text";
-import { PastTimesToggle } from "@/features/poll/invite/components/past-times-toggle";
+import { BallotTimesSection } from "@/features/poll/invite/components/ballot-times-section";
 import { RequestEditLink } from "@/features/poll/invite/components/request-edit-link";
 import type { Ballot, BallotVote } from "@/features/poll/invite/types";
 import {
@@ -179,11 +179,13 @@ export function AccessibleBallot({
   defaultEmail?: string;
   description: React.ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const token = useLinkToken();
   const errorMessage = useBallotErrorMessage();
   const state = useBallotState({ ballot });
   const past = usePastOptions({ ballot });
+  // Past times open from the toggle in `past`; upcoming ones start open.
+  const [upcomingOpen, setUpcomingOpen] = React.useState(true);
   const { locale, timeFormat } = useDateTimeConfig();
   // The zone the poll's times show in, and the viewer's own, which a
   // response is saved with.
@@ -246,7 +248,7 @@ export function AccessibleBallot({
     const observer = new ResizeObserver(update);
     observer.observe(answers);
     return () => observer.disconnect();
-  }, [past.ready, past.show, state.mode]);
+  }, [past.ready, past.show, upcomingOpen, state.mode]);
   const detailsHeadingRef = React.useRef<HTMLHeadingElement>(null);
   // A new response answers the options first, then says who it is from.
   const [onDetailsStep, setOnDetailsStep] = React.useState(false);
@@ -646,6 +648,7 @@ export function AccessibleBallot({
   );
   // One menu for every row's mark, so a long poll doesn't mount one per row.
   const [pickerHandle] = React.useState(createBallotVotePickerHandle);
+  const [focusedRowId, setFocusedRowId] = React.useState<string | null>(null);
   const onPick = React.useCallback(
     (optionId: string, vote: BallotVote, via: "menu" | "key") =>
       onVote(optionId, vote, via),
@@ -899,23 +902,79 @@ export function AccessibleBallot({
   const errorFor = (field: FieldError["field"]) =>
     errors.find((error) => error.field === field);
 
-  const groups = past.ready
-    ? groupBallotOptions({
-        // With nothing left to attend, the past times are all there is to show.
-        // The time that was picked always shows, passed or not: it is the answer
-        // the page is there to give.
-        options:
-          past.show || votable.length === 0
-            ? ballot.options
-            : ballot.options.filter(
-                (option) =>
-                  !past.ids.has(option.id) || option.id === chosenOptionId,
-              ),
-        isDatePoll: ballot.isDatePoll,
-        timeZone: displayTimeZone,
-      })
-    : [];
+  // Past times wait under their collapsed header until asked for, even when
+  // nothing else is left. The time that was picked always shows, passed or
+  // not: it is the answer the page is there to give.
+  const shownOptions = !past.ready
+    ? []
+    : past.show
+      ? ballot.options
+      : ballot.options.filter(
+          (option) => !past.ids.has(option.id) || option.id === chosenOptionId,
+        );
+  // Past and upcoming times group apart, so a day that is half over shows
+  // under both, either side of the divider.
+  const groupOptions = (options: Ballot["options"]) =>
+    groupBallotOptions({
+      options,
+      isDatePoll: ballot.isDatePoll,
+      timeZone: displayTimeZone,
+    });
+  const pastGroups = groupOptions(
+    shownOptions.filter((option) => past.ids.has(option.id)),
+  );
+  const upcomingGroups = groupOptions(
+    shownOptions.filter((option) => !past.ids.has(option.id)),
+  );
+  const groups = [...pastGroups, ...upcomingGroups];
+  // Past times sit under a header that collapses them, and upcoming ones
+  // under their own beside it. Opening the past one shows the past times.
+  const renderGroups = (
+    renderGroup: (
+      group: (typeof groups)[number],
+      index: number,
+    ) => React.ReactNode,
+  ) =>
+    past.ids.size > 0 ? (
+      <>
+        <BallotTimesSection
+          kind="past"
+          count={past.ids.size}
+          open={past.show}
+          onToggle={trackedPast.toggle}
+        >
+          {pastGroups.map(renderGroup)}
+        </BallotTimesSection>
+        {votable.length > 0 ? (
+          <BallotTimesSection
+            kind="upcoming"
+            count={votable.length}
+            open={upcomingOpen}
+            onToggle={() => setUpcomingOpen((open) => !open)}
+          >
+            {upcomingOpen
+              ? upcomingGroups.map((group, index) =>
+                  renderGroup(group, pastGroups.length + index),
+                )
+              : null}
+          </BallotTimesSection>
+        ) : null}
+      </>
+    ) : (
+      groups.map(renderGroup)
+    );
   const optionsById = new Map(ballot.options.map((o) => [o.id, o]));
+  // The rows share one Tab stop, kept on the last one focused while it is
+  // shown and on the first otherwise.
+  const shownRowIds = (
+    past.ids.size > 0
+      ? [...pastGroups, ...(upcomingOpen ? upcomingGroups : [])]
+      : groups
+  ).flatMap((group) => group.optionIds);
+  const tabStopId =
+    focusedRowId !== null && shownRowIds.includes(focusedRowId)
+      ? focusedRowId
+      : shownRowIds[0];
 
   /** What a row shows on screen; the day heading above it carries the date. */
   const rowTimeLabel = (option: Ballot["options"][number]): BallotTimeValue => {
@@ -974,7 +1033,11 @@ export function AccessibleBallot({
         <DialogContent size="sm">
           <DialogHeader>
             <DialogTitle>
-              <Trans i18nKey="screenReaderChangeName" defaults="Change name" />
+              <Trans
+                ns="invite"
+                i18nKey="screenReaderChangeName"
+                defaults="Change name"
+              />
             </DialogTitle>
           </DialogHeader>
           <form
@@ -1009,7 +1072,7 @@ export function AccessibleBallot({
           >
             <Field>
               <FieldLabel htmlFor="details-name">
-                <Trans i18nKey="name" defaults="Name" />
+                <Trans ns="invite" i18nKey="name" defaults="Name" />
               </FieldLabel>
               <Input
                 id="details-name"
@@ -1030,11 +1093,20 @@ export function AccessibleBallot({
               </p>
             ) : null}
             <DialogFooter>
-              <Button type="button" onClick={detailsDialog.dismiss}>
-                <Trans i18nKey="cancel" defaults="Cancel" />
+              <Button
+                data-replay-unmask=""
+                type="button"
+                onClick={detailsDialog.dismiss}
+              >
+                <Trans ns="invite" i18nKey="cancel" defaults="Cancel" />
               </Button>
-              <Button type="submit" variant="primary" loading={savingDetails}>
-                <Trans i18nKey="save" defaults="Save" />
+              <Button
+                data-replay-unmask=""
+                type="submit"
+                variant="primary"
+                loading={savingDetails}
+              >
+                <Trans ns="invite" i18nKey="save" defaults="Save" />
               </Button>
             </DialogFooter>
           </form>
@@ -1045,12 +1117,14 @@ export function AccessibleBallot({
           <DialogHeader>
             <DialogTitle>
               <Trans
+                ns="invite"
                 i18nKey="screenReaderDeleteAnswersTitle"
                 defaults="Delete your answers?"
               />
             </DialogTitle>
             <DialogDescription>
               <Trans
+                ns="invite"
                 i18nKey="screenReaderDeleteAnswersDescription"
                 defaults="The organizer will no longer see them. This cannot be undone."
               />
@@ -1065,10 +1139,11 @@ export function AccessibleBallot({
             </p>
           ) : null}
           <DialogFooter>
-            <Button onClick={deleteDialog.dismiss}>
-              <Trans i18nKey="cancel" defaults="Cancel" />
+            <Button data-replay-unmask="" onClick={deleteDialog.dismiss}>
+              <Trans ns="invite" i18nKey="cancel" defaults="Cancel" />
             </Button>
             <Button
+              data-replay-unmask=""
               variant="destructive"
               className="text-white dark:bg-rose-600 dark:hover:bg-rose-700"
               loading={deleting}
@@ -1099,7 +1174,7 @@ export function AccessibleBallot({
                 );
               }}
             >
-              <Trans i18nKey="delete" defaults="Delete" />
+              <Trans ns="invite" i18nKey="delete" defaults="Delete" />
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1113,7 +1188,11 @@ export function AccessibleBallot({
       {poll.location ? (
         <div className="order-2">
           <dt className="sr-only">
-            <Trans i18nKey="eventHeaderLocation" defaults="Location" />
+            <Trans
+              ns="invite"
+              i18nKey="eventHeaderLocation"
+              defaults="Location"
+            />
           </dt>
           <dd className="flex items-start gap-2">
             <MapPinIcon aria-hidden="true" className={factIconClassName} />
@@ -1131,7 +1210,11 @@ export function AccessibleBallot({
       ) ? (
         <div className="order-1">
           <dt className="sr-only">
-            <Trans i18nKey="eventHeaderDuration" defaults="Duration" />
+            <Trans
+              ns="invite"
+              i18nKey="eventHeaderDuration"
+              defaults="Duration"
+            />
           </dt>
           <dd className="flex items-start gap-2">
             <ClockIcon aria-hidden="true" className={factIconClassName} />
@@ -1144,7 +1227,11 @@ export function AccessibleBallot({
       {poll.conferencing ? (
         <div className="order-3">
           <dt className="sr-only">
-            <Trans i18nKey="eventHeaderVideoCall" defaults="Video call" />
+            <Trans
+              ns="invite"
+              i18nKey="eventHeaderVideoCall"
+              defaults="Video call"
+            />
           </dt>
           {/* The summary's leading icon is a direct child: sized and coloured like the other facts. */}
           <dd className="flex items-start gap-2 [&>svg]:mt-[calc((1lh-1rem)/2)] [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground">
@@ -1167,6 +1254,7 @@ export function AccessibleBallot({
           className="mt-[calc((1lh-1rem)/2)] size-4 shrink-0 text-green-600 dark:text-green-400"
         />
         <Trans
+          ns="invite"
           i18nKey="voteEmailBenefitEdit"
           defaults="Edit your response later"
         />
@@ -1177,6 +1265,7 @@ export function AccessibleBallot({
           className="mt-[calc((1lh-1rem)/2)] size-4 shrink-0 text-green-600 dark:text-green-400"
         />
         <Trans
+          ns="invite"
           i18nKey="voteEmailBenefitFinalTime"
           defaults="Get notified when a time is picked"
         />
@@ -1226,7 +1315,7 @@ export function AccessibleBallot({
       id="main-content"
       tabIndex={-1}
       className={cn(
-        "flex w-full flex-1 flex-col gap-1.5 lg:grid lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] lg:items-stretch",
+        "flex w-full flex-1 flex-col gap-3 lg:grid lg:min-h-0 lg:grid-rows-[minmax(0,1fr)] lg:items-stretch lg:gap-1.5",
         // The card takes this width: the full one for the answers, and only what
         // the form or the thanks need after that. Its height is the screen's,
         // up to that width, and fixed so nothing inside resizes it: the
@@ -1287,6 +1376,7 @@ export function AccessibleBallot({
         >
           <h2 className="sr-only">
             <Trans
+              ns="invite"
               i18nKey="screenReaderDetailsHeading"
               defaults="Poll details"
             />
@@ -1310,7 +1400,11 @@ export function AccessibleBallot({
         {poll.user ? (
           <div className={cn("text-sm", compactOnPhone && "max-lg:hidden")}>
             <h2 className="font-normal text-muted-foreground">
-              <Trans i18nKey="eventHeaderOrganizer" defaults="Organizer" />
+              <Trans
+                ns="invite"
+                i18nKey="eventHeaderOrganizer"
+                defaults="Organizer"
+              />
             </h2>
             {/* Flush with the heading; the name starts where the fact labels do. */}
             <div className="mt-1 flex items-center gap-1">
@@ -1341,7 +1435,7 @@ export function AccessibleBallot({
           on a phone, beside them from lg. */}
       <div
         className={cn(
-          "flex min-w-0 flex-col gap-1.5 lg:col-start-2 lg:min-h-0",
+          "flex min-w-0 flex-col gap-3 lg:col-start-2 lg:min-h-0 lg:gap-1.5",
           showThanks && "max-lg:flex-1",
         )}
       >
@@ -1371,6 +1465,7 @@ export function AccessibleBallot({
                     {notice === "changes" ? (
                       <span className="sr-only">
                         <Trans
+                          ns="invite"
                           i18nKey="voteNoticeChangesSaved"
                           defaults="Changes saved"
                         />{" "}
@@ -1418,13 +1513,15 @@ export function AccessibleBallot({
                 >
                   {barState === "passed" ? (
                     <Trans
+                      ns="invite"
                       i18nKey="voteStatusPassed"
-                      defaults="These times have passed"
+                      defaults="All times are in the past"
                     />
                   ) : barState === "scheduled" ? (
                     poll.event ? (
                       <PollTimesScope>
                         <Trans
+                          ns="invite"
                           i18nKey="voteStatusScheduledFor"
                           defaults="Scheduled for <date></date>"
                           components={{
@@ -1441,23 +1538,27 @@ export function AccessibleBallot({
                       </PollTimesScope>
                     ) : (
                       <Trans
+                        ns="invite"
                         i18nKey="pollStatusScheduled"
                         defaults="Scheduled"
                       />
                     )
                   ) : barState === "canceled" ? (
                     <Trans
+                      ns="invite"
                       i18nKey="voteStatusCanceled"
                       defaults="This poll was canceled"
                     />
                   ) : active ? (
                     <Trans
+                      ns="invite"
                       i18nKey="voteStatusClosedResponded"
                       defaults="Closed. You responded as {name}"
                       values={{ name: active.name }}
                     />
                   ) : (
                     <Trans
+                      ns="invite"
                       i18nKey="voteStatusClosed"
                       defaults="This poll is closed"
                     />
@@ -1480,6 +1581,30 @@ export function AccessibleBallot({
                 }}
               >
                 <TrashIcon />
+              </Button>
+            ) : null}
+            {barState === "passed" ? (
+              <Button
+                data-replay-unmask=""
+                variant="ghost"
+                size="sm"
+                className="-me-2 shrink-0"
+                aria-expanded={past.show}
+                onClick={trackedPast.toggle}
+              >
+                {past.show ? (
+                  <Trans
+                    ns="invite"
+                    i18nKey="ballotHidePastTimes"
+                    defaults="Hide past times"
+                  />
+                ) : (
+                  <Trans
+                    ns="invite"
+                    i18nKey="ballotShowPastTimes"
+                    defaults="Show past times"
+                  />
+                )}
               </Button>
             ) : null}
           </section>
@@ -1530,6 +1655,7 @@ export function AccessibleBallot({
                 <Spinner />
                 <span className="sr-only">
                   <Trans
+                    ns="invite"
                     i18nKey="screenReaderLoading"
                     defaults="Loading the options"
                   />
@@ -1550,6 +1676,7 @@ export function AccessibleBallot({
                   className="mt-4 text-balance font-semibold text-lg tracking-tight outline-none"
                 >
                   <Trans
+                    ns="invite"
                     i18nKey="voteThanksTitle"
                     defaults="Thanks, {name}"
                     values={{ name: active.name }}
@@ -1557,11 +1684,13 @@ export function AccessibleBallot({
                 </h2>
                 <p className="mt-1 max-w-xs text-pretty text-muted-foreground text-sm">
                   <Trans
+                    ns="invite"
                     i18nKey="voteThanksBody"
                     defaults="Your response has been saved. The organizer can now see your availability."
                   />
                 </p>
                 <Button
+                  data-replay-unmask=""
                   type="button"
                   className="mt-6"
                   onClick={() => {
@@ -1577,6 +1706,7 @@ export function AccessibleBallot({
                   }}
                 >
                   <Trans
+                    ns="invite"
                     i18nKey="voteThanksBack"
                     defaults="View or change response"
                   />
@@ -1585,6 +1715,7 @@ export function AccessibleBallot({
                   <div className="mt-8 flex flex-col items-center">
                     <p className="text-muted-foreground text-sm">
                       <Trans
+                        ns="invite"
                         i18nKey="newParticipantDialogCreatePollPrompt"
                         defaults="Need to schedule something yourself?"
                       />
@@ -1608,6 +1739,7 @@ export function AccessibleBallot({
                       }}
                     >
                       <Trans
+                        ns="invite"
                         i18nKey="newParticipantDialogCreatePoll"
                         defaults="Create your own poll"
                       />
@@ -1627,7 +1759,11 @@ export function AccessibleBallot({
               >
                 {/* The status bar says where the poll stands; this names the section. */}
                 <h2 id="result-heading" tabIndex={-1} className="sr-only">
-                  <Trans i18nKey="voteResultsPanelLabel" defaults="Results" />
+                  <Trans
+                    ns="invite"
+                    i18nKey="voteResultsPanelLabel"
+                    defaults="Results"
+                  />
                 </h2>
                 {poll.status === "scheduled" &&
                 poll.event &&
@@ -1656,17 +1792,12 @@ export function AccessibleBallot({
                   </PollTimesScope>
                 ) : null}
                 {timeControls}
-                {past.ids.size > 0 && votable.length > 0 ? (
-                  <p className="mt-3 flex flex-wrap gap-2">
-                    <PastTimesToggle past={trackedPast} labelled={true} />
-                  </p>
-                ) : null}
                 <div className="mt-5 flex flex-col gap-4">
-                  {groups.map((group) => {
+                  {renderGroups((group, index) => {
                     const first = optionsById.get(group.optionIds[0] ?? "");
                     return (
                       <section
-                        key={group.key}
+                        key={`${group.key}:${index}`}
                         className="flex flex-col gap-1.5"
                       >
                         <h3 className="font-normal text-sm">
@@ -1773,81 +1904,90 @@ export function AccessibleBallot({
                   >
                     {isNew ? (
                       <Trans
+                        ns="invite"
                         i18nKey="screenReaderStep"
                         defaults="Step {step} of 2: "
                         values={{ step: 1 }}
                       />
                     ) : null}
                     <Trans
+                      ns="invite"
                       i18nKey="screenReaderFormHeading"
                       defaults="When can you make it?"
                     />
                   </h2>
                   <p id="availability" className="sr-only">
                     <Trans
+                      ns="invite"
                       i18nKey="screenReaderBallotInstructions"
-                      defaults="{count, plural, one {There is # option.} other {There are # options.}} Each one is a group named by its date and time, with a button that says your answer. Press it to choose an answer from a menu. Anything you leave unanswered is saved as no."
+                      defaults="{count, plural, one {There is # option.} other {There are # options.}} Each one is a group named by its date and time, with a button that says your answer. Press it to choose an answer from a menu. Use the up and down arrow keys to move between options. Anything you leave unanswered is saved as no."
                       values={{ count: votable.length }}
                     />
                   </p>
                   {timeControls}
-                  {/* Ways to answer or show several options at once, ahead of them.
+                  {/* Ways to answer several options at once, ahead of them.
                   The shortcuts are for a first pass: a saved response is changed
-                  a row at a time, not overwritten whole.
-                    With nothing left to answer, every past time already shows. */}
-                  {showShortcuts ||
-                  (past.ids.size > 0 && votable.length > 0) ? (
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {showShortcuts ? (
-                        <>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            className={cn(
-                              ballotToggleClassName,
-                              shortcutClassName,
-                            )}
-                            aria-pressed={shortcutOn("yes")}
-                            disabled={shortcutIdle("yes")}
-                            focusableWhenDisabled={true}
-                            onClick={() => markAll("yes")}
-                          >
-                            <Trans
-                              i18nKey="screenReaderMarkAllYes"
-                              defaults="Yes to all"
-                            />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            className={cn(
-                              ballotToggleClassName,
-                              shortcutClassName,
-                            )}
-                            aria-pressed={shortcutOn("no")}
-                            disabled={shortcutIdle("no")}
-                            focusableWhenDisabled={true}
-                            onClick={() => markAll("no")}
-                          >
-                            <Trans
-                              i18nKey="screenReaderMarkAllNo"
-                              defaults="Can't make it"
-                            />
-                          </Button>
-                        </>
-                      ) : null}
-                      {past.ids.size > 0 && votable.length > 0 ? (
-                        <PastTimesToggle past={trackedPast} labelled={true} />
-                      ) : null}
+                  a row at a time, not overwritten whole. */}
+                  {showShortcuts ? (
+                    // A named group, so a screen reader says what the pair is
+                    // for. Each button stays its own tab stop: two controls are
+                    // too few for a toolbar's arrow keys. The shortcuts leave
+                    // past times alone, so the name says so when there are any.
+                    // biome-ignore lint/a11y/useSemanticElements: a fieldset is for form fields, and these are buttons
+                    <div
+                      role="group"
+                      aria-label={
+                        past.ids.size > 0
+                          ? t("screenReaderMarkAllUpcomingGroup", {
+                              defaultValue: "Answer every upcoming option",
+                            })
+                          : t("screenReaderMarkAllGroup", {
+                              defaultValue: "Answer every option",
+                            })
+                      }
+                      className="mt-4 flex flex-wrap gap-2"
+                    >
+                      <Button
+                        data-replay-unmask=""
+                        type="button"
+                        variant="ghost"
+                        className={cn(ballotToggleClassName, shortcutClassName)}
+                        aria-pressed={shortcutOn("yes")}
+                        disabled={shortcutIdle("yes")}
+                        focusableWhenDisabled={true}
+                        onClick={() => markAll("yes")}
+                      >
+                        <Trans
+                          ns="invite"
+                          i18nKey="screenReaderMarkAllYes"
+                          defaults="Yes to all"
+                        />
+                      </Button>
+                      <Button
+                        data-replay-unmask=""
+                        type="button"
+                        variant="ghost"
+                        className={cn(ballotToggleClassName, shortcutClassName)}
+                        aria-pressed={shortcutOn("no")}
+                        disabled={shortcutIdle("no")}
+                        focusableWhenDisabled={true}
+                        onClick={() => markAll("no")}
+                      >
+                        <Trans
+                          ns="invite"
+                          i18nKey="screenReaderMarkAllNo"
+                          defaults="No to all"
+                        />
+                      </Button>
                     </div>
                   ) : null}
 
-                  <div className="mt-5 flex flex-col gap-4">
-                    {groups.map((group) => {
+                  <div data-ballot-rows className="mt-5 flex flex-col gap-4">
+                    {renderGroups((group, index) => {
                       const first = optionsById.get(group.optionIds[0] ?? "");
                       return (
                         <section
-                          key={group.key}
+                          key={`${group.key}:${index}`}
                           className="flex flex-col gap-1.5"
                         >
                           <h3 className="font-normal text-sm">
@@ -1907,6 +2047,8 @@ export function AccessibleBallot({
                                     : breakdownHandle
                                 }
                                 pickerHandle={pickerHandle}
+                                tabStop={optionId === tabStopId}
+                                onFocusRow={setFocusedRowId}
                                 onVote={onVote}
                               />
                             );
@@ -1934,15 +2076,24 @@ export function AccessibleBallot({
                       className="sr-only"
                     >
                       <Trans
+                        ns="invite"
                         i18nKey="screenReaderStep"
                         defaults="Step {step} of 2: "
                         values={{ step: 2 }}
                       />
-                      <Trans i18nKey="whoAreYou" defaults="Who are you?" />
+                      <Trans
+                        ns="invite"
+                        i18nKey="whoAreYou"
+                        defaults="Who are you?"
+                      />
                     </h2>
                     <div className="flex flex-col gap-1.5">
-                      <label htmlFor="name" className="font-medium">
-                        <Trans i18nKey="name" defaults="Name" />
+                      <label
+                        data-replay-unmask=""
+                        htmlFor="name"
+                        className="font-medium"
+                      >
+                        <Trans ns="invite" i18nKey="name" defaults="Name" />
                       </label>
                       <Input
                         id="name"
@@ -1971,12 +2122,20 @@ export function AccessibleBallot({
                       ) : null}
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <label htmlFor="email" className="font-medium">
-                        <Trans i18nKey="email" defaults="Email" />
+                      <label
+                        data-replay-unmask=""
+                        htmlFor="email"
+                        className="font-medium"
+                      >
+                        <Trans ns="invite" i18nKey="email" defaults="Email" />
                         {ballot.requireParticipantEmail ? null : (
                           <span className="font-normal text-muted-foreground">
                             {" "}
-                            <Trans i18nKey="optional" defaults="(optional)" />
+                            <Trans
+                              ns="invite"
+                              i18nKey="optional"
+                              defaults="(optional)"
+                            />
                           </span>
                         )}
                       </label>
@@ -2025,6 +2184,7 @@ export function AccessibleBallot({
                             <PopoverContent align="end" className="text-xs">
                               <p className="font-medium">
                                 <Trans
+                                  ns="invite"
                                   i18nKey="newParticipantFormEmailWhy"
                                   defaults="Why?"
                                 />
@@ -2049,7 +2209,11 @@ export function AccessibleBallot({
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <h3 className="font-medium">
-                        <Trans i18nKey="response" defaults="Response" />
+                        <Trans
+                          ns="invite"
+                          i18nKey="response"
+                          defaults="Response"
+                        />
                       </h3>
                       <InputGroup
                         className={cn(
@@ -2082,8 +2246,12 @@ export function AccessibleBallot({
                     </div>
                     {showNote ? (
                       <div className="flex flex-col gap-1.5">
-                        <label htmlFor="note" className="font-medium">
-                          <Trans i18nKey="note" defaults="Note" />
+                        <label
+                          data-replay-unmask=""
+                          htmlFor="note"
+                          className="font-medium"
+                        >
+                          <Trans ns="invite" i18nKey="note" defaults="Note" />
                         </label>
                         <InputGroup
                           className={cn(fieldGroupClassName, "items-start")}
@@ -2120,6 +2288,7 @@ export function AccessibleBallot({
                         </InputGroup>
                         <span id="note-help" className="text-muted-foreground">
                           <Trans
+                            ns="invite"
                             i18nKey="screenReaderNoteHint"
                             defaults="Only the organizer will see this"
                           />
@@ -2127,6 +2296,7 @@ export function AccessibleBallot({
                       </div>
                     ) : (
                       <Button
+                        data-replay-unmask=""
                         id="add-note"
                         type="button"
                         className="self-start"
@@ -2137,6 +2307,7 @@ export function AccessibleBallot({
                       >
                         <PlusIcon aria-hidden="true" data-icon="inline-start" />
                         <Trans
+                          ns="invite"
                           i18nKey="newParticipantFormAddNote"
                           defaults="Add a note"
                         />
@@ -2145,17 +2316,9 @@ export function AccessibleBallot({
                   </section>
                 ) : null}
 
-                {isNew && votable.length === 0 ? (
-                  <Alert className="my-6">
-                    <HistoryIcon />
-                    <AlertDescription>
-                      <Trans
-                        i18nKey="voteAllOptionsPassed"
-                        defaults="All of these times have passed, so there is nothing left to answer. Contact the organizer if you still want to respond."
-                      />
-                    </AlertDescription>
-                  </Alert>
-                ) : showFooter ? (
+                {/* With every time passed there is nothing to submit; the status card
+                    says so and opens the past times. */}
+                {isNew && votable.length === 0 ? null : showFooter ? (
                   // For a saved response this is only here once there is something
                   // to save, or to say it was saved.
                   <div
@@ -2210,15 +2373,21 @@ export function AccessibleBallot({
                         >
                           {onDetailsStep ? (
                             <Button
+                              data-replay-unmask=""
                               type="button"
                               variant="ghost"
                               onClick={backToAvailability}
                             >
-                              <Trans i18nKey="back" defaults="Back" />
+                              <Trans
+                                ns="invite"
+                                i18nKey="back"
+                                defaults="Back"
+                              />
                             </Button>
                           ) : null}
                           {!isNew && hasChanges ? (
                             <Button
+                              data-replay-unmask=""
                               type="button"
                               variant="ghost"
                               className={`${ballotBarButtonClassName} lg:h-9 lg:rounded-control`}
@@ -2227,11 +2396,16 @@ export function AccessibleBallot({
                                 if (!pending) discardChanges();
                               }}
                             >
-                              <Trans i18nKey="discard" defaults="Discard" />
+                              <Trans
+                                ns="invite"
+                                i18nKey="discard"
+                                defaults="Discard"
+                              />
                             </Button>
                           ) : null}
                           {isNew || hasChanges ? (
                             <Button
+                              data-replay-unmask=""
                               type="submit"
                               variant="primary"
                               className={cn(
@@ -2242,19 +2416,26 @@ export function AccessibleBallot({
                               aria-disabled={pending || undefined}
                             >
                               {isNew && !onDetailsStep ? (
-                                <Trans i18nKey="continue" defaults="Continue" />
+                                <Trans
+                                  ns="invite"
+                                  i18nKey="continue"
+                                  defaults="Continue"
+                                />
                               ) : pending ? (
                                 <Trans
+                                  ns="invite"
                                   i18nKey="screenReaderSaving"
                                   defaults="Saving"
                                 />
                               ) : isNew ? (
                                 <Trans
+                                  ns="invite"
                                   i18nKey="screenReaderConfirm"
                                   defaults="Confirm"
                                 />
                               ) : (
                                 <Trans
+                                  ns="invite"
                                   i18nKey="screenReaderSaveChanges"
                                   defaults="Save changes"
                                 />

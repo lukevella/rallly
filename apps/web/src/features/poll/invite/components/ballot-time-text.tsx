@@ -64,6 +64,8 @@ export function BallotTimeText({
   return (
     <span
       ref={ref}
+      // A date or time, never personal: readable in session replays
+      data-replay-unmask=""
       className="-mx-1.5 -my-0.5 inline-block rounded-lg px-1.5 py-0.5"
     >
       {typeof value === "string" ? (

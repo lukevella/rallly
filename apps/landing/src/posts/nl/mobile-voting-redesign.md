@@ -17,7 +17,7 @@ De update van vandaag bouwt die ervaring volledig opnieuw op.
 
 ## Al je keuzes in beeld
 
-Elk tijdsblok toont nu alle drie de antwoorden in één keuzelijst: Ja, Optioneel en Nee. Je hoeft niets meer te ontdekken en er zijn geen verborgen statussen. Je tikt op het antwoord dat je bedoelt en het licht op.
+Elk tijdsblok toont nu alle drie de antwoorden in één keuzelijst: Ja, Indien nodig en Nee. Je hoeft niets meer te ontdekken en er zijn geen verborgen statussen. Je tikt op het antwoord dat je bedoelt en het licht op.
 
 ## Tijden die je kunt aflezen
 

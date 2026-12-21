@@ -55,39 +55,44 @@ export const removeAllOptionsForDay = (
   });
 };
 
-const TIME_STEP_MINUTES = 15;
 const DAY_MINUTES = 24 * 60;
 
+/** Wall times may be saved without seconds; compare them in one shape. */
+const withSeconds = (wallTime: string) =>
+  wallTime.length === 16 ? `${wallTime}:00` : wallTime;
+
 /**
- * Wall-clock times a time picker offers, in 15 minute steps: the day of
- * `value`, or the 24 hours after `after`. Start times the poll's zone skips
- * when its clocks spring forward are left out; end times may fall in that
- * hour, and `value` itself always stays.
+ * The wall-clock time a time input's `HH:mm` lands on. Seconds the time
+ * already had are kept: they aren't editable, and dropping them would change
+ * the saved timestamp the option is identified by. A start time stays on
+ * `value`'s day, and is `null` when the poll's zone skips it as its clocks
+ * spring forward. An end time is the first such time after `after`, so an end
+ * at or before the start rolls over to the next day; it takes the start's
+ * seconds so the slot stays a whole number of minutes, which is how its
+ * duration is stored.
  */
-export function getTimeOptions({
+export function resolvePickedTime({
   value,
+  time,
   after,
   timeZone,
 }: {
   value: string;
+  time: string;
   after?: string;
   timeZone?: string;
 }) {
-  const options: string[] = [];
   if (after) {
-    for (let m = TIME_STEP_MINUTES; m <= DAY_MINUTES; m += TIME_STEP_MINUTES) {
-      options.push(addMinutesToWallTime(after, m));
-    }
-  } else {
-    const midnight = `${value.slice(0, 10)}T00:00:00`;
-    for (let m = 0; m < DAY_MINUTES; m += TIME_STEP_MINUTES) {
-      options.push(addMinutesToWallTime(midnight, m));
-    }
+    const start = withSeconds(after);
+    const sameDay = `${start.slice(0, 10)}T${time}${start.slice(16)}`;
+    return sameDay > start
+      ? sameDay
+      : addMinutesToWallTime(sameDay, DAY_MINUTES);
   }
-  if (after || !timeZone) {
-    return options;
+  const current = withSeconds(value);
+  const picked = `${current.slice(0, 10)}T${time}${current.slice(16)}`;
+  if (timeZone && picked !== current && !wallTimeExists(picked, timeZone)) {
+    return null;
   }
-  return options.filter(
-    (option) => option === value || wallTimeExists(option, timeZone),
-  );
+  return picked;
 }

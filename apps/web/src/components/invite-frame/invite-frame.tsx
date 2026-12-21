@@ -4,7 +4,11 @@
  */
 export function InviteFrameRoot({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-gray-100 lg:relative lg:h-dvh lg:overflow-clip dark:bg-gray-900 [html.light_body:has(&)]:bg-gray-100 lg:[html:has(&)]:overflow-hidden">
+    <div
+      // Session replays mask every character inside (see @rallly/posthog)
+      data-replay-mask=""
+      className="flex min-h-dvh flex-col bg-gray-100 lg:relative lg:h-dvh lg:overflow-clip dark:bg-gray-900 [html.light_body:has(&)]:bg-gray-100 lg:[html:has(&)]:overflow-hidden"
+    >
       {children}
     </div>
   );

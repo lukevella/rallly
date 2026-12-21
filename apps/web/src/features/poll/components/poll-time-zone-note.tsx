@@ -19,7 +19,7 @@ export function PollTimeZoneNote({
   className?: string;
   onChange?: (timeZone: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const { timeZone, floating } = usePollTimeZone();
   const noteClassName = cn(
     "flex items-center gap-1.5 text-muted-foreground text-sm",
@@ -31,6 +31,7 @@ export function PollTimeZoneNote({
       <span className={noteClassName}>
         <GlobeIcon aria-hidden="true" className="size-4 shrink-0" />
         <Trans
+          ns="invite"
           i18nKey="pollTimesNotConverted"
           defaults="Times aren't converted to your time zone"
         />
@@ -48,6 +49,7 @@ export function PollTimeZoneNote({
     <span className={noteClassName}>
       <GlobeIcon aria-hidden="true" className="size-4 shrink-0" />
       <Trans
+        ns="invite"
         i18nKey="screenReaderTimesShownIn"
         defaults="<prefix>Times shown in</prefix> <picker>{city} time</picker>"
         values={{ city }}

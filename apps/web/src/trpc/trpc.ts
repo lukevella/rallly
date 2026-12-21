@@ -1,6 +1,5 @@
 import { prisma } from "@rallly/database";
 import { TRPCError } from "@trpc/server";
-import { isQuickCreateEnabled } from "@/features/quick-create/constants";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { createSpaceContentScope } from "@/features/space/utils";
 import { createUserDTO } from "@/features/user/data";
@@ -63,44 +62,6 @@ const mutationSessionGuard = t.middleware(async ({ ctx, type, next }) => {
 export const publicProcedure = t.procedure
   .use(maintenanceGuard)
   .use(mutationSessionGuard);
-
-export const possiblyPublicProcedure = publicProcedure.use(
-  middleware(async ({ ctx, next }) => {
-    // These procedures are public if Quick Create is enabled
-    const isGuest = !ctx.user || ctx.user.isGuest;
-    if (isGuest && !isQuickCreateEnabled) {
-      throw new TRPCError({
-        code: "UNAUTHORIZED",
-        message: "Login is required",
-      });
-    }
-
-    return next();
-  }),
-);
-
-// This procedure guarantees that a user will exist in the context
-export const requireUserMiddleware = middleware(async ({ ctx, next }) => {
-  if (!ctx.user) {
-    throw new TRPCError({
-      code: "UNAUTHORIZED",
-      message: "This method requires a user",
-    });
-  }
-
-  if (ctx.user.banned) {
-    throw new TRPCError({
-      code: "FORBIDDEN",
-      message: "Your account has been banned",
-    });
-  }
-
-  return next({
-    ctx: {
-      user: ctx.user,
-    },
-  });
-});
 
 export const privateProcedure = publicProcedure.use(async ({ ctx, next }) => {
   if (!ctx.user || ctx.user.isGuest !== false) {
