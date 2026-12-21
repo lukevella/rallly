@@ -84,6 +84,7 @@ pnpm check:fix            # Auto-fix linting issues
 pnpm lint                 # Run Oxlint; hosts the @shadcn/lint plugin (no rules enabled yet, add them in .oxlintrc.json)
 pnpm type-check           # Run TypeScript type checking
 pnpm check:structure      # Enforce the feature file vocabulary and no feature cycles
+pnpm check:classes        # Fail on Tailwind class names built from parts
 pnpm check:cascades       # Fail on User cascade relations the deletion code does not account for
 pnpm check:locales        # Validate translations against their English source
 
@@ -161,6 +162,7 @@ Always use gitmoji prefixes in commit messages. Follow the gitmoji convention (h
 ### Styling
 - TailwindCSS with custom design system
 - Use `cn()` from `@rallly/ui` to compose classes
+- **Never build a class name from parts** (`gap-${size}`, `"p-" + size`, `w-[${x}px]`). Tailwind and `cn` read the source as text, so a token assembled at runtime gets no CSS and no merge rules. Use a lookup table or `cva` variants whose values are complete class names, and an inline `style` or CSS variable for a dynamic value. Never use a safelist instead. Interpolating complete class names (`flex ${active ? "bg-muted" : ""}`) is fine. `pnpm check:classes` (`scripts/check-class-names.mjs`) enforces the rule in CI
 - Biome for code formatting (indent: 2 spaces, double quotes)
 - Custom UI components in `packages/ui/src/` (shadcn-ui components go here)
 
