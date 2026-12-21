@@ -149,6 +149,12 @@ function getReturnedExpressions(fn) {
   return returned;
 }
 
+/** `string[]` or `readonly string[]`. */
+const isArrayType = (type) =>
+  type !== undefined &&
+  (ts.isArrayTypeNode(type) ||
+    (ts.isTypeOperatorNode(type) && isArrayType(type.type)));
+
 const isScope = (node) =>
   ts.isSourceFile(node) ||
   ts.isBlock(node) ||
@@ -200,6 +206,8 @@ export function findPartialClassNames(source, fileName) {
    * with no known value (a plain parameter) has none, but still shadows outer ones.
    */
   const scopes = new Map();
+  /** The entries of `scopes` whose declared type is an array. */
+  const arrayTyped = new Set();
   const collectDeclarations = (node) => {
     const isFunction = ts.isFunctionDeclaration(node);
     if (
@@ -215,6 +223,7 @@ export function findPartialClassNames(source, fileName) {
         const declared = names.get(name) ?? [];
         if (isFunction) declared.push(node);
         else if (node.initializer) declared.push(node.initializer);
+        if (isArrayType(node.type)) arrayTyped.add(declared);
         scopes.set(scope, names.set(name, declared));
       }
     }
@@ -252,8 +261,9 @@ export function findPartialClassNames(source, fileName) {
     if (ts.isIdentifier(node)) {
       const declared = resolve(node);
       return (
-        declared.length > 0 &&
-        declared.every((value) => !isDefault(value) && isArray(value))
+        arrayTyped.has(declared) ||
+        (declared.length > 0 &&
+          declared.every((value) => !isDefault(value) && isArray(value)))
       );
     }
     if (
@@ -383,16 +393,22 @@ export function findPartialClassNames(source, fileName) {
     seen.add(node);
     if (ts.isIdentifier(node)) {
       for (const value of resolve(node)) checkMember(value, name, seen);
+    } else if (ts.isConditionalExpression(node)) {
+      checkMember(node.whenTrue, name, seen);
+      checkMember(node.whenFalse, name, seen);
     } else if (ts.isObjectLiteralExpression(node)) {
       for (const property of node.properties) {
         if (ts.isSpreadAssignment(property)) {
           checkMember(property.expression, name, seen);
-        } else if (
-          ts.isPropertyAssignment(property) &&
-          (ts.isComputedPropertyName(property.name) ||
-            property.name.text === name)
-        ) {
-          checkClassValue(property.initializer);
+        } else if (ts.isPropertyAssignment(property)) {
+          const key = ts.isComputedPropertyName(property.name)
+            ? unwrap(property.name.expression)
+            : property.name;
+          const isUnknown =
+            key !== property.name && !ts.isStringLiteralLike(key);
+          if (isUnknown || key.text === name) {
+            checkClassValue(property.initializer);
+          }
         }
       }
     } else {

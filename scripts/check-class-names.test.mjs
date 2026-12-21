@@ -67,6 +67,14 @@ const BAD = {
     'function A(c = ["p-2"]) { return cn(c.slice(1)); }',
   "slice on a prop with an array default":
     'function A({ c = ["p-2"] }) { return cn(c.slice(1)); }',
+  "slice on a parameter typed as a string or an array":
+    'function A(c: string | string[] = ["p-2"]) { return cn(c.slice(1)); }',
+  "named member of a conditional object":
+    'const o = x ? { a: `p${side}-2` } : { a: "p-2" }; <div className={o.a} />',
+  "named member with a literal computed key":
+    'const o = { ["a"]: `p${side}-2` }; <div className={o.a} />',
+  "named member that may match a computed key":
+    "const o = { [key]: `p${side}-2` }; <div className={o.a} />",
   "named member of an object":
     'const o = { a: `p${side}-2`, b: "p-2" }; <div className={o.a} />',
   "named member that comes from a spread":
@@ -112,6 +120,14 @@ const GOOD = {
     'const o = { href: `/polls/${id}`, className: "p-2" }; <a className={o.className} />',
   "class member of a parameter default":
     'function A(id, o = { href: `/polls/${id}`, className: "p-2" }) { return <a className={o.className} />; }',
+  "class member of a conditional object":
+    'const o = x ? { href: `/polls/${id}`, a: "p-2" } : { a: "m-2" }; <a className={o.a} />',
+  "class member next to a literal computed key":
+    'const o = { ["href"]: `/polls/${id}`, a: "p-2" }; <a className={o.a} />',
+  "slice on a parameter typed as an array":
+    "function A(c: string[]) { return cn(c.slice(1)); }",
+  "slice on an array parameter with a default":
+    'function A(c: readonly string[] = ["p-2"]) { return cn(c.slice(1)); }',
   "objects that spread each other":
     "const a = { ...b }; const b = { ...a }; <div className={a.x} />",
   "slice on a conditional array": 'cn((x ? ["p-2"] : ["m-1"]).slice(1))',
