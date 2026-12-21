@@ -147,16 +147,29 @@ function isPropertyAccess(node, objectName, propertyName) {
 }
 
 /**
- * The span name of `Effect.fn("<span>")(...)`, or undefined when the
- * initializer is anything else.
+ * The span name of an applied `Effect.fn("<span>")(...)`, or undefined when
+ * the initializer is anything else. Wrappers that only change the type
+ * (`satisfies`, `as`, parentheses, `!`) are looked through.
  */
 function effectFnSpanName(initializer) {
-  if (!initializer || !ts.isCallExpression(initializer)) {
+  let applied = initializer;
+  while (
+    applied &&
+    (ts.isSatisfiesExpression(applied) ||
+      ts.isAsExpression(applied) ||
+      ts.isParenthesizedExpression(applied) ||
+      ts.isNonNullExpression(applied))
+  ) {
+    applied = applied.expression;
+  }
+  if (
+    !applied ||
+    !ts.isCallExpression(applied) ||
+    !ts.isCallExpression(applied.expression)
+  ) {
     return undefined;
   }
-  const call = ts.isCallExpression(initializer.expression)
-    ? initializer.expression
-    : initializer;
+  const call = applied.expression;
   const [spanName] = call.arguments;
   if (
     isPropertyAccess(call.expression, "Effect", "fn") &&
