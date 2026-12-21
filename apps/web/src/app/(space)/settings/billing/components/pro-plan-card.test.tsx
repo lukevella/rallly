@@ -18,9 +18,8 @@ vi.mock("@/features/billing/actions", () => ({
   resumePlanAction: vi.fn(),
 }));
 
-vi.mock("@tanstack/react-query", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
-  useMutation: () => ({ mutate: vi.fn(), isPending: false }),
+vi.mock("@/lib/safe-action/client", () => ({
+  useSafeAction: () => ({ execute: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/lib/datetime/client", () => ({

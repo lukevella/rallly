@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -9,11 +8,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@rallly/ui/dialog";
-import { useMutation } from "@tanstack/react-query";
 import React from "react";
 import { updateLocalizationAction } from "@/features/user/actions";
 import { Trans } from "@/i18n/client";
 import { useTimeZoneChange } from "@/lib/datetime/timezone-sync";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 /**
  * Offers to update the account's home time zone when TimeZoneSync detects
@@ -31,9 +30,7 @@ export function TimeZoneMismatchDialog({
 
   const [prompt, setPrompt] = React.useState<{ currentTimeZone: string }>();
 
-  const updateLocalization = useMutation(
-    mutationOptions(updateLocalizationAction),
-  );
+  const updateLocalization = useSafeAction(updateLocalizationAction);
 
   React.useEffect(() => {
     if (change && homeTimeZone && change.currentTimeZone !== homeTimeZone) {
@@ -86,7 +83,7 @@ export function TimeZoneMismatchDialog({
           <Button
             variant="primary"
             onClick={() => {
-              updateLocalization.mutate({
+              updateLocalization.execute({
                 timeZone: prompt.currentTimeZone,
               });
               setPrompt(undefined);

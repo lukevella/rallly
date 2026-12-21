@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
@@ -16,7 +15,6 @@ import {
 } from "@rallly/ui/dialog";
 import { Form } from "@rallly/ui/form";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import React from "react";
 import { useForm } from "react-hook-form";
 import { createEventTypeAction } from "@/features/event-types/actions";
@@ -27,10 +25,11 @@ import {
   eventTypeValuesToInput,
 } from "@/features/event-types/components/event-type-form";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export function CreateEventTypeDialog({ open, onOpenChange }: DialogProps) {
   const { t } = useTranslation();
-  const createEventType = useMutation(mutationOptions(createEventTypeAction));
+  const createEventType = useSafeAction(createEventTypeAction);
   const [showMaxAttendees, setShowMaxAttendees] = React.useState(false);
   const [showDescription, setShowDescription] = React.useState(false);
 
@@ -54,7 +53,7 @@ export function CreateEventTypeDialog({ open, onOpenChange }: DialogProps) {
     const input = eventTypeValuesToInput(values);
 
     try {
-      await createEventType.mutateAsync(input);
+      await createEventType.executeOrThrow(input);
     } catch {
       toast.error(
         t("createEventTypeError", {

@@ -1,10 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  isActionMutationError,
-  mutationOptions,
-} from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Form,
@@ -15,11 +11,11 @@ import {
   FormMessage,
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
-import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { validateLicenseKeyAction } from "@/features/licensing/actions";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { checkLicenseKey } from "../utils";
 
 const formSchema = z.object({
@@ -37,14 +33,15 @@ export function LicenseKeyForm({ onSuccess }: { onSuccess?: () => void }) {
     resolver: zodResolver(formSchema),
   });
 
-  const validateLicenseKey = useMutation(
-    mutationOptions(validateLicenseKeyAction, {
-      onSuccess: () => {
-        onSuccess?.();
-      },
-      onError: (error) => {
-        form.setError("licenseKey", {
-          message: isActionMutationError(error)
+  const validateLicenseKey = useSafeAction(validateLicenseKeyAction, {
+    onSuccess: () => {
+      onSuccess?.();
+    },
+    onError: ({ error }) => {
+      form.setError("licenseKey", {
+        message:
+          error.serverError !== undefined ||
+          error.validationErrors !== undefined
             ? t("licenseKeyErrorInvalidLicenseKey", {
                 defaultValue: "Invalid license key",
               })
@@ -52,17 +49,16 @@ export function LicenseKeyForm({ onSuccess }: { onSuccess?: () => void }) {
                 defaultValue:
                   "An error occurred while validating the license key",
               }),
-        });
-      },
-    }),
-  );
+      });
+    },
+  });
 
   return (
     <Form {...form}>
       <form
         className="space-y-4"
         onSubmit={form.handleSubmit((data) => {
-          validateLicenseKey.mutate({ key: data.licenseKey });
+          validateLicenseKey.execute({ key: data.licenseKey });
         })}
       >
         <FormField

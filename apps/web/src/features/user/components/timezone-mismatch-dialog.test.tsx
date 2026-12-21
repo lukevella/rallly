@@ -13,11 +13,10 @@ vi.mock("@/lib/utils/date-time-utils", () => ({
   detectBrowserTimeZone: () => mockTimeZone,
 }));
 
-const { mockMutate } = vi.hoisted(() => ({ mockMutate: vi.fn() }));
+const { mockExecute } = vi.hoisted(() => ({ mockExecute: vi.fn() }));
 vi.mock("@/features/user/actions", () => ({ updateLocalizationAction: {} }));
-vi.mock("@tanstack/react-query", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
-  useMutation: () => ({ mutate: mockMutate }),
+vi.mock("@/lib/safe-action/client", () => ({
+  useSafeAction: () => ({ execute: mockExecute }),
 }));
 
 function renderDialog(props: { homeTimeZone?: string } = {}) {
@@ -31,7 +30,7 @@ function renderDialog(props: { homeTimeZone?: string } = {}) {
 describe("TimeZoneMismatchDialog", () => {
   beforeEach(() => {
     mockTimeZone = "America/New_York";
-    mockMutate.mockClear();
+    mockExecute.mockClear();
   });
 
   afterEach(() => {
@@ -85,7 +84,7 @@ describe("TimeZoneMismatchDialog", () => {
 
     await user.click(screen.getByText("Yes, update my time zone"));
 
-    expect(mockMutate).toHaveBeenCalledWith({ timeZone: "America/New_York" });
+    expect(mockExecute).toHaveBeenCalledWith({ timeZone: "America/New_York" });
   });
 
   it("shows when the zone changes while the tab is open and regains focus", async () => {
@@ -114,7 +113,7 @@ describe("TimeZoneMismatchDialog", () => {
 
     await user.click(screen.getByText("No, keep the current time zone"));
 
-    expect(mockMutate).not.toHaveBeenCalled();
+    expect(mockExecute).not.toHaveBeenCalled();
     expect(
       screen.queryByText("Time zone mismatch detected"),
     ).not.toBeInTheDocument();

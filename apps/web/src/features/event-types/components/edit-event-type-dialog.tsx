@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
@@ -15,7 +14,6 @@ import {
 } from "@rallly/ui/dialog";
 import { Form } from "@rallly/ui/form";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import React from "react";
 import { useForm } from "react-hook-form";
 import { updateEventTypeAction } from "@/features/event-types/actions";
@@ -27,6 +25,7 @@ import {
 } from "@/features/event-types/components/event-type-form";
 import type { EventTypeDTO } from "@/features/event-types/types";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export function EditEventTypeDialog({
   eventType,
@@ -62,7 +61,7 @@ function EditEventTypeForm({
   onSaved: () => void;
 }) {
   const { t } = useTranslation();
-  const updateEventType = useMutation(mutationOptions(updateEventTypeAction));
+  const updateEventType = useSafeAction(updateEventTypeAction);
 
   const [showMaxAttendees, setShowMaxAttendees] = React.useState(
     eventType.capacity !== null,
@@ -82,7 +81,7 @@ function EditEventTypeForm({
     const input = eventTypeValuesToInput(values);
 
     try {
-      await updateEventType.mutateAsync({ id: eventType.id, ...input });
+      await updateEventType.executeOrThrow({ id: eventType.id, ...input });
     } catch {
       toast.error(
         t("updateEventTypeError", {

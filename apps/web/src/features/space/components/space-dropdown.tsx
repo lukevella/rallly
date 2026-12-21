@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { cn } from "@rallly/ui";
 import { Badge } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
@@ -15,7 +14,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
-import { useMutation } from "@tanstack/react-query";
 import {
   ChevronDownIcon,
   PlusIcon,
@@ -30,6 +28,7 @@ import { useSpace } from "@/features/space/client";
 import { SpaceTierLabel } from "@/features/space/components/space-tier";
 import type { SpaceTier } from "@/features/space/schema";
 import { Trans } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { CreateSpaceDialog } from "./create-space-dialog";
 import { SpaceIcon } from "./space-icon";
 
@@ -47,11 +46,9 @@ export function SpaceDropdown({
   const pathname = usePathname();
   const [pendingSpaceId, setPendingSpaceId] = React.useState<string>();
 
-  const setActiveSpace = useMutation(
-    mutationOptions(setActiveSpaceAction, {
-      onError: () => setPendingSpaceId(undefined),
-    }),
-  );
+  const setActiveSpace = useSafeAction(setActiveSpaceAction, {
+    onError: () => setPendingSpaceId(undefined),
+  });
   const newSpaceDialog = useDialog();
 
   const pendingSpace = spaces.find((space) => space.id === pendingSpaceId);
@@ -108,7 +105,7 @@ export function SpaceDropdown({
                 setPendingSpaceId(value);
                 // A poll belongs to the space it was opened in, so leaving
                 // it for another space lands on that space's poll list.
-                setActiveSpace.mutate({
+                setActiveSpace.execute({
                   spaceId: value,
                   redirectTo: /\/polls\/[^/]+/.test(pathname)
                     ? "/polls"

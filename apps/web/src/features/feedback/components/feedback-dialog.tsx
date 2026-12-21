@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
 import {
@@ -15,18 +14,18 @@ import {
 } from "@rallly/ui/dialog";
 import { Form, FormField, FormItem, FormMessage } from "@rallly/ui/form";
 import { Textarea } from "@rallly/ui/textarea";
-import { useMutation } from "@tanstack/react-query";
 import { CheckCircle2Icon } from "lucide-react";
 import { useForm } from "react-hook-form";
 
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { submitFeedbackAction } from "../actions";
 import { isFeedbackEnabled } from "../constants";
 import { feedbackSchema } from "../schema";
 
 export function FeedbackDialog(props: DialogProps) {
   const { t } = useTranslation();
-  const submitFeedback = useMutation(mutationOptions(submitFeedbackAction));
+  const submitFeedback = useSafeAction(submitFeedbackAction);
   const form = useForm({
     resolver: zodResolver(feedbackSchema),
   });
@@ -38,7 +37,7 @@ export function FeedbackDialog(props: DialogProps) {
   return (
     <Dialog {...props}>
       <DialogContent>
-        {!submitFeedback.isSuccess ? (
+        {!submitFeedback.hasSucceeded ? (
           <>
             <DialogHeader>
               <DialogTitle>
@@ -56,7 +55,7 @@ export function FeedbackDialog(props: DialogProps) {
               <form
                 className="grid gap-4"
                 onSubmit={form.handleSubmit((data) => {
-                  submitFeedback.mutate(data);
+                  submitFeedback.execute(data);
                 })}
               >
                 <FormField
