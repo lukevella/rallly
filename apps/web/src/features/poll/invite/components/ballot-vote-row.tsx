@@ -103,13 +103,8 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   const countId = `count-${optionId}`;
   const tapHint = showTapHint && vote === "yes";
   const tappedRef = React.useRef(false);
-  const cycle = (from: "row" | "mark") =>
-    onVote(
-      optionId,
-      nextVote(vote, allowTentativeVotes),
-      from,
-      tappedRef.current,
-    );
+  const cycle = (from: "row" | "mark", tapped: boolean) =>
+    onVote(optionId, nextVote(vote, allowTentativeVotes), from, tapped);
 
   return (
     <fieldset
@@ -123,11 +118,19 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
           event.pointerType === "touch" &&
           (event.width > 0 || event.height > 0);
       }}
+      // A touch that scrolls never clicks.
+      onPointerCancel={() => {
+        tappedRef.current = false;
+      }}
       onClick={(event) => {
+        // The mark has read it by now. A click that follows no press, as a
+        // screen reader's can, is not a tap.
+        const tapped = tappedRef.current;
+        tappedRef.current = false;
         // A click or a tap, never for the picker or the count:
         // they do their own thing.
         if ((event.target as Element).closest("button")) return;
-        cycle("row");
+        cycle("row", tapped);
       }}
       // Recorded even on the current stop, which may only be the fallback.
       onFocus={() => onFocusRow(optionId)}
@@ -219,7 +222,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
         allowTentativeVotes={allowTentativeVotes}
         tabStop={tabStop}
         tappedRef={tappedRef}
-        onTap={() => cycle("mark")}
+        onTap={() => cycle("mark", true)}
         onPick={(choice) => onVote(optionId, choice, "key")}
       />
       <span
