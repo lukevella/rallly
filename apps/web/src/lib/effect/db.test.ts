@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "@rallly/database";
 import { Context, Data, Effect, Exit } from "effect";
 import { describe, expect, it } from "vitest";
 import {
+  batch,
   Database,
   DatabaseError,
   fromPrisma,
@@ -245,5 +246,75 @@ describe("transaction", () => {
     // @ts-expect-error Transaction is only provided by `transaction`
     const run = () => Effect.runPromise(provided);
     expect(run).toBeTypeOf("function");
+  });
+});
+
+describe("batch", () => {
+  /** Queries are lazy, like a `PrismaPromise`: they run when awaited. */
+  function lazyClient(name: string, log: string[]) {
+    const query = (label: string) => () => ({
+      // biome-ignore lint/suspicious/noThenProperty: stands in for PrismaPromise
+      then: (resolve: (value: string) => void) => {
+        log.push(`${name}.${label}`);
+        resolve(label);
+      },
+    });
+    return {
+      user: { delete: query("first") },
+      poll: { delete: query("second") },
+    } as unknown as Prisma.TransactionClient;
+  }
+
+  const queries = (db: Prisma.TransactionClient) =>
+    [
+      db.user.delete({ where: { id: "1" } }),
+      db.poll.delete({ where: { id: "1" } }),
+    ] as const;
+
+  it("hands Prisma the queries as one array", async () => {
+    const log: string[] = [];
+    const prisma = Object.assign(lazyClient("root", log), {
+      $transaction: async (batched: PromiseLike<unknown>[]) => {
+        log.push(`batch of ${batched.length}`);
+        return ["a", "b"];
+      },
+    }) as unknown as PrismaClient;
+    const result = await Effect.runPromise(
+      batch(queries).pipe(Effect.provide(Database.layer(() => prisma))),
+    );
+    expect(result).toEqual(["a", "b"]);
+    expect(log).toEqual(["batch of 2"]);
+  });
+
+  it("fails with DatabaseError when Prisma rejects", async () => {
+    const rejection = new Error("deadlock");
+    const prisma = Object.assign(lazyClient("root", []), {
+      $transaction: () => Promise.reject(rejection),
+    }) as unknown as PrismaClient;
+    const error = await Effect.runPromise(
+      batch(queries).pipe(
+        Effect.flip,
+        Effect.provide(Database.layer(() => prisma)),
+      ),
+    );
+    expect(error).toBeInstanceOf(DatabaseError);
+    expect(error.cause).toBe(rejection);
+  });
+
+  it("runs in order on the open transaction's client", async () => {
+    const log: string[] = [];
+    const tx = lazyClient("tx", log);
+    const prisma = {
+      $transaction: (
+        fn: (client: Prisma.TransactionClient) => Promise<unknown>,
+      ) => fn(tx),
+    } as unknown as PrismaClient;
+    const result = await Effect.runPromise(
+      transaction(batch(queries)).pipe(
+        Effect.provide(Database.layer(() => prisma)),
+      ),
+    );
+    expect(result).toEqual(["first", "second"]);
+    expect(log).toEqual(["tx.first", "tx.second"]);
   });
 });
