@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -13,9 +12,9 @@ import {
   useDialog,
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { cancelInviteAction } from "@/features/space/member/actions";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export function CancelInviteButton({
   inviteId,
@@ -28,20 +27,7 @@ export function CancelInviteButton({
 }) {
   const cancelInviteDialog = useDialog();
   const { t } = useTranslation();
-  const cancelInvite = useMutation(
-    mutationOptions(cancelInviteAction, {
-      onSuccess: () => {
-        toast.success(
-          t("inviteCanceledSuccess", {
-            defaultValue: "Invite canceled successfully",
-          }),
-        );
-      },
-      onSettled: () => {
-        cancelInviteDialog.dismiss();
-      },
-    }),
-  );
+  const cancelInvite = useSafeAction(cancelInviteAction);
 
   return (
     <>
@@ -75,8 +61,22 @@ export function CancelInviteButton({
             <Button
               variant="destructive"
               loading={cancelInvite.isPending}
-              onClick={() => {
-                cancelInvite.mutate({ inviteId });
+              onClick={async () => {
+                // Handled at the call site, not in hook callbacks: the
+                // members page refresh removes this row, and hook callbacks
+                // do not run after unmount.
+                try {
+                  await cancelInvite.executeOrThrow({ inviteId });
+                  toast.success(
+                    t("inviteCanceledSuccess", {
+                      defaultValue: "Invite canceled successfully",
+                    }),
+                  );
+                } catch {
+                  // useSafeAction reports the error.
+                } finally {
+                  cancelInviteDialog.dismiss();
+                }
               }}
             >
               <Trans i18nKey="confirm" defaults="Confirm" />

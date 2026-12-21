@@ -1,6 +1,5 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -16,7 +15,6 @@ import {
 import { Field, FieldError, FieldGroup, FieldLabel } from "@rallly/ui/field";
 import { Form } from "@rallly/ui/form";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import React from "react";
 import { Controller, useForm } from "react-hook-form";
 import * as z from "zod";
@@ -25,6 +23,7 @@ import { setPasswordAction } from "@/features/auth/actions";
 import { PasswordStrengthMeter } from "@/features/auth/components/password-strength-meter";
 import { usePasswordValidationSchema } from "@/features/auth/schema";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export function SetupPasswordDialog({
   trigger,
@@ -41,19 +40,7 @@ export function SetupPasswordDialog({
   });
   const { formState } = form;
 
-  const setPassword = useMutation(
-    mutationOptions(setPasswordAction, {
-      onSuccess: () => {
-        form.reset();
-        dialog.dismiss();
-        toast.success(
-          t("passwordSetSuccess", {
-            defaultValue: "Your password has been set successfully",
-          }),
-        );
-      },
-    }),
-  );
+  const setPassword = useSafeAction(setPasswordAction);
 
   return (
     <Dialog
@@ -70,9 +57,21 @@ export function SetupPasswordDialog({
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(async (data) => {
+              // Handled at the call site, not in hook callbacks: the page
+              // refresh replaces this dialog with the change password one,
+              // and hook callbacks do not run after unmount.
               try {
-                await setPassword.mutateAsync({ password: data.password });
-              } catch {}
+                await setPassword.executeOrThrow({ password: data.password });
+              } catch {
+                return;
+              }
+              form.reset();
+              dialog.dismiss();
+              toast.success(
+                t("passwordSetSuccess", {
+                  defaultValue: "Your password has been set successfully",
+                }),
+              );
             })}
           >
             <DialogHeader>

@@ -1,13 +1,11 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { formatMinorUnitAmount } from "@rallly/billing/pricing";
 import { posthog } from "@rallly/posthog/client";
 import { Badge } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
 import { DialogTrigger, useDialog } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { TriangleAlertIcon } from "lucide-react";
 import {
   openPaymentMethodUpdateAction,
@@ -23,6 +21,7 @@ import type {
 import { SpaceTierLabel } from "@/features/space/components/space-tier";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTime, useDateTimeConfig } from "@/lib/datetime/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { CancelPlanDialog } from "./cancel-plan-dialog";
 import { ManageSeatsDialog } from "./manage-seats-dialog";
 import {
@@ -75,21 +74,15 @@ export function ProPlanCard({
   const { locale } = useDateTimeConfig();
   const { formatDateTime } = useDateTime();
   const cancelPlanDialog = useDialog();
-  const openPaymentMethodUpdate = useMutation(
-    mutationOptions(openPaymentMethodUpdateAction),
-  );
-  const switchToYearlyMutation = useMutation(
-    mutationOptions(switchToYearlyAction),
-  );
-  const resumePlan = useMutation(
-    mutationOptions(resumePlanAction, {
-      onSuccess: () => {
-        toast.success(
-          t("planResumedToast", { defaultValue: "Your plan will renew" }),
-        );
-      },
-    }),
-  );
+  const openPaymentMethodUpdate = useSafeAction(openPaymentMethodUpdateAction);
+  const switchToYearlyMutation = useSafeAction(switchToYearlyAction);
+  const resumePlan = useSafeAction(resumePlanAction, {
+    onSuccess: () => {
+      toast.success(
+        t("planResumedToast", { defaultValue: "Your plan will renew" }),
+      );
+    },
+  });
 
   const formatCurrency = (minorUnitAmount: number) =>
     formatMinorUnitAmount({ amount: minorUnitAmount, currency, locale });
@@ -191,7 +184,7 @@ export function ProPlanCard({
             canResume ? (
               <Button
                 loading={resumePlan.isPending}
-                onClick={() => resumePlan.mutate()}
+                onClick={() => resumePlan.execute()}
               >
                 <Trans i18nKey="resumePlan" defaults="Resume plan" />
               </Button>
@@ -201,7 +194,7 @@ export function ProPlanCard({
               {needsPayment ? (
                 <Button
                   loading={openPaymentMethodUpdate.isPending}
-                  onClick={() => openPaymentMethodUpdate.mutate()}
+                  onClick={() => openPaymentMethodUpdate.execute()}
                 >
                   <TriangleAlertIcon className="text-amber-500" />
                   <Trans
@@ -215,7 +208,7 @@ export function ProPlanCard({
                   loading={switchToYearlyMutation.isPending}
                   onClick={() => {
                     posthog?.capture("space_billing:change_plan_click");
-                    switchToYearlyMutation.mutate();
+                    switchToYearlyMutation.execute();
                   }}
                 >
                   <Trans i18nKey="switchToYearly" defaults="Switch to yearly" />

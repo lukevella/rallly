@@ -1,9 +1,5 @@
 "use client";
 
-import {
-  isActionMutationError,
-  mutationOptions,
-} from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { Alert, AlertDescription } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
@@ -19,7 +15,6 @@ import {
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
 import { SuccessCheck, SuccessCheckIcon } from "@rallly/ui/success-check";
-import { useMutation } from "@tanstack/react-query";
 import { AlertTriangleIcon } from "lucide-react";
 import React from "react";
 import { primePayWall, usePayWallStore } from "@/features/billing/client";
@@ -38,6 +33,7 @@ import {
   rankOptionsByPopularity,
 } from "@/features/poll/utils";
 import { Trans } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 /**
  * Finalizes the poll on a date already picked: a summary of what the event
@@ -120,37 +116,33 @@ function FinalizeContent({
 
   // The action refreshes the page behind the dialog, which picks up the
   // scheduled status.
-  const finalize = useMutation(
-    mutationOptions(bookPollAction, {
-      onSuccess: (data) => {
-        if (!data?.ok) {
-          showFinalizeError();
-          return;
-        }
-        setSkippedNotifications(data.skippedNotifications);
-        onDone();
-      },
-      onError: (error) => {
-        const code = isActionMutationError(error)
-          ? error.serverError
-          : undefined;
-        if (code === "PAYMENT_REQUIRED") {
-          primePayWall({
-            from: "finalize-dialog",
-            action: "finalize",
-            pollId: poll.id,
-          });
-          payWall.trigger();
-          return;
-        }
-        // The global handler has already shown a message with the remedy.
-        if (typeof code === "string" && code.startsWith("CONFERENCING_")) {
-          return;
-        }
+  const finalize = useSafeAction(bookPollAction, {
+    onSuccess: ({ data }) => {
+      if (!data?.ok) {
         showFinalizeError();
-      },
-    }),
-  );
+        return;
+      }
+      setSkippedNotifications(data.skippedNotifications);
+      onDone();
+    },
+    onError: ({ error }) => {
+      const code = error.serverError;
+      if (code === "PAYMENT_REQUIRED") {
+        primePayWall({
+          from: "finalize-dialog",
+          action: "finalize",
+          pollId: poll.id,
+        });
+        payWall.trigger();
+        return;
+      }
+      // useSafeAction has already shown a message with the remedy.
+      if (typeof code === "string" && code.startsWith("CONFERENCING_")) {
+        return;
+      }
+      showFinalizeError();
+    },
+  });
 
   if (!option) {
     return null;
@@ -245,7 +237,7 @@ function FinalizeContent({
           variant="primary"
           loading={finalize.isPending}
           onClick={() => {
-            finalize.mutate({
+            finalize.execute({
               pollId: poll.id,
               optionId: option.id,
               notify: notifyRequest.notify,

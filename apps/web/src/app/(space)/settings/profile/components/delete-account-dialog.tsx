@@ -1,5 +1,4 @@
 "use client";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import {
@@ -15,13 +14,13 @@ import {
 } from "@rallly/ui/dialog";
 import { Form, FormField, FormItem, FormMessage } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
-import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { ACCOUNT_DELETION_GRACE_DAYS } from "@/features/user/account-deletion/constants";
 import { useAuthedUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { signOut } from "@/lib/auth-client";
 import { isSelfHosted } from "@/lib/constants";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { deleteAccountAction, scheduleAccountDeletionAction } from "../actions";
 
 export function DeleteAccountDialog(props: {
@@ -44,13 +43,11 @@ function ScheduleAccountDeletionDialog({
   summary?: React.ReactNode;
 }) {
   const dialog = useDialog();
-  const scheduleAccountDeletion = useMutation(
-    mutationOptions(scheduleAccountDeletionAction, {
-      onSuccess: () => {
-        dialog.dismiss();
-      },
-    }),
-  );
+  const scheduleAccountDeletion = useSafeAction(scheduleAccountDeletionAction, {
+    onSuccess: () => {
+      dialog.dismiss();
+    },
+  });
 
   return (
     <Dialog {...dialog.dialogProps}>
@@ -93,7 +90,7 @@ function ScheduleAccountDeletionDialog({
           <Button
             variant="destructive"
             loading={scheduleAccountDeletion.isPending}
-            onClick={() => scheduleAccountDeletion.mutate()}
+            onClick={() => scheduleAccountDeletion.execute()}
           >
             <Trans i18nKey="deleteAccount" defaults="Delete account" />
           </Button>
@@ -121,19 +118,7 @@ function InstantDeleteAccountDialog({
     },
   });
 
-  const deleteAccount = useMutation(
-    mutationOptions(deleteAccountAction, {
-      onSuccess: () => {
-        // The server already revoked the session; sign out clears the cookies
-        // before leaving the page.
-        signOut()
-          .catch(() => {})
-          .finally(() => {
-            window.location.href = "/";
-          });
-      },
-    }),
-  );
+  const deleteAccount = useSafeAction(deleteAccountAction);
 
   return (
     <Form {...form}>
@@ -141,8 +126,23 @@ function InstantDeleteAccountDialog({
         <DialogTrigger render={trigger} />
         <DialogContent>
           <form
-            onSubmit={form.handleSubmit(() => {
-              deleteAccount.mutate();
+            onSubmit={form.handleSubmit(async () => {
+              // Handled at the call site, not in hook callbacks: leaving the
+              // page must happen even if this dialog unmounts first, and
+              // hook callbacks do not run after unmount.
+              try {
+                await deleteAccount.executeOrThrow();
+              } catch {
+                // useSafeAction reports the error.
+                return;
+              }
+              // The server already revoked the session; sign out clears the
+              // cookies before leaving the page.
+              signOut()
+                .catch(() => {})
+                .finally(() => {
+                  window.location.href = "/";
+                });
             })}
           >
             <DialogHeader>

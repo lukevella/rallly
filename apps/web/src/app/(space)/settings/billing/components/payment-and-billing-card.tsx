@@ -1,12 +1,11 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
-import { useMutation } from "@tanstack/react-query";
 import { ArrowUpRightIcon, CreditCardIcon } from "lucide-react";
 import { openBillingDetailsAction } from "@/features/billing/actions";
 import type { PaymentMethodCard } from "@/features/billing/schema";
 import { Trans } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import {
   PlanCard,
   PlanCardActions,
@@ -42,9 +41,7 @@ export function PaymentAndBillingCard({
   }[];
   className?: string;
 }) {
-  const openBillingDetails = useMutation(
-    mutationOptions(openBillingDetailsAction),
-  );
+  const openBillingDetails = useSafeAction(openBillingDetailsAction);
   const [primary] = paymentMethods;
 
   return (
@@ -106,7 +103,7 @@ export function PaymentAndBillingCard({
         <PlanCardActions>
           <Button
             loading={openBillingDetails.isPending}
-            onClick={() => openBillingDetails.mutate()}
+            onClick={() => openBillingDetails.execute()}
           >
             <Trans i18nKey="manageBilling" defaults="Manage billing" />
             <ArrowUpRightIcon className="text-muted-foreground" />

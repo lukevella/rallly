@@ -1,6 +1,5 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -17,7 +16,6 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@rallly/ui/field";
 import { Form } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import React from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -26,6 +24,7 @@ import { InputOTP } from "@/components/input-otp";
 import { checkEmailAvailabilityAction } from "@/features/user/actions";
 import { Trans, useTranslation } from "@/i18n/client";
 import { authClient } from "@/lib/auth-client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { useCooldown } from "@/lib/use-cooldown";
 
 const RESEND_COOLDOWN_SECONDS = 30;
@@ -47,9 +46,7 @@ function RequestEmailChangeForm({
 }) {
   const { t } = useTranslation();
   const emailId = React.useId();
-  const checkEmailAvailability = useMutation(
-    mutationOptions(checkEmailAvailabilityAction),
-  );
+  const checkEmailAvailability = useSafeAction(checkEmailAvailabilityAction);
   const form = useForm({
     defaultValues: { email: currentEmail },
     resolver: zodResolver(emailSchema),
@@ -63,10 +60,10 @@ function RequestEmailChangeForm({
           // Better-Auth reports success without sending when the address is
           // taken, so the conflict has to be caught before that call.
           let availability: Awaited<
-            ReturnType<typeof checkEmailAvailability.mutateAsync>
+            ReturnType<typeof checkEmailAvailability.executeOrThrow>
           >;
           try {
-            availability = await checkEmailAvailability.mutateAsync({
+            availability = await checkEmailAvailability.executeOrThrow({
               email: data.email,
             });
           } catch {

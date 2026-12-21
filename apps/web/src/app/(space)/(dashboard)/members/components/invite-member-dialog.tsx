@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { buttonVariants, passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
@@ -31,7 +30,6 @@ import {
   SelectValue,
 } from "@rallly/ui/select";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { CheckIcon, XIcon } from "lucide-react";
 import React from "react";
 import { useForm } from "react-hook-form";
@@ -43,6 +41,7 @@ import type { MemberRole } from "@/features/space/schema";
 import { memberRoleSchema } from "@/features/space/schema";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useFeatureFlag } from "@/lib/feature-flags/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 function useInviteMemberFormSchema() {
   const { t } = useTranslation();
@@ -143,75 +142,73 @@ export function InviteMemberForm({
     resolver: zodResolver(formSchema),
   });
 
-  const inviteMember = useMutation(
-    mutationOptions(inviteMemberAction, {
-      onSuccess: (data) => {
-        if (data.ok) {
-          switch (data.code) {
-            case "INVITE_SENT":
-              toast.success(
-                t("inviteSent", {
-                  defaultValue: "Invitation sent",
-                }),
-              );
-              form.reset();
-              break;
-            case "INVITE_UPDATED":
-              toast.success(
-                t("inviteUpdated", {
-                  defaultValue: "Invitation updated with new role",
-                }),
-              );
-              form.reset();
-              break;
-          }
-          onSuccess?.();
-        } else {
-          switch (data.reason) {
-            case "ALREADY_MEMBER":
-              form.setError("email", {
-                type: "manual",
-                message: t("alreadyMember", {
-                  defaultValue: "This person is already a member of this space",
-                }),
-              });
-              break;
-            case "INVITE_PENDING":
-              form.setError("email", {
-                type: "manual",
-                message: t("invitePending", {
-                  defaultValue:
-                    "An invitation has already been sent to this email address",
-                }),
-              });
-              break;
-            case "NOT_ENOUGH_SEATS":
-              form.setError("root", {
-                type: "manual",
-                message: t("inviteNotEnoughSeats", {
-                  defaultValue:
-                    "There are not enough seats available to send this invite",
-                }),
-              });
-              break;
-            case "INVITE_FAILED":
-              form.setError("root", {
-                type: "manual",
-                message: t("inviteFailed", {
-                  defaultValue: "Failed to send invitation",
-                }),
-              });
-              break;
-          }
+  const inviteMember = useSafeAction(inviteMemberAction, {
+    onSuccess: ({ data }) => {
+      if (data.ok) {
+        switch (data.code) {
+          case "INVITE_SENT":
+            toast.success(
+              t("inviteSent", {
+                defaultValue: "Invitation sent",
+              }),
+            );
+            form.reset();
+            break;
+          case "INVITE_UPDATED":
+            toast.success(
+              t("inviteUpdated", {
+                defaultValue: "Invitation updated with new role",
+              }),
+            );
+            form.reset();
+            break;
         }
-      },
-    }),
-  );
+        onSuccess?.();
+      } else {
+        switch (data.reason) {
+          case "ALREADY_MEMBER":
+            form.setError("email", {
+              type: "manual",
+              message: t("alreadyMember", {
+                defaultValue: "This person is already a member of this space",
+              }),
+            });
+            break;
+          case "INVITE_PENDING":
+            form.setError("email", {
+              type: "manual",
+              message: t("invitePending", {
+                defaultValue:
+                  "An invitation has already been sent to this email address",
+              }),
+            });
+            break;
+          case "NOT_ENOUGH_SEATS":
+            form.setError("root", {
+              type: "manual",
+              message: t("inviteNotEnoughSeats", {
+                defaultValue:
+                  "There are not enough seats available to send this invite",
+              }),
+            });
+            break;
+          case "INVITE_FAILED":
+            form.setError("root", {
+              type: "manual",
+              message: t("inviteFailed", {
+                defaultValue: "Failed to send invitation",
+              }),
+            });
+            break;
+        }
+      }
+    },
+  });
   return (
     <Form {...form}>
       <form
         className="grid gap-4"
-        onSubmit={form.handleSubmit((data) => inviteMember.mutate(data))}
+        onSubmit={form.handleSubmit((data) => inviteMember.execute(data))}
       >
         <div className="space-y-4">
           <FormField
