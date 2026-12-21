@@ -5,7 +5,6 @@ import { buttonVariants } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import { toast } from "@rallly/ui/sonner";
 import { useRouter } from "next/navigation";
-import { useAction } from "next-safe-action/hooks";
 import * as React from "react";
 import { ManageAccessBar } from "@/components/invite-frame/manage-access-bar";
 import { Link } from "@/components/link";
@@ -23,37 +22,38 @@ function ClaimButton({ pollId }: { pollId: string }) {
         defaultValue: "This poll could not be added to your account",
       }),
     );
-  // useAction, not useMutation: a server action needs no query client
-  const claim = useAction(claimGuestPollAction);
+  const [isPending, startTransition] = React.useTransition();
 
-  const handleClaim = async () => {
-    // Handled here rather than in useAction's callbacks: those run from an
-    // effect, which never runs if the refreshed page unmounts this button.
-    try {
-      const result = await claim.executeAsync({ pollId });
-      if (!result.data?.ok) {
+  // Calls the action directly: a server action needs no query client, and
+  // useAction's executeAsync rethrows a failed request as an unhandled
+  // rejection.
+  const handleClaim = () =>
+    startTransition(async () => {
+      try {
+        const result = await claimGuestPollAction({ pollId });
+        if (!result?.data?.ok) {
+          showClaimFailed();
+          return;
+        }
+      } catch {
         showClaimFailed();
         return;
       }
-    } catch {
-      showClaimFailed();
-      return;
-    }
-    // The poll moved into a space; cached lists such as the command menu's
-    // poll index must not keep the old answer.
-    invalidateBrowserQueries();
-    setNavigating(true);
-    router.push(`/polls/${pollId}`);
-  };
+      // The poll moved into a space; cached lists such as the command menu's
+      // poll index must not keep the old answer.
+      invalidateBrowserQueries();
+      setNavigating(true);
+      router.push(`/polls/${pollId}`);
+    });
 
   return (
     <Button
-      loading={claim.isPending || navigating}
+      loading={isPending || navigating}
       onClick={() => {
         posthog?.capture("poll_vote:admin_bar_claim_click", {
           poll_id: pollId,
         });
-        void handleClaim();
+        handleClaim();
       }}
     >
       <Trans
