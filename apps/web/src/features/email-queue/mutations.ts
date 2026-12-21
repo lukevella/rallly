@@ -4,7 +4,7 @@ import { Prisma as PrismaRuntime } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { Clock, Effect } from "effect";
 import type { Database, DatabaseError } from "@/lib/effect/db";
-import { fromPrisma, query, Transaction } from "@/lib/effect/db";
+import { fromPrisma, query, txQuery } from "@/lib/effect/db";
 import {
   MAX_QUEUED_EMAIL_ATTEMPTS,
   QUEUED_EMAIL_CLAIM_TIMEOUT_MS,
@@ -40,12 +40,10 @@ export const queueEmails = Effect.fn("emailQueue.queueEmails")(function* ({
   subjectIds: string[];
   sendAfter?: Date;
 }) {
-  const tx = yield* Transaction;
-
   if (subjectIds.length === 0) {
     return;
   }
-  yield* fromPrisma(() =>
+  yield* txQuery((tx) =>
     tx.queuedEmail.createMany({
       data: subjectIds.map((subjectId) => ({
         kind,

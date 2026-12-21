@@ -6,8 +6,8 @@ import {
   batch,
   fromPrisma,
   query,
-  Transaction,
   transaction,
+  txQuery,
 } from "@/lib/effect/db";
 import type { UserInfo } from "@/lib/oauth/types";
 import { createCalendarService } from "./service";
@@ -147,14 +147,12 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
 
     yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
         // Get current calendar IDs from the provider response
         const providerCalendarIds = calendars.map((cal) => cal.id);
 
         // Mark any calendars not in the response as deleted
         // (This handles calendars deleted from Google that aren't returned even with showDeleted=true)
-        const deletedCalendars = yield* fromPrisma(() =>
+        const deletedCalendars = yield* txQuery((tx) =>
           tx.providerCalendar.findMany({
             where: {
               calendarConnectionId: connection.id,
@@ -171,7 +169,7 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
           const deletedCalendarIds = deletedCalendars.map((cal) => cal.id);
 
           // Clear any users who have a deleted calendar as their default destination
-          yield* fromPrisma(() =>
+          yield* txQuery((tx) =>
             tx.user.updateMany({
               where: {
                 defaultDestinationCalendarId: {
@@ -184,7 +182,7 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
             }),
           );
 
-          yield* fromPrisma(() =>
+          yield* txQuery((tx) =>
             tx.providerCalendar.updateMany({
               where: { id: { in: deletedCalendarIds } },
               data: { isDeleted: true, lastSyncedAt: now },
@@ -194,7 +192,7 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
 
         // Upsert calendars from the provider response
         for (const calendar of calendars) {
-          yield* fromPrisma(() =>
+          yield* txQuery((tx) =>
             tx.providerCalendar.upsert({
               where: {
                 connection_calendar_unique: {

@@ -3,7 +3,7 @@ import "server-only";
 import { Data, Effect } from "effect";
 import { MAX_COMMENT_AUTHOR_NAME_LENGTH } from "@/features/poll/constants";
 import { revalidatePollPages } from "@/features/poll/mutations";
-import { fromPrisma, query, Transaction, transaction } from "@/lib/effect/db";
+import { query, transaction, txQuery } from "@/lib/effect/db";
 
 type CommentRefusal = "notFound" | "disabled";
 
@@ -62,13 +62,13 @@ export const addComment = Effect.fn("poll.comment.addComment")(
 
     const comment = yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
         // Locked so the host's delete or comments-off transition, which
         // updates the same row, cannot commit between this check and the
         // insert.
-        const [lockedPoll] = yield* fromPrisma(
-          () => tx.$queryRaw<{ deleted: boolean; disable_comments: boolean }[]>`
+        const [lockedPoll] = yield* txQuery(
+          (tx) => tx.$queryRaw<
+            { deleted: boolean; disable_comments: boolean }[]
+          >`
             SELECT deleted, disable_comments
             FROM polls WHERE id = ${pollId} FOR UPDATE
           `,
@@ -84,7 +84,7 @@ export const addComment = Effect.fn("poll.comment.addComment")(
           return yield* new CommentRefusedError({ reason: "disabled" });
         }
 
-        return yield* fromPrisma(() =>
+        return yield* txQuery((tx) =>
           tx.comment.create({
             data: {
               content,

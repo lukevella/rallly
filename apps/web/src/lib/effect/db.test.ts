@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from "@rallly/database";
 import { Context, Data, Effect, Exit } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   batch,
   Database,
@@ -9,6 +9,7 @@ import {
   query,
   Transaction,
   transaction,
+  txQuery,
 } from "./db";
 
 describe("fromPrisma", () => {
@@ -116,6 +117,37 @@ describe("query", () => {
       ),
     );
     expect(client.db).toBe(tx);
+  });
+});
+
+describe("txQuery", () => {
+  it("uses the open transaction's client", async () => {
+    const { prisma, tx } = fakePrisma();
+    const client = await Effect.runPromise(
+      transaction(txQuery((client) => Promise.resolve({ client }))).pipe(
+        Effect.provide(Database.layer(() => prisma)),
+      ),
+    );
+    expect(client.client).toBe(tx);
+  });
+
+  it("rolls back and fails with DatabaseError when the query rejects", async () => {
+    const { prisma, log } = fakePrisma();
+    const rejection = new Error("deadlock detected");
+    const error = await Effect.runPromise(
+      Effect.flip(transaction(txQuery(() => Promise.reject(rejection)))).pipe(
+        Effect.provide(Database.layer(() => prisma)),
+      ),
+    );
+    expect(error).toBeInstanceOf(DatabaseError);
+    expect(error.cause).toBe(rejection);
+    expect(log).toEqual(["begin", "rollback"]);
+  });
+
+  it("does not compile outside a transaction", () => {
+    expectTypeOf(txQuery((tx) => tx.poll.count())).toEqualTypeOf<
+      Effect.Effect<number, DatabaseError, Transaction>
+    >();
   });
 });
 

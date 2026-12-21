@@ -12,9 +12,8 @@ export class DatabaseError extends Data.TaggedError("DatabaseError")<{
 }> {}
 
 /**
- * Lifts a Promise into an Effect: a call on the `Transaction` client, or a
- * Promise based `data.ts` read. A read that must see the open transaction
- * takes its client as a parameter. For the `Database` client use `query`.
+ * Lifts a Promise into an Effect: a Promise based `data.ts` read. A call on
+ * a Prisma client goes through `query` or `txQuery`.
  */
 export function fromPrisma<A>(thunk: () => PromiseLike<A>) {
   return Effect.tryPromise({
@@ -99,6 +98,21 @@ export class Transaction extends Context.Service<
   Transaction,
   Prisma.TransactionClient
 >()("rallly/lib/Transaction") {}
+
+/**
+ * Runs a query on the open transaction's client, and does not compile outside
+ * `transaction`. Use it for every query in a `transaction` body, so moving
+ * one out is a type error. A `data.ts` read that must see the open
+ * transaction takes this client as a parameter.
+ */
+export function txQuery<A>(
+  run: (tx: Prisma.TransactionClient) => PromiseLike<A>,
+) {
+  return Effect.gen(function* () {
+    const tx = yield* Transaction;
+    return yield* fromPrisma(() => run(tx));
+  });
+}
 
 /** Carries the inner Effect's failure through Prisma's callback. */
 class Rollback<E> extends Error {

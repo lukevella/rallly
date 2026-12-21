@@ -34,7 +34,7 @@ import {
 import { licenseCheckoutMetadataSchema } from "@/features/licensing/schema";
 import { licenseManager } from "@/features/licensing/service";
 import { spaceExists } from "@/features/space/data";
-import { fromPrisma, query, Transaction, transaction } from "@/lib/effect/db";
+import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
 import { identifyGroup, posthog } from "@/lib/posthog";
 
 function reportUnreadableApiPollAddon(subscription: Stripe.Subscription) {
@@ -113,9 +113,7 @@ const getSubscriptionOwner = Effect.fnUntraced(function* (
  * subscription in Stripe and then cascades the space, racing this webhook).
  */
 const syncSpaceTier = Effect.fnUntraced(function* (spaceId: string) {
-  const tx = yield* Transaction;
-
-  const activeSubscription = yield* fromPrisma(() =>
+  const activeSubscription = yield* txQuery((tx) =>
     tx.subscription.findFirst({
       where: { spaceId, active: true },
       select: { id: true },
@@ -124,7 +122,7 @@ const syncSpaceTier = Effect.fnUntraced(function* (spaceId: string) {
 
   const tier = activeSubscription ? "pro" : "hobby";
 
-  const { count } = yield* fromPrisma(() =>
+  const { count } = yield* txQuery((tx) =>
     tx.space.updateMany({
       where: { id: spaceId },
       data: {
@@ -141,7 +139,7 @@ const syncSpaceTier = Effect.fnUntraced(function* (spaceId: string) {
   }
 
   if (tier === "hobby") {
-    yield* fromPrisma(() =>
+    yield* txQuery((tx) =>
       tx.spaceMemberInvite.deleteMany({ where: { spaceId } }),
     );
   }
@@ -158,10 +156,8 @@ const queueSubscriptionFeedbackEmail = Effect.fnUntraced(function* ({
   subscriptionId: string;
   now: number;
 }) {
-  const tx = yield* Transaction;
-
   // Stripe can deliver the same event more than once
-  const alreadyQueued = yield* fromPrisma(() =>
+  const alreadyQueued = yield* txQuery((tx) =>
     tx.queuedEmail.count({
       where: { kind: "subscription_feedback", batchId: subscriptionId },
     }),
@@ -401,9 +397,7 @@ const onCustomerSubscriptionCreated = Effect.fnUntraced(function* (
 
   const tier = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
-      yield* fromPrisma(() =>
+      yield* txQuery((tx) =>
         tx.subscription.upsert({
           where: { id: subscription.id },
           create: {
@@ -498,11 +492,9 @@ const onCustomerSubscriptionDeleted = Effect.fnUntraced(function* (
 
   const tier = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
       // updateMany so a missing row (e.g. already cascade-deleted with the
       // user or space) doesn't abort the transaction before the tier sync runs
-      yield* fromPrisma(() =>
+      yield* txQuery((tx) =>
         tx.subscription.updateMany({
           where: {
             id: subscription.id,
@@ -599,9 +591,7 @@ const onCustomerSubscriptionUpdated = Effect.fnUntraced(function* (
   // Update the subscription in the database
   const tier = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
-      yield* fromPrisma(() =>
+      yield* txQuery((tx) =>
         tx.subscription.upsert({
           where: {
             id: subscription.id,

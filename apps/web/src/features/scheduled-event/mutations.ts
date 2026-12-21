@@ -22,7 +22,7 @@ import {
 import { parseLocation } from "@/features/location/data";
 import { formatLocationText } from "@/features/location/utils";
 import { scheduledEventTag } from "@/features/scheduled-event/constants";
-import { fromPrisma, query, Transaction, transaction } from "@/lib/effect/db";
+import { query, transaction, txQuery } from "@/lib/effect/db";
 import { createIcsEvent } from "@/lib/utils/ics";
 import { getInviteEmailData } from "./data";
 import type { RegistrationRefusal } from "./utils";
@@ -61,16 +61,14 @@ export const createRsvp = Effect.fn("scheduledEvent.createRsvp")(function* ({
   // existence check.
   const result: RsvpResult = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
-      yield* fromPrisma(
-        () =>
+      yield* txQuery(
+        (tx) =>
           tx.$queryRaw`SELECT id FROM scheduled_events WHERE id = ${eventId} FOR UPDATE`,
       );
 
       // Separate statements, so they see what committed while this one
       // waited for the lock.
-      const event = yield* fromPrisma(() =>
+      const event = yield* txQuery((tx) =>
         tx.scheduledEvent.findUnique({
           where: { id: eventId },
           select: {
@@ -85,7 +83,7 @@ export const createRsvp = Effect.fn("scheduledEvent.createRsvp")(function* ({
           },
         }),
       );
-      const acceptedCount = yield* fromPrisma(() =>
+      const acceptedCount = yield* txQuery((tx) =>
         tx.scheduledEventInvite.count({
           where: { scheduledEventId: eventId, status: "accepted" },
         }),
@@ -101,7 +99,7 @@ export const createRsvp = Effect.fn("scheduledEvent.createRsvp")(function* ({
         return { ok: false as const, reason };
       }
 
-      const invite = yield* fromPrisma(() =>
+      const invite = yield* txQuery((tx) =>
         tx.scheduledEventInvite.create({
           data: {
             uid: nanoid(),

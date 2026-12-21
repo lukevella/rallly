@@ -2,7 +2,7 @@ import "server-only";
 
 import { Prisma } from "@rallly/database";
 import { Data, Effect } from "effect";
-import { fromPrisma, query, Transaction, transaction } from "@/lib/effect/db";
+import { query, transaction, txQuery } from "@/lib/effect/db";
 import { selectedContactsWhere } from "../data";
 import type { ContactSelection } from "../schema";
 import { CONTACT_GROUP_MAX_CONTACTS } from "./constants";
@@ -38,10 +38,8 @@ export class ContactGroupNameTakenError extends Data.TaggedError(
  */
 export const lockContactGroup = Effect.fn("contact.lockContactGroup")(
   function* ({ spaceId, groupId }: { spaceId: string; groupId: string }) {
-    const tx = yield* Transaction;
-
-    const groups = yield* fromPrisma(
-      () => tx.$queryRaw<{ id: string }[]>`
+    const groups = yield* txQuery(
+      (tx) => tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM contact_groups
         WHERE id = ${groupId} AND space_id = ${spaceId}
         FOR UPDATE
@@ -66,16 +64,14 @@ export const joinContactGroup = Effect.fn("contact.joinContactGroup")(
     groupId: string;
     contactIds: string[];
   }) {
-    const tx = yield* Transaction;
-
-    const { count } = yield* fromPrisma(() =>
+    const { count } = yield* txQuery((tx) =>
       tx.contactGroupMember.createMany({
         data: contactIds.map((contactId) => ({ groupId, contactId })),
         skipDuplicates: true,
       }),
     );
     if (count > 0) {
-      const size = yield* fromPrisma(() =>
+      const size = yield* txQuery((tx) =>
         tx.contactGroupMember.count({ where: { groupId } }),
       );
       if (size > CONTACT_GROUP_MAX_CONTACTS) {
@@ -95,9 +91,7 @@ const addSelectedContacts = Effect.fnUntraced(function* ({
   groupId: string;
   selection: ContactSelection;
 }) {
-  const tx = yield* Transaction;
-
-  const contacts = yield* fromPrisma(() =>
+  const contacts = yield* txQuery((tx) =>
     tx.contact.findMany({
       where: selectedContactsWhere({ spaceId, selection }),
       select: { id: true },
@@ -121,9 +115,7 @@ export const createContactGroup = Effect.fn("contact.createContactGroup")(
   }) {
     return yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
-        const group = yield* fromPrisma(() =>
+        const group = yield* txQuery((tx) =>
           tx.contactGroup.create({
             data: { spaceId, name },
             select: { id: true, name: true },

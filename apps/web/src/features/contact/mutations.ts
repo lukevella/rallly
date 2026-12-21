@@ -2,7 +2,7 @@ import "server-only";
 
 import { Prisma } from "@rallly/database";
 import { Data, Effect } from "effect";
-import { fromPrisma, query, Transaction, transaction } from "@/lib/effect/db";
+import { query, transaction, txQuery } from "@/lib/effect/db";
 import { selectedContactsWhere } from "./data";
 import {
   ContactGroupNameTakenError,
@@ -51,10 +51,8 @@ const addExistingContactToGroup = Effect.fnUntraced(function* ({
 }) {
   const contactId = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
       yield* lockContactGroup({ spaceId, groupId });
-      const contact = yield* fromPrisma(() =>
+      const contact = yield* txQuery((tx) =>
         tx.contact.findUnique({
           where: { spaceId_email: { spaceId, email } },
           select: { id: true },
@@ -90,14 +88,12 @@ export const createContact = Effect.fn("contact.createContact")(function* ({
 }) {
   return yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
       if (groupId) {
         yield* lockContactGroup({ spaceId, groupId });
       }
       // The unique (spaceId, email) index makes this atomic: a concurrent
       // duplicate fails instead of racing past an existence check.
-      const contact = yield* fromPrisma(() =>
+      const contact = yield* txQuery((tx) =>
         tx.contact.create({
           data: { spaceId, email, name, source, createdById },
           select: { id: true },
@@ -143,16 +139,14 @@ const joinContactGroupAsPerson = Effect.fnUntraced(function* ({
   groupId: string;
   person: Person;
 }) {
-  const tx = yield* Transaction;
-
-  const { count: created } = yield* fromPrisma(() =>
+  const { count: created } = yield* txQuery((tx) =>
     tx.contact.createMany({
       data: [person],
       skipDuplicates: true,
     }),
   );
   const { spaceId, email } = person;
-  const contact = yield* fromPrisma(() =>
+  const contact = yield* txQuery((tx) =>
     tx.contact.findUniqueOrThrow({
       where: { spaceId_email: { spaceId, email } },
       select: { id: true },
@@ -190,9 +184,7 @@ export const createContactGroupWithPerson = Effect.fn(
   function* ({ groupName, ...person }: Person & { groupName: string }) {
     return yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
-        const group = yield* fromPrisma(() =>
+        const group = yield* txQuery((tx) =>
           tx.contactGroup.create({
             data: { spaceId: person.spaceId, name: groupName },
             select: { id: true, name: true },
@@ -288,9 +280,7 @@ export const deleteContacts = Effect.fn("contact.deleteContacts")(function* ({
 
   const count = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
-      const deleted = yield* fromPrisma(() =>
+      const deleted = yield* txQuery((tx) =>
         tx.contact.deleteMany({
           where: selectedContactsWhere({ spaceId, selection }),
         }),
@@ -324,13 +314,11 @@ export const importContacts = Effect.fn("contact.importContacts")(function* ({
   const source: ContactSource = "import";
   return yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
       if (groupId) {
         yield* lockContactGroup({ spaceId, groupId });
       }
 
-      const { count: created } = yield* fromPrisma(() =>
+      const { count: created } = yield* txQuery((tx) =>
         tx.contact.createMany({
           data: contacts.map(({ email, name }) => ({
             spaceId,
@@ -345,7 +333,7 @@ export const importContacts = Effect.fn("contact.importContacts")(function* ({
 
       let addedToGroup = 0;
       if (groupId) {
-        const imported = yield* fromPrisma(() =>
+        const imported = yield* txQuery((tx) =>
           tx.contact.findMany({
             where: {
               spaceId,

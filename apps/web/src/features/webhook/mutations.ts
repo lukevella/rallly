@@ -15,8 +15,8 @@ import {
   batch,
   fromPrisma,
   query,
-  Transaction,
   transaction,
+  txQuery,
 } from "@/lib/effect/db";
 import { runEffect } from "@/lib/effect/run";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
@@ -277,10 +277,8 @@ export const recordDeliveryResult = Effect.fn("webhook.recordDeliveryResult")(
   }) {
     return yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
         if (result.ok) {
-          yield* fromPrisma(() =>
+          yield* txQuery((tx) =>
             tx.webhookDelivery.update({
               where: { id: deliveryId },
               data: {
@@ -290,7 +288,7 @@ export const recordDeliveryResult = Effect.fn("webhook.recordDeliveryResult")(
               },
             }),
           );
-          yield* fromPrisma(() =>
+          yield* txQuery((tx) =>
             tx.spaceWebhook.update({
               where: { id: webhookId },
               data: { lastDeliveredAt: now, consecutiveFailures: 0 },
@@ -301,7 +299,7 @@ export const recordDeliveryResult = Effect.fn("webhook.recordDeliveryResult")(
 
         const delay = getRetryDelayMs(attempts);
         if (delay !== null) {
-          yield* fromPrisma(() =>
+          yield* txQuery((tx) =>
             tx.webhookDelivery.update({
               where: { id: deliveryId },
               data: {
@@ -312,7 +310,7 @@ export const recordDeliveryResult = Effect.fn("webhook.recordDeliveryResult")(
               },
             }),
           );
-          yield* fromPrisma(() =>
+          yield* txQuery((tx) =>
             tx.spaceWebhook.update({
               where: { id: webhookId },
               data: { lastFailedAt: now },
@@ -321,7 +319,7 @@ export const recordDeliveryResult = Effect.fn("webhook.recordDeliveryResult")(
           return "failed";
         }
 
-        yield* fromPrisma(() =>
+        yield* txQuery((tx) =>
           tx.webhookDelivery.update({
             where: { id: deliveryId },
             data: {
@@ -331,7 +329,7 @@ export const recordDeliveryResult = Effect.fn("webhook.recordDeliveryResult")(
             },
           }),
         );
-        const webhook = yield* fromPrisma(() =>
+        const webhook = yield* txQuery((tx) =>
           tx.spaceWebhook.update({
             where: { id: webhookId },
             data: { lastFailedAt: now, consecutiveFailures: { increment: 1 } },
@@ -342,7 +340,7 @@ export const recordDeliveryResult = Effect.fn("webhook.recordDeliveryResult")(
           webhook.enabled &&
           webhook.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES
         ) {
-          yield* fromPrisma(() =>
+          yield* txQuery((tx) =>
             tx.spaceWebhook.update({
               where: { id: webhookId },
               data: { enabled: false },
