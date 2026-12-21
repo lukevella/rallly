@@ -28,7 +28,7 @@ Rallly is a meeting scheduling application built with Next.js that allows users 
 - TailwindCSS for styling
 - TypeScript throughout
 - `Intl` for all user-facing date and number formatting, wrapped in `lib/datetime/` (`format.ts`, `relative-time.tsx`, `duration.tsx`). Converting between wall-clock times and instants goes through `wallTimeToInstant`/`instantToWallTime` in `lib/datetime/wall-time.ts`, which apply the time zone overrides. dayjs is legacy: it survives only for calendar arithmetic and machine-format ISO strings in the poll options form and CSV export, without its timezone plugin. Never add a new dayjs import and never use it to render a date to a user
-- Base UI (`@base-ui/react`) for primitives in `packages/ui`. Radix was removed; never reintroduce it
+- ui-sdk (`@ui-sdk/react`, `@ui-sdk/core`) for primitives in `packages/ui`. It replaces Base UI (`@base-ui/react`) one component at a time: build every new primitive on ui-sdk, and move a Base UI component to ui-sdk when you rework it. Never add a new Base UI import. Style ui-sdk parts with Tailwind on their `data-slot` and state attributes; never import `@ui-sdk/core/web.css`, because it restyles plain elements and the `data-slot` names the Base UI components share. Before you use ui-sdk, read the ui-sdk section in `apps/web/AGENTS.md`. Radix was removed; never reintroduce it
 
 ## Development Commands
 

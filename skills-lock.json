@@ -1,35 +1,42 @@
 {
-  "version": 1,
   "skills": {
     "better-auth-best-practices": {
+      "computedHash": "07a94ef045bace89d55db6fd60fa390ef689e1aa18c375cdb6b103ae9a0f015c",
       "source": "better-auth/skills",
-      "sourceType": "github",
-      "computedHash": "a24359053259e55a75972cab4bf0b0e37e1393bac5f3756ec2e3a7b4b3778d2a"
+      "sourceType": "github"
     },
     "better-auth-security-best-practices": {
+      "computedHash": "d92e08dd5f7e16299c069d099f778ad5f02acb4e2616cf3f95225cd969fef133",
       "source": "better-auth/skills",
-      "sourceType": "github",
-      "computedHash": "294d13881e083d41ff874b1da6689faf0c9eee4120579c0148a7a9c2aaa83e0c"
+      "sourceType": "github"
     },
     "create-auth-skill": {
+      "computedHash": "077a0cc28144d501a0d4b5e1939901659a09d8fc64bdad4eeb45687509c57209",
       "source": "better-auth/skills",
-      "sourceType": "github",
-      "computedHash": "63689cc54dad93d286af948ab1792e755e7063541ffe90e248eed6523b0748a0"
+      "sourceType": "github"
     },
     "email-and-password-best-practices": {
+      "computedHash": "5b0bc78c625a4f64c4f402f35cc31332b30d2e0100e8bf7c7a75ed845e00c311",
       "source": "better-auth/skills",
-      "sourceType": "github",
-      "computedHash": "9105cc29a462e8d07da45bbdbc90c3a60be3ba32fbd9d99d49944f5b971f8f96"
+      "sourceType": "github"
     },
     "organization-best-practices": {
+      "computedHash": "43f4a74130e952f12bddc4188ff3233764d3b76c1d644f233aaef092d50bcad1",
       "source": "better-auth/skills",
-      "sourceType": "github",
-      "computedHash": "ec7bfca730d9263a357bfb059448035e62339ee58eb6191dfe9029088ed5bdf2"
+      "sourceType": "github"
     },
     "two-factor-authentication-best-practices": {
+      "computedHash": "eb00e9c4f28e56950e823181e93d7aa79a26875154b0a56ca83eb4942b07771a",
       "source": "better-auth/skills",
-      "sourceType": "github",
-      "computedHash": "37c04cd3de40b33601f2d2dfb290bde6dcc873badbdeace7d2a0e73dd055b270"
+      "sourceType": "github"
+    },
+    "ui-sdk": {
+      "commit": "c6507be6c850ecf69147101ec01d8b8aeff181c6",
+      "computedHash": "68067a014d29174e27b80de46e3525dae8c5c9930a33d70b1a6aa9b6ddd50abd",
+      "skillPath": "packages/core/skills/ui-sdk/SKILL.md",
+      "source": "vercel-labs/ui",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
