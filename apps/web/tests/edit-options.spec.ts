@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import { Effect } from "effect";
 import { updatePoll } from "@/features/poll/mutations";
+import { Database } from "@/lib/effect/db";
 import type { EditOptionsPage } from "./edit-options-page";
 import { NewPollPage } from "./new-poll-page";
 import { createUserInDb, fromNow, loginWithEmail } from "./test-utils";
@@ -212,7 +213,7 @@ test.describe("floating poll time zone", () => {
         updatePoll({
           userId: host.id,
           input: { pollId: votedPollId, timeZone: "Europe/London" },
-        }),
+        }).pipe(Effect.provide(Database.layer(() => prisma))),
       ),
     ).toEqual({ ok: false, error: { code: "TIME_ZONE_LOCKED_BY_VOTES" } });
 

@@ -67,7 +67,7 @@ export const useRole = () => useRequiredContext(PollContext).viewerRole;
 export const useComments = () => useRequiredContext(PollContext).comments;
 
 export const useParticipants = () => {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const { participants: rawParticipants } = useRequiredContext(PollContext);
 
   const participants = React.useMemo(() => {

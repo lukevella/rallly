@@ -1,11 +1,10 @@
 import "server-only";
 
-import type { Prisma } from "@rallly/database";
 import { Prisma as PrismaRuntime, prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { Clock, Effect } from "effect";
 import type { DatabaseError } from "@/lib/effect/db";
-import { fromPrisma } from "@/lib/effect/db";
+import { fromPrisma, Transaction } from "@/lib/effect/db";
 import {
   MAX_QUEUED_EMAIL_ATTEMPTS,
   QUEUED_EMAIL_CLAIM_TIMEOUT_MS,
@@ -28,35 +27,36 @@ const logger = createLogger("email-queue");
  * emails exist exactly when the change they announce does. With `sendAfter`
  * no run claims them before that time.
  */
-export async function queueEmails(
-  tx: Prisma.TransactionClient,
-  {
-    kind,
-    userId,
-    batchId,
-    subjectIds,
-    sendAfter,
-  }: {
-    kind: QueuedEmailKind;
-    userId: string;
-    batchId: string;
-    subjectIds: string[];
-    sendAfter?: Date;
-  },
-) {
+export const queueEmails = Effect.fn("emailQueue.queueEmails")(function* ({
+  kind,
+  userId,
+  batchId,
+  subjectIds,
+  sendAfter,
+}: {
+  kind: QueuedEmailKind;
+  userId: string;
+  batchId: string;
+  subjectIds: string[];
+  sendAfter?: Date;
+}) {
+  const tx = yield* Transaction;
+
   if (subjectIds.length === 0) {
     return;
   }
-  await tx.queuedEmail.createMany({
-    data: subjectIds.map((subjectId) => ({
-      kind,
-      userId,
-      batchId,
-      subjectId,
-      sendAfter,
-    })),
-  });
-}
+  yield* fromPrisma(() =>
+    tx.queuedEmail.createMany({
+      data: subjectIds.map((subjectId) => ({
+        kind,
+        userId,
+        batchId,
+        subjectId,
+        sendAfter,
+      })),
+    }),
+  );
+});
 
 /**
  * Pending emails whose final attempt was claimed by a run that never

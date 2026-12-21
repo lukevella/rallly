@@ -1,38 +1,51 @@
 import "server-only";
 
-import type { Prisma } from "@rallly/database";
 import { prisma } from "@rallly/database";
+import { Data, Effect } from "effect";
+import type { DatabaseError } from "@/lib/effect/db";
+import { fromPrisma, Transaction } from "@/lib/effect/db";
 import { track } from "@/lib/posthog";
 import { isOpenPollLimitEnabled } from "./constants";
 import { countOpenPolls, getOpenPollUsage } from "./data";
 import type { OpenPollUsage } from "./types";
 import { getOpenPollLimit, getOpenPollTier, isAtOpenPollLimit } from "./utils";
 
-export class OpenPollLimitError extends Error {
-  readonly _tag = "OpenPollLimitError";
-  constructor(readonly usage: OpenPollUsage) {
-    super("Open poll limit reached");
-  }
-}
+/** The organizer already has as many open polls as their tier allows. */
+export class OpenPollLimitError extends Data.TaggedError("OpenPollLimitError")<{
+  usage: OpenPollUsage;
+}> {}
 
 /**
  * Whether the organizer can open one more poll in this scope. Call it inside
  * the transaction that opens the poll: it takes a lock held until that
  * transaction ends, so two concurrent creates can't both see the last slot.
  */
-export async function checkOpenPollCapacity(
-  tx: Prisma.TransactionClient,
-  { userId, spaceId }: { userId: string; spaceId: string | null },
-): Promise<{ ok: true } | { ok: false; usage: OpenPollUsage }> {
+export const checkOpenPollCapacity = Effect.fn(
+  "pollLimit.checkOpenPollCapacity",
+)(function* ({
+  userId,
+  spaceId,
+}: {
+  userId: string;
+  spaceId: string | null;
+}): Effect.fn.Return<
+  { ok: true } | { ok: false; usage: OpenPollUsage },
+  DatabaseError,
+  Transaction
+> {
+  const tx = yield* Transaction;
+
   if (!isOpenPollLimitEnabled) {
     return { ok: true };
   }
 
   const space = spaceId
-    ? await tx.space.findUnique({
-        where: { id: spaceId },
-        select: { tier: true },
-      })
+    ? yield* fromPrisma(() =>
+        tx.space.findUnique({
+          where: { id: spaceId },
+          select: { tier: true },
+        }),
+      )
     : null;
   const tier = getOpenPollTier(space?.tier ?? null);
   const limit = getOpenPollLimit({ tier, enabled: true });
@@ -42,27 +55,31 @@ export async function checkOpenPollCapacity(
   }
 
   // $executeRaw because Prisma can't deserialize the void the lock returns.
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`open_polls:${userId}:${spaceId ?? ""}`}))`;
+  yield* fromPrisma(
+    () =>
+      tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`open_polls:${userId}:${spaceId ?? ""}`}))`,
+  );
 
   const usage: OpenPollUsage = {
     tier,
     limit,
-    openCount: await countOpenPolls({ db: tx, userId, spaceId }),
+    openCount: yield* fromPrisma(() =>
+      countOpenPolls({ db: tx, userId, spaceId }),
+    ),
   };
 
   return isAtOpenPollLimit(usage) ? { ok: false, usage } : { ok: true };
-}
+});
 
-/** Throws so the transaction that would open the poll rolls back. */
-export async function assertOpenPollCapacity(
-  tx: Prisma.TransactionClient,
-  scope: { userId: string; spaceId: string | null },
-) {
-  const capacity = await checkOpenPollCapacity(tx, scope);
+/** Fails so the transaction that would open the poll rolls back. */
+export const assertOpenPollCapacity = Effect.fn(
+  "pollLimit.assertOpenPollCapacity",
+)(function* (scope: { userId: string; spaceId: string | null }) {
+  const capacity = yield* checkOpenPollCapacity(scope);
   if (!capacity.ok) {
-    throw new OpenPollLimitError(capacity.usage);
+    return yield* new OpenPollLimitError({ usage: capacity.usage });
   }
-}
+});
 
 /**
  * Open polls a guest is about to hand over to an account. Read before the

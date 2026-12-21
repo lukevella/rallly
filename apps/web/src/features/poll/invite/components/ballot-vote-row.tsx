@@ -86,7 +86,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   onFocusRow: (optionId: string) => void;
   onVote: (optionId: string, vote: BallotVote, from: BallotVoteSource) => void;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const optionId = option.id;
   const votes = tallies?.votes[optionId] ?? noVotes;
   const liveCount = tallies
@@ -218,6 +218,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
         className="[[data-arrows-used]_&]:hidden! hidden items-center gap-1 text-muted-foreground text-xs group-has-[[data-testid=ballot-vote-picker]:focus-visible]:flex"
       >
         <Trans
+          ns="invite"
           i18nKey="ballotArrowKeysHint"
           defaults="<kbd>↑</kbd><kbd>↓</kbd> to move"
           components={{ kbd: <kbd className={kbdClassName} /> }}

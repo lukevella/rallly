@@ -34,3 +34,9 @@ packageExtensions:
 
 minimumReleaseAgeExclude:
   - '@upstash/ratelimit@2.2.4'
+
+# Backport of https://github.com/vercel/next.js/pull/102634: without it a tab
+# left open across deploys applies the new build's page after a server action
+# and can crash. Remove once next is upgraded to a release with the fix.
+patchedDependencies:
+  next@16.4.6: patches/next@16.4.6.patch

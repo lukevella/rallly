@@ -58,30 +58,8 @@ const LOADER_STAR_EXPORT_PATTERN = /^export\s*\*/m;
  * export no longer exists, or has become an Effect, fails the check, so the
  * list only shrinks.
  */
-const JOINS_CALLER_TRANSACTION =
-  "Takes the caller's Prisma.TransactionClient and runs inside another mutation's interactive transaction. Effect has no transaction to join until there is a Prisma service.";
-
 const PROMISE_MUTATION_ALLOWLIST = {
-  "activity/mutations.ts": {
-    recordPollActivities: JOINS_CALLER_TRANSACTION,
-  },
-  "contact/group/mutations.ts": {
-    lockContactGroup: JOINS_CALLER_TRANSACTION,
-    joinContactGroup: JOINS_CALLER_TRANSACTION,
-  },
-  "email-queue/mutations.ts": {
-    queueEmails: JOINS_CALLER_TRANSACTION,
-  },
-  "poll/invite/mutations.ts": {
-    findPendingPollInvite: JOINS_CALLER_TRANSACTION,
-    findPollInviteForParticipant: JOINS_CALLER_TRANSACTION,
-    attachParticipantToInvite: JOINS_CALLER_TRANSACTION,
-  },
   "poll/limit/mutations.ts": {
-    checkOpenPollCapacity: JOINS_CALLER_TRANSACTION,
-    assertOpenPollCapacity: JOINS_CALLER_TRANSACTION,
-    OpenPollLimitError:
-      "Thrown by assertOpenPollCapacity to roll back the caller's transaction, so it is an Error, not a tagged error in an Effect's error channel.",
     countAdoptableOpenPolls:
       "A count read that pairs with reportAdoptionOverLimit. The file was out of scope for the migration (RAL-1821).",
     reportAdoptionOverLimit:

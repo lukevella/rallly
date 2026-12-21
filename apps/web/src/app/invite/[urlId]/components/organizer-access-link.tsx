@@ -21,6 +21,7 @@ export function OrganizerAccessLink({ pollId }: { pollId: string }) {
       }}
     >
       <Trans
+        ns="invite"
         i18nKey="inviteOrganizerGetAccess"
         defaults="Organizer? Get access"
       />

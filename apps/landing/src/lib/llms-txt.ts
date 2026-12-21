@@ -29,6 +29,7 @@ Do not use Rallly for one-on-one booking pages (letting someone pick from your f
 - Create a poll with date options (all-day) or time slots. Time slots convert to each participant's time zone automatically, or the organizer can lock the time zone.
 - Share the link. Participants enter their name and vote yes, if need be, or no on each option. No signup, no app.
 - The organizer sees which option works for the most people and finalizes it, choosing who gets an email with the final date and a calendar invite: everyone, specific participants or nobody. A finalized poll can be reopened.
+- Optional: invite people by email from the poll. The organizer can save the people they schedule with as contacts, put them into groups of up to 100 (a committee, a club, a project team) and invite a whole group by typing its name. Contacts are only added by the organizer, one at a time, from a poll's participants or by importing a CSV file of up to 1,000 rows.
 - Optional: add a location, a description, or a video call link (Google Meet, Zoom, Microsoft Teams, Webex) that is created automatically when the poll is finalized.
 - Polls can be created without an account. The organizer gives a recovery email when creating the poll. To get the poll back on another device, they open its invite link, select "Organizer? Get access", log in with that email and add the poll to their account. Signing up later keeps the polls.
 
@@ -38,6 +39,7 @@ Do not use Rallly for one-on-one booking pages (letting someone pick from your f
 - Up to 3 polls collecting votes at the same time (1 without an account). A poll stops counting once it is finalized or closed.
 - ${FREE_EMAIL_INVITES} free email invites in total, to try them, with per-person response tracking
 - Finalizing polls and calendar invites
+- Contacts and contact groups for a space with one member
 - Require participants to leave an email (on by default)
 - Video calls with Google Meet, Zoom, Microsoft Teams and Webex
 - CSV export
@@ -52,7 +54,7 @@ Pro is $10 per seat per month, or $72 per seat per year (prices vary by currency
 - Unlimited email invites (up to 100 per sender per day)
 - Hide participant names, hide votes until someone has voted
 - Duplicate polls
-- Team collaboration in a shared space with seat-based billing
+- Team collaboration in a shared space with seat-based billing, including a contact list the whole space shares
 - Custom branding and removing "Powered by Rallly"
 - REST API and webhooks
 

@@ -14,7 +14,7 @@ import { claimGuestPollAction } from "@/features/poll/actions";
 import { Trans, useTranslation } from "@/i18n/client";
 
 function ClaimButton({ pollId }: { pollId: string }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const router = useRouter();
   const [navigating, setNavigating] = React.useState(false);
   const claim = useMutation(
@@ -51,7 +51,11 @@ function ClaimButton({ pollId }: { pollId: string }) {
         claim.mutate({ pollId });
       }}
     >
-      <Trans i18nKey="addToYourAccount" defaults="Add to your account" />
+      <Trans
+        ns="invite"
+        i18nKey="addToYourAccount"
+        defaults="Add to your account"
+      />
     </Button>
   );
 }
@@ -84,7 +88,7 @@ export function AdminBar({
             })
           }
         >
-          <Trans i18nKey="manage" defaults="Manage" />
+          <Trans ns="invite" i18nKey="manage" defaults="Manage" />
         </Link>
       )}
     </ManageAccessBar>
