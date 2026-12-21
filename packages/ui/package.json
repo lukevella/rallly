@@ -9,7 +9,9 @@
     "check:fix": "biome check . --write",
     "cn:build": "node cn-build.mjs",
     "ui:add": "npx shadcn-ui@latest add",
+    "pretest:unit": "pnpm cn:build",
     "test:unit": "vitest run",
+    "pretype-check": "pnpm cn:build",
     "type-check": "tsc --noEmit"
   },
   "exports": {
