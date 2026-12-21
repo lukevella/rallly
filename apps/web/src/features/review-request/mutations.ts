@@ -1,6 +1,5 @@
 import "server-only";
 
-import { prisma } from "@rallly/database";
 import { sendReviewRequestEmail } from "@rallly/emails/templates/review-request";
 import { createLogger } from "@rallly/logger";
 import { Cause, Clock, Effect } from "effect";
@@ -10,7 +9,12 @@ import {
   QueuedEmailFailed,
   QueuedEmailSkipped,
 } from "@/features/email-queue/service";
-import { DatabaseError, fromPrisma } from "@/lib/effect/db";
+import {
+  DatabaseError,
+  fromPrisma,
+  Transaction,
+  transaction,
+} from "@/lib/effect/db";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { track } from "@/lib/posthog";
 import {
@@ -51,18 +55,22 @@ export const queueReviewRequest = Effect.fn("reviewRequest.queueReviewRequest")(
     }
 
     const nowMs = yield* Clock.currentTimeMillis;
-    const queued = yield* fromPrisma(() =>
-      prisma.$transaction(async (tx) => {
+    const queued = yield* transaction(
+      Effect.gen(function* () {
+        const tx = yield* Transaction;
+
         // Conditional on the column being unset, so two finalizations racing
         // each other still ask only once.
-        const { count } = await tx.user.updateMany({
-          where: { id: userId, reviewRequestedAt: null },
-          data: { reviewRequestedAt: new Date(nowMs) },
-        });
+        const { count } = yield* fromPrisma(() =>
+          tx.user.updateMany({
+            where: { id: userId, reviewRequestedAt: null },
+            data: { reviewRequestedAt: new Date(nowMs) },
+          }),
+        );
         if (count === 0) {
           return false;
         }
-        await queueEmails(tx, {
+        yield* queueEmails({
           kind: "review_request",
           userId,
           batchId: userId,

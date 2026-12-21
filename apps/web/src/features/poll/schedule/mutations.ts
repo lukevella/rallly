@@ -687,31 +687,27 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
           }),
         );
 
-        yield* fromPrisma(() =>
-          recordPollActivities(tx, [
-            {
-              pollId: poll.id,
-              type: "poll_scheduled",
-              userId,
-              optionId,
-              payload: {
-                start: option.startTime.toISOString(),
-                duration: option.duration,
-                notifyParticipantIds,
-              },
+        yield* recordPollActivities([
+          {
+            pollId: poll.id,
+            type: "poll_scheduled",
+            userId,
+            optionId,
+            payload: {
+              start: option.startTime.toISOString(),
+              duration: option.duration,
+              notifyParticipantIds,
             },
-          ]),
-        );
+          },
+        ]);
         // Queued with the event so the selection is kept even if the
         // request dies before anything is sent.
-        yield* fromPrisma(() =>
-          queueEmails(tx, {
-            kind: "scheduled_event_invite",
-            userId,
-            batchId: event.id,
-            subjectIds: selectedInviteUids.slice(0, budget.allowed),
-          }),
-        );
+        yield* queueEmails({
+          kind: "scheduled_event_invite",
+          userId,
+          batchId: event.id,
+          subjectIds: selectedInviteUids.slice(0, budget.allowed),
+        });
 
         return { event, participants, options, notifyParticipantIds, budget };
       }),
