@@ -86,10 +86,9 @@ pnpm type-check           # Run TypeScript type checking
 pnpm check:structure      # Enforce the feature file vocabulary and no feature cycles
 pnpm check:cascades       # Fail on User cascade relations the deletion code does not account for
 pnpm check:locales        # Validate translations against their English source
-pnpm check:cn-tables      # Fail if the committed cn merge tables are stale
 
 # Utilities
-pnpm cn:build             # Compile the cn merge tables from packages/ui/cn.config.mjs (after a cn upgrade, or after you add a new @theme radius token to that file's radius list)
+pnpm cn:build             # Write the cn merge tables (packages/ui/cn-build.mjs); next dev, next build, type-check and test:unit run it for you
 pnpm i18n:scan            # Scan for translation keys
 pnpm --filter @rallly/web i18n:sync   # Push changed English defaults into app.json (no root script)
 pnpm sherif               # Check package dependencies
@@ -162,7 +161,7 @@ Always use gitmoji prefixes in commit messages. Follow the gitmoji convention (h
 
 ### Styling
 - TailwindCSS with custom design system
-- Use `cn()` from `@rallly/ui` to compose classes
+- Use `cn()` from `@rallly/ui` to compose classes. Its merge tables are generated (not committed) from the classes in `apps/web/src`, `apps/landing/src` and `packages/ui/src` and from the `@theme` in `packages/tailwind-config/shared-styles.css`. In `next dev`, a class from a group no source used before passes through unmerged until the tables are rebuilt; an edit in the app folder rebuilds them, an edit in another folder needs a restart
 - Biome for code formatting (indent: 2 spaces, double quotes)
 - Custom UI components in `packages/ui/src/` (shadcn-ui components go here)
 

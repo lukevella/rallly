@@ -7,7 +7,7 @@
   "scripts": {
     "check": "biome check .",
     "check:fix": "biome check . --write",
-    "cn:build": "cn build --full --config cn.config.mjs --out src/lib/cn-tables.ts",
+    "cn:build": "node cn-build.mjs",
     "ui:add": "npx shadcn-ui@latest add",
     "test:unit": "vitest run",
     "type-check": "tsc --noEmit"
@@ -17,7 +17,8 @@
     "./*": "./src/*.tsx",
     "./event-calendar": "./src/event-calendar/event-calendar.tsx",
     "./hooks/*": "./src/hooks/*.ts",
-    "./style.css": "./src/style.css"
+    "./style.css": "./src/style.css",
+    "./cn-build": "./cn-build.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.2.0",
@@ -37,7 +38,7 @@
     "@ui-sdk/react": "0.1.0-beta.26",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
-    "cn": "^0.2.4",
+    "cn": "^0.5.2",
     "date-fns": "^4.4.0",
     "input-otp": "^1.4.2",
     "lucide-react": "^0.479.0",

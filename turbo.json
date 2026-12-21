@@ -22,7 +22,8 @@
       "dependsOn": ["^build:test"]
     },
     "test:unit": {
-      "cache": true
+      "cache": true,
+      "dependsOn": ["@rallly/ui#cn:build"]
     },
     "test:integration": {
       "inputs": ["playwright.config.ts", ".env.test", "src/**/*", "tests/**/*"],
@@ -38,7 +39,7 @@
       "cache": false
     },
     "type-check": {
-      "dependsOn": ["^type-check"],
+      "dependsOn": ["^type-check", "@rallly/ui#cn:build"],
       "outputs": []
     },
     "dev": {
@@ -64,6 +65,9 @@
     },
     "//#check": {},
     "//#check:fix": {
+      "cache": false
+    },
+    "@rallly/ui#cn:build": {
       "cache": false
     }
   },

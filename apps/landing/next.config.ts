@@ -1,5 +1,6 @@
 import path from "node:path";
 import createBundleAnalyzer from "@next/bundle-analyzer";
+import { withCnTables } from "@rallly/ui/cn-build";
 import type { NextConfig } from "next";
 
 const withBundleAnalyzer = createBundleAnalyzer({
@@ -169,4 +170,4 @@ const nextConfig: NextConfig = {
 
 // Make sure adding Sentry options is the last code to run before exporting, to
 // ensure that your source maps include changes from all other Webpack plugins
-export default withBundleAnalyzer(nextConfig);
+export default withCnTables(withBundleAnalyzer(nextConfig));
