@@ -22,6 +22,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 const FEATURES_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -92,12 +93,6 @@ const PROMISE_MUTATION_ALLOWLIST = {
   },
 };
 
-const MUTATION_VALUE_EXPORT_PATTERN =
-  /^export\s+(?:declare\s+)?(?:abstract\s+)?(const|let|var|async\s+function\*?|function\*?|class|enum)\s+([A-Za-z0-9_$]+)/gm;
-const MUTATION_DEFAULT_EXPORT_PATTERN = /^export\s+default\b/m;
-const EFFECT_FN_PATTERN = /^\s*=\s*Effect\.fn\(\s*"([^"]*)"\s*,?\s*\)/;
-const TAGGED_ERROR_PATTERN = /^\s+extends\s+Data\.TaggedError\(/;
-
 const offenders = [];
 const loaderNameOffenders = [];
 const mutationOffenders = [];
@@ -135,44 +130,174 @@ function checkLoaderExports(absolutePath, relativePath) {
   }
 }
 
+function hasModifier(node, kind) {
+  return (
+    ts.canHaveModifiers(node) &&
+    (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === kind)
+  );
+}
+
+function isPropertyAccess(node, objectName, propertyName) {
+  return (
+    ts.isPropertyAccessExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === objectName &&
+    node.name.text === propertyName
+  );
+}
+
+/**
+ * The span name of `Effect.fn("<span>")(...)`, or undefined when the
+ * initializer is anything else.
+ */
+function effectFnSpanName(initializer) {
+  if (!initializer || !ts.isCallExpression(initializer)) {
+    return undefined;
+  }
+  const call = ts.isCallExpression(initializer.expression)
+    ? initializer.expression
+    : initializer;
+  const [spanName] = call.arguments;
+  if (
+    isPropertyAccess(call.expression, "Effect", "fn") &&
+    spanName &&
+    ts.isStringLiteralLike(spanName)
+  ) {
+    return spanName.text;
+  }
+  return undefined;
+}
+
+function isTaggedErrorClass(node) {
+  const heritage = node.heritageClauses?.find(
+    (clause) => clause.token === ts.SyntaxKind.ExtendsKeyword,
+  );
+  const base = heritage?.types[0]?.expression;
+  return (
+    base !== undefined &&
+    ts.isCallExpression(base) &&
+    isPropertyAccess(base.expression, "Data", "TaggedError")
+  );
+}
+
+/**
+ * Reads the value exports of a `mutations.ts` from the TypeScript syntax tree,
+ * so text inside a string or a comment is never taken for a declaration and
+ * every binding of a declaration is seen. Each entry is
+ * `{ name, spanName?, isTaggedError? }`; `unsupported` lists the export forms
+ * the check refuses because the exported names cannot be read from them.
+ */
+function mutationValueExports(absolutePath, source) {
+  const sourceFile = ts.createSourceFile(
+    absolutePath,
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const exports = [];
+  const unsupported = new Set();
+
+  for (const statement of sourceFile.statements) {
+    if (ts.isExportAssignment(statement)) {
+      unsupported.add("export default");
+      continue;
+    }
+    if (ts.isExportDeclaration(statement)) {
+      const clause = statement.exportClause;
+      const isTypeOnly =
+        statement.isTypeOnly ||
+        (clause !== undefined &&
+          ts.isNamedExports(clause) &&
+          clause.elements.every((element) => element.isTypeOnly));
+      if (!isTypeOnly) {
+        unsupported.add(clause ? "export { }" : "export *");
+      }
+      continue;
+    }
+    if (!hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+      continue;
+    }
+    if (hasModifier(statement, ts.SyntaxKind.DefaultKeyword)) {
+      unsupported.add("export default");
+      continue;
+    }
+    if (
+      ts.isInterfaceDeclaration(statement) ||
+      ts.isTypeAliasDeclaration(statement)
+    ) {
+      continue;
+    }
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (!ts.isIdentifier(declaration.name)) {
+          unsupported.add("a destructured export");
+          continue;
+        }
+        exports.push({
+          name: declaration.name.text,
+          spanName: effectFnSpanName(declaration.initializer),
+        });
+      }
+      continue;
+    }
+    if (ts.isClassDeclaration(statement) && statement.name) {
+      exports.push({
+        name: statement.name.text,
+        isTaggedError: isTaggedErrorClass(statement),
+      });
+      continue;
+    }
+    if (
+      (ts.isFunctionDeclaration(statement) ||
+        ts.isEnumDeclaration(statement) ||
+        ts.isModuleDeclaration(statement)) &&
+      statement.name
+    ) {
+      exports.push({ name: statement.name.text });
+      continue;
+    }
+    unsupported.add(
+      `an export the check cannot read (${statement.getText().slice(0, 40)})`,
+    );
+  }
+
+  return { exports, unsupported };
+}
+
 function checkMutationExports(absolutePath, relativePath) {
   const source = fs.readFileSync(absolutePath, "utf8");
   const allowlist = PROMISE_MUTATION_ALLOWLIST[relativePath] ?? {};
   const seen = new Set();
+  const { exports, unsupported } = mutationValueExports(absolutePath, source);
 
-  if (
-    LOADER_STAR_EXPORT_PATTERN.test(source) ||
-    MUTATION_DEFAULT_EXPORT_PATTERN.test(source) ||
-    loaderExportNames(source.replace(MUTATION_VALUE_EXPORT_PATTERN, ""))
-      .length > 0
-  ) {
+  for (const form of unsupported) {
     mutationOffenders.push(
-      `${relativePath}: export *, export default or export { } (export each mutation where it is declared)`,
+      `${relativePath}: ${form} (export each mutation where it is declared, one name per binding)`,
     );
   }
 
-  for (const match of source.matchAll(MUTATION_VALUE_EXPORT_PATTERN)) {
-    const [declaration, keyword, name] = match;
-    const rest = source.slice(match.index + declaration.length);
+  for (const { name, spanName, isTaggedError } of exports) {
     seen.add(name);
+    // Own entries only: an export named `toString` must not match
+    // Object.prototype.
+    const isAllowlisted = Object.hasOwn(allowlist, name);
 
-    const effectFn = keyword === "const" ? EFFECT_FN_PATTERN.exec(rest) : null;
-    const isTaggedError =
-      keyword === "class" && TAGGED_ERROR_PATTERN.test(rest);
-
-    if (effectFn || isTaggedError) {
-      if (name in allowlist) {
+    if (spanName !== undefined || isTaggedError) {
+      if (isAllowlisted) {
         mutationOffenders.push(
           `${relativePath}: ${name} is on the allowlist but no longer needs it; remove the entry`,
         );
-      } else if (effectFn && !effectFn[1].endsWith(`.${name}`)) {
+      } else if (
+        spanName !== undefined &&
+        (spanName.startsWith(".") || !spanName.endsWith(`.${name}`))
+      ) {
         mutationOffenders.push(
-          `${relativePath}: ${name} has the span name "${effectFn[1]}"; name it "<feature>.${name}"`,
+          `${relativePath}: ${name} has the span name "${spanName}"; name it "<feature>.${name}"`,
         );
       }
       continue;
     }
-    if (!(name in allowlist)) {
+    if (!isAllowlisted) {
       mutationOffenders.push(`${relativePath}: ${name} is not an Effect.fn`);
     }
   }
