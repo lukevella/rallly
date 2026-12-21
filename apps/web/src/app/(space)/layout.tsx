@@ -11,6 +11,7 @@ import { TimeZoneMismatchDialog } from "@/features/user/components/timezone-mism
 import { getLocale } from "@/i18n/server/get-locale";
 import { getSession } from "@/lib/auth";
 import { DateTimeProvider } from "@/lib/datetime/client";
+import { TRPCProvider } from "@/trpc/client/provider";
 
 // The session gate awaits below this boundary so the document shell can
 // flush before the session store responds; without it, every hard load of
@@ -51,8 +52,10 @@ async function SpaceGate({ children }: { children: React.ReactNode }) {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense>
-      <SpaceGate>{children}</SpaceGate>
-    </Suspense>
+    <TRPCProvider>
+      <Suspense>
+        <SpaceGate>{children}</SpaceGate>
+      </Suspense>
+    </TRPCProvider>
   );
 }
