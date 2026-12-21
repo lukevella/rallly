@@ -1,0 +1,77 @@
+// Tailwind and `cn` read the source as text and only see complete class names,
+// so a name built from parts (`gap-${size}`, "p-" + size) gets no CSS.
+//
+// Reports a partial name in a class position (a class attribute, a class named
+// variable or property, and the arguments of cn, cva and similar), and a known
+// utility prefix completed anywhere else (`gap-${n}` in a helper).
+// A plugin sees one expression at a time, so `p${side}-2` built in a variable
+// with another name is not followed to the className that uses it.
+language js
+
+// The value sits where a class name is expected. The names it accepts are
+// className, containerClassName, classNames, class, sizeClasses, ...
+pattern class_position() {
+  or {
+    within JsxAttribute(name=$name) where {
+      $name <: r"(?:class|\w*Class)(?:es|Names?)?\s*"
+    } ,
+    within `$fn($...)` where {
+      $fn <: r"(?:cn|cx|cva|tv|clsx|twMerge|twJoin|classNames|[\w.]*\.classList\.\w+)"
+    } ,
+    within or {
+      JsVariableDeclarator(),
+      JsPropertyObjectMember(),
+      JsAssignmentExpression()
+    } as $owner where {
+      $owner <: r"(?s)\s*(?:[\w.]*\.)?(?:class|\w*Class)(?:es|Names?)?\s*[:=].*"
+    }
+  }
+}
+
+// The value completes a known utility, whatever it is used for. Attributes such
+// as key={`order-${id}`} are not classes.
+pattern utility_prefix() {
+  and { r"(?s)(?:.*\s)?[\"'`]?(?:[\w-]+:)*-?(?:(?:min-|max-)?[wh]|size|basis|[mp][trblxyse]?|(?:gap|space|divide)(?:-[xy])?|inset(?:-[xy])?|top|right|bottom|left|z|grid-(?:cols|rows)|(?:col|row)-(?:span|start|end)|bg|text|font|leading|tracking|line-clamp|border(?:-[trblxyse])?|rounded(?:-[trblse]{1,2})?|outline|ring|fill|stroke|shadow|opacity|blur|scale|rotate|translate(?:-[xyz])?|duration|delay|ease|animate|items|justify)-\[?(?:\$\{|[\"'`]\s*\+).*",
+  not within JsxAttribute() }
+}
+
+// The value is compared or used as a lookup key, so it is not a class itself.
+pattern not_a_class() {
+  or {
+    within or {
+      `$_ === $_`,
+      `$_ !== $_`
+    } ,
+    within JsComputedMemberExpression() as $lookup where {
+      $lookup <: r"(?s).*\[\s*`[^`]*`\s*\]"
+    }
+  }
+}
+
+or {
+  // `gap-${size}`, `w-[${x}px]`, `${side}-2`
+  JsTemplateExpression() as $value where {
+    or {
+      $value <: r"(?s).*[\[:(-]\$\{.*",
+      $value <: r"(?s).*\}[\w\]\[:-].*",
+      // `flex${active ? " p-2" : ""}` carries its own space, so skip ternaries
+      $value <: r"(?s).*[\w}]\$\{[^?}]*\}.*"
+    }
+  },
+  // "p-" + size, color + "-500"
+  `$left + $right` as $value where {
+    or {
+      $left <: r"(?s).*[\[:(-][\"'`]\s*",
+      $right <: r"(?s)\s*[\"'`][\w\]\[:-].*"
+    }
+  },
+  // ["p", size].join("-")
+  `$_.join($separator)` as $value where { $separator <: r"[\"'`]\S*[\"'`]" }
+} where {
+  $value <: or {
+    class_position(),
+    utility_prefix()
+  },
+  $value <: not not_a_class(),
+  register_diagnostic(span=$value, message="Do not build a class name from parts: Tailwind generates no CSS for it. Use a lookup table or cva variants whose values are complete class names, or an inline style for a dynamic value.")
+}

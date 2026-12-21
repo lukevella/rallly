@@ -55,9 +55,6 @@ jobs:
       - name: Check feature folder structure
         run: pnpm check:structure
 
-      - name: Check Tailwind class names are never built from parts
-        run: pnpm check:classes
-
       - name: Check locale files against their English source
         run: pnpm check:locales
 
