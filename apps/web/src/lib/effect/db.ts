@@ -1,4 +1,6 @@
-import { Data, Effect } from "effect";
+import type { Prisma, PrismaClient } from "@rallly/database";
+import type { Cause } from "effect";
+import { Context, Data, Effect, Exit, Layer } from "effect";
 
 /**
  * A Prisma call that rejected. The cause is the driver's error, kept as a
@@ -10,13 +12,123 @@ export class DatabaseError extends Data.TaggedError("DatabaseError")<{
 }> {}
 
 /**
- * Lifts a Promise based `data.ts` read or a raw Prisma call into an Effect.
- * Takes a thunk so this module never imports `@rallly/database`; a Prisma
- * `Context.Service` replaces it when `data.ts` migrates.
+ * Lifts a Promise into an Effect: a raw call on the `Database` or
+ * `Transaction` client, or a Promise based `data.ts` read. A read that must
+ * see the open transaction takes its client as a parameter.
  */
 export function fromPrisma<A>(thunk: () => PromiseLike<A>) {
   return Effect.tryPromise({
     try: thunk,
     catch: (cause) => new DatabaseError({ cause }),
+  });
+}
+
+type TransactionOptions = {
+  isolationLevel?: Prisma.TransactionIsolationLevel;
+  /** Milliseconds to wait for a connection. Prisma defaults to 2000. */
+  maxWait?: number;
+  /** Milliseconds before Prisma rolls back. Prisma defaults to 5000. */
+  timeout?: number;
+};
+
+/**
+ * The Prisma client. Inside `transaction` it is the transaction's client, so
+ * an Effect that only needs `Database` takes part in whatever transaction its
+ * caller opened. An Effect that is wrong outside a transaction requires
+ * `Transaction` instead.
+ *
+ * `client` has no `$transaction`: `transaction` is the only way to open one.
+ * The live client is supplied by `runtime.ts`, so importing this module never
+ * creates one.
+ */
+export class Database extends Context.Service<
+  Database,
+  {
+    client: Prisma.TransactionClient;
+    /** Used by `transaction`; a mutation never calls it. */
+    runTransaction<A>(
+      fn: (tx: Prisma.TransactionClient) => Promise<A>,
+      options?: TransactionOptions,
+    ): Promise<A>;
+  }
+>()("rallly/lib/Database") {
+  static readonly layer = (getClient: () => PrismaClient) =>
+    Layer.sync(Database, () => {
+      const client = getClient();
+      return Database.of({
+        client,
+        runTransaction: (fn, options) => client.$transaction(fn, options),
+      });
+    });
+}
+
+/**
+ * The client of the open transaction. Only `transaction` provides it, so an
+ * Effect that takes a lock or must commit with its caller's writes requires
+ * it, and running that Effect outside a transaction does not compile.
+ */
+export class Transaction extends Context.Service<
+  Transaction,
+  Prisma.TransactionClient
+>()("rallly/lib/Transaction") {}
+
+/** Carries the inner Effect's failure through Prisma's callback. */
+class Rollback<E> extends Error {
+  constructor(readonly failure: Cause.Cause<E>) {
+    super("Transaction rolled back");
+  }
+}
+
+/**
+ * Runs an Effect in a Prisma interactive transaction and commits when it
+ * succeeds. Any failure, defect or interruption rolls back, and comes out as
+ * it went in: a typed error stays in the error channel. A transaction Prisma
+ * could not open, keep open or commit is a `DatabaseError`.
+ *
+ * Nested calls join the open transaction, whose options stay in force. There
+ * is no savepoint: an outer Effect that catches a nested failure commits what
+ * the nested Effect wrote before it failed.
+ *
+ * Keep third-party calls out, because the connection and its locks are held
+ * until the Effect ends. Schedule `after()` work once `transaction` returns,
+ * so a rolled back write announces nothing.
+ */
+export function transaction<A, E, R>(
+  effect: Effect.Effect<A, E, R>,
+  options?: TransactionOptions,
+) {
+  return Effect.gen(function* () {
+    const { runTransaction } = yield* Database;
+    const context = yield* Effect.context<Exclude<R, Database | Transaction>>();
+
+    return yield* Effect.tryPromise({
+      try: (signal) =>
+        runTransaction(async (tx) => {
+          const joined = Database.of({
+            client: tx,
+            runTransaction: (fn) => fn(tx),
+          });
+          const exit = await Effect.runPromiseExitWith(context)(
+            effect.pipe(
+              Effect.provideService(Transaction, tx),
+              Effect.provideService(Database, joined),
+            ) as Effect.Effect<A, E, Exclude<R, Database | Transaction>>,
+            { signal },
+          );
+          if (Exit.isFailure(exit)) {
+            throw new Rollback(exit.cause);
+          }
+          return exit.value;
+        }, options),
+      catch: (error) =>
+        error instanceof Rollback
+          ? (error as Rollback<E>)
+          : new DatabaseError({ cause: error }),
+    }).pipe(
+      Effect.catchIf(
+        (error): error is Rollback<E> => error instanceof Rollback,
+        (error) => Effect.failCause(error.failure),
+      ),
+    );
   });
 }
