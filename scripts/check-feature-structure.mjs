@@ -59,7 +59,7 @@ const LOADER_STAR_EXPORT_PATTERN = /^export\s*\*/m;
  * list only shrinks.
  */
 const JOINS_CALLER_TRANSACTION =
-  "Takes the caller's Prisma.TransactionClient and runs inside another mutation's interactive transaction. Effect has no transaction to join until there is a Prisma service.";
+  "Takes the caller's Prisma.TransactionClient and runs inside another mutation's interactive transaction. Converts to an Effect that requires Transaction from lib/effect/db.ts (RAL-1854).";
 
 const PROMISE_MUTATION_ALLOWLIST = {
   "activity/mutations.ts": {
