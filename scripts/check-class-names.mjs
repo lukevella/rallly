@@ -197,7 +197,7 @@ export function findPartialClassNames(source, fileName) {
 
   /**
    * Scope node -> name -> initializers and functions declared there. A name
-   * with no known value (a parameter) has none, but still shadows outer ones.
+   * with no known value (a plain parameter) has none, but still shadows outer ones.
    */
   const scopes = new Map();
   const collectDeclarations = (node) => {
@@ -214,9 +214,7 @@ export function findPartialClassNames(source, fileName) {
         const names = scopes.get(scope) ?? new Map();
         const declared = names.get(name) ?? [];
         if (isFunction) declared.push(node);
-        if (ts.isVariableDeclaration(node) && node.initializer) {
-          declared.push(node.initializer);
-        }
+        else if (node.initializer) declared.push(node.initializer);
         scopes.set(scope, names.set(name, declared));
       }
     }
@@ -232,11 +230,14 @@ export function findPartialClassNames(source, fileName) {
     return scope ? scopes.get(scope).get(identifier.text) : [];
   };
 
-  const isArray = (expression, seen = new Set()) => {
+  const isArray = (expression, ancestors = []) => {
     const node = unwrap(expression);
-    if (seen.has(node)) return false;
-    seen.add(node);
+    if (ancestors.includes(node)) return false;
+    const seen = [...ancestors, node];
     if (ts.isArrayLiteralExpression(node)) return true;
+    if (ts.isConditionalExpression(node)) {
+      return isArray(node.whenTrue, seen) && isArray(node.whenFalse, seen);
+    }
     if (ts.isIdentifier(node)) {
       const declared = resolve(node);
       return declared.length > 0 && declared.every((d) => isArray(d, seen));

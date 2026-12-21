@@ -59,6 +59,12 @@ const BAD = {
   "built token inside an array concat": 'cn(["p-2"].concat([`p${side}-2`]))',
   "slice on a class string": 'const c = "p-2 m-2"; cn(c.slice(0, 3));',
   "concat on a self-referencing variable": "const a = a.concat(b); cn(a);",
+  "parameter default":
+    "function A(c = `p${side}-2`) { return <div className={c} />; }",
+  "destructured prop default":
+    "function A({ c = `p${side}-2` }) { return <div className={c} />; }",
+  "slice on a conditional that may be a string":
+    'cn((x ? ["p-2"] : "m-2").slice(1))',
   "variable from an outer scope":
     "const c = `p${side}-2`; function A() { return <div className={c} />; }",
   "var declared in an inner block":
@@ -92,6 +98,9 @@ const GOOD = {
     '<div className={["p-2"].concat(["m-2"]).join(" ")} />',
   "array variable concat and slice":
     'const list = ["p-2", "m-2"]; cn(list.concat(["flex"]).slice(1));',
+  "slice on a conditional array": 'cn((x ? ["p-2"] : ["m-1"]).slice(1))',
+  "slice on a conditional with one array in both branches":
+    'const a = ["p-2"]; cn((x ? a : a).slice(1));',
   "mapped array slice": "cn(items.map((i) => i.className).slice(0, 2))",
   "class object variable with other values":
     'const flags = { "p-2": id === `a${n}b` }; cn(flags);',
