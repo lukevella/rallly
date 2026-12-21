@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Form,
@@ -12,12 +11,12 @@ import {
   FormMessage,
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
-import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { submitRsvpAction } from "@/features/scheduled-event/actions";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 const formSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -40,36 +39,34 @@ export function RegistrationForm({
     },
     resolver: zodResolver(formSchema),
   });
-  const submitRsvp = useMutation(
-    mutationOptions(submitRsvpAction, {
-      onSuccess: (data, input) => {
-        if (!data.ok && data.reason === "already_responded") {
-          form.setError("email", {
-            message: t("eventRegisterAlreadyResponded", {
-              defaultValue: "This email has already been used to respond",
-            }),
-          });
-          return;
-        }
+  const submitRsvp = useSafeAction(submitRsvpAction, {
+    onSuccess: ({ data, input }) => {
+      if (!data.ok && data.reason === "already_responded") {
+        form.setError("email", {
+          message: t("eventRegisterAlreadyResponded", {
+            defaultValue: "This email has already been used to respond",
+          }),
+        });
+        return;
+      }
 
-        // The page rendered with the action's response predates the guest
-        // session the action created, so it doesn't know this visitor yet. On
-        // a refusal, the refreshed page shows why in place of this form.
-        router.refresh();
+      // The page rendered with the action's response predates the guest
+      // session the action created, so it doesn't know this visitor yet. On
+      // a refusal, the refreshed page shows why in place of this form.
+      router.refresh();
 
-        if (data.ok) {
-          onSuccess({ name: input.name, email: input.email });
-        }
-      },
-    }),
-  );
+      if (data.ok) {
+        onSuccess({ name: input.name, email: input.email });
+      }
+    },
+  });
 
   return (
     <Form {...form}>
       <form
         className="grid gap-4"
         onSubmit={form.handleSubmit((data) => {
-          submitRsvp.mutate({
+          submitRsvp.execute({
             eventId,
             name: data.name,
             email: data.email,

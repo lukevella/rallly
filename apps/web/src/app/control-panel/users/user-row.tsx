@@ -1,5 +1,4 @@
 "use client";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { cn } from "@rallly/ui";
 import { Badge } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
@@ -16,7 +15,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
-import { useMutation } from "@tanstack/react-query";
 import {
   BanIcon,
   MoreHorizontal,
@@ -29,6 +27,7 @@ import { StackedListItem } from "@/components/stacked-list";
 import { changeRoleAction, unbanUserAction } from "@/features/user/actions";
 import { userRoleSchema } from "@/features/user/schema";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { BanUserDialog } from "./dialogs/ban-user-dialog";
 import { DeleteUserDialog } from "./dialogs/delete-user-dialog";
 
@@ -54,8 +53,8 @@ export function UserRow({
   canDelete: boolean;
 }) {
   const { t } = useTranslation();
-  const changeRole = useMutation(mutationOptions(changeRoleAction));
-  const unbanUser = useMutation(mutationOptions(unbanUserAction));
+  const changeRole = useSafeAction(changeRoleAction);
+  const unbanUser = useSafeAction(unbanUserAction);
 
   const isPending = changeRole.isPending || unbanUser.isPending;
   const deleteDialog = useDialog();
@@ -106,7 +105,7 @@ export function UserRow({
                   <DropdownMenuRadioGroup
                     value={role}
                     onValueChange={(value) => {
-                      changeRole.mutate({
+                      changeRole.execute({
                         role: userRoleSchema.parse(value),
                         userId,
                       });
@@ -125,7 +124,7 @@ export function UserRow({
               {banned ? (
                 <DropdownMenuItem
                   onClick={() => {
-                    unbanUser.mutate({ userId });
+                    unbanUser.execute({ userId });
                   }}
                   disabled={!canBan}
                 >

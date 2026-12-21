@@ -1,6 +1,5 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -20,10 +19,10 @@ import {
   FormMessage,
 } from "@rallly/ui/form";
 import { Textarea } from "@rallly/ui/textarea";
-import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { banUserAction } from "../actions";
 
 const useSchema = () => {
@@ -59,13 +58,11 @@ export function BanUserDialog({
     },
   });
 
-  const banUser = useMutation(
-    mutationOptions(banUserAction, {
-      onSuccess: () => {
-        onOpenChange(false);
-      },
-    }),
-  );
+  const banUser = useSafeAction(banUserAction, {
+    onSuccess: () => {
+      onOpenChange(false);
+    },
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -88,7 +85,7 @@ export function BanUserDialog({
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit((data) => {
-              banUser.mutate({
+              banUser.execute({
                 userId,
                 reason: data.reason || undefined,
               });

@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { buttonVariants, passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import {
@@ -14,7 +13,6 @@ import {
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
 import { RadioGroup, RadioGroupItem } from "@rallly/ui/radio-group";
-import { useMutation } from "@tanstack/react-query";
 import { BriefcaseIcon, UserIcon } from "lucide-react";
 import React from "react";
 import { useForm } from "react-hook-form";
@@ -28,6 +26,7 @@ import { inferIndustry } from "@/features/space/utils";
 import { JobTitleSelect } from "@/features/user/components/job-title-select";
 import { JOB_TITLE_OTHER_MAX_LENGTH } from "@/features/user/constants";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 function useSetupFormSchema() {
   const { t } = useTranslation();
@@ -137,7 +136,7 @@ export function SpaceForm({
 }) {
   const { t } = useTranslation();
   const schema = useSetupFormSchema();
-  const setupSpace = useMutation(mutationOptions(setupSpaceAction));
+  const setupSpace = useSafeAction(setupSpaceAction);
 
   const form = useForm({
     resolver: zodResolver(schema),
@@ -186,13 +185,13 @@ export function SpaceForm({
       <form
         onSubmit={form.handleSubmit(
           async ({ spaceType, organizationName, industry, jobTitle }) => {
-            // Server errors surface through the global mutation toast; the
-            // button unlocks (isSuccess stays false) so the user can retry.
+            // useSafeAction reports server errors in a toast; the button
+            // unlocks (hasSucceeded stays false) so the user can retry.
             // On success the action refreshes the page, which redirects
             // onward while the button stays loading.
             writeDraft(null);
             try {
-              await setupSpace.mutateAsync(
+              await setupSpace.executeOrThrow(
                 spaceType === "work"
                   ? {
                       spaceType,
@@ -355,7 +354,7 @@ export function SpaceForm({
             type="submit"
             variant="primary"
             size="lg"
-            loading={form.formState.isSubmitting || setupSpace.isSuccess}
+            loading={form.formState.isSubmitting || setupSpace.hasSucceeded}
           >
             <Trans i18nKey="getStarted" defaults="Get started" />
           </Button>

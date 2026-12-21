@@ -1,16 +1,15 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
-import { useMutation } from "@tanstack/react-query";
 import { Trans } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { makeMeAdminAction } from "./actions";
 
 export function MakeMeAdminButton() {
-  const makeMeAdmin = useMutation(mutationOptions(makeMeAdminAction));
+  const makeMeAdmin = useSafeAction(makeMeAdminAction);
   return (
     <Button
-      onClick={() => makeMeAdmin.mutate()}
+      onClick={() => makeMeAdmin.execute()}
       loading={makeMeAdmin.isPending}
       variant="primary"
     >

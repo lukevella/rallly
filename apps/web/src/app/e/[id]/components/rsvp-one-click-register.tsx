@@ -1,12 +1,11 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
-import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { registerForEventAction } from "@/features/scheduled-event/actions";
 import { Trans } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export function RsvpOneClickRegister({
   eventId,
@@ -20,16 +19,14 @@ export function RsvpOneClickRegister({
   image?: string;
 }) {
   const router = useRouter();
-  const register = useMutation(
-    mutationOptions(registerForEventAction, {
-      onSuccess: (data) => {
-        if (!data.ok) {
-          // If the event closed or filled up, the refreshed page says so.
-          router.refresh();
-        }
-      },
-    }),
-  );
+  const register = useSafeAction(registerForEventAction, {
+    onSuccess: ({ data }) => {
+      if (!data.ok) {
+        // If the event closed or filled up, the refreshed page says so.
+        router.refresh();
+      }
+    },
+  });
 
   return (
     <div className="flex flex-col gap-3">
@@ -45,7 +42,7 @@ export function RsvpOneClickRegister({
         variant="primary"
         loading={register.isPending}
         onClick={() => {
-          register.mutate({ eventId });
+          register.execute({ eventId });
         }}
       >
         <Trans i18nKey="rsvpOneClickRegister" defaults="One-click register" />
