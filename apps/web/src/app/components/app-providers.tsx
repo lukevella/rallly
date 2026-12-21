@@ -1,6 +1,6 @@
 import type React from "react";
 import { I18nResourcesProvider } from "@/i18n/client";
-import { initI18next } from "@/i18n/i18n";
+import { loadClientResources } from "@/i18n/client-resources";
 import { getLocale } from "@/i18n/server/get-locale";
 
 /**
@@ -13,10 +13,13 @@ export async function AppProviders({
 }: {
   children: React.ReactNode;
 }) {
-  const { i18n } = await initI18next({ lng: await getLocale(), ns: "app" });
+  const resources = await loadClientResources({
+    locale: await getLocale(),
+    ns: "app",
+  });
 
   return (
-    <I18nResourcesProvider resources={i18n.store.data}>
+    <I18nResourcesProvider resources={resources}>
       {children}
     </I18nResourcesProvider>
   );
