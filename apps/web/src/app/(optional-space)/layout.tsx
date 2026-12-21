@@ -14,7 +14,6 @@ import { getLocale } from "@/i18n/server/get-locale";
 import { getSession } from "@/lib/auth";
 import { DeviceDateTimeProvider } from "@/lib/datetime/device";
 import { getDeviceDateTimeConfig } from "@/lib/datetime/server";
-import { QueryProvider } from "@/lib/query-provider";
 
 // The session awaits sit below the Suspense boundary in the default export
 // so the document shell can flush before they resolve.
@@ -69,10 +68,8 @@ async function OptionalSpaceGate({ children }: { children: React.ReactNode }) {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <QueryProvider>
-      <Suspense>
-        <OptionalSpaceGate>{children}</OptionalSpaceGate>
-      </Suspense>
-    </QueryProvider>
+    <Suspense>
+      <OptionalSpaceGate>{children}</OptionalSpaceGate>
+    </Suspense>
   );
 }

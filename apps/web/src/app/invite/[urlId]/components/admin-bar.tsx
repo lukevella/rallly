@@ -22,7 +22,7 @@ function ClaimButton({ pollId }: { pollId: string }) {
         defaultValue: "This poll could not be added to your account",
       }),
     );
-  // useAction, not useMutation: keeps React Query off the invite page
+  // useAction, not useMutation: a server action needs no query client
   const claim = useAction(claimGuestPollAction, {
     onSuccess: ({ data }) => {
       if (data.ok) {

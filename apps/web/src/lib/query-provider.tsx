@@ -34,10 +34,9 @@ function isAbortError(error: TRPCRequestError) {
 }
 
 /**
- * The query client, with the error toasts for server actions and tRPC
- * requests. Each top-level route mounts it in its own layout, except the
- * invite page, which keeps React Query out of its bundle. Routes that use
- * tRPC add `TRPCProvider` below it.
+ * The app's one query client, with the error toasts for server actions and
+ * tRPC requests. Mounted in the root layout; routes that use tRPC add
+ * `TRPCProvider` below it.
  */
 export function QueryProvider({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();

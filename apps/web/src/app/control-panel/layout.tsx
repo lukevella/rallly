@@ -10,7 +10,6 @@ import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
 import { getLocale } from "@/i18n/server/get-locale";
 import { DateTimeProvider } from "@/lib/datetime/client";
-import { QueryProvider } from "@/lib/query-provider";
 import { ControlPanelSidebarProvider } from "./control-panel-sidebar-provider";
 import { ControlPanelSidebar } from "./sidebar";
 
@@ -63,11 +62,9 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <QueryProvider>
-      <Suspense>
-        <AdminGate>{children}</AdminGate>
-      </Suspense>
-    </QueryProvider>
+    <Suspense>
+      <AdminGate>{children}</AdminGate>
+    </Suspense>
   );
 }
 

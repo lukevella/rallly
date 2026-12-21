@@ -21,6 +21,7 @@ import { chunkRegistrationLogScript } from "@/lib/chunk-registration-log";
 import { TimeZoneSync } from "@/lib/datetime/timezone-sync";
 import { FeatureFlagsProvider } from "@/lib/feature-flags/client";
 import { featureFlagConfig } from "@/lib/feature-flags/config";
+import { QueryProvider } from "@/lib/query-provider";
 import { ThemeProvider } from "@/lib/theme";
 
 const inter = Inter({
@@ -105,16 +106,18 @@ export default async function Root({
                   locale={locale}
                   resources={resources}
                 >
-                  <LazyMotion features={domAnimation}>
-                    <SkipNavLink />
-                    <TimeZoneSync>
-                      <TooltipProvider>
-                        <Suspense>
-                          <PostHogSessionInit>{children}</PostHogSessionInit>
-                        </Suspense>
-                      </TooltipProvider>
-                    </TimeZoneSync>
-                  </LazyMotion>
+                  <QueryProvider>
+                    <LazyMotion features={domAnimation}>
+                      <SkipNavLink />
+                      <TimeZoneSync>
+                        <TooltipProvider>
+                          <Suspense>
+                            <PostHogSessionInit>{children}</PostHogSessionInit>
+                          </Suspense>
+                        </TooltipProvider>
+                      </TimeZoneSync>
+                    </LazyMotion>
+                  </QueryProvider>
                 </I18nProvider>
               </BrandingProvider>
             </InstancePolicyProvider>

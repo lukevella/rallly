@@ -8,7 +8,6 @@ import { isQuickCreateEnabled } from "@/features/quick-create/constants";
 import { getLocale } from "@/i18n/server/get-locale";
 import { DeviceDateTimeProvider } from "@/lib/datetime/device";
 import { getDeviceDateTimeConfig } from "@/lib/datetime/server";
-import { QueryProvider } from "@/lib/query-provider";
 
 export default async function Layout({
   children,
@@ -22,50 +21,48 @@ export default async function Layout({
   ]);
 
   return (
-    <QueryProvider>
-      <DeviceDateTimeProvider
-        locale={locale}
-        timeZone={deviceDateTimeConfig.timeZone}
-        timeFormat={deviceDateTimeConfig.timeFormat}
-      >
-        <div className="relative flex min-h-dvh flex-col items-center justify-center bg-background">
-          <div className="z-10 flex w-full flex-1 lg:p-4">
-            <div className="my-auto flex flex-1 flex-col gap-8 p-6">
-              <header className="flex justify-center">
-                <Logo size="fit" />
-              </header>
-              <main
-                id="main-content"
-                tabIndex={-1}
-                className="mx-auto w-full max-w-sm"
-              >
-                {children}
-              </main>
-              {isQuickCreateEnabled ? (
-                <div className="flex justify-center lg:hidden">
-                  <QuickCreateButton />
-                </div>
-              ) : null}
-              {/* Balances the header's logo slot so the vertically centered
-                  content sits at the true middle of the page. Keeps its height
-                  as a bare spacer when no links are configured. */}
-              <footer
-                className="flex items-center justify-center"
-                style={{ minHeight: LOGO_VIEWBOX.height }}
-              >
-                <InstanceFooterLinks links={footerLinks} />
-              </footer>
-            </div>
+    <DeviceDateTimeProvider
+      locale={locale}
+      timeZone={deviceDateTimeConfig.timeZone}
+      timeFormat={deviceDateTimeConfig.timeFormat}
+    >
+      <div className="relative flex min-h-dvh flex-col items-center justify-center bg-background">
+        <div className="z-10 flex w-full flex-1 lg:p-4">
+          <div className="my-auto flex flex-1 flex-col gap-8 p-6">
+            <header className="flex justify-center">
+              <Logo size="fit" />
+            </header>
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className="mx-auto w-full max-w-sm"
+            >
+              {children}
+            </main>
             {isQuickCreateEnabled ? (
-              <div className="relative hidden flex-1 flex-col justify-center rounded-lg border bg-muted/50 lg:flex lg:p-16">
-                <div className="z-10 mx-auto w-full max-w-md">
-                  <QuickCreateWidget />
-                </div>
+              <div className="flex justify-center lg:hidden">
+                <QuickCreateButton />
               </div>
             ) : null}
+            {/* Balances the header's logo slot so the vertically centered
+                content sits at the true middle of the page. Keeps its height
+                as a bare spacer when no links are configured. */}
+            <footer
+              className="flex items-center justify-center"
+              style={{ minHeight: LOGO_VIEWBOX.height }}
+            >
+              <InstanceFooterLinks links={footerLinks} />
+            </footer>
           </div>
+          {isQuickCreateEnabled ? (
+            <div className="relative hidden flex-1 flex-col justify-center rounded-lg border bg-muted/50 lg:flex lg:p-16">
+              <div className="z-10 mx-auto w-full max-w-md">
+                <QuickCreateWidget />
+              </div>
+            </div>
+          ) : null}
         </div>
-      </DeviceDateTimeProvider>
-    </QueryProvider>
+      </div>
+    </DeviceDateTimeProvider>
   );
 }

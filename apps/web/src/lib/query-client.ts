@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-// The QueryClient of the route on screen, created by `QueryProvider`. Held
-// here so sign-out can drop it without the provider watching for sign-out:
+// The browser's one QueryClient, created by `QueryProvider`. Held here so
+// sign-out can drop it without the provider having to watch for sign-out:
 // cached responses carry data the next person at this browser must not
 // see (host-only notes, un-hidden participants, response edit links).
 let browserQueryClient: QueryClient | undefined;
