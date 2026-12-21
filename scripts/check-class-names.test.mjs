@@ -69,6 +69,8 @@ const BAD = {
     'function A({ c = ["p-2"] }) { return cn(c.slice(1)); }',
   "slice on a parameter typed as a string or an array":
     'function A(c: string | string[] = ["p-2"]) { return cn(c.slice(1)); }',
+  "slice on a function that returns an array":
+    "function f(): string[] { return []; } cn(f.slice(1));",
   "named member of a conditional object":
     'const o = x ? { a: `p${side}-2` } : { a: "p-2" }; <div className={o.a} />',
   "named member with a literal computed key":
@@ -126,6 +128,10 @@ const GOOD = {
     'const o = { ["href"]: `/polls/${id}`, a: "p-2" }; <a className={o.a} />',
   "slice on a parameter typed as an array":
     "function A(c: string[]) { return cn(c.slice(1)); }",
+  "slice on a parameter typed as Array":
+    "function A(c: Array<string>) { return cn(c.slice(1)); }",
+  "slice on a parameter typed as ReadonlyArray":
+    "function A(c: ReadonlyArray<string>) { return cn(c.slice(1)); }",
   "slice on an array parameter with a default":
     'function A(c: readonly string[] = ["p-2"]) { return cn(c.slice(1)); }',
   "objects that spread each other":

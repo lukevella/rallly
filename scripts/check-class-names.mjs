@@ -149,10 +149,12 @@ function getReturnedExpressions(fn) {
   return returned;
 }
 
-/** `string[]` or `readonly string[]`. */
+/** `string[]`, `readonly string[]`, `Array<string>` or `ReadonlyArray<string>`. */
 const isArrayType = (type) =>
   type !== undefined &&
   (ts.isArrayTypeNode(type) ||
+    (ts.isTypeReferenceNode(type) &&
+      ["Array", "ReadonlyArray"].includes(nameOf(type.typeName))) ||
     (ts.isTypeOperatorNode(type) && isArrayType(type.type)));
 
 const isScope = (node) =>
@@ -223,7 +225,7 @@ export function findPartialClassNames(source, fileName) {
         const declared = names.get(name) ?? [];
         if (isFunction) declared.push(node);
         else if (node.initializer) declared.push(node.initializer);
-        if (isArrayType(node.type)) arrayTyped.add(declared);
+        if (!isFunction && isArrayType(node.type)) arrayTyped.add(declared);
         scopes.set(scope, names.set(name, declared));
       }
     }
