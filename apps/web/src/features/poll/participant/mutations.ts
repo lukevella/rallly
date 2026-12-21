@@ -221,22 +221,20 @@ export const addParticipant = Effect.fn("poll.participant.addParticipant")(
           }),
         );
 
-        yield* fromPrisma(() =>
-          recordPollActivities(tx, [
-            {
-              pollId,
-              type: "response_created",
-              userId,
-              participantId: participant.id,
-              ...(invite && { inviteId: invite.id }),
-              payload: {
-                name: participant.name,
-                ...(participant.note && { note: participant.note }),
-                ...(invite && { inviteEmail: invite.email }),
-              },
+        yield* recordPollActivities([
+          {
+            pollId,
+            type: "response_created",
+            userId,
+            participantId: participant.id,
+            ...(invite && { inviteId: invite.id }),
+            payload: {
+              name: participant.name,
+              ...(participant.note && { note: participant.note }),
+              ...(invite && { inviteEmail: invite.email }),
             },
-          ]),
-        );
+          },
+        ]);
 
         if (invite) {
           yield* attachParticipantToInvite({
@@ -328,21 +326,19 @@ export const updateParticipantVotes = Effect.fn(
           participantId,
         });
 
-        yield* fromPrisma(() =>
-          recordPollActivities(tx, [
-            {
-              pollId,
-              type: "response_updated",
-              userId: actorUserId,
-              participantId,
-              ...(invite && { inviteId: invite.id }),
-              payload: {
-                name: participant.name,
-                ...(invite && { inviteEmail: invite.email }),
-              },
+        yield* recordPollActivities([
+          {
+            pollId,
+            type: "response_updated",
+            userId: actorUserId,
+            participantId,
+            ...(invite && { inviteId: invite.id }),
+            payload: {
+              name: participant.name,
+              ...(invite && { inviteEmail: invite.email }),
             },
-          ]),
-        );
+          },
+        ]);
       }),
     );
 
@@ -388,21 +384,19 @@ export const renameParticipant = Effect.fn(
           participantId,
         });
 
-        yield* fromPrisma(() =>
-          recordPollActivities(tx, [
-            {
-              pollId,
-              type: "response_updated",
-              userId: actorUserId,
-              participantId,
-              ...(invite && { inviteId: invite.id }),
-              payload: {
-                name,
-                ...(invite && { inviteEmail: invite.email }),
-              },
+        yield* recordPollActivities([
+          {
+            pollId,
+            type: "response_updated",
+            userId: actorUserId,
+            participantId,
+            ...(invite && { inviteId: invite.id }),
+            payload: {
+              name,
+              ...(invite && { inviteEmail: invite.email }),
             },
-          ]),
-        );
+          },
+        ]);
       }),
     );
 
@@ -466,25 +460,23 @@ export const deleteParticipant = Effect.fn(
           tx.participant.delete({ where: { id: participantId } }),
         );
 
-        yield* fromPrisma(() =>
-          recordPollActivities(tx, [
-            {
-              pollId,
-              type: "response_deleted",
-              userId: actorUserId,
-              participantId,
-              payload: {
-                name: snapshot.name,
-                votes: snapshot.votes.map((vote) => ({
-                  optionId: vote.optionId,
-                  start: vote.option.startTime.toISOString(),
-                  duration: vote.option.duration,
-                  type: vote.type,
-                })),
-              },
+        yield* recordPollActivities([
+          {
+            pollId,
+            type: "response_deleted",
+            userId: actorUserId,
+            participantId,
+            payload: {
+              name: snapshot.name,
+              votes: snapshot.votes.map((vote) => ({
+                optionId: vote.optionId,
+                start: vote.option.startTime.toISOString(),
+                duration: vote.option.duration,
+                type: vote.type,
+              })),
             },
-          ]),
-        );
+          },
+        ]);
       }),
     );
 
@@ -512,21 +504,14 @@ export const recordEditLinkRequests = Effect.fn(
   participantIds: string[];
 }) {
   yield* transaction(
-    Effect.gen(function* () {
-      const tx = yield* Transaction;
-
-      yield* fromPrisma(() =>
-        recordPollActivities(
-          tx,
-          participantIds.map((participantId) => ({
-            pollId,
-            type: "edit_link_requested" as const,
-            participantId,
-            payload: {},
-          })),
-        ),
-      );
-    }),
+    recordPollActivities(
+      participantIds.map((participantId) => ({
+        pollId,
+        type: "edit_link_requested" as const,
+        participantId,
+        payload: {},
+      })),
+    ),
   );
 
   scheduleWebhookDispatch({ pollId });

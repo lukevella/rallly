@@ -231,16 +231,14 @@ export const createPoll = Effect.fn("poll.createPoll")(function* ({
         }),
       );
 
-      yield* fromPrisma(() =>
-        recordPollActivities(tx, [
-          {
-            pollId: poll.id,
-            type: "poll_created",
-            userId,
-            payload: { title },
-          },
-        ]),
-      );
+      yield* recordPollActivities([
+        {
+          pollId: poll.id,
+          type: "poll_created",
+          userId,
+          payload: { title },
+        },
+      ]);
 
       return poll;
     }),
@@ -274,36 +272,45 @@ export const closePoll = Effect.fn("poll.closePoll")(function* ({
   spaceId: AuthorizedSpaceId;
   userId?: string;
 }) {
-  return yield* fromPrisma(() =>
-    prisma.$transaction(async (tx) => {
+  const result = yield* transaction(
+    Effect.gen(function* () {
+      const tx = yield* Transaction;
+
       // The lock scheduling takes, so a booking that commits while this runs
       // is seen below instead of being overwritten with "closed".
-      await tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`;
+      yield* fromPrisma(
+        () =>
+          tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`,
+      );
 
-      const poll = await tx.poll.findFirst({
-        where: {
-          id: pollId,
-          spaceId,
-          deletedAt: null,
-        },
-        select: pollResponseSelect,
-      });
+      const poll = yield* fromPrisma(() =>
+        tx.poll.findFirst({
+          where: {
+            id: pollId,
+            spaceId,
+            deletedAt: null,
+          },
+          select: pollResponseSelect,
+        }),
+      );
 
       if (!poll) {
         return null;
       }
 
       if (poll.status === "closed" || poll.status === "scheduled") {
-        return toPollResponse(poll);
+        return { poll, closed: false };
       }
 
-      const closedPoll = await tx.poll.update({
-        where: { id: pollId },
-        data: { status: "closed", closedReason: "manual" },
-        select: pollResponseSelect,
-      });
+      const closedPoll = yield* fromPrisma(() =>
+        tx.poll.update({
+          where: { id: pollId },
+          data: { status: "closed", closedReason: "manual" },
+          select: pollResponseSelect,
+        }),
+      );
 
-      await recordPollActivities(tx, [
+      yield* recordPollActivities([
         {
           pollId,
           type: "poll_closed",
@@ -311,11 +318,20 @@ export const closePoll = Effect.fn("poll.closePoll")(function* ({
           payload: { reason: "manual" },
         },
       ]);
-      scheduleWebhookDispatch({ pollId: pollId });
 
-      return toPollResponse(closedPoll);
+      return { poll: closedPoll, closed: true };
     }),
   );
+
+  if (!result) {
+    return null;
+  }
+
+  if (result.closed) {
+    scheduleWebhookDispatch({ pollId });
+  }
+
+  return toPollResponse(result.poll);
 });
 
 /**
@@ -366,37 +382,47 @@ export const deletePoll = Effect.fn("poll.deletePoll")(function* ({
 }) {
   const now = yield* nowDate;
 
-  return yield* fromPrisma(() =>
-    prisma.$transaction(async (tx) => {
+  const deleted = yield* transaction(
+    Effect.gen(function* () {
+      const tx = yield* Transaction;
+
       // Conditional so two concurrent deletes record one transition, not two.
-      const { count } = await tx.poll.updateMany({
-        where: {
-          id: pollId,
-          deletedAt: null,
-          ...(spaceId ? { spaceId } : {}),
-        },
-        data: { deleted: true, deletedAt: now },
-      });
+      const { count } = yield* fromPrisma(() =>
+        tx.poll.updateMany({
+          where: {
+            id: pollId,
+            deletedAt: null,
+            ...(spaceId ? { spaceId } : {}),
+          },
+          data: { deleted: true, deletedAt: now },
+        }),
+      );
 
       if (count === 0) {
-        return null;
+        return false;
       }
 
-      await recordPollActivities(tx, [
+      yield* recordPollActivities([
         { pollId, type: "poll_deleted", userId, payload: {} },
       ]);
-      scheduleWebhookDispatch({ pollId: pollId });
 
-      return { id: pollId };
+      return true;
     }),
   );
+
+  if (!deleted) {
+    return null;
+  }
+
+  scheduleWebhookDispatch({ pollId });
+
+  return { id: pollId };
 });
 
-class MoreThanConfirmedError extends Error {
-  constructor(readonly count: number) {
-    super("More polls match than were confirmed");
-  }
-}
+/** More polls match than were confirmed. Fails so nothing is deleted. */
+class MoreThanConfirmedError extends Data.TaggedError(
+  "MoreThanConfirmedError",
+)<{ count: number }> {}
 
 /**
  * Deletes ticked polls, or everything matching the list's filters. The scope
@@ -434,65 +460,64 @@ export const deletePolls = Effect.fn("poll.deletePolls")(function* ({
 
   const now = yield* nowDate;
 
-  const pollIds = yield* fromPrisma(() =>
-    prisma
-      .$transaction(async (tx) => {
-        const polls = await tx.poll.findMany({ where, select: { id: true } });
-        if (
-          selection.mode === "all" &&
-          polls.length > selection.confirmedCount
-        ) {
-          throw new MoreThanConfirmedError(polls.length);
-        }
-        if (polls.length === 0) {
-          return [];
-        }
-        // The write rechecks the whole filter, so a poll closed, edited or
-        // deleted by another request since the read stays as it is, and only
-        // the rows this request changed get an activity.
-        const deleted = await tx.poll.updateManyAndReturn({
+  const deletion = yield* transaction(
+    Effect.gen(function* () {
+      const tx = yield* Transaction;
+
+      const polls = yield* fromPrisma(() =>
+        tx.poll.findMany({ where, select: { id: true } }),
+      );
+      if (selection.mode === "all" && polls.length > selection.confirmedCount) {
+        return yield* new MoreThanConfirmedError({ count: polls.length });
+      }
+      if (polls.length === 0) {
+        return { ok: true as const, ids: [] };
+      }
+      // The write rechecks the whole filter, so a poll closed, edited or
+      // deleted by another request since the read stays as it is, and only
+      // the rows this request changed get an activity.
+      const deleted = yield* fromPrisma(() =>
+        tx.poll.updateManyAndReturn({
           where: { AND: [where, { id: { in: polls.map(({ id }) => id) } }] },
           data: { deleted: true, deletedAt: now },
           select: { id: true },
-        });
-        const ids = deleted.map(({ id }) => id);
-        if (ids.length === 0) {
-          return ids;
-        }
-        await recordPollActivities(
-          tx,
-          ids.map((pollId) => ({
-            pollId,
-            type: "poll_deleted" as const,
-            userId,
-            payload: {},
-          })),
-        );
-        return ids;
-      })
-      .catch((error) => {
-        if (error instanceof MoreThanConfirmedError) {
-          return error;
-        }
-        throw error;
+        }),
+      );
+      const ids = deleted.map(({ id }) => id);
+      if (ids.length === 0) {
+        return { ok: true as const, ids };
+      }
+      yield* recordPollActivities(
+        ids.map((pollId) => ({
+          pollId,
+          type: "poll_deleted" as const,
+          userId,
+          payload: {},
+        })),
+      );
+      return { ok: true as const, ids };
+    }),
+  ).pipe(
+    Effect.catchTag("MoreThanConfirmedError", ({ count }) =>
+      Effect.succeed({
+        ok: false as const,
+        reason: "count_changed" as const,
+        count,
       }),
+    ),
   );
 
-  if (pollIds instanceof MoreThanConfirmedError) {
-    return {
-      ok: false,
-      reason: "count_changed",
-      count: pollIds.count,
-    } as const;
+  if (!deletion.ok) {
+    return deletion;
   }
 
   // Delivery is scoped to the space, so one dispatch covers every poll.
-  const [firstPollId] = pollIds;
+  const [firstPollId] = deletion.ids;
   if (firstPollId) {
     scheduleWebhookDispatch({ pollId: firstPollId });
   }
 
-  return { ok: true, count: pollIds.length } as const;
+  return { ok: true, count: deletion.ids.length } as const;
 });
 
 /**
@@ -661,41 +686,44 @@ export const autoClosePolls = Effect.fn("poll.autoClosePolls")(function* ({
 
     const ids = due.slice(i, i + batchSize).map(({ id }) => id);
 
-    const closed = yield* fromPrisma(() =>
-      prisma.$transaction(
-        async (tx) => {
-          // FOR UPDATE conflicts with the KEY SHARE lock an option insert
-          // takes on its poll, so this waits out in-flight inserts and the
-          // UPDATE's fresh snapshot sees them. Ordered so overlapping runs
-          // can't deadlock.
-          await tx.$queryRaw`
+    const closed = yield* transaction(
+      Effect.gen(function* () {
+        const tx = yield* Transaction;
+
+        // FOR UPDATE conflicts with the KEY SHARE lock an option insert
+        // takes on its poll, so this waits out in-flight inserts and the
+        // UPDATE's fresh snapshot sees them. Ordered so overlapping runs
+        // can't deadlock.
+        yield* fromPrisma(
+          () => tx.$queryRaw`
             SELECT p.id FROM polls p
             WHERE p.id = ANY(${ids})
             ORDER BY p.id
             FOR UPDATE
-          `;
+          `,
+        );
 
-          const rows = await tx.$queryRaw<{ id: string }[]>`
+        const rows = yield* fromPrisma(
+          () => tx.$queryRaw<{ id: string }[]>`
             UPDATE polls p
             SET status = 'closed', closed_reason = 'auto'
             WHERE p.id = ANY(${ids}) AND ${isDue}
             RETURNING p.id
-          `;
+          `,
+        );
 
-          await recordPollActivities(
-            tx,
-            rows.map(({ id }) => ({
-              pollId: id,
-              type: "poll_closed" as const,
-              userId: null,
-              payload: { reason: "auto" as const },
-            })),
-          );
+        yield* recordPollActivities(
+          rows.map(({ id }) => ({
+            pollId: id,
+            type: "poll_closed" as const,
+            userId: null,
+            payload: { reason: "auto" as const },
+          })),
+        );
 
-          return rows.length;
-        },
-        { timeout: 30_000 },
-      ),
+        return rows.length;
+      }),
+      { timeout: 30_000 },
     );
 
     totalClosed += closed;
@@ -944,16 +972,14 @@ export const createPollFromForm = Effect.fn("poll.createPollFromForm")(
           }),
         );
 
-        yield* fromPrisma(() =>
-          recordPollActivities(tx, [
-            {
-              pollId,
-              type: "poll_created",
-              userId,
-              payload: { title },
-            },
-          ]),
-        );
+        yield* recordPollActivities([
+          {
+            pollId,
+            type: "poll_created",
+            userId,
+            payload: { title },
+          },
+        ]);
 
         return { ok: true as const, poll };
       }),
@@ -1312,56 +1338,54 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
         ? input.requireParticipantEmail
         : undefined;
 
-      yield* fromPrisma(() =>
-        recordPollActivities(tx, [
-          ...(deletedOptions.length > 0
-            ? [
-                {
-                  pollId,
-                  type: "options_deleted" as const,
-                  userId,
-                  payload: {
-                    options: deletedOptions.map(toOptionSnapshot),
-                    timeZone: prior.timeZone,
-                  },
+      yield* recordPollActivities([
+        ...(deletedOptions.length > 0
+          ? [
+              {
+                pollId,
+                type: "options_deleted" as const,
+                userId,
+                payload: {
+                  options: deletedOptions.map(toOptionSnapshot),
+                  timeZone: prior.timeZone,
                 },
-              ]
-            : []),
-          ...(addedOptions.length > 0
-            ? [
-                {
-                  pollId,
-                  type: "options_added" as const,
-                  userId,
-                  payload: {
-                    options: addedOptions.map(toOptionSnapshot),
-                    timeZone: nextTimeZone,
-                  },
+              },
+            ]
+          : []),
+        ...(addedOptions.length > 0
+          ? [
+              {
+                pollId,
+                type: "options_added" as const,
+                userId,
+                payload: {
+                  options: addedOptions.map(toOptionSnapshot),
+                  timeZone: nextTimeZone,
                 },
-              ]
-            : []),
-          ...(changes.length > 0
-            ? [
-                {
-                  pollId,
-                  type: "poll_updated" as const,
-                  userId,
-                  payload: { changes },
-                },
-              ]
-            : []),
-          ...(reopened
-            ? [
-                {
-                  pollId,
-                  type: "poll_reopened" as const,
-                  userId,
-                  payload: {},
-                },
-              ]
-            : []),
-        ]),
-      );
+              },
+            ]
+          : []),
+        ...(changes.length > 0
+          ? [
+              {
+                pollId,
+                type: "poll_updated" as const,
+                userId,
+                payload: { changes },
+              },
+            ]
+          : []),
+        ...(reopened
+          ? [
+              {
+                pollId,
+                type: "poll_reopened" as const,
+                userId,
+                payload: {},
+              },
+            ]
+          : []),
+      ]);
 
       return { ok: true as const, savedRequireEmail };
     }),
@@ -1868,30 +1892,34 @@ export const closeManagedPoll = Effect.fn("poll.closeManagedPoll")(function* ({
   pollId: string;
   userId: string;
 }) {
-  yield* fromPrisma(() =>
-    prisma.$transaction(async (tx) => {
+  const closed = yield* transaction(
+    Effect.gen(function* () {
+      const tx = yield* Transaction;
+
       // Conditional transition, matching closePoll: an already-closed poll
       // keeps its closedReason (so an auto-close stays "auto"), and only the
       // call that actually flips the status appends a lifecycle event —
       // repeated or concurrent calls can't record a close that didn't happen.
       // A scheduled poll is final; closing it would let reopen delete the
       // booked event.
-      const { count } = await tx.poll.updateMany({
-        where: {
-          id: pollId,
-          status: { notIn: ["closed", "scheduled"] },
-        },
-        data: {
-          status: "closed",
-          closedReason: "manual",
-        },
-      });
+      const { count } = yield* fromPrisma(() =>
+        tx.poll.updateMany({
+          where: {
+            id: pollId,
+            status: { notIn: ["closed", "scheduled"] },
+          },
+          data: {
+            status: "closed",
+            closedReason: "manual",
+          },
+        }),
+      );
 
       if (count === 0) {
-        return;
+        return false;
       }
 
-      await recordPollActivities(tx, [
+      yield* recordPollActivities([
         {
           pollId,
           type: "poll_closed",
@@ -1899,9 +1927,14 @@ export const closeManagedPoll = Effect.fn("poll.closeManagedPoll")(function* ({
           payload: { reason: "manual" },
         },
       ]);
-      scheduleWebhookDispatch({ pollId });
+
+      return true;
     }),
   );
+
+  if (closed) {
+    scheduleWebhookDispatch({ pollId });
+  }
 });
 
 /**
@@ -1988,31 +2021,30 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
       // The event is canceled, not deleted: attendees may already hold it
       // in their calendars, and a cancellation is what removes it there.
       let canceledEventId: string | null = null;
-      if (target?.scheduledEventId) {
+      const scheduledEventId = target?.scheduledEventId;
+      if (scheduledEventId) {
         const canceled = yield* fromPrisma(() =>
           tx.scheduledEvent.updateMany({
             where: {
-              id: target.scheduledEventId,
+              id: scheduledEventId,
               status: { not: "canceled" },
             },
             data: { status: "canceled", sequence: { increment: 1 } },
           }),
         );
         if (canceled.count > 0) {
-          canceledEventId = target.scheduledEventId;
+          canceledEventId = scheduledEventId;
         }
       }
 
-      yield* fromPrisma(() =>
-        recordPollActivities(tx, [
-          {
-            pollId,
-            type: "poll_reopened",
-            userId: user.id,
-            payload: {},
-          },
-        ]),
-      );
+      yield* recordPollActivities([
+        {
+          pollId,
+          type: "poll_reopened",
+          userId: user.id,
+          payload: {},
+        },
+      ]);
       // The booking invite named the poll's owner as organizer, and
       // calendars only honor a cancellation from that same organizer.
       return {
@@ -2158,16 +2190,14 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
         }),
       );
 
-      yield* fromPrisma(() =>
-        recordPollActivities(tx, [
-          {
-            pollId: newPoll.id,
-            type: "poll_created",
-            userId,
-            payload: { title },
-          },
-        ]),
-      );
+      yield* recordPollActivities([
+        {
+          pollId: newPoll.id,
+          type: "poll_created",
+          userId,
+          payload: { title },
+        },
+      ]);
 
       return { ok: true as const, newPoll };
     }),

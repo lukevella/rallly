@@ -58,13 +58,7 @@ const LOADER_STAR_EXPORT_PATTERN = /^export\s*\*/m;
  * export no longer exists, or has become an Effect, fails the check, so the
  * list only shrinks.
  */
-const JOINS_CALLER_TRANSACTION =
-  "Takes the caller's Prisma.TransactionClient and runs inside another mutation's interactive transaction. Converts to an Effect that requires Transaction from lib/effect/db.ts (RAL-1854).";
-
 const PROMISE_MUTATION_ALLOWLIST = {
-  "activity/mutations.ts": {
-    recordPollActivities: JOINS_CALLER_TRANSACTION,
-  },
   "poll/limit/mutations.ts": {
     countAdoptableOpenPolls:
       "A count read that pairs with reportAdoptionOverLimit. The file was out of scope for the migration (RAL-1821).",

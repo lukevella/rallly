@@ -1,6 +1,5 @@
 import "server-only";
 
-import type { Prisma } from "@rallly/database";
 import { prisma } from "@rallly/database";
 import { sendSpaceInviteEmail } from "@rallly/emails/templates/space-invite";
 import { createLogger } from "@rallly/logger";
@@ -17,7 +16,7 @@ import { getTotalSeatsForSpace } from "@/features/space/data";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type { MemberRole } from "@/features/space/schema";
 import { toDBRole } from "@/features/space/utils";
-import { DatabaseError, fromPrisma } from "@/lib/effect/db";
+import { fromPrisma, Transaction, transaction } from "@/lib/effect/db";
 
 const logger = createLogger("space/member/mutations");
 
@@ -48,8 +47,8 @@ export class InviteNotFoundError extends Data.TaggedError(
 
 /**
  * The member chosen to receive a removed member's content is not an
- * effective member of the space. Thrown inside the removal transaction so it
- * rolls back, then surfaced as a typed error.
+ * effective member of the space. Fails the removal transaction, so it rolls
+ * back.
  */
 export class RecipientNotAvailableError extends Data.TaggedError(
   "RecipientNotAvailableError",
@@ -268,9 +267,6 @@ export const cancelInvite = Effect.fn("space.member.cancelInvite")(function* ({
   yield* revalidateMembersPage;
 });
 
-// The helpers below take the caller's interactive transaction client, so
-// they stay Promise based like `recordPollActivities` (RAL-1821).
-
 /** Content in one space, by id. */
 export type SpaceContentIds = {
   pollIds: string[];
@@ -280,26 +276,39 @@ export type SpaceContentIds = {
 };
 
 /** Everything the user created in the space that hasn't been deleted. */
-async function findOwnedContentIds(
-  tx: Prisma.TransactionClient,
-  { spaceId, userId }: { spaceId: string; userId: string },
-): Promise<SpaceContentIds> {
-  const polls = await tx.poll.findMany({
-    where: { spaceId, userId, deleted: false },
-    select: { id: true },
-  });
-  const events = await tx.scheduledEvent.findMany({
-    where: { spaceId, userId, deletedAt: null },
-    select: { id: true },
-  });
-  const eventTypes = await tx.eventType.findMany({
-    where: { spaceId, hostId: userId, deleted: false },
-    select: { id: true },
-  });
-  const sheets = await tx.sheet.findMany({
-    where: { spaceId, hostId: userId, deleted: false },
-    select: { id: true },
-  });
+const findOwnedContentIds = Effect.fnUntraced(function* ({
+  spaceId,
+  userId,
+}: {
+  spaceId: string;
+  userId: string;
+}) {
+  const tx = yield* Transaction;
+
+  const polls = yield* fromPrisma(() =>
+    tx.poll.findMany({
+      where: { spaceId, userId, deleted: false },
+      select: { id: true },
+    }),
+  );
+  const events = yield* fromPrisma(() =>
+    tx.scheduledEvent.findMany({
+      where: { spaceId, userId, deletedAt: null },
+      select: { id: true },
+    }),
+  );
+  const eventTypes = yield* fromPrisma(() =>
+    tx.eventType.findMany({
+      where: { spaceId, hostId: userId, deleted: false },
+      select: { id: true },
+    }),
+  );
+  const sheets = yield* fromPrisma(() =>
+    tx.sheet.findMany({
+      where: { spaceId, hostId: userId, deleted: false },
+      select: { id: true },
+    }),
+  );
 
   return {
     pollIds: polls.map(({ id }) => id),
@@ -307,62 +316,72 @@ async function findOwnedContentIds(
     eventTypeIds: eventTypes.map(({ id }) => id),
     sheetIds: sheets.map(({ id }) => id),
   };
-}
+});
 
 /**
  * Makes the recipient the organizer of the given content, whatever its
  * status. Ids outside the space are ignored. Each poll that changes hands
  * records poll_organizer_changed so its history explains the new organizer.
  */
-async function reassignSpaceContent(
-  tx: Prisma.TransactionClient,
-  {
-    spaceId,
-    actorId,
-    toUserId,
-    reason,
-    content,
-  }: {
-    spaceId: string;
-    actorId: string;
-    toUserId: string;
-    reason: "member_removed";
-    content: SpaceContentIds;
-  },
-) {
-  const recipient = await tx.user.findUniqueOrThrow({
-    where: { id: toUserId },
-    select: { id: true, name: true },
-  });
+const reassignSpaceContent = Effect.fnUntraced(function* ({
+  spaceId,
+  actorId,
+  toUserId,
+  reason,
+  content,
+}: {
+  spaceId: string;
+  actorId: string;
+  toUserId: string;
+  reason: "member_removed";
+  content: SpaceContentIds;
+}) {
+  const tx = yield* Transaction;
 
-  const polls = await tx.poll.findMany({
-    where: {
-      id: { in: content.pollIds },
-      spaceId,
-      userId: { not: toUserId },
-    },
-    select: { id: true, user: { select: { id: true, name: true } } },
-  });
+  const recipient = yield* fromPrisma(() =>
+    tx.user.findUniqueOrThrow({
+      where: { id: toUserId },
+      select: { id: true, name: true },
+    }),
+  );
 
-  await tx.poll.updateMany({
-    where: { id: { in: content.pollIds }, spaceId },
-    data: { userId: toUserId },
-  });
-  await tx.scheduledEvent.updateMany({
-    where: { id: { in: content.eventIds }, spaceId },
-    data: { userId: toUserId },
-  });
-  await tx.eventType.updateMany({
-    where: { id: { in: content.eventTypeIds }, spaceId },
-    data: { hostId: toUserId },
-  });
-  await tx.sheet.updateMany({
-    where: { id: { in: content.sheetIds }, spaceId },
-    data: { hostId: toUserId },
-  });
+  const polls = yield* fromPrisma(() =>
+    tx.poll.findMany({
+      where: {
+        id: { in: content.pollIds },
+        spaceId,
+        userId: { not: toUserId },
+      },
+      select: { id: true, user: { select: { id: true, name: true } } },
+    }),
+  );
 
-  await recordPollActivities(
-    tx,
+  yield* fromPrisma(() =>
+    tx.poll.updateMany({
+      where: { id: { in: content.pollIds }, spaceId },
+      data: { userId: toUserId },
+    }),
+  );
+  yield* fromPrisma(() =>
+    tx.scheduledEvent.updateMany({
+      where: { id: { in: content.eventIds }, spaceId },
+      data: { userId: toUserId },
+    }),
+  );
+  yield* fromPrisma(() =>
+    tx.eventType.updateMany({
+      where: { id: { in: content.eventTypeIds }, spaceId },
+      data: { hostId: toUserId },
+    }),
+  );
+  yield* fromPrisma(() =>
+    tx.sheet.updateMany({
+      where: { id: { in: content.sheetIds }, spaceId },
+      data: { hostId: toUserId },
+    }),
+  );
+
+  yield* recordPollActivities(
     polls.flatMap((poll): PollActivityWrite[] =>
       poll.user
         ? [
@@ -376,7 +395,7 @@ async function reassignSpaceContent(
         : [],
     ),
   );
-}
+});
 
 /**
  * Deletes the given content. Polls, event types and sheets are soft deleted;
@@ -384,33 +403,35 @@ async function reassignSpaceContent(
  * Returns the canceled events: their attendees are told once the caller's
  * transaction commits.
  */
-async function deleteSpaceContent(
-  tx: Prisma.TransactionClient,
-  {
-    spaceId,
-    actorId,
-    content,
-    now,
-    timeZone,
-  }: {
-    spaceId: string;
-    actorId: string;
-    content: SpaceContentIds;
-    now: Date;
-    timeZone: string;
-  },
-) {
-  const polls = await tx.poll.findMany({
-    where: { id: { in: content.pollIds }, spaceId, deletedAt: null },
-    select: { id: true },
-  });
-  await tx.poll.updateMany({
-    where: { id: { in: polls.map(({ id }) => id) } },
-    data: { deleted: true, deletedAt: now },
-  });
+const deleteSpaceContent = Effect.fnUntraced(function* ({
+  spaceId,
+  actorId,
+  content,
+  now,
+  timeZone,
+}: {
+  spaceId: string;
+  actorId: string;
+  content: SpaceContentIds;
+  now: Date;
+  timeZone: string;
+}) {
+  const tx = yield* Transaction;
+
+  const polls = yield* fromPrisma(() =>
+    tx.poll.findMany({
+      where: { id: { in: content.pollIds }, spaceId, deletedAt: null },
+      select: { id: true },
+    }),
+  );
+  yield* fromPrisma(() =>
+    tx.poll.updateMany({
+      where: { id: { in: polls.map(({ id }) => id) } },
+      data: { deleted: true, deletedAt: now },
+    }),
+  );
   // The webhook outbox: the scheduled delivery run sends poll.deleted.
-  await recordPollActivities(
-    tx,
+  yield* recordPollActivities(
     polls.map(({ id }) => ({
       pollId: id,
       type: "poll_deleted" as const,
@@ -419,35 +440,45 @@ async function deleteSpaceContent(
     })),
   );
 
-  const activeEvents = await tx.scheduledEvent.findMany({
-    where: {
-      id: { in: content.eventIds },
-      spaceId,
-      ...activeScheduledEventWhere({ now, timeZone }),
-    },
-    select: { id: true },
-  });
+  const activeEvents = yield* fromPrisma(() =>
+    tx.scheduledEvent.findMany({
+      where: {
+        id: { in: content.eventIds },
+        spaceId,
+        ...activeScheduledEventWhere({ now, timeZone }),
+      },
+      select: { id: true },
+    }),
+  );
   const canceledEventIds = activeEvents.map(({ id }) => id);
-  await tx.scheduledEvent.updateMany({
-    where: { id: { in: canceledEventIds } },
-    data: { status: "canceled", sequence: { increment: 1 } },
-  });
-  await tx.scheduledEvent.updateMany({
-    where: { id: { in: content.eventIds }, spaceId, deletedAt: null },
-    data: { deletedAt: now },
-  });
+  yield* fromPrisma(() =>
+    tx.scheduledEvent.updateMany({
+      where: { id: { in: canceledEventIds } },
+      data: { status: "canceled", sequence: { increment: 1 } },
+    }),
+  );
+  yield* fromPrisma(() =>
+    tx.scheduledEvent.updateMany({
+      where: { id: { in: content.eventIds }, spaceId, deletedAt: null },
+      data: { deletedAt: now },
+    }),
+  );
 
-  await tx.eventType.updateMany({
-    where: { id: { in: content.eventTypeIds }, spaceId, deleted: false },
-    data: { deleted: true, deletedAt: now },
-  });
-  await tx.sheet.updateMany({
-    where: { id: { in: content.sheetIds }, spaceId, deleted: false },
-    data: { deleted: true, deletedAt: now },
-  });
+  yield* fromPrisma(() =>
+    tx.eventType.updateMany({
+      where: { id: { in: content.eventTypeIds }, spaceId, deleted: false },
+      data: { deleted: true, deletedAt: now },
+    }),
+  );
+  yield* fromPrisma(() =>
+    tx.sheet.updateMany({
+      where: { id: { in: content.sheetIds }, spaceId, deleted: false },
+      data: { deleted: true, deletedAt: now },
+    }),
+  );
 
   return { canceledEventIds };
-}
+});
 
 /**
  * Removes the membership and settles everything the member created in the
@@ -467,23 +498,27 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
 }) {
   const now = new Date(yield* Clock.currentTimeMillis);
 
-  const result = yield* Effect.tryPromise({
-    try: () =>
-      prisma.$transaction(async (tx) => {
-        const removedMember = await tx.spaceMember.delete({
+  const result = yield* transaction(
+    Effect.gen(function* () {
+      const tx = yield* Transaction;
+
+      const removedMember = yield* fromPrisma(() =>
+        tx.spaceMember.delete({
           where: { id: memberId },
-        });
-        const { spaceId, userId } = removedMember;
+        }),
+      );
+      const { spaceId, userId } = removedMember;
 
-        const contentIds = await findOwnedContentIds(tx, {
-          spaceId,
-          userId,
-        });
-        let canceledEventIds: string[] = [];
+      const contentIds = yield* findOwnedContentIds({
+        spaceId,
+        userId,
+      });
+      let canceledEventIds: string[] = [];
 
-        if ("reassignToUserId" in content) {
-          // Checked after the delete so the member leaving can't receive it.
-          const recipient = await tx.spaceMember.findFirst({
+      if ("reassignToUserId" in content) {
+        // Checked after the delete so the member leaving can't receive it.
+        const recipient = yield* fromPrisma(() =>
+          tx.spaceMember.findFirst({
             where: {
               spaceId,
               ...effectiveSpaceMemberWhere({
@@ -491,47 +526,46 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
               }),
             },
             select: { id: true },
-          });
+          }),
+        );
 
-          if (!recipient) {
-            // Thrown to roll the delete back.
-            throw new RecipientNotAvailableError();
-          }
-
-          await reassignSpaceContent(tx, {
-            spaceId,
-            actorId: actor.id,
-            toUserId: content.reassignToUserId,
-            reason: "member_removed",
-            content: contentIds,
-          });
-        } else {
-          ({ canceledEventIds } = await deleteSpaceContent(tx, {
-            spaceId,
-            actorId: actor.id,
-            content: contentIds,
-            now,
-            timeZone,
-          }));
+        if (!recipient) {
+          // Failing rolls the delete back.
+          return yield* new RecipientNotAvailableError();
         }
 
-        const memberCount = await tx.spaceMember.count({
-          where: { spaceId },
-        });
-
-        return {
+        yield* reassignSpaceContent({
           spaceId,
-          removedUserId: userId,
-          memberCount,
-          contentIds,
-          canceledEventIds,
-        };
-      }),
-    catch: (cause) =>
-      cause instanceof RecipientNotAvailableError
-        ? cause
-        : new DatabaseError({ cause }),
-  });
+          actorId: actor.id,
+          toUserId: content.reassignToUserId,
+          reason: "member_removed",
+          content: contentIds,
+        });
+      } else {
+        ({ canceledEventIds } = yield* deleteSpaceContent({
+          spaceId,
+          actorId: actor.id,
+          content: contentIds,
+          now,
+          timeZone,
+        }));
+      }
+
+      const memberCount = yield* fromPrisma(() =>
+        tx.spaceMember.count({
+          where: { spaceId },
+        }),
+      );
+
+      return {
+        spaceId,
+        removedUserId: userId,
+        memberCount,
+        contentIds,
+        canceledEventIds,
+      };
+    }),
+  );
 
   for (const eventId of result.canceledEventIds) {
     const logFailure = (error: unknown) =>

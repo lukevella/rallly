@@ -388,21 +388,17 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
         // has settled (below), so a link the rollback cancels is never
         // published. A space that sends its own invites gets the link now.
         if (!sendsEmail) {
-          yield* fromPrisma(() =>
-            recordPollActivities(tx, [inviteSentActivity(row.id)]),
-          );
+          yield* recordPollActivities([inviteSentActivity(row.id)]);
         } else {
-          yield* fromPrisma(() =>
-            recordPollActivities(tx, [
-              {
-                pollId,
-                type: "invite_pending",
-                userId,
-                inviteId: row.id,
-                payload: { inviteUrl },
-              },
-            ]),
-          );
+          yield* recordPollActivities([
+            {
+              pollId,
+              type: "invite_pending",
+              userId,
+              inviteId: row.id,
+              payload: { inviteUrl },
+            },
+          ]);
         }
 
         return {
@@ -495,9 +491,7 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
           }),
         );
         if (pending > 0) {
-          yield* fromPrisma(() =>
-            recordPollActivities(tx, [inviteSentActivity(invite.id)]),
-          );
+          yield* recordPollActivities([inviteSentActivity(invite.id)]);
         }
       }),
     ).pipe(
@@ -886,16 +880,14 @@ export const recordPollInviteOpen = Effect.fn(
         return false;
       }
 
-      yield* fromPrisma(() =>
-        recordPollActivities(tx, [
-          {
-            pollId,
-            type: "invite_opened",
-            inviteId: invite.id,
-            payload: { email: invite.email },
-          },
-        ]),
-      );
+      yield* recordPollActivities([
+        {
+          pollId,
+          type: "invite_opened",
+          inviteId: invite.id,
+          payload: { email: invite.email },
+        },
+      ]);
 
       return true;
     }),
@@ -926,7 +918,11 @@ export const revokePollInvite = Effect.fn("pollInvite.revokePollInvite")(
   }): Effect.fn.Return<RevokePollInviteResult, DatabaseError, Database> {
     const revokedAt = new Date(yield* Clock.currentTimeMillis);
     return yield* transaction(
-      Effect.gen(function* () {
+      Effect.gen(function* (): Effect.fn.Return<
+        RevokePollInviteResult,
+        DatabaseError,
+        Transaction
+      > {
         const tx = yield* Transaction;
 
         const invite = yield* fromPrisma(() =>
@@ -955,17 +951,15 @@ export const revokePollInvite = Effect.fn("pollInvite.revokePollInvite")(
           return { ok: false, reason: "notFound" };
         }
 
-        yield* fromPrisma(() =>
-          recordPollActivities(tx, [
-            {
-              pollId,
-              type: "invite_revoked",
-              userId,
-              inviteId: invite.id,
-              payload: { email: invite.email },
-            },
-          ]),
-        );
+        yield* recordPollActivities([
+          {
+            pollId,
+            type: "invite_revoked",
+            userId,
+            inviteId: invite.id,
+            payload: { email: invite.email },
+          },
+        ]);
 
         return { ok: true };
       }),
