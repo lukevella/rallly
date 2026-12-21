@@ -71,10 +71,6 @@ const PROMISE_MUTATION_ALLOWLIST = {
     attachParticipantToInvite: JOINS_CALLER_TRANSACTION,
   },
   "poll/limit/mutations.ts": {
-    checkOpenPollCapacity: JOINS_CALLER_TRANSACTION,
-    assertOpenPollCapacity: JOINS_CALLER_TRANSACTION,
-    OpenPollLimitError:
-      "Thrown by assertOpenPollCapacity to roll back the caller's transaction, so it is an Error, not a tagged error in an Effect's error channel.",
     countAdoptableOpenPolls:
       "A count read that pairs with reportAdoptionOverLimit. The file was out of scope for the migration (RAL-1821).",
     reportAdoptionOverLimit:

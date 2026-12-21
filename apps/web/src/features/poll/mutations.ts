@@ -23,7 +23,6 @@ import {
   assertOpenPollCapacity,
   checkOpenPollCapacity,
   countAdoptableOpenPolls,
-  OpenPollLimitError,
   reportAdoptionOverLimit,
 } from "@/features/poll/limit/mutations";
 import type { OpenPollUsage } from "@/features/poll/limit/types";
@@ -45,7 +44,7 @@ import {
   wallTimeDiffInMinutes,
   wallTimeToInstant,
 } from "@/lib/datetime/wall-time";
-import { fromPrisma } from "@/lib/effect/db";
+import { fromPrisma, Transaction, transaction } from "@/lib/effect/db";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
 import { createRateLimitGuard } from "@/lib/rate-limit";
@@ -198,12 +197,14 @@ export const createPoll = Effect.fn("poll.createPoll")(function* ({
 }: CreatePollParams) {
   const kind = options.some((o) => o.duration > 0) ? "time" : "date";
 
-  const poll = yield* fromPrisma(() =>
-    prisma
-      .$transaction(async (tx) => {
-        await assertOpenPollCapacity(tx, { userId, spaceId });
+  const poll = yield* transaction(
+    Effect.gen(function* () {
+      const tx = yield* Transaction;
 
-        const poll = await tx.poll.create({
+      yield* assertOpenPollCapacity({ userId, spaceId });
+
+      const poll = yield* fromPrisma(() =>
+        tx.poll.create({
           data: {
             id: nanoid(),
             title,
@@ -227,33 +228,29 @@ export const createPoll = Effect.fn("poll.createPoll")(function* ({
             options: { createMany: { data: options } },
           },
           select: pollResponseSelect,
-        });
+        }),
+      );
 
-        await recordPollActivities(tx, [
+      yield* fromPrisma(() =>
+        recordPollActivities(tx, [
           {
             pollId: poll.id,
             type: "poll_created",
             userId,
             payload: { title },
           },
-        ]);
-        scheduleWebhookDispatch({ pollId: poll.id });
+        ]),
+      );
 
-        return poll;
-      })
-      // Thrown inside the transaction so it rolls back, then taken back
-      // out here as the outcome it is.
-      .catch((error) => {
-        if (error instanceof OpenPollLimitError) {
-          return error;
-        }
-        throw error;
-      }),
+      return poll;
+    }),
+  ).pipe(
+    Effect.catchTag("OpenPollLimitError", ({ usage }) =>
+      Effect.fail(new OpenPollLimitReachedError({ usage })),
+    ),
   );
 
-  if (poll instanceof OpenPollLimitError) {
-    return yield* new OpenPollLimitReachedError({ usage: poll.usage });
-  }
+  scheduleWebhookDispatch({ pollId: poll.id });
 
   return toPollResponse(poll);
 });
@@ -900,15 +897,17 @@ export const createPollFromForm = Effect.fn("poll.createPollFromForm")(
     const pollId = nanoid();
     const { title } = input;
 
-    const poll = yield* fromPrisma(() =>
-      prisma
-        .$transaction(async (tx) => {
-          await assertOpenPollCapacity(tx, {
-            userId,
-            spaceId,
-          });
+    const created = yield* transaction(
+      Effect.gen(function* () {
+        const tx = yield* Transaction;
 
-          const poll = await tx.poll.create({
+        yield* assertOpenPollCapacity({
+          userId,
+          spaceId,
+        });
+
+        const poll = yield* fromPrisma(() =>
+          tx.poll.create({
             include: {
               options: {
                 select: {
@@ -942,41 +941,39 @@ export const createPollFromForm = Effect.fn("poll.createPollFromForm")(
                   : null,
               spaceId,
             },
-          });
+          }),
+        );
 
-          await recordPollActivities(tx, [
+        yield* fromPrisma(() =>
+          recordPollActivities(tx, [
             {
               pollId,
               type: "poll_created",
               userId,
               payload: { title },
             },
-          ]);
-          scheduleWebhookDispatch({ pollId });
+          ]),
+        );
 
-          return poll;
-        })
-        // Thrown inside the transaction so it rolls back, then returned as
-        // the outcome it is: the form explains the limit.
-        .catch((error) => {
-          if (error instanceof OpenPollLimitError) {
-            return error;
-          }
-          throw error;
+        return { ok: true as const, poll };
+      }),
+    ).pipe(
+      // An outcome rather than a failure: the form explains the limit.
+      Effect.catchTag("OpenPollLimitError", ({ usage }) =>
+        Effect.succeed({
+          ok: false as const,
+          error: { code: "OPEN_POLL_LIMIT_REACHED" as const, usage },
         }),
+      ),
     );
 
-    if (poll instanceof OpenPollLimitError) {
-      return {
-        ok: false as const,
-        error: {
-          code: "OPEN_POLL_LIMIT_REACHED" as const,
-          usage: poll.usage,
-        },
-      };
+    if (!created.ok) {
+      return created;
     }
 
-    return { ok: true as const, poll, kind, displayTimeZone };
+    scheduleWebhookDispatch({ pollId });
+
+    return { ...created, kind, displayTimeZone };
   },
 );
 
@@ -1005,13 +1002,11 @@ export type UpdatePollErrorCode =
   | "TIME_ZONE_REQUIRED"
   | "TIME_ZONE_LOCKED_BY_VOTES";
 
-// Thrown inside the edit transaction so it rolls back, then returned as a
-// value: each is a stale form or a race, not a server fault.
-class UpdatePollRejectedError extends Error {
-  constructor(readonly code: UpdatePollErrorCode) {
-    super(code);
-  }
-}
+// Fails the edit transaction so it rolls back, then returned as a value: each
+// is a stale form or a race, not a server fault.
+class UpdatePollRejectedError extends Data.TaggedError(
+  "UpdatePollRejectedError",
+)<{ code: UpdatePollErrorCode }> {}
 
 /**
  * Applies an edit to a poll: its details, settings, time zone and options.
@@ -1027,27 +1022,25 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
   input: UpdatePollInput;
 }) {
   const { pollId, conferencing } = input;
-  // Read at the reopen decision, under the poll lock: an option that ends
-  // while the edit waits for the lock must not reopen the poll.
-  const clock = yield* Clock.Clock;
 
-  // Set inside the transaction: once it commits, a concurrent edit can
-  // change the setting before any later read.
-  let savedRequireEmail: boolean | undefined;
+  const result = yield* transaction(
+    Effect.gen(function* () {
+      const tx = yield* Transaction;
 
-  const result = yield* fromPrisma(() =>
-    prisma
-      .$transaction(async (tx) => {
-        // Lock the poll row for the rest of the transaction. Concurrent edits
-        // then queue, so each reads the values the previous one committed and
-        // records the right previous value. It is also the lock vote writes
-        // take, which the tentative vote check below relies on.
-        await tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`;
+      // Lock the poll row for the rest of the transaction. Concurrent edits
+      // then queue, so each reads the values the previous one committed and
+      // records the right previous value. It is also the lock vote writes
+      // take, which the tentative vote check below relies on.
+      yield* fromPrisma(
+        () =>
+          tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`,
+      );
 
-        // Prior persisted values, read before the update so poll_updated is
-        // recorded only when a detail or setting actually changes (the edit
-        // forms always send some fields, e.g. timeZone on option-only edits).
-        const prior = await tx.poll.findUnique({
+      // Prior persisted values, read before the update so poll_updated is
+      // recorded only when a detail or setting actually changes (the edit
+      // forms always send some fields, e.g. timeZone on option-only edits).
+      const prior = yield* fromPrisma(() =>
+        tx.poll.findUnique({
           where: { id: pollId },
           select: {
             title: true,
@@ -1067,85 +1060,94 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
             userId: true,
             spaceId: true,
           },
-        });
+        }),
+      );
 
-        if (!prior) {
-          return null;
-        }
+      if (!prior) {
+        return null;
+      }
 
-        const entryTimeZone = resolveEditEntryTimeZone({
-          priorTimeZone: prior.timeZone,
-          inputTimeZone: input.timeZone,
-        });
+      const entryTimeZone = resolveEditEntryTimeZone({
+        priorTimeZone: prior.timeZone,
+        inputTimeZone: input.timeZone,
+      });
 
-        const newOptions =
-          input.optionsToAdd?.map((optionValue) => {
-            const [start, end] = optionValue.split("/");
+      const newOptions =
+        input.optionsToAdd?.map((optionValue) => {
+          const [start, end] = optionValue.split("/");
 
-            if (end) {
-              return {
-                startTime: wallTimeToInstant(start, entryTimeZone ?? "UTC"),
-                duration: wallTimeDiffInMinutes(start, end),
-                pollId,
-              };
-            } else {
-              return {
-                startTime: wallTimeToInstant(start, "UTC"),
-                duration: 0,
-                pollId,
-              };
-            }
-          }) ?? [];
-
-        // Turning the tentative option off would strand votes already cast as
-        // "if need be": they stay valid and visible, but their owner could no
-        // longer re-save that response, since the vote type is then rejected.
-        // Locked only in that direction and only when such votes exist, so a
-        // poll whose responses are all yes/no can still be switched, and an
-        // organizer who turned it off can always turn it back on.
-        if (input.allowTentativeVotes === false && prior.allowTentativeVotes) {
-          // The row lock taken above makes a tentative vote committing
-          // concurrently either land before this count sees it or wait and
-          // then fail its own check.
-          const tentativeVoteCount = await tx.vote.count({
-            where: { pollId, type: "ifNeedBe" },
-          });
-
-          if (tentativeVoteCount > 0) {
-            throw new UpdatePollRejectedError("TENTATIVE_VOTES_IN_USE");
+          if (end) {
+            return {
+              startTime: wallTimeToInstant(start, entryTimeZone ?? "UTC"),
+              duration: wallTimeDiffInMinutes(start, end),
+              pollId,
+            };
+          } else {
+            return {
+              startTime: wallTimeToInstant(start, "UTC"),
+              duration: 0,
+              pollId,
+            };
           }
-        }
+        }) ?? [];
 
-        // Reopen an auto-closed poll when new future dates are added. Manually
-        // closed polls stay closed — that was the organizer's decision. The
-        // transition is conditional so concurrent modifies can't both record
-        // a poll_reopened event. An organizer at the active poll limit keeps
-        // the edit but not the reopen; reopening by hand explains the limit.
-        let reopened = false;
-        if (
-          newOptions.some(optionEndsAfter(clock.currentTimeMillisUnsafe())) &&
-          prior.status === "closed" &&
-          prior.closedReason === "auto" &&
-          (!prior.userId ||
-            (
-              await checkOpenPollCapacity(tx, {
-                userId: prior.userId,
-                spaceId: prior.spaceId,
-              })
-            ).ok)
-        ) {
-          const { count } = await tx.poll.updateMany({
+      // Turning the tentative option off would strand votes already cast as
+      // "if need be": they stay valid and visible, but their owner could no
+      // longer re-save that response, since the vote type is then rejected.
+      // Locked only in that direction and only when such votes exist, so a
+      // poll whose responses are all yes/no can still be switched, and an
+      // organizer who turned it off can always turn it back on.
+      if (input.allowTentativeVotes === false && prior.allowTentativeVotes) {
+        // The row lock taken above makes a tentative vote committing
+        // concurrently either land before this count sees it or wait and
+        // then fail its own check.
+        const tentativeVoteCount = yield* fromPrisma(() =>
+          tx.vote.count({
+            where: { pollId, type: "ifNeedBe" },
+          }),
+        );
+
+        if (tentativeVoteCount > 0) {
+          return yield* new UpdatePollRejectedError({
+            code: "TENTATIVE_VOTES_IN_USE",
+          });
+        }
+      }
+
+      // Reopen an auto-closed poll when new future dates are added. Manually
+      // closed polls stay closed — that was the organizer's decision. The
+      // transition is conditional so concurrent modifies can't both record
+      // a poll_reopened event. An organizer at the active poll limit keeps
+      // the edit but not the reopen; reopening by hand explains the limit.
+      let reopened = false;
+      // Read here, under the poll lock: an option that ends while the edit
+      // waits for the lock must not reopen the poll.
+      const now = yield* Clock.currentTimeMillis;
+      if (
+        newOptions.some(optionEndsAfter(now)) &&
+        prior.status === "closed" &&
+        prior.closedReason === "auto" &&
+        (!prior.userId ||
+          (yield* checkOpenPollCapacity({
+            userId: prior.userId,
+            spaceId: prior.spaceId,
+          })).ok)
+      ) {
+        const { count } = yield* fromPrisma(() =>
+          tx.poll.updateMany({
             where: { id: pollId, status: "closed", closedReason: "auto" },
             data: { status: "open", closedReason: null },
-          });
-          reopened = count === 1;
-        }
+          }),
+        );
+        reopened = count === 1;
+      }
 
-        // Snapshot before the delete: option_deleted events carry the dates
-        // they removed, since the rows are gone once the activity renders.
-        const deletedOptions =
-          input.optionsToDelete && input.optionsToDelete.length > 0
-            ? await tx.option.findMany({
+      // Snapshot before the delete: option_deleted events carry the dates
+      // they removed, since the rows are gone once the activity renders.
+      const deletedOptions =
+        input.optionsToDelete && input.optionsToDelete.length > 0
+          ? yield* fromPrisma(() =>
+              tx.option.findMany({
                 where: {
                   pollId,
                   id: {
@@ -1153,80 +1155,100 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
                   },
                 },
                 select: { id: true, startTime: true, duration: true },
-              })
-            : [];
+              }),
+            )
+          : [];
 
-        if (deletedOptions.length > 0) {
-          await tx.option.deleteMany({
+      if (deletedOptions.length > 0) {
+        yield* fromPrisma(() =>
+          tx.option.deleteMany({
             where: {
               pollId,
               id: {
                 in: deletedOptions.map((option) => option.id),
               },
             },
-          });
-        }
+          }),
+        );
+      }
 
-        const addedOptions =
-          newOptions.length > 0
-            ? await tx.option.createManyAndReturn({
+      const addedOptions =
+        newOptions.length > 0
+          ? yield* fromPrisma(() =>
+              tx.option.createManyAndReturn({
                 data: newOptions,
                 select: { id: true, startTime: true, duration: true },
-              })
-            : [];
+              }),
+            )
+          : [];
 
-        const remainingOptions = await tx.option.count({ where: { pollId } });
-        if (remainingOptions === 0) {
-          throw new UpdatePollRejectedError("NO_OPTIONS");
-        }
+      const remainingOptions = yield* fromPrisma(() =>
+        tx.option.count({ where: { pollId } }),
+      );
+      if (remainingOptions === 0) {
+        return yield* new UpdatePollRejectedError({ code: "NO_OPTIONS" });
+      }
 
-        const maxDuration = await tx.option.aggregate({
+      const maxDuration = yield* fromPrisma(() =>
+        tx.option.aggregate({
           where: { pollId },
           _max: { duration: true },
-        });
-        const kind = (maxDuration._max.duration ?? 0) > 0 ? "time" : "date";
+        }),
+      );
+      const kind = (maxDuration._max.duration ?? 0) > 0 ? "time" : "date";
 
-        const zones = resolveEditedPollZones({
-          kind,
-          prior,
-          input: {
-            timeZone: input.timeZone,
-            displayTimeZone: input.displayTimeZone,
-          },
+      const zones = resolveEditedPollZones({
+        kind,
+        prior,
+        input: {
+          timeZone: input.timeZone,
+          displayTimeZone: input.displayTimeZone,
+        },
+      });
+      if (!zones) {
+        return yield* new UpdatePollRejectedError({
+          code: "TIME_ZONE_REQUIRED",
         });
-        if (!zones) {
-          throw new UpdatePollRejectedError("TIME_ZONE_REQUIRED");
+      }
+      if (zones.endsFloating) {
+        // Counted after the option edits above, so only votes that would
+        // move to another instant block it. The row lock keeps a vote from
+        // committing in between.
+        const voteCount = yield* fromPrisma(() =>
+          tx.vote.count({ where: { pollId } }),
+        );
+        if (voteCount > 0) {
+          return yield* new UpdatePollRejectedError({
+            code: "TIME_ZONE_LOCKED_BY_VOTES",
+          });
         }
-        if (zones.endsFloating) {
-          // Counted after the option edits above, so only votes that would
-          // move to another instant block it. The row lock keeps a vote from
-          // committing in between.
-          const voteCount = await tx.vote.count({ where: { pollId } });
-          if (voteCount > 0) {
-            throw new UpdatePollRejectedError("TIME_ZONE_LOCKED_BY_VOTES");
-          }
-        }
-        const nextTimeZone = zones.timeZone;
+      }
+      const nextTimeZone = zones.timeZone;
 
-        if (kind === "date") {
-          const dateOptions = await tx.option.findMany({
+      if (kind === "date") {
+        const dateOptions = yield* fromPrisma(() =>
+          tx.option.findMany({
             where: { pollId },
             select: { id: true, startTime: true, duration: true },
-          });
-          for (const fix of getLegacyDateOptionFixes(
-            dateOptions,
-            prior.timeZone,
-          )) {
-            await tx.option.update({
+          }),
+        );
+        for (const fix of getLegacyDateOptionFixes(
+          dateOptions,
+          prior.timeZone,
+        )) {
+          yield* fromPrisma(() =>
+            tx.option.update({
               where: { id: fix.id },
               data: { startTime: fix.startTime },
-            });
-          }
+            }),
+          );
         }
+      }
 
-        // Conditional on status so a booking that lands after the caller's
-        // check rolls this edit back instead of it silently missing the event.
-        const { count: updated } = await tx.poll.updateMany({
+      // Conditional on status so a booking that lands after the caller's
+      // check rolls this edit back instead of it silently missing the event.
+      const { count: updated } = yield* fromPrisma(() =>
+        tx.poll.updateMany({
           where: {
             id: pollId,
             status: { not: "scheduled" },
@@ -1246,48 +1268,52 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
             requireParticipantEmail: input.requireParticipantEmail,
             kind,
           },
-        });
+        }),
+      );
 
-        if (updated === 0) {
-          throw new UpdatePollRejectedError("POLL_SCHEDULED");
-        }
+      if (updated === 0) {
+        return yield* new UpdatePollRejectedError({ code: "POLL_SCHEDULED" });
+      }
 
-        const changes = getPollChanges({
-          prior: {
-            title: prior.title,
-            description: prior.description,
-            location: prior.location,
-            conferencing: parsePollConferencing(prior.conferencing, {
-              pollId,
-            }),
-            timeZone: zones.activity.from,
-            hideParticipants: prior.hideParticipants,
-            hideScores: prior.hideScores,
-            disableComments: prior.disableComments,
-            allowTentativeVotes: prior.allowTentativeVotes,
-            requireParticipantEmail: prior.requireParticipantEmail,
-          },
-          next: {
-            title: input.title,
-            description: input.description,
-            location: input.location,
-            conferencing,
-            timeZone: zones.activity.to,
-            hideParticipants: input.hideParticipants,
-            hideScores: input.hideScores,
-            disableComments: input.disableComments,
-            allowTentativeVotes: input.allowTentativeVotes,
-            requireParticipantEmail: input.requireParticipantEmail,
-          },
-        });
+      const changes = getPollChanges({
+        prior: {
+          title: prior.title,
+          description: prior.description,
+          location: prior.location,
+          conferencing: parsePollConferencing(prior.conferencing, {
+            pollId,
+          }),
+          timeZone: zones.activity.from,
+          hideParticipants: prior.hideParticipants,
+          hideScores: prior.hideScores,
+          disableComments: prior.disableComments,
+          allowTentativeVotes: prior.allowTentativeVotes,
+          requireParticipantEmail: prior.requireParticipantEmail,
+        },
+        next: {
+          title: input.title,
+          description: input.description,
+          location: input.location,
+          conferencing,
+          timeZone: zones.activity.to,
+          hideParticipants: input.hideParticipants,
+          hideScores: input.hideScores,
+          disableComments: input.disableComments,
+          allowTentativeVotes: input.allowTentativeVotes,
+          requireParticipantEmail: input.requireParticipantEmail,
+        },
+      });
 
-        savedRequireEmail = changes.some(
-          (change) => change.field === "requireParticipantEmail",
-        )
-          ? input.requireParticipantEmail
-          : undefined;
+      // Taken from this edit: once it commits, a concurrent one can change
+      // the setting before any later read.
+      const savedRequireEmail = changes.some(
+        (change) => change.field === "requireParticipantEmail",
+      )
+        ? input.requireParticipantEmail
+        : undefined;
 
-        await recordPollActivities(tx, [
+      yield* fromPrisma(() =>
+        recordPollActivities(tx, [
           ...(deletedOptions.length > 0
             ? [
                 {
@@ -1334,17 +1360,15 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
                 },
               ]
             : []),
-        ]);
-        scheduleWebhookDispatch({ pollId });
+        ]),
+      );
 
-        return { ok: true as const };
-      })
-      .catch((error) => {
-        if (error instanceof UpdatePollRejectedError) {
-          return { ok: false as const, error: { code: error.code } };
-        }
-        throw error;
-      }),
+      return { ok: true as const, savedRequireEmail };
+    }),
+  ).pipe(
+    Effect.catchTag("UpdatePollRejectedError", ({ code }) =>
+      Effect.succeed({ ok: false as const, error: { code } }),
+    ),
   );
 
   if (!result) {
@@ -1354,6 +1378,8 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
   if (!result.ok) {
     return result;
   }
+
+  scheduleWebhookDispatch({ pollId });
 
   const poll = yield* fromPrisma(() =>
     prisma.poll.findUnique({
@@ -1388,7 +1414,11 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
     return null;
   }
 
-  return { ok: true as const, poll, savedRequireEmail };
+  return {
+    ok: true as const,
+    poll,
+    savedRequireEmail: result.savedRequireEmail,
+  };
 });
 
 /** The person creating or editing a poll, as both write paths know them. */
@@ -1888,33 +1918,41 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
   user: { id: string; name: string; email: string };
   notifyParticipants: boolean;
 }) {
-  const { refusal, canceledEventId, organizer } = yield* fromPrisma(() =>
-    prisma.$transaction(async (tx) => {
+  const { refusal, reopened, canceledEventId, organizer } = yield* transaction(
+    Effect.gen(function* () {
+      const tx = yield* Transaction;
+
       // Row lock before the capacity check's advisory lock, the order
       // modify takes them in, so the two can't deadlock.
-      await tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`;
+      yield* fromPrisma(
+        () =>
+          tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`,
+      );
 
       // The slot belongs to the poll's organizer, who may not be the
       // member reopening it.
-      const target = await tx.poll.findUnique({
-        where: { id: pollId },
-        select: {
-          status: true,
-          userId: true,
-          spaceId: true,
-          scheduledEventId: true,
-          user: { select: { name: true, email: true } },
-        },
-      });
+      const target = yield* fromPrisma(() =>
+        tx.poll.findUnique({
+          where: { id: pollId },
+          select: {
+            status: true,
+            userId: true,
+            spaceId: true,
+            scheduledEventId: true,
+            user: { select: { name: true, email: true } },
+          },
+        }),
+      );
 
       if (target?.userId && target.status !== "open") {
-        const capacity = await checkOpenPollCapacity(tx, {
+        const capacity = yield* checkOpenPollCapacity({
           userId: target.userId,
           spaceId: target.spaceId,
         });
         if (!capacity.ok) {
           return {
             refusal: capacity.usage,
+            reopened: false,
             canceledEventId: null,
             organizer: null,
           };
@@ -1924,56 +1962,71 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
       // Conditional transition: only the call that actually flips the
       // status appends a lifecycle event, so repeated or concurrent calls
       // can't record a reopen that didn't happen.
-      const { count } = await tx.poll.updateMany({
-        where: {
-          id: pollId,
-          status: { not: "open" },
-        },
-        data: {
-          status: "open",
-          closedReason: null,
-          scheduledEventId: null,
-        },
-      });
+      const { count } = yield* fromPrisma(() =>
+        tx.poll.updateMany({
+          where: {
+            id: pollId,
+            status: { not: "open" },
+          },
+          data: {
+            status: "open",
+            closedReason: null,
+            scheduledEventId: null,
+          },
+        }),
+      );
 
       if (count === 0) {
-        return { refusal: null, canceledEventId: null, organizer: null };
+        return {
+          refusal: null,
+          reopened: false,
+          canceledEventId: null,
+          organizer: null,
+        };
       }
 
       // The event is canceled, not deleted: attendees may already hold it
       // in their calendars, and a cancellation is what removes it there.
       let canceledEventId: string | null = null;
       if (target?.scheduledEventId) {
-        const canceled = await tx.scheduledEvent.updateMany({
-          where: {
-            id: target.scheduledEventId,
-            status: { not: "canceled" },
-          },
-          data: { status: "canceled", sequence: { increment: 1 } },
-        });
+        const canceled = yield* fromPrisma(() =>
+          tx.scheduledEvent.updateMany({
+            where: {
+              id: target.scheduledEventId,
+              status: { not: "canceled" },
+            },
+            data: { status: "canceled", sequence: { increment: 1 } },
+          }),
+        );
         if (canceled.count > 0) {
           canceledEventId = target.scheduledEventId;
         }
       }
 
-      await recordPollActivities(tx, [
-        {
-          pollId,
-          type: "poll_reopened",
-          userId: user.id,
-          payload: {},
-        },
-      ]);
-      scheduleWebhookDispatch({ pollId });
+      yield* fromPrisma(() =>
+        recordPollActivities(tx, [
+          {
+            pollId,
+            type: "poll_reopened",
+            userId: user.id,
+            payload: {},
+          },
+        ]),
+      );
       // The booking invite named the poll's owner as organizer, and
       // calendars only honor a cancellation from that same organizer.
       return {
         refusal: null,
+        reopened: true,
         canceledEventId,
         organizer: target?.user ?? null,
       };
     }),
   );
+
+  if (reopened) {
+    scheduleWebhookDispatch({ pollId });
+  }
 
   // The reopen has committed, so a failed send is reported, not thrown.
   let notificationsFailed = false;
@@ -2065,9 +2118,11 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
     return { ok: false as const, error: { code: "PAYMENT_REQUIRED" as const } };
   }
 
-  const result = yield* fromPrisma(() =>
-    prisma.$transaction(async (tx) => {
-      const capacity = await checkOpenPollCapacity(tx, {
+  const result = yield* transaction(
+    Effect.gen(function* () {
+      const tx = yield* Transaction;
+
+      const capacity = yield* checkOpenPollCapacity({
         userId,
         spaceId: poll.spaceId,
       });
@@ -2075,41 +2130,44 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
         return capacity;
       }
 
-      const newPoll = await tx.poll.create({
-        select: {
-          id: true,
-        },
-        data: {
-          id: nanoid(),
-          title,
-          userId,
-          timeZone: poll.timeZone,
-          displayTimeZone: poll.displayTimeZone,
-          floating: poll.floating,
-          location: poll.location,
-          spaceId: poll.spaceId,
-          requireParticipantEmail: poll.requireParticipantEmail,
-          description: poll.description,
-          hideParticipants: poll.hideParticipants,
-          hideScores: poll.hideScores,
-          disableComments: poll.disableComments,
-          allowTentativeVotes: poll.allowTentativeVotes,
-          kind: poll.kind,
-          options: {
-            create: poll.options,
+      const newPoll = yield* fromPrisma(() =>
+        tx.poll.create({
+          select: {
+            id: true,
           },
-        },
-      });
+          data: {
+            id: nanoid(),
+            title,
+            userId,
+            timeZone: poll.timeZone,
+            displayTimeZone: poll.displayTimeZone,
+            floating: poll.floating,
+            location: poll.location,
+            spaceId: poll.spaceId,
+            requireParticipantEmail: poll.requireParticipantEmail,
+            description: poll.description,
+            hideParticipants: poll.hideParticipants,
+            hideScores: poll.hideScores,
+            disableComments: poll.disableComments,
+            allowTentativeVotes: poll.allowTentativeVotes,
+            kind: poll.kind,
+            options: {
+              create: poll.options,
+            },
+          },
+        }),
+      );
 
-      await recordPollActivities(tx, [
-        {
-          pollId: newPoll.id,
-          type: "poll_created",
-          userId,
-          payload: { title },
-        },
-      ]);
-      scheduleWebhookDispatch({ pollId: newPoll.id });
+      yield* fromPrisma(() =>
+        recordPollActivities(tx, [
+          {
+            pollId: newPoll.id,
+            type: "poll_created",
+            userId,
+            payload: { title },
+          },
+        ]),
+      );
 
       return { ok: true as const, newPoll };
     }),
@@ -2124,6 +2182,8 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
       },
     };
   }
+
+  scheduleWebhookDispatch({ pollId: result.newPoll.id });
 
   return { ok: true as const, data: result.newPoll };
 });
