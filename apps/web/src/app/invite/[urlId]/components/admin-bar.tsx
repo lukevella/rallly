@@ -1,12 +1,11 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { buttonVariants } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
+import { useAction } from "next-safe-action/hooks";
 import * as React from "react";
 import { ManageAccessBar } from "@/components/invite-frame/manage-access-bar";
 import { Link } from "@/components/link";
@@ -17,29 +16,24 @@ function ClaimButton({ pollId }: { pollId: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const [navigating, setNavigating] = React.useState(false);
-  const claim = useMutation(
-    mutationOptions(claimGuestPollAction, {
-      onSuccess: (data) => {
-        if (data.ok) {
-          setNavigating(true);
-          router.push(`/polls/${pollId}`);
-          return;
-        }
-        toast.error(
-          t("claimGuestPollFailed", {
-            defaultValue: "This poll could not be added to your account",
-          }),
-        );
-      },
-      onError: () => {
-        toast.error(
-          t("claimGuestPollFailed", {
-            defaultValue: "This poll could not be added to your account",
-          }),
-        );
-      },
-    }),
-  );
+  const showClaimFailed = () =>
+    toast.error(
+      t("claimGuestPollFailed", {
+        defaultValue: "This poll could not be added to your account",
+      }),
+    );
+  // useAction, not useMutation: keeps React Query off the invite page
+  const claim = useAction(claimGuestPollAction, {
+    onSuccess: ({ data }) => {
+      if (data.ok) {
+        setNavigating(true);
+        router.push(`/polls/${pollId}`);
+        return;
+      }
+      showClaimFailed();
+    },
+    onError: showClaimFailed,
+  });
 
   return (
     <Button
@@ -48,7 +42,7 @@ function ClaimButton({ pollId }: { pollId: string }) {
         posthog?.capture("poll_vote:admin_bar_claim_click", {
           poll_id: pollId,
         });
-        claim.mutate({ pollId });
+        claim.execute({ pollId });
       }}
     >
       <Trans i18nKey="addToYourAccount" defaults="Add to your account" />
