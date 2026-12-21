@@ -11,6 +11,7 @@ import { TimeZoneMismatchDialog } from "@/features/user/components/timezone-mism
 import { getLocale } from "@/i18n/server/get-locale";
 import { getSession } from "@/lib/auth";
 import { DateTimeProvider } from "@/lib/datetime/client";
+import { QueryProvider } from "@/lib/query-provider";
 import { TRPCProvider } from "@/trpc/client/provider";
 
 // The session gate awaits below this boundary so the document shell can
@@ -50,12 +51,16 @@ async function SpaceGate({ children }: { children: React.ReactNode }) {
   );
 }
 
+// The space routes are the only ones that use tRPC, so React Query loads
+// here and not in the root layout. Server actions use useSafeAction.
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <TRPCProvider>
-      <Suspense>
-        <SpaceGate>{children}</SpaceGate>
-      </Suspense>
-    </TRPCProvider>
+    <QueryProvider>
+      <TRPCProvider>
+        <Suspense>
+          <SpaceGate>{children}</SpaceGate>
+        </Suspense>
+      </TRPCProvider>
+    </QueryProvider>
   );
 }
