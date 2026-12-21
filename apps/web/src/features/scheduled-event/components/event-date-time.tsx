@@ -119,7 +119,7 @@ export function EventTimeRange({
   if (allDay) {
     return (
       <span className={className}>
-        <Trans i18nKey="allDay" defaults="All day" />
+        <Trans ns="invite" i18nKey="allDay" defaults="All day" />
       </span>
     );
   }

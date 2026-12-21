@@ -88,9 +88,17 @@ export function CollapsibleDescription({
           className="mt-1 text-foreground text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         >
           {expanded ? (
-            <Trans i18nKey="descriptionShowLess" defaults="Show less" />
+            <Trans
+              ns="invite"
+              i18nKey="descriptionShowLess"
+              defaults="Show less"
+            />
           ) : (
-            <Trans i18nKey="descriptionShowMore" defaults="Show more" />
+            <Trans
+              ns="invite"
+              i18nKey="descriptionShowMore"
+              defaults="Show more"
+            />
           )}
         </button>
       ) : null}

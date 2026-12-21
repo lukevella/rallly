@@ -11,9 +11,10 @@ import { ManageAccessBar } from "@/components/invite-frame/manage-access-bar";
 import { Link } from "@/components/link";
 import { claimGuestPollAction } from "@/features/poll/actions";
 import { Trans, useTranslation } from "@/i18n/client";
+import { invalidateBrowserQueries } from "@/lib/query-client";
 
 function ClaimButton({ pollId }: { pollId: string }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const router = useRouter();
   const [navigating, setNavigating] = React.useState(false);
   const showClaimFailed = () =>
@@ -23,17 +24,27 @@ function ClaimButton({ pollId }: { pollId: string }) {
       }),
     );
   // useAction, not useMutation: a server action needs no query client
-  const claim = useAction(claimGuestPollAction, {
-    onSuccess: ({ data }) => {
-      if (data.ok) {
-        setNavigating(true);
-        router.push(`/polls/${pollId}`);
+  const claim = useAction(claimGuestPollAction);
+
+  const handleClaim = async () => {
+    // Handled here rather than in useAction's callbacks: those run from an
+    // effect, which never runs if the refreshed page unmounts this button.
+    try {
+      const result = await claim.executeAsync({ pollId });
+      if (!result.data?.ok) {
+        showClaimFailed();
         return;
       }
+    } catch {
       showClaimFailed();
-    },
-    onError: showClaimFailed,
-  });
+      return;
+    }
+    // The poll moved into a space; cached lists such as the command menu's
+    // poll index must not keep the old answer.
+    invalidateBrowserQueries();
+    setNavigating(true);
+    router.push(`/polls/${pollId}`);
+  };
 
   return (
     <Button
@@ -42,10 +53,14 @@ function ClaimButton({ pollId }: { pollId: string }) {
         posthog?.capture("poll_vote:admin_bar_claim_click", {
           poll_id: pollId,
         });
-        claim.execute({ pollId });
+        void handleClaim();
       }}
     >
-      <Trans i18nKey="addToYourAccount" defaults="Add to your account" />
+      <Trans
+        ns="invite"
+        i18nKey="addToYourAccount"
+        defaults="Add to your account"
+      />
     </Button>
   );
 }
@@ -78,7 +93,7 @@ export function AdminBar({
             })
           }
         >
-          <Trans i18nKey="manage" defaults="Manage" />
+          <Trans ns="invite" i18nKey="manage" defaults="Manage" />
         </Link>
       )}
     </ManageAccessBar>

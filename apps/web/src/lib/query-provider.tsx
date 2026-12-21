@@ -39,7 +39,7 @@ function isAbortError(error: TRPCRequestError) {
  * `TRPCProvider` below it.
  */
 export function QueryProvider({ children }: { children: React.ReactNode }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const [queryClient] = React.useState(() => {
     function showNetworkErrorToast() {
       toast.error(

@@ -33,7 +33,7 @@ export function BallotOptionBreakdown({
   activeResponseId: string | null;
   liveVote: BallotVote | undefined;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   return (
     <BallotBreakdown
       option={option}
@@ -97,11 +97,19 @@ function UnsavedBadge() {
       >
         <PencilIcon aria-hidden="true" className="size-3" />
         <span className="sr-only">
-          <Trans i18nKey="voteStatusUnsaved" defaults="Unsaved changes" />
+          <Trans
+            ns="invite"
+            i18nKey="voteStatusUnsaved"
+            defaults="Unsaved changes"
+          />
         </span>
       </TooltipTrigger>
       <TooltipContent side="top">
-        <Trans i18nKey="voteStatusUnsaved" defaults="Unsaved changes" />
+        <Trans
+          ns="invite"
+          i18nKey="voteStatusUnsaved"
+          defaults="Unsaved changes"
+        />
       </TooltipContent>
     </Tooltip>
   );
