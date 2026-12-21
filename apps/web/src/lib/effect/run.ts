@@ -13,10 +13,10 @@ import { runtime } from "./runtime";
  * callback inside a mutation (`after()`).
  *
  * The type is the contract: the caller has provided every feature layer
- * (only `Database`, which the runtime carries, may be left) and folded every domain error with
- * `Effect.catchTags`, either into a return value it handles or into an
- * `AppError` for its error handler. A domain error the caller forgot to map
- * is a compile error, not a 500.
+ * (only `Database`, which the runtime carries, may be left) and folded every
+ * domain error with `Effect.catchTags`, either into a return value it handles
+ * or into an `AppError` for its error handler. A domain error the caller
+ * forgot to map is a compile error, not a 500.
  *
  * Failures reject the way the Promise code they replace threw: an `AppError`
  * as itself, a `DatabaseError` as its driver error, so `handleServerError`,
