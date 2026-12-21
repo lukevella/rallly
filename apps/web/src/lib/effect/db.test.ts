@@ -46,7 +46,13 @@ class Refused extends Data.TaggedError("Refused")<{ reason: string }> {}
  * a client of its own, a resolved callback commits, a rejected one rolls back
  * and rejects with the same error.
  */
-function fakePrisma({ commitError }: { commitError?: Error } = {}) {
+function fakePrisma({
+  commitError,
+  commitDelay = 0,
+}: {
+  commitError?: Error;
+  commitDelay?: number;
+} = {}) {
   const log: string[] = [];
   const tx = {} as Prisma.TransactionClient;
   const prisma = {
@@ -64,6 +70,9 @@ function fakePrisma({ commitError }: { commitError?: Error } = {}) {
       }
       if (commitError) {
         throw commitError;
+      }
+      if (commitDelay > 0) {
+        await new Promise((resolve) => setTimeout(resolve, commitDelay));
       }
       log.push("commit");
       return value;
@@ -195,7 +204,36 @@ describe("transaction", () => {
         Effect.provide(Database.layer(() => prisma)),
       ),
     );
-    await expect.poll(() => log).toEqual(["begin", "rollback"]);
+    expect(log).toEqual(["begin", "rollback"]);
+  });
+
+  it("finishes the rollback before the interruption completes", async () => {
+    const { prisma, log } = fakePrisma();
+    const cleanup = Effect.promise(
+      () => new Promise((resolve) => setTimeout(resolve, 30)),
+    ).pipe(Effect.andThen(Effect.sync(() => log.push("cleanup"))));
+    const exit = await Effect.runPromiseExit(
+      transaction(Effect.never.pipe(Effect.ensuring(cleanup))).pipe(
+        Effect.onInterrupt(() => Effect.sync(() => log.push("interrupted"))),
+        Effect.provide(Database.layer(() => prisma)),
+      ),
+      { signal: AbortSignal.timeout(10) },
+    );
+    expect(Exit.hasInterrupts(exit)).toBe(true);
+    expect(log).toEqual(["begin", "cleanup", "rollback", "interrupted"]);
+  });
+
+  it("waits for a commit that is under way when interrupted", async () => {
+    const { prisma, log } = fakePrisma({ commitDelay: 30 });
+    const exit = await Effect.runPromiseExit(
+      transaction(Effect.succeed(3)).pipe(
+        Effect.onInterrupt(() => Effect.sync(() => log.push("interrupted"))),
+        Effect.provide(Database.layer(() => prisma)),
+      ),
+      { signal: AbortSignal.timeout(10) },
+    );
+    expect(Exit.hasInterrupts(exit)).toBe(true);
+    expect(log).toEqual(["begin", "commit", "interrupted"]);
   });
 
   it("does not compile for a Transaction requirement outside a transaction", () => {
