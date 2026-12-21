@@ -40,13 +40,8 @@ import {
 import { formatEventDateTime } from "@/features/scheduled-event/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
-import type { DatabaseError } from "@/lib/effect/db";
-import {
-  Database,
-  fromPrisma,
-  Transaction,
-  transaction,
-} from "@/lib/effect/db";
+import type { Database, DatabaseError } from "@/lib/effect/db";
+import { fromPrisma, query, Transaction, transaction } from "@/lib/effect/db";
 import { track } from "@/lib/posthog";
 import { anchorFloatingTime, createIcsEvent } from "@/lib/utils/ics";
 
@@ -314,9 +309,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     DatabaseError | ConferencingRequestError,
     Database | EmailBudgetStore
   > {
-    const { client: db } = yield* Database;
-
-    const poll = yield* fromPrisma(() =>
+    const poll = yield* query((db) =>
       db.poll.findFirst({
         where: {
           id: pollId,
@@ -372,7 +365,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       return { ok: false, reason: "alreadyScheduled" };
     }
 
-    const option = yield* fromPrisma(() =>
+    const option = yield* query((db) =>
       db.option.findFirst({
         where: {
           id: optionId,

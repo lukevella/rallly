@@ -4,7 +4,7 @@ import { Prisma } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
 import type { EventTypeInput } from "@/features/event-types/schema";
 import type { AuthorizedSpaceId } from "@/features/space/types";
-import { Database, fromPrisma } from "@/lib/effect/db";
+import { query } from "@/lib/effect/db";
 
 /**
  * No live event type in the space has this id: deleted already, from
@@ -24,9 +24,7 @@ export const createEventType = Effect.fn("eventTypes.createEventType")(
     hostId: string;
     input: EventTypeInput;
   }) {
-    const { client: db } = yield* Database;
-
-    const created = yield* fromPrisma(() =>
+    const created = yield* query((db) =>
       db.eventType.create({
         data: {
           spaceId,
@@ -59,9 +57,7 @@ export const updateEventType = Effect.fn("eventTypes.updateEventType")(
     id: string;
     input: EventTypeInput;
   }) {
-    const { client: db } = yield* Database;
-
-    const { count } = yield* fromPrisma(() =>
+    const { count } = yield* query((db) =>
       db.eventType.updateMany({
         where: { id, spaceId, deleted: false },
         data: {
@@ -86,10 +82,8 @@ export const updateEventType = Effect.fn("eventTypes.updateEventType")(
  */
 export const softDeleteEventType = Effect.fn("eventTypes.softDeleteEventType")(
   function* ({ spaceId, id }: { spaceId: AuthorizedSpaceId; id: string }) {
-    const { client: db } = yield* Database;
-
     const now = new Date(yield* Clock.currentTimeMillis);
-    const { count } = yield* fromPrisma(() =>
+    const { count } = yield* query((db) =>
       db.eventType.updateMany({
         where: { id, spaceId, deleted: false },
         data: { deleted: true, deletedAt: now },

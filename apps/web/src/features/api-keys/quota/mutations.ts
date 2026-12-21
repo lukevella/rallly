@@ -5,9 +5,9 @@ import { Cause, Effect } from "effect";
 import { queueEmails } from "@/features/email-queue/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import {
-  Database,
   DatabaseError,
   fromPrisma,
+  query,
   Transaction,
   transaction,
 } from "@/lib/effect/db";
@@ -34,16 +34,14 @@ export const reserveApiPollSlot = Effect.fn("apiPollQuota.reserveApiPollSlot")(
     now: Date;
     limit: number | null;
   }) {
-    const { client: db } = yield* Database;
-
     const period = startOfUtcMonth(now);
 
     if (limit !== null && limit <= 0) {
       return { reserved: false as const, period };
     }
 
-    const rows = yield* fromPrisma(
-      () => db.$queryRaw<{ count: number }[]>`
+    const rows = yield* query(
+      (db) => db.$queryRaw<{ count: number }[]>`
         INSERT INTO space_usage (space_id, resource, period, count, updated_at)
         VALUES (${spaceId}, 'api_poll', ${toPeriodDate(period)}::date, 1, NOW())
         ON CONFLICT (space_id, resource, period) DO UPDATE
@@ -75,10 +73,8 @@ export const releaseApiPollSlot = Effect.fn("apiPollQuota.releaseApiPollSlot")(
     spaceId: AuthorizedSpaceId;
     period: Date;
   }) {
-    const { client: db } = yield* Database;
-
-    yield* fromPrisma(
-      () => db.$executeRaw`
+    yield* query(
+      (db) => db.$executeRaw`
         UPDATE space_usage
         SET count = GREATEST(count - 1, 0), updated_at = NOW()
         WHERE space_id = ${spaceId}

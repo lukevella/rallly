@@ -7,7 +7,7 @@ import {
   reportAdoptionOverLimit,
 } from "@/features/poll/limit/mutations";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
-import { batch, Database, DatabaseError, fromPrisma } from "@/lib/effect/db";
+import { batch, DatabaseError, fromPrisma, query } from "@/lib/effect/db";
 import { posthog } from "@/lib/posthog";
 
 const logger = createLogger("auth/merge-user");
@@ -31,9 +31,7 @@ const getActiveSpaceForUser = Effect.fnUntraced(function* ({
 }: {
   userId: string;
 }) {
-  const { client: db } = yield* Database;
-
-  const spaceMember = yield* fromPrisma(() =>
+  const spaceMember = yield* query((db) =>
     db.spaceMember.findFirst({
       where: effectiveSpaceMemberWhere({ userId }),
       select: {
@@ -51,15 +49,13 @@ const transferGuestContent = Effect.fn("auth.transferGuestContent")(function* (
   authenticatedUserId: string,
   anonymousUserId: string,
 ) {
-  const { client: db } = yield* Database;
-
   // Claim event registrations made with the account's own email. A
   // registration's email is its identity (the host's record), so it must
   // not be reassigned to an account that doesn't control that address —
   // only the ones whose email matches follow the user. This is scoped
   // independently of the space because a freshly created account may not
   // have its space provisioned yet.
-  const authenticatedUser = yield* fromPrisma(() =>
+  const authenticatedUser = yield* query((db) =>
     db.user.findUnique({
       where: { id: authenticatedUserId },
       select: { email: true },

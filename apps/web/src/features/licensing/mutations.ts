@@ -10,7 +10,7 @@ import type {
   LicenseType,
 } from "@/features/licensing/schema";
 import { generateLicenseKey } from "@/features/licensing/utils";
-import { batch, Database, fromPrisma } from "@/lib/effect/db";
+import { batch, query } from "@/lib/effect/db";
 
 const logger = createLogger("licensing/manager");
 
@@ -38,8 +38,6 @@ export const createLicense = Effect.fn("licensing.createLicense")(function* ({
   version,
   idempotencyKey,
 }: CreateLicenseInput) {
-  const { client: db } = yield* Database;
-
   const data = {
     licenseKey: generateLicenseKey({ version }),
     version,
@@ -53,7 +51,7 @@ export const createLicense = Effect.fn("licensing.createLicense")(function* ({
 
   // Upsert with an empty update so concurrent requests with the same key
   // atomically resolve to the existing license instead of racing the insert
-  const license = yield* fromPrisma(() =>
+  const license = yield* query((db) =>
     idempotencyKey
       ? db.license.upsert({
           where: { idempotencyKey },
@@ -247,9 +245,7 @@ export const validateLicenseKey = Effect.fn("licensing.validateLicenseKey")(
     ipAddress?: string;
     userAgent?: string;
   }) {
-    const { client: db } = yield* Database;
-
-    const license = yield* fromPrisma(() =>
+    const license = yield* query((db) =>
       db.license.findUnique({
         where: {
           licenseKey: key,
@@ -284,7 +280,7 @@ export const validateLicenseKey = Effect.fn("licensing.validateLicenseKey")(
       return yield* new LicenseKeyInvalidError({ reason: "expired" });
     }
 
-    yield* fromPrisma(() =>
+    yield* query((db) =>
       db.licenseValidation.create({
         data: {
           licenseId: license.id,

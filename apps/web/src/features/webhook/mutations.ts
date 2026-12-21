@@ -10,11 +10,11 @@ import { nanoid } from "nanoid";
 import { after } from "next/server";
 import { env } from "@/env";
 import { resolveSpaceTier } from "@/features/billing/utils";
-import type { DatabaseError } from "@/lib/effect/db";
+import type { Database, DatabaseError } from "@/lib/effect/db";
 import {
   batch,
-  Database,
   fromPrisma,
+  query,
   Transaction,
   transaction,
 } from "@/lib/effect/db";
@@ -70,8 +70,6 @@ export type DispatchScope = { spaceId: string };
  */
 export const fanOutWebhookEvents = Effect.fn("webhook.fanOutWebhookEvents")(
   function* ({ now, scope }: { now: Date; scope?: DispatchScope }) {
-    const { client: db } = yield* Database;
-
     // A run triggered right after a write has nothing uncommitted to fear
     // from its own row, so it reads up to now; the overlap window still
     // covers any other row that commits late.
@@ -87,7 +85,7 @@ export const fanOutWebhookEvents = Effect.fn("webhook.fanOutWebhookEvents")(
       }
 
       if (resolveSpaceTier(webhook.space.tier) !== "pro") {
-        yield* fromPrisma(() =>
+        yield* query((db) =>
           db.spaceWebhook.update({
             where: { id: webhook.id },
             data: { cursor: until },
@@ -209,13 +207,11 @@ export const claimDueDeliveries = Effect.fn("webhook.claimDueDeliveries")(
     limit: number;
     scope?: DispatchScope;
   }) {
-    const { client: db } = yield* Database;
-
     const claimed: string[] = [];
     for (const id of yield* fromPrisma(() =>
       listDueDeliveryIds({ now, limit, spaceId: scope?.spaceId }),
     )) {
-      const { count } = yield* fromPrisma(() =>
+      const { count } = yield* query((db) =>
         db.webhookDelivery.updateMany({
           where: {
             id,
@@ -233,7 +229,7 @@ export const claimDueDeliveries = Effect.fn("webhook.claimDueDeliveries")(
       }
     }
 
-    return yield* fromPrisma(() =>
+    return yield* query((db) =>
       db.webhookDelivery.findMany({
         where: { id: { in: claimed } },
         select: {
@@ -574,9 +570,7 @@ export const createWebhook = Effect.fn("webhook.createWebhook")(function* ({
   url: string;
   events: WebhookEventType[];
 }) {
-  const { client: db } = yield* Database;
-
-  const count = yield* fromPrisma(() =>
+  const count = yield* query((db) =>
     db.spaceWebhook.count({ where: { spaceId } }),
   );
 
@@ -586,7 +580,7 @@ export const createWebhook = Effect.fn("webhook.createWebhook")(function* ({
 
   const secret = generateWebhookSecret();
 
-  const webhook = yield* fromPrisma(() =>
+  const webhook = yield* query((db) =>
     db.spaceWebhook.create({
       data: {
         spaceId,
@@ -613,9 +607,7 @@ const authorizeWebhook = Effect.fnUntraced(function* ({
   webhookId: string;
   action: "update" | "delete";
 }) {
-  const { client: db } = yield* Database;
-
-  const webhook = yield* fromPrisma(() =>
+  const webhook = yield* query((db) =>
     db.spaceWebhook.findUnique({
       where: { id: webhookId },
       select: { spaceId: true },
@@ -648,12 +640,10 @@ export const setWebhookEnabled = Effect.fn("webhook.setWebhookEnabled")(
     webhookId: string;
     enabled: boolean;
   }) {
-    const { client: db } = yield* Database;
-
     yield* authorizeWebhook({ spaceId, webhookId, action: "update" });
 
     const now = new Date(yield* Clock.currentTimeMillis);
-    yield* fromPrisma(() =>
+    yield* query((db) =>
       db.spaceWebhook.update({
         where: { id: webhookId },
         data: enabled
@@ -682,11 +672,9 @@ export const setWebhookEnabled = Effect.fn("webhook.setWebhookEnabled")(
  */
 export const sendWebhookTestEvent = Effect.fn("webhook.sendWebhookTestEvent")(
   function* ({ spaceId, webhookId }: { spaceId: string; webhookId: string }) {
-    const { client: db } = yield* Database;
-
     yield* authorizeWebhook({ spaceId, webhookId, action: "update" });
 
-    const webhook = yield* fromPrisma(() =>
+    const webhook = yield* query((db) =>
       db.spaceWebhook.findUniqueOrThrow({
         where: { id: webhookId },
         select: { url: true, secret: true },
@@ -743,10 +731,8 @@ export const deleteWebhook = Effect.fn("webhook.deleteWebhook")(function* ({
   spaceId: string;
   webhookId: string;
 }) {
-  const { client: db } = yield* Database;
-
   yield* authorizeWebhook({ spaceId, webhookId, action: "delete" });
 
   // Deliveries cascade with the endpoint.
-  yield* fromPrisma(() => db.spaceWebhook.delete({ where: { id: webhookId } }));
+  yield* query((db) => db.spaceWebhook.delete({ where: { id: webhookId } }));
 });

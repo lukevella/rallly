@@ -12,9 +12,9 @@ export class DatabaseError extends Data.TaggedError("DatabaseError")<{
 }> {}
 
 /**
- * Lifts a Promise into an Effect: a raw call on the `Database` or
- * `Transaction` client, or a Promise based `data.ts` read. A read that must
- * see the open transaction takes its client as a parameter.
+ * Lifts a Promise into an Effect: a call on the `Transaction` client, or a
+ * Promise based `data.ts` read. A read that must see the open transaction
+ * takes its client as a parameter. For the `Database` client use `query`.
  */
 export function fromPrisma<A>(thunk: () => PromiseLike<A>) {
   return Effect.tryPromise({
@@ -75,6 +75,19 @@ export class Database extends Context.Service<
           (await client.$transaction([...queries(client)])) as BatchResults<Q>,
       });
     });
+}
+
+/**
+ * Runs a query on the `Database` client, which is the transaction's client
+ * inside `transaction`.
+ */
+export function query<A>(
+  run: (client: Prisma.TransactionClient) => PromiseLike<A>,
+) {
+  return Effect.gen(function* () {
+    const { client } = yield* Database;
+    return yield* fromPrisma(() => run(client));
+  });
 }
 
 /**

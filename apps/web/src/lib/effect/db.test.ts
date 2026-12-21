@@ -6,6 +6,7 @@ import {
   Database,
   DatabaseError,
   fromPrisma,
+  query,
   Transaction,
   transaction,
 } from "./db";
@@ -81,6 +82,42 @@ function fakePrisma({
   } as unknown as PrismaClient;
   return { prisma, tx, log };
 }
+
+describe("query", () => {
+  it("calls the Database client and returns the result", async () => {
+    const prisma = {
+      poll: { count: () => Promise.resolve(3) },
+    } as unknown as PrismaClient;
+    const count = await Effect.runPromise(
+      query((db) => db.poll.count()).pipe(
+        Effect.provide(Database.layer(() => prisma)),
+      ),
+    );
+    expect(count).toBe(3);
+  });
+
+  it("fails with DatabaseError carrying the rejection as cause", async () => {
+    const { prisma } = fakePrisma();
+    const rejection = new Error("connection refused");
+    const error = await Effect.runPromise(
+      Effect.flip(query(() => Promise.reject(rejection))).pipe(
+        Effect.provide(Database.layer(() => prisma)),
+      ),
+    );
+    expect(error).toBeInstanceOf(DatabaseError);
+    expect(error.cause).toBe(rejection);
+  });
+
+  it("uses the open transaction's client", async () => {
+    const { prisma, tx } = fakePrisma();
+    const client = await Effect.runPromise(
+      transaction(query((db) => Promise.resolve({ db }))).pipe(
+        Effect.provide(Database.layer(() => prisma)),
+      ),
+    );
+    expect(client.db).toBe(tx);
+  });
+});
 
 describe("transaction", () => {
   it("commits and returns the effect's value", async () => {

@@ -2,12 +2,7 @@ import "server-only";
 
 import { Prisma } from "@rallly/database";
 import { Data, Effect } from "effect";
-import {
-  Database,
-  fromPrisma,
-  Transaction,
-  transaction,
-} from "@/lib/effect/db";
+import { fromPrisma, query, Transaction, transaction } from "@/lib/effect/db";
 import { selectedContactsWhere } from "../data";
 import type { ContactSelection } from "../schema";
 import { CONTACT_GROUP_MAX_CONTACTS } from "./constants";
@@ -162,9 +157,7 @@ export const renameContactGroup = Effect.fn("contact.renameContactGroup")(
     id: string;
     name: string;
   }) {
-    const { client: db } = yield* Database;
-
-    const { count } = yield* fromPrisma(() =>
+    const { count } = yield* query((db) =>
       db.contactGroup.updateMany({
         where: { id, spaceId },
         data: { name },
@@ -184,9 +177,7 @@ export const renameContactGroup = Effect.fn("contact.renameContactGroup")(
 /** Deletes a group. Its contacts stay. */
 export const deleteContactGroup = Effect.fn("contact.deleteContactGroup")(
   function* ({ spaceId, id }: { spaceId: string; id: string }) {
-    const { client: db } = yield* Database;
-
-    const { count } = yield* fromPrisma(() =>
+    const { count } = yield* query((db) =>
       db.contactGroup.deleteMany({
         where: { id, spaceId },
       }),
@@ -229,9 +220,7 @@ export const removeContactsFromGroup = Effect.fn(
   groupId: string;
   selection: ContactSelection;
 }) {
-  const { client: db } = yield* Database;
-
-  const { count } = yield* fromPrisma(() =>
+  const { count } = yield* query((db) =>
     db.contactGroupMember.deleteMany({
       where: {
         group: { id: groupId, spaceId },

@@ -12,12 +12,7 @@ import {
 } from "@/features/poll/invite/mutations";
 import { revalidatePollPages } from "@/features/poll/mutations";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
-import {
-  Database,
-  fromPrisma,
-  Transaction,
-  transaction,
-} from "@/lib/effect/db";
+import { fromPrisma, query, Transaction, transaction } from "@/lib/effect/db";
 
 type WriteRefusal = "notFound" | "closed" | "full" | "tentativeVotesNotAllowed";
 
@@ -132,9 +127,7 @@ export const addParticipant = Effect.fn("poll.participant.addParticipant")(
     token?: string;
     votes: { optionId: string; type: VoteType }[];
   }) {
-    const { client: db } = yield* Database;
-
-    const poll = yield* fromPrisma(() =>
+    const poll = yield* query((db) =>
       db.poll.findUnique({
         where: { id: pollId },
         select: {

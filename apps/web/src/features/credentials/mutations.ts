@@ -3,7 +3,7 @@ import "server-only";
 import { encrypt } from "@rallly/utils/encryption";
 import { Effect } from "effect";
 import { env } from "@/env";
-import { Database, fromPrisma } from "@/lib/effect/db";
+import { query } from "@/lib/effect/db";
 import type { OAuthTokens } from "@/lib/oauth/types";
 
 function tokenFields(tokens: OAuthTokens) {
@@ -27,10 +27,8 @@ export const saveOAuthCredentials = Effect.fn(
   providerAccountId: string;
   tokens: OAuthTokens;
 }) {
-  const { client: db } = yield* Database;
-
   // check if we already have credentials for this provider/account
-  const credential = yield* fromPrisma(() =>
+  const credential = yield* query((db) =>
     db.credential.findUnique({
       where: {
         user_provider_account_unique: {
@@ -43,7 +41,7 @@ export const saveOAuthCredentials = Effect.fn(
   );
 
   if (credential) {
-    return yield* fromPrisma(() =>
+    return yield* query((db) =>
       db.credential.update({
         where: { id: credential.id },
         data: tokenFields(tokens),
@@ -51,7 +49,7 @@ export const saveOAuthCredentials = Effect.fn(
     );
   }
 
-  return yield* fromPrisma(() =>
+  return yield* query((db) =>
     db.credential.create({
       data: {
         type: "OAUTH",
@@ -70,9 +68,7 @@ export const saveOAuthCredentials = Effect.fn(
 export const updateOAuthCredentialTokens = Effect.fn(
   "credentials.updateOAuthCredentialTokens",
 )(function* ({ id, tokens }: { id: string; tokens: OAuthTokens }) {
-  const { client: db } = yield* Database;
-
-  return yield* fromPrisma(() =>
+  return yield* query((db) =>
     db.credential.update({
       where: { id },
       data: tokenFields(tokens),

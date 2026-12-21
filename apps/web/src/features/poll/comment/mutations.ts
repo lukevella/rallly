@@ -3,12 +3,7 @@ import "server-only";
 import { Data, Effect } from "effect";
 import { MAX_COMMENT_AUTHOR_NAME_LENGTH } from "@/features/poll/constants";
 import { revalidatePollPages } from "@/features/poll/mutations";
-import {
-  Database,
-  fromPrisma,
-  Transaction,
-  transaction,
-} from "@/lib/effect/db";
+import { fromPrisma, query, Transaction, transaction } from "@/lib/effect/db";
 
 type CommentRefusal = "notFound" | "disabled";
 
@@ -34,9 +29,7 @@ export const addComment = Effect.fn("poll.comment.addComment")(
     authorName: string;
     content: string;
   }) {
-    const { client: db } = yield* Database;
-
-    const poll = yield* fromPrisma(() =>
+    const poll = yield* query((db) =>
       db.poll.findUnique({
         where: { id: pollId },
         select: {
@@ -55,7 +48,7 @@ export const addComment = Effect.fn("poll.comment.addComment")(
     let name = authorName;
 
     if (!isGuest) {
-      const user = yield* fromPrisma(() =>
+      const user = yield* query((db) =>
         db.user.findUniqueOrThrow({
           where: { id: userId },
           select: { name: true },
@@ -121,9 +114,7 @@ export const addComment = Effect.fn("poll.comment.addComment")(
 
 export const deleteComment = Effect.fn("poll.comment.deleteComment")(
   function* ({ commentId }: { commentId: string }) {
-    const { client: db } = yield* Database;
-
-    yield* fromPrisma(() => db.comment.delete({ where: { id: commentId } }));
+    yield* query((db) => db.comment.delete({ where: { id: commentId } }));
     yield* revalidatePollPages();
   },
 );

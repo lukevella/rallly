@@ -4,8 +4,8 @@ import { Clock, Data, Effect } from "effect";
 import { loadCredential } from "@/features/credentials/data";
 import {
   batch,
-  Database,
   fromPrisma,
+  query,
   Transaction,
   transaction,
 } from "@/lib/effect/db";
@@ -28,8 +28,6 @@ export const createCalendarConnection = Effect.fn(
   displayName: string;
   userInfo: UserInfo;
 }) {
-  const { client: db } = yield* Database;
-
   const {
     userId,
     provider,
@@ -39,7 +37,7 @@ export const createCalendarConnection = Effect.fn(
     userInfo,
   } = params;
 
-  return yield* fromPrisma(() =>
+  return yield* query((db) =>
     db.calendarConnection.upsert({
       where: {
         user_provider_account_unique: {
@@ -68,9 +66,7 @@ export const createCalendarConnection = Effect.fn(
 export const disconnectCalendarConnection = Effect.fn(
   "calendars.disconnectCalendarConnection",
 )(function* (userId: string, id: string) {
-  const { client: db } = yield* Database;
-
-  const connection = yield* fromPrisma(() =>
+  const connection = yield* query((db) =>
     db.calendarConnection.findFirst({
       where: { id, userId },
       select: { id: true, credentialId: true },
@@ -112,9 +108,7 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
     userId: string;
     connectionId: string;
   }) {
-    const { client: db } = yield* Database;
-
-    const connection = yield* fromPrisma(() =>
+    const connection = yield* query((db) =>
       db.calendarConnection.findFirst({
         where: { id: connectionId, userId },
       }),
@@ -248,11 +242,9 @@ export const setCalendarSelection = Effect.fn("calendars.setCalendarSelection")(
     calendarId: string;
     isSelected: boolean;
   }) {
-    const { client: db } = yield* Database;
-
     const { userId, calendarId, isSelected } = params;
 
-    const calendar = yield* fromPrisma(() =>
+    const calendar = yield* query((db) =>
       db.providerCalendar.findFirst({
         where: { id: calendarId, calendarConnection: { userId } },
       }),
@@ -262,7 +254,7 @@ export const setCalendarSelection = Effect.fn("calendars.setCalendarSelection")(
       return { success: false, error: "Calendar not found" as const };
     }
 
-    yield* fromPrisma(() =>
+    yield* query((db) =>
       db.providerCalendar.update({
         where: { id: calendarId },
         data: {
@@ -283,10 +275,8 @@ export const setDefaultCalendar = Effect.fn("calendars.setDefaultCalendar")(
     userId: string;
     calendarId: string | null;
   }) {
-    const { client: db } = yield* Database;
-
     if (calendarId) {
-      const calendar = yield* fromPrisma(() =>
+      const calendar = yield* query((db) =>
         db.providerCalendar.findFirst({
           where: { id: calendarId },
           select: {
@@ -310,7 +300,7 @@ export const setDefaultCalendar = Effect.fn("calendars.setDefaultCalendar")(
       }
     }
 
-    yield* fromPrisma(() =>
+    yield* query((db) =>
       db.user.update({
         where: { id: userId },
         data: { defaultDestinationCalendarId: calendarId },

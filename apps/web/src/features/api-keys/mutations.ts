@@ -4,7 +4,7 @@ import { subject } from "@casl/ability";
 import { Clock, Data, Effect } from "effect";
 import { defineAbilityForApiKeys } from "@/features/api-keys/ability";
 import { generateApiKey } from "@/features/api-keys/utils";
-import { Database, fromPrisma } from "@/lib/effect/db";
+import { query } from "@/lib/effect/db";
 import { MAX_ACTIVE_API_KEYS_PER_SPACE } from "./schema";
 
 /** The space already has `MAX_ACTIVE_API_KEYS_PER_SPACE` active keys. */
@@ -34,10 +34,8 @@ export const createApiKey = Effect.fn("apiKeys.createApiKey")(function* ({
   spaceId: string;
   name: string;
 }) {
-  const { client: db } = yield* Database;
-
   const now = new Date(yield* Clock.currentTimeMillis);
-  const activeCount = yield* fromPrisma(() =>
+  const activeCount = yield* query((db) =>
     db.spaceApiKey.count({
       where: {
         spaceId,
@@ -55,7 +53,7 @@ export const createApiKey = Effect.fn("apiKeys.createApiKey")(function* ({
     generateApiKey(),
   );
 
-  yield* fromPrisma(() =>
+  yield* query((db) =>
     db.spaceApiKey.create({
       data: {
         spaceId,
@@ -76,9 +74,7 @@ export const revokeApiKey = Effect.fn("apiKeys.revokeApiKey")(function* ({
   spaceId: string;
   id: string;
 }) {
-  const { client: db } = yield* Database;
-
-  const apiKey = yield* fromPrisma(() =>
+  const apiKey = yield* query((db) =>
     db.spaceApiKey.findUnique({
       where: { id },
       select: { spaceId: true, revokedAt: true },
@@ -102,7 +98,7 @@ export const revokeApiKey = Effect.fn("apiKeys.revokeApiKey")(function* ({
   // Guard on revokedAt so a concurrent revoke can't have both requests report
   // success (and emit duplicate lifecycle events). The loser updates 0 rows.
   const now = new Date(yield* Clock.currentTimeMillis);
-  const { count } = yield* fromPrisma(() =>
+  const { count } = yield* query((db) =>
     db.spaceApiKey.updateMany({
       where: { id, revokedAt: null },
       data: { revokedAt: now },

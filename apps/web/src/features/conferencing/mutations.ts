@@ -4,7 +4,7 @@ import { createLogger } from "@rallly/logger";
 import { Effect } from "effect";
 import { after } from "next/server";
 import { loadCredential } from "@/features/credentials/data";
-import { batch, Database, fromPrisma } from "@/lib/effect/db";
+import { batch, fromPrisma, query } from "@/lib/effect/db";
 import type { UserInfo } from "@/lib/oauth/types";
 import { revokeZoomToken } from "./service";
 
@@ -29,9 +29,7 @@ export const createConferencingConnection = Effect.fn(
   displayName: string;
   userInfo: UserInfo;
 }) {
-  const { client: db } = yield* Database;
-
-  const connection = yield* fromPrisma(() =>
+  const connection = yield* query((db) =>
     db.conferencingConnection.upsert({
       where: {
         user_provider_account_unique: {
@@ -58,7 +56,7 @@ export const createConferencingConnection = Effect.fn(
 
   // A poll names only the provider, so a second account for the same
   // integration would never host a meeting. Connecting one replaces the rest.
-  const replaced = yield* fromPrisma(() =>
+  const replaced = yield* query((db) =>
     db.conferencingConnection.findMany({
       where: { userId, integrationId, id: { not: connection.id } },
       select: { id: true, provider: true, credentialId: true },
@@ -75,9 +73,7 @@ export const createConferencingConnection = Effect.fn(
 export const disconnectConferencingConnection = Effect.fn(
   "conferencing.disconnectConferencingConnection",
 )(function* ({ userId, id }: { userId: string; id: string }) {
-  const { client: db } = yield* Database;
-
-  const connection = yield* fromPrisma(() =>
+  const connection = yield* query((db) =>
     db.conferencingConnection.findFirst({
       where: { id, userId },
       select: { id: true, provider: true, credentialId: true },

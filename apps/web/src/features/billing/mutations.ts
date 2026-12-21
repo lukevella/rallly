@@ -19,7 +19,7 @@ import {
   groupPortalPricesByProduct,
   isStripeResourceMissingError,
 } from "@/features/billing/utils";
-import { Database, fromPrisma } from "@/lib/effect/db";
+import { query } from "@/lib/effect/db";
 
 // Every exported mutation ends with a `StripeRequestError` catch that turns
 // any Stripe failure it does not branch on into a defect carrying the Stripe
@@ -321,8 +321,6 @@ export const scheduleSubscriptionCancellation = Effect.fn(
     reason: CancellationReason;
     comment?: string;
   }) {
-    const { client: db } = yield* Database;
-
     const stripe = yield* StripeClient;
     yield* stripe.request((client) =>
       client.subscriptions.update(subscriptionId, {
@@ -334,7 +332,7 @@ export const scheduleSubscriptionCancellation = Effect.fn(
         metadata: { cancelReason: reason },
       }),
     );
-    yield* fromPrisma(() =>
+    yield* query((db) =>
       db.subscription.update({
         where: { id: subscriptionId },
         data: { cancelAtPeriodEnd: true },
@@ -399,8 +397,6 @@ export const resumeSubscriptionRenewal = Effect.fn(
   "billing.resumeSubscriptionRenewal",
 )(
   function* ({ subscriptionId }: { subscriptionId: string }) {
-    const { client: db } = yield* Database;
-
     const stripe = yield* StripeClient;
     yield* stripe.request((client) =>
       client.subscriptions.update(subscriptionId, {
@@ -409,7 +405,7 @@ export const resumeSubscriptionRenewal = Effect.fn(
         metadata: { cancelReason: "" },
       }),
     );
-    yield* fromPrisma(() =>
+    yield* query((db) =>
       db.subscription.update({
         where: { id: subscriptionId },
         data: { cancelAtPeriodEnd: false },
@@ -420,9 +416,7 @@ export const resumeSubscriptionRenewal = Effect.fn(
 );
 
 const findActiveSubscriptionIds = Effect.fnUntraced(function* (userId: string) {
-  const { client: db } = yield* Database;
-
-  return yield* fromPrisma(() =>
+  return yield* query((db) =>
     db.subscription.findMany({
       where: { userId, active: true },
       select: { id: true },

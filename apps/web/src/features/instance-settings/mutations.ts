@@ -2,7 +2,7 @@ import "server-only";
 
 import { Effect } from "effect";
 import { updateTag } from "next/cache";
-import { Database, fromPrisma } from "@/lib/effect/db";
+import { query } from "@/lib/effect/db";
 import { replaceStoredAsset } from "@/lib/storage/asset-upload";
 import { instanceSettingsTag } from "./constants";
 import type { BrandingLogoType, FooterLink } from "./schema";
@@ -16,10 +16,8 @@ export const updateInstanceSettings = Effect.fn(
   primaryColorDark?: string;
   hideAttribution?: boolean;
 }) {
-  const { client: db } = yield* Database;
-
   // The id 1 row is seeded by migration, so it always exists
-  yield* fromPrisma(() =>
+  yield* query((db) =>
     db.instanceSettings.update({
       where: {
         id: 1,
@@ -40,9 +38,7 @@ export const updateInstanceLogo = Effect.fn(
   logoType: BrandingLogoType;
   imageKey: string | null;
 }) {
-  const { client: db } = yield* Database;
-
-  const instanceSettings = yield* fromPrisma(() =>
+  const instanceSettings = yield* query((db) =>
     db.instanceSettings.findUnique({
       where: {
         id: 1,
@@ -57,7 +53,7 @@ export const updateInstanceLogo = Effect.fn(
 
   // `replaceStoredAsset` only schedules the old object's deletion with
   // `after()`, so the one thing that can reject here is the Prisma write.
-  yield* fromPrisma(() =>
+  yield* query((db) =>
     replaceStoredAsset({
       currentKey: instanceSettings?.[logoType],
       nextKey: imageKey,
@@ -80,9 +76,7 @@ export const updateInstanceLogo = Effect.fn(
 export const updateInstanceFooterLinks = Effect.fn(
   "instanceSettings.updateInstanceFooterLinks",
 )(function* (footerLinks: FooterLink[]) {
-  const { client: db } = yield* Database;
-
-  yield* fromPrisma(() =>
+  yield* query((db) =>
     db.instanceSettings.update({
       where: {
         id: 1,

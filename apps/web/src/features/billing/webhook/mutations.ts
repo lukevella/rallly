@@ -34,12 +34,7 @@ import {
 import { licenseCheckoutMetadataSchema } from "@/features/licensing/schema";
 import { licenseManager } from "@/features/licensing/service";
 import { spaceExists } from "@/features/space/data";
-import {
-  Database,
-  fromPrisma,
-  Transaction,
-  transaction,
-} from "@/lib/effect/db";
+import { fromPrisma, query, Transaction, transaction } from "@/lib/effect/db";
 import { identifyGroup, posthog } from "@/lib/posthog";
 
 function reportUnreadableApiPollAddon(subscription: Stripe.Subscription) {
@@ -212,9 +207,7 @@ const upsertPaymentMethod = Effect.fnUntraced(function* (
   userId: string,
   paymentMethod: Stripe.PaymentMethod,
 ) {
-  const { client: db } = yield* Database;
-
-  yield* fromPrisma(() =>
+  yield* query((db) =>
     db.paymentMethod.upsert({
       where: {
         id: paymentMethod.id,
@@ -345,8 +338,6 @@ function onCheckoutSessionExpired(event: Stripe.Event) {
 }
 
 const onCustomerCreated = Effect.fnUntraced(function* (event: Stripe.Event) {
-  const { client: db } = yield* Database;
-
   const customer = event.data.object as Stripe.Customer;
 
   const res = customerMetadataSchema.safeParse(customer.metadata);
@@ -359,7 +350,7 @@ const onCustomerCreated = Effect.fnUntraced(function* (event: Stripe.Event) {
   const { userId } = res.data;
 
   // Update the user with the customer id
-  yield* fromPrisma(() =>
+  yield* query((db) =>
     db.user.update({
       where: {
         id: userId,
@@ -372,12 +363,10 @@ const onCustomerCreated = Effect.fnUntraced(function* (event: Stripe.Event) {
 });
 
 const onCustomerDeleted = Effect.fnUntraced(function* (event: Stripe.Event) {
-  const { client: db } = yield* Database;
-
   const customer = event.data.object as Stripe.Customer;
 
   // Find and update the user with this customerId
-  yield* fromPrisma(() =>
+  yield* query((db) =>
     db.user.updateMany({
       where: {
         customerId: customer.id,
@@ -695,8 +684,6 @@ const onCustomerSubscriptionUpdated = Effect.fnUntraced(function* (
  * an update succeeds even if the attach event was missed.
  */
 const syncPaymentMethod = Effect.fnUntraced(function* (event: Stripe.Event) {
-  const { client: db } = yield* Database;
-
   const paymentMethod = event.data.object as Stripe.PaymentMethod;
 
   // Only handle payment methods that are attached to a customer
@@ -705,7 +692,7 @@ const syncPaymentMethod = Effect.fnUntraced(function* (event: Stripe.Event) {
   }
 
   // Find the user associated with this customer
-  const user = yield* fromPrisma(() =>
+  const user = yield* query((db) =>
     db.user.findFirst({
       where: {
         customerId: paymentMethod.customer as string,
@@ -725,12 +712,10 @@ const syncPaymentMethod = Effect.fnUntraced(function* (event: Stripe.Event) {
 const onPaymentMethodDetached = Effect.fnUntraced(function* (
   event: Stripe.Event,
 ) {
-  const { client: db } = yield* Database;
-
   const paymentMethod = event.data.object as Stripe.PaymentMethod;
 
   // deleteMany so repeated detach events don't throw when the record is gone
-  yield* fromPrisma(() =>
+  yield* query((db) =>
     db.paymentMethod.deleteMany({
       where: {
         id: paymentMethod.id,

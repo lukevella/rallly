@@ -3,7 +3,7 @@ import "server-only";
 import { Prisma } from "@rallly/database";
 import { Effect } from "effect";
 import { env } from "@/env";
-import { Database, fromPrisma } from "@/lib/effect/db";
+import { query } from "@/lib/effect/db";
 
 import { defaultNotificationPreferences } from "./constants";
 import type { ActivityEventType } from "./schema";
@@ -20,15 +20,13 @@ export const updateNotificationPreference = Effect.fn(
   eventType: ActivityEventType;
   enabled: boolean;
 }) {
-  const { client: db } = yield* Database;
-
   const patch = JSON.stringify({ [eventType]: enabled });
 
   // The merge happens in the database (jsonb ||) so concurrent toggles of
   // different keys can't clobber each other the way a read-merge-replace
   // upsert would.
-  const mergeIntoExistingRow = fromPrisma(
-    () => db.$executeRaw`
+  const mergeIntoExistingRow = query(
+    (db) => db.$executeRaw`
       UPDATE user_notification_preferences
       SET prefs = prefs || ${patch}::jsonb, updated_at = now()
       WHERE user_id = ${userId}
@@ -41,7 +39,7 @@ export const updateNotificationPreference = Effect.fn(
 
   // No row yet — create through Prisma for the client-generated cuid. A
   // concurrent create surfaces as P2002 and falls back to the atomic merge.
-  yield* fromPrisma(() =>
+  yield* query((db) =>
     db.userNotificationPreferences.create({
       data: {
         userId,
@@ -71,8 +69,6 @@ export const updateNotificationPreference = Effect.fn(
 export const unsubscribeWithToken = Effect.fn(
   "notifications.unsubscribeWithToken",
 )(function* ({ token }: { token: string }) {
-  const { client: db } = yield* Database;
-
   const target = parseUnsubscribeToken({
     token,
     secret: env.SECRET_PASSWORD,
@@ -88,7 +84,7 @@ export const unsubscribeWithToken = Effect.fn(
       // notifications never imports poll: poll depends on this feature for
       // recipients and tokens, and features must not import each other in
       // both directions.
-      const { count } = yield* fromPrisma(() =>
+      const { count } = yield* query((db) =>
         db.poll.updateMany({
           where: {
             id: target.pollId,

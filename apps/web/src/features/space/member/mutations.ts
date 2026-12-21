@@ -15,12 +15,7 @@ import { getTotalSeatsForSpace } from "@/features/space/data";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type { MemberRole } from "@/features/space/schema";
 import { toDBRole } from "@/features/space/utils";
-import {
-  Database,
-  fromPrisma,
-  Transaction,
-  transaction,
-} from "@/lib/effect/db";
+import { fromPrisma, query, Transaction, transaction } from "@/lib/effect/db";
 
 const logger = createLogger("space/member/mutations");
 
@@ -72,10 +67,8 @@ const revalidateMembersPage = Effect.sync(() =>
  */
 export const setActiveSpace = Effect.fn("space.member.setActiveSpace")(
   function* ({ userId, spaceId }: { userId: string; spaceId: string }) {
-    const { client: db } = yield* Database;
-
     const now = new Date(yield* Clock.currentTimeMillis);
-    const { count } = yield* fromPrisma(() =>
+    const { count } = yield* query((db) =>
       db.spaceMember.updateMany({
         where: { spaceId, ...effectiveSpaceMemberWhere({ userId }) },
         data: { lastSelectedAt: now },
@@ -99,9 +92,7 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
   role: MemberRole;
   inviter: { id: string; name: string; locale?: string };
 }) {
-  const { client: db } = yield* Database;
-
-  const existingUser = yield* fromPrisma(() =>
+  const existingUser = yield* query((db) =>
     db.user.findUnique({
       where: { email },
       include: {
@@ -116,7 +107,7 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
     return yield* new AlreadyMemberError();
   }
 
-  const existingInvite = yield* fromPrisma(() =>
+  const existingInvite = yield* query((db) =>
     db.spaceMemberInvite.findUnique({
       where: {
         spaceId_email: { spaceId, email },
@@ -126,7 +117,7 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
 
   if (existingInvite) {
     if (existingInvite.role !== toDBRole(role)) {
-      yield* fromPrisma(() =>
+      yield* query((db) =>
         db.spaceMemberInvite.update({
           where: { id: existingInvite.id },
           data: { role: toDBRole(role) },
@@ -142,7 +133,7 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
   }
 
   // Seat availability only gates new invites
-  const [usedSeats, totalSeats] = yield* fromPrisma(() =>
+  const [usedSeats, totalSeats] = yield* query((db) =>
     Promise.all([
       db.spaceMember.count({ where: { spaceId } }),
       getTotalSeatsForSpace(spaceId),
@@ -153,7 +144,7 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
     return yield* new NotEnoughSeatsError();
   }
 
-  const invite = yield* fromPrisma(() =>
+  const invite = yield* query((db) =>
     db.spaceMemberInvite.create({
       data: {
         spaceId,
@@ -181,7 +172,7 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
     catch: (cause) => new InviteEmailSendError({ cause }),
   }).pipe(
     Effect.catchTag("InviteEmailSendError", () =>
-      fromPrisma(() =>
+      query((db) =>
         db.spaceMemberInvite.delete({ where: { id: invite.id } }),
       ).pipe(Effect.andThen(Effect.fail(new InviteEmailFailedError()))),
     ),
@@ -199,9 +190,7 @@ export const acceptInvite = Effect.fn("space.member.acceptInvite")(function* ({
   spaceId: string;
   user: { id: string; email: string };
 }) {
-  const { client: db } = yield* Database;
-
-  const invite = yield* fromPrisma(() =>
+  const invite = yield* query((db) =>
     db.spaceMemberInvite.findUnique({
       where: {
         spaceId_email: { spaceId, email: user.email },
@@ -271,9 +260,7 @@ export const cancelInvite = Effect.fn("space.member.cancelInvite")(function* ({
 }: {
   inviteId: string;
 }) {
-  const { client: db } = yield* Database;
-
-  yield* fromPrisma(() =>
+  yield* query((db) =>
     db.spaceMemberInvite.delete({
       where: { id: inviteId },
     }),
@@ -637,9 +624,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
 
 export const changeMemberRole = Effect.fn("space.member.changeMemberRole")(
   function* ({ memberId, role }: { memberId: string; role: MemberRole }) {
-    const { client: db } = yield* Database;
-
-    yield* fromPrisma(() =>
+    yield* query((db) =>
       db.spaceMember.update({
         where: { id: memberId },
         data: { role: toDBRole(role) },

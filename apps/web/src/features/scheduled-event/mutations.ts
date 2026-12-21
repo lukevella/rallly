@@ -22,12 +22,7 @@ import {
 import { parseLocation } from "@/features/location/data";
 import { formatLocationText } from "@/features/location/utils";
 import { scheduledEventTag } from "@/features/scheduled-event/constants";
-import {
-  Database,
-  fromPrisma,
-  Transaction,
-  transaction,
-} from "@/lib/effect/db";
+import { fromPrisma, query, Transaction, transaction } from "@/lib/effect/db";
 import { createIcsEvent } from "@/lib/utils/ics";
 import { getInviteEmailData } from "./data";
 import type { RegistrationRefusal } from "./utils";
@@ -151,9 +146,7 @@ export const cancelRsvp = Effect.fn("scheduledEvent.cancelRsvp")(function* ({
 }: {
   inviteUid: string;
 }) {
-  const { client: db } = yield* Database;
-
-  const invite = yield* fromPrisma(() =>
+  const invite = yield* query((db) =>
     db.scheduledEventInvite.findUnique({
       where: { uid: inviteUid },
       select: { id: true, scheduledEventId: true },
@@ -164,7 +157,7 @@ export const cancelRsvp = Effect.fn("scheduledEvent.cancelRsvp")(function* ({
     return { ok: false, reason: "not_found" } as const;
   }
 
-  yield* fromPrisma(() =>
+  yield* query((db) =>
     db.scheduledEventInvite.delete({ where: { id: invite.id } }),
   );
 
@@ -333,10 +326,8 @@ export const cancelScheduledEvent = Effect.fn(
   organizer: { name: string; email: string };
   notifyParticipants: boolean;
 }) {
-  const { client: db } = yield* Database;
-
   // Atomically update only if not already canceled to ensure idempotency
-  const { count } = yield* fromPrisma(() =>
+  const { count } = yield* query((db) =>
     db.scheduledEvent.updateMany({
       where: {
         id: eventId,
@@ -374,9 +365,7 @@ export const sendScheduledEventCanceledEmails = Effect.fn(
   eventId: string;
   organizer: { name: string; email: string };
 }) {
-  const { client: db } = yield* Database;
-
-  const event = yield* fromPrisma(() =>
+  const event = yield* query((db) =>
     db.scheduledEvent.findUniqueOrThrow({
       where: { id: eventId },
       include: {

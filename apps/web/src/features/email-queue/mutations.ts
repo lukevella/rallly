@@ -3,8 +3,8 @@ import "server-only";
 import { Prisma as PrismaRuntime } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { Clock, Effect } from "effect";
-import type { DatabaseError } from "@/lib/effect/db";
-import { Database, fromPrisma, Transaction } from "@/lib/effect/db";
+import type { Database, DatabaseError } from "@/lib/effect/db";
+import { fromPrisma, query, Transaction } from "@/lib/effect/db";
 import {
   MAX_QUEUED_EMAIL_ATTEMPTS,
   QUEUED_EMAIL_CLAIM_TIMEOUT_MS,
@@ -66,9 +66,7 @@ export const queueEmails = Effect.fn("emailQueue.queueEmails")(function* ({
 export const failAbandonedQueuedEmails = Effect.fn(
   "emailQueue.failAbandonedQueuedEmails",
 )(function* ({ now }: { now: Date }) {
-  const { client: db } = yield* Database;
-
-  const { count } = yield* fromPrisma(() =>
+  const { count } = yield* query((db) =>
     db.queuedEmail.updateMany({
       where: {
         status: "pending",
@@ -96,8 +94,6 @@ export const failAbandonedQueuedEmails = Effect.fn(
  */
 export const purgeQueuedEmails = Effect.fn("emailQueue.purgeQueuedEmails")(
   function* ({ now }: { now: Date }) {
-    const { client: db } = yield* Database;
-
     const cutoff = new Date(now.getTime() - QUEUED_EMAIL_RETENTION_MS);
     let purged = 0;
     for (let chunk = 0; chunk < QUEUED_EMAIL_PURGE_MAX_CHUNKS; chunk++) {
@@ -110,7 +106,7 @@ export const purgeQueuedEmails = Effect.fn("emailQueue.purgeQueuedEmails")(
       if (ids.length === 0) {
         break;
       }
-      const { count } = yield* fromPrisma(() =>
+      const { count } = yield* query((db) =>
         db.queuedEmail.deleteMany({ where: { id: { in: ids } } }),
       );
       purged += count;
@@ -141,11 +137,9 @@ export const claimQueuedEmails = Effect.fn("emailQueue.claimQueuedEmails")(
     limit: number;
     batchId?: string;
   }) {
-    const { client: db } = yield* Database;
-
     const staleBefore = new Date(now.getTime() - QUEUED_EMAIL_CLAIM_TIMEOUT_MS);
-    const rows = yield* fromPrisma(
-      () => db.$queryRaw<{ id: string }[]>`
+    const rows = yield* query(
+      (db) => db.$queryRaw<{ id: string }[]>`
         UPDATE queued_emails
         SET claimed_at = ${now},
             attempts = attempts + 1,
@@ -254,11 +248,9 @@ export const recordQueuedEmailResult = Effect.fn(
   result: QueuedEmailAttempt;
   now: Date;
 }) {
-  const { client: db } = yield* Database;
-
   const where = { id, status: "pending", attempts } as const;
   if (result.ok) {
-    yield* fromPrisma(() =>
+    yield* query((db) =>
       db.queuedEmail.updateMany({
         where,
         data: { status: "sent", sentAt: now, claimedAt: null, lastError: null },
@@ -267,7 +259,7 @@ export const recordQueuedEmailResult = Effect.fn(
     return "sent" satisfies QueuedEmailOutcome as QueuedEmailOutcome;
   }
   if (result.skip) {
-    yield* fromPrisma(() =>
+    yield* query((db) =>
       db.queuedEmail.updateMany({
         where,
         data: { status: "skipped", claimedAt: null, lastError: result.reason },
@@ -277,7 +269,7 @@ export const recordQueuedEmailResult = Effect.fn(
   }
   logger.warn({ id, attempts, error: result.error }, "Queued email failed");
   if (attempts < MAX_QUEUED_EMAIL_ATTEMPTS) {
-    yield* fromPrisma(() =>
+    yield* query((db) =>
       db.queuedEmail.updateMany({
         where,
         data: { lastError: result.error },
@@ -285,7 +277,7 @@ export const recordQueuedEmailResult = Effect.fn(
     );
     return "retrying" satisfies QueuedEmailOutcome as QueuedEmailOutcome;
   }
-  yield* fromPrisma(() =>
+  yield* query((db) =>
     db.queuedEmail.updateMany({
       where,
       data: { status: "failed", claimedAt: null, lastError: result.error },
@@ -301,9 +293,7 @@ export const recordQueuedEmailResult = Effect.fn(
  */
 export const releaseQueuedEmail = Effect.fn("emailQueue.releaseQueuedEmail")(
   function* ({ id, attempts }: { id: string; attempts: number }) {
-    const { client: db } = yield* Database;
-
-    yield* fromPrisma(() =>
+    yield* query((db) =>
       db.queuedEmail.updateMany({
         where: { id, status: "pending", attempts },
         data: { claimedAt: null, attempts: { decrement: 1 } },
