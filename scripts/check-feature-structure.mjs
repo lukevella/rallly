@@ -65,9 +65,6 @@ const PROMISE_MUTATION_ALLOWLIST = {
   "activity/mutations.ts": {
     recordPollActivities: JOINS_CALLER_TRANSACTION,
   },
-  "email-queue/mutations.ts": {
-    queueEmails: JOINS_CALLER_TRANSACTION,
-  },
   "poll/invite/mutations.ts": {
     findPendingPollInvite: JOINS_CALLER_TRANSACTION,
     findPollInviteForParticipant: JOINS_CALLER_TRANSACTION,
