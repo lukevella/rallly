@@ -81,13 +81,21 @@ class Rollback<E> extends Error {
 
 /**
  * Runs an Effect in a Prisma interactive transaction and commits when it
- * succeeds. Any failure, defect or interruption rolls back, and comes out as
- * it went in: a typed error stays in the error channel. A transaction Prisma
- * could not open, keep open or commit is a `DatabaseError`.
+ * succeeds. A failure or defect rolls back, and comes out as it went in: a
+ * typed error stays in the error channel. A transaction Prisma could not open,
+ * keep open or commit is a `DatabaseError`.
+ *
+ * Interruption while the Effect runs rolls back. Once the Effect has succeeded
+ * the commit is Prisma's and cannot be recalled, so an interruption then leaves
+ * the write in place and skips the caller's next step. Either way it completes
+ * only after Prisma has settled. A caller that adds a timeout must read the
+ * state back before it retries.
  *
  * Nested calls join the open transaction, whose options stay in force. There
  * is no savepoint: an outer Effect that catches a nested failure commits what
- * the nested Effect wrote before it failed.
+ * the nested Effect wrote before it failed. A nested call also returns before
+ * the commit, so do not nest a mutation that schedules `after()` work itself
+ * (`schedulePoll`): that work would survive a rollback of the outer call.
  *
  * Keep third-party calls out, because the connection and its locks are held
  * until the Effect ends. Schedule `after()` work once `transaction` returns,
@@ -101,30 +109,43 @@ export function transaction<A, E, R>(
     const { runTransaction } = yield* Database;
     const context = yield* Effect.context<Exclude<R, Database | Transaction>>();
 
-    return yield* Effect.tryPromise({
-      try: (signal) =>
-        runTransaction(async (tx) => {
-          const joined = Database.of({
-            client: tx,
-            runTransaction: (fn) => fn(tx),
-          });
-          const exit = await Effect.runPromiseExitWith(context)(
-            effect.pipe(
-              Effect.provideService(Transaction, tx),
-              Effect.provideService(Database, joined),
-            ) as Effect.Effect<A, E, Exclude<R, Database | Transaction>>,
-            { signal },
-          );
-          if (Exit.isFailure(exit)) {
-            throw new Rollback(exit.cause);
-          }
-          return exit.value;
-        }, options),
-      catch: (error) =>
-        error instanceof Rollback
-          ? (error as Rollback<E>)
-          : new DatabaseError({ cause: error }),
-    }).pipe(
+    const run = async (signal: AbortSignal) =>
+      runTransaction(async (tx) => {
+        const joined = Database.of({
+          client: tx,
+          runTransaction: (fn) => fn(tx),
+        });
+        const exit = await Effect.runPromiseExitWith(context)(
+          effect.pipe(
+            Effect.provideService(Transaction, tx),
+            Effect.provideService(Database, joined),
+          ) as Effect.Effect<A, E, Exclude<R, Database | Transaction>>,
+          { signal },
+        );
+        if (Exit.isFailure(exit)) {
+          throw new Rollback(exit.cause);
+        }
+        return exit.value;
+      }, options);
+
+    // Not `tryPromise`: on interruption it aborts the signal but does not wait
+    // for the promise, so the caller would go on while the locks are held.
+    return yield* Effect.callback<A, Rollback<E> | DatabaseError>(
+      (resume, signal) => {
+        const settled = run(signal).then(
+          (value) => resume(Effect.succeed(value)),
+          (error) =>
+            resume(
+              Effect.fail(
+                error instanceof Rollback
+                  ? (error as Rollback<E>)
+                  : new DatabaseError({ cause: error }),
+              ),
+            ),
+        );
+        return Effect.promise(() => settled);
+      },
+    ).pipe(
       Effect.catchIf(
         (error): error is Rollback<E> => error instanceof Rollback,
         (error) => Effect.failCause(error.failure),
