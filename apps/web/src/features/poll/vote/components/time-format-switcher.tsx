@@ -17,7 +17,7 @@ export function TimeFormatSwitcher({
 }: {
   onChange?: (timeFormat: "hours12" | "hours24") => void;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const { locale, timeFormat } = useDateTimeConfig();
   const { setTimeFormat } = useDeviceDateTime();
 
@@ -42,17 +42,17 @@ export function TimeFormatSwitcher({
           redefined. */}
       <SegmentedControlItem
         value="hours12"
-        aria-label={t("12h")}
+        aria-label={t("12h", { defaultValue: "12-hour" })}
         className="px-2.5 text-xs"
       >
-        <Trans i18nKey="12hShort" defaults="12h" />
+        <Trans ns="invite" i18nKey="12hShort" defaults="12h" />
       </SegmentedControlItem>
       <SegmentedControlItem
         value="hours24"
-        aria-label={t("24h")}
+        aria-label={t("24h", { defaultValue: "24-hour" })}
         className="px-2.5 text-xs"
       >
-        <Trans i18nKey="24hShort" defaults="24h" />
+        <Trans ns="invite" i18nKey="24hShort" defaults="24h" />
       </SegmentedControlItem>
     </SegmentedControl>
   );

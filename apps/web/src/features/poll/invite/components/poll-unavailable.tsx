@@ -52,7 +52,7 @@ export async function PollUnavailable({
   reason: PollUnavailableReason;
   footerLinks: { label: string; href: string }[];
 }) {
-  const { t, i18n } = await getTranslation();
+  const { t, i18n } = await getTranslation("invite");
 
   if (reason === "deleted") {
     return (
@@ -64,7 +64,7 @@ export async function PollUnavailable({
           <Trans
             t={t}
             i18n={i18n}
-            ns="app"
+            ns="invite"
             i18nKey="pollDeletedTitle"
             defaults="This poll has been deleted"
           />
@@ -73,7 +73,7 @@ export async function PollUnavailable({
           <Trans
             t={t}
             i18n={i18n}
-            ns="app"
+            ns="invite"
             i18nKey="pollDeletedDescription"
             defaults="It may have been deleted by its creator or removed after a period of inactivity."
           />
@@ -83,7 +83,7 @@ export async function PollUnavailable({
             <Trans
               t={t}
               i18n={i18n}
-              ns="app"
+              ns="invite"
               i18nKey="errorBackToHome"
               defaults="Back to home"
             />
@@ -102,7 +102,7 @@ export async function PollUnavailable({
         <Trans
           t={t}
           i18n={i18n}
-          ns="app"
+          ns="invite"
           i18nKey="pollRemovedTitle"
           defaults="This poll has been removed"
         />
@@ -111,7 +111,7 @@ export async function PollUnavailable({
         <Trans
           t={t}
           i18n={i18n}
-          ns="app"
+          ns="invite"
           i18nKey="pollRemovedDescription"
           defaults="It violated our terms of use and is no longer available."
         />
@@ -122,7 +122,7 @@ export async function PollUnavailable({
           <Trans
             t={t}
             i18n={i18n}
-            ns="app"
+            ns="invite"
             i18nKey="pollRemovedWarningTitle"
             defaults="Weren't expecting this link?"
           />
@@ -131,7 +131,7 @@ export async function PollUnavailable({
           <Trans
             t={t}
             i18n={i18n}
-            ns="app"
+            ns="invite"
             i18nKey="pollRemovedWarningDescription"
             defaults="Treat the message that sent you here as suspicious. Do not call phone numbers, follow links, or send money or personal details in response to it."
           />

@@ -40,7 +40,7 @@ export function AddToCalendarMenuItems({ eventId }: { eventId: string }) {
         }
       >
         <Microsoft365Icon className="size-4" />
-        <Trans i18nKey="microsoft365" defaults="Microsoft 365" />
+        <Trans ns="invite" i18nKey="microsoft365" defaults="Microsoft 365" />
       </DropdownMenuItem>
       <DropdownMenuItem
         render={
@@ -52,7 +52,7 @@ export function AddToCalendarMenuItems({ eventId }: { eventId: string }) {
         }
       >
         <OutlookIcon className="size-4" />
-        <Trans i18nKey="outlook" defaults="Outlook" />
+        <Trans ns="invite" i18nKey="outlook" defaults="Outlook" />
       </DropdownMenuItem>
       <DropdownMenuItem
         render={
@@ -64,14 +64,18 @@ export function AddToCalendarMenuItems({ eventId }: { eventId: string }) {
         }
       >
         <YahooIcon className="size-4" />
-        <Trans i18nKey="yahoo" defaults="Yahoo" />
+        <Trans ns="invite" i18nKey="yahoo" defaults="Yahoo" />
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem
         render={<a href={`/api/event/${eventId}/ics`} download />}
       >
         <DownloadIcon />
-        <Trans i18nKey="downloadICSFile" defaults="Download ICS file" />
+        <Trans
+          ns="invite"
+          i18nKey="downloadICSFile"
+          defaults="Download ICS file"
+        />
       </DropdownMenuItem>
     </>
   );

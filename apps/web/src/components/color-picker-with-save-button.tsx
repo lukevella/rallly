@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@rallly/ui/button";
-import type { Color } from "@rallly/ui/color-picker";
 import { ColorPicker } from "@rallly/ui/color-picker";
 import type React from "react";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -11,10 +10,6 @@ import { Trans, useTranslation } from "@/i18n/client";
  * reset-to-default actions beside it. Save shows while `isDirty`; reset
  * shows when `onReset` is passed and `showReset` is true. `saveBadge`
  * renders inside the save button, e.g. a plan badge.
- *
- * The wrapper fieldset matters: react-aria's ColorPicker renders no element of
- * its own, so without it the swatch trigger would be a direct child of
- * Field, whose `*:w-auto` child selector collapses the button's width.
  */
 export function ColorPickerWithSaveButton({
   value,
@@ -28,8 +23,9 @@ export function ColorPickerWithSaveButton({
   disabled = false,
   "aria-labelledby": labelledBy,
 }: {
-  value: Color;
-  onChange: (color: Color) => void;
+  /** A `#rrggbb` color. */
+  value: string;
+  onChange: (color: string) => void;
   isDirty: boolean;
   isSaving: boolean;
   onSave: () => void;
@@ -72,6 +68,17 @@ export function ColorPickerWithSaveButton({
         aria-labelledby={labelledBy}
         aria-label={t("chooseColor", { defaultValue: "Choose color" })}
         hexInputLabel={t("hexColor", { defaultValue: "Hex color" })}
+        areaLabel={t("colorPickerArea", {
+          defaultValue: "Saturation and brightness",
+        })}
+        areaValueText={({ saturation, brightness }) =>
+          t("colorPickerAreaValue", {
+            defaultValue: "Saturation {saturation}%, brightness {brightness}%",
+            saturation,
+            brightness,
+          })
+        }
+        hueLabel={t("colorPickerHue", { defaultValue: "Hue" })}
       />
     </fieldset>
   );

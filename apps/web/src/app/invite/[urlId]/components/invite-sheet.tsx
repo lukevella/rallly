@@ -88,7 +88,7 @@ function InviteSheetPanel({
   className?: string;
   children: React.ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const closeLabel = t("close", { defaultValue: "Close" });
 
   return (

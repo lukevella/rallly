@@ -1,7 +1,6 @@
 "use client";
 
 import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
-import { parseColor } from "@rallly/ui/color-picker";
 import { toast } from "@rallly/ui/sonner";
 import { useMutation } from "@tanstack/react-query";
 import React from "react";
@@ -28,15 +27,14 @@ export function PrimaryColorField({
       },
     }),
   );
-  const [color, setColor] = React.useState(() => parseColor(defaultValue));
-  const hexColor = color.toString("hex");
-  const isDirty = hexColor.toLowerCase() !== defaultValue.toLowerCase();
+  const [color, setColor] = React.useState(defaultValue);
+  const isDirty = color.toLowerCase() !== defaultValue.toLowerCase();
 
   const handleSave = () => {
     updateBranding.mutate(
       field === "primaryColor"
-        ? { primaryColor: hexColor }
-        : { primaryColorDark: hexColor },
+        ? { primaryColor: color }
+        : { primaryColorDark: color },
     );
   };
 

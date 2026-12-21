@@ -94,7 +94,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
     tapped?: boolean,
   ) => void;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const optionId = option.id;
   const votes = tallies?.votes[optionId] ?? noVotes;
   const liveCount = tallies
@@ -247,6 +247,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
             className="max-w-full truncate text-muted-foreground text-xs leading-4"
           >
             <Trans
+              ns="invite"
               i18nKey="ballotTapAgainHint"
               defaults="Tap again for if need be"
             />
@@ -261,6 +262,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
         className="[[data-arrows-used]_&]:hidden! hidden items-center gap-1 text-muted-foreground text-xs group-has-[[data-testid=ballot-vote-picker]:focus-visible]:flex"
       >
         <Trans
+          ns="invite"
           i18nKey="ballotArrowKeysHint"
           defaults="<kbd>↑</kbd><kbd>↓</kbd> to move"
           components={{ kbd: <kbd className={kbdClassName} /> }}

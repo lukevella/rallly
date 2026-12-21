@@ -98,14 +98,18 @@ export function RequestEditLink({
             aria-hidden="true"
             className="-translate-1/2 absolute top-1/2 left-1/2 pointer-fine:hidden size-[max(100%,3rem)]"
           />
-          <Trans i18nKey="alreadyVoted" defaults="Already voted?" />
+          <Trans ns="invite" i18nKey="alreadyVoted" defaults="Already voted?" />
         </button>
       </p>
       <Sheet {...dialog.dialogProps}>
         <SheetContent className="sm:max-w-md">
           <SheetHeader>
             <SheetTitle>
-              <Trans i18nKey="alreadyVoted" defaults="Already voted?" />
+              <Trans
+                ns="invite"
+                i18nKey="alreadyVoted"
+                defaults="Already voted?"
+              />
             </SheetTitle>
           </SheetHeader>
           {/* Live, so the confirmation that replaces the form is announced. */}
@@ -117,17 +121,22 @@ export function RequestEditLink({
                   className="size-6 text-muted-foreground"
                 />
                 <p className="font-medium">
-                  <Trans i18nKey="checkYourEmail" defaults="Check your email" />
+                  <Trans
+                    ns="invite"
+                    i18nKey="checkYourEmail"
+                    defaults="Check your email"
+                  />
                 </p>
                 <p className="text-muted-foreground text-sm">
                   <Trans
+                    ns="invite"
                     i18nKey="requestEditLinkSent"
                     defaults="If {email} has a response on this poll, we've sent it a link to change it."
                     values={{ email: sentTo }}
                   />
                 </p>
                 <Button className="mt-2" onClick={() => dialog.dismiss()}>
-                  <Trans i18nKey="done" defaults="Done" />
+                  <Trans ns="invite" i18nKey="done" defaults="Done" />
                 </Button>
               </div>
             ) : (
@@ -136,13 +145,14 @@ export function RequestEditLink({
                     body so it reads as part of the form. */}
                 <SheetDescription className="text-sm">
                   <Trans
+                    ns="invite"
                     i18nKey="requestEditLinkDescription"
                     defaults="Enter the email address you voted with and we'll send you a link to change your response."
                   />
                 </SheetDescription>
                 <Field>
                   <FieldLabel htmlFor="request-edit-link-email">
-                    <Trans i18nKey="email" defaults="Email" />
+                    <Trans ns="invite" i18nKey="email" defaults="Email" />
                   </FieldLabel>
                   <Input
                     id="request-edit-link-email"
@@ -165,7 +175,7 @@ export function RequestEditLink({
                   disabled={pending}
                   className="self-start"
                 >
-                  <Trans i18nKey="sendLink" defaults="Send link" />
+                  <Trans ns="invite" i18nKey="sendLink" defaults="Send link" />
                 </Button>
               </form>
             )}

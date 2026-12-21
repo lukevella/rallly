@@ -39,7 +39,7 @@ function choiceForKey(key: string, allowTentativeVotes: boolean) {
 }
 
 function useAnswerLabels(): Record<BallotVote, string> {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   return {
     yes: t("yes", { defaultValue: "Yes" }),
     ifNeedBe: t("ifNeedBe", { defaultValue: "If need be" }),
@@ -75,7 +75,7 @@ export function BallotVotePickerTrigger({
   onTap: () => void;
   onPick: (vote: BallotVote) => void;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const answerLabels = useAnswerLabels();
   return (
     <DropdownMenuTrigger
