@@ -40,7 +40,7 @@ import {
   useDeleteParticipant,
   useEditToken,
   useRenameParticipant,
-} from "@/features/poll/components/mutations";
+} from "@/features/poll/components/use-poll-actions";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useFormValidation } from "@/lib/utils/form-validation";
 

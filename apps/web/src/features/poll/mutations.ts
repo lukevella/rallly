@@ -78,10 +78,9 @@ export class OpenPollLimitReachedError extends Data.TaggedError(
 )<{ usage: OpenPollUsage }> {}
 
 /**
- * A still-Promise dependency whose failure no caller branches on (moderation,
- * the mailer, cancellation emails). A rejection becomes a defect carrying the
- * error itself, which `runEffect` rethrows exactly as the Promise code threw
- * it. Replaced by a direct `yield*` once the dependency is an Effect.
+ * A Promise dependency that is not a mutation and whose failure no caller
+ * branches on (branding, the mailer). A rejection becomes a defect carrying
+ * the error itself, which `runEffect` rethrows as that error.
  */
 function fromPromise<A>(thunk: () => PromiseLike<A>) {
   return Effect.tryPromise({ try: thunk, catch: (cause) => cause }).pipe(

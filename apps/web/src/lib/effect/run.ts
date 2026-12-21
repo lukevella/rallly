@@ -8,8 +8,8 @@ import { runtime } from "./runtime";
 
 /**
  * The one way Promise code runs a mutation Effect: server actions, route
- * handlers, cron, tRPC, `emails/queue.ts`, `lib/auth.ts`, and Promise
- * mutations that call an Effect one while the migration is in progress.
+ * handlers, cron, tRPC, `emails/queue.ts`, `lib/auth.ts`, and a Promise
+ * callback inside a mutation (`after()`).
  *
  * The type is the contract: the caller has provided every feature layer
  * (`never` requirements) and folded every domain error with
@@ -19,8 +19,8 @@ import { runtime } from "./runtime";
  *
  * Failures reject the way the Promise code they replace threw: an `AppError`
  * as itself, a `DatabaseError` as its driver error, so `handleServerError`,
- * the API error mapping and Sentry grouping see exactly what they saw before
- * the mutation moved. `runtime.runPromise` would reject with the
+ * the API error mapping and Sentry grouping see the error itself.
+ * `runtime.runPromise` would reject with the
  * `DatabaseError` wrapper instead.
  */
 export async function runEffect<A>(
