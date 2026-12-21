@@ -27,6 +27,14 @@ export type BallotVotePickerHandle = DropdownMenuHandle<PickerPayload>;
 export const createBallotVotePickerHandle = () =>
   createDropdownMenuHandle<PickerPayload>();
 
+/**
+ * Whether a press is a finger's. Screen readers send presses with no size;
+ * they get the menu, which says what the answers are.
+ */
+export function isTap(event: React.PointerEvent) {
+  return event.pointerType === "touch" && (event.width > 0 || event.height > 0);
+}
+
 /** The answers in menu order; each one's number key is its place. */
 function answerChoices(allowTentativeVotes: boolean): BallotVote[] {
   return allowTentativeVotes ? ["yes", "ifNeedBe", "no"] : ["yes", "no"];
@@ -95,6 +103,11 @@ export function BallotVotePickerTrigger({
             })
       }
       tabIndex={tabStop ? 0 : -1}
+      // Kept from the menu, which would otherwise remember a touch it never
+      // sees click and ignore the next click that comes with no press.
+      onPointerDown={(event) => {
+        if (isTap(event)) event.preventBaseUIHandler();
+      }}
       // The menu opens on mouse down, which a tap also fires.
       onMouseDown={(event) => {
         if (tappedRef.current) event.preventBaseUIHandler();

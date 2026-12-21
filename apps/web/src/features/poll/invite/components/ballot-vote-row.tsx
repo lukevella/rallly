@@ -6,7 +6,10 @@ import type { BallotBreakdownHandle } from "@/features/poll/invite/components/ba
 import { BallotCount } from "@/features/poll/invite/components/ballot-count";
 import { BallotTimeText } from "@/features/poll/invite/components/ballot-time-text";
 import type { BallotVotePickerHandle } from "@/features/poll/invite/components/ballot-vote-picker";
-import { BallotVotePickerTrigger } from "@/features/poll/invite/components/ballot-vote-picker";
+import {
+  BallotVotePickerTrigger,
+  isTap,
+} from "@/features/poll/invite/components/ballot-vote-picker";
 import type {
   Ballot,
   BallotTallies,
@@ -111,12 +114,8 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
       data-testid="ballot-vote-row"
       data-vote={vote ?? "none"}
       aria-describedby={liveCount !== null ? countId : undefined}
-      // Screen readers send presses with no size; they get the menu, which
-      // says what the answers are.
       onPointerDown={(event) => {
-        tappedRef.current =
-          event.pointerType === "touch" &&
-          (event.width > 0 || event.height > 0);
+        tappedRef.current = isTap(event);
       }}
       // A touch that scrolls never clicks.
       onPointerCancel={() => {

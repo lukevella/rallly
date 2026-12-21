@@ -501,7 +501,9 @@ test.describe("invite ballot", () => {
     await picker(second).press("Enter");
     await expect(page.getByRole("menuitemradio")).toHaveCount(3);
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toBeHidden();
     await picker(first).dispatchEvent("click");
+    await expect(page.getByRole("menu")).toBeVisible();
     await expect(page.getByRole("menuitemradio")).toHaveCount(3);
     await expectAnswer(first, "Yes");
     await context.close();
