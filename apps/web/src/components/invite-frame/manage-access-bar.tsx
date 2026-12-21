@@ -8,7 +8,7 @@ import { Trans, useTranslation } from "@/i18n/client";
  * way in as its action. `InviteFrame` leaves room for it from lg.
  */
 export function ManageAccessBar({ children }: { children: React.ReactNode }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
 
   return (
     // A shade darker than the page in either theme, so it reads as set into
@@ -22,6 +22,7 @@ export function ManageAccessBar({ children }: { children: React.ReactNode }) {
         <KeyRoundIcon aria-hidden className="size-4 shrink-0 opacity-75" />
         <span className="truncate">
           <Trans
+            ns="invite"
             i18nKey="voteAdminBarManageAccess"
             defaults="You have manage access"
           />

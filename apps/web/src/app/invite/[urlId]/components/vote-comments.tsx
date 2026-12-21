@@ -53,7 +53,7 @@ type VoteComment = {
 };
 
 function useCommentErrorMessage() {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   return (reason: string) => {
     switch (reason) {
       case "disabled":
@@ -88,7 +88,7 @@ export function VoteCommentsSheet({
   count: number;
   children: React.ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
 
   return (
     <InviteSheet
@@ -110,7 +110,7 @@ export function VoteCommentsSheet({
           ) : null}
         </span>
       }
-      title={<Trans i18nKey="comments" defaults="Comments" />}
+      title={<Trans ns="invite" i18nKey="comments" defaults="Comments" />}
       className="sm:max-w-md"
       onOpen={() =>
         posthog?.capture("poll_vote:comments_open", {
@@ -136,7 +136,7 @@ function NewCommentForm({
   defaultName?: string;
   onSubmitted: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const getErrorMessage = useCommentErrorMessage();
   const [authorName, setAuthorName] = React.useState(defaultName ?? "");
   const [content, setContent] = React.useState("");
@@ -219,6 +219,7 @@ function NewCommentForm({
           <InputGroupText className="text-muted-foreground text-xs">
             <EyeIcon />
             <Trans
+              ns="invite"
               i18nKey="commentsComposerVisibility"
               defaults="Visible to everyone"
             />
@@ -250,7 +251,7 @@ function NewCommentForm({
 }
 
 function CommentItem({ comment }: { comment: VoteComment }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const [isDeleting, setIsDeleting] = React.useState(false);
 
   return (
@@ -262,7 +263,7 @@ function CommentItem({ comment }: { comment: VoteComment }) {
         </span>
         {comment.isOwn ? (
           <Badge>
-            <Trans i18nKey="you" defaults="You" />
+            <Trans ns="invite" i18nKey="you" defaults="You" />
           </Badge>
         ) : null}
         {comment.canDelete ? (
@@ -333,6 +334,7 @@ export function VoteComments({
             <output className="flex items-center gap-2 rounded-lg border bg-muted/50 p-3 text-muted-foreground text-sm">
               <CheckCircle2Icon className="size-4 text-green-600 dark:text-green-500" />
               <Trans
+                ns="invite"
                 i18nKey="commentsSheetSubmitted"
                 defaults="Your comment has been added"
               />
@@ -360,11 +362,16 @@ export function VoteComments({
               <MessageCircleIcon />
             </EmptyStateIcon>
             <EmptyStateTitle>
-              <Trans i18nKey="commentsSheetEmpty" defaults="No comments yet" />
+              <Trans
+                ns="invite"
+                i18nKey="commentsSheetEmpty"
+                defaults="No comments yet"
+              />
             </EmptyStateTitle>
             {canComment ? (
               <EmptyStateDescription>
                 <Trans
+                  ns="invite"
                   i18nKey="commentsSheetEmptyDescription"
                   defaults="Be the first to share your thoughts on this poll."
                 />

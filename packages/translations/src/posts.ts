@@ -10,6 +10,7 @@ import { basename, dirname, join } from "node:path";
 import type { Messages } from "./locales.ts";
 import {
   listLocales,
+  listNamespaces,
   localeRoots,
   postLockPath,
   postsDir,
@@ -33,13 +34,24 @@ const web = localeRoots.find(
   (root) => root.id === "web",
 ) as (typeof localeRoots)[number];
 
+// Keyed by namespace and key: two namespaces may hold different strings under
+// the same key.
 const readAppMessages = ({
   repoRoot,
   locale,
 }: {
   repoRoot: string;
   locale: string;
-}) => readMessages(join(repoRoot, web.dir, locale, "app.json"));
+}): Messages => {
+  if (!existsSync(join(repoRoot, web.dir, "en"))) return {};
+  return Object.fromEntries(
+    listNamespaces({ repoRoot, root: web }).flatMap((namespace) =>
+      Object.entries(
+        readMessages(join(repoRoot, web.dir, locale, `${namespace}.json`)),
+      ).map(([key, value]) => [`${namespace}:${key}`, value]),
+    ),
+  );
+};
 
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);

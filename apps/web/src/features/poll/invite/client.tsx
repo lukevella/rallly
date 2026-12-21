@@ -319,7 +319,7 @@ export async function ensureSession(): Promise<{ ok: true } | Failure> {
 
 /** The message for a refused write, in the viewer's language. */
 export function useBallotErrorMessage() {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   return (reason: string) => {
     switch (reason) {
       case "full":

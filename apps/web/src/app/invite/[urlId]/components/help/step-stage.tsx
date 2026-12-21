@@ -23,7 +23,7 @@ export function StepStage({
   step: StepKey;
   className?: string;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const ref = React.useRef<HTMLDivElement>(null);
   const arrived = useInView(ref, { amount: 0.5 });
   const visible = useInView(ref);

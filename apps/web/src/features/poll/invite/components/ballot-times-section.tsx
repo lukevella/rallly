@@ -43,9 +43,9 @@ export function BallotTimesSection({
         />
         <span>
           {kind === "past" ? (
-            <Trans i18nKey="past" defaults="Past" />
+            <Trans ns="invite" i18nKey="past" defaults="Past" />
           ) : (
-            <Trans i18nKey="upcoming" defaults="Upcoming" />
+            <Trans ns="invite" i18nKey="upcoming" defaults="Upcoming" />
           )}
         </span>
         <span className="rounded-full bg-muted px-1.5 py-px tabular-nums">

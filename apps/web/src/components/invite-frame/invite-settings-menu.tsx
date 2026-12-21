@@ -39,7 +39,7 @@ export function InviteSettingsMenu({
 }: {
   analytics: InviteFrameAnalytics;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const label = t("settings", { defaultValue: "Settings" });
 
   return (
@@ -78,21 +78,21 @@ function ThemeSubmenu() {
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
         <SunMoonIcon />
-        <Trans i18nKey="theme" defaults="Theme" />
+        <Trans ns="invite" i18nKey="theme" defaults="Theme" />
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent>
         <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
           <DropdownMenuRadioItem value="system">
             <MonitorIcon />
-            <Trans i18nKey="themeSystem" defaults="System" />
+            <Trans ns="invite" i18nKey="themeSystem" defaults="System" />
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="light">
             <SunIcon />
-            <Trans i18nKey="themeLight" defaults="Light" />
+            <Trans ns="invite" i18nKey="themeLight" defaults="Light" />
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="dark">
             <MoonIcon />
-            <Trans i18nKey="themeDark" defaults="Dark" />
+            <Trans ns="invite" i18nKey="themeDark" defaults="Dark" />
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuSubContent>
@@ -115,7 +115,7 @@ function LanguageSubmenu({ analytics }: { analytics: InviteFrameAnalytics }) {
     >
       <DropdownMenuSubTrigger>
         <LanguagesIcon />
-        <Trans i18nKey="language" defaults="Language" />
+        <Trans ns="invite" i18nKey="language" defaults="Language" />
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="max-h-[min(360px,var(--available-height))] overflow-y-auto overscroll-contain">
         <DropdownMenuRadioGroup

@@ -12,6 +12,12 @@ export default defineConfig({
     removeUnusedKeys: true,
     disablePlurals: true,
     functions: ["t"],
+    // Both take the namespace as their first argument, so a `t` call is
+    // written to the file of the namespace its component asked for.
+    useTranslationNames: [
+      "useTranslation",
+      { name: "getTranslation", nsArg: 0, keyPrefixArg: 1 },
+    ],
     transComponents: ["Trans"],
   },
 });
