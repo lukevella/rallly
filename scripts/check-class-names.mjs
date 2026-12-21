@@ -230,17 +230,31 @@ export function findPartialClassNames(source, fileName) {
     return scope ? scopes.get(scope).get(identifier.text) : [];
   };
 
-  const isArray = (expression, ancestors = []) => {
+  /** A default is only a fallback: the caller may pass another type. */
+  const isDefault = ({ parent }) =>
+    ts.isParameter(parent) || ts.isBindingElement(parent);
+
+  const arrayResults = new Map();
+  const isArray = (expression) => {
     const node = unwrap(expression);
-    if (ancestors.includes(node)) return false;
-    const seen = [...ancestors, node];
+    if (!arrayResults.has(node)) {
+      // Holds while the node is being classified, so a cycle is not an array.
+      arrayResults.set(node, false);
+      arrayResults.set(node, classifyArray(node));
+    }
+    return arrayResults.get(node);
+  };
+  const classifyArray = (node) => {
     if (ts.isArrayLiteralExpression(node)) return true;
     if (ts.isConditionalExpression(node)) {
-      return isArray(node.whenTrue, seen) && isArray(node.whenFalse, seen);
+      return isArray(node.whenTrue) && isArray(node.whenFalse);
     }
     if (ts.isIdentifier(node)) {
       const declared = resolve(node);
-      return declared.length > 0 && declared.every((d) => isArray(d, seen));
+      return (
+        declared.length > 0 &&
+        declared.every((value) => !isDefault(value) && isArray(value))
+      );
     }
     if (
       ts.isCallExpression(node) &&
@@ -250,7 +264,7 @@ export function findPartialClassNames(source, fileName) {
       return (
         ["map", "flatMap", "filter", "split"].includes(name) ||
         (ELEMENT_KEEPING_METHODS.has(name) &&
-          isArray(node.expression.expression, seen))
+          isArray(node.expression.expression))
       );
     }
     return false;
@@ -362,6 +376,30 @@ export function findPartialClassNames(source, fileName) {
     checkClassValue(receiver);
   };
 
+  /** Checks the values that `expression` can hold under the key `name`. */
+  const checkMember = (expression, name, seen = new Set()) => {
+    const node = unwrap(expression);
+    if (seen.has(node)) return;
+    seen.add(node);
+    if (ts.isIdentifier(node)) {
+      for (const value of resolve(node)) checkMember(value, name, seen);
+    } else if (ts.isObjectLiteralExpression(node)) {
+      for (const property of node.properties) {
+        if (ts.isSpreadAssignment(property)) {
+          checkMember(property.expression, name, seen);
+        } else if (
+          ts.isPropertyAssignment(property) &&
+          (ts.isComputedPropertyName(property.name) ||
+            property.name.text === name)
+        ) {
+          checkClassValue(property.initializer);
+        }
+      }
+    } else {
+      checkClassValue(node);
+    }
+  };
+
   /**
    * Checks an expression whose value is a class string. `objectKeys` is true
    * where an object holds classes in its keys, as in `cn({ "p-2": active })`.
@@ -404,12 +442,13 @@ export function findPartialClassNames(source, fileName) {
       checkFunction(node, objectKeys);
     } else if (ts.isIdentifier(node)) {
       resolve(node).forEach(recurse);
-    } else if (
-      ts.isPropertyAccessExpression(node) ||
-      ts.isElementAccessExpression(node)
-    ) {
-      // A lookup reads the table's values, whatever the result is used for.
-      checkClassValue(node.expression);
+    } else if (ts.isPropertyAccessExpression(node)) {
+      checkMember(node.expression, node.name.text);
+    } else if (ts.isElementAccessExpression(node)) {
+      const key = unwrap(node.argumentExpression);
+      if (ts.isStringLiteralLike(key)) checkMember(node.expression, key.text);
+      // Any value of the table, whatever the result is used for.
+      else checkClassValue(node.expression);
     } else if (ts.isCallExpression(node)) {
       checkCall(node, objectKeys);
     }

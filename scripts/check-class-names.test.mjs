@@ -63,6 +63,16 @@ const BAD = {
     "function A(c = `p${side}-2`) { return <div className={c} />; }",
   "destructured prop default":
     "function A({ c = `p${side}-2` }) { return <div className={c} />; }",
+  "slice on a parameter with an array default":
+    'function A(c = ["p-2"]) { return cn(c.slice(1)); }',
+  "slice on a prop with an array default":
+    'function A({ c = ["p-2"] }) { return cn(c.slice(1)); }',
+  "named member of an object":
+    'const o = { a: `p${side}-2`, b: "p-2" }; <div className={o.a} />',
+  "named member that comes from a spread":
+    "const base = { a: `p${side}-2` }; const o = { ...base }; <div className={o.a} />",
+  "named member read with a string key":
+    'const o = { a: `p${side}-2` }; <div className={o["a"]} />',
   "slice on a conditional that may be a string":
     'cn((x ? ["p-2"] : "m-2").slice(1))',
   "variable from an outer scope":
@@ -98,6 +108,12 @@ const GOOD = {
     '<div className={["p-2"].concat(["m-2"]).join(" ")} />',
   "array variable concat and slice":
     'const list = ["p-2", "m-2"]; cn(list.concat(["flex"]).slice(1));',
+  "class member of an object with other values":
+    'const o = { href: `/polls/${id}`, className: "p-2" }; <a className={o.className} />',
+  "class member of a parameter default":
+    'function A(id, o = { href: `/polls/${id}`, className: "p-2" }) { return <a className={o.className} />; }',
+  "objects that spread each other":
+    "const a = { ...b }; const b = { ...a }; <div className={a.x} />",
   "slice on a conditional array": 'cn((x ? ["p-2"] : ["m-1"]).slice(1))',
   "slice on a conditional with one array in both branches":
     'const a = ["p-2"]; cn((x ? a : a).slice(1));',
@@ -121,6 +137,15 @@ for (const [name, source] of Object.entries(GOOD)) {
     assert.deepEqual(findPartialClassNames(source, "example.tsx"), []);
   });
 }
+
+test("classifies a chain of shared arrays in linear time", () => {
+  const chain = Array.from(
+    { length: 200 },
+    (_, i) => `const a${i + 1} = x ? a${i} : a${i};`,
+  );
+  const source = `const a0 = ["p-2"]; ${chain.join(" ")} cn(a200.slice(1));`;
+  assert.deepEqual(findPartialClassNames(source, "example.tsx"), []);
+});
 
 test("reports the line of the token", () => {
   const [finding] = findPartialClassNames(
