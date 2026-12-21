@@ -81,7 +81,6 @@ async function PageContent({ params, searchParams }: PageProps) {
       loadInstanceBranding(),
       loadInstancePolicy(),
       loadOptionalInviteViewerAccess(urlId),
-      getTranslation("invite"),
       loadVoteComments(urlId),
     ]),
   );
@@ -109,7 +108,6 @@ async function PageContent({ params, searchParams }: PageProps) {
       instanceBranding,
       instancePolicy,
       viewerAccess,
-      { t },
       comments,
     ],
     footerLinks,
@@ -121,6 +119,7 @@ async function PageContent({ params, searchParams }: PageProps) {
   }
 
   const responder = await responderRead;
+  const { t } = await getTranslation("invite");
 
   // Attribution can be turned off per instance or per space.
   const hideAttribution =
