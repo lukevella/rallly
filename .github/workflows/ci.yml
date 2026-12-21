@@ -61,6 +61,11 @@ jobs:
       - name: Check User cascade relations are covered by the guest purge
         run: pnpm check:cascades
 
+      # The cn merge tables are compiled from packages/ui/cn.config.mjs. A
+      # stale file means the config or the cn version changed without them.
+      - name: Check the committed cn merge tables match the config
+        run: pnpm check:cn-tables
+
   unit-tests:
     name: Unit tests
     runs-on: ubuntu-latest

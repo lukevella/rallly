@@ -86,8 +86,10 @@ pnpm type-check           # Run TypeScript type checking
 pnpm check:structure      # Enforce the feature file vocabulary and no feature cycles
 pnpm check:cascades       # Fail on User cascade relations the deletion code does not account for
 pnpm check:locales        # Validate translations against their English source
+pnpm check:cn-tables      # Fail if the committed cn merge tables are stale
 
 # Utilities
+pnpm cn:build             # Compile the cn merge tables from packages/ui/cn.config.mjs (after a new @theme radius token or a cn upgrade)
 pnpm i18n:scan            # Scan for translation keys
 pnpm --filter @rallly/web i18n:sync   # Push changed English defaults into app.json (no root script)
 pnpm sherif               # Check package dependencies

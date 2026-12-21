@@ -7,6 +7,7 @@
   "scripts": {
     "check": "biome check .",
     "check:fix": "biome check . --write",
+    "cn:build": "cn build --full --config cn.config.mjs --out src/lib/cn-tables.ts",
     "ui:add": "npx shadcn-ui@latest add",
     "test:unit": "vitest run",
     "type-check": "tsc --noEmit"
