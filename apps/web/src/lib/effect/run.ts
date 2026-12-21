@@ -3,6 +3,7 @@ import "server-only";
 import type { Effect } from "effect";
 import { Cause, Exit } from "effect";
 import type { AppError } from "@/lib/errors/app-error";
+import type { Database } from "./db";
 import { DatabaseError } from "./db";
 import { runtime } from "./runtime";
 
@@ -12,10 +13,10 @@ import { runtime } from "./runtime";
  * callback inside a mutation (`after()`).
  *
  * The type is the contract: the caller has provided every feature layer
- * (`never` requirements) and folded every domain error with
- * `Effect.catchTags`, either into a return value it handles or into an
- * `AppError` for its error handler. A domain error the caller forgot to map
- * is a compile error, not a 500.
+ * (only `Database`, which the runtime carries, may be left) and folded every
+ * domain error with `Effect.catchTags`, either into a return value it handles
+ * or into an `AppError` for its error handler. A domain error the caller
+ * forgot to map is a compile error, not a 500.
  *
  * Failures reject the way the Promise code they replace threw: an `AppError`
  * as itself, a `DatabaseError` as its driver error, so `handleServerError`,
@@ -24,7 +25,7 @@ import { runtime } from "./runtime";
  * `DatabaseError` wrapper instead.
  */
 export async function runEffect<A>(
-  effect: Effect.Effect<A, AppError | DatabaseError>,
+  effect: Effect.Effect<A, AppError | DatabaseError, Database>,
 ) {
   const exit = await runtime.runPromiseExit(effect);
   if (Exit.isSuccess(exit)) {
