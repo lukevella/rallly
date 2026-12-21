@@ -1,0 +1,48 @@
+diff --git a/dist/build/templates/app-page-runtime.js b/dist/build/templates/app-page-runtime.js
+index 393c9ef1e93e87628f25ba89c765804283a88214..27eb3d54e84854f05de3ffe607cb963376c66c37 100644
+--- a/dist/build/templates/app-page-runtime.js
++++ b/dist/build/templates/app-page-runtime.js
+@@ -1258,14 +1258,11 @@ function createAppPageEntrypoint({ tree, page, pathname, require: __next_app_req
+                     const bootstrapScript = (0, _turbopackbootstrapscript.createTurbopackBootstrapScriptStreamForPage)(buildManifest, srcPage, (0, _getscriptnoncefromheader.getScriptNonceFromHeaders)(req.headers));
+                     if (bootstrapScript) result.push(bootstrapScript);
+                 };
+-                // Set the build ID header for RSC navigation requests when deploymentId is configured. This
+-                // corresponds with maybeAppendBuildIdToRSCPayload in app-render.tsx which omits the build ID
+-                // from the RSC payload when deploymentId is set (relying on this header instead). Server
+-                // actions are excluded here because action redirect responses get the deployment ID header
+-                // from the pre-fetched redirect target (via createRedirectRenderResult in action-handler.ts
+-                // which copies headers from the internal RSC fetch).
+-                // For static prerenders served from CDN, routes-manifest.json adds a header.
+-                if (isRSCRequest && !isPossibleServerAction && deploymentId) {
++                // Set the build ID header for RSC navigation and Server Action responses when deploymentId
++                // is configured. Without it a stale tab can't detect that a Server Action was handled by a
++                // different deployment. Redirect responses are excluded: they already carry the redirect
++                // target's own header. Backport of https://github.com/vercel/next.js/pull/102634
++                if (deploymentId && (isPossibleServerAction ? !res.getHeader('x-action-redirect') : isRSCRequest)) {
+                     res.setHeader(_constants1.NEXT_NAV_DEPLOYMENT_ID_HEADER, deploymentId);
+                 }
+                 if (isSSG && // We don't want to send a cache header for requests that contain dynamic
+diff --git a/dist/esm/build/templates/app-page-runtime.js b/dist/esm/build/templates/app-page-runtime.js
+index b28d926ad23b76fcf34963f3862ad9b76e42235f..6df17d608d4204a5452078f903d761cfe03b4a4e 100644
+--- a/dist/esm/build/templates/app-page-runtime.js
++++ b/dist/esm/build/templates/app-page-runtime.js
+@@ -1281,14 +1281,11 @@ export function createAppPageEntrypoint({ tree, page, pathname, require: __next_
+                     const bootstrapScript = createTurbopackBootstrapScriptStreamForPage(buildManifest, srcPage, getScriptNonceFromHeaders(req.headers));
+                     if (bootstrapScript) result.push(bootstrapScript);
+                 };
+-                // Set the build ID header for RSC navigation requests when deploymentId is configured. This
+-                // corresponds with maybeAppendBuildIdToRSCPayload in app-render.tsx which omits the build ID
+-                // from the RSC payload when deploymentId is set (relying on this header instead). Server
+-                // actions are excluded here because action redirect responses get the deployment ID header
+-                // from the pre-fetched redirect target (via createRedirectRenderResult in action-handler.ts
+-                // which copies headers from the internal RSC fetch).
+-                // For static prerenders served from CDN, routes-manifest.json adds a header.
+-                if (isRSCRequest && !isPossibleServerAction && deploymentId) {
++                // Set the build ID header for RSC navigation and Server Action responses when deploymentId
++                // is configured. Without it a stale tab can't detect that a Server Action was handled by a
++                // different deployment. Redirect responses are excluded: they already carry the redirect
++                // target's own header. Backport of https://github.com/vercel/next.js/pull/102634
++                if (deploymentId && (isPossibleServerAction ? !res.getHeader('x-action-redirect') : isRSCRequest)) {
+                     res.setHeader(NEXT_NAV_DEPLOYMENT_ID_HEADER, deploymentId);
+                 }
+                 if (isSSG && // We don't want to send a cache header for requests that contain dynamic
