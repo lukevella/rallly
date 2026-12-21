@@ -65,10 +65,6 @@ const PROMISE_MUTATION_ALLOWLIST = {
   "activity/mutations.ts": {
     recordPollActivities: JOINS_CALLER_TRANSACTION,
   },
-  "contact/group/mutations.ts": {
-    lockContactGroup: JOINS_CALLER_TRANSACTION,
-    joinContactGroup: JOINS_CALLER_TRANSACTION,
-  },
   "email-queue/mutations.ts": {
     queueEmails: JOINS_CALLER_TRANSACTION,
   },
