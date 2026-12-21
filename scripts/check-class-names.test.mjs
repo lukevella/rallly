@@ -42,6 +42,27 @@ const BAD = {
   "classList call": "el.classList.add(`p-${n}`);",
   "utility built outside a class position":
     "export const spacing = (n) => `gap-${n}`;",
+  "optional space between two tokens":
+    '<div className={`flex${active ? " " : ""}${extra}`} />',
+  "optional space inside a nested template":
+    '<div className={`flex${`${active ? " " : ""}${extra}`}`} />',
+  "computed key in an object spread": "cn({ ...{ [`p${side}-2`]: active } })",
+  "built value in a table spread":
+    "<div className={{ ...{ a: `p${side}-2` } }[key]} />",
+  "computed key in a class object variable":
+    "const flags = { [`p${side}-2`]: active }; cn(flags);",
+  "computed key in an object returned by a helper":
+    "const flags = (side) => ({ [`p${side}-2`]: true }); cn(flags(side));",
+  "table read through cn": "const t = { a: `p${side}-2` }; cn(t[key]);",
+  "object used as both a class object and a table":
+    "const t = { a: `p${side}-2` }; cn(t); cn(t.a);",
+  "built token inside an array concat": 'cn(["p-2"].concat([`p${side}-2`]))',
+  "slice on a class string": 'const c = "p-2 m-2"; cn(c.slice(0, 3));',
+  "concat on a self-referencing variable": "const a = a.concat(b); cn(a);",
+  "variable from an outer scope":
+    "const c = `p${side}-2`; function A() { return <div className={c} />; }",
+  "var declared in an inner block":
+    "function A() { if (x) { var c = `p${side}-2`; } return <div className={c} />; }",
 };
 
 const GOOD = {
@@ -65,6 +86,19 @@ const GOOD = {
   "multiline template": "<div className={`\n  flex\n  ${a}\n  ${b}\n`} />",
   "recursive helper":
     'const f = (n) => (n ? f(n - 1) : "p-2"); <div className={f(2)} />',
+  "adjacent optional classes":
+    '<div className={`flex${a ? " p-2" : ""}${b ? " m-2" : ""}`} />',
+  "array concat and join":
+    '<div className={["p-2"].concat(["m-2"]).join(" ")} />',
+  "array variable concat and slice":
+    'const list = ["p-2", "m-2"]; cn(list.concat(["flex"]).slice(1));',
+  "mapped array slice": "cn(items.map((i) => i.className).slice(0, 2))",
+  "class object variable with other values":
+    'const flags = { "p-2": id === `a${n}b` }; cn(flags);',
+  "same name in another function":
+    'function link(id) { const value = `/polls/${id}`; return value; } function A() { const value = "p-2"; return <div className={value} />; }',
+  "parameter that shadows a variable":
+    "const value = `/polls/${id}`; function A({ value }) { return <div className={value} />; }",
 };
 
 for (const [name, source] of Object.entries(BAD)) {
