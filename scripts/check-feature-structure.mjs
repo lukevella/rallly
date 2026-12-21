@@ -65,11 +65,6 @@ const PROMISE_MUTATION_ALLOWLIST = {
   "activity/mutations.ts": {
     recordPollActivities: JOINS_CALLER_TRANSACTION,
   },
-  "poll/invite/mutations.ts": {
-    findPendingPollInvite: JOINS_CALLER_TRANSACTION,
-    findPollInviteForParticipant: JOINS_CALLER_TRANSACTION,
-    attachParticipantToInvite: JOINS_CALLER_TRANSACTION,
-  },
   "poll/limit/mutations.ts": {
     countAdoptableOpenPolls:
       "A count read that pairs with reportAdoptionOverLimit. The file was out of scope for the migration (RAL-1821).",
