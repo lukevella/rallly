@@ -79,7 +79,12 @@ export function LeaveSpaceDialog({
           </DialogHeader>
           <form
             onSubmit={form.handleSubmit(async () => {
-              await onConfirm();
+              try {
+                await onConfirm();
+              } catch {
+                // The caller reports the error; keep what was typed.
+                return;
+              }
               form.reset();
             })}
           >

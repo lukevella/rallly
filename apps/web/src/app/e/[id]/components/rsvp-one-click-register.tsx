@@ -19,14 +19,18 @@ export function RsvpOneClickRegister({
   image?: string;
 }) {
   const router = useRouter();
-  const register = useSafeAction(registerForEventAction, {
-    onSuccess: ({ data }) => {
-      if (!data.ok) {
-        // If the event closed or filled up, the refreshed page says so.
-        router.refresh();
-      }
-    },
-  });
+  const register = useSafeAction(registerForEventAction);
+
+  const handleRegister = async () => {
+    const data = await register
+      .executeOrThrow({ eventId })
+      // useSafeAction reports the error
+      .catch(() => null);
+    if (data && !data.ok) {
+      // If the event closed or filled up, the refreshed page says so.
+      router.refresh();
+    }
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -41,9 +45,7 @@ export function RsvpOneClickRegister({
         size="lg"
         variant="primary"
         loading={register.isPending}
-        onClick={() => {
-          register.execute({ eventId });
-        }}
+        onClick={handleRegister}
       >
         <Trans i18nKey="rsvpOneClickRegister" defaults="One-click register" />
       </Button>

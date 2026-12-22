@@ -48,14 +48,18 @@ export function PollAdminMenu() {
   const reopenScheduledDialog = useDialog();
   // These pages are server rendered; the action refreshes them, so a
   // status change shows.
-  const reopenPoll = useSafeAction(reopenPollAction, {
-    onSuccess: ({ data: res }) => {
-      const refusal = res && getOpenPollLimitRefusal(res);
-      if (refusal) {
-        showOpenPollLimit("reopen", refusal.usage);
-      }
-    },
-  });
+  const reopenPoll = useSafeAction(reopenPollAction);
+
+  const handleReopen = async () => {
+    const res = await reopenPoll
+      .executeOrThrow({ pollId: poll.id })
+      // useSafeAction reports the error
+      .catch(() => null);
+    const refusal = res && getOpenPollLimitRefusal(res);
+    if (refusal) {
+      showOpenPollLimit("reopen", refusal.usage);
+    }
+  };
 
   return (
     <>
@@ -131,9 +135,7 @@ export function PollAdminMenu() {
             </DropdownMenuItem>
           ) : null}
           {poll.status === "closed" ? (
-            <DropdownMenuItem
-              onClick={() => reopenPoll.execute({ pollId: poll.id })}
-            >
+            <DropdownMenuItem onClick={handleReopen}>
               <PlayIcon />
               <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
             </DropdownMenuItem>

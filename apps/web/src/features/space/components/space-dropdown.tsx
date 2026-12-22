@@ -21,6 +21,7 @@ import {
   UserPlusIcon,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { isNavigationError } from "next-safe-action";
 import React from "react";
 import { Link } from "@/components/link";
 import { setActiveSpaceAction } from "@/features/space/actions";
@@ -46,9 +47,7 @@ export function SpaceDropdown({
   const pathname = usePathname();
   const [pendingSpaceId, setPendingSpaceId] = React.useState<string>();
 
-  const setActiveSpace = useSafeAction(setActiveSpaceAction, {
-    onError: () => setPendingSpaceId(undefined),
-  });
+  const setActiveSpace = useSafeAction(setActiveSpaceAction);
   const newSpaceDialog = useDialog();
 
   const pendingSpace = spaces.find((space) => space.id === pendingSpaceId);
@@ -100,17 +99,25 @@ export function SpaceDropdown({
             </DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={selectedSpaceId}
-              onValueChange={(value) => {
+              onValueChange={async (value) => {
                 if (value === selectedSpaceId) return;
                 setPendingSpaceId(value);
-                // A poll belongs to the space it was opened in, so leaving
-                // it for another space lands on that space's poll list.
-                setActiveSpace.execute({
-                  spaceId: value,
-                  redirectTo: /\/polls\/[^/]+/.test(pathname)
-                    ? "/polls"
-                    : undefined,
-                });
+                try {
+                  // A poll belongs to the space it was opened in, so leaving
+                  // it for another space lands on that space's poll list.
+                  await setActiveSpace.executeOrThrow({
+                    spaceId: value,
+                    redirectTo: /\/polls\/[^/]+/.test(pathname)
+                      ? "/polls"
+                      : undefined,
+                  });
+                } catch (error) {
+                  // useSafeAction reports the error. A redirect is the
+                  // switch going ahead, so the pending space stays shown.
+                  if (!isNavigationError(error)) {
+                    setPendingSpaceId(undefined);
+                  }
+                }
               }}
             >
               {spaces.map((space) => (

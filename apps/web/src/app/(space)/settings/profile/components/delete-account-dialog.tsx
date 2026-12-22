@@ -15,6 +15,7 @@ import {
 import { Form, FormField, FormItem, FormMessage } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
 import { useForm } from "react-hook-form";
+import { useOpenSession } from "@/components/use-open-session";
 import { ACCOUNT_DELETION_GRACE_DAYS } from "@/features/user/account-deletion/constants";
 import { useAuthedUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -43,11 +44,21 @@ function ScheduleAccountDeletionDialog({
   summary?: React.ReactNode;
 }) {
   const dialog = useDialog();
-  const scheduleAccountDeletion = useSafeAction(scheduleAccountDeletionAction, {
-    onSuccess: () => {
+  const scheduleAccountDeletion = useSafeAction(scheduleAccountDeletionAction);
+  const beginDialogSession = useOpenSession(dialog.dialogProps.open);
+
+  const handleSchedule = async () => {
+    const session = beginDialogSession();
+    try {
+      await scheduleAccountDeletion.executeOrThrow();
+    } catch {
+      // useSafeAction reports the error
+      return;
+    }
+    if (session.isCurrent()) {
       dialog.dismiss();
-    },
-  });
+    }
+  };
 
   return (
     <Dialog {...dialog.dialogProps}>
@@ -90,7 +101,7 @@ function ScheduleAccountDeletionDialog({
           <Button
             variant="destructive"
             loading={scheduleAccountDeletion.isPending}
-            onClick={() => scheduleAccountDeletion.execute()}
+            onClick={handleSchedule}
           >
             <Trans i18nKey="deleteAccount" defaults="Delete account" />
           </Button>

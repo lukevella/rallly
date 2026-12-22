@@ -76,13 +76,19 @@ export function ProPlanCard({
   const cancelPlanDialog = useDialog();
   const openPaymentMethodUpdate = useSafeAction(openPaymentMethodUpdateAction);
   const switchToYearlyMutation = useSafeAction(switchToYearlyAction);
-  const resumePlan = useSafeAction(resumePlanAction, {
-    onSuccess: () => {
-      toast.success(
-        t("planResumedToast", { defaultValue: "Your plan will renew" }),
-      );
-    },
-  });
+  const resumePlan = useSafeAction(resumePlanAction);
+
+  const handleResumePlan = async () => {
+    try {
+      await resumePlan.executeOrThrow();
+    } catch {
+      // useSafeAction reports the error
+      return;
+    }
+    toast.success(
+      t("planResumedToast", { defaultValue: "Your plan will renew" }),
+    );
+  };
 
   const formatCurrency = (minorUnitAmount: number) =>
     formatMinorUnitAmount({ amount: minorUnitAmount, currency, locale });
@@ -182,10 +188,7 @@ export function ProPlanCard({
         <PlanCardActions>
           {endsAtPeriodEnd ? (
             canResume ? (
-              <Button
-                loading={resumePlan.isPending}
-                onClick={() => resumePlan.execute()}
-              >
+              <Button loading={resumePlan.isPending} onClick={handleResumePlan}>
                 <Trans i18nKey="resumePlan" defaults="Resume plan" />
               </Button>
             ) : null

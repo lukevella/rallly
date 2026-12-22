@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@rallly/ui/dialog";
+import { useOpenSession } from "@/components/use-open-session";
 import { closePollAction } from "@/features/poll/actions";
 import { Trans } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
@@ -19,9 +20,21 @@ export function ClosePollDialog({
   ...props
 }: DialogProps & { pollId: string }) {
   // The action refreshes the server rendered page, so the new status shows.
-  const closePoll = useSafeAction(closePollAction, {
-    onSuccess: () => props.onOpenChange?.(false),
-  });
+  const closePoll = useSafeAction(closePollAction);
+  const beginDialogSession = useOpenSession(props.open ?? false);
+
+  const handleClose = async () => {
+    const session = beginDialogSession();
+    try {
+      await closePoll.executeOrThrow({ pollId });
+    } catch {
+      // useSafeAction reports the error
+      return;
+    }
+    if (session.isCurrent()) {
+      props.onOpenChange?.(false);
+    }
+  };
   return (
     <Dialog {...props}>
       <DialogContent>
@@ -43,7 +56,7 @@ export function ClosePollDialog({
           <Button
             variant="primary"
             loading={closePoll.isPending}
-            onClick={() => closePoll.execute({ pollId })}
+            onClick={handleClose}
           >
             <Trans i18nKey="closePollDialogConfirm" defaults="Close poll" />
           </Button>

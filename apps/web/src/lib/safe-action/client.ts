@@ -1,9 +1,6 @@
 "use client";
 import { isNavigationError } from "next-safe-action";
-import type {
-  HookBaseOptions,
-  SingleInputActionFn,
-} from "next-safe-action/hooks";
+import type { SingleInputActionFn } from "next-safe-action/hooks";
 import { useAction } from "next-safe-action/hooks";
 import React from "react";
 import { useErrorToast } from "@/lib/errors/error-toast";
@@ -62,31 +59,31 @@ export function isActionFailedError(
  *   silent: the form that sent the input reports the first, Next.js
  *   handles the second.
  *
- * Reporting happens when the request settles, not in a callback, so the
- * toast shows even when the component unmounted meanwhile (a dialog that
- * closed). After a successful action the tRPC queries of the space routes,
- * if mounted, are refetched, since the action may have changed what they
- * show.
+ * Reporting happens when the request settles, so the toast shows even when
+ * the component unmounted meanwhile (a dialog that closed). After a
+ * successful action the tRPC queries of the space routes, if mounted, are
+ * refetched, since the action may have changed what they show.
  *
- * Besides what `useAction` returns, `executeOrThrow` resolves with the
- * action's data and rejects with `ActionFailedError` (or the thrown error),
- * for callers that sequence steps with `await`.
+ * The rule for call sites: react to an action in the event handler that
+ * starts it, after `await executeOrThrow(...)` (or `executeAsync`). The hook
+ * takes no callbacks on purpose. `useAction` runs callbacks from an effect,
+ * so they never run once the component has unmounted, and an action's
+ * refresh often unmounts the component that started it. Use `execute` only
+ * when nothing reacts to the result.
  *
- * A thrown error reaches the caller only through the hook's state,
- * `onError` (`thrownError`) and the `executeAsync`/`executeOrThrow`
- * rejection, never as an unhandled rejection (next-safe-action 8.7.2 and
- * later). So it does not reach Sentry: the network error toast is the only
- * report. A caller of `executeOrThrow` must handle the rejection.
+ * `executeOrThrow` resolves with the action's data and rejects with
+ * `ActionFailedError` (a server error or validation errors) or the thrown
+ * error. The error toast has already shown by then. Catch the rejection in
+ * every handler: an uncaught one is an unhandled rejection. A handler that
+ * runs after its component may have closed must not touch a component
+ * that opened since.
  */
 export function useSafeAction<
   ServerError,
   Schema extends ActionSchema,
   ShapedErrors,
   Data,
->(
-  action: SingleInputActionFn<ServerError, Schema, ShapedErrors, Data>,
-  options?: HookBaseOptions<ServerError, Schema, ShapedErrors, Data>,
-) {
+>(action: SingleInputActionFn<ServerError, Schema, ShapedErrors, Data>) {
   const { showErrorToast, showNetworkErrorToast } = useErrorToast();
 
   const reportedAction = React.useCallback<typeof action>(
@@ -114,7 +111,7 @@ export function useSafeAction<
     [action, showErrorToast, showNetworkErrorToast],
   );
 
-  const handle = useAction(reportedAction, options);
+  const handle = useAction(reportedAction);
   const { executeAsync } = handle;
 
   const executeOrThrow = React.useCallback(

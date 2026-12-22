@@ -21,6 +21,7 @@ import {
 import { Textarea } from "@rallly/ui/textarea";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
+import { useOpenSession } from "@/components/use-open-session";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 import { banUserAction } from "../actions";
@@ -58,11 +59,8 @@ export function BanUserDialog({
     },
   });
 
-  const banUser = useSafeAction(banUserAction, {
-    onSuccess: () => {
-      onOpenChange(false);
-    },
-  });
+  const banUser = useSafeAction(banUserAction);
+  const beginDialogSession = useOpenSession(open);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -84,11 +82,20 @@ export function BanUserDialog({
         </DialogHeader>
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit((data) => {
-              banUser.execute({
-                userId,
-                reason: data.reason || undefined,
-              });
+            onSubmit={form.handleSubmit(async (data) => {
+              const session = beginDialogSession();
+              try {
+                await banUser.executeOrThrow({
+                  userId,
+                  reason: data.reason || undefined,
+                });
+              } catch {
+                // useSafeAction reports the error
+                return;
+              }
+              if (session.isCurrent()) {
+                onOpenChange(false);
+              }
             })}
           >
             <FormField

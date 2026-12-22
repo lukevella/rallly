@@ -58,12 +58,7 @@ export function FooterLinksField({
     },
   });
 
-  const updateFooterLinks = useSafeAction(updateFooterLinksAction, {
-    onSuccess: ({ input }) => {
-      form.reset(input);
-      toast.success(t("saved", { defaultValue: "Saved" }));
-    },
-  });
+  const updateFooterLinks = useSafeAction(updateFooterLinksAction);
 
   const { fields, append, remove } = useFieldArray({
     control: form.control,
@@ -73,8 +68,15 @@ export function FooterLinksField({
   return (
     <form
       className="space-y-4"
-      onSubmit={form.handleSubmit((data) => {
-        updateFooterLinks.execute(data);
+      onSubmit={form.handleSubmit(async (data) => {
+        try {
+          await updateFooterLinks.executeOrThrow(data);
+        } catch {
+          // useSafeAction reports the error
+          return;
+        }
+        form.reset(data);
+        toast.success(t("saved", { defaultValue: "Saved" }));
       })}
     >
       {fields.length > 0 ? (

@@ -142,74 +142,94 @@ export function InviteMemberForm({
     resolver: zodResolver(formSchema),
   });
 
-  const inviteMember = useSafeAction(inviteMemberAction, {
-    onSuccess: ({ data }) => {
-      if (data.ok) {
-        switch (data.code) {
-          case "INVITE_SENT":
-            toast.success(
-              t("inviteSent", {
-                defaultValue: "Invitation sent",
-              }),
-            );
-            form.reset();
-            break;
-          case "INVITE_UPDATED":
-            toast.success(
-              t("inviteUpdated", {
-                defaultValue: "Invitation updated with new role",
-              }),
-            );
-            form.reset();
-            break;
-        }
-        onSuccess?.();
-      } else {
-        switch (data.reason) {
-          case "ALREADY_MEMBER":
-            form.setError("email", {
-              type: "manual",
-              message: t("alreadyMember", {
-                defaultValue: "This person is already a member of this space",
-              }),
-            });
-            break;
-          case "INVITE_PENDING":
-            form.setError("email", {
-              type: "manual",
-              message: t("invitePending", {
-                defaultValue:
-                  "An invitation has already been sent to this email address",
-              }),
-            });
-            break;
-          case "NOT_ENOUGH_SEATS":
-            form.setError("root", {
-              type: "manual",
-              message: t("inviteNotEnoughSeats", {
-                defaultValue:
-                  "There are not enough seats available to send this invite",
-              }),
-            });
-            break;
-          case "INVITE_FAILED":
-            form.setError("root", {
-              type: "manual",
-              message: t("inviteFailed", {
-                defaultValue: "Failed to send invitation",
-              }),
-            });
-            break;
-        }
+  const inviteMember = useSafeAction(inviteMemberAction);
+
+  // False once this form unmounts (the dialog closed). An invite that settles
+  // after that must not call onSuccess: it would close the dialog the owner
+  // reopened since.
+  const isMounted = React.useRef(true);
+  React.useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
+  const handleInvite = async (
+    input: Parameters<typeof inviteMember.executeOrThrow>[0],
+  ) => {
+    let data: Awaited<ReturnType<typeof inviteMember.executeOrThrow>>;
+    try {
+      data = await inviteMember.executeOrThrow(input);
+    } catch {
+      // useSafeAction reports the error
+      return;
+    }
+    if (data.ok) {
+      switch (data.code) {
+        case "INVITE_SENT":
+          toast.success(
+            t("inviteSent", {
+              defaultValue: "Invitation sent",
+            }),
+          );
+          form.reset();
+          break;
+        case "INVITE_UPDATED":
+          toast.success(
+            t("inviteUpdated", {
+              defaultValue: "Invitation updated with new role",
+            }),
+          );
+          form.reset();
+          break;
       }
-    },
-  });
+      if (isMounted.current) {
+        onSuccess?.();
+      }
+    } else {
+      switch (data.reason) {
+        case "ALREADY_MEMBER":
+          form.setError("email", {
+            type: "manual",
+            message: t("alreadyMember", {
+              defaultValue: "This person is already a member of this space",
+            }),
+          });
+          break;
+        case "INVITE_PENDING":
+          form.setError("email", {
+            type: "manual",
+            message: t("invitePending", {
+              defaultValue:
+                "An invitation has already been sent to this email address",
+            }),
+          });
+          break;
+        case "NOT_ENOUGH_SEATS":
+          form.setError("root", {
+            type: "manual",
+            message: t("inviteNotEnoughSeats", {
+              defaultValue:
+                "There are not enough seats available to send this invite",
+            }),
+          });
+          break;
+        case "INVITE_FAILED":
+          form.setError("root", {
+            type: "manual",
+            message: t("inviteFailed", {
+              defaultValue: "Failed to send invitation",
+            }),
+          });
+          break;
+      }
+    }
+  };
+
   return (
     <Form {...form}>
-      <form
-        className="grid gap-4"
-        onSubmit={form.handleSubmit((data) => inviteMember.execute(data))}
-      >
+      <form className="grid gap-4" onSubmit={form.handleSubmit(handleInvite)}>
         <div className="space-y-4">
           <FormField
             control={form.control}

@@ -21,13 +21,17 @@ export function MutePollForm({
   initialMuted: boolean;
 }) {
   const [muted, setMuted] = React.useState(initialMuted);
-  const unsubscribe = useSafeAction(unsubscribeWithTokenAction, {
-    onSuccess: ({ data }) => {
-      if (data.ok) {
-        setMuted(true);
-      }
-    },
-  });
+  const unsubscribe = useSafeAction(unsubscribeWithTokenAction);
+
+  const handleUnsubscribe = async () => {
+    const data = await unsubscribe
+      .executeOrThrow({ token })
+      // useSafeAction reports the error
+      .catch(() => null);
+    if (data?.ok) {
+      setMuted(true);
+    }
+  };
 
   if (muted) {
     return (
@@ -85,7 +89,7 @@ export function MutePollForm({
         <Button
           variant="primary"
           loading={unsubscribe.isPending}
-          onClick={() => unsubscribe.execute({ token })}
+          onClick={handleUnsubscribe}
         >
           <Trans i18nKey="muteNotifications" defaults="Mute notifications" />
         </Button>

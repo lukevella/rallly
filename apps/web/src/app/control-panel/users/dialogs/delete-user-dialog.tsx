@@ -22,6 +22,7 @@ import {
 import { Input } from "@rallly/ui/input";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
+import { useOpenSession } from "@/components/use-open-session";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 import { deleteUserAction } from "../actions";
@@ -58,11 +59,8 @@ export function DeleteUserDialog({
     },
   });
 
-  const deleteUser = useSafeAction(deleteUserAction, {
-    onSuccess: () => {
-      onOpenChange(false);
-    },
-  });
+  const deleteUser = useSafeAction(deleteUserAction);
+  const beginDialogSession = useOpenSession(open);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -80,8 +78,17 @@ export function DeleteUserDialog({
         </DialogHeader>
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit(() => {
-              deleteUser.execute({ userId });
+            onSubmit={form.handleSubmit(async () => {
+              const session = beginDialogSession();
+              try {
+                await deleteUser.executeOrThrow({ userId });
+              } catch {
+                // useSafeAction reports the error
+                return;
+              }
+              if (session.isCurrent()) {
+                onOpenChange(false);
+              }
             })}
           >
             <FormField

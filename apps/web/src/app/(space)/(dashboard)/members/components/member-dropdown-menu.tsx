@@ -41,21 +41,23 @@ export function MemberDropdownMenu({
   const removeMemberDialog = useDialog();
   const { t } = useTranslation();
   const removeMember = useSafeAction(removeMemberAction);
-  const changeMemberRole = useSafeAction(changeMemberRoleAction, {
-    onSuccess: () => {
-      toast.success(
-        t("roleChangedSuccess", {
-          defaultValue: "Role changed successfully",
-        }),
-      );
-    },
-  });
+  const changeMemberRole = useSafeAction(changeMemberRoleAction);
 
-  const handleRoleChange = (newRole: MemberRole) => {
-    changeMemberRole.execute({
-      memberId: member.id,
-      role: newRole,
-    });
+  const handleRoleChange = async (newRole: MemberRole) => {
+    try {
+      await changeMemberRole.executeOrThrow({
+        memberId: member.id,
+        role: newRole,
+      });
+    } catch {
+      // useSafeAction reports the error
+      return;
+    }
+    toast.success(
+      t("roleChangedSuccess", {
+        defaultValue: "Role changed successfully",
+      }),
+    );
   };
 
   return (

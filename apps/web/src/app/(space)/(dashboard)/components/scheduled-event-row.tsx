@@ -26,6 +26,7 @@ import { shortUrl } from "@rallly/utils/absolute-url";
 import { CalendarPlusIcon, MoreHorizontalIcon } from "lucide-react";
 import React from "react";
 import { CopyLinkButton } from "@/components/copy-link-button";
+import { useOpenSession } from "@/components/use-open-session";
 import { AddToCalendarMenuItems } from "@/features/calendars/components/add-to-calendar-menu-items";
 import { NotifyCancellationField } from "@/features/scheduled-event/components/notify-cancellation-field";
 import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
@@ -56,11 +57,21 @@ export function ScheduledEventRowActions({
   const dialog = useDialog();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   // The action refreshes the server rendered events list.
-  const cancelEvent = useSafeAction(cancelScheduledEventAction, {
-    onSuccess: () => {
+  const cancelEvent = useSafeAction(cancelScheduledEventAction);
+  const beginDialogSession = useOpenSession(dialog.dialogProps.open);
+
+  const handleCancelEvent = async () => {
+    const session = beginDialogSession();
+    try {
+      await cancelEvent.executeOrThrow({ eventId, notifyParticipants });
+    } catch {
+      // useSafeAction reports the error
+      return;
+    }
+    if (session.isCurrent()) {
       dialog.dismiss();
-    },
-  });
+    }
+  };
 
   return (
     <div className="relative z-10 flex items-center gap-x-1">
@@ -132,12 +143,7 @@ export function ScheduledEventRowActions({
             <Button
               variant="destructive"
               loading={cancelEvent.isPending}
-              onClick={() =>
-                cancelEvent.execute({
-                  eventId,
-                  notifyParticipants,
-                })
-              }
+              onClick={handleCancelEvent}
             >
               <Trans i18nKey="cancelEvent" defaults="Cancel event" />
             </Button>

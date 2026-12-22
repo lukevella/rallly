@@ -19,20 +19,22 @@ export function PrimaryColorField({
   "aria-labelledby"?: string;
 }) {
   const { t } = useTranslation();
-  const updateBranding = useSafeAction(updateBrandingSettingsAction, {
-    onSuccess: () => {
-      toast.success(t("saved", { defaultValue: "Saved" }));
-    },
-  });
+  const updateBranding = useSafeAction(updateBrandingSettingsAction);
   const [color, setColor] = React.useState(defaultValue);
   const isDirty = color.toLowerCase() !== defaultValue.toLowerCase();
 
-  const handleSave = () => {
-    updateBranding.execute(
-      field === "primaryColor"
-        ? { primaryColor: color }
-        : { primaryColorDark: color },
-    );
+  const handleSave = async () => {
+    try {
+      await updateBranding.executeOrThrow(
+        field === "primaryColor"
+          ? { primaryColor: color }
+          : { primaryColorDark: color },
+      );
+    } catch {
+      // useSafeAction reports the error
+      return;
+    }
+    toast.success(t("saved", { defaultValue: "Saved" }));
   };
 
   return (

@@ -149,19 +149,21 @@ function EventDateText({
 
 function ReopenButton({ pollId }: { pollId: string }) {
   // The action refreshes the server rendered page, so the new status shows.
-  const reopenPoll = useSafeAction(reopenPollAction, {
-    onSuccess: ({ data: res }) => {
-      const refusal = res && getOpenPollLimitRefusal(res);
-      if (refusal) {
-        showOpenPollLimit("reopen", refusal.usage);
-      }
-    },
-  });
+  const reopenPoll = useSafeAction(reopenPollAction);
+
+  const handleReopen = async () => {
+    const res = await reopenPoll
+      .executeOrThrow({ pollId })
+      // useSafeAction reports the error
+      .catch(() => null);
+    const refusal = res && getOpenPollLimitRefusal(res);
+    if (refusal) {
+      showOpenPollLimit("reopen", refusal.usage);
+    }
+  };
+
   return (
-    <Button
-      loading={reopenPoll.isPending}
-      onClick={() => reopenPoll.execute({ pollId })}
-    >
+    <Button loading={reopenPoll.isPending} onClick={handleReopen}>
       <PlayIcon data-icon="inline-start" aria-hidden="true" />
       <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
     </Button>

@@ -24,17 +24,12 @@ type Action = SingleInputActionFn<
   string
 >;
 
-function renderAction(
-  action: Action,
-  options?: Parameters<
-    typeof useSafeAction<string, undefined, { _errors: string[] }, string>
-  >[1],
-) {
-  return renderHook(() => useSafeAction(action, options));
+function renderAction(action: Action) {
+  return renderHook(() => useSafeAction(action));
 }
 
 // Every rejection nobody handled during a test. A failed request must reach
-// the caller only through the hook's state, onError and executeAsync.
+// the caller only through the hook's state and the executeAsync rejection.
 const unhandledRejections: unknown[] = [];
 const recordUnhandledRejection = (reason: unknown) => {
   unhandledRejections.push(reason);
@@ -78,20 +73,13 @@ test("offers to sign out on an invalid session", async () => {
   );
 });
 
-test("reports a rejected execute through onError, not an unhandled rejection", async () => {
+test("reports a rejected execute in the hook state, not as an unhandled rejection", async () => {
   const failure = new TypeError("Failed to fetch");
-  const onError = vi.fn();
-  const { result } = renderAction(() => Promise.reject(failure), { onError });
+  const { result } = renderAction(() => Promise.reject(failure));
   act(() => result.current.execute());
-  await waitFor(() => expect(onError).toHaveBeenCalledOnce());
+  await waitFor(() => expect(result.current.hasErrored).toBe(true));
   await flushUnhandledRejections();
 
-  expect(onError).toHaveBeenCalledWith(
-    expect.objectContaining({
-      error: expect.objectContaining({ thrownError: failure }),
-    }),
-  );
-  expect(result.current.hasErrored).toBe(true);
   expect(toastError).toHaveBeenCalledWith(
     "Unable to reach the server. Please check your connection and try again.",
     { id: "network-error" },
@@ -101,14 +89,13 @@ test("reports a rejected execute through onError, not an unhandled rejection", a
 
 test("rejects executeOrThrow with the thrown error, and nothing else", async () => {
   const failure = new TypeError("Failed to fetch");
-  const onError = vi.fn();
-  const { result } = renderAction(() => Promise.reject(failure), { onError });
+  const { result } = renderAction(() => Promise.reject(failure));
   await act(() =>
     expect(result.current.executeOrThrow()).rejects.toBe(failure),
   );
-  await waitFor(() => expect(onError).toHaveBeenCalledOnce());
   await flushUnhandledRejections();
 
+  expect(result.current.hasErrored).toBe(true);
   expect(toastError).toHaveBeenCalledOnce();
   expect(toastError).toHaveBeenCalledWith(
     "Unable to reach the server. Please check your connection and try again.",

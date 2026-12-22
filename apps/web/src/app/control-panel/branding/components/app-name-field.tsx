@@ -27,17 +27,19 @@ export function AppNameField({
     },
   });
 
-  const updateBranding = useSafeAction(updateBrandingSettingsAction, {
-    onSuccess: ({ input }) => {
-      form.reset(input);
-      toast.success(t("saved", { defaultValue: "Saved" }));
-    },
-  });
+  const updateBranding = useSafeAction(updateBrandingSettingsAction);
 
   return (
     <form
-      onSubmit={form.handleSubmit((data) => {
-        updateBranding.execute(data);
+      onSubmit={form.handleSubmit(async (data) => {
+        try {
+          await updateBranding.executeOrThrow(data);
+        } catch {
+          // useSafeAction reports the error
+          return;
+        }
+        form.reset(data);
+        toast.success(t("saved", { defaultValue: "Saved" }));
       })}
     >
       <Controller
