@@ -29,6 +29,7 @@
   "ballotHidePastTimes": "Piilota menneet ajat",
   "ballotShowBreakdown": "{count} sopii, näytä vastaajat",
   "ballotShowPastTimes": "Näytä menneet ajat",
+  "ballotTapAgainHint": "Napauta uudelleen valitaksesi Tarvittaessa",
   "ballotVotePickerAnswer": "Vastauksesi: {answer}",
   "ballotVotePickerNoAnswer": "Ei vastausta",
   "cancel": "Peruuta",

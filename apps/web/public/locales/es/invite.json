@@ -29,6 +29,7 @@
   "ballotHidePastTimes": "Ocultar horarios pasados",
   "ballotShowBreakdown": "{count} disponibles, mostrar quién ha respondido",
   "ballotShowPastTimes": "Mostrar horarios pasados",
+  "ballotTapAgainHint": "Toca de nuevo para indicar «Si es necesario»",
   "ballotVotePickerAnswer": "Tu respuesta: {answer}",
   "ballotVotePickerNoAnswer": "Sin responder",
   "cancel": "Cancelar",

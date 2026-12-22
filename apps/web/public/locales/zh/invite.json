@@ -29,6 +29,7 @@
   "ballotHidePastTimes": "隐藏过去的时间",
   "ballotShowBreakdown": "{count} 个可用，查看回答者",
   "ballotShowPastTimes": "显示过去的时间",
+  "ballotTapAgainHint": "再次点击选择“如果需要”",
   "ballotVotePickerAnswer": "您的回答：{answer}",
   "ballotVotePickerNoAnswer": "未回答",
   "cancel": "取消",
