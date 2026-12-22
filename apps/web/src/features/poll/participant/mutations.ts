@@ -1,7 +1,6 @@
 import "server-only";
 
 import type { VoteType } from "@rallly/database";
-import { prisma } from "@rallly/database";
 import { generateAccessToken } from "@rallly/utils/nanoid";
 import { Clock, Data, Effect } from "effect";
 import { recordPollActivities } from "@/features/activity/mutations";
@@ -13,7 +12,7 @@ import {
 } from "@/features/poll/invite/mutations";
 import { revalidatePollPages } from "@/features/poll/mutations";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
-import { fromPrisma, Transaction, transaction } from "@/lib/effect/db";
+import { query, transaction, txQuery } from "@/lib/effect/db";
 
 type WriteRefusal = "notFound" | "closed" | "full" | "tentativeVotesNotAllowed";
 
@@ -39,10 +38,8 @@ const lockOpenPoll = Effect.fnUntraced(function* (
   pollId: string,
   votes: { type: VoteType }[],
 ) {
-  const tx = yield* Transaction;
-
-  const [poll] = yield* fromPrisma(
-    () => tx.$queryRaw<
+  const [poll] = yield* txQuery(
+    (tx) => tx.$queryRaw<
       { status: string; deleted: boolean; allow_tentative_votes: boolean }[]
     >`
     SELECT status, deleted, allow_tentative_votes
@@ -80,9 +77,7 @@ const assertParticipantInPoll = Effect.fnUntraced(function* (
   participantId: string,
   pollId: string,
 ) {
-  const tx = yield* Transaction;
-
-  const participant = yield* fromPrisma(() =>
+  const participant = yield* txQuery((tx) =>
     tx.participant.findFirst({
       where: { id: participantId, pollId },
       select: { id: true },
@@ -95,9 +90,7 @@ const assertParticipantInPoll = Effect.fnUntraced(function* (
 });
 
 const listValidOptionIds = Effect.fnUntraced(function* (pollId: string) {
-  const tx = yield* Transaction;
-
-  const options = yield* fromPrisma(() =>
+  const options = yield* txQuery((tx) =>
     tx.option.findMany({
       where: { pollId },
       select: { id: true },
@@ -128,8 +121,8 @@ export const addParticipant = Effect.fn("poll.participant.addParticipant")(
     token?: string;
     votes: { optionId: string; type: VoteType }[];
   }) {
-    const poll = yield* fromPrisma(() =>
-      prisma.poll.findUnique({
+    const poll = yield* query((db) =>
+      db.poll.findUnique({
         where: { id: pollId },
         select: {
           user: { select: { banned: true } },
@@ -145,8 +138,6 @@ export const addParticipant = Effect.fn("poll.participant.addParticipant")(
 
     const result = yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
         const validOptionIds = yield* listValidOptionIds(pollId);
         const validVotes = votes.filter(({ optionId }) =>
           validOptionIds.has(optionId),
@@ -155,7 +146,7 @@ export const addParticipant = Effect.fn("poll.participant.addParticipant")(
         yield* lockOpenPoll(pollId, validVotes);
 
         // Counted under the lock so two responses cannot both pass at the cap.
-        const participantCount = yield* fromPrisma(() =>
+        const participantCount = yield* txQuery((tx) =>
           tx.participant.count({
             where: { pollId },
           }),
@@ -172,7 +163,7 @@ export const addParticipant = Effect.fn("poll.participant.addParticipant")(
           : null;
         const editToken = invite?.token ?? generateAccessToken();
 
-        const participant = yield* fromPrisma(() =>
+        const participant = yield* txQuery((tx) =>
           tx.participant.create({
             data: {
               pollId,
@@ -283,12 +274,10 @@ export const updateParticipantVotes = Effect.fn(
   }) {
     yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
         yield* lockOpenPoll(pollId, votes);
         yield* assertParticipantInPoll(participantId, pollId);
 
-        yield* fromPrisma(() =>
+        yield* txQuery((tx) =>
           tx.vote.deleteMany({ where: { participantId } }),
         );
 
@@ -297,7 +286,7 @@ export const updateParticipantVotes = Effect.fn(
           validOptionIds.has(optionId),
         );
 
-        yield* fromPrisma(() =>
+        yield* txQuery((tx) =>
           tx.vote.createMany({
             data: validVotes.map(({ optionId, type }) => ({
               optionId,
@@ -315,7 +304,7 @@ export const updateParticipantVotes = Effect.fn(
         // Bump `updatedAt` so it reflects this vote change; the poll cleanup
         // job uses it to detect recent activity. An empty `data: {}` update is
         // a no-op for `@updatedAt`, so set it explicitly.
-        const participant = yield* fromPrisma(() =>
+        const participant = yield* txQuery((tx) =>
           tx.participant.update({
             where: { id: participantId },
             data: { updatedAt },
@@ -368,12 +357,10 @@ export const renameParticipant = Effect.fn(
   }) {
     yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
         yield* lockOpenPoll(pollId, []);
         yield* assertParticipantInPoll(participantId, pollId);
 
-        yield* fromPrisma(() =>
+        yield* txQuery((tx) =>
           tx.participant.update({
             where: { id: participantId },
             data: { name },
@@ -424,13 +411,11 @@ export const deleteParticipant = Effect.fn(
   }) {
     yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
         yield* lockOpenPoll(pollId, []);
 
         // Snapshot before the delete: the activity payload is the historical
         // record of the removed response, so it carries the name and votes.
-        const snapshot = yield* fromPrisma(() =>
+        const snapshot = yield* txQuery((tx) =>
           tx.participant.findFirst({
             where: { id: participantId, pollId },
             select: {
@@ -456,7 +441,7 @@ export const deleteParticipant = Effect.fn(
         // pending, and the response frees the token it took from that invite
         // so the next response through the same link can take it again. The
         // activity row above is the historical record.
-        yield* fromPrisma(() =>
+        yield* txQuery((tx) =>
           tx.participant.delete({ where: { id: participantId } }),
         );
 

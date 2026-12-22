@@ -12,8 +12,8 @@ import {
 import {
   DatabaseError,
   fromPrisma,
-  Transaction,
   transaction,
+  txQuery,
 } from "@/lib/effect/db";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { track } from "@/lib/posthog";
@@ -57,11 +57,9 @@ export const queueReviewRequest = Effect.fn("reviewRequest.queueReviewRequest")(
     const nowMs = yield* Clock.currentTimeMillis;
     const queued = yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
         // Conditional on the column being unset, so two finalizations racing
         // each other still ask only once.
-        const { count } = yield* fromPrisma(() =>
+        const { count } = yield* txQuery((tx) =>
           tx.user.updateMany({
             where: { id: userId, reviewRequestedAt: null },
             data: { reviewRequestedAt: new Date(nowMs) },

@@ -12,9 +12,8 @@ export class DatabaseError extends Data.TaggedError("DatabaseError")<{
 }> {}
 
 /**
- * Lifts a Promise into an Effect: a raw call on the `Database` or
- * `Transaction` client, or a Promise based `data.ts` read. A read that must
- * see the open transaction takes its client as a parameter.
+ * Lifts a Promise into an Effect: a Promise based `data.ts` read. A call on
+ * a Prisma client goes through `query` or `txQuery`.
  */
 export function fromPrisma<A>(thunk: () => PromiseLike<A>) {
   return Effect.tryPromise({
@@ -31,13 +30,20 @@ type TransactionOptions = {
   timeout?: number;
 };
 
+type BatchQueries = readonly Prisma.PrismaPromise<unknown>[];
+
+type BatchResults<Q extends BatchQueries> = {
+  -readonly [K in keyof Q]: Awaited<Q[K]>;
+};
+
 /**
  * The Prisma client. Inside `transaction` it is the transaction's client, so
  * an Effect that only needs `Database` takes part in whatever transaction its
  * caller opened. An Effect that is wrong outside a transaction requires
  * `Transaction` instead.
  *
- * `client` has no `$transaction`: `transaction` is the only way to open one.
+ * `client` has no `$transaction`: `transaction` and `batch` are the only ways
+ * to open one.
  * The live client is supplied by `runtime.ts`, so importing this module never
  * creates one.
  */
@@ -50,6 +56,10 @@ export class Database extends Context.Service<
       fn: (tx: Prisma.TransactionClient) => Promise<A>,
       options?: TransactionOptions,
     ): Promise<A>;
+    /** Used by `batch`; a mutation never calls it. */
+    runBatch<Q extends BatchQueries>(
+      queries: (client: Prisma.TransactionClient) => Q,
+    ): Promise<BatchResults<Q>>;
   }
 >()("rallly/lib/Database") {
   static readonly layer = (getClient: () => PrismaClient) =>
@@ -58,8 +68,25 @@ export class Database extends Context.Service<
       return Database.of({
         client,
         runTransaction: (fn, options) => client.$transaction(fn, options),
+        runBatch: async <Q extends BatchQueries>(
+          queries: (client: Prisma.TransactionClient) => Q,
+        ) =>
+          (await client.$transaction([...queries(client)])) as BatchResults<Q>,
       });
     });
+}
+
+/**
+ * Runs a query on the `Database` client, which is the transaction's client
+ * inside `transaction`.
+ */
+export function query<A>(
+  run: (client: Prisma.TransactionClient) => PromiseLike<A>,
+) {
+  return Effect.gen(function* () {
+    const { client } = yield* Database;
+    return yield* fromPrisma(() => run(client));
+  });
 }
 
 /**
@@ -71,6 +98,21 @@ export class Transaction extends Context.Service<
   Transaction,
   Prisma.TransactionClient
 >()("rallly/lib/Transaction") {}
+
+/**
+ * Runs a query on the open transaction's client, and does not compile outside
+ * `transaction`. Use it for every query in a `transaction` body, so moving
+ * one out is a type error. A `data.ts` read that must see the open
+ * transaction takes this client as a parameter.
+ */
+export function txQuery<A>(
+  run: (tx: Prisma.TransactionClient) => PromiseLike<A>,
+) {
+  return Effect.gen(function* () {
+    const tx = yield* Transaction;
+    return yield* fromPrisma(() => run(tx));
+  });
+}
 
 /** Carries the inner Effect's failure through Prisma's callback. */
 class Rollback<E> extends Error {
@@ -114,6 +156,16 @@ export function transaction<A, E, R>(
         const joined = Database.of({
           client: tx,
           runTransaction: (fn) => fn(tx),
+          // A `PrismaPromise` starts when it is awaited, so these run in order.
+          runBatch: async <Q extends BatchQueries>(
+            queries: (client: Prisma.TransactionClient) => Q,
+          ) => {
+            const results: unknown[] = [];
+            for (const query of queries(tx)) {
+              results.push(await query);
+            }
+            return results as BatchResults<Q>;
+          },
         });
         const exit = await Effect.runPromiseExitWith(context)(
           effect.pipe(
@@ -151,5 +203,20 @@ export function transaction<A, E, R>(
         (error) => Effect.failCause(error.failure),
       ),
     );
+  });
+}
+
+/**
+ * Runs queries that do not depend on each other's results in one transaction
+ * and returns their results in order: Prisma's array form of `$transaction`.
+ * Unlike `transaction` it has no timeout to roll back a slow run, so use it
+ * for bulk writes. Inside `transaction` the queries join the open one.
+ */
+export function batch<const Q extends BatchQueries>(
+  queries: (client: Prisma.TransactionClient) => Q,
+) {
+  return Effect.gen(function* () {
+    const { runBatch } = yield* Database;
+    return yield* fromPrisma(() => runBatch(queries));
   });
 }

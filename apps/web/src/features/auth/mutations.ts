@@ -1,5 +1,4 @@
 import "server-only";
-import { prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import * as Sentry from "@sentry/nextjs";
 import { Cause, Effect } from "effect";
@@ -8,7 +7,7 @@ import {
   reportAdoptionOverLimit,
 } from "@/features/poll/limit/mutations";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
-import { DatabaseError, fromPrisma } from "@/lib/effect/db";
+import { batch, DatabaseError, fromPrisma, query } from "@/lib/effect/db";
 import { posthog } from "@/lib/posthog";
 
 const logger = createLogger("auth/merge-user");
@@ -27,9 +26,13 @@ const captureFailure = (cause: Cause.Cause<unknown>) =>
     );
   });
 
-const getActiveSpaceForUser = ({ userId }: { userId: string }) =>
-  fromPrisma(() =>
-    prisma.spaceMember.findFirst({
+const getActiveSpaceForUser = Effect.fnUntraced(function* ({
+  userId,
+}: {
+  userId: string;
+}) {
+  const spaceMember = yield* query((db) =>
+    db.spaceMember.findFirst({
       where: effectiveSpaceMemberWhere({ userId }),
       select: {
         spaceId: true,
@@ -38,7 +41,9 @@ const getActiveSpaceForUser = ({ userId }: { userId: string }) =>
         lastSelectedAt: "desc",
       },
     }),
-  ).pipe(Effect.map((spaceMember) => spaceMember?.spaceId));
+  );
+  return spaceMember?.spaceId;
+});
 
 const transferGuestContent = Effect.fn("auth.transferGuestContent")(function* (
   authenticatedUserId: string,
@@ -50,8 +55,8 @@ const transferGuestContent = Effect.fn("auth.transferGuestContent")(function* (
   // only the ones whose email matches follow the user. This is scoped
   // independently of the space because a freshly created account may not
   // have its space provisioned yet.
-  const authenticatedUser = yield* fromPrisma(() =>
-    prisma.user.findUnique({
+  const authenticatedUser = yield* query((db) =>
+    db.user.findUnique({
       where: { id: authenticatedUserId },
       select: { email: true },
     }),
@@ -82,71 +87,69 @@ const transferGuestContent = Effect.fn("auth.transferGuestContent")(function* (
       )
     : 0;
 
-  // A batch, not an interactive transaction: the interactive form's 5s
+  // `batch`, not `transaction`: the interactive form's 5s
   // timeout rolled back merges whose commit landed late, and the guest was
   // then deleted with everything still on it.
-  yield* fromPrisma(() =>
-    prisma.$transaction([
-      ...(authenticatedUser?.email
-        ? [
-            prisma.scheduledEventInvite.updateMany({
-              where: {
-                inviteeId: anonymousUserId,
-                inviteeEmail: authenticatedUser.email,
-              },
-              data: {
-                inviteeId: authenticatedUserId,
-              },
-            }),
-          ]
-        : []),
+  yield* batch((db) => [
+    ...(authenticatedUser?.email
+      ? [
+          db.scheduledEventInvite.updateMany({
+            where: {
+              inviteeId: anonymousUserId,
+              inviteeEmail: authenticatedUser.email,
+            },
+            data: {
+              inviteeId: authenticatedUserId,
+            },
+          }),
+        ]
+      : []),
 
-      // Transfer polls
-      prisma.poll.updateMany({
-        where: {
-          userId: anonymousUserId,
-        },
-        data: {
-          userId: authenticatedUserId,
-          ...(spaceId ? { spaceId } : {}),
-        },
-      }),
+    // Transfer polls
+    db.poll.updateMany({
+      where: {
+        userId: anonymousUserId,
+      },
+      data: {
+        userId: authenticatedUserId,
+        ...(spaceId ? { spaceId } : {}),
+      },
+    }),
 
-      // Transfer participants
-      prisma.participant.updateMany({
-        where: {
-          userId: anonymousUserId,
-        },
-        data: {
-          userId: authenticatedUserId,
-        },
-      }),
+    // Transfer participants
+    db.participant.updateMany({
+      where: {
+        userId: anonymousUserId,
+      },
+      data: {
+        userId: authenticatedUserId,
+      },
+    }),
 
-      // Transfer comments
-      prisma.comment.updateMany({
-        where: {
-          userId: anonymousUserId,
-        },
-        data: {
-          userId: authenticatedUserId,
-        },
-      }),
+    // Transfer comments
+    db.comment.updateMany({
+      where: {
+        userId: anonymousUserId,
+      },
+      data: {
+        userId: authenticatedUserId,
+      },
+    }),
 
-      // Transfer poll activity actor refs. They are soft references (no
-      // FK), so nothing else migrates them; without this the guest's
-      // events would point at the anonymous user forever, which is
-      // deleted after linking. Account deletion leaves refs inert on
-      // purpose — linking is the opposite case: the person still exists.
-      prisma.pollActivity.updateMany({
-        where: {
-          userId: anonymousUserId,
-        },
-        data: {
-          userId: authenticatedUserId,
-        },
-      }),
-    ]),
-  );
+    // Transfer poll activity actor refs. They are soft references (no
+    // FK), so nothing else migrates them; without this the guest's
+    // events would point at the anonymous user forever, which is
+    // deleted after linking. Account deletion leaves refs inert on
+    // purpose — linking is the opposite case: the person still exists.
+    db.pollActivity.updateMany({
+      where: {
+        userId: anonymousUserId,
+      },
+      data: {
+        userId: authenticatedUserId,
+      },
+    }),
+  ]);
 
   return { spaceId, adoptedOpenCount };
 });

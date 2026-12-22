@@ -37,7 +37,7 @@ import {
   getSpaceSeatCount,
 } from "@/features/space/data";
 import { defineAbilityForMember } from "@/features/space/member/ability";
-import type { DatabaseError } from "@/lib/effect/db";
+import type { Database, DatabaseError } from "@/lib/effect/db";
 import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
@@ -48,7 +48,7 @@ const logger = createLogger("billing");
 
 /** Every billing mutation's only requirement is Stripe. */
 function runStripeMutation<A>(
-  effect: Effect.Effect<A, DatabaseError, StripeClient>,
+  effect: Effect.Effect<A, DatabaseError, StripeClient | Database>,
 ) {
   return runEffect(effect.pipe(Effect.provide(StripeClient.layer)));
 }

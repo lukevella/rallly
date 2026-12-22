@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Prisma } from "@rallly/database";
 import { Effect } from "effect";
-import { fromPrisma, Transaction } from "@/lib/effect/db";
+import { txQuery } from "@/lib/effect/db";
 import type { PollActivityEvent } from "./schema";
 import { pollActivitySchema } from "./schema";
 
@@ -21,13 +21,11 @@ export type PollActivityWrite = { pollId: string } & PollActivityEvent;
  */
 export const recordPollActivities = Effect.fn("activity.recordPollActivities")(
   function* (activities: PollActivityWrite[]) {
-    const tx = yield* Transaction;
-
     if (activities.length === 0) {
       return;
     }
 
-    yield* fromPrisma(() =>
+    yield* txQuery((tx) =>
       tx.pollActivity.createMany({
         data: activities.map(({ pollId, ...event }) => {
           const parsed = pollActivitySchema.parse(event);

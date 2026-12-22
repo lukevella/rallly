@@ -1,9 +1,14 @@
 import "server-only";
 
-import { prisma } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
 import { loadCredential } from "@/features/credentials/data";
-import { fromPrisma } from "@/lib/effect/db";
+import {
+  batch,
+  fromPrisma,
+  query,
+  transaction,
+  txQuery,
+} from "@/lib/effect/db";
 import type { UserInfo } from "@/lib/oauth/types";
 import { createCalendarService } from "./service";
 
@@ -32,8 +37,8 @@ export const createCalendarConnection = Effect.fn(
     userInfo,
   } = params;
 
-  return yield* fromPrisma(() =>
-    prisma.calendarConnection.upsert({
+  return yield* query((db) =>
+    db.calendarConnection.upsert({
       where: {
         user_provider_account_unique: {
           userId,
@@ -61,8 +66,8 @@ export const createCalendarConnection = Effect.fn(
 export const disconnectCalendarConnection = Effect.fn(
   "calendars.disconnectCalendarConnection",
 )(function* (userId: string, id: string) {
-  const connection = yield* fromPrisma(() =>
-    prisma.calendarConnection.findFirst({
+  const connection = yield* query((db) =>
+    db.calendarConnection.findFirst({
       where: { id, userId },
       select: { id: true, credentialId: true },
     }),
@@ -77,18 +82,16 @@ export const disconnectCalendarConnection = Effect.fn(
 
   // A Google credential can also back a Google Meet connection on the same
   // account, so the credential goes only once nothing references it.
-  const [deleted] = yield* fromPrisma(() =>
-    prisma.$transaction([
-      prisma.calendarConnection.delete({ where: { id: connection.id } }),
-      prisma.credential.deleteMany({
-        where: {
-          id: connection.credentialId,
-          calendarConnections: { none: {} },
-          conferencingConnections: { none: {} },
-        },
-      }),
-    ]),
-  );
+  const [deleted] = yield* batch((db) => [
+    db.calendarConnection.delete({ where: { id: connection.id } }),
+    db.credential.deleteMany({
+      where: {
+        id: connection.credentialId,
+        calendarConnections: { none: {} },
+        conferencingConnections: { none: {} },
+      },
+    }),
+  ]);
 
   return deleted;
 });
@@ -105,8 +108,8 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
     userId: string;
     connectionId: string;
   }) {
-    const connection = yield* fromPrisma(() =>
-      prisma.calendarConnection.findFirst({
+    const connection = yield* query((db) =>
+      db.calendarConnection.findFirst({
         where: { id: connectionId, userId },
       }),
     );
@@ -142,76 +145,84 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
 
     const now = new Date(yield* Clock.currentTimeMillis);
 
-    yield* fromPrisma(() =>
-      prisma.$transaction(async (tx) => {
+    yield* transaction(
+      Effect.gen(function* () {
         // Get current calendar IDs from the provider response
         const providerCalendarIds = calendars.map((cal) => cal.id);
 
         // Mark any calendars not in the response as deleted
         // (This handles calendars deleted from Google that aren't returned even with showDeleted=true)
-        const deletedCalendars = await tx.providerCalendar.findMany({
-          where: {
-            calendarConnectionId: connection.id,
-            providerCalendarId: {
-              notIn: providerCalendarIds,
+        const deletedCalendars = yield* txQuery((tx) =>
+          tx.providerCalendar.findMany({
+            where: {
+              calendarConnectionId: connection.id,
+              providerCalendarId: {
+                notIn: providerCalendarIds,
+              },
+              isDeleted: false,
             },
-            isDeleted: false,
-          },
-          select: { id: true },
-        });
+            select: { id: true },
+          }),
+        );
 
         if (deletedCalendars.length > 0) {
           const deletedCalendarIds = deletedCalendars.map((cal) => cal.id);
 
           // Clear any users who have a deleted calendar as their default destination
-          await tx.user.updateMany({
-            where: {
-              defaultDestinationCalendarId: {
-                in: deletedCalendarIds,
+          yield* txQuery((tx) =>
+            tx.user.updateMany({
+              where: {
+                defaultDestinationCalendarId: {
+                  in: deletedCalendarIds,
+                },
               },
-            },
-            data: {
-              defaultDestinationCalendarId: null,
-            },
-          });
+              data: {
+                defaultDestinationCalendarId: null,
+              },
+            }),
+          );
 
-          await tx.providerCalendar.updateMany({
-            where: { id: { in: deletedCalendarIds } },
-            data: { isDeleted: true, lastSyncedAt: now },
-          });
+          yield* txQuery((tx) =>
+            tx.providerCalendar.updateMany({
+              where: { id: { in: deletedCalendarIds } },
+              data: { isDeleted: true, lastSyncedAt: now },
+            }),
+          );
         }
 
         // Upsert calendars from the provider response
         for (const calendar of calendars) {
-          await tx.providerCalendar.upsert({
-            where: {
-              connection_calendar_unique: {
+          yield* txQuery((tx) =>
+            tx.providerCalendar.upsert({
+              where: {
+                connection_calendar_unique: {
+                  calendarConnectionId: connection.id,
+                  providerCalendarId: calendar.id,
+                },
+              },
+              create: {
                 calendarConnectionId: connection.id,
                 providerCalendarId: calendar.id,
+                name: calendar.name,
+                timeZone: calendar.timeZone,
+                isPrimary: calendar.isPrimary,
+                isSelected: calendar.isSelected,
+                isDeleted: calendar.isDeleted ?? false,
+                isWritable: calendar.isWritable,
+                providerData: calendar._rawData,
               },
-            },
-            create: {
-              calendarConnectionId: connection.id,
-              providerCalendarId: calendar.id,
-              name: calendar.name,
-              timeZone: calendar.timeZone,
-              isPrimary: calendar.isPrimary,
-              isSelected: calendar.isSelected,
-              isDeleted: calendar.isDeleted ?? false,
-              isWritable: calendar.isWritable,
-              providerData: calendar._rawData,
-            },
-            update: {
-              // Only update provider-controlled fields, preserve user customizations
-              name: calendar.name,
-              timeZone: calendar.timeZone,
-              isPrimary: calendar.isPrimary,
-              isDeleted: calendar.isDeleted ?? false,
-              isWritable: calendar.isWritable,
-              lastSyncedAt: now,
-              providerData: calendar._rawData,
-            },
-          });
+              update: {
+                // Only update provider-controlled fields, preserve user customizations
+                name: calendar.name,
+                timeZone: calendar.timeZone,
+                isPrimary: calendar.isPrimary,
+                isDeleted: calendar.isDeleted ?? false,
+                isWritable: calendar.isWritable,
+                lastSyncedAt: now,
+                providerData: calendar._rawData,
+              },
+            }),
+          );
         }
       }),
     );
@@ -231,8 +242,8 @@ export const setCalendarSelection = Effect.fn("calendars.setCalendarSelection")(
   }) {
     const { userId, calendarId, isSelected } = params;
 
-    const calendar = yield* fromPrisma(() =>
-      prisma.providerCalendar.findFirst({
+    const calendar = yield* query((db) =>
+      db.providerCalendar.findFirst({
         where: { id: calendarId, calendarConnection: { userId } },
       }),
     );
@@ -241,8 +252,8 @@ export const setCalendarSelection = Effect.fn("calendars.setCalendarSelection")(
       return { success: false, error: "Calendar not found" as const };
     }
 
-    yield* fromPrisma(() =>
-      prisma.providerCalendar.update({
+    yield* query((db) =>
+      db.providerCalendar.update({
         where: { id: calendarId },
         data: {
           isSelected,
@@ -263,8 +274,8 @@ export const setDefaultCalendar = Effect.fn("calendars.setDefaultCalendar")(
     calendarId: string | null;
   }) {
     if (calendarId) {
-      const calendar = yield* fromPrisma(() =>
-        prisma.providerCalendar.findFirst({
+      const calendar = yield* query((db) =>
+        db.providerCalendar.findFirst({
           where: { id: calendarId },
           select: {
             calendarConnectionId: true,
@@ -287,8 +298,8 @@ export const setDefaultCalendar = Effect.fn("calendars.setDefaultCalendar")(
       }
     }
 
-    yield* fromPrisma(() =>
-      prisma.user.update({
+    yield* query((db) =>
+      db.user.update({
         where: { id: userId },
         data: { defaultDestinationCalendarId: calendarId },
       }),

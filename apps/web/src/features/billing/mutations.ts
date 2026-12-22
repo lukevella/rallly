@@ -6,7 +6,6 @@ import {
   PORTAL_CONFIG_PURPOSE,
   portalConfigPriceKey,
 } from "@rallly/billing/lib/portal";
-import { prisma } from "@rallly/database";
 import { absoluteUrl } from "@rallly/utils/absolute-url";
 import { Deferred, Effect, Exit } from "effect";
 import { isBillingEnabled } from "@/features/billing/constants";
@@ -20,7 +19,7 @@ import {
   groupPortalPricesByProduct,
   isStripeResourceMissingError,
 } from "@/features/billing/utils";
-import { fromPrisma } from "@/lib/effect/db";
+import { query } from "@/lib/effect/db";
 
 // Every exported mutation ends with a `StripeRequestError` catch that turns
 // any Stripe failure it does not branch on into a defect carrying the Stripe
@@ -333,8 +332,8 @@ export const scheduleSubscriptionCancellation = Effect.fn(
         metadata: { cancelReason: reason },
       }),
     );
-    yield* fromPrisma(() =>
-      prisma.subscription.update({
+    yield* query((db) =>
+      db.subscription.update({
         where: { id: subscriptionId },
         data: { cancelAtPeriodEnd: true },
       }),
@@ -406,8 +405,8 @@ export const resumeSubscriptionRenewal = Effect.fn(
         metadata: { cancelReason: "" },
       }),
     );
-    yield* fromPrisma(() =>
-      prisma.subscription.update({
+    yield* query((db) =>
+      db.subscription.update({
         where: { id: subscriptionId },
         data: { cancelAtPeriodEnd: false },
       }),
@@ -416,13 +415,14 @@ export const resumeSubscriptionRenewal = Effect.fn(
   Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
 );
 
-const findActiveSubscriptionIds = (userId: string) =>
-  fromPrisma(() =>
-    prisma.subscription.findMany({
+const findActiveSubscriptionIds = Effect.fnUntraced(function* (userId: string) {
+  return yield* query((db) =>
+    db.subscription.findMany({
       where: { userId, active: true },
       select: { id: true },
     }),
   );
+});
 
 // Scheduling an account deletion must guarantee no further charges without
 // destroying anything: cancel_at_period_end stops the renewal while keeping

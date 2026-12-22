@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Prisma, prisma } from "@rallly/database";
+import { Prisma } from "@rallly/database";
 import { sendPollInviteEmail } from "@rallly/emails/templates/poll-invite";
 import { createLogger } from "@rallly/logger";
 import { shortUrl } from "@rallly/utils/absolute-url";
@@ -31,8 +31,8 @@ import {
 } from "@/features/poll/invite/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
-import type { Database, DatabaseError } from "@/lib/effect/db";
-import { fromPrisma, Transaction, transaction } from "@/lib/effect/db";
+import type { Database, DatabaseError, Transaction } from "@/lib/effect/db";
+import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
 import { escapeLikePattern } from "@/lib/utils/escape-like-pattern";
 
 const logger = createLogger("poll/invite/mutations");
@@ -74,24 +74,22 @@ const reserveEmailInviteSlot = Effect.fnUntraced(function* ({
   period: Date;
   limit: number | null;
 }) {
-  const tx = yield* Transaction;
-
   let pooled: number | null = null;
   if (limit !== null) {
     // $executeRaw because Prisma can't deserialize the void the lock returns.
-    yield* fromPrisma(
-      () =>
+    yield* txQuery(
+      (tx) =>
         tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`email_invites:${ownerId}`}))`,
     );
-    pooled = yield* fromPrisma(() =>
+    pooled = yield* txQuery((tx) =>
       getFreeEmailInviteUsageCount({ db: tx, ownerId }),
     );
     if (pooled >= limit) {
       return null;
     }
   }
-  const rows = yield* fromPrisma(
-    () => tx.$queryRaw<{ count: number }[]>`
+  const rows = yield* txQuery(
+    (tx) => tx.$queryRaw<{ count: number }[]>`
     INSERT INTO space_usage (space_id, resource, period, count, updated_at)
     VALUES (${spaceId}, 'email_invite', ${toPeriodDate(period)}::date, 1, NOW())
     ON CONFLICT (space_id, resource, period) DO UPDATE
@@ -113,10 +111,8 @@ const releaseEmailInviteSlot = Effect.fnUntraced(function* ({
   spaceId: string;
   period: Date;
 }) {
-  const tx = yield* Transaction;
-
-  yield* fromPrisma(
-    () => tx.$executeRaw`
+  yield* txQuery(
+    (tx) => tx.$executeRaw`
     UPDATE space_usage
     SET count = GREATEST(count - 1, 0), updated_at = NOW()
     WHERE space_id = ${spaceId}
@@ -186,8 +182,8 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
   }): Effect.fn.Return<SendPollInviteResult, DatabaseError, Database> {
     const [poll, sender] = yield* Effect.all(
       [
-        fromPrisma(() =>
-          prisma.poll.findFirst({
+        query((db) =>
+          db.poll.findFirst({
             where: {
               id: pollId,
               deleted: false,
@@ -211,8 +207,8 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
             },
           }),
         ),
-        fromPrisma(() =>
-          prisma.user.findUnique({
+        query((db) =>
+          db.user.findUnique({
             where: { id: userId },
             select: { name: true, email: true, locale: true },
           }),
@@ -255,8 +251,8 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
 
     // Participant.email is plain text, so the match is made insensitive here;
     // PollInvite.email is citext and its unique index handles it.
-    const participant = yield* fromPrisma(() =>
-      prisma.participant.findFirst({
+    const participant = yield* query((db) =>
+      db.participant.findFirst({
         where: {
           pollId,
           email: { equals: escapeLikePattern(email), mode: "insensitive" },
@@ -269,8 +265,8 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
       return { ok: false, reason: "alreadyResponded" };
     }
 
-    const existing = yield* fromPrisma(() =>
-      prisma.pollInvite.findUnique({
+    const existing = yield* query((db) =>
+      db.pollInvite.findUnique({
         where: { pollId_email: { pollId, email } },
         select: {
           id: true,
@@ -318,8 +314,6 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
 
     const reserved = yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
         if (sendsEmail) {
           // The check before the transaction fails fast; this one holds. The
           // lock serializes the sender's sends so each one counts the others'
@@ -327,12 +321,12 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
           // order, so two sends cannot deadlock.
           // $executeRaw because Prisma can't deserialize the void the lock
           // returns.
-          yield* fromPrisma(
-            () =>
+          yield* txQuery(
+            (tx) =>
               tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`daily_email_invites:${userId}`}))`,
           );
           if (
-            (yield* fromPrisma(() =>
+            (yield* txQuery((tx) =>
               countEmailInvitesSentToday({ db: tx, userId }),
             )) >= MAX_EMAIL_INVITES_PER_DAY
           ) {
@@ -358,7 +352,7 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
           // A revoked row is reactivated with a fresh token so a leaked old
           // link never regains access. The claim only succeeds while the row
           // is still revoked, so two concurrent sends cannot both take it.
-          const { count } = yield* fromPrisma(() =>
+          const { count } = yield* txQuery((tx) =>
             tx.pollInvite.updateMany({
               where: { id: existing.id, revokedAt: { not: null } },
               data: { revokedAt: null, token, name },
@@ -375,7 +369,7 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
             createdAt: existing.createdAt,
           };
         } else {
-          const created = yield* fromPrisma(() =>
+          const created = yield* txQuery((tx) =>
             tx.pollInvite.create({
               data: { pollId, email, name, token },
               select: { id: true, email: true, name: true, createdAt: true },
@@ -473,12 +467,10 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
     // did go out and must keep counting toward the sender's daily cap.
     const recordInviteSent = transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
         // FOR UPDATE holds the row until this commits, so a revoke or
         // re-invite cannot land between this check and the event.
-        const current = yield* fromPrisma(
-          () => tx.$queryRaw<{ id: string }[]>`
+        const current = yield* txQuery(
+          (tx) => tx.$queryRaw<{ id: string }[]>`
           SELECT id FROM poll_invites
           WHERE id = ${invite.id} AND token = ${token} AND revoked_at IS NULL
           FOR UPDATE`,
@@ -486,7 +478,7 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
         if (current.length === 0) {
           return;
         }
-        const { count: pending } = yield* fromPrisma(() =>
+        const { count: pending } = yield* txQuery((tx) =>
           tx.pollActivity.deleteMany({
             where: pendingActivityWhere,
           }),
@@ -553,9 +545,7 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
           // pending event goes so the daily cap gets the send back.
           return yield* transaction(
             Effect.gen(function* () {
-              const tx = yield* Transaction;
-
-              const { count: pending } = yield* fromPrisma(() =>
+              const { count: pending } = yield* txQuery((tx) =>
                 tx.pollActivity.deleteMany({
                   where: pendingActivityWhere,
                 }),
@@ -569,14 +559,14 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
               // Matching the token as well as the id leaves a later send that
               // re-rotated the row alone.
               if (existing) {
-                yield* fromPrisma(() =>
+                yield* txQuery((tx) =>
                   tx.pollInvite.updateMany({
                     where: { id: invite.id, token },
                     data: { revokedAt },
                   }),
                 );
               } else {
-                yield* fromPrisma(() =>
+                yield* txQuery((tx) =>
                   tx.pollInvite.deleteMany({
                     where: { id: invite.id, token },
                   }),
@@ -659,8 +649,8 @@ export const sendPollInvites = Effect.fn("pollInvite.sendPollInvites")(
       ...new Map(invitees.map((invitee) => [invitee.email, invitee])).values(),
     ];
 
-    const poll = yield* fromPrisma(() =>
-      prisma.poll.findFirst({
+    const poll = yield* query((db) =>
+      db.poll.findFirst({
         where: { id: pollId, deleted: false },
         select: {
           status: true,
@@ -786,9 +776,7 @@ export const sendPollInvites = Effect.fn("pollInvite.sendPollInvites")(
 export const findPendingPollInvite = Effect.fn(
   "pollInvite.findPendingPollInvite",
 )(function* ({ pollId, token }: { pollId: string; token: string }) {
-  const tx = yield* Transaction;
-
-  return yield* fromPrisma(() =>
+  return yield* txQuery((tx) =>
     tx.pollInvite.findFirst({
       where: { pollId, token, participantId: null, revokedAt: null },
       select: { id: true, token: true, email: true },
@@ -803,9 +791,7 @@ export const findPendingPollInvite = Effect.fn(
 export const findPollInviteForParticipant = Effect.fn(
   "pollInvite.findPollInviteForParticipant",
 )(function* ({ participantId }: { participantId: string }) {
-  const tx = yield* Transaction;
-
-  return yield* fromPrisma(() =>
+  return yield* txQuery((tx) =>
     tx.pollInvite.findUnique({
       where: { participantId },
       select: { id: true, email: true },
@@ -827,9 +813,7 @@ export const attachParticipantToInvite = Effect.fn(
   inviteId: string;
   participantId: string;
 }) {
-  const tx = yield* Transaction;
-
-  yield* fromPrisma(() =>
+  yield* txQuery((tx) =>
     tx.pollInvite.update({
       where: { id: inviteId },
       data: { participantId },
@@ -851,9 +835,7 @@ export const recordPollInviteOpen = Effect.fn(
   const openedAt = new Date(yield* Clock.currentTimeMillis);
   return yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
-      const invite = yield* fromPrisma(() =>
+      const invite = yield* txQuery((tx) =>
         tx.pollInvite.findFirst({
           where: {
             pollId,
@@ -870,7 +852,7 @@ export const recordPollInviteOpen = Effect.fn(
         return false;
       }
 
-      const { count } = yield* fromPrisma(() =>
+      const { count } = yield* txQuery((tx) =>
         tx.pollInvite.updateMany({
           where: { id: invite.id, openedAt: null },
           data: { openedAt },
@@ -924,9 +906,7 @@ export const revokePollInvite = Effect.fn("pollInvite.revokePollInvite")(
         DatabaseError,
         Transaction
       > {
-        const tx = yield* Transaction;
-
-        const invite = yield* fromPrisma(() =>
+        const invite = yield* txQuery((tx) =>
           tx.pollInvite.findFirst({
             where: { id: inviteId, pollId, revokedAt: null },
             select: { id: true, email: true, participantId: true },
@@ -941,7 +921,7 @@ export const revokePollInvite = Effect.fn("pollInvite.revokePollInvite")(
           return { ok: false, reason: "alreadyResponded" };
         }
 
-        const { count } = yield* fromPrisma(() =>
+        const { count } = yield* txQuery((tx) =>
           tx.pollInvite.updateMany({
             where: { id: invite.id, revokedAt: null, participantId: null },
             data: { revokedAt },

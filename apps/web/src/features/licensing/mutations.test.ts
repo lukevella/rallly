@@ -1,21 +1,23 @@
 import { Effect } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Database } from "@/lib/effect/db";
+import { setInstanceLicense } from "./mutations";
 
-const { mockTransaction, mockDeleteMany, mockCreate } = vi.hoisted(() => ({
-  mockTransaction: vi.fn().mockResolvedValue([]),
-  mockDeleteMany: vi.fn(),
-  mockCreate: vi.fn(),
-}));
+const mockTransaction = vi.fn();
+const mockDeleteMany = vi.fn();
+const mockCreate = vi.fn();
 
-vi.mock("@rallly/database", () => ({
-  prisma: {
-    $transaction: mockTransaction,
-    instanceLicense: {
-      deleteMany: mockDeleteMany,
-      create: mockCreate,
-    },
-  },
-}));
+const database = Database.layer(
+  () =>
+    ({
+      $transaction: mockTransaction,
+      instanceLicense: {
+        deleteMany: mockDeleteMany,
+        create: mockCreate,
+      },
+    }) as never,
+);
+
 // setInstanceLicense doesn't touch it, but importing the module pulls in
 // the Stripe client for createLicenseCheckoutSession.
 vi.mock("@rallly/billing", () => ({}));
@@ -45,8 +47,9 @@ describe("setInstanceLicense", () => {
    * showed an internal-error toast even though the licensing API returned 200.
    */
   it("clears the existing license before inserting, so re-activating the same key cannot collide", async () => {
-    const { setInstanceLicense } = await import("./mutations");
-    await Effect.runPromise(setInstanceLicense(license));
+    await Effect.runPromise(
+      setInstanceLicense(license).pipe(Effect.provide(database)),
+    );
 
     expect(mockDeleteMany).toHaveBeenCalled();
     expect(mockCreate).toHaveBeenCalledWith({
@@ -60,12 +63,11 @@ describe("setInstanceLicense", () => {
   });
 
   it("replaces a different installed key rather than accumulating rows", async () => {
-    const { setInstanceLicense } = await import("./mutations");
     await Effect.runPromise(
       setInstanceLicense({
         ...license,
         key: "RLYV4-ZZZZ-YYYY-XXXX-WWWW-99999",
-      }),
+      }).pipe(Effect.provide(database)),
     );
 
     // loadInstanceLicense reads the first row by id, so a stale row left

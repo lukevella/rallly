@@ -1,7 +1,6 @@
 import "server-only";
 
 import type { Stripe } from "@rallly/billing";
-import { prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { Clock, Data, Effect } from "effect";
 import type {
@@ -11,7 +10,7 @@ import type {
   LicenseType,
 } from "@/features/licensing/schema";
 import { generateLicenseKey } from "@/features/licensing/utils";
-import { fromPrisma } from "@/lib/effect/db";
+import { batch, query } from "@/lib/effect/db";
 
 const logger = createLogger("licensing/manager");
 
@@ -52,14 +51,14 @@ export const createLicense = Effect.fn("licensing.createLicense")(function* ({
 
   // Upsert with an empty update so concurrent requests with the same key
   // atomically resolve to the existing license instead of racing the insert
-  const license = yield* fromPrisma(() =>
+  const license = yield* query((db) =>
     idempotencyKey
-      ? prisma.license.upsert({
+      ? db.license.upsert({
           where: { idempotencyKey },
           update: {},
           create: { ...data, idempotencyKey },
         })
-      : prisma.license.create({ data }),
+      : db.license.create({ data }),
   );
 
   return { key: license.licenseKey };
@@ -211,23 +210,21 @@ export const setInstanceLicense = Effect.fn("licensing.setInstanceLicense")(
     type: LicenseType;
     whiteLabelAddon: boolean;
   }) {
-    yield* fromPrisma(() =>
-      prisma.$transaction([
-        prisma.instanceLicense.deleteMany(),
-        prisma.instanceLicense.create({
-          data: {
-            licenseKey: license.key,
-            licenseeName: license.licenseeName,
-            licenseeEmail: license.licenseeEmail,
-            issuedAt: license.issuedAt,
-            expiresAt: license.expiresAt,
-            seats: license.seats,
-            type: license.type,
-            whiteLabelAddon: license.whiteLabelAddon,
-          },
-        }),
-      ]),
-    );
+    yield* batch((db) => [
+      db.instanceLicense.deleteMany(),
+      db.instanceLicense.create({
+        data: {
+          licenseKey: license.key,
+          licenseeName: license.licenseeName,
+          licenseeEmail: license.licenseeEmail,
+          issuedAt: license.issuedAt,
+          expiresAt: license.expiresAt,
+          seats: license.seats,
+          type: license.type,
+          whiteLabelAddon: license.whiteLabelAddon,
+        },
+      }),
+    ]);
   },
 );
 
@@ -248,8 +245,8 @@ export const validateLicenseKey = Effect.fn("licensing.validateLicenseKey")(
     ipAddress?: string;
     userAgent?: string;
   }) {
-    const license = yield* fromPrisma(() =>
-      prisma.license.findUnique({
+    const license = yield* query((db) =>
+      db.license.findUnique({
         where: {
           licenseKey: key,
         },
@@ -283,8 +280,8 @@ export const validateLicenseKey = Effect.fn("licensing.validateLicenseKey")(
       return yield* new LicenseKeyInvalidError({ reason: "expired" });
     }
 
-    yield* fromPrisma(() =>
-      prisma.licenseValidation.create({
+    yield* query((db) =>
+      db.licenseValidation.create({
         data: {
           licenseId: license.id,
           ipAddress,

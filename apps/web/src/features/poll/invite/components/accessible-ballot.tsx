@@ -455,9 +455,11 @@ export function AccessibleBallot({
   ) => {
     const counts = {
       answers_via_row: 0,
+      answers_via_mark: 0,
       answers_via_menu: 0,
       answers_via_key: 0,
       if_need_be_via_row: 0,
+      if_need_be_via_mark: 0,
       if_need_be_via_menu: 0,
       if_need_be_via_key: 0,
     };
@@ -617,13 +619,24 @@ export function AccessibleBallot({
   const shortcutIdle = (vote: BallotVote) =>
     allMarked(vote) && !shortcutOn(vote);
 
+  // The row whose yes was just tapped, to say another tap makes it if need be.
+  // Shown for the first few, and never again once one gets there.
+  const [tapHintId, setTapHintId] = React.useState<string | null>(null);
+  const tapHintsLeft = React.useRef(3);
+  const allowTentativeVotes = ballot.allowTentativeVotes;
+
   // An answer given by hand keeps what the shortcut did, so turning it off can
   // no longer take it back over the top of that edit.
   const { setVote } = state;
   // What is being saved is what stays, so answers hold still until it lands.
   // Read from a ref so the handler, and every row given it, stays the same.
   const onVote = React.useCallback(
-    (optionId: string, vote: BallotVote, from: BallotVoteSource) => {
+    (
+      optionId: string,
+      vote: BallotVote,
+      from: BallotVoteSource,
+      tapped = false,
+    ) => {
       if (pendingRef.current) {
         if (from !== "row") {
           setStatus(
@@ -638,8 +651,16 @@ export function AccessibleBallot({
       setAnswersBeforeShortcut(null);
       answerSources.current[optionId] = from;
       setVote(optionId, vote);
+      if (tapped && vote === "ifNeedBe") tapHintsLeft.current = 0;
+      const showHint =
+        tapped &&
+        vote === "yes" &&
+        allowTentativeVotes &&
+        tapHintsLeft.current > 0;
+      if (showHint) tapHintsLeft.current--;
+      setTapHintId(showHint ? optionId : null);
     },
-    [setVote, t],
+    [setVote, allowTentativeVotes, t],
   );
   // One menu for every row's mark, so a long poll doesn't mount one per row.
   const [pickerHandle] = React.useState(createBallotVotePickerHandle);
@@ -655,6 +676,7 @@ export function AccessibleBallot({
   const markAll = (vote: "yes" | "no") => {
     if (pending) return;
     shortcutSpoke.current = true;
+    setTapHintId(null);
     if (allMarked(vote)) {
       if (!answersBeforeShortcut) return;
       const before = answersBeforeShortcut;
@@ -845,6 +867,7 @@ export function AccessibleBallot({
       return;
     }
     setAnswersBeforeShortcut(null);
+    setTapHintId(null);
     setJustSaved(isNew ? "response" : "changes");
     if (isNew) {
       // poll_response_submit is captured on the server under the guest's user
@@ -880,6 +903,7 @@ export function AccessibleBallot({
 
   const discardChanges = () => {
     capture("poll_vote:changes_discard");
+    setTapHintId(null);
     answerSources.current = {};
     sourcesBeforeShortcut.current = null;
     setErrors([]);
@@ -2027,6 +2051,7 @@ export function AccessibleBallot({
                                 }
                                 pickerHandle={pickerHandle}
                                 tabStop={optionId === tabStopId}
+                                showTapHint={optionId === tapHintId}
                                 onFocusRow={setFocusedRowId}
                                 onVote={onVote}
                               />
