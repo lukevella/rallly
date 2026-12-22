@@ -35,6 +35,7 @@ import React from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { Link } from "@/components/link";
+import { useOpenSession } from "@/components/use-open-session";
 import { SpaceRole } from "@/features/space/components/space-role";
 import { inviteMemberAction } from "@/features/space/member/actions";
 import type { MemberRole } from "@/features/space/schema";
@@ -125,10 +126,11 @@ function RolePermissions({ role, id }: { role: MemberRole; id?: string }) {
 
 export function InviteMemberForm({
   availableSeats,
-  onSuccess,
+  beginInvite,
 }: {
   availableSeats: number;
-  onSuccess?: () => void;
+  /** Call when an invite starts; call what it returns once it succeeds. */
+  beginInvite?: () => () => void;
 }) {
   const { t } = useTranslation();
   const formSchema = useInviteMemberFormSchema();
@@ -144,20 +146,10 @@ export function InviteMemberForm({
 
   const inviteMember = useSafeAction(inviteMemberAction);
 
-  // False once this form unmounts (the dialog closed). An invite that settles
-  // after that must not call onSuccess: it would close the dialog the owner
-  // reopened since.
-  const isMounted = React.useRef(true);
-  React.useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
-
   const handleInvite = async (
     input: Parameters<typeof inviteMember.executeOrThrow>[0],
   ) => {
+    const onSuccess = beginInvite?.();
     let data: Awaited<ReturnType<typeof inviteMember.executeOrThrow>>;
     try {
       data = await inviteMember.executeOrThrow(input);
@@ -184,9 +176,7 @@ export function InviteMemberForm({
           form.reset();
           break;
       }
-      if (isMounted.current) {
-        onSuccess?.();
-      }
+      onSuccess?.();
     } else {
       switch (data.reason) {
         case "ALREADY_MEMBER":
@@ -411,6 +401,18 @@ export function InviteMemberDialog({
   canManageBilling,
   ...props
 }: DialogProps & { availableSeats: number; canManageBilling: boolean }) {
+  // Held here, not in the form: the form can outlive a close (it stays
+  // mounted through the exit animation) or be replaced by a new one, and
+  // either way an invite from an earlier opening must not close this one.
+  const beginDialogSession = useOpenSession(props.open ?? false);
+  const beginInvite = () => {
+    const session = beginDialogSession();
+    return () => {
+      if (session.isCurrent()) {
+        props.onOpenChange?.(false);
+      }
+    };
+  };
   return (
     <Dialog {...props}>
       <DialogContent size="sm">
@@ -431,9 +433,7 @@ export function InviteMemberDialog({
             </DialogHeader>
             <InviteMemberForm
               availableSeats={availableSeats}
-              onSuccess={() => {
-                props.onOpenChange?.(false);
-              }}
+              beginInvite={beginInvite}
             />
           </>
         )}

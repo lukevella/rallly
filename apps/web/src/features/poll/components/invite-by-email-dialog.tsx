@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React from "react";
+import { useOpenSession } from "@/components/use-open-session";
 import { showPayWall } from "@/features/billing/client";
 import { useParticipants } from "@/features/poll/client";
 import { InviteEmailUsage } from "@/features/poll/components/invite-email-usage";
@@ -99,6 +100,18 @@ export function InviteByEmailDialog({
   inviteUsage: EmailInviteUsage | null;
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null);
+  // Held here, not in the form: the form can outlive a close (it stays
+  // mounted through the exit animation) or be replaced by a new one, and
+  // either way a send from an earlier opening must not close this one.
+  const beginDialogSession = useOpenSession(dialogProps.open ?? false);
+  const beginSend = () => {
+    const session = beginDialogSession();
+    return () => {
+      if (session.isCurrent()) {
+        dialogProps.onOpenChange?.(false);
+      }
+    };
+  };
   return (
     // A click outside would throw away the list being built; the close button
     // and Escape still close it.
@@ -122,7 +135,7 @@ export function InviteByEmailDialog({
           pollStatus={pollStatus}
           inviteUsage={inviteUsage}
           inputRef={inputRef}
-          onSent={() => dialogProps.onOpenChange?.(false)}
+          beginSend={beginSend}
         />
       </DialogContent>
     </Dialog>
@@ -134,13 +147,14 @@ function InviteByEmailForm({
   pollStatus,
   inviteUsage,
   inputRef,
-  onSent,
+  beginSend,
 }: {
   pollId: string;
   pollStatus: PollStatus;
   inviteUsage: EmailInviteUsage | null;
   inputRef: React.RefObject<HTMLInputElement | null>;
-  onSent: () => void;
+  /** Call when a send starts; call what it returns once the send succeeds. */
+  beginSend: () => () => void;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -261,23 +275,13 @@ function InviteByEmailForm({
 
   const sendInvites = useSafeAction(sendPollInvitesAction);
 
-  // False once this form unmounts (the dialog closed). A send that settles
-  // after that must not call onSent: it would close the dialog the host
-  // reopened since, with its new recipient list.
-  const isMounted = React.useRef(true);
-  React.useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-    };
-  }, []);
-
   // Handled at the call site, not in a hook callback: closing the dialog
   // while a send is pending unmounts this form, and useAction's callbacks do
   // not run after an unmount. The refresh and the toasts must still happen;
   // the form state updates are no-ops once it has gone.
   const handleSendResult = (
     data: Awaited<ReturnType<typeof sendInvites.executeOrThrow>>,
+    onSent: () => void,
   ) => {
     // The allowance and the responses are the page's server data.
     router.refresh();
@@ -330,9 +334,7 @@ function InviteByEmailForm({
       );
     }
     if (failures.size === 0) {
-      if (isMounted.current) {
-        onSent();
-      }
+      onSent();
       return;
     }
 
@@ -500,6 +502,7 @@ function InviteByEmailForm({
       return;
     }
     setError(null);
+    const onSent = beginSend();
     sendInvites
       .executeOrThrow({
         pollId,
@@ -515,7 +518,7 @@ function InviteByEmailForm({
           : undefined,
       })
       .then(
-        handleSendResult,
+        (data) => handleSendResult(data, onSent),
         // useSafeAction reports the error
         () => {},
       );
