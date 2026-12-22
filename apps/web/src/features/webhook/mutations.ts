@@ -260,6 +260,10 @@ type DeliveryAttempt =
  * with schedule left is re-queued with backoff; past the schedule it is
  * exhausted and counts against the endpoint, which is disabled once too
  * many exhaust in a row. Any success resets that count.
+ *
+ * Uninterruptible, because deliveries run concurrently: one that fails
+ * interrupts the rest, and rolling back this save would lose the outcome of
+ * a send that already happened.
  */
 export const recordDeliveryResult = Effect.fn("webhook.recordDeliveryResult")(
   function* ({
@@ -352,6 +356,7 @@ export const recordDeliveryResult = Effect.fn("webhook.recordDeliveryResult")(
       }),
     );
   },
+  Effect.uninterruptible,
 );
 
 class DecryptError extends Data.TaggedError("DecryptError") {}
