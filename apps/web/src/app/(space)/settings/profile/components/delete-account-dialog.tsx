@@ -15,7 +15,6 @@ import {
 import { Form, FormField, FormItem, FormMessage } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
 import { useForm } from "react-hook-form";
-import { useOpenSession } from "@/components/use-open-session";
 import { ACCOUNT_DELETION_GRACE_DAYS } from "@/features/user/account-deletion/constants";
 import { useAuthedUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -45,23 +44,27 @@ function ScheduleAccountDeletionDialog({
 }) {
   const dialog = useDialog();
   const scheduleAccountDeletion = useSafeAction(scheduleAccountDeletionAction);
-  const beginDialogSession = useOpenSession(dialog.dialogProps.open);
 
   const handleSchedule = async () => {
-    const session = beginDialogSession();
     try {
       await scheduleAccountDeletion.executeOrThrow();
     } catch {
       // useSafeAction reports the error
       return;
     }
-    if (session.isCurrent()) {
-      dialog.dismiss();
-    }
+    dialog.dismiss();
   };
 
   return (
-    <Dialog {...dialog.dialogProps}>
+    <Dialog
+      {...dialog.dialogProps}
+      onOpenChange={(open) => {
+        // A running action can't be canceled, so wait for its result.
+        if (!scheduleAccountDeletion.isPending) {
+          dialog.dialogProps.onOpenChange(open);
+        }
+      }}
+    >
       <DialogTrigger render={trigger} />
       <DialogContent>
         <DialogHeader>
@@ -95,7 +98,10 @@ function ScheduleAccountDeletionDialog({
           </p>
         </div>
         <DialogFooter>
-          <DialogClose render={<Button />}>
+          <DialogClose
+            render={<Button />}
+            disabled={scheduleAccountDeletion.isPending}
+          >
             <Trans i18nKey="cancel" defaults="Cancel" />
           </DialogClose>
           <Button

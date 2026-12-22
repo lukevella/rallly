@@ -35,7 +35,6 @@ import React from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { Link } from "@/components/link";
-import { useOpenSession } from "@/components/use-open-session";
 import { SpaceRole } from "@/features/space/components/space-role";
 import { inviteMemberAction } from "@/features/space/member/actions";
 import type { MemberRole } from "@/features/space/schema";
@@ -124,14 +123,18 @@ function RolePermissions({ role, id }: { role: MemberRole; id?: string }) {
   );
 }
 
+function useInviteMember() {
+  return useSafeAction(inviteMemberAction);
+}
+
 export function InviteMemberForm({
   availableSeats,
-  beginDialogSession,
+  inviteMember,
   onSuccess,
 }: {
   availableSeats: number;
-  /** From the dialog, which outlives this form; see useOpenSession. */
-  beginDialogSession: ReturnType<typeof useOpenSession>;
+  /** Held by the dialog, which stays open while it runs. */
+  inviteMember: ReturnType<typeof useInviteMember>;
   onSuccess: () => void;
 }) {
   const { t } = useTranslation();
@@ -146,12 +149,9 @@ export function InviteMemberForm({
     resolver: zodResolver(formSchema),
   });
 
-  const inviteMember = useSafeAction(inviteMemberAction);
-
   const handleInvite = async (
     input: Parameters<typeof inviteMember.executeOrThrow>[0],
   ) => {
-    const session = beginDialogSession();
     let data: Awaited<ReturnType<typeof inviteMember.executeOrThrow>>;
     try {
       data = await inviteMember.executeOrThrow(input);
@@ -176,10 +176,8 @@ export function InviteMemberForm({
           );
           break;
       }
-      if (session.isCurrent()) {
-        form.reset();
-        onSuccess();
-      }
+      form.reset();
+      onSuccess();
     } else {
       switch (data.reason) {
         case "ALREADY_MEMBER":
@@ -293,7 +291,7 @@ export function InviteMemberForm({
               values={{ count: availableSeats }}
             />
           </p>
-          <DialogClose render={<Button />}>
+          <DialogClose render={<Button />} disabled={inviteMember.isPending}>
             <Trans i18nKey="cancel" defaults="Cancel" />
           </DialogClose>
           <Button
@@ -404,13 +402,17 @@ export function InviteMemberDialog({
   canManageBilling,
   ...props
 }: DialogProps & { availableSeats: number; canManageBilling: boolean }) {
-  // Held here, not in the form: the form can outlive a close (it stays
-  // mounted through the exit animation) or be replaced by a new one, and
-  // either way an invite from an earlier opening must not close or clear
-  // this one.
-  const beginDialogSession = useOpenSession(props.open ?? false);
+  const inviteMember = useInviteMember();
   return (
-    <Dialog {...props}>
+    <Dialog
+      {...props}
+      onOpenChange={(open) => {
+        // A running action can't be canceled, so wait for its result.
+        if (!inviteMember.isPending) {
+          props.onOpenChange?.(open);
+        }
+      }}
+    >
       <DialogContent size="sm">
         {availableSeats <= 0 ? (
           <NoSeatsAvailableDialogContent canManageBilling={canManageBilling} />
@@ -429,7 +431,7 @@ export function InviteMemberDialog({
             </DialogHeader>
             <InviteMemberForm
               availableSeats={availableSeats}
-              beginDialogSession={beginDialogSession}
+              inviteMember={inviteMember}
               onSuccess={() => props.onOpenChange?.(false)}
             />
           </>

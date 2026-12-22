@@ -74,9 +74,9 @@ export function isActionFailedError(
  * `executeOrThrow` resolves with the action's data and rejects with
  * `ActionFailedError` (a server error or validation errors) or the thrown
  * error. The error toast has already shown by then. Catch the rejection in
- * every handler: an uncaught one is an unhandled rejection. A handler that
- * runs after its component may have closed must not touch a component
- * that opened since.
+ * every handler: an uncaught one is an unhandled rejection. A dialog that
+ * closes itself after its action ignores close requests while the action
+ * is pending, so the result cannot close or clear a later opening.
  */
 export function useSafeAction<
   ServerError,

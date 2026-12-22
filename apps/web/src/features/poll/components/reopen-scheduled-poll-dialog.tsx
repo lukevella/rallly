@@ -12,7 +12,6 @@ import {
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
 import React from "react";
-import { useOpenSession } from "@/components/use-open-session";
 import { reopenPollAction } from "@/features/poll/actions";
 import {
   getOpenPollLimitRefusal,
@@ -34,10 +33,7 @@ export function ReopenScheduledPollDialog({
   // Handled at the call site, not in hook callbacks: the action refreshes the
   // server rendered page, whose new status unmounts this dialog, and
   // useAction's callbacks do not run after an unmount.
-  const beginDialogSession = useOpenSession(props.open ?? false);
-
   const handleReopen = async () => {
-    const session = beginDialogSession();
     const res = await reopenPoll
       .executeOrThrow({ pollId, notifyParticipants })
       // useSafeAction reports the error
@@ -45,9 +41,7 @@ export function ReopenScheduledPollDialog({
     if (!res) {
       return;
     }
-    if (session.isCurrent()) {
-      props.onOpenChange?.(false);
-    }
+    props.onOpenChange?.(false);
     const refusal = getOpenPollLimitRefusal(res);
     if (refusal) {
       showOpenPollLimit("reopen", refusal.usage);
@@ -63,7 +57,15 @@ export function ReopenScheduledPollDialog({
     }
   };
   return (
-    <Dialog {...props}>
+    <Dialog
+      {...props}
+      onOpenChange={(open) => {
+        // A running action can't be canceled, so wait for its result.
+        if (!reopenPoll.isPending) {
+          props.onOpenChange?.(open);
+        }
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -84,7 +86,10 @@ export function ReopenScheduledPollDialog({
           onCheckedChange={setNotifyParticipants}
         />
         <DialogFooter>
-          <Button onClick={() => props.onOpenChange?.(false)}>
+          <Button
+            disabled={reopenPoll.isPending}
+            onClick={() => props.onOpenChange?.(false)}
+          >
             <Trans i18nKey="cancel" defaults="Cancel" />
           </Button>
           <Button

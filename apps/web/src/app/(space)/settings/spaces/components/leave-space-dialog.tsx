@@ -26,7 +26,6 @@ import React from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 
-import { useOpenSession } from "@/components/use-open-session";
 import { Trans, useTranslation } from "@/i18n/client";
 
 interface LeaveSpaceDialogProps extends DialogProps {
@@ -41,7 +40,6 @@ export function LeaveSpaceDialog({
   ...rest
 }: LeaveSpaceDialogProps) {
   const { t } = useTranslation();
-  const beginDialogSession = useOpenSession(rest.open ?? false);
 
   const formSchema = React.useMemo(
     () =>
@@ -65,7 +63,15 @@ export function LeaveSpaceDialog({
 
   return (
     <Form {...form}>
-      <Dialog {...rest}>
+      <Dialog
+        {...rest}
+        onOpenChange={(open) => {
+          // A running action can't be canceled, so wait for its result.
+          if (!form.formState.isSubmitting) {
+            rest.onOpenChange?.(open);
+          }
+        }}
+      >
         {children}
         <DialogContent>
           <DialogHeader>
@@ -81,18 +87,13 @@ export function LeaveSpaceDialog({
           </DialogHeader>
           <form
             onSubmit={form.handleSubmit(async () => {
-              const session = beginDialogSession();
               try {
                 await onConfirm();
               } catch {
                 // The caller reports the error; keep what was typed.
                 return;
               }
-              // The form outlives a close: a reopened dialog, maybe for
-              // another space, keeps what was typed since.
-              if (session.isCurrent()) {
-                form.reset();
-              }
+              form.reset();
             })}
           >
             <FormField
@@ -119,7 +120,10 @@ export function LeaveSpaceDialog({
               )}
             />
             <DialogFooter>
-              <DialogClose render={<Button />}>
+              <DialogClose
+                render={<Button />}
+                disabled={form.formState.isSubmitting}
+              >
                 <Trans i18nKey="cancel" defaults="Cancel" />
               </DialogClose>
               <Button

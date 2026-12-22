@@ -21,7 +21,6 @@ import {
 import { Textarea } from "@rallly/ui/textarea";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
-import { useOpenSession } from "@/components/use-open-session";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 import { banUserAction } from "../actions";
@@ -60,10 +59,17 @@ export function BanUserDialog({
   });
 
   const banUser = useSafeAction(banUserAction);
-  const beginDialogSession = useOpenSession(open);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(open) => {
+        // A running action can't be canceled, so wait for its result.
+        if (!banUser.isPending) {
+          onOpenChange(open);
+        }
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -83,7 +89,6 @@ export function BanUserDialog({
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(async (data) => {
-              const session = beginDialogSession();
               try {
                 await banUser.executeOrThrow({
                   userId,
@@ -93,9 +98,7 @@ export function BanUserDialog({
                 // useSafeAction reports the error
                 return;
               }
-              if (session.isCurrent()) {
-                onOpenChange(false);
-              }
+              onOpenChange(false);
             })}
           >
             <FormField
@@ -117,7 +120,7 @@ export function BanUserDialog({
               )}
             />
             <DialogFooter>
-              <DialogClose render={<Button />}>
+              <DialogClose render={<Button />} disabled={banUser.isPending}>
                 <Trans i18nKey="cancel" defaults="Cancel" />
               </DialogClose>
               <Button

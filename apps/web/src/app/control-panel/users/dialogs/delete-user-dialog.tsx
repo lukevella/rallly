@@ -22,7 +22,6 @@ import {
 import { Input } from "@rallly/ui/input";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
-import { useOpenSession } from "@/components/use-open-session";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 import { deleteUserAction } from "../actions";
@@ -60,10 +59,17 @@ export function DeleteUserDialog({
   });
 
   const deleteUser = useSafeAction(deleteUserAction);
-  const beginDialogSession = useOpenSession(open);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(open) => {
+        // A running action can't be canceled, so wait for its result.
+        if (!deleteUser.isPending) {
+          onOpenChange(open);
+        }
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -79,16 +85,13 @@ export function DeleteUserDialog({
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(async () => {
-              const session = beginDialogSession();
               try {
                 await deleteUser.executeOrThrow({ userId });
               } catch {
                 // useSafeAction reports the error
                 return;
               }
-              if (session.isCurrent()) {
-                onOpenChange(false);
-              }
+              onOpenChange(false);
             })}
           >
             <FormField
@@ -117,7 +120,7 @@ export function DeleteUserDialog({
               )}
             />
             <DialogFooter>
-              <DialogClose render={<Button />}>
+              <DialogClose render={<Button />} disabled={deleteUser.isPending}>
                 <Trans i18nKey="cancel" defaults="Cancel" />
               </DialogClose>
               <Button

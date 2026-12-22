@@ -26,7 +26,6 @@ import { shortUrl } from "@rallly/utils/absolute-url";
 import { CalendarPlusIcon, MoreHorizontalIcon } from "lucide-react";
 import React from "react";
 import { CopyLinkButton } from "@/components/copy-link-button";
-import { useOpenSession } from "@/components/use-open-session";
 import { AddToCalendarMenuItems } from "@/features/calendars/components/add-to-calendar-menu-items";
 import { NotifyCancellationField } from "@/features/scheduled-event/components/notify-cancellation-field";
 import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
@@ -58,19 +57,15 @@ export function ScheduledEventRowActions({
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   // The action refreshes the server rendered events list.
   const cancelEvent = useSafeAction(cancelScheduledEventAction);
-  const beginDialogSession = useOpenSession(dialog.dialogProps.open);
 
   const handleCancelEvent = async () => {
-    const session = beginDialogSession();
     try {
       await cancelEvent.executeOrThrow({ eventId, notifyParticipants });
     } catch {
       // useSafeAction reports the error
       return;
     }
-    if (session.isCurrent()) {
-      dialog.dismiss();
-    }
+    dialog.dismiss();
   };
 
   return (
@@ -119,7 +114,15 @@ export function ScheduledEventRowActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog {...dialog.dialogProps}>
+      <Dialog
+        {...dialog.dialogProps}
+        onOpenChange={(open) => {
+          // A running action can't be canceled, so wait for its result.
+          if (!cancelEvent.isPending) {
+            dialog.dialogProps.onOpenChange(open);
+          }
+        }}
+      >
         <DialogContent size="sm">
           <DialogHeader>
             <DialogTitle>
@@ -137,7 +140,10 @@ export function ScheduledEventRowActions({
             onCheckedChange={setNotifyParticipants}
           />
           <DialogFooter>
-            <DialogClose render={<Button variant="default" />}>
+            <DialogClose
+              render={<Button variant="default" />}
+              disabled={cancelEvent.isPending}
+            >
               <Trans i18nKey="cancel" defaults="Cancel" />
             </DialogClose>
             <Button

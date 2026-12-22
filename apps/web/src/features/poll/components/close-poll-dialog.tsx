@@ -10,7 +10,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@rallly/ui/dialog";
-import { useOpenSession } from "@/components/use-open-session";
 import { closePollAction } from "@/features/poll/actions";
 import { Trans } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
@@ -21,22 +20,26 @@ export function ClosePollDialog({
 }: DialogProps & { pollId: string }) {
   // The action refreshes the server rendered page, so the new status shows.
   const closePoll = useSafeAction(closePollAction);
-  const beginDialogSession = useOpenSession(props.open ?? false);
 
   const handleClose = async () => {
-    const session = beginDialogSession();
     try {
       await closePoll.executeOrThrow({ pollId });
     } catch {
       // useSafeAction reports the error
       return;
     }
-    if (session.isCurrent()) {
-      props.onOpenChange?.(false);
-    }
+    props.onOpenChange?.(false);
   };
   return (
-    <Dialog {...props}>
+    <Dialog
+      {...props}
+      onOpenChange={(open) => {
+        // A running action can't be canceled, so wait for its result.
+        if (!closePoll.isPending) {
+          props.onOpenChange?.(open);
+        }
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -50,7 +53,10 @@ export function ClosePollDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button onClick={() => props.onOpenChange?.(false)}>
+          <Button
+            disabled={closePoll.isPending}
+            onClick={() => props.onOpenChange?.(false)}
+          >
             <Trans i18nKey="cancel" defaults="Cancel" />
           </Button>
           <Button

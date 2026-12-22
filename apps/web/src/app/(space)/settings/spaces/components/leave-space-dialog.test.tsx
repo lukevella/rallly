@@ -124,7 +124,7 @@ describe("LeaveSpaceDialog", () => {
     });
   });
 
-  it("keeps what was typed after a reopen when an earlier submission succeeds", async () => {
+  it("cannot be closed while its submission runs", async () => {
     const user = userEvent.setup();
     let resolveConfirm: () => void = () => {};
     const onConfirm = vi.fn(
@@ -133,24 +133,27 @@ describe("LeaveSpaceDialog", () => {
           resolveConfirm = resolve;
         }),
     );
-    const props = { ...defaultProps, onConfirm };
+    const onOpenChange = vi.fn();
 
-    const { rerender } = render(
-      <LeaveSpaceDialog {...props} spaceName="Space A" />,
+    render(
+      <LeaveSpaceDialog
+        {...defaultProps}
+        onConfirm={onConfirm}
+        onOpenChange={onOpenChange}
+      />,
     );
-    await user.type(screen.getByPlaceholderText("Space A"), "Space A");
+    await user.type(screen.getByPlaceholderText("Test Space"), "Test Space");
     await user.click(screen.getByRole("button", { name: "Leave space" }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledOnce());
 
-    rerender(<LeaveSpaceDialog {...props} spaceName="Space A" open={false} />);
-    rerender(<LeaveSpaceDialog {...props} spaceName="Space B" />);
-    const input = await screen.findByPlaceholderText("Space B");
-    await user.clear(input);
-    await user.type(input, "Space B");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(onOpenChange).not.toHaveBeenCalled();
 
     await act(async () => resolveConfirm());
-
-    expect(screen.getByPlaceholderText("Space B")).toHaveValue("Space B");
+    await user.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("clears the form when its own submission succeeds", async () => {

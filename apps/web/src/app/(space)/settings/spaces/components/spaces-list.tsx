@@ -18,7 +18,6 @@ import {
   EmptyStateTitle,
 } from "@/components/empty-state";
 import { StackedList, StackedListItem } from "@/components/stacked-list";
-import { useOpenSession } from "@/components/use-open-session";
 import { leaveSpaceAction } from "@/features/space/actions";
 import { SpaceIcon } from "@/features/space/components/space-icon";
 import { SpaceRole } from "@/features/space/components/space-role";
@@ -38,21 +37,17 @@ export function SpacesList({ spaces, currentUserId }: SpacesListProps) {
   const [selectedSpace, setSelectedSpace] = useState<SpaceDTO | null>(null);
 
   const leaveSpace = useSafeAction(leaveSpaceAction);
-  const beginDialogSession = useOpenSession(leaveSpaceDialog.dialogProps.open);
 
   // Rejects when the action fails, so the dialog keeps what was typed.
   const leave = async (spaceId: string) => {
-    const session = beginDialogSession();
     await leaveSpace.executeOrThrow({ spaceId });
     toast.success(
       t("leftSpaceSuccess", {
         defaultValue: "You have left the space",
       }),
     );
-    if (session.isCurrent()) {
-      leaveSpaceDialog.dismiss();
-      setSelectedSpace(null);
-    }
+    leaveSpaceDialog.dismiss();
+    setSelectedSpace(null);
   };
 
   const handleLeaveSpace = (space: SpaceDTO) => {
