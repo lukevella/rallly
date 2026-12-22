@@ -220,9 +220,15 @@ export const CreatePoll = ({
   // The form persists, so it survives closing a poll to make room. The count
   // is the server's at page load, so the poll created here can't trip it.
   React.useEffect(() => {
-    // router.refresh() after creating brings back a count that now includes
-    // the new poll; the created dialog stays on top without the limit dialog.
-    if (!openPollUsage || createdPollId) {
+    if (!openPollUsage) {
+      return;
+    }
+    // The create action revalidates the page, so a count that includes the
+    // new poll can render before createdPollId is set and open the limit
+    // dialog. Once the poll exists, close it: the created dialog stays on
+    // top on its own.
+    if (createdPollId) {
+      hideOpenPollLimit("create");
       return;
     }
     if (isAtOpenPollLimit(openPollUsage)) {
