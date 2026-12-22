@@ -32,14 +32,25 @@ export function RevokeApiKeyButton({
 }) {
   const { t } = useTranslation();
   const revokeDialog = useDialog();
-  const revokeApiKey = useSafeAction(revokeApiKeyAction, {
-    onSuccess: () => {
-      toast.success(t("revoked", { defaultValue: "Revoked" }));
-    },
-    onSettled: () => {
-      revokeDialog.dismiss();
-    },
-  });
+  const revokeApiKey = useSafeAction(revokeApiKeyAction);
+
+  // Handled at the call site, not in hook callbacks: the refreshed list
+  // removes this button once the key is revoked, and useAction's callbacks
+  // do not run after an unmount.
+  const handleRevoke = () => {
+    revokeApiKey
+      .executeOrThrow({ id: apiKeyId })
+      .then(
+        () => {
+          toast.success(t("revoked", { defaultValue: "Revoked" }));
+        },
+        // useSafeAction reports the error
+        () => {},
+      )
+      .finally(() => {
+        revokeDialog.dismiss();
+      });
+  };
 
   return (
     <>
@@ -91,9 +102,7 @@ export function RevokeApiKeyButton({
             <Button
               variant="destructive"
               loading={revokeApiKey.isPending}
-              onClick={() => {
-                revokeApiKey.execute({ id: apiKeyId });
-              }}
+              onClick={handleRevoke}
             >
               <Trans i18nKey="revoke" defaults="Revoke" />
             </Button>

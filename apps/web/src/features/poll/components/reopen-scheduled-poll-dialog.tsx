@@ -28,28 +28,34 @@ export function ReopenScheduledPollDialog({
 }: DialogProps & { pollId: string }) {
   const { t } = useTranslation();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
-  // The action refreshes the server rendered page, so the new status shows.
-  const reopenPoll = useSafeAction(reopenPollAction, {
-    onSuccess: ({ data: res }) => {
-      props.onOpenChange?.(false);
-      if (!res) {
-        return;
-      }
-      const refusal = getOpenPollLimitRefusal(res);
-      if (refusal) {
-        showOpenPollLimit("reopen", refusal.usage);
-        return;
-      }
-      if (res.ok && res.notificationsFailed) {
-        toast.error(
-          t("reopenScheduledPollNotifyFailed", {
-            defaultValue:
-              "The poll was reopened, but participants couldn't be emailed.",
-          }),
-        );
-      }
-    },
-  });
+  const reopenPoll = useSafeAction(reopenPollAction);
+
+  // Handled at the call site, not in hook callbacks: the action refreshes the
+  // server rendered page, whose new status unmounts this dialog, and
+  // useAction's callbacks do not run after an unmount.
+  const handleReopen = async () => {
+    const res = await reopenPoll
+      .executeOrThrow({ pollId, notifyParticipants })
+      // useSafeAction reports the error
+      .catch(() => null);
+    if (!res) {
+      return;
+    }
+    props.onOpenChange?.(false);
+    const refusal = getOpenPollLimitRefusal(res);
+    if (refusal) {
+      showOpenPollLimit("reopen", refusal.usage);
+      return;
+    }
+    if (res.ok && res.notificationsFailed) {
+      toast.error(
+        t("reopenScheduledPollNotifyFailed", {
+          defaultValue:
+            "The poll was reopened, but participants couldn't be emailed.",
+        }),
+      );
+    }
+  };
   return (
     <Dialog {...props}>
       <DialogContent>
@@ -78,7 +84,7 @@ export function ReopenScheduledPollDialog({
           <Button
             variant="primary"
             loading={reopenPoll.isPending}
-            onClick={() => reopenPoll.execute({ pollId, notifyParticipants })}
+            onClick={handleReopen}
           >
             <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
           </Button>

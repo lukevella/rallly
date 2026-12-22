@@ -41,15 +41,33 @@ export function WebhookActions({
   const deleteDialog = useDialog();
 
   const setEnabled = useSafeAction(setWebhookEnabledAction);
-  const sendTestEvent = useSafeAction(sendWebhookTestEventAction, {
-    onExecute: () => {
-      toast.loading(
-        t("webhookTestEventSending", { defaultValue: "Sending test event" }),
-        { id: `webhook-test-${webhookId}` },
-      );
-    },
-    onSuccess: ({ data }) => {
-      const id = `webhook-test-${webhookId}`;
+  const sendTestEvent = useSafeAction(sendWebhookTestEventAction);
+  const deleteWebhook = useSafeAction(deleteWebhookAction);
+
+  // Handled at the call site, not in hook callbacks: the deleted webhook's
+  // row (and this component with it) can unmount before the hook's
+  // callbacks run.
+  const handleDelete = async () => {
+    try {
+      await deleteWebhook.executeOrThrow({ webhookId });
+      toast.success(t("webhookDeleted", { defaultValue: "Webhook deleted" }));
+    } catch {
+      // useSafeAction reports the error
+    } finally {
+      deleteDialog.dismiss();
+    }
+  };
+
+  // Also handled at the call site: the loading toast outlives this
+  // component, so it must settle even if the row unmounts meanwhile.
+  const handleSendTestEvent = async () => {
+    const id = `webhook-test-${webhookId}`;
+    toast.loading(
+      t("webhookTestEventSending", { defaultValue: "Sending test event" }),
+      { id },
+    );
+    try {
+      const data = await sendTestEvent.executeOrThrow({ webhookId });
       if (data.ok) {
         toast.success(
           t("webhookTestEventDelivered", {
@@ -69,24 +87,9 @@ export function WebhookActions({
           { id, description: data.error },
         );
       }
-    },
-    onError: () => {
-      toast.dismiss(`webhook-test-${webhookId}`);
-    },
-  });
-  const deleteWebhook = useSafeAction(deleteWebhookAction);
-
-  // Handled at the call site, not in hook callbacks: the deleted webhook's
-  // row (and this component with it) can unmount before the hook's
-  // callbacks run.
-  const handleDelete = async () => {
-    try {
-      await deleteWebhook.executeOrThrow({ webhookId });
-      toast.success(t("webhookDeleted", { defaultValue: "Webhook deleted" }));
     } catch {
       // useSafeAction reports the error
-    } finally {
-      deleteDialog.dismiss();
+      toast.dismiss(id);
     }
   };
 
@@ -115,9 +118,7 @@ export function WebhookActions({
         <DropdownMenuContent align="end">
           <DropdownMenuItem
             disabled={sendTestEvent.isPending}
-            onClick={() => {
-              sendTestEvent.execute({ webhookId });
-            }}
+            onClick={handleSendTestEvent}
           >
             <SendIcon />
             <Trans i18nKey="webhookSendTestEvent" defaults="Send test event" />

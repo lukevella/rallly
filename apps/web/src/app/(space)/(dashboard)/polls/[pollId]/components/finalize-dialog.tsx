@@ -33,7 +33,7 @@ import {
   rankOptionsByPopularity,
 } from "@/features/poll/utils";
 import { Trans } from "@/i18n/client";
-import { useSafeAction } from "@/lib/safe-action/client";
+import { isActionFailedError, useSafeAction } from "@/lib/safe-action/client";
 
 /**
  * Finalizes the poll on a date already picked: a summary of what the event
@@ -114,19 +114,27 @@ function FinalizeContent({
       <Trans i18nKey="finalizePollError" defaults="Failed to finalize poll" />,
     );
 
-  // The action refreshes the page behind the dialog, which picks up the
-  // scheduled status.
-  const finalize = useSafeAction(bookPollAction, {
-    onSuccess: ({ data }) => {
+  const finalize = useSafeAction(bookPollAction);
+
+  // Handled at the call site, not in hook callbacks: the action refreshes the
+  // page behind the dialog, which picks up the scheduled status. A refusal
+  // (the last respondent left) can unmount this dialog in that refresh, and
+  // useAction's callbacks do not run after an unmount.
+  const handleFinalize = async (input: {
+    pollId: string;
+    optionId: string;
+    notify: typeof notifyRequest.notify;
+  }) => {
+    try {
+      const data = await finalize.executeOrThrow(input);
       if (!data?.ok) {
         showFinalizeError();
         return;
       }
       setSkippedNotifications(data.skippedNotifications);
       onDone();
-    },
-    onError: ({ error }) => {
-      const code = error.serverError;
+    } catch (error) {
+      const code = isActionFailedError(error) ? error.serverError : undefined;
       if (code === "PAYMENT_REQUIRED") {
         primePayWall({
           from: "finalize-dialog",
@@ -141,8 +149,8 @@ function FinalizeContent({
         return;
       }
       showFinalizeError();
-    },
-  });
+    }
+  };
 
   if (!option) {
     return null;
@@ -237,7 +245,7 @@ function FinalizeContent({
           variant="primary"
           loading={finalize.isPending}
           onClick={() => {
-            finalize.execute({
+            handleFinalize({
               pollId: poll.id,
               optionId: option.id,
               notify: notifyRequest.notify,

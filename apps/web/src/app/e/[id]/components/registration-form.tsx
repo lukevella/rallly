@@ -39,39 +39,44 @@ export function RegistrationForm({
     },
     resolver: zodResolver(formSchema),
   });
-  const submitRsvp = useSafeAction(submitRsvpAction, {
-    onSuccess: ({ data, input }) => {
-      if (!data.ok && data.reason === "already_responded") {
-        form.setError("email", {
-          message: t("eventRegisterAlreadyResponded", {
-            defaultValue: "This email has already been used to respond",
-          }),
-        });
-        return;
-      }
+  const submitRsvp = useSafeAction(submitRsvpAction);
 
-      // The page rendered with the action's response predates the guest
-      // session the action created, so it doesn't know this visitor yet. On
-      // a refusal, the refreshed page shows why in place of this form.
-      router.refresh();
+  // Handled at the call site, not in a hook callback: the action's response
+  // can render a page without this form (the last seat taken), and
+  // useAction's callbacks do not run after an unmount.
+  const handleSubmit = async (input: { name: string; email: string }) => {
+    const data = await submitRsvp
+      .executeOrThrow({ eventId, ...input, status: "accepted" })
+      // useSafeAction reports the error
+      .catch(() => null);
+    if (!data) {
+      return;
+    }
+    if (!data.ok && data.reason === "already_responded") {
+      form.setError("email", {
+        message: t("eventRegisterAlreadyResponded", {
+          defaultValue: "This email has already been used to respond",
+        }),
+      });
+      return;
+    }
 
-      if (data.ok) {
-        onSuccess({ name: input.name, email: input.email });
-      }
-    },
-  });
+    // The page rendered with the action's response predates the guest
+    // session the action created, so it doesn't know this visitor yet. On
+    // a refusal, the refreshed page shows why in place of this form.
+    router.refresh();
+
+    if (data.ok) {
+      onSuccess(input);
+    }
+  };
 
   return (
     <Form {...form}>
       <form
         className="grid gap-4"
         onSubmit={form.handleSubmit((data) => {
-          submitRsvp.execute({
-            eventId,
-            name: data.name,
-            email: data.email,
-            status: "accepted",
-          });
+          handleSubmit({ name: data.name, email: data.email });
         })}
       >
         <FormField
