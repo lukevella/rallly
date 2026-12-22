@@ -5,6 +5,7 @@
 
 import path from "node:path";
 import createBundleAnalyzer from "@next/bundle-analyzer";
+import { withCnTables } from "@rallly/ui/cn-build";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
@@ -223,6 +224,8 @@ const withBundleAnalyzerConfig = withBundleAnalyzer(nextConfig);
 
 // Make sure adding Sentry options is the last code to run before exporting, to
 // ensure that your source maps include changes from all other Webpack plugins
-export default process.env.NEXT_PUBLIC_SELF_HOSTED === "true"
-  ? withBundleAnalyzerConfig
-  : withSentryConfig(withBundleAnalyzerConfig, sentryWebpackPluginOptions);
+export default withCnTables(
+  process.env.NEXT_PUBLIC_SELF_HOSTED === "true"
+    ? withBundleAnalyzerConfig
+    : withSentryConfig(withBundleAnalyzerConfig, sentryWebpackPluginOptions),
+);

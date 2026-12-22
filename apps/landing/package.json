@@ -7,7 +7,9 @@
     "build": "next build",
     "analyze": "cross-env ANALYZE=true next build",
     "start": "next start",
+    "pretype-check": "pnpm --filter @rallly/ui cn:build",
     "type-check": "tsc --pretty --noEmit",
+    "pretest:unit": "pnpm --filter @rallly/ui cn:build",
     "test:unit": "vitest run",
     "i18n:scan": "i18next-cli extract"
   },

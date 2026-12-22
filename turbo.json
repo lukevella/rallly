@@ -3,11 +3,11 @@
   "globalDependencies": [".env"],
   "tasks": {
     "build": {
-      "dependsOn": ["^build", "^db:generate"],
+      "dependsOn": ["^build", "^db:generate", "^cn:build"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },
     "build:test": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "^cn:build"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!tests/**",
@@ -22,7 +22,8 @@
       "dependsOn": ["^build:test"]
     },
     "test:unit": {
-      "cache": true
+      "cache": true,
+      "dependsOn": ["cn:build", "^cn:build"]
     },
     "test:integration": {
       "inputs": ["playwright.config.ts", ".env.test", "src/**/*", "tests/**/*"],
@@ -38,7 +39,7 @@
       "cache": false
     },
     "type-check": {
-      "dependsOn": ["^type-check"],
+      "dependsOn": ["^type-check", "cn:build", "^cn:build"],
       "outputs": []
     },
     "dev": {
@@ -65,6 +66,15 @@
     "//#check": {},
     "//#check:fix": {
       "cache": false
+    },
+    "cn:build": {
+      "cache": false,
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/web/src/**",
+        "$TURBO_ROOT$/apps/landing/src/**",
+        "$TURBO_ROOT$/packages/tailwind-config/shared-styles.css"
+      ]
     }
   },
   "globalEnv": [

@@ -1,21 +1,9 @@
-import { createCn } from "cn/config";
+import { createCn } from "cn/engine";
+import tables from "./cn-tables";
 
 /**
- * Registers the radius tokens from `@theme` in tailwind-config/shared-styles.css
- * so a caller's `rounded-*` replaces a component's `rounded-control*` instead of
- * leaving both for CSS order to decide.
+ * The merge tables are compiled ahead of time by cn-build.mjs, fitted to the
+ * classes the apps use and to the `@theme` scales. `cn/config` would compile
+ * them in the browser and ship its compiler to every page.
  */
-export const cn = createCn({
-  extend: {
-    theme: {
-      radius: [
-        "control-xs",
-        "control-sm",
-        "control",
-        "control-lg",
-        "popup",
-        "dock",
-      ],
-    },
-  },
-});
+export const cn = createCn(tables);
