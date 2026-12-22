@@ -33,6 +33,7 @@ import type { AuthorizedSpaceId } from "@/features/space/types";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
 import type { Database, DatabaseError, Transaction } from "@/lib/effect/db";
 import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
+import { escapeLikePattern } from "@/lib/utils/escape-like-pattern";
 
 const logger = createLogger("poll/invite/mutations");
 
@@ -254,7 +255,7 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
       db.participant.findFirst({
         where: {
           pollId,
-          email: { equals: email, mode: "insensitive" },
+          email: { equals: escapeLikePattern(email), mode: "insensitive" },
         },
         select: { id: true },
       }),
