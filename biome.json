@@ -5,9 +5,6 @@
     "./biome-plugins/use-icon-button-label.grit",
     "./biome-plugins/no-raw-datetime-formatting.grit"
   ],
-  "files": {
-    "includes": ["**", "!**/src/lib/cn-tables.ts"]
-  },
   "assist": {
     "actions": {
       "source": {
