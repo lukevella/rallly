@@ -33,11 +33,7 @@ import type {
 import { SelectedOptionsCount } from "@/features/poll/components/selected-options-count";
 import { useUpdatePollMutation } from "@/features/poll/components/use-poll-actions";
 import type { PollDetails } from "@/features/poll/types";
-import {
-  filterParticipantsByVote,
-  getOptionChanges,
-  getStoredOptionDate,
-} from "@/features/poll/utils";
+import { getOptionChanges, getStoredOptionDate } from "@/features/poll/utils";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import {
@@ -262,10 +258,15 @@ export function EditPoll({
       });
     };
 
-    const deletesVotedOptions = dateChanges?.optionsToDelete.some(
-      (optionId) =>
-        filterParticipantsByVote(participants, optionId, "yes").length > 0,
-    );
+    const deletedOptionIds = new Set(dateChanges?.optionsToDelete);
+    const deletesVotedOptions =
+      deletedOptionIds.size > 0 &&
+      participants.some(({ votes }) =>
+        votes.some(
+          ({ optionId, type }) =>
+            type !== "no" && deletedOptionIds.has(optionId),
+        ),
+      );
 
     if (deletesVotedOptions) {
       modalContext.render({
