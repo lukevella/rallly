@@ -6,7 +6,10 @@ import type { BallotBreakdownHandle } from "@/features/poll/invite/components/ba
 import { BallotCount } from "@/features/poll/invite/components/ballot-count";
 import { BallotTimeText } from "@/features/poll/invite/components/ballot-time-text";
 import type { BallotVotePickerHandle } from "@/features/poll/invite/components/ballot-vote-picker";
-import { BallotVotePickerTrigger } from "@/features/poll/invite/components/ballot-vote-picker";
+import {
+  BallotVotePickerTrigger,
+  isTap,
+} from "@/features/poll/invite/components/ballot-vote-picker";
 import type {
   Ballot,
   BallotTallies,
@@ -30,10 +33,10 @@ const kbdClassName =
   "inline-flex min-w-5 items-center justify-center rounded border bg-muted px-1 font-sans text-[0.6875rem] leading-4";
 
 /**
- * How an answer was given: a click on the row, a pick from the menu, or a
- * number key. The picker is told when it can't be taken.
+ * How an answer was given: a click on the row, a tap on the mark, a pick from
+ * the menu, or a number key. The picker is told when it can't be taken.
  */
-export type BallotVoteSource = "row" | "menu" | "key";
+export type BallotVoteSource = "row" | "mark" | "menu" | "key";
 
 /**
  * One option to answer: a fieldset named by its full date and time, the
@@ -54,6 +57,7 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   breakdownHandle,
   pickerHandle,
   tabStop,
+  showTapHint,
   onFocusRow,
   onVote,
 }: {
@@ -82,9 +86,16 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
   pickerHandle: BallotVotePickerHandle;
   /** Whether Tab lands on this row: the rows share one stop. */
   tabStop: boolean;
+  /** Says that another tap moves a yes on to if need be. */
+  showTapHint: boolean;
   /** Makes this row the one Tab lands on. */
   onFocusRow: (optionId: string) => void;
-  onVote: (optionId: string, vote: BallotVote, from: BallotVoteSource) => void;
+  onVote: (
+    optionId: string,
+    vote: BallotVote,
+    from: BallotVoteSource,
+    tapped?: boolean,
+  ) => void;
 }) {
   const { t } = useTranslation("invite");
   const optionId = option.id;
@@ -93,23 +104,40 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
     ? availableCount({ tallies, votes, activeResponseId, liveVote: vote })
     : null;
   const countId = `count-${optionId}`;
+  const tapHint = showTapHint && vote === "yes";
+  const tappedRef = React.useRef(false);
+  const cycle = (from: "row" | "mark", tapped: boolean) =>
+    onVote(optionId, nextVote(vote, allowTentativeVotes), from, tapped);
 
   return (
     <fieldset
       data-testid="ballot-vote-row"
       data-vote={vote ?? "none"}
       aria-describedby={liveCount !== null ? countId : undefined}
+      onPointerDown={(event) => {
+        tappedRef.current = isTap(event);
+      }}
+      // A touch that scrolls never clicks.
+      onPointerCancel={() => {
+        tappedRef.current = false;
+      }}
       onClick={(event) => {
+        // The mark has read it by now. A click that follows no press, as a
+        // screen reader's can, is not a tap.
+        const tapped = tappedRef.current;
+        tappedRef.current = false;
         // A click or a tap, never for the picker or the count:
         // they do their own thing.
         if ((event.target as Element).closest("button")) return;
-        onVote(optionId, nextVote(vote, allowTentativeVotes), "row");
+        cycle("row", tapped);
       }}
       // Recorded even on the current stop, which may only be the fallback.
       onFocus={() => onFocusRow(optionId)}
       // The rows share one Tab stop: up and down move between them, keeping
       // to the mark or the count, and left and right move between the two.
       onKeyDown={(event) => {
+        // The click a key fires on the mark is not a tap.
+        tappedRef.current = false;
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
           return;
         }
@@ -185,30 +213,48 @@ export const BallotVoteRow = React.memo(function BallotVoteRow({
         />
       ) : null}
       {/* The row shows one mark, as the answer it cycles; the mark opens a
-    menu to pick one outright, and is what the keyboard reaches. */}
+    menu to pick one outright, or cycles too when tapped, and is what the keyboard reaches. */}
       <BallotVotePickerTrigger
         handle={pickerHandle}
         optionId={optionId}
         vote={vote}
         allowTentativeVotes={allowTentativeVotes}
         tabStop={tabStop}
+        tappedRef={tappedRef}
+        onTap={() => cycle("mark", true)}
         onPick={(choice) => onVote(optionId, choice, "key")}
       />
       <span
         aria-hidden="true"
         data-testid="option-time"
-        className="flex min-h-9 min-w-0 flex-1 items-center text-sm tabular-nums lg:[@media(pointer:fine)]:min-h-9.5"
+        className="flex min-h-9 min-w-0 flex-1 flex-col items-start justify-center text-sm tabular-nums lg:[@media(pointer:fine)]:min-h-9.5"
       >
-        <BallotTimeText
-          value={
-            weekday !== undefined
-              ? { day: label, weekday }
-              : end !== undefined
-                ? { start: label, end }
-                : label
-          }
-          changedAt={timesChangedAt}
-        />
+        {/* With the hint under it, the time gives up line height so the row
+        stays as tall as it was and nothing below it moves. */}
+        <span className={cn("max-w-full", tapHint && "leading-5")}>
+          <BallotTimeText
+            value={
+              weekday !== undefined
+                ? { day: label, weekday }
+                : end !== undefined
+                  ? { start: label, end }
+                  : label
+            }
+            changedAt={timesChangedAt}
+          />
+        </span>
+        {tapHint ? (
+          <span
+            data-testid="ballot-tap-hint"
+            className="max-w-full truncate text-muted-foreground text-xs leading-4"
+          >
+            <Trans
+              ns="invite"
+              i18nKey="ballotTapAgainHint"
+              defaults="Tap again for if need be"
+            />
+          </span>
+        ) : null}
       </span>
       {/* For keyboard users, who would otherwise expect Tab to reach the next
       option; screen readers are told in the ballot's instructions. */}

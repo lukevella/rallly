@@ -27,6 +27,14 @@ export type BallotVotePickerHandle = DropdownMenuHandle<PickerPayload>;
 export const createBallotVotePickerHandle = () =>
   createDropdownMenuHandle<PickerPayload>();
 
+/**
+ * Whether a press is a finger's. Screen readers send presses with no size;
+ * they get the menu, which says what the answers are.
+ */
+export function isTap(event: React.PointerEvent) {
+  return event.pointerType === "touch" && (event.width > 0 || event.height > 0);
+}
+
 /** The answers in menu order; each one's number key is its place. */
 function answerChoices(allowTentativeVotes: boolean): BallotVote[] {
   return allowTentativeVotes ? ["yes", "ifNeedBe", "no"] : ["yes", "no"];
@@ -49,7 +57,8 @@ function useAnswerLabels(): Record<BallotVote, string> {
 
 /**
  * A row's mark and its answer: a menu button that opens the ballot's menu to
- * pick an answer, opened by a click, a hover, Enter or Space. The up and down
+ * pick an answer, opened by a click, a hover, Enter or Space. A tap cycles the
+ * answer instead, as it does on the rest of the row. The up and down
  * arrows are left to the ballot, which moves between rows with them. A number
  * key picks an answer without opening it.
  */
@@ -59,6 +68,8 @@ export function BallotVotePickerTrigger({
   vote,
   allowTentativeVotes,
   tabStop,
+  tappedRef,
+  onTap,
   onPick,
 }: {
   handle: BallotVotePickerHandle;
@@ -67,6 +78,9 @@ export function BallotVotePickerTrigger({
   allowTentativeVotes: boolean;
   /** Whether Tab lands here: the ballot's rows share one stop. */
   tabStop: boolean;
+  /** Whether the press being handled is a finger's. */
+  tappedRef: React.RefObject<boolean>;
+  onTap: () => void;
   onPick: (vote: BallotVote) => void;
 }) {
   const { t } = useTranslation("invite");
@@ -89,6 +103,20 @@ export function BallotVotePickerTrigger({
             })
       }
       tabIndex={tabStop ? 0 : -1}
+      // Kept from the menu, which would otherwise remember a touch it never
+      // sees click and ignore the next click that comes with no press.
+      onPointerDown={(event) => {
+        if (isTap(event)) event.preventBaseUIHandler();
+      }}
+      // The menu opens on mouse down, which a tap also fires.
+      onMouseDown={(event) => {
+        if (tappedRef.current) event.preventBaseUIHandler();
+      }}
+      onClick={(event) => {
+        if (!tappedRef.current) return;
+        event.preventBaseUIHandler();
+        onTap();
+      }}
       onKeyDown={(event) => {
         // Up and down never open the menu, modified or not; the ballot moves
         // between rows with the unmodified ones.
