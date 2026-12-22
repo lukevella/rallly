@@ -261,6 +261,17 @@ function InviteByEmailForm({
 
   const sendInvites = useSafeAction(sendPollInvitesAction);
 
+  // False once this form unmounts (the dialog closed). A send that settles
+  // after that must not call onSent: it would close the dialog the host
+  // reopened since, with its new recipient list.
+  const isMounted = React.useRef(true);
+  React.useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+
   // Handled at the call site, not in a hook callback: closing the dialog
   // while a send is pending unmounts this form, and useAction's callbacks do
   // not run after an unmount. The refresh and the toasts must still happen;
@@ -319,7 +330,9 @@ function InviteByEmailForm({
       );
     }
     if (failures.size === 0) {
-      onSent();
+      if (isMounted.current) {
+        onSent();
+      }
       return;
     }
 
