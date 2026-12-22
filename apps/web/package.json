@@ -64,7 +64,7 @@
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.41.1",
     "ai": "^6.0.307",
-    "better-auth": "1.7.9",
+    "better-auth": "1.7.16",
     "calendar-link": "^2.6.0",
     "class-variance-authority": "^0.7.1",
     "cookie": "^0.7.2",
