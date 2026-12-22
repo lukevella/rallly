@@ -549,8 +549,8 @@ importers:
         specifier: 16.4.6
         version: 16.4.6(patch_hash=eb70372db3c9e7c30cf4e3b7b1dce41c0919ed5b3ea325c5eb1d822181ff220a)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       next-safe-action:
-        specifier: ^8.6.0
-        version: 8.6.0(next@16.4.6(patch_hash=eb70372db3c9e7c30cf4e3b7b1dce41c0919ed5b3ea325c5eb1d822181ff220a)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        specifier: ^8.7.4
+        version: 8.7.4(next@16.4.6(patch_hash=eb70372db3c9e7c30cf4e3b7b1dce41c0919ed5b3ea325c5eb1d822181ff220a)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       pg:
         specifier: ^8.17.1
         version: 8.18.0
@@ -9470,8 +9470,8 @@ packages:
     peerDependencies:
       react: '>=16'
 
-  next-safe-action@8.6.0:
-    resolution: {integrity: sha512-aS6e5XhLEmHIJp4wtfLOTSapcnjGZdVMmQIEOq8YCQ95Ej5WbZc+qfn9fP7zyLu33H/cigMZeWTP5NItirJYfg==}
+  next-safe-action@8.7.4:
+    resolution: {integrity: sha512-wwDgFW+VjzwusjtlehLV2h6OBL9/IUGqIWmjCOUrlNoh7AjTdzXM08Zi3MX6ucSzrUOI68xN1O5f1nJWAT7vcA==}
     engines: {node: '>=18.17'}
     peerDependencies:
       next: 16.4.6
@@ -21051,7 +21051,7 @@ snapshots:
       - '@types/react'
       - supports-color
 
-  next-safe-action@8.6.0(next@16.4.6(patch_hash=eb70372db3c9e7c30cf4e3b7b1dce41c0919ed5b3ea325c5eb1d822181ff220a)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(react-dom@19.2.6(react@19.2.6))(react@19.2.6):
+  next-safe-action@8.7.4(next@16.4.6(patch_hash=eb70372db3c9e7c30cf4e3b7b1dce41c0919ed5b3ea325c5eb1d822181ff220a)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(react-dom@19.2.6(react@19.2.6))(react@19.2.6):
     dependencies:
       next: 16.4.6(patch_hash=eb70372db3c9e7c30cf4e3b7b1dce41c0919ed5b3ea325c5eb1d822181ff220a)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       react: 19.2.6

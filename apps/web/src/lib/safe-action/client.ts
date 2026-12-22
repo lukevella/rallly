@@ -72,12 +72,11 @@ export function isActionFailedError(
  * action's data and rejects with `ActionFailedError` (or the thrown error),
  * for callers that sequence steps with `await`.
  *
- * A thrown error also surfaces as an unhandled rejection: `useAction`
- * (8.6) rethrows it from its transition, and nothing here can catch that
- * chain. Kept on purpose. Stopping it means returning the error as a value,
- * which `useAction` counts as a success (`onSuccess`, `hasSucceeded`), or
- * replacing `useAction`. Sentry's `ignoreErrors` drops the network errors;
- * what remains (an unexpected response from the server) is worth a report.
+ * A thrown error reaches the caller only through the hook's state,
+ * `onError` (`thrownError`) and the `executeAsync`/`executeOrThrow`
+ * rejection, never as an unhandled rejection (next-safe-action 8.7.2 and
+ * later). So it does not reach Sentry: the network error toast is the only
+ * report. A caller of `executeOrThrow` must handle the rejection.
  */
 export function useSafeAction<
   ServerError,

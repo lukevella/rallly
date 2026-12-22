@@ -1,6 +1,6 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { SingleInputActionFn } from "next-safe-action/hooks";
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ActionFailedError, useSafeAction } from "./client";
 
 const { toastError, invalidateBrowserQueries } = vi.hoisted(() => ({
@@ -24,14 +24,36 @@ type Action = SingleInputActionFn<
   string
 >;
 
-function renderAction(action: Action) {
-  return renderHook(() => useSafeAction(action));
+function renderAction(
+  action: Action,
+  options?: Parameters<
+    typeof useSafeAction<string, undefined, { _errors: string[] }, string>
+  >[1],
+) {
+  return renderHook(() => useSafeAction(action, options));
 }
+
+// Every rejection nobody handled during a test. A failed request must reach
+// the caller only through the hook's state, onError and executeAsync.
+const unhandledRejections: unknown[] = [];
+const recordUnhandledRejection = (reason: unknown) => {
+  unhandledRejections.push(reason);
+};
 
 beforeEach(() => {
   toastError.mockClear();
   invalidateBrowserQueries.mockClear();
+  unhandledRejections.length = 0;
+  process.on("unhandledRejection", recordUnhandledRejection);
 });
+
+afterEach(() => {
+  process.off("unhandledRejection", recordUnhandledRejection);
+});
+
+// Unhandled rejections are reported after the microtask queue drains.
+const flushUnhandledRejections = () =>
+  new Promise((resolve) => setTimeout(resolve));
 
 test("reports a server error by its code", async () => {
   const { result } = renderAction(async () => ({ serverError: "FORBIDDEN" }));
@@ -56,21 +78,43 @@ test("offers to sign out on an invalid session", async () => {
   );
 });
 
-test("reports an action that throws as a network error", async () => {
-  // useAction rethrows a thrown error from its transition on purpose, so it
-  // also surfaces as an unhandled rejection.
-  const ignore = () => {};
-  process.on("unhandledRejection", ignore);
-  const { result } = renderAction(() =>
-    Promise.reject(new TypeError("Failed to fetch")),
+test("reports a rejected execute through onError, not an unhandled rejection", async () => {
+  const failure = new TypeError("Failed to fetch");
+  const onError = vi.fn();
+  const { result } = renderAction(() => Promise.reject(failure), { onError });
+  act(() => result.current.execute());
+  await waitFor(() => expect(onError).toHaveBeenCalledOnce());
+  await flushUnhandledRejections();
+
+  expect(onError).toHaveBeenCalledWith(
+    expect.objectContaining({
+      error: expect.objectContaining({ thrownError: failure }),
+    }),
   );
-  await act(() => result.current.executeOrThrow().catch(() => {}));
-  await new Promise((resolve) => setTimeout(resolve));
-  process.off("unhandledRejection", ignore);
+  expect(result.current.hasErrored).toBe(true);
   expect(toastError).toHaveBeenCalledWith(
     "Unable to reach the server. Please check your connection and try again.",
     { id: "network-error" },
   );
+  expect(unhandledRejections).toEqual([]);
+});
+
+test("rejects executeOrThrow with the thrown error, and nothing else", async () => {
+  const failure = new TypeError("Failed to fetch");
+  const onError = vi.fn();
+  const { result } = renderAction(() => Promise.reject(failure), { onError });
+  await act(() =>
+    expect(result.current.executeOrThrow()).rejects.toBe(failure),
+  );
+  await waitFor(() => expect(onError).toHaveBeenCalledOnce());
+  await flushUnhandledRejections();
+
+  expect(toastError).toHaveBeenCalledOnce();
+  expect(toastError).toHaveBeenCalledWith(
+    "Unable to reach the server. Please check your connection and try again.",
+    { id: "network-error" },
+  );
+  expect(unhandledRejections).toEqual([]);
 });
 
 test("stays quiet for validation errors", async () => {

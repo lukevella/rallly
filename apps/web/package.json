@@ -84,7 +84,7 @@
     "motion": "^12.43.0",
     "nanoid": "^5.1.16",
     "next": "16.4.6",
-    "next-safe-action": "^8.6.0",
+    "next-safe-action": "^8.7.4",
     "pg": "^8.17.1",
     "php-serialize": "^4.1.1",
     "postcss": "^8.5.31",
