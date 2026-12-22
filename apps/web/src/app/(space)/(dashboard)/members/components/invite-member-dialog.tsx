@@ -126,11 +126,13 @@ function RolePermissions({ role, id }: { role: MemberRole; id?: string }) {
 
 export function InviteMemberForm({
   availableSeats,
-  beginInvite,
+  beginDialogSession,
+  onSuccess,
 }: {
   availableSeats: number;
-  /** Call when an invite starts; call what it returns once it succeeds. */
-  beginInvite?: () => () => void;
+  /** From the dialog, which outlives this form; see useOpenSession. */
+  beginDialogSession: ReturnType<typeof useOpenSession>;
+  onSuccess: () => void;
 }) {
   const { t } = useTranslation();
   const formSchema = useInviteMemberFormSchema();
@@ -149,7 +151,7 @@ export function InviteMemberForm({
   const handleInvite = async (
     input: Parameters<typeof inviteMember.executeOrThrow>[0],
   ) => {
-    const onSuccess = beginInvite?.();
+    const session = beginDialogSession();
     let data: Awaited<ReturnType<typeof inviteMember.executeOrThrow>>;
     try {
       data = await inviteMember.executeOrThrow(input);
@@ -165,7 +167,6 @@ export function InviteMemberForm({
               defaultValue: "Invitation sent",
             }),
           );
-          form.reset();
           break;
         case "INVITE_UPDATED":
           toast.success(
@@ -173,10 +174,12 @@ export function InviteMemberForm({
               defaultValue: "Invitation updated with new role",
             }),
           );
-          form.reset();
           break;
       }
-      onSuccess?.();
+      if (session.isCurrent()) {
+        form.reset();
+        onSuccess();
+      }
     } else {
       switch (data.reason) {
         case "ALREADY_MEMBER":
@@ -403,16 +406,9 @@ export function InviteMemberDialog({
 }: DialogProps & { availableSeats: number; canManageBilling: boolean }) {
   // Held here, not in the form: the form can outlive a close (it stays
   // mounted through the exit animation) or be replaced by a new one, and
-  // either way an invite from an earlier opening must not close this one.
+  // either way an invite from an earlier opening must not close or clear
+  // this one.
   const beginDialogSession = useOpenSession(props.open ?? false);
-  const beginInvite = () => {
-    const session = beginDialogSession();
-    return () => {
-      if (session.isCurrent()) {
-        props.onOpenChange?.(false);
-      }
-    };
-  };
   return (
     <Dialog {...props}>
       <DialogContent size="sm">
@@ -433,7 +429,8 @@ export function InviteMemberDialog({
             </DialogHeader>
             <InviteMemberForm
               availableSeats={availableSeats}
-              beginInvite={beginInvite}
+              beginDialogSession={beginDialogSession}
+              onSuccess={() => props.onOpenChange?.(false)}
             />
           </>
         )}

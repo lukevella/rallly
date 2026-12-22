@@ -1,3 +1,4 @@
+import { act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@/test/test-utils";
@@ -121,6 +122,44 @@ describe("LeaveSpaceDialog", () => {
     await waitFor(() => {
       expect(onConfirm).toHaveBeenCalled();
     });
+  });
+
+  it("keeps what was typed after a reopen when an earlier submission succeeds", async () => {
+    const user = userEvent.setup();
+    let resolveConfirm: () => void = () => {};
+    const onConfirm = () =>
+      new Promise<void>((resolve) => {
+        resolveConfirm = resolve;
+      });
+    const props = { ...defaultProps, onConfirm };
+
+    const { rerender } = render(
+      <LeaveSpaceDialog {...props} spaceName="Space A" />,
+    );
+    await user.type(screen.getByPlaceholderText("Space A"), "Space A");
+    await user.click(screen.getByRole("button", { name: "Leave space" }));
+
+    rerender(<LeaveSpaceDialog {...props} spaceName="Space A" open={false} />);
+    rerender(<LeaveSpaceDialog {...props} spaceName="Space B" />);
+    const input = await screen.findByPlaceholderText("Space B");
+    await user.clear(input);
+    await user.type(input, "Space B");
+
+    await act(async () => resolveConfirm());
+
+    expect(screen.getByPlaceholderText("Space B")).toHaveValue("Space B");
+  });
+
+  it("clears the form when its own submission succeeds", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+
+    render(<LeaveSpaceDialog {...defaultProps} onConfirm={onConfirm} />);
+    const input = screen.getByPlaceholderText("Test Space");
+    await user.type(input, "Test Space");
+    await user.click(screen.getByRole("button", { name: "Leave space" }));
+
+    await waitFor(() => expect(input).toHaveValue(""));
   });
 
   it("handles async form submission", async () => {

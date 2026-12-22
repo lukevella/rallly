@@ -26,6 +26,7 @@ import React from "react";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 
+import { useOpenSession } from "@/components/use-open-session";
 import { Trans, useTranslation } from "@/i18n/client";
 
 interface LeaveSpaceDialogProps extends DialogProps {
@@ -40,6 +41,7 @@ export function LeaveSpaceDialog({
   ...rest
 }: LeaveSpaceDialogProps) {
   const { t } = useTranslation();
+  const beginDialogSession = useOpenSession(rest.open ?? false);
 
   const formSchema = React.useMemo(
     () =>
@@ -79,13 +81,18 @@ export function LeaveSpaceDialog({
           </DialogHeader>
           <form
             onSubmit={form.handleSubmit(async () => {
+              const session = beginDialogSession();
               try {
                 await onConfirm();
               } catch {
                 // The caller reports the error; keep what was typed.
                 return;
               }
-              form.reset();
+              // The form outlives a close: a reopened dialog, maybe for
+              // another space, keeps what was typed since.
+              if (session.isCurrent()) {
+                form.reset();
+              }
             })}
           >
             <FormField
