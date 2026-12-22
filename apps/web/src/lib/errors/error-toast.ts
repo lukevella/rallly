@@ -11,7 +11,7 @@ import type { AppErrorCode } from "@/lib/errors/app-error";
  * `handleServerError` returns and tRPC's error codes share their names.
  */
 export function useErrorToast() {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
 
   return React.useMemo(() => {
     function showNetworkErrorToast() {
