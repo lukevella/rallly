@@ -2,8 +2,8 @@ import "server-only";
 
 import { prisma } from "@rallly/database";
 import { Data, Effect } from "effect";
-import type { DatabaseError } from "@/lib/effect/db";
-import { fromPrisma, Transaction } from "@/lib/effect/db";
+import type { DatabaseError, Transaction } from "@/lib/effect/db";
+import { txQuery } from "@/lib/effect/db";
 import { track } from "@/lib/posthog";
 import { isOpenPollLimitEnabled } from "./constants";
 import { countOpenPolls, getOpenPollUsage } from "./data";
@@ -33,14 +33,12 @@ export const checkOpenPollCapacity = Effect.fn(
   DatabaseError,
   Transaction
 > {
-  const tx = yield* Transaction;
-
   if (!isOpenPollLimitEnabled) {
     return { ok: true };
   }
 
   const space = spaceId
-    ? yield* fromPrisma(() =>
+    ? yield* txQuery((tx) =>
         tx.space.findUnique({
           where: { id: spaceId },
           select: { tier: true },
@@ -55,15 +53,15 @@ export const checkOpenPollCapacity = Effect.fn(
   }
 
   // $executeRaw because Prisma can't deserialize the void the lock returns.
-  yield* fromPrisma(
-    () =>
+  yield* txQuery(
+    (tx) =>
       tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`open_polls:${userId}:${spaceId ?? ""}`}))`,
   );
 
   const usage: OpenPollUsage = {
     tier,
     limit,
-    openCount: yield* fromPrisma(() =>
+    openCount: yield* txQuery((tx) =>
       countOpenPolls({ db: tx, userId, spaceId }),
     ),
   };

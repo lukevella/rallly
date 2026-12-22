@@ -3,7 +3,6 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { subject } from "@casl/ability";
 import type { Prisma } from "@rallly/database";
-import { prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { decrypt, encrypt } from "@rallly/utils/encryption";
 import { Clock, Data, Effect } from "effect";
@@ -11,8 +10,14 @@ import { nanoid } from "nanoid";
 import { after } from "next/server";
 import { env } from "@/env";
 import { resolveSpaceTier } from "@/features/billing/utils";
-import type { DatabaseError } from "@/lib/effect/db";
-import { fromPrisma } from "@/lib/effect/db";
+import type { Database, DatabaseError } from "@/lib/effect/db";
+import {
+  batch,
+  fromPrisma,
+  query,
+  transaction,
+  txQuery,
+} from "@/lib/effect/db";
 import { runEffect } from "@/lib/effect/run";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { defineAbilityForWebhooks } from "./ability";
@@ -80,8 +85,8 @@ export const fanOutWebhookEvents = Effect.fn("webhook.fanOutWebhookEvents")(
       }
 
       if (resolveSpaceTier(webhook.space.tier) !== "pro") {
-        yield* fromPrisma(() =>
-          prisma.spaceWebhook.update({
+        yield* query((db) =>
+          db.spaceWebhook.update({
             where: { id: webhook.id },
             data: { cursor: until },
           }),
@@ -134,18 +139,16 @@ export const fanOutWebhookEvents = Effect.fn("webhook.fanOutWebhookEvents")(
         // its last row, and the overlap covers anything that lands behind it.
         const cursor = drained ? until : last.createdAt;
 
-        const [result] = yield* fromPrisma(() =>
-          prisma.$transaction([
-            prisma.webhookDelivery.createMany({
-              data: deliveries,
-              skipDuplicates: true,
-            }),
-            prisma.spaceWebhook.update({
-              where: { id: webhook.id },
-              data: { cursor },
-            }),
-          ]),
-        );
+        const [result] = yield* batch((db) => [
+          db.webhookDelivery.createMany({
+            data: deliveries,
+            skipDuplicates: true,
+          }),
+          db.spaceWebhook.update({
+            where: { id: webhook.id },
+            data: { cursor },
+          }),
+        ]);
         created += result.count;
 
         if (drained) {
@@ -168,25 +171,23 @@ export const reclaimStaleDeliveries = Effect.fn(
   "webhook.reclaimStaleDeliveries",
 )(function* ({ now }: { now: Date }) {
   const staleBefore = new Date(now.getTime() - IN_FLIGHT_TIMEOUT_MS);
-  const [exhausted, reclaimed] = yield* fromPrisma(() =>
-    prisma.$transaction([
-      prisma.webhookDelivery.updateMany({
-        where: {
-          status: "in_flight",
-          updatedAt: { lt: staleBefore },
-          attempts: { gte: MAX_DELIVERY_ATTEMPTS },
-        },
-        data: {
-          status: "exhausted",
-          lastError: "Delivery run did not finish",
-        },
-      }),
-      prisma.webhookDelivery.updateMany({
-        where: { status: "in_flight", updatedAt: { lt: staleBefore } },
-        data: { status: "pending" },
-      }),
-    ]),
-  );
+  const [exhausted, reclaimed] = yield* batch((db) => [
+    db.webhookDelivery.updateMany({
+      where: {
+        status: "in_flight",
+        updatedAt: { lt: staleBefore },
+        attempts: { gte: MAX_DELIVERY_ATTEMPTS },
+      },
+      data: {
+        status: "exhausted",
+        lastError: "Delivery run did not finish",
+      },
+    }),
+    db.webhookDelivery.updateMany({
+      where: { status: "in_flight", updatedAt: { lt: staleBefore } },
+      data: { status: "pending" },
+    }),
+  ]);
   return exhausted.count + reclaimed.count;
 });
 
@@ -210,8 +211,8 @@ export const claimDueDeliveries = Effect.fn("webhook.claimDueDeliveries")(
     for (const id of yield* fromPrisma(() =>
       listDueDeliveryIds({ now, limit, spaceId: scope?.spaceId }),
     )) {
-      const { count } = yield* fromPrisma(() =>
-        prisma.webhookDelivery.updateMany({
+      const { count } = yield* query((db) =>
+        db.webhookDelivery.updateMany({
           where: {
             id,
             status: { in: ["pending", "failed"] },
@@ -228,8 +229,8 @@ export const claimDueDeliveries = Effect.fn("webhook.claimDueDeliveries")(
       }
     }
 
-    return yield* fromPrisma(() =>
-      prisma.webhookDelivery.findMany({
+    return yield* query((db) =>
+      db.webhookDelivery.findMany({
         where: { id: { in: claimed } },
         select: {
           id: true,
@@ -259,6 +260,10 @@ type DeliveryAttempt =
  * with schedule left is re-queued with backoff; past the schedule it is
  * exhausted and counts against the endpoint, which is disabled once too
  * many exhaust in a row. Any success resets that count.
+ *
+ * Uninterruptible, because deliveries run concurrently: one that fails
+ * interrupts the rest, and rolling back this save would lose the outcome of
+ * a send that already happened.
  */
 export const recordDeliveryResult = Effect.fn("webhook.recordDeliveryResult")(
   function* ({
@@ -274,69 +279,84 @@ export const recordDeliveryResult = Effect.fn("webhook.recordDeliveryResult")(
     result: DeliveryAttempt;
     now: Date;
   }) {
-    return yield* fromPrisma(() =>
-      prisma.$transaction(async (tx): Promise<DeliveryOutcome> => {
+    return yield* transaction(
+      Effect.gen(function* () {
         if (result.ok) {
-          await tx.webhookDelivery.update({
-            where: { id: deliveryId },
-            data: {
-              status: "succeeded",
-              lastResponseStatus: result.status,
-              lastError: null,
-            },
-          });
-          await tx.spaceWebhook.update({
-            where: { id: webhookId },
-            data: { lastDeliveredAt: now, consecutiveFailures: 0 },
-          });
+          yield* txQuery((tx) =>
+            tx.webhookDelivery.update({
+              where: { id: deliveryId },
+              data: {
+                status: "succeeded",
+                lastResponseStatus: result.status,
+                lastError: null,
+              },
+            }),
+          );
+          yield* txQuery((tx) =>
+            tx.spaceWebhook.update({
+              where: { id: webhookId },
+              data: { lastDeliveredAt: now, consecutiveFailures: 0 },
+            }),
+          );
           return "succeeded";
         }
 
         const delay = getRetryDelayMs(attempts);
         if (delay !== null) {
-          await tx.webhookDelivery.update({
-            where: { id: deliveryId },
-            data: {
-              status: "failed",
-              nextAttemptAt: new Date(now.getTime() + delay),
-              lastResponseStatus: result.status,
-              lastError: result.error,
-            },
-          });
-          await tx.spaceWebhook.update({
-            where: { id: webhookId },
-            data: { lastFailedAt: now },
-          });
+          yield* txQuery((tx) =>
+            tx.webhookDelivery.update({
+              where: { id: deliveryId },
+              data: {
+                status: "failed",
+                nextAttemptAt: new Date(now.getTime() + delay),
+                lastResponseStatus: result.status,
+                lastError: result.error,
+              },
+            }),
+          );
+          yield* txQuery((tx) =>
+            tx.spaceWebhook.update({
+              where: { id: webhookId },
+              data: { lastFailedAt: now },
+            }),
+          );
           return "failed";
         }
 
-        await tx.webhookDelivery.update({
-          where: { id: deliveryId },
-          data: {
-            status: "exhausted",
-            lastResponseStatus: result.status,
-            lastError: result.error,
-          },
-        });
-        const webhook = await tx.spaceWebhook.update({
-          where: { id: webhookId },
-          data: { lastFailedAt: now, consecutiveFailures: { increment: 1 } },
-          select: { enabled: true, consecutiveFailures: true },
-        });
+        yield* txQuery((tx) =>
+          tx.webhookDelivery.update({
+            where: { id: deliveryId },
+            data: {
+              status: "exhausted",
+              lastResponseStatus: result.status,
+              lastError: result.error,
+            },
+          }),
+        );
+        const webhook = yield* txQuery((tx) =>
+          tx.spaceWebhook.update({
+            where: { id: webhookId },
+            data: { lastFailedAt: now, consecutiveFailures: { increment: 1 } },
+            select: { enabled: true, consecutiveFailures: true },
+          }),
+        );
         if (
           webhook.enabled &&
           webhook.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES
         ) {
-          await tx.spaceWebhook.update({
-            where: { id: webhookId },
-            data: { enabled: false },
-          });
+          yield* txQuery((tx) =>
+            tx.spaceWebhook.update({
+              where: { id: webhookId },
+              data: { enabled: false },
+            }),
+          );
           return "disabled";
         }
         return "exhausted";
       }),
     );
   },
+  Effect.uninterruptible,
 );
 
 class DecryptError extends Data.TaggedError("DecryptError") {}
@@ -422,7 +442,11 @@ export const deliverWebhooks = Effect.fn("webhook.deliverWebhooks")(function* ({
 }: {
   now: Date;
   scope?: DispatchScope;
-}): Effect.fn.Return<DeliverWebhooksSummary, DatabaseError, WebhookSender> {
+}): Effect.fn.Return<
+  DeliverWebhooksSummary,
+  DatabaseError,
+  WebhookSender | Database
+> {
   const reclaimed = scope ? 0 : yield* reclaimStaleDeliveries({ now });
   const fannedOut = yield* fanOutWebhookEvents({ now, scope });
   const deliveries = yield* claimDueDeliveries({
@@ -549,8 +573,8 @@ export const createWebhook = Effect.fn("webhook.createWebhook")(function* ({
   url: string;
   events: WebhookEventType[];
 }) {
-  const count = yield* fromPrisma(() =>
-    prisma.spaceWebhook.count({ where: { spaceId } }),
+  const count = yield* query((db) =>
+    db.spaceWebhook.count({ where: { spaceId } }),
   );
 
   if (count >= MAX_WEBHOOKS_PER_SPACE) {
@@ -559,8 +583,8 @@ export const createWebhook = Effect.fn("webhook.createWebhook")(function* ({
 
   const secret = generateWebhookSecret();
 
-  const webhook = yield* fromPrisma(() =>
-    prisma.spaceWebhook.create({
+  const webhook = yield* query((db) =>
+    db.spaceWebhook.create({
       data: {
         spaceId,
         url,
@@ -586,8 +610,8 @@ const authorizeWebhook = Effect.fnUntraced(function* ({
   webhookId: string;
   action: "update" | "delete";
 }) {
-  const webhook = yield* fromPrisma(() =>
-    prisma.spaceWebhook.findUnique({
+  const webhook = yield* query((db) =>
+    db.spaceWebhook.findUnique({
       where: { id: webhookId },
       select: { spaceId: true },
     }),
@@ -622,8 +646,8 @@ export const setWebhookEnabled = Effect.fn("webhook.setWebhookEnabled")(
     yield* authorizeWebhook({ spaceId, webhookId, action: "update" });
 
     const now = new Date(yield* Clock.currentTimeMillis);
-    yield* fromPrisma(() =>
-      prisma.spaceWebhook.update({
+    yield* query((db) =>
+      db.spaceWebhook.update({
         where: { id: webhookId },
         data: enabled
           ? { enabled: true, consecutiveFailures: 0, cursor: now }
@@ -653,8 +677,8 @@ export const sendWebhookTestEvent = Effect.fn("webhook.sendWebhookTestEvent")(
   function* ({ spaceId, webhookId }: { spaceId: string; webhookId: string }) {
     yield* authorizeWebhook({ spaceId, webhookId, action: "update" });
 
-    const webhook = yield* fromPrisma(() =>
-      prisma.spaceWebhook.findUniqueOrThrow({
+    const webhook = yield* query((db) =>
+      db.spaceWebhook.findUniqueOrThrow({
         where: { id: webhookId },
         select: { url: true, secret: true },
       }),
@@ -671,35 +695,33 @@ export const sendWebhookTestEvent = Effect.fn("webhook.sendWebhookTestEvent")(
       webhook,
     });
 
-    yield* fromPrisma(() =>
-      prisma.$transaction([
-        prisma.webhookDelivery.create({
-          data: {
-            id,
-            webhookId,
-            activityId: id,
-            eventType: payload.type,
-            payload: payload as unknown as Prisma.InputJsonObject,
-            status: result.ok ? "succeeded" : "exhausted",
-            attempts: 1,
-            lastResponseStatus: result.status,
-            lastError: result.ok ? null : result.error,
-          },
-        }),
-        ...(result.ok
-          ? [
-              prisma.spaceWebhook.update({
-                where: { id: webhookId },
-                data: { lastDeliveredAt: now },
-              }),
-              prisma.spaceWebhook.updateMany({
-                where: { id: webhookId, enabled: true },
-                data: { consecutiveFailures: 0 },
-              }),
-            ]
-          : []),
-      ]),
-    );
+    yield* batch((db) => [
+      db.webhookDelivery.create({
+        data: {
+          id,
+          webhookId,
+          activityId: id,
+          eventType: payload.type,
+          payload: payload as unknown as Prisma.InputJsonObject,
+          status: result.ok ? "succeeded" : "exhausted",
+          attempts: 1,
+          lastResponseStatus: result.status,
+          lastError: result.ok ? null : result.error,
+        },
+      }),
+      ...(result.ok
+        ? [
+            db.spaceWebhook.update({
+              where: { id: webhookId },
+              data: { lastDeliveredAt: now },
+            }),
+            db.spaceWebhook.updateMany({
+              where: { id: webhookId, enabled: true },
+              data: { consecutiveFailures: 0 },
+            }),
+          ]
+        : []),
+    ]);
 
     return result;
   },
@@ -715,7 +737,5 @@ export const deleteWebhook = Effect.fn("webhook.deleteWebhook")(function* ({
   yield* authorizeWebhook({ spaceId, webhookId, action: "delete" });
 
   // Deliveries cascade with the endpoint.
-  yield* fromPrisma(() =>
-    prisma.spaceWebhook.delete({ where: { id: webhookId } }),
-  );
+  yield* query((db) => db.spaceWebhook.delete({ where: { id: webhookId } }));
 });

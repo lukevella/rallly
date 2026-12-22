@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Prisma, prisma } from "@rallly/database";
+import { Prisma } from "@rallly/database";
 import { sendNewPollEmail } from "@rallly/emails/templates/new-poll";
 import type { WideEvent } from "@rallly/logger";
 import { createLogger } from "@rallly/logger";
@@ -44,7 +44,7 @@ import {
   wallTimeDiffInMinutes,
   wallTimeToInstant,
 } from "@/lib/datetime/wall-time";
-import { fromPrisma, Transaction, transaction } from "@/lib/effect/db";
+import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
 import { createRateLimitGuard } from "@/lib/rate-limit";
@@ -199,11 +199,9 @@ export const createPoll = Effect.fn("poll.createPoll")(function* ({
 
   const poll = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
       yield* assertOpenPollCapacity({ userId, spaceId });
 
-      const poll = yield* fromPrisma(() =>
+      const poll = yield* txQuery((tx) =>
         tx.poll.create({
           data: {
             id: nanoid(),
@@ -274,16 +272,14 @@ export const closePoll = Effect.fn("poll.closePoll")(function* ({
 }) {
   const result = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
       // The lock scheduling takes, so a booking that commits while this runs
       // is seen below instead of being overwritten with "closed".
-      yield* fromPrisma(
-        () =>
+      yield* txQuery(
+        (tx) =>
           tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`,
       );
 
-      const poll = yield* fromPrisma(() =>
+      const poll = yield* txQuery((tx) =>
         tx.poll.findFirst({
           where: {
             id: pollId,
@@ -302,7 +298,7 @@ export const closePoll = Effect.fn("poll.closePoll")(function* ({
         return { poll, closed: false };
       }
 
-      const closedPoll = yield* fromPrisma(() =>
+      const closedPoll = yield* txQuery((tx) =>
         tx.poll.update({
           where: { id: pollId },
           data: { status: "closed", closedReason: "manual" },
@@ -347,8 +343,8 @@ export const setPollMuted = Effect.fn("poll.setPollMuted")(function* ({
   userId: string;
   muted: boolean;
 }) {
-  const { count } = yield* fromPrisma(() =>
-    prisma.poll.updateMany({
+  const { count } = yield* query((db) =>
+    db.poll.updateMany({
       where: {
         id: pollId,
         userId,
@@ -384,10 +380,8 @@ export const deletePoll = Effect.fn("poll.deletePoll")(function* ({
 
   const deleted = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
       // Conditional so two concurrent deletes record one transition, not two.
-      const { count } = yield* fromPrisma(() =>
+      const { count } = yield* txQuery((tx) =>
         tx.poll.updateMany({
           where: {
             id: pollId,
@@ -462,9 +456,7 @@ export const deletePolls = Effect.fn("poll.deletePolls")(function* ({
 
   const deletion = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
-      const polls = yield* fromPrisma(() =>
+      const polls = yield* txQuery((tx) =>
         tx.poll.findMany({ where, select: { id: true } }),
       );
       if (selection.mode === "all" && polls.length > selection.confirmedCount) {
@@ -476,7 +468,7 @@ export const deletePolls = Effect.fn("poll.deletePolls")(function* ({
       // The write rechecks the whole filter, so a poll closed, edited or
       // deleted by another request since the read stays as it is, and only
       // the rows this request changed get an activity.
-      const deleted = yield* fromPrisma(() =>
+      const deleted = yield* txQuery((tx) =>
         tx.poll.updateManyAndReturn({
           where: { AND: [where, { id: { in: polls.map(({ id }) => id) } }] },
           data: { deleted: true, deletedAt: now },
@@ -543,8 +535,8 @@ export const adoptOrphanedPolls = Effect.fn("poll.adoptOrphanedPolls")(
       }),
     );
 
-    yield* fromPrisma(() =>
-      prisma.poll.updateMany({
+    yield* query((db) =>
+      db.poll.updateMany({
         where: {
           userId,
           spaceId: null,
@@ -583,8 +575,8 @@ export const deleteInactivePolls = Effect.fn("poll.deleteInactivePolls")(
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
     // Mark inactive polls as deleted in a single query
-    const { count: markedDeleted } = yield* fromPrisma(() =>
-      prisma.poll.updateMany({
+    const { count: markedDeleted } = yield* query((db) =>
+      db.poll.updateMany({
         where: {
           deleted: false,
           // All poll dates passed at least 30 days ago
@@ -673,8 +665,8 @@ export const autoClosePolls = Effect.fn("poll.autoClosePolls")(function* ({
     )
   `;
 
-  const due = yield* fromPrisma(
-    () => prisma.$queryRaw<{ id: string }[]>`
+  const due = yield* query(
+    (db) => db.$queryRaw<{ id: string }[]>`
       SELECT p.id FROM polls p WHERE ${isDue}
     `,
   );
@@ -688,14 +680,12 @@ export const autoClosePolls = Effect.fn("poll.autoClosePolls")(function* ({
 
     const closed = yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
         // FOR UPDATE conflicts with the KEY SHARE lock an option insert
         // takes on its poll, so this waits out in-flight inserts and the
         // UPDATE's fresh snapshot sees them. Ordered so overlapping runs
         // can't deadlock.
-        yield* fromPrisma(
-          () => tx.$queryRaw`
+        yield* txQuery(
+          (tx) => tx.$queryRaw`
             SELECT p.id FROM polls p
             WHERE p.id = ANY(${ids})
             ORDER BY p.id
@@ -703,8 +693,8 @@ export const autoClosePolls = Effect.fn("poll.autoClosePolls")(function* ({
           `,
         );
 
-        const rows = yield* fromPrisma(
-          () => tx.$queryRaw<{ id: string }[]>`
+        const rows = yield* txQuery(
+          (tx) => tx.$queryRaw<{ id: string }[]>`
             UPDATE polls p
             SET status = 'closed', closed_reason = 'auto'
             WHERE p.id = ANY(${ids}) AND ${isDue}
@@ -747,8 +737,8 @@ export const removeDeletedPolls = Effect.fn("poll.removeDeletedPolls")(
     );
 
     for (;;) {
-      const batch = yield* fromPrisma(() =>
-        prisma.poll.findMany({
+      const batch = yield* query((db) =>
+        db.poll.findMany({
           where: {
             deleted: true,
             deletedAt: {
@@ -764,8 +754,8 @@ export const removeDeletedPolls = Effect.fn("poll.removeDeletedPolls")(
         break;
       }
 
-      const deleted = yield* fromPrisma(() =>
-        prisma.poll.deleteMany({
+      const deleted = yield* query((db) =>
+        db.poll.deleteMany({
           where: {
             id: { in: batch.map((poll) => poll.id) },
           },
@@ -813,8 +803,8 @@ export const claimGuestPoll = Effect.fn("poll.claimGuestPoll")(function* ({
   spaceId: string;
 }) {
   // A claim already made, from another tab or a back navigation, succeeds.
-  const ownsPoll = fromPrisma(() =>
-    prisma.poll.findFirst({
+  const ownsPoll = query((db) =>
+    db.poll.findFirst({
       where: { id: pollId, deleted: false, userId },
       select: { id: true },
     }),
@@ -824,17 +814,19 @@ export const claimGuestPoll = Effect.fn("poll.claimGuestPoll")(function* ({
     return true;
   }
 
-  const claimed = yield* fromPrisma(() =>
-    prisma.$transaction(async (tx) => {
-      const poll = await tx.poll.findFirst({
-        where: {
-          id: pollId,
-          deleted: false,
-          user: { isAnonymous: true },
-          recoveryEmail: { equals: email, mode: "insensitive" },
-        },
-        select: { userId: true, status: true },
-      });
+  const claimed = yield* transaction(
+    Effect.gen(function* () {
+      const poll = yield* txQuery((tx) =>
+        tx.poll.findFirst({
+          where: {
+            id: pollId,
+            deleted: false,
+            user: { isAnonymous: true },
+            recoveryEmail: { equals: email, mode: "insensitive" },
+          },
+          select: { userId: true, status: true },
+        }),
+      );
 
       if (!poll?.userId) {
         return null;
@@ -843,28 +835,32 @@ export const claimGuestPoll = Effect.fn("poll.claimGuestPoll")(function* ({
 
       // Guarded on the guest still owning it, so a concurrent claim moves
       // nothing twice.
-      const { count } = await tx.poll.updateMany({
-        where: { id: pollId, userId: guestId, deleted: false },
-        data: { userId, spaceId },
-      });
+      const { count } = yield* txQuery((tx) =>
+        tx.poll.updateMany({
+          where: { id: pollId, userId: guestId, deleted: false },
+          data: { userId, spaceId },
+        }),
+      );
       if (count === 0) {
         return null;
       }
 
-      await Promise.all([
-        tx.participant.updateMany({
-          where: { pollId, userId: guestId },
-          data: { userId },
-        }),
-        tx.comment.updateMany({
-          where: { pollId, userId: guestId },
-          data: { userId },
-        }),
-        tx.pollActivity.updateMany({
-          where: { pollId, userId: guestId },
-          data: { userId },
-        }),
-      ]);
+      yield* txQuery((tx) =>
+        Promise.all([
+          tx.participant.updateMany({
+            where: { pollId, userId: guestId },
+            data: { userId },
+          }),
+          tx.comment.updateMany({
+            where: { pollId, userId: guestId },
+            data: { userId },
+          }),
+          tx.pollActivity.updateMany({
+            where: { pollId, userId: guestId },
+            data: { userId },
+          }),
+        ]),
+      );
 
       return { adoptedOpenCount: poll.status === "open" ? 1 : 0 };
     }),
@@ -927,14 +923,12 @@ export const createPollFromForm = Effect.fn("poll.createPollFromForm")(
 
     const created = yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
         yield* assertOpenPollCapacity({
           userId,
           spaceId,
         });
 
-        const poll = yield* fromPrisma(() =>
+        const poll = yield* txQuery((tx) =>
           tx.poll.create({
             include: {
               options: {
@@ -1051,21 +1045,19 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
 
   const result = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
       // Lock the poll row for the rest of the transaction. Concurrent edits
       // then queue, so each reads the values the previous one committed and
       // records the right previous value. It is also the lock vote writes
       // take, which the tentative vote check below relies on.
-      yield* fromPrisma(
-        () =>
+      yield* txQuery(
+        (tx) =>
           tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`,
       );
 
       // Prior persisted values, read before the update so poll_updated is
       // recorded only when a detail or setting actually changes (the edit
       // forms always send some fields, e.g. timeZone on option-only edits).
-      const prior = yield* fromPrisma(() =>
+      const prior = yield* txQuery((tx) =>
         tx.poll.findUnique({
           where: { id: pollId },
           select: {
@@ -1127,7 +1119,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
         // The row lock taken above makes a tentative vote committing
         // concurrently either land before this count sees it or wait and
         // then fail its own check.
-        const tentativeVoteCount = yield* fromPrisma(() =>
+        const tentativeVoteCount = yield* txQuery((tx) =>
           tx.vote.count({
             where: { pollId, type: "ifNeedBe" },
           }),
@@ -1159,7 +1151,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
             spaceId: prior.spaceId,
           })).ok)
       ) {
-        const { count } = yield* fromPrisma(() =>
+        const { count } = yield* txQuery((tx) =>
           tx.poll.updateMany({
             where: { id: pollId, status: "closed", closedReason: "auto" },
             data: { status: "open", closedReason: null },
@@ -1172,7 +1164,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
       // they removed, since the rows are gone once the activity renders.
       const deletedOptions =
         input.optionsToDelete && input.optionsToDelete.length > 0
-          ? yield* fromPrisma(() =>
+          ? yield* txQuery((tx) =>
               tx.option.findMany({
                 where: {
                   pollId,
@@ -1186,7 +1178,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
           : [];
 
       if (deletedOptions.length > 0) {
-        yield* fromPrisma(() =>
+        yield* txQuery((tx) =>
           tx.option.deleteMany({
             where: {
               pollId,
@@ -1200,7 +1192,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
 
       const addedOptions =
         newOptions.length > 0
-          ? yield* fromPrisma(() =>
+          ? yield* txQuery((tx) =>
               tx.option.createManyAndReturn({
                 data: newOptions,
                 select: { id: true, startTime: true, duration: true },
@@ -1208,14 +1200,14 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
             )
           : [];
 
-      const remainingOptions = yield* fromPrisma(() =>
+      const remainingOptions = yield* txQuery((tx) =>
         tx.option.count({ where: { pollId } }),
       );
       if (remainingOptions === 0) {
         return yield* new UpdatePollRejectedError({ code: "NO_OPTIONS" });
       }
 
-      const maxDuration = yield* fromPrisma(() =>
+      const maxDuration = yield* txQuery((tx) =>
         tx.option.aggregate({
           where: { pollId },
           _max: { duration: true },
@@ -1240,7 +1232,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
         // Counted after the option edits above, so only votes that would
         // move to another instant block it. The row lock keeps a vote from
         // committing in between.
-        const voteCount = yield* fromPrisma(() =>
+        const voteCount = yield* txQuery((tx) =>
           tx.vote.count({ where: { pollId } }),
         );
         if (voteCount > 0) {
@@ -1252,7 +1244,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
       const nextTimeZone = zones.timeZone;
 
       if (kind === "date") {
-        const dateOptions = yield* fromPrisma(() =>
+        const dateOptions = yield* txQuery((tx) =>
           tx.option.findMany({
             where: { pollId },
             select: { id: true, startTime: true, duration: true },
@@ -1262,7 +1254,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
           dateOptions,
           prior.timeZone,
         )) {
-          yield* fromPrisma(() =>
+          yield* txQuery((tx) =>
             tx.option.update({
               where: { id: fix.id },
               data: { startTime: fix.startTime },
@@ -1273,7 +1265,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
 
       // Conditional on status so a booking that lands after the caller's
       // check rolls this edit back instead of it silently missing the event.
-      const { count: updated } = yield* fromPrisma(() =>
+      const { count: updated } = yield* txQuery((tx) =>
         tx.poll.updateMany({
           where: {
             id: pollId,
@@ -1405,8 +1397,8 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
 
   scheduleWebhookDispatch({ pollId });
 
-  const poll = yield* fromPrisma(() =>
-    prisma.poll.findUnique({
+  const poll = yield* query((db) =>
+    db.poll.findUnique({
       where: { id: pollId },
       select: {
         title: true,
@@ -1850,8 +1842,8 @@ export const sendPollCreatedEmail = Effect.fn("poll.sendPollCreatedEmail")(
     pollId: string;
     title: string;
   }) {
-    const creator = yield* fromPrisma(() =>
-      prisma.user.findUnique({
+    const creator = yield* query((db) =>
+      db.user.findUnique({
         select: { email: true, name: true },
         where: { id: userId },
       }),
@@ -1894,15 +1886,13 @@ export const closeManagedPoll = Effect.fn("poll.closeManagedPoll")(function* ({
 }) {
   const closed = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
       // Conditional transition, matching closePoll: an already-closed poll
       // keeps its closedReason (so an auto-close stays "auto"), and only the
       // call that actually flips the status appends a lifecycle event —
       // repeated or concurrent calls can't record a close that didn't happen.
       // A scheduled poll is final; closing it would let reopen delete the
       // booked event.
-      const { count } = yield* fromPrisma(() =>
+      const { count } = yield* txQuery((tx) =>
         tx.poll.updateMany({
           where: {
             id: pollId,
@@ -1953,18 +1943,16 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
 }) {
   const { refusal, reopened, canceledEventId, organizer } = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
       // Row lock before the capacity check's advisory lock, the order
       // modify takes them in, so the two can't deadlock.
-      yield* fromPrisma(
-        () =>
+      yield* txQuery(
+        (tx) =>
           tx.$queryRaw`SELECT id FROM polls WHERE id = ${pollId} FOR UPDATE`,
       );
 
       // The slot belongs to the poll's organizer, who may not be the
       // member reopening it.
-      const target = yield* fromPrisma(() =>
+      const target = yield* txQuery((tx) =>
         tx.poll.findUnique({
           where: { id: pollId },
           select: {
@@ -1995,7 +1983,7 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
       // Conditional transition: only the call that actually flips the
       // status appends a lifecycle event, so repeated or concurrent calls
       // can't record a reopen that didn't happen.
-      const { count } = yield* fromPrisma(() =>
+      const { count } = yield* txQuery((tx) =>
         tx.poll.updateMany({
           where: {
             id: pollId,
@@ -2023,7 +2011,7 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
       let canceledEventId: string | null = null;
       const scheduledEventId = target?.scheduledEventId;
       if (scheduledEventId) {
-        const canceled = yield* fromPrisma(() =>
+        const canceled = yield* txQuery((tx) =>
           tx.scheduledEvent.updateMany({
             where: {
               id: scheduledEventId,
@@ -2108,8 +2096,8 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
   userId: string;
   activeSpaceTier: SpaceTier;
 }) {
-  const poll = yield* fromPrisma(() =>
-    prisma.poll.findUnique({
+  const poll = yield* query((db) =>
+    db.poll.findUnique({
       where: {
         id: pollId,
       },
@@ -2152,8 +2140,6 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
 
   const result = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
       const capacity = yield* checkOpenPollCapacity({
         userId,
         spaceId: poll.spaceId,
@@ -2162,7 +2148,7 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
         return capacity;
       }
 
-      const newPoll = yield* fromPrisma(() =>
+      const newPoll = yield* txQuery((tx) =>
         tx.poll.create({
           select: {
             id: true,

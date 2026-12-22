@@ -1,9 +1,9 @@
 import "server-only";
 
-import { Prisma, prisma } from "@rallly/database";
+import { Prisma } from "@rallly/database";
 import { Effect } from "effect";
 import { env } from "@/env";
-import { fromPrisma } from "@/lib/effect/db";
+import { query } from "@/lib/effect/db";
 
 import { defaultNotificationPreferences } from "./constants";
 import type { ActivityEventType } from "./schema";
@@ -25,8 +25,8 @@ export const updateNotificationPreference = Effect.fn(
   // The merge happens in the database (jsonb ||) so concurrent toggles of
   // different keys can't clobber each other the way a read-merge-replace
   // upsert would.
-  const mergeIntoExistingRow = fromPrisma(
-    () => prisma.$executeRaw`
+  const mergeIntoExistingRow = query(
+    (db) => db.$executeRaw`
       UPDATE user_notification_preferences
       SET prefs = prefs || ${patch}::jsonb, updated_at = now()
       WHERE user_id = ${userId}
@@ -39,8 +39,8 @@ export const updateNotificationPreference = Effect.fn(
 
   // No row yet — create through Prisma for the client-generated cuid. A
   // concurrent create surfaces as P2002 and falls back to the atomic merge.
-  yield* fromPrisma(() =>
-    prisma.userNotificationPreferences.create({
+  yield* query((db) =>
+    db.userNotificationPreferences.create({
       data: {
         userId,
         prefs: { ...defaultNotificationPreferences, [eventType]: enabled },
@@ -84,8 +84,8 @@ export const unsubscribeWithToken = Effect.fn(
       // notifications never imports poll: poll depends on this feature for
       // recipients and tokens, and features must not import each other in
       // both directions.
-      const { count } = yield* fromPrisma(() =>
-        prisma.poll.updateMany({
+      const { count } = yield* query((db) =>
+        db.poll.updateMany({
           where: {
             id: target.pollId,
             userId: target.userId,

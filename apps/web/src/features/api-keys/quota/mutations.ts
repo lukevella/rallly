@@ -1,16 +1,10 @@
 import "server-only";
 
-import { prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { Cause, Effect } from "effect";
 import { queueEmails } from "@/features/email-queue/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
-import {
-  DatabaseError,
-  fromPrisma,
-  Transaction,
-  transaction,
-} from "@/lib/effect/db";
+import { DatabaseError, query, transaction, txQuery } from "@/lib/effect/db";
 import { getQuotaWarningLevel, startOfUtcMonth, toMonthKey } from "./utils";
 
 const logger = createLogger("api-poll-quota");
@@ -40,8 +34,8 @@ export const reserveApiPollSlot = Effect.fn("apiPollQuota.reserveApiPollSlot")(
       return { reserved: false as const, period };
     }
 
-    const rows = yield* fromPrisma(
-      () => prisma.$queryRaw<{ count: number }[]>`
+    const rows = yield* query(
+      (db) => db.$queryRaw<{ count: number }[]>`
         INSERT INTO space_usage (space_id, resource, period, count, updated_at)
         VALUES (${spaceId}, 'api_poll', ${toPeriodDate(period)}::date, 1, NOW())
         ON CONFLICT (space_id, resource, period) DO UPDATE
@@ -73,8 +67,8 @@ export const releaseApiPollSlot = Effect.fn("apiPollQuota.releaseApiPollSlot")(
     spaceId: AuthorizedSpaceId;
     period: Date;
   }) {
-    yield* fromPrisma(
-      () => prisma.$executeRaw`
+    yield* query(
+      (db) => db.$executeRaw`
         UPDATE space_usage
         SET count = GREATEST(count - 1, 0), updated_at = NOW()
         WHERE space_id = ${spaceId}
@@ -114,12 +108,10 @@ export const queueApiPollQuotaWarning = Effect.fn(
 
     yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
         // Another request can release a slot between this request's
         // reservation and now, so the level comes from the stored count, not
         // the reserved one.
-        const usage = yield* fromPrisma(() =>
+        const usage = yield* txQuery((tx) =>
           tx.spaceUsage.findUnique({
             where: { spaceId_resource_period: where },
             select: { count: true },
@@ -135,7 +127,7 @@ export const queueApiPollQuotaWarning = Effect.fn(
 
         // Conditional on the column being unset, so concurrent reservations
         // crossing the same level still warn only once.
-        const { count: claimed } = yield* fromPrisma(() =>
+        const { count: claimed } = yield* txQuery((tx) =>
           tx.spaceUsage.updateMany({
             where:
               level === "at_limit"
@@ -153,7 +145,7 @@ export const queueApiPollQuotaWarning = Effect.fn(
         if (level === "at_limit") {
           // A count that drops back below the limit after a released slot
           // must not send a near limit warning after this one.
-          yield* fromPrisma(() =>
+          yield* txQuery((tx) =>
             tx.spaceUsage.updateMany({
               where: { ...where, nearLimitWarnedAt: null },
               data: { nearLimitWarnedAt: now },
@@ -161,7 +153,7 @@ export const queueApiPollQuotaWarning = Effect.fn(
           );
         }
 
-        const space = yield* fromPrisma(() =>
+        const space = yield* txQuery((tx) =>
           tx.space.findUniqueOrThrow({
             where: { id: spaceId },
             select: { ownerId: true },

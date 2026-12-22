@@ -40,13 +40,8 @@ import {
 import { formatEventDateTime } from "@/features/scheduled-event/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
-import type { DatabaseError } from "@/lib/effect/db";
-import {
-  Database,
-  fromPrisma,
-  Transaction,
-  transaction,
-} from "@/lib/effect/db";
+import type { Database, DatabaseError } from "@/lib/effect/db";
+import { query, transaction, txQuery } from "@/lib/effect/db";
 import { track } from "@/lib/posthog";
 import { anchorFloatingTime, createIcsEvent } from "@/lib/utils/ics";
 
@@ -314,9 +309,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     DatabaseError | ConferencingRequestError,
     Database | EmailBudgetStore
   > {
-    const { client: db } = yield* Database;
-
-    const poll = yield* fromPrisma(() =>
+    const poll = yield* query((db) =>
       db.poll.findFirst({
         where: {
           id: pollId,
@@ -372,7 +365,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       return { ok: false, reason: "alreadyScheduled" };
     }
 
-    const option = yield* fromPrisma(() =>
+    const option = yield* query((db) =>
       db.option.findFirst({
         where: {
           id: optionId,
@@ -510,8 +503,6 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
 
     const committed = yield* transaction(
       Effect.gen(function* () {
-        const tx = yield* Transaction;
-
         // Everything read before the meeting was minted may have changed while
         // the provider call ran. Under the row lock that option edits, votes and
         // responses take, the booking is checked and built from what is
@@ -524,13 +515,13 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
         // Waiting on a lock is the one unbounded step. Capping each wait
         // keeps both locks inside 8 of the transaction's 15 seconds, so the
         // reads and the budget's 2 second fallback always have room.
-        yield* fromPrisma(() => tx.$executeRaw`SET LOCAL lock_timeout = '4s'`);
+        yield* txQuery((tx) => tx.$executeRaw`SET LOCAL lock_timeout = '4s'`);
 
         // The space is locked before the poll, the order a space deletion
         // takes them in, so the two cannot deadlock. Its email setting is
         // read here too, so recipients follow the committed value.
-        const [lockedSpace] = yield* fromPrisma(
-          () => tx.$queryRaw<{ self_managed_participant_emails: boolean }[]>`
+        const [lockedSpace] = yield* txQuery(
+          (tx) => tx.$queryRaw<{ self_managed_participant_emails: boolean }[]>`
         SELECT self_managed_participant_emails
         FROM spaces WHERE id = ${spaceId} FOR KEY SHARE
       `,
@@ -538,8 +529,8 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
         if (!lockedSpace) {
           return yield* new ScheduleRefused({ reason: "notFound" });
         }
-        const [locked] = yield* fromPrisma(
-          () => tx.$queryRaw<
+        const [locked] = yield* txQuery(
+          (tx) => tx.$queryRaw<
             {
               status: string;
               deleted: boolean;
@@ -570,7 +561,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
         ) {
           return yield* new ScheduleRefused({ reason: "optionNotFound" });
         }
-        const unchangedOption = yield* fromPrisma(() =>
+        const unchangedOption = yield* txQuery((tx) =>
           tx.option.findFirst({
             where: {
               id: optionId,
@@ -585,7 +576,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
           return yield* new ScheduleRefused({ reason: "optionNotFound" });
         }
 
-        const [participants, options] = yield* fromPrisma(() =>
+        const [participants, options] = yield* txQuery((tx) =>
           Promise.all([
             tx.participant.findMany({
               where: { pollId: poll.id },
@@ -646,7 +637,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
           }),
         );
 
-        const event = yield* fromPrisma(() =>
+        const event = yield* txQuery((tx) =>
           tx.scheduledEvent.create({
             data: {
               id: eventId,
@@ -674,7 +665,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
           }),
         );
 
-        yield* fromPrisma(() =>
+        yield* txQuery((tx) =>
           tx.poll.update({
             where: {
               id: poll.id,

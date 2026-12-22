@@ -10,7 +10,8 @@ vi.mock("@/env", () => ({
 }));
 
 import { env } from "@/env";
-import { attemptDelivery } from "./mutations";
+import { Database, DatabaseError } from "@/lib/effect/db";
+import { attemptDelivery, recordDeliveryResult } from "./mutations";
 import { WebhookSendError, WebhookSender } from "./service";
 
 /** A sender whose every send has the given outcome. */
@@ -81,5 +82,61 @@ describe("attemptDelivery", () => {
       error: "Could not decrypt the endpoint secret",
     });
     expect(sends).toBe(0);
+  });
+});
+
+describe("recordDeliveryResult", () => {
+  it("commits a save under way when a concurrent delivery fails", async () => {
+    const log: string[] = [];
+    let saveStarted = () => {};
+    const started = new Promise<void>((resolve) => {
+      saveStarted = resolve;
+    });
+    const client = {
+      webhookDelivery: {
+        update: async () => {
+          saveStarted();
+          // Still running when the other delivery's failure interrupts it.
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        },
+      },
+      spaceWebhook: { update: async () => {} },
+    } as unknown as (typeof Database.Service)["client"];
+    const database = Database.of({
+      client,
+      runTransaction: async (fn) => {
+        try {
+          const value = await fn(client);
+          log.push("commit");
+          return value;
+        } catch (error) {
+          log.push("rollback");
+          throw error;
+        }
+      },
+      runBatch: () => Promise.reject(new Error("not used")),
+    });
+
+    const save = recordDeliveryResult({
+      deliveryId: "d_1",
+      webhookId: "w_1",
+      attempts: 1,
+      result: { ok: true, status: 200 },
+      now: new Date("2026-01-01T00:00:00Z"),
+    });
+    const failure = new DatabaseError({ cause: new Error("connection lost") });
+    const otherDelivery = Effect.promise(() => started).pipe(
+      Effect.andThen(Effect.fail(failure)),
+    );
+
+    const error = await Effect.runPromise(
+      Effect.all([save, otherDelivery], { concurrency: 2 }).pipe(
+        Effect.provideService(Database, database),
+        Effect.flip,
+      ),
+    );
+
+    expect(error).toBe(failure);
+    expect(log).toEqual(["commit"]);
   });
 });

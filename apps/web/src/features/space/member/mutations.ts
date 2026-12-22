@@ -1,6 +1,5 @@
 import "server-only";
 
-import { prisma } from "@rallly/database";
 import { sendSpaceInviteEmail } from "@rallly/emails/templates/space-invite";
 import { createLogger } from "@rallly/logger";
 import { absoluteUrl } from "@rallly/utils/absolute-url";
@@ -16,7 +15,7 @@ import { getTotalSeatsForSpace } from "@/features/space/data";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type { MemberRole } from "@/features/space/schema";
 import { toDBRole } from "@/features/space/utils";
-import { fromPrisma, Transaction, transaction } from "@/lib/effect/db";
+import { query, transaction, txQuery } from "@/lib/effect/db";
 
 const logger = createLogger("space/member/mutations");
 
@@ -69,8 +68,8 @@ const revalidateMembersPage = Effect.sync(() =>
 export const setActiveSpace = Effect.fn("space.member.setActiveSpace")(
   function* ({ userId, spaceId }: { userId: string; spaceId: string }) {
     const now = new Date(yield* Clock.currentTimeMillis);
-    const { count } = yield* fromPrisma(() =>
-      prisma.spaceMember.updateMany({
+    const { count } = yield* query((db) =>
+      db.spaceMember.updateMany({
         where: { spaceId, ...effectiveSpaceMemberWhere({ userId }) },
         data: { lastSelectedAt: now },
       }),
@@ -93,8 +92,8 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
   role: MemberRole;
   inviter: { id: string; name: string; locale?: string };
 }) {
-  const existingUser = yield* fromPrisma(() =>
-    prisma.user.findUnique({
+  const existingUser = yield* query((db) =>
+    db.user.findUnique({
       where: { email },
       include: {
         memberOf: {
@@ -108,8 +107,8 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
     return yield* new AlreadyMemberError();
   }
 
-  const existingInvite = yield* fromPrisma(() =>
-    prisma.spaceMemberInvite.findUnique({
+  const existingInvite = yield* query((db) =>
+    db.spaceMemberInvite.findUnique({
       where: {
         spaceId_email: { spaceId, email },
       },
@@ -118,8 +117,8 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
 
   if (existingInvite) {
     if (existingInvite.role !== toDBRole(role)) {
-      yield* fromPrisma(() =>
-        prisma.spaceMemberInvite.update({
+      yield* query((db) =>
+        db.spaceMemberInvite.update({
           where: { id: existingInvite.id },
           data: { role: toDBRole(role) },
         }),
@@ -134,9 +133,9 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
   }
 
   // Seat availability only gates new invites
-  const [usedSeats, totalSeats] = yield* fromPrisma(() =>
+  const [usedSeats, totalSeats] = yield* query((db) =>
     Promise.all([
-      prisma.spaceMember.count({ where: { spaceId } }),
+      db.spaceMember.count({ where: { spaceId } }),
       getTotalSeatsForSpace(spaceId),
     ]),
   );
@@ -145,8 +144,8 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
     return yield* new NotEnoughSeatsError();
   }
 
-  const invite = yield* fromPrisma(() =>
-    prisma.spaceMemberInvite.create({
+  const invite = yield* query((db) =>
+    db.spaceMemberInvite.create({
       data: {
         spaceId,
         email,
@@ -173,8 +172,8 @@ export const inviteMember = Effect.fn("space.member.inviteMember")(function* ({
     catch: (cause) => new InviteEmailSendError({ cause }),
   }).pipe(
     Effect.catchTag("InviteEmailSendError", () =>
-      fromPrisma(() =>
-        prisma.spaceMemberInvite.delete({ where: { id: invite.id } }),
+      query((db) =>
+        db.spaceMemberInvite.delete({ where: { id: invite.id } }),
       ).pipe(Effect.andThen(Effect.fail(new InviteEmailFailedError()))),
     ),
   );
@@ -191,8 +190,8 @@ export const acceptInvite = Effect.fn("space.member.acceptInvite")(function* ({
   spaceId: string;
   user: { id: string; email: string };
 }) {
-  const invite = yield* fromPrisma(() =>
-    prisma.spaceMemberInvite.findUnique({
+  const invite = yield* query((db) =>
+    db.spaceMemberInvite.findUnique({
       where: {
         spaceId_email: { spaceId, email: user.email },
       },
@@ -203,37 +202,38 @@ export const acceptInvite = Effect.fn("space.member.acceptInvite")(function* ({
     return yield* new InviteNotFoundError();
   }
 
-  const result = yield* fromPrisma(() =>
-    prisma.$transaction(async (tx) => {
-      const [usedSeats, totalSeats] = await Promise.all([
-        tx.spaceMember.count({ where: { spaceId } }),
-        getTotalSeatsForSpace(spaceId),
-      ]);
+  const memberCount = yield* transaction(
+    Effect.gen(function* () {
+      const [usedSeats, totalSeats] = yield* txQuery((tx) =>
+        Promise.all([
+          tx.spaceMember.count({ where: { spaceId } }),
+          getTotalSeatsForSpace(spaceId),
+        ]),
+      );
 
-      // Nothing is written yet, so returning commits an empty transaction.
       if (usedSeats >= totalSeats) {
-        return { ok: false as const };
+        return yield* new NotEnoughSeatsError();
       }
 
-      await tx.spaceMember.create({
-        data: {
-          spaceId,
-          userId: user.id,
-          role: invite.role,
-        },
-      });
+      yield* txQuery((tx) =>
+        tx.spaceMember.create({
+          data: {
+            spaceId,
+            userId: user.id,
+            role: invite.role,
+          },
+        }),
+      );
 
-      await tx.spaceMemberInvite.delete({
-        where: { id: invite.id },
-      });
+      yield* txQuery((tx) =>
+        tx.spaceMemberInvite.delete({
+          where: { id: invite.id },
+        }),
+      );
 
-      return { ok: true as const, memberCount: usedSeats + 1 };
+      return usedSeats + 1;
     }),
   );
-
-  if (!result.ok) {
-    return yield* new NotEnoughSeatsError();
-  }
 
   // The membership is in; failing to make it the active space is not
   // worth failing the accept for.
@@ -250,7 +250,7 @@ export const acceptInvite = Effect.fn("space.member.acceptInvite")(function* ({
 
   yield* revalidateMembersPage;
 
-  return { memberCount: result.memberCount };
+  return { memberCount };
 });
 
 export const cancelInvite = Effect.fn("space.member.cancelInvite")(function* ({
@@ -258,8 +258,8 @@ export const cancelInvite = Effect.fn("space.member.cancelInvite")(function* ({
 }: {
   inviteId: string;
 }) {
-  yield* fromPrisma(() =>
-    prisma.spaceMemberInvite.delete({
+  yield* query((db) =>
+    db.spaceMemberInvite.delete({
       where: { id: inviteId },
     }),
   );
@@ -283,27 +283,25 @@ const findOwnedContentIds = Effect.fnUntraced(function* ({
   spaceId: string;
   userId: string;
 }) {
-  const tx = yield* Transaction;
-
-  const polls = yield* fromPrisma(() =>
+  const polls = yield* txQuery((tx) =>
     tx.poll.findMany({
       where: { spaceId, userId, deleted: false },
       select: { id: true },
     }),
   );
-  const events = yield* fromPrisma(() =>
+  const events = yield* txQuery((tx) =>
     tx.scheduledEvent.findMany({
       where: { spaceId, userId, deletedAt: null },
       select: { id: true },
     }),
   );
-  const eventTypes = yield* fromPrisma(() =>
+  const eventTypes = yield* txQuery((tx) =>
     tx.eventType.findMany({
       where: { spaceId, hostId: userId, deleted: false },
       select: { id: true },
     }),
   );
-  const sheets = yield* fromPrisma(() =>
+  const sheets = yield* txQuery((tx) =>
     tx.sheet.findMany({
       where: { spaceId, hostId: userId, deleted: false },
       select: { id: true },
@@ -336,16 +334,14 @@ const reassignSpaceContent = Effect.fnUntraced(function* ({
   reason: "member_removed";
   content: SpaceContentIds;
 }) {
-  const tx = yield* Transaction;
-
-  const recipient = yield* fromPrisma(() =>
+  const recipient = yield* txQuery((tx) =>
     tx.user.findUniqueOrThrow({
       where: { id: toUserId },
       select: { id: true, name: true },
     }),
   );
 
-  const polls = yield* fromPrisma(() =>
+  const polls = yield* txQuery((tx) =>
     tx.poll.findMany({
       where: {
         id: { in: content.pollIds },
@@ -356,25 +352,25 @@ const reassignSpaceContent = Effect.fnUntraced(function* ({
     }),
   );
 
-  yield* fromPrisma(() =>
+  yield* txQuery((tx) =>
     tx.poll.updateMany({
       where: { id: { in: content.pollIds }, spaceId },
       data: { userId: toUserId },
     }),
   );
-  yield* fromPrisma(() =>
+  yield* txQuery((tx) =>
     tx.scheduledEvent.updateMany({
       where: { id: { in: content.eventIds }, spaceId },
       data: { userId: toUserId },
     }),
   );
-  yield* fromPrisma(() =>
+  yield* txQuery((tx) =>
     tx.eventType.updateMany({
       where: { id: { in: content.eventTypeIds }, spaceId },
       data: { hostId: toUserId },
     }),
   );
-  yield* fromPrisma(() =>
+  yield* txQuery((tx) =>
     tx.sheet.updateMany({
       where: { id: { in: content.sheetIds }, spaceId },
       data: { hostId: toUserId },
@@ -416,15 +412,13 @@ const deleteSpaceContent = Effect.fnUntraced(function* ({
   now: Date;
   timeZone: string;
 }) {
-  const tx = yield* Transaction;
-
-  const polls = yield* fromPrisma(() =>
+  const polls = yield* txQuery((tx) =>
     tx.poll.findMany({
       where: { id: { in: content.pollIds }, spaceId, deletedAt: null },
       select: { id: true },
     }),
   );
-  yield* fromPrisma(() =>
+  yield* txQuery((tx) =>
     tx.poll.updateMany({
       where: { id: { in: polls.map(({ id }) => id) } },
       data: { deleted: true, deletedAt: now },
@@ -440,7 +434,7 @@ const deleteSpaceContent = Effect.fnUntraced(function* ({
     })),
   );
 
-  const activeEvents = yield* fromPrisma(() =>
+  const activeEvents = yield* txQuery((tx) =>
     tx.scheduledEvent.findMany({
       where: {
         id: { in: content.eventIds },
@@ -451,26 +445,26 @@ const deleteSpaceContent = Effect.fnUntraced(function* ({
     }),
   );
   const canceledEventIds = activeEvents.map(({ id }) => id);
-  yield* fromPrisma(() =>
+  yield* txQuery((tx) =>
     tx.scheduledEvent.updateMany({
       where: { id: { in: canceledEventIds } },
       data: { status: "canceled", sequence: { increment: 1 } },
     }),
   );
-  yield* fromPrisma(() =>
+  yield* txQuery((tx) =>
     tx.scheduledEvent.updateMany({
       where: { id: { in: content.eventIds }, spaceId, deletedAt: null },
       data: { deletedAt: now },
     }),
   );
 
-  yield* fromPrisma(() =>
+  yield* txQuery((tx) =>
     tx.eventType.updateMany({
       where: { id: { in: content.eventTypeIds }, spaceId, deleted: false },
       data: { deleted: true, deletedAt: now },
     }),
   );
-  yield* fromPrisma(() =>
+  yield* txQuery((tx) =>
     tx.sheet.updateMany({
       where: { id: { in: content.sheetIds }, spaceId, deleted: false },
       data: { deleted: true, deletedAt: now },
@@ -500,9 +494,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
 
   const result = yield* transaction(
     Effect.gen(function* () {
-      const tx = yield* Transaction;
-
-      const removedMember = yield* fromPrisma(() =>
+      const removedMember = yield* txQuery((tx) =>
         tx.spaceMember.delete({
           where: { id: memberId },
         }),
@@ -517,7 +509,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
 
       if ("reassignToUserId" in content) {
         // Checked after the delete so the member leaving can't receive it.
-        const recipient = yield* fromPrisma(() =>
+        const recipient = yield* txQuery((tx) =>
           tx.spaceMember.findFirst({
             where: {
               spaceId,
@@ -551,7 +543,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
         }));
       }
 
-      const memberCount = yield* fromPrisma(() =>
+      const memberCount = yield* txQuery((tx) =>
         tx.spaceMember.count({
           where: { spaceId },
         }),
@@ -622,8 +614,8 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
 
 export const changeMemberRole = Effect.fn("space.member.changeMemberRole")(
   function* ({ memberId, role }: { memberId: string; role: MemberRole }) {
-    yield* fromPrisma(() =>
-      prisma.spaceMember.update({
+    yield* query((db) =>
+      db.spaceMember.update({
         where: { id: memberId },
         data: { role: toDBRole(role) },
       }),
