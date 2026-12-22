@@ -29,6 +29,7 @@
   "ballotHidePastTimes": "Skrýt minulé časy",
   "ballotShowBreakdown": "{count} dostupných, zobrazit, kdo odpověděl",
   "ballotShowPastTimes": "Zobrazit minulé časy",
+  "ballotTapAgainHint": "Klepněte znovu pro možnost „Pokud je to nutné“",
   "ballotVotePickerAnswer": "Vaše odpověď: {answer}",
   "ballotVotePickerNoAnswer": "Nezodpovězeno",
   "cancel": "Zrušit",

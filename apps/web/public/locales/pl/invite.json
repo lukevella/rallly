@@ -29,6 +29,7 @@
   "ballotHidePastTimes": "Ukryj minione terminy",
   "ballotShowBreakdown": "{count} dostępnych, pokaż, kto odpowiedział",
   "ballotShowPastTimes": "Pokaż minione terminy",
+  "ballotTapAgainHint": "Dotknij ponownie, aby wybrać „W razie potrzeby”",
   "ballotVotePickerAnswer": "Twoja odpowiedź: {answer}",
   "ballotVotePickerNoAnswer": "Brak odpowiedzi",
   "cancel": "Anuluj",

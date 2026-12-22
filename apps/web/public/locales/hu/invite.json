@@ -29,6 +29,7 @@
   "ballotHidePastTimes": "Korábbi időpontok elrejtése",
   "ballotShowBreakdown": "{count} elérhető, válaszolók megjelenítése",
   "ballotShowPastTimes": "Korábbi időpontok megjelenítése",
+  "ballotTapAgainHint": "Koppints újra a „Ha szükséges” válaszhoz",
   "ballotVotePickerAnswer": "Válaszod: {answer}",
   "ballotVotePickerNoAnswer": "Nincs megválaszolva",
   "cancel": "Mégse",

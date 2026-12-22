@@ -29,6 +29,7 @@
   "ballotHidePastTimes": "Скрыть прошедшее время",
   "ballotShowBreakdown": "Доступно: {count}, показать ответы",
   "ballotShowPastTimes": "Показать прошедшее время",
+  "ballotTapAgainHint": "Нажмите ещё раз, чтобы выбрать «если потребуется»",
   "ballotVotePickerAnswer": "Ваш ответ: {answer}",
   "ballotVotePickerNoAnswer": "Нет ответа",
   "cancel": "Отменить",

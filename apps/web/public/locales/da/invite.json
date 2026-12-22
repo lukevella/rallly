@@ -29,6 +29,7 @@
   "ballotHidePastTimes": "Skjul tidligere tidspunkter",
   "ballotShowBreakdown": "{count} tilgængelige, vis hvem der har svaret",
   "ballotShowPastTimes": "Vis tidligere tidspunkter",
+  "ballotTapAgainHint": "Tryk igen for Hvis behov",
   "ballotVotePickerAnswer": "Dit svar: {answer}",
   "ballotVotePickerNoAnswer": "Ikke besvaret",
   "cancel": "Afbryd",

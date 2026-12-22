@@ -29,6 +29,7 @@
   "ballotHidePastTimes": "Vergangene Zeiten ausblenden",
   "ballotShowBreakdown": "{count} verfügbar, anzeigen, wer geantwortet hat",
   "ballotShowPastTimes": "Vergangene Zeiten anzeigen",
+  "ballotTapAgainHint": "Tippe erneut für „Falls erforderlich“",
   "ballotVotePickerAnswer": "Deine Antwort: {answer}",
   "ballotVotePickerNoAnswer": "Nicht beantwortet",
   "cancel": "Abbrechen",
