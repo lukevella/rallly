@@ -48,6 +48,7 @@ import { fromPrisma, Transaction, transaction } from "@/lib/effect/db";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
 import { createRateLimitGuard } from "@/lib/rate-limit";
+import { escapeLikePattern } from "@/lib/utils/escape-like-pattern";
 import { getPollEditState, pollsWhere } from "./data";
 import type {
   CreatePollInput,
@@ -831,7 +832,10 @@ export const claimGuestPoll = Effect.fn("poll.claimGuestPoll")(function* ({
           id: pollId,
           deleted: false,
           user: { isAnonymous: true },
-          recoveryEmail: { equals: email, mode: "insensitive" },
+          recoveryEmail: {
+            equals: escapeLikePattern(email),
+            mode: "insensitive",
+          },
         },
         select: { userId: true, status: true },
       });

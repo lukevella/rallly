@@ -24,6 +24,7 @@ import {
   isSpaceAttributionHidden,
   isSpaceBrandingActive,
 } from "@/features/space/utils";
+import { escapeLikePattern } from "@/lib/utils/escape-like-pattern";
 
 export async function getPoll({
   pollId,
@@ -636,7 +637,12 @@ export async function getResponsesByEmail({
         },
       },
       participants: {
-        where: { email: { equals: email.trim(), mode: "insensitive" } },
+        where: {
+          email: {
+            equals: escapeLikePattern(email.trim()),
+            mode: "insensitive",
+          },
+        },
         orderBy: { createdAt: "asc" },
         select: { id: true, name: true, token: true },
       },
