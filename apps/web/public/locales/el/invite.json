@@ -29,6 +29,7 @@
   "ballotHidePastTimes": "Απόκρυψη ωρών που έχουν περάσει",
   "ballotShowBreakdown": "{count} διαθέσιμες, δείτε ποιοι απάντησαν",
   "ballotShowPastTimes": "Εμφάνιση ωρών που έχουν περάσει",
+  "ballotTapAgainHint": "Πατήστε ξανά για «Αν χρειαστεί»",
   "ballotVotePickerAnswer": "Η απάντησή σας: {answer}",
   "ballotVotePickerNoAnswer": "Δεν έχει απαντηθεί",
   "cancel": "Ακύρωση",

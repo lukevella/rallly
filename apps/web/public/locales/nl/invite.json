@@ -29,6 +29,7 @@
   "ballotHidePastTimes": "Afgelopen tijden verbergen",
   "ballotShowBreakdown": "{count} beschikbaar, bekijk wie heeft geantwoord",
   "ballotShowPastTimes": "Afgelopen tijden weergeven",
+  "ballotTapAgainHint": "Tik nogmaals voor ‘indien nodig’",
   "ballotVotePickerAnswer": "Je antwoord: {answer}",
   "ballotVotePickerNoAnswer": "Niet beantwoord",
   "cancel": "Annuleren",

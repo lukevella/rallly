@@ -29,6 +29,7 @@
   "ballotHidePastTimes": "Dölj tidigare tider",
   "ballotShowBreakdown": "{count} tillgängliga, visa vilka som svarade",
   "ballotShowPastTimes": "Visa tidigare tider",
+  "ballotTapAgainHint": "Tryck igen för Om det behövs",
   "ballotVotePickerAnswer": "Ditt svar: {answer}",
   "ballotVotePickerNoAnswer": "Inte besvarat",
   "cancel": "Avbryt",
