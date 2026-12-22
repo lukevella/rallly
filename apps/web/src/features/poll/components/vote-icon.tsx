@@ -19,7 +19,7 @@ const VoteIcon = ({
   /** Animate when `type` changes, for controls that cycle the vote. */
   animated?: boolean;
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
 
   const title = type
     ? {

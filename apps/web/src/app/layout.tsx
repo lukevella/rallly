@@ -14,7 +14,7 @@ import { getInstanceBrandingConfig } from "@/features/branding/data";
 import { InstancePolicyProvider } from "@/features/instance-policy/client";
 import { loadInstancePolicy } from "@/features/instance-policy/loaders";
 import { I18nProvider } from "@/i18n/client";
-import { initI18next } from "@/i18n/i18n";
+import { loadClientResources } from "@/i18n/client-resources";
 import { getLocale } from "@/i18n/server/get-locale";
 import { assetLoadReportScript } from "@/lib/asset-load-report";
 import { chunkRegistrationLogScript } from "@/lib/chunk-registration-log";
@@ -40,14 +40,16 @@ export const viewport: Viewport = {
 export const dynamic = "force-dynamic";
 
 async function loadData(locale: string) {
-  const [brandingConfig, instancePolicy, { i18n }] = await Promise.all([
+  const [brandingConfig, instancePolicy, resources] = await Promise.all([
     getInstanceBrandingConfig(),
     loadInstancePolicy(),
-    initI18next({ lng: locale }),
+    // Only what every route needs. The rest comes from AppProviders, which
+    // the invite route leaves out.
+    loadClientResources({ locale, ns: "invite" }),
   ]);
 
   return {
-    resources: i18n.store.data,
+    resources,
     brandingConfig,
     instancePolicy,
   };

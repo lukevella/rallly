@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AppProviders } from "@/app/components/app-providers";
 import { SessionRefresher } from "@/components/session-refresher";
 import { TierProvider } from "@/features/billing/client";
 import { PayWall } from "@/features/billing/components/pay-wall";
@@ -55,12 +56,14 @@ async function SpaceGate({ children }: { children: React.ReactNode }) {
 // here and not in the root layout. Server actions use useSafeAction.
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <QueryProvider>
-      <TRPCProvider>
-        <Suspense>
-          <SpaceGate>{children}</SpaceGate>
-        </Suspense>
-      </TRPCProvider>
-    </QueryProvider>
+    <AppProviders>
+      <QueryProvider>
+        <TRPCProvider>
+          <Suspense>
+            <SpaceGate>{children}</SpaceGate>
+          </Suspense>
+        </TRPCProvider>
+      </QueryProvider>
+    </AppProviders>
   );
 }

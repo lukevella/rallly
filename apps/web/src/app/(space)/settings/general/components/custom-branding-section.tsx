@@ -1,7 +1,6 @@
 "use client";
 
 import { Alert, AlertDescription } from "@rallly/ui/alert";
-import { parseColor } from "@rallly/ui/color-picker";
 import {
   Field,
   FieldContent,
@@ -50,11 +49,9 @@ export function CustomBrandingSection({
   const { t } = useTranslation();
 
   const currentColor = space.primaryColor ?? DEFAULT_PRIMARY_COLOR;
-  const [color, setColor] = React.useState(() => parseColor(currentColor));
-  const hexColor = color.toString("hex");
-  const isDefault =
-    hexColor.toLowerCase() === DEFAULT_PRIMARY_COLOR.toLowerCase();
-  const isDirty = hexColor.toLowerCase() !== currentColor.toLowerCase();
+  const [color, setColor] = React.useState(currentColor);
+  const isDefault = color.toLowerCase() === DEFAULT_PRIMARY_COLOR.toLowerCase();
+  const isDirty = color.toLowerCase() !== currentColor.toLowerCase();
 
   const updateShowBranding = useSafeAction(updateSpaceShowBrandingAction);
   const updateSpace = useSafeAction(updateSpaceAction);
@@ -93,13 +90,13 @@ export function CustomBrandingSection({
       return;
     }
 
-    return persistColor(isDefault ? null : hexColor);
+    return persistColor(isDefault ? null : color);
   };
 
   // Clearing the column is what "default" means in the database, so reset
   // writes null rather than storing the default value literally.
   const handleReset = async () => {
-    setColor(parseColor(DEFAULT_PRIMARY_COLOR));
+    setColor(DEFAULT_PRIMARY_COLOR);
     await persistColor(null);
   };
 
@@ -192,7 +189,7 @@ export function CustomBrandingSection({
                 <BrandingPreview
                   spaceName={space.name}
                   spaceImage={space.image}
-                  primaryColor={hexColor}
+                  primaryColor={color}
                   hostName={user.name}
                 />
               </Field>

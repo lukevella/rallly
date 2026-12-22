@@ -1,11 +1,10 @@
 import "server-only";
 
 import { subject } from "@casl/ability";
-import { prisma } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
 import { defineAbilityForApiKeys } from "@/features/api-keys/ability";
 import { generateApiKey } from "@/features/api-keys/utils";
-import { fromPrisma } from "@/lib/effect/db";
+import { query } from "@/lib/effect/db";
 import { MAX_ACTIVE_API_KEYS_PER_SPACE } from "./schema";
 
 /** The space already has `MAX_ACTIVE_API_KEYS_PER_SPACE` active keys. */
@@ -36,8 +35,8 @@ export const createApiKey = Effect.fn("apiKeys.createApiKey")(function* ({
   name: string;
 }) {
   const now = new Date(yield* Clock.currentTimeMillis);
-  const activeCount = yield* fromPrisma(() =>
-    prisma.spaceApiKey.count({
+  const activeCount = yield* query((db) =>
+    db.spaceApiKey.count({
       where: {
         spaceId,
         revokedAt: null,
@@ -54,8 +53,8 @@ export const createApiKey = Effect.fn("apiKeys.createApiKey")(function* ({
     generateApiKey(),
   );
 
-  yield* fromPrisma(() =>
-    prisma.spaceApiKey.create({
+  yield* query((db) =>
+    db.spaceApiKey.create({
       data: {
         spaceId,
         name,
@@ -75,8 +74,8 @@ export const revokeApiKey = Effect.fn("apiKeys.revokeApiKey")(function* ({
   spaceId: string;
   id: string;
 }) {
-  const apiKey = yield* fromPrisma(() =>
-    prisma.spaceApiKey.findUnique({
+  const apiKey = yield* query((db) =>
+    db.spaceApiKey.findUnique({
       where: { id },
       select: { spaceId: true, revokedAt: true },
     }),
@@ -99,8 +98,8 @@ export const revokeApiKey = Effect.fn("apiKeys.revokeApiKey")(function* ({
   // Guard on revokedAt so a concurrent revoke can't have both requests report
   // success (and emit duplicate lifecycle events). The loser updates 0 rows.
   const now = new Date(yield* Clock.currentTimeMillis);
-  const { count } = yield* fromPrisma(() =>
-    prisma.spaceApiKey.updateMany({
+  const { count } = yield* query((db) =>
+    db.spaceApiKey.updateMany({
       where: { id, revokedAt: null },
       data: { revokedAt: now },
     }),

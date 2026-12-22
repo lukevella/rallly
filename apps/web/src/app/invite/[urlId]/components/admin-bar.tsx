@@ -5,15 +5,15 @@ import { buttonVariants } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import { toast } from "@rallly/ui/sonner";
 import { useRouter } from "next/navigation";
-import { useAction } from "next-safe-action/hooks";
 import * as React from "react";
 import { ManageAccessBar } from "@/components/invite-frame/manage-access-bar";
 import { Link } from "@/components/link";
 import { claimGuestPollAction } from "@/features/poll/actions";
 import { Trans, useTranslation } from "@/i18n/client";
+import { invalidateBrowserQueries } from "@/lib/query-client";
 
 function ClaimButton({ pollId }: { pollId: string }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const router = useRouter();
   const [navigating, setNavigating] = React.useState(false);
   const showClaimFailed = () =>
@@ -22,30 +22,45 @@ function ClaimButton({ pollId }: { pollId: string }) {
         defaultValue: "This poll could not be added to your account",
       }),
     );
-  // useAction, not useMutation: a server action needs no query client
-  const claim = useAction(claimGuestPollAction, {
-    onSuccess: ({ data }) => {
-      if (data.ok) {
-        setNavigating(true);
-        router.push(`/polls/${pollId}`);
+  const [isPending, startTransition] = React.useTransition();
+
+  // Calls the action directly: a server action needs no query client, and
+  // useAction's executeAsync rethrows a failed request as an unhandled
+  // rejection.
+  const handleClaim = () =>
+    startTransition(async () => {
+      try {
+        const result = await claimGuestPollAction({ pollId });
+        if (!result?.data?.ok) {
+          showClaimFailed();
+          return;
+        }
+      } catch {
+        showClaimFailed();
         return;
       }
-      showClaimFailed();
-    },
-    onError: showClaimFailed,
-  });
+      // The poll moved into a space; cached lists such as the command menu's
+      // poll index must not keep the old answer.
+      invalidateBrowserQueries();
+      setNavigating(true);
+      router.push(`/polls/${pollId}`);
+    });
 
   return (
     <Button
-      loading={claim.isPending || navigating}
+      loading={isPending || navigating}
       onClick={() => {
         posthog?.capture("poll_vote:admin_bar_claim_click", {
           poll_id: pollId,
         });
-        claim.execute({ pollId });
+        handleClaim();
       }}
     >
-      <Trans i18nKey="addToYourAccount" defaults="Add to your account" />
+      <Trans
+        ns="invite"
+        i18nKey="addToYourAccount"
+        defaults="Add to your account"
+      />
     </Button>
   );
 }
@@ -78,7 +93,7 @@ export function AdminBar({
             })
           }
         >
-          <Trans i18nKey="manage" defaults="Manage" />
+          <Trans ns="invite" i18nKey="manage" defaults="Manage" />
         </Link>
       )}
     </ManageAccessBar>

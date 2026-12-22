@@ -1,6 +1,5 @@
 "use client";
 
-import { parseColor } from "@rallly/ui/color-picker";
 import { toast } from "@rallly/ui/sonner";
 import React from "react";
 import { ColorPickerWithSaveButton } from "@/components/color-picker-with-save-button";
@@ -25,15 +24,14 @@ export function PrimaryColorField({
       toast.success(t("saved", { defaultValue: "Saved" }));
     },
   });
-  const [color, setColor] = React.useState(() => parseColor(defaultValue));
-  const hexColor = color.toString("hex");
-  const isDirty = hexColor.toLowerCase() !== defaultValue.toLowerCase();
+  const [color, setColor] = React.useState(defaultValue);
+  const isDirty = color.toLowerCase() !== defaultValue.toLowerCase();
 
   const handleSave = () => {
     updateBranding.execute(
       field === "primaryColor"
-        ? { primaryColor: hexColor }
-        : { primaryColorDark: hexColor },
+        ? { primaryColor: color }
+        : { primaryColorDark: color },
     );
   };
 

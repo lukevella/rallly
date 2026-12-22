@@ -464,6 +464,71 @@ test.describe("invite ballot", () => {
     await context.close();
   });
 
+  test("tapping the mark cycles its answer", async ({ browser }) => {
+    await seedPoll({ id: "ballot-spec-tap", allowTentativeVotes: true });
+    const context = await browser.newContext({
+      hasTouch: true,
+      viewport: { width: 360, height: 740 },
+    });
+    const page = await context.newPage();
+    await page.goto("/invite/ballot-spec-tap");
+
+    const first = options(page).nth(0);
+    const second = options(page).nth(1);
+    await picker(first).tap();
+    await expectAnswer(first, "Yes");
+    await expect(first.getByTestId("ballot-tap-hint")).toBeVisible();
+
+    // The hint follows the last yes, from the mark or the rest of the row.
+    await second.getByTestId("option-time").tap();
+    await expectAnswer(second, "Yes");
+    await expect(first.getByTestId("ballot-tap-hint")).toHaveCount(0);
+    await expect(second.getByTestId("ballot-tap-hint")).toBeVisible();
+
+    await picker(second).tap();
+    await expectAnswer(second, "If need be");
+    await picker(second).tap();
+    await expectAnswer(second, "No");
+
+    // Reaching if need be is all the hint is for.
+    await picker(second).tap();
+    await expectAnswer(second, "Yes");
+    await expect(page.getByTestId("ballot-tap-hint")).toHaveCount(0);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    // A key still opens the menu after a tap, and so does a click that
+    // follows no press, as a screen reader's can.
+    await picker(second).press("Enter");
+    await expect(page.getByRole("menuitemradio")).toHaveCount(3);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toBeHidden();
+    await picker(first).dispatchEvent("click");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(page.getByRole("menuitemradio")).toHaveCount(3);
+    await expectAnswer(first, "Yes");
+    await context.close();
+  });
+
+  test("a tap gives no hint when the poll does not allow if need be", async ({
+    browser,
+  }) => {
+    await seedPoll({
+      id: "ballot-spec-tap-no-tentative",
+      allowTentativeVotes: false,
+    });
+    const context = await browser.newContext({ hasTouch: true });
+    const page = await context.newPage();
+    await page.goto("/invite/ballot-spec-tap-no-tentative");
+
+    const option = options(page).first();
+    await picker(option).tap();
+    await expectAnswer(option, "Yes");
+    await expect(page.getByTestId("ballot-tap-hint")).toHaveCount(0);
+    await picker(option).tap();
+    await expectAnswer(option, "No");
+    await context.close();
+  });
+
   test("number keys pick an answer from the mark", async ({ browser }) => {
     await seedPoll({ id: "ballot-spec-keyboard", allowTentativeVotes: true });
     const { context, page } = await freshPage(browser);

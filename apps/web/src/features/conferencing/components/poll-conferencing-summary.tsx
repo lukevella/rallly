@@ -47,10 +47,14 @@ export function PollConferencingSummary({
             rel="noopener noreferrer"
             className="inline-flex items-center gap-0.5 font-medium text-link"
           >
-            <Trans i18nKey="joinMeeting" defaults="Join" />
+            <Trans ns="invite" i18nKey="joinMeeting" defaults="Join" />
             <ArrowUpRightIcon aria-hidden="true" className="text-current!" />
             <span className="sr-only">
-              <Trans i18nKey="opensInNewTab" defaults="(opens in new tab)" />
+              <Trans
+                ns="invite"
+                i18nKey="opensInNewTab"
+                defaults="(opens in new tab)"
+              />
             </span>
           </a>
         </>

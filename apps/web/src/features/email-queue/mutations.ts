@@ -1,11 +1,10 @@
 import "server-only";
 
-import type { Prisma } from "@rallly/database";
-import { Prisma as PrismaRuntime, prisma } from "@rallly/database";
+import { Prisma as PrismaRuntime } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { Clock, Effect } from "effect";
-import type { DatabaseError } from "@/lib/effect/db";
-import { fromPrisma } from "@/lib/effect/db";
+import type { Database, DatabaseError } from "@/lib/effect/db";
+import { fromPrisma, query, txQuery } from "@/lib/effect/db";
 import {
   MAX_QUEUED_EMAIL_ATTEMPTS,
   QUEUED_EMAIL_CLAIM_TIMEOUT_MS,
@@ -28,35 +27,34 @@ const logger = createLogger("email-queue");
  * emails exist exactly when the change they announce does. With `sendAfter`
  * no run claims them before that time.
  */
-export async function queueEmails(
-  tx: Prisma.TransactionClient,
-  {
-    kind,
-    userId,
-    batchId,
-    subjectIds,
-    sendAfter,
-  }: {
-    kind: QueuedEmailKind;
-    userId: string;
-    batchId: string;
-    subjectIds: string[];
-    sendAfter?: Date;
-  },
-) {
+export const queueEmails = Effect.fn("emailQueue.queueEmails")(function* ({
+  kind,
+  userId,
+  batchId,
+  subjectIds,
+  sendAfter,
+}: {
+  kind: QueuedEmailKind;
+  userId: string;
+  batchId: string;
+  subjectIds: string[];
+  sendAfter?: Date;
+}) {
   if (subjectIds.length === 0) {
     return;
   }
-  await tx.queuedEmail.createMany({
-    data: subjectIds.map((subjectId) => ({
-      kind,
-      userId,
-      batchId,
-      subjectId,
-      sendAfter,
-    })),
-  });
-}
+  yield* txQuery((tx) =>
+    tx.queuedEmail.createMany({
+      data: subjectIds.map((subjectId) => ({
+        kind,
+        userId,
+        batchId,
+        subjectId,
+        sendAfter,
+      })),
+    }),
+  );
+});
 
 /**
  * Pending emails whose final attempt was claimed by a run that never
@@ -66,8 +64,8 @@ export async function queueEmails(
 export const failAbandonedQueuedEmails = Effect.fn(
   "emailQueue.failAbandonedQueuedEmails",
 )(function* ({ now }: { now: Date }) {
-  const { count } = yield* fromPrisma(() =>
-    prisma.queuedEmail.updateMany({
+  const { count } = yield* query((db) =>
+    db.queuedEmail.updateMany({
       where: {
         status: "pending",
         attempts: { gte: MAX_QUEUED_EMAIL_ATTEMPTS },
@@ -106,8 +104,8 @@ export const purgeQueuedEmails = Effect.fn("emailQueue.purgeQueuedEmails")(
       if (ids.length === 0) {
         break;
       }
-      const { count } = yield* fromPrisma(() =>
-        prisma.queuedEmail.deleteMany({ where: { id: { in: ids } } }),
+      const { count } = yield* query((db) =>
+        db.queuedEmail.deleteMany({ where: { id: { in: ids } } }),
       );
       purged += count;
       if (ids.length < QUEUED_EMAIL_PURGE_CHUNK_SIZE) {
@@ -138,8 +136,8 @@ export const claimQueuedEmails = Effect.fn("emailQueue.claimQueuedEmails")(
     batchId?: string;
   }) {
     const staleBefore = new Date(now.getTime() - QUEUED_EMAIL_CLAIM_TIMEOUT_MS);
-    const rows = yield* fromPrisma(
-      () => prisma.$queryRaw<{ id: string }[]>`
+    const rows = yield* query(
+      (db) => db.$queryRaw<{ id: string }[]>`
         UPDATE queued_emails
         SET claimed_at = ${now},
             attempts = attempts + 1,
@@ -250,8 +248,8 @@ export const recordQueuedEmailResult = Effect.fn(
 }) {
   const where = { id, status: "pending", attempts } as const;
   if (result.ok) {
-    yield* fromPrisma(() =>
-      prisma.queuedEmail.updateMany({
+    yield* query((db) =>
+      db.queuedEmail.updateMany({
         where,
         data: { status: "sent", sentAt: now, claimedAt: null, lastError: null },
       }),
@@ -259,8 +257,8 @@ export const recordQueuedEmailResult = Effect.fn(
     return "sent" satisfies QueuedEmailOutcome as QueuedEmailOutcome;
   }
   if (result.skip) {
-    yield* fromPrisma(() =>
-      prisma.queuedEmail.updateMany({
+    yield* query((db) =>
+      db.queuedEmail.updateMany({
         where,
         data: { status: "skipped", claimedAt: null, lastError: result.reason },
       }),
@@ -269,16 +267,16 @@ export const recordQueuedEmailResult = Effect.fn(
   }
   logger.warn({ id, attempts, error: result.error }, "Queued email failed");
   if (attempts < MAX_QUEUED_EMAIL_ATTEMPTS) {
-    yield* fromPrisma(() =>
-      prisma.queuedEmail.updateMany({
+    yield* query((db) =>
+      db.queuedEmail.updateMany({
         where,
         data: { lastError: result.error },
       }),
     );
     return "retrying" satisfies QueuedEmailOutcome as QueuedEmailOutcome;
   }
-  yield* fromPrisma(() =>
-    prisma.queuedEmail.updateMany({
+  yield* query((db) =>
+    db.queuedEmail.updateMany({
       where,
       data: { status: "failed", claimedAt: null, lastError: result.error },
     }),
@@ -293,8 +291,8 @@ export const recordQueuedEmailResult = Effect.fn(
  */
 export const releaseQueuedEmail = Effect.fn("emailQueue.releaseQueuedEmail")(
   function* ({ id, attempts }: { id: string; attempts: number }) {
-    yield* fromPrisma(() =>
-      prisma.queuedEmail.updateMany({
+    yield* query((db) =>
+      db.queuedEmail.updateMany({
         where: { id, status: "pending", attempts },
         data: { claimedAt: null, attempts: { decrement: 1 } },
       }),
@@ -329,7 +327,7 @@ export const deliverQueuedEmails = Effect.fn("emailQueue.deliverQueuedEmails")(
   }): Effect.fn.Return<
     DeliverQueuedEmailsSummary,
     DatabaseError,
-    QueuedEmailHandlers | SendRateLimiter
+    QueuedEmailHandlers | SendRateLimiter | Database
   > {
     // Housekeeping: a purge that fails is retried next run, and must not
     // stop this one sending.

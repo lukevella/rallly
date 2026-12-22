@@ -1,13 +1,11 @@
 import "server-only";
 
-import { Prisma, prisma } from "@rallly/database";
+import { Prisma } from "@rallly/database";
 import { Data, Effect } from "effect";
-import { fromPrisma } from "@/lib/effect/db";
+import { query, transaction, txQuery } from "@/lib/effect/db";
 import { selectedContactsWhere } from "./data";
 import {
-  ContactGroupFullError,
   ContactGroupNameTakenError,
-  ContactGroupNotFoundError,
   joinContactGroup,
   lockContactGroup,
 } from "./group/mutations";
@@ -39,29 +37,6 @@ export class ContactsCountChangedError extends Data.TaggedError(
 )<{ count: number }> {}
 
 /**
- * Runs an interactive transaction. A domain error thrown inside to roll it
- * back, one of `domainErrors`, fails the Effect as itself instead of as a
- * `DatabaseError`.
- */
-function transaction<
-  A,
-  const DomainErrors extends ReadonlyArray<new (...args: never[]) => Error>,
->(
-  fn: (tx: Prisma.TransactionClient) => Promise<A>,
-  ...domainErrors: DomainErrors
-) {
-  return fromPrisma(() => prisma.$transaction(fn)).pipe(
-    Effect.catchTag("DatabaseError", (error) =>
-      Effect.fail(
-        domainErrors.some((domainError) => error.cause instanceof domainError)
-          ? (error.cause as InstanceType<DomainErrors[number]>)
-          : error,
-      ),
-    ),
-  );
-}
-
-/**
  * Puts the contact who already has an address in a group, keeping the name
  * someone gave them.
  */
@@ -75,19 +50,19 @@ const addExistingContactToGroup = Effect.fnUntraced(function* ({
   groupId: string;
 }) {
   const contactId = yield* transaction(
-    async (tx) => {
-      await lockContactGroup(tx, { spaceId, groupId });
-      const contact = await tx.contact.findUnique({
-        where: { spaceId_email: { spaceId, email } },
-        select: { id: true },
-      });
+    Effect.gen(function* () {
+      yield* lockContactGroup({ spaceId, groupId });
+      const contact = yield* txQuery((tx) =>
+        tx.contact.findUnique({
+          where: { spaceId_email: { spaceId, email } },
+          select: { id: true },
+        }),
+      );
       const joined = contact
-        ? await joinContactGroup(tx, { groupId, contactIds: [contact.id] })
+        ? yield* joinContactGroup({ groupId, contactIds: [contact.id] })
         : 0;
       return contact && joined > 0 ? contact.id : null;
-    },
-    ContactGroupFullError,
-    ContactGroupNotFoundError,
+    }),
   );
   if (!contactId) {
     return yield* new ContactEmailTakenError();
@@ -112,23 +87,23 @@ export const createContact = Effect.fn("contact.createContact")(function* ({
   groupId?: string;
 }) {
   return yield* transaction(
-    async (tx) => {
+    Effect.gen(function* () {
       if (groupId) {
-        await lockContactGroup(tx, { spaceId, groupId });
+        yield* lockContactGroup({ spaceId, groupId });
       }
       // The unique (spaceId, email) index makes this atomic: a concurrent
       // duplicate fails instead of racing past an existence check.
-      const contact = await tx.contact.create({
-        data: { spaceId, email, name, source, createdById },
-        select: { id: true },
-      });
+      const contact = yield* txQuery((tx) =>
+        tx.contact.create({
+          data: { spaceId, email, name, source, createdById },
+          select: { id: true },
+        }),
+      );
       if (groupId) {
-        await joinContactGroup(tx, { groupId, contactIds: [contact.id] });
+        yield* joinContactGroup({ groupId, contactIds: [contact.id] });
       }
       return { contactId: contact.id, created: true };
-    },
-    ContactGroupFullError,
-    ContactGroupNotFoundError,
+    }),
   ).pipe(
     Effect.catchTag("DatabaseError", (error) =>
       Effect.gen(function* () {
@@ -157,25 +132,32 @@ type Person = {
  * as a contact unless they are one already. `count` is 0 when they were in the
  * group before.
  */
-async function joinContactGroupAsPerson(
-  tx: Prisma.TransactionClient,
-  { groupId, person }: { groupId: string; person: Person },
-) {
-  const { count: created } = await tx.contact.createMany({
-    data: [person],
-    skipDuplicates: true,
-  });
+const joinContactGroupAsPerson = Effect.fnUntraced(function* ({
+  groupId,
+  person,
+}: {
+  groupId: string;
+  person: Person;
+}) {
+  const { count: created } = yield* txQuery((tx) =>
+    tx.contact.createMany({
+      data: [person],
+      skipDuplicates: true,
+    }),
+  );
   const { spaceId, email } = person;
-  const contact = await tx.contact.findUniqueOrThrow({
-    where: { spaceId_email: { spaceId, email } },
-    select: { id: true },
-  });
-  const count = await joinContactGroup(tx, {
+  const contact = yield* txQuery((tx) =>
+    tx.contact.findUniqueOrThrow({
+      where: { spaceId_email: { spaceId, email } },
+      select: { id: true },
+    }),
+  );
+  const count = yield* joinContactGroup({
     groupId,
     contactIds: [contact.id],
   });
   return { created: created > 0, count };
-}
+});
 
 /**
  * Puts one person in a group, saving them as a contact unless they are one
@@ -185,12 +167,10 @@ export const addPersonToContactGroup = Effect.fn(
   "contact.addPersonToContactGroup",
 )(function* ({ groupId, ...person }: Person & { groupId: string }) {
   return yield* transaction(
-    async (tx) => {
-      await lockContactGroup(tx, { spaceId: person.spaceId, groupId });
-      return joinContactGroupAsPerson(tx, { groupId, person });
-    },
-    ContactGroupFullError,
-    ContactGroupNotFoundError,
+    Effect.gen(function* () {
+      yield* lockContactGroup({ spaceId: person.spaceId, groupId });
+      return yield* joinContactGroupAsPerson({ groupId, person });
+    }),
   );
 });
 
@@ -202,17 +182,21 @@ export const createContactGroupWithPerson = Effect.fn(
   "contact.createContactGroupWithPerson",
 )(
   function* ({ groupName, ...person }: Person & { groupName: string }) {
-    return yield* transaction(async (tx) => {
-      const group = await tx.contactGroup.create({
-        data: { spaceId: person.spaceId, name: groupName },
-        select: { id: true, name: true },
-      });
-      const joined = await joinContactGroupAsPerson(tx, {
-        groupId: group.id,
-        person,
-      });
-      return { group, ...joined };
-    }, ContactGroupFullError);
+    return yield* transaction(
+      Effect.gen(function* () {
+        const group = yield* txQuery((tx) =>
+          tx.contactGroup.create({
+            data: { spaceId: person.spaceId, name: groupName },
+            select: { id: true, name: true },
+          }),
+        );
+        const joined = yield* joinContactGroupAsPerson({
+          groupId: group.id,
+          person,
+        });
+        return { group, ...joined };
+      }),
+    );
   },
   // Only the group's name can clash: a contact who exists is skipped.
   Effect.catchTag("DatabaseError", (error) =>
@@ -236,8 +220,8 @@ export const updateContact = Effect.fn("contact.updateContact")(
   }) {
     // Scoped by space in the where clause, so an id from another space
     // updates nothing.
-    const { count } = yield* fromPrisma(() =>
-      prisma.contact.updateMany({
+    const { count } = yield* query((db) =>
+      db.contact.updateMany({
         where: { id, spaceId },
         data: { email, name },
       }),
@@ -260,8 +244,8 @@ export const deleteContact = Effect.fn("contact.deleteContact")(function* ({
   spaceId: string;
   id: string;
 }) {
-  const { count } = yield* fromPrisma(() =>
-    prisma.contact.deleteMany({
+  const { count } = yield* query((db) =>
+    db.contact.deleteMany({
       where: { id, spaceId },
     }),
   );
@@ -286,23 +270,27 @@ export const deleteContacts = Effect.fn("contact.deleteContacts")(function* ({
     | Omit<Extract<DeleteContactsInput, { mode: "all" }>, "spaceId">;
 }) {
   if (selection.mode === "some") {
-    const { count } = yield* fromPrisma(() =>
-      prisma.contact.deleteMany({
+    const { count } = yield* query((db) =>
+      db.contact.deleteMany({
         where: selectedContactsWhere({ spaceId, selection }),
       }),
     );
     return { count };
   }
 
-  const count = yield* transaction(async (tx) => {
-    const deleted = await tx.contact.deleteMany({
-      where: selectedContactsWhere({ spaceId, selection }),
-    });
-    if (deleted.count > selection.confirmedCount) {
-      throw new ContactsCountChangedError({ count: deleted.count });
-    }
-    return deleted.count;
-  }, ContactsCountChangedError);
+  const count = yield* transaction(
+    Effect.gen(function* () {
+      const deleted = yield* txQuery((tx) =>
+        tx.contact.deleteMany({
+          where: selectedContactsWhere({ spaceId, selection }),
+        }),
+      );
+      if (deleted.count > selection.confirmedCount) {
+        return yield* new ContactsCountChangedError({ count: deleted.count });
+      }
+      return deleted.count;
+    }),
+  );
   return { count };
 });
 
@@ -325,32 +313,36 @@ export const importContacts = Effect.fn("contact.importContacts")(function* ({
 }) {
   const source: ContactSource = "import";
   return yield* transaction(
-    async (tx) => {
+    Effect.gen(function* () {
       if (groupId) {
-        await lockContactGroup(tx, { spaceId, groupId });
+        yield* lockContactGroup({ spaceId, groupId });
       }
 
-      const { count: created } = await tx.contact.createMany({
-        data: contacts.map(({ email, name }) => ({
-          spaceId,
-          email,
-          name,
-          source,
-          createdById,
-        })),
-        skipDuplicates: true,
-      });
+      const { count: created } = yield* txQuery((tx) =>
+        tx.contact.createMany({
+          data: contacts.map(({ email, name }) => ({
+            spaceId,
+            email,
+            name,
+            source,
+            createdById,
+          })),
+          skipDuplicates: true,
+        }),
+      );
 
       let addedToGroup = 0;
       if (groupId) {
-        const imported = await tx.contact.findMany({
-          where: {
-            spaceId,
-            email: { in: contacts.map(({ email }) => email) },
-          },
-          select: { id: true },
-        });
-        addedToGroup = await joinContactGroup(tx, {
+        const imported = yield* txQuery((tx) =>
+          tx.contact.findMany({
+            where: {
+              spaceId,
+              email: { in: contacts.map(({ email }) => email) },
+            },
+            select: { id: true },
+          }),
+        );
+        addedToGroup = yield* joinContactGroup({
           groupId,
           contactIds: imported.map(({ id }) => id),
         });
@@ -361,8 +353,6 @@ export const importContacts = Effect.fn("contact.importContacts")(function* ({
         skipped: contacts.length - created,
         addedToGroup,
       };
-    },
-    ContactGroupFullError,
-    ContactGroupNotFoundError,
+    }),
   );
 });

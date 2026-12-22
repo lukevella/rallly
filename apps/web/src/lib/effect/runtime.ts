@@ -1,6 +1,8 @@
 import "server-only";
 
+import { prisma } from "@rallly/database";
 import { Layer, ManagedRuntime } from "effect";
+import { Database } from "./db";
 
 /**
  * The one runtime non-Effect code runs Effects through. Built from
@@ -10,4 +12,7 @@ import { Layer, ManagedRuntime } from "effect";
  */
 const memoMap = Layer.makeMemoMapUnsafe();
 
-export const runtime = ManagedRuntime.make(Layer.empty, { memoMap });
+export const runtime = ManagedRuntime.make(
+  Database.layer(() => prisma),
+  { memoMap },
+);

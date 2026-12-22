@@ -6,6 +6,7 @@ import {
   reserveApiPollSlot,
 } from "@/features/api-keys/quota/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
+import { Database } from "@/lib/effect/db";
 import { createUserInDb } from "./test-utils";
 
 // The public API cannot be reached here (its rate limiter fails closed
@@ -44,11 +45,19 @@ function storedCount(period: Date) {
 }
 
 function reserve({ now, limit }: { now: Date; limit: number | null }) {
-  return Effect.runPromise(reserveApiPollSlot({ spaceId, now, limit }));
+  return Effect.runPromise(
+    reserveApiPollSlot({ spaceId, now, limit }).pipe(
+      Effect.provide(Database.layer(() => prisma)),
+    ),
+  );
 }
 
 function release(period: Date) {
-  return Effect.runPromise(releaseApiPollSlot({ spaceId, period }));
+  return Effect.runPromise(
+    releaseApiPollSlot({ spaceId, period }).pipe(
+      Effect.provide(Database.layer(() => prisma)),
+    ),
+  );
 }
 
 test("concurrent reservations never exceed the limit", async () => {

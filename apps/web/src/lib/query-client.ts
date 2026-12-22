@@ -21,6 +21,9 @@ export function clearBrowserQueryCache() {
   browserQueryClient?.clear();
 }
 
+// For callers that change data outside React Query, such as a server action
+// run with `useAction`. Marks every cached query stale so the next read
+// refetches it (the command menu's poll index, for example).
 export function invalidateBrowserQueries() {
   void browserQueryClient?.invalidateQueries();
 }

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AppProviders } from "@/app/components/app-providers";
 import { SessionRefresher } from "@/components/session-refresher";
 import { TierProvider } from "@/features/billing/client";
 import { PayWall } from "@/features/billing/components/pay-wall";
@@ -68,8 +69,10 @@ async function OptionalSpaceGate({ children }: { children: React.ReactNode }) {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense>
-      <OptionalSpaceGate>{children}</OptionalSpaceGate>
-    </Suspense>
+    <AppProviders>
+      <Suspense>
+        <OptionalSpaceGate>{children}</OptionalSpaceGate>
+      </Suspense>
+    </AppProviders>
   );
 }

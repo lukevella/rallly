@@ -39,15 +39,19 @@ export default function LocaleErrorBoundary({
     return (
       <ErrorPage
         logo={<DefaultLogo />}
-        label={<Trans i18nKey="invalidSessionLabel" defaults="Session" />}
+        label={
+          <Trans ns="invite" i18nKey="invalidSessionLabel" defaults="Session" />
+        }
         title={
           <Trans
+            ns="invite"
             i18nKey="invalidSessionTitle"
             defaults="Your session is no longer valid"
           />
         }
         description={
           <Trans
+            ns="invite"
             i18nKey="invalidSessionDescription"
             defaults="Sign out and log in again to continue."
           />
@@ -63,7 +67,7 @@ export default function LocaleErrorBoundary({
               });
             }}
           >
-            <Trans i18nKey="signOut" defaults="Sign out" />
+            <Trans ns="invite" i18nKey="signOut" defaults="Sign out" />
           </Button>
         }
       >
@@ -75,10 +79,17 @@ export default function LocaleErrorBoundary({
   return (
     <ErrorPage
       logo={<DefaultLogo />}
-      label={<Trans i18nKey="errorLabel" defaults="Error" />}
-      title={<Trans i18nKey="errorTitle" defaults="Something went wrong" />}
+      label={<Trans ns="invite" i18nKey="errorLabel" defaults="Error" />}
+      title={
+        <Trans
+          ns="invite"
+          i18nKey="errorTitle"
+          defaults="Something went wrong"
+        />
+      }
       description={
         <Trans
+          ns="invite"
           i18nKey="errorDescription"
           defaults="An unexpected error occurred. Please try again or visit one of the pages below."
         />
@@ -86,10 +97,14 @@ export default function LocaleErrorBoundary({
       actions={
         <>
           <Button variant="primary" onClick={() => reset()}>
-            <Trans i18nKey="errorTryAgain" defaults="Try again" />
+            <Trans ns="invite" i18nKey="errorTryAgain" defaults="Try again" />
           </Button>
           <Link href="/" className={buttonVariants()}>
-            <Trans i18nKey="errorBackToHome" defaults="Back to home" />
+            <Trans
+              ns="invite"
+              i18nKey="errorBackToHome"
+              defaults="Back to home"
+            />
           </Link>
         </>
       }
@@ -97,9 +112,10 @@ export default function LocaleErrorBoundary({
       <ErrorPageLinkItem
         href="/"
         icon={<HomeIcon className="size-4 text-muted-foreground" />}
-        title={<Trans i18nKey="errorLinkHome" defaults="Home" />}
+        title={<Trans ns="invite" i18nKey="errorLinkHome" defaults="Home" />}
         description={
           <Trans
+            ns="invite"
             i18nKey="errorLinkHomeDescription"
             defaults="Go back to your dashboard."
           />
@@ -108,9 +124,16 @@ export default function LocaleErrorBoundary({
       <ErrorPageLinkItem
         href="/new"
         icon={<PlusIcon className="size-4 text-muted-foreground" />}
-        title={<Trans i18nKey="errorLinkCreatePoll" defaults="Create a poll" />}
+        title={
+          <Trans
+            ns="invite"
+            i18nKey="errorLinkCreatePoll"
+            defaults="Create a poll"
+          />
+        }
         description={
           <Trans
+            ns="invite"
             i18nKey="errorLinkCreatePollDescription"
             defaults="Start scheduling a new meeting."
           />
@@ -119,9 +142,12 @@ export default function LocaleErrorBoundary({
       <ErrorPageLinkItem
         href="https://support.rallly.co"
         icon={<LifeBuoyIcon className="size-4 text-muted-foreground" />}
-        title={<Trans i18nKey="errorLinkSupport" defaults="Support" />}
+        title={
+          <Trans ns="invite" i18nKey="errorLinkSupport" defaults="Support" />
+        }
         description={
           <Trans
+            ns="invite"
             i18nKey="errorLinkSupportDescription"
             defaults="Browse our help articles and FAQs."
           />
@@ -130,9 +156,12 @@ export default function LocaleErrorBoundary({
       <ErrorPageLinkItem
         href={githubRepoUrl}
         icon={<GithubIcon className="size-4 text-muted-foreground" />}
-        title={<Trans i18nKey="errorLinkGithub" defaults="GitHub" />}
+        title={
+          <Trans ns="invite" i18nKey="errorLinkGithub" defaults="GitHub" />
+        }
         description={
           <Trans
+            ns="invite"
             i18nKey="errorLinkGithubDescription"
             defaults="Report an issue or check for updates."
           />

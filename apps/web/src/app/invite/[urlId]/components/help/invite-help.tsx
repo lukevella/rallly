@@ -8,7 +8,7 @@ import { LazyStepStage } from "./lazy-step-stage";
 
 /** How to vote, step by step. The sheet around it carries the title. */
 export async function InviteHelp({ poll }: { poll: PollDetails }) {
-  const { t, i18n } = await getTranslation();
+  const { t, i18n } = await getTranslation("invite");
 
   const voteTypes = [
     {
@@ -129,7 +129,7 @@ export async function InviteHelp({ poll }: { poll: PollDetails }) {
         <Trans
           t={t}
           i18n={i18n}
-          ns="app"
+          ns="invite"
           i18nKey="inviteHelpSubmitDescription"
           defaults="Select <b>Continue</b>, enter your name and email address, then select <b>Confirm</b>. The organizer can then see your response."
           components={{ b: <b className="font-medium text-foreground" /> }}
@@ -180,7 +180,7 @@ export async function InviteHelp({ poll }: { poll: PollDetails }) {
                       <Trans
                         t={t}
                         i18n={i18n}
-                        ns="app"
+                        ns="invite"
                         i18nKey="inviteHelpTip"
                         defaults="Tip: {title}"
                         values={{ title: step.tip.title }}

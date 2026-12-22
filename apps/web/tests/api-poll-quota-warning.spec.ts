@@ -6,6 +6,7 @@ import {
   reserveApiPollSlot,
 } from "@/features/api-keys/quota/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
+import { Database } from "@/lib/effect/db";
 import { createUserInDb } from "./test-utils";
 
 // Exercised directly against the database, like the reservation itself.
@@ -37,7 +38,9 @@ async function reserveTo({ now, count }: { now: Date; count: number }) {
   let reached = 0;
   while (reached < count) {
     const result = await Effect.runPromise(
-      reserveApiPollSlot({ spaceId, now, limit: null }),
+      reserveApiPollSlot({ spaceId, now, limit: null }).pipe(
+        Effect.provide(Database.layer(() => prisma)),
+      ),
     );
     if (!result.reserved) throw new Error("Expected a reservation");
     reached = result.count;
@@ -46,7 +49,9 @@ async function reserveTo({ now, count }: { now: Date; count: number }) {
 
 function warn({ now, count }: { now: Date; count: number }) {
   return Effect.runPromise(
-    queueApiPollQuotaWarning({ spaceId, limit, count, now }),
+    queueApiPollQuotaWarning({ spaceId, limit, count, now }).pipe(
+      Effect.provide(Database.layer(() => prisma)),
+    ),
   );
 }
 

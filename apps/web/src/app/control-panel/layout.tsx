@@ -2,6 +2,7 @@ import { SidebarInset, SidebarTrigger } from "@rallly/ui/sidebar";
 import { GaugeIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { AppProviders } from "@/app/components/app-providers";
 import { SecurityUpdateBanner } from "@/features/instance-settings/components/security-update-banner";
 import { LicenseLimitWarning } from "@/features/licensing/components/license-limit-warning";
 import { UserProvider } from "@/features/user/client";
@@ -62,9 +63,11 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense>
-      <AdminGate>{children}</AdminGate>
-    </Suspense>
+    <AppProviders>
+      <Suspense>
+        <AdminGate>{children}</AdminGate>
+      </Suspense>
+    </AppProviders>
   );
 }
 

@@ -1,7 +1,6 @@
 import "server-only";
 
 import type { Prisma } from "@rallly/database";
-import { prisma } from "@rallly/database";
 import { sendFinalizeHostEmail } from "@rallly/emails/templates/finalized-host";
 import { absoluteUrl } from "@rallly/utils/absolute-url";
 import { generateAccessToken, nanoid } from "@rallly/utils/nanoid";
@@ -41,8 +40,8 @@ import {
 import { formatEventDateTime } from "@/features/scheduled-event/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
-import type { DatabaseError } from "@/lib/effect/db";
-import { fromPrisma } from "@/lib/effect/db";
+import type { Database, DatabaseError } from "@/lib/effect/db";
+import { query, transaction, txQuery } from "@/lib/effect/db";
 import { track } from "@/lib/posthog";
 import { anchorFloatingTime, createIcsEvent } from "@/lib/utils/ics";
 
@@ -239,19 +238,14 @@ class ConferencingRequestError extends Data.TaggedError(
   "ConferencingRequestError",
 )<{ cause: unknown }> {}
 
-// Thrown inside the booking's transaction to roll it back, then read off the
-// DatabaseError that carries it out of `fromPrisma`.
-class ScheduleRefused extends Error {
-  constructor(
-    readonly reason:
-      | "notFound"
-      | "alreadyScheduled"
-      | "optionNotFound"
-      | "unknownParticipants",
-  ) {
-    super(reason);
-  }
-}
+/** Fails the booking's transaction, so nothing it wrote is kept. */
+class ScheduleRefused extends Data.TaggedError("ScheduleRefused")<{
+  reason:
+    | "notFound"
+    | "alreadyScheduled"
+    | "optionNotFound"
+    | "unknownParticipants";
+}> {}
 
 export type SchedulePollResult =
   | {
@@ -313,10 +307,10 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
   }): Effect.fn.Return<
     SchedulePollResult,
     DatabaseError | ConferencingRequestError,
-    EmailBudgetStore
+    Database | EmailBudgetStore
   > {
-    const poll = yield* fromPrisma(() =>
-      prisma.poll.findFirst({
+    const poll = yield* query((db) =>
+      db.poll.findFirst({
         where: {
           id: pollId,
           deleted: false,
@@ -371,8 +365,8 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       return { ok: false, reason: "alreadyScheduled" };
     }
 
-    const option = yield* fromPrisma(() =>
-      prisma.option.findFirst({
+    const option = yield* query((db) =>
+      db.option.findFirst({
         where: {
           id: optionId,
           // Access was proven for this poll, so the option must belong to it: an
@@ -507,40 +501,36 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
 
     const hostIcsContent = hostIcs.value;
 
-    // The budget is charged inside the transaction's callback, which is Promise
-    // code, so it runs there with the services this Effect was given.
-    const budgetContext = yield* Effect.context<EmailBudgetStore>();
+    const committed = yield* transaction(
+      Effect.gen(function* () {
+        // Everything read before the meeting was minted may have changed while
+        // the provider call ran. Under the row lock that option edits, votes and
+        // responses take, the booking is checked and built from what is
+        // committed now: a deletion, a competing booking, a removed or retimed
+        // option or a removed selected participant is refused, and the invites,
+        // recipients and RSVP statuses use the current responses. A meeting
+        // minted for a refused booking stays with the provider: there is no API
+        // here to delete it.
 
-    const committed = yield* fromPrisma(() =>
-      prisma.$transaction(
-        async (tx) => {
-          // Everything read before the meeting was minted may have changed while
-          // the provider call ran. Under the row lock that option edits, votes and
-          // responses take, the booking is checked and built from what is
-          // committed now: a deletion, a competing booking, a removed or retimed
-          // option or a removed selected participant is refused, and the invites,
-          // recipients and RSVP statuses use the current responses. A meeting
-          // minted for a refused booking stays with the provider: there is no API
-          // here to delete it.
+        // Waiting on a lock is the one unbounded step. Capping each wait
+        // keeps both locks inside 8 of the transaction's 15 seconds, so the
+        // reads and the budget's 2 second fallback always have room.
+        yield* txQuery((tx) => tx.$executeRaw`SET LOCAL lock_timeout = '4s'`);
 
-          // Waiting on a lock is the one unbounded step. Capping each wait
-          // keeps both locks inside 8 of the transaction's 15 seconds, so the
-          // reads and the budget's 2 second fallback always have room.
-          await tx.$executeRaw`SET LOCAL lock_timeout = '4s'`;
-
-          // The space is locked before the poll, the order a space deletion
-          // takes them in, so the two cannot deadlock. Its email setting is
-          // read here too, so recipients follow the committed value.
-          const [lockedSpace] = await tx.$queryRaw<
-            { self_managed_participant_emails: boolean }[]
-          >`
+        // The space is locked before the poll, the order a space deletion
+        // takes them in, so the two cannot deadlock. Its email setting is
+        // read here too, so recipients follow the committed value.
+        const [lockedSpace] = yield* txQuery(
+          (tx) => tx.$queryRaw<{ self_managed_participant_emails: boolean }[]>`
         SELECT self_managed_participant_emails
         FROM spaces WHERE id = ${spaceId} FOR KEY SHARE
-      `;
-          if (!lockedSpace) {
-            throw new ScheduleRefused("notFound");
-          }
-          const [locked] = await tx.$queryRaw<
+      `,
+        );
+        if (!lockedSpace) {
+          return yield* new ScheduleRefused({ reason: "notFound" });
+        }
+        const [locked] = yield* txQuery(
+          (tx) => tx.$queryRaw<
             {
               status: string;
               deleted: boolean;
@@ -554,23 +544,25 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
         SELECT status, deleted, hide_participants, time_zone,
           display_time_zone, floating, space_id
         FROM polls WHERE id = ${poll.id} FOR UPDATE
-      `;
-          if (!locked || locked.deleted || locked.space_id !== spaceId) {
-            throw new ScheduleRefused("notFound");
-          }
-          if (locked.status === "scheduled") {
-            throw new ScheduleRefused("alreadyScheduled");
-          }
-          // The meeting and the host's calendar copy were timed in the zones
-          // read before minting, so an edit to any of them since is refused.
-          if (
-            locked.time_zone !== poll.timeZone ||
-            locked.display_time_zone !== poll.displayTimeZone ||
-            locked.floating !== poll.floating
-          ) {
-            throw new ScheduleRefused("optionNotFound");
-          }
-          const unchangedOption = await tx.option.findFirst({
+      `,
+        );
+        if (!locked || locked.deleted || locked.space_id !== spaceId) {
+          return yield* new ScheduleRefused({ reason: "notFound" });
+        }
+        if (locked.status === "scheduled") {
+          return yield* new ScheduleRefused({ reason: "alreadyScheduled" });
+        }
+        // The meeting and the host's calendar copy were timed in the zones
+        // read before minting, so an edit to any of them since is refused.
+        if (
+          locked.time_zone !== poll.timeZone ||
+          locked.display_time_zone !== poll.displayTimeZone ||
+          locked.floating !== poll.floating
+        ) {
+          return yield* new ScheduleRefused({ reason: "optionNotFound" });
+        }
+        const unchangedOption = yield* txQuery((tx) =>
+          tx.option.findFirst({
             where: {
               id: optionId,
               pollId: poll.id,
@@ -578,12 +570,14 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
               duration: option.duration,
             },
             select: { id: true },
-          });
-          if (!unchangedOption) {
-            throw new ScheduleRefused("optionNotFound");
-          }
+          }),
+        );
+        if (!unchangedOption) {
+          return yield* new ScheduleRefused({ reason: "optionNotFound" });
+        }
 
-          const [participants, options] = await Promise.all([
+        const [participants, options] = yield* txQuery((tx) =>
+          Promise.all([
             tx.participant.findMany({
               where: { pollId: poll.id },
               select: participantSelect,
@@ -592,59 +586,59 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
               where: { pollId: poll.id },
               select: { id: true },
             }),
-          ]);
+          ]),
+        );
 
-          // Who the caller chose to tell, recorded and sent on in the webhook
-          // whether Rallly emails them or the space sends its own.
-          const notifyParticipantIds = resolveNotifyParticipantIds({
-            notify,
-            participants,
-          });
-          if (!notifyParticipantIds) {
-            throw new ScheduleRefused("unknownParticipants");
-          }
+        // Who the caller chose to tell, recorded and sent on in the webhook
+        // whether Rallly emails them or the space sends its own.
+        const notifyParticipantIds = resolveNotifyParticipantIds({
+          notify,
+          participants,
+        });
+        if (!notifyParticipantIds) {
+          return yield* new ScheduleRefused({ reason: "unknownParticipants" });
+        }
 
-          const { invites, notifyInviteUids } = buildInvites({
-            participants,
-            optionId,
-            notifyParticipantIds,
-            floating: poll.floating,
-            displayTimeZone: poll.displayTimeZone,
-            eventTimeZone,
-          });
-          const selectedInviteUids = sendsParticipantEmails({
-            selfManagedParticipantEmails:
-              lockedSpace.self_managed_participant_emails,
-          })
-            ? notifyInviteUids
-            : [];
+        const { invites, notifyInviteUids } = buildInvites({
+          participants,
+          optionId,
+          notifyParticipantIds,
+          floating: poll.floating,
+          displayTimeZone: poll.displayTimeZone,
+          eventTimeZone,
+        });
+        const selectedInviteUids = sendsParticipantEmails({
+          selfManagedParticipantEmails:
+            lockedSpace.self_managed_participant_emails,
+        })
+          ? notifyInviteUids
+          : [];
 
-          // Spent once nothing can refuse the booking, so a refused attempt
-          // costs no allowance, and before the queue is written, so it only
-          // ever holds emails the budget allowed. The schedule goes ahead
-          // either way; the host is told who was not emailed. A slow store
-          // fails open, as a failing one does, so it cannot outlast the
-          // transaction and cost the booking.
-          const budget = await Effect.runPromiseWith(budgetContext)(
-            chargeEmailBudget({
-              ownerId: host.id,
-              tier: resolveSpaceTier(space.tier),
-              pollId: poll.id,
-              kind: "scheduled_event_invite",
-              recipients: selectedInviteUids.length,
-            }).pipe(
-              Effect.timeoutOrElse({
-                duration: "2 seconds",
-                orElse: () =>
-                  Effect.succeed({
-                    allowed: selectedInviteUids.length,
-                    skipped: 0,
-                  }),
+        // Spent once nothing can refuse the booking, so a refused attempt
+        // costs no allowance, and before the queue is written, so it only
+        // ever holds emails the budget allowed. The schedule goes ahead
+        // either way; the host is told who was not emailed. A slow store
+        // fails open, as a failing one does, so it cannot outlast the
+        // transaction and cost the booking.
+        const budget = yield* chargeEmailBudget({
+          ownerId: host.id,
+          tier: resolveSpaceTier(space.tier),
+          pollId: poll.id,
+          kind: "scheduled_event_invite",
+          recipients: selectedInviteUids.length,
+        }).pipe(
+          Effect.timeoutOrElse({
+            duration: "2 seconds",
+            orElse: () =>
+              Effect.succeed({
+                allowed: selectedInviteUids.length,
+                skipped: 0,
               }),
-            ),
-          );
+          }),
+        );
 
-          const event = await tx.scheduledEvent.create({
+        const event = yield* txQuery((tx) =>
+          tx.scheduledEvent.create({
             data: {
               id: eventId,
               uid,
@@ -668,9 +662,11 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
                 },
               },
             },
-          });
+          }),
+        );
 
-          await tx.poll.update({
+        yield* txQuery((tx) =>
+          tx.poll.update({
             where: {
               id: poll.id,
             },
@@ -679,43 +675,40 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
               closedReason: null,
               scheduledEventId: event.id,
             },
-          });
+          }),
+        );
 
-          await recordPollActivities(tx, [
-            {
-              pollId: poll.id,
-              type: "poll_scheduled",
-              userId,
-              optionId,
-              payload: {
-                start: option.startTime.toISOString(),
-                duration: option.duration,
-                notifyParticipantIds,
-              },
-            },
-          ]);
-          // Queued with the event so the selection is kept even if the
-          // request dies before anything is sent.
-          await queueEmails(tx, {
-            kind: "scheduled_event_invite",
+        yield* recordPollActivities([
+          {
+            pollId: poll.id,
+            type: "poll_scheduled",
             userId,
-            batchId: event.id,
-            subjectIds: selectedInviteUids.slice(0, budget.allowed),
-          });
-          scheduleWebhookDispatch({ pollId: poll.id });
+            optionId,
+            payload: {
+              start: option.startTime.toISOString(),
+              duration: option.duration,
+              notifyParticipantIds,
+            },
+          },
+        ]);
+        // Queued with the event so the selection is kept even if the
+        // request dies before anything is sent.
+        yield* queueEmails({
+          kind: "scheduled_event_invite",
+          userId,
+          batchId: event.id,
+          subjectIds: selectedInviteUids.slice(0, budget.allowed),
+        });
 
-          return { event, participants, options, notifyParticipantIds, budget };
-        },
-        // Past Prisma's 5 second default: room for both capped lock waits,
-        // the reads and the budget's 2 second fallback.
-        { timeout: 15_000 },
-      ),
+        return { event, participants, options, notifyParticipantIds, budget };
+      }),
+      // Past Prisma's 5 second default: room for both capped lock waits,
+      // the reads and the budget's 2 second fallback.
+      { timeout: 15_000 },
     ).pipe(
       Effect.map((booking) => ({ ok: true as const, ...booking })),
-      Effect.catchTag("DatabaseError", (error) =>
-        error.cause instanceof ScheduleRefused
-          ? Effect.succeed({ ok: false as const, reason: error.cause.reason })
-          : Effect.fail(error),
+      Effect.catchTag("ScheduleRefused", ({ reason }) =>
+        Effect.succeed({ ok: false as const, reason }),
       ),
     );
 
@@ -774,6 +767,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       );
     }
 
+    scheduleWebhookDispatch({ pollId: poll.id });
     scheduleQueuedEmailDelivery({ batchId: scheduledEvent.id });
 
     const hostEmail = host.email.trim().toLowerCase();

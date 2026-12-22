@@ -52,7 +52,7 @@ export function TimeZonePickerButton({
   /** The trigger's accessible name, when `children` changes what it shows. */
   triggerLabel?: string;
 }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation("invite");
   const dialog = useDialog();
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const city = getCityFromTimezoneId(timeZone);
@@ -99,10 +99,11 @@ export function TimeZonePickerButton({
           className="*:data-[slot=dialog-scroller]:p-0"
         >
           <DialogTitle className="sr-only">
-            <Trans i18nKey="timeZone" defaults="Time zone" />
+            <Trans ns="invite" i18nKey="timeZone" defaults="Time zone" />
           </DialogTitle>
           <DialogDescription className="sr-only">
             <Trans
+              ns="invite"
               i18nKey="timeZoneSettingDescription"
               defaults="Dates and times are shown in this time zone."
             />
