@@ -21,8 +21,8 @@ import { chunkRegistrationLogScript } from "@/lib/chunk-registration-log";
 import { TimeZoneSync } from "@/lib/datetime/timezone-sync";
 import { FeatureFlagsProvider } from "@/lib/feature-flags/client";
 import { featureFlagConfig } from "@/lib/feature-flags/config";
+import { QueryProvider } from "@/lib/query-provider";
 import { ThemeProvider } from "@/lib/theme";
-import { TRPCProvider } from "@/trpc/client/provider";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -108,7 +108,7 @@ export default async function Root({
                   locale={locale}
                   resources={resources}
                 >
-                  <TRPCProvider>
+                  <QueryProvider>
                     <LazyMotion features={domAnimation}>
                       <SkipNavLink />
                       <TimeZoneSync>
@@ -119,7 +119,7 @@ export default async function Root({
                         </TooltipProvider>
                       </TimeZoneSync>
                     </LazyMotion>
-                  </TRPCProvider>
+                  </QueryProvider>
                 </I18nProvider>
               </BrandingProvider>
             </InstancePolicyProvider>
