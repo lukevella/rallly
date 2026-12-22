@@ -127,10 +127,12 @@ describe("LeaveSpaceDialog", () => {
   it("keeps what was typed after a reopen when an earlier submission succeeds", async () => {
     const user = userEvent.setup();
     let resolveConfirm: () => void = () => {};
-    const onConfirm = () =>
-      new Promise<void>((resolve) => {
-        resolveConfirm = resolve;
-      });
+    const onConfirm = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveConfirm = resolve;
+        }),
+    );
     const props = { ...defaultProps, onConfirm };
 
     const { rerender } = render(
@@ -138,6 +140,7 @@ describe("LeaveSpaceDialog", () => {
     );
     await user.type(screen.getByPlaceholderText("Space A"), "Space A");
     await user.click(screen.getByRole("button", { name: "Leave space" }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledOnce());
 
     rerender(<LeaveSpaceDialog {...props} spaceName="Space A" open={false} />);
     rerender(<LeaveSpaceDialog {...props} spaceName="Space B" />);
