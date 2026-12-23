@@ -37,9 +37,11 @@ import { createPoll, deletePoll } from "@/features/poll/mutations";
 import { schedulePoll } from "@/features/poll/schedule/mutations";
 import type { ResultsVisibility } from "@/features/poll/schema";
 import {
+  applyResultsVisibility,
   getResultsVisibility,
   resolveResultsVisibilityInput,
   toAvailabilitySpans,
+  toResultsVisibilityColumns,
 } from "@/features/poll/utils";
 import { getSpaceMemberByEmail } from "@/features/space/member/data";
 import type { SpaceTier } from "@/features/space/schema";
@@ -153,6 +155,15 @@ function toPollResponseBody(poll: {
   } | null;
   options: { id: string; startTime: Date; duration: number }[];
 }) {
+  // The settings in force: code from before "never" can leave the stored
+  // columns disagreeing with it.
+  const resultsVisibility = getResultsVisibility(poll);
+  const { hideParticipants, disableComments } = applyResultsVisibility({
+    resultsVisibility,
+    hideParticipants: poll.hideParticipants,
+    disableComments: poll.disableComments,
+  });
+
   return {
     data: {
       id: poll.id,
@@ -176,10 +187,9 @@ function toPollResponseBody(poll: {
           }
         : null,
       requireEmail: poll.requireParticipantEmail,
-      hideParticipants: poll.hideParticipants,
-      resultsVisibility: getResultsVisibility(poll),
-      hideScores: poll.hideScores,
-      disableComments: poll.disableComments,
+      hideParticipants,
+      ...toResultsVisibilityColumns(resultsVisibility),
+      disableComments,
       allowTentativeVotes: poll.allowTentativeVotes,
       participantCount: poll.participantCount,
       options: poll.options.map((option) =>
