@@ -241,6 +241,7 @@ export const DeleteParticipantModal = ({
           </DialogClose>
           <DialogClose
             render={<Button variant="destructive" />}
+            disabled={deleteParticipant.isPending}
             onClick={() => {
               const deleted = deleteParticipant
                 .execute({ participantId, token })

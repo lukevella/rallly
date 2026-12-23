@@ -147,6 +147,7 @@ export function WebhookActions({
             </DialogClose>
             <DialogClose
               render={<Button variant="destructive" />}
+              disabled={deleteWebhook.isPending}
               onClick={handleDelete}
             >
               <Trans i18nKey="delete" defaults="Delete" />

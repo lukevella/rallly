@@ -164,6 +164,7 @@ export function ContactActions({
             </DialogClose>
             <DialogClose
               render={<Button variant="destructive" />}
+              disabled={deleteContact.isPending}
               onClick={handleDelete}
             >
               <Trans i18nKey="delete" defaults="Delete" />

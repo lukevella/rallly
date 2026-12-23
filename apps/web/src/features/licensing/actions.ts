@@ -23,16 +23,11 @@ export const removeInstanceLicenseAction = adminActionClient
       updateTag(INSTANCE_LICENSE_TAG);
     } catch (error) {
       logger.error({ error }, "Failed to delete instance license");
-      return {
-        success: false,
+      throw new AppError({
+        code: "INTERNAL_SERVER_ERROR",
         message: "Failed to delete license",
-      };
+      });
     }
-
-    return {
-      success: true,
-      message: "License deleted successfully",
-    };
   });
 
 export const refreshInstanceLicenseAction = adminActionClient

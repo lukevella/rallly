@@ -61,6 +61,22 @@ describe("ClosePollDialog", () => {
     expect(closePollAction).toHaveBeenCalledOnce();
   });
 
+  it("can't be confirmed again while the action runs", async () => {
+    const settle = await confirm();
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    const button = screen.getByRole("button", { name: "Close poll" });
+    expect(button).toBeDisabled();
+    await userEvent.click(button);
+    expect(closePollAction).toHaveBeenCalledOnce();
+
+    await settle({ data: undefined });
+    await waitFor(() => expect(button).toBeEnabled());
+  });
+
   it("shows a failure once", async () => {
     const settle = await confirm();
     await screen.findByText("Loading...");

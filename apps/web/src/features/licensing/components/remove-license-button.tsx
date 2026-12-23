@@ -61,6 +61,7 @@ export function RemoveLicenseButton() {
           </DialogClose>
           <DialogClose
             render={<Button variant="destructive" />}
+            disabled={removeInstanceLicense.isPending}
             onClick={() => {
               toast.promise(removeInstanceLicense.executeOrThrow(), {
                 loading: <Trans i18nKey="loading" defaults="Loading..." />,

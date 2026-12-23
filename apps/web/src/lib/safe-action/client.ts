@@ -80,7 +80,8 @@ export function isActionFailedError(
  * opening. A simple confirmation closes at once instead and shows progress
  * with `toast.promise(executeOrThrow(...), { loading, success })`. Leave out
  * `error` there: the loading toast then goes away on a rejection, whose error
- * toast this hook has already shown.
+ * toast this hook has already shown. Disable its confirm button while the
+ * action is pending, so a second click or a later opening can't repeat it.
  */
 export function useSafeAction<
   ServerError,

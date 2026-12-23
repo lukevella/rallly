@@ -90,6 +90,7 @@ export function RevokeApiKeyButton({
             </DialogClose>
             <DialogClose
               render={<Button variant="destructive" />}
+              disabled={revokeApiKey.isPending}
               onClick={handleRevoke}
             >
               <Trans i18nKey="revoke" defaults="Revoke" />

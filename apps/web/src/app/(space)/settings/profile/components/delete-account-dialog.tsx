@@ -99,6 +99,7 @@ function ScheduleAccountDeletionDialog({
           </DialogClose>
           <DialogClose
             render={<Button variant="destructive" />}
+            disabled={scheduleAccountDeletion.isPending}
             onClick={handleSchedule}
           >
             <Trans i18nKey="deleteAccount" defaults="Delete account" />

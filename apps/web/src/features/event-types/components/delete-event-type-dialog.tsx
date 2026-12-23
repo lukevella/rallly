@@ -69,6 +69,7 @@ export function DeleteEventTypeDialog({
           </DialogClose>
           <DialogClose
             render={<Button variant="destructive" />}
+            disabled={softDelete.isPending}
             onClick={handleDelete}
           >
             <Trans i18nKey="delete" defaults="Delete" />

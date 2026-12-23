@@ -280,6 +280,7 @@ export function RemoveMemberDialog({
             </DialogClose>
             <DialogClose
               render={<Button variant="destructive" />}
+              disabled={removeMember.isPending}
               onClick={() => {
                 toast.promise(
                   removeMember.executeOrThrow({

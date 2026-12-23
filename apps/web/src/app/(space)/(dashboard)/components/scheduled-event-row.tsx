@@ -135,6 +135,7 @@ export function ScheduledEventRowActions({
             </DialogClose>
             <DialogClose
               render={<Button variant="destructive" />}
+              disabled={cancelEvent.isPending}
               onClick={handleCancelEvent}
             >
               <Trans i18nKey="cancelEvent" defaults="Cancel event" />

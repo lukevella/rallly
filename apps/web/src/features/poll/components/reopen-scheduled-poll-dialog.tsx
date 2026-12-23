@@ -91,6 +91,7 @@ export function ReopenScheduledPollDialog({
           </DialogClose>
           <DialogClose
             render={<Button variant="primary" />}
+            disabled={reopenPoll.isPending}
             onClick={handleReopen}
           >
             <Trans i18nKey="reopenPoll" defaults="Reopen poll" />

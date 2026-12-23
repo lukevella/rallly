@@ -49,6 +49,7 @@ export function ClosePollDialog({
           </DialogClose>
           <DialogClose
             render={<Button variant="primary" />}
+            disabled={closePoll.isPending}
             onClick={handleClose}
           >
             <Trans i18nKey="closePollDialogConfirm" defaults="Close poll" />

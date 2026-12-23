@@ -118,6 +118,7 @@ export function ContactGroupActions({
             </DialogClose>
             <DialogClose
               render={<Button variant="destructive" />}
+              disabled={deleteGroup.isPending}
               onClick={handleDelete}
             >
               <Trans i18nKey="delete" defaults="Delete" />

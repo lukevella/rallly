@@ -57,6 +57,7 @@ export function DeletePollDialog({
           </DialogClose>
           <DialogClose
             render={<Button variant="destructive" />}
+            disabled={deletePoll.isPending}
             onClick={() => {
               const deleted = deletePoll
                 .executeOrThrow({ pollId, redirectTo })

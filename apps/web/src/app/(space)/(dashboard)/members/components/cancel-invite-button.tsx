@@ -59,6 +59,7 @@ export function CancelInviteButton({
             </DialogClose>
             <DialogClose
               render={<Button variant="destructive" />}
+              disabled={cancelInvite.isPending}
               onClick={() => {
                 toast.promise(cancelInvite.executeOrThrow({ inviteId }), {
                   loading: <Trans i18nKey="loading" defaults="Loading..." />,
