@@ -69,20 +69,22 @@ function licenseDelivery<A>(request: () => Promise<A>) {
 }
 
 /**
- * The subscription as Stripe has it now, and when the fetch started. The
- * start, not the end: the answer is at least as new as that.
+ * The subscription as Stripe has it now, with when the fetch started and was
+ * answered. Stripe read it somewhere in between, so of two fetches only ones
+ * that do not overlap have a known order.
  */
 const getExpandedSubscription = Effect.fnUntraced(function* (
   subscriptionId: string,
 ) {
   const stripe = yield* StripeClient;
-  const syncedAt = new Date(yield* Clock.currentTimeMillis);
+  const startedAt = new Date(yield* Clock.currentTimeMillis);
   const subscription = yield* stripe.request((client) =>
     client.subscriptions.retrieve(subscriptionId, {
       expand: ["items.data.price.currency_options"],
     }),
   );
-  return { subscription, syncedAt };
+  const answeredAt = new Date(yield* Clock.currentTimeMillis);
+  return { subscription, startedAt, answeredAt };
 });
 
 /**
@@ -125,22 +127,6 @@ const lockSpace = Effect.fnUntraced(function* (spaceId: string) {
     `,
   );
   return spaces.length > 0;
-});
-
-/**
- * Whether the row already holds a later fetch than this one. The caller must
- * hold the space's lock, so the answer stays true until it has written.
- */
-const isSupersededFetch = Effect.fnUntraced(function* (
-  subscriptionId: string,
-  syncedAt: Date,
-) {
-  const newer = yield* txQuery((tx) =>
-    tx.subscription.count({
-      where: { id: subscriptionId, syncedAt: { gt: syncedAt } },
-    }),
-  );
-  return newer > 0;
 });
 
 /**
@@ -231,6 +217,124 @@ function captureSubscriptionCreate({
     },
   });
 }
+
+/** The columns of a new row, for whichever event is the first to write it. */
+function toNewSubscription({
+  subscription,
+  userId,
+  spaceId,
+  syncedAt,
+}: {
+  subscription: Stripe.Subscription;
+  userId: string;
+  spaceId: string;
+  syncedAt: Date;
+}) {
+  return {
+    id: subscription.id,
+    userId,
+    spaceId,
+    active: isSubscriptionActive(subscription),
+    ...toSubscriptionRow(subscription),
+    status: subscription.status,
+    createdAt: toDate(subscription.created),
+    periodStart: toDate(subscription.current_period_start),
+    periodEnd: toDate(subscription.current_period_end),
+    cancelAtPeriodEnd: subscription.cancel_at_period_end,
+    syncedAt,
+  };
+}
+
+const MAX_SUBSCRIPTION_FETCHES = 4;
+
+/**
+ * Fetches the subscription an event is about and saves it with the space's
+ * tier. A fetch that overlaps the one already saved is repeated, because
+ * either could be the newer. Returns null when the space is gone.
+ */
+const syncSubscription = Effect.fnUntraced(function* (event: Stripe.Event) {
+  const subscriptionId = (event.data.object as Stripe.Subscription).id;
+  const activated = isActivationEvent(event);
+
+  for (let fetches = 0; fetches < MAX_SUBSCRIPTION_FETCHES; fetches++) {
+    const { subscription, startedAt, answeredAt } =
+      yield* getExpandedSubscription(subscriptionId);
+    const row = toSubscriptionRow(subscription);
+    reportUnreadableApiPollAddon(subscription);
+
+    const owner = yield* getSubscriptionOwner(subscription);
+
+    if (!owner) {
+      return null;
+    }
+
+    const { userId, spaceId } = owner;
+    const now = yield* Clock.currentTimeMillis;
+
+    const result = yield* transaction(
+      Effect.gen(function* () {
+        if (!(yield* lockSpace(spaceId))) {
+          return "spaceDeleted" as const;
+        }
+
+        const overlapping = yield* txQuery((tx) =>
+          tx.subscription.count({
+            where: { id: subscription.id, syncedAt: { gte: startedAt } },
+          }),
+        );
+        if (overlapping > 0) {
+          return "overlapping" as const;
+        }
+
+        const created = toNewSubscription({
+          subscription,
+          userId,
+          spaceId,
+          syncedAt: answeredAt,
+        });
+        const {
+          userId: _userId,
+          spaceId: _spaceId,
+          createdAt: _createdAt,
+          ...changes
+        } = created;
+        yield* txQuery((tx) =>
+          tx.subscription.upsert({
+            where: { id: subscription.id },
+            create: created,
+            // Only the created event may move an existing row to another owner
+            update:
+              event.type === "customer.subscription.created"
+                ? created
+                : changes,
+          }),
+        );
+
+        if (activated) {
+          yield* queueSubscriptionFeedbackEmail({
+            userId,
+            subscriptionId: subscription.id,
+            now,
+          });
+        }
+
+        return { tier: yield* syncSpaceTier(spaceId) };
+      }),
+    );
+
+    if (result === "spaceDeleted") {
+      return null;
+    }
+
+    if (result !== "overlapping") {
+      return { userId, spaceId, row, activated, tier: result.tier };
+    }
+  }
+
+  return yield* new StripeWebhookEventError({
+    message: `Subscription ${subscriptionId} kept overlapping other events`,
+  });
+});
 
 const upsertPaymentMethod = Effect.fnUntraced(function* (
   userId: string,
@@ -410,94 +514,22 @@ const onCustomerDeleted = Effect.fnUntraced(function* (event: Stripe.Event) {
 const onCustomerSubscriptionCreated = Effect.fnUntraced(function* (
   event: Stripe.Event,
 ) {
-  const { subscription, syncedAt } = yield* getExpandedSubscription(
-    (event.data.object as Stripe.Subscription).id,
-  );
-
-  const isActive = isSubscriptionActive(subscription);
-  const activated = isActivationEvent(event);
-  const row = toSubscriptionRow(subscription);
-  reportUnreadableApiPollAddon(subscription);
-
-  const owner = yield* getSubscriptionOwner(subscription);
-
-  if (!owner) {
-    return;
-  }
-
-  const { userId, spaceId } = owner;
-  const now = yield* Clock.currentTimeMillis;
-
-  const synced = yield* transaction(
-    Effect.gen(function* () {
-      if (!(yield* lockSpace(spaceId))) {
-        return null;
-      }
-
-      const superseded = yield* isSupersededFetch(subscription.id, syncedAt);
-      if (!superseded) {
-        yield* txQuery((tx) =>
-          tx.subscription.upsert({
-            where: { id: subscription.id },
-            create: {
-              id: subscription.id,
-              userId,
-              active: isActive,
-              ...row,
-              status: subscription.status,
-              createdAt: toDate(subscription.created),
-              periodStart: toDate(subscription.current_period_start),
-              periodEnd: toDate(subscription.current_period_end),
-              cancelAtPeriodEnd: subscription.cancel_at_period_end,
-              syncedAt,
-              spaceId,
-            },
-            update: {
-              id: subscription.id,
-              userId,
-              active: isActive,
-              ...row,
-              status: subscription.status,
-              createdAt: toDate(subscription.created),
-              periodStart: toDate(subscription.current_period_start),
-              periodEnd: toDate(subscription.current_period_end),
-              cancelAtPeriodEnd: subscription.cancel_at_period_end,
-              syncedAt,
-              spaceId,
-            },
-          }),
-        );
-      }
-
-      if (activated) {
-        yield* queueSubscriptionFeedbackEmail({
-          userId,
-          subscriptionId: subscription.id,
-          now,
-        });
-      }
-
-      return { tier: yield* syncSpaceTier(spaceId), superseded };
-    }),
-  );
+  const synced = yield* syncSubscription(event);
 
   if (synced === null) {
     return;
   }
 
-  const { tier, superseded } = synced;
+  const { userId, spaceId, row, activated, tier } = synced;
 
-  // The event that wrote the newer data reports the seat count
-  if (!superseded) {
-    identifyGroup({
-      groupType: "space",
-      groupKey: spaceId,
-      properties: {
-        seat_count: row.quantity,
-        ...getSpaceTierGroupProperties(tier),
-      },
-    });
-  }
+  identifyGroup({
+    groupType: "space",
+    groupKey: spaceId,
+    properties: {
+      seat_count: row.quantity,
+      ...getSpaceTierGroupProperties(tier),
+    },
+  });
 
   if (activated) {
     captureSubscriptionCreate({
@@ -513,7 +545,7 @@ const onCustomerSubscriptionDeleted = Effect.fnUntraced(function* (
   event: Stripe.Event,
 ) {
   const stripe = yield* StripeClient;
-  const { subscription, syncedAt } = yield* getExpandedSubscription(
+  const { subscription, answeredAt } = yield* getExpandedSubscription(
     (event.data.object as Stripe.Subscription).id,
   );
 
@@ -536,6 +568,24 @@ const onCustomerSubscriptionDeleted = Effect.fnUntraced(function* (
   }
 
   const { userId, spaceId } = owner;
+  const canceled = {
+    active: false,
+    status: "canceled",
+    syncedAt: answeredAt,
+  } as const;
+
+  // Malformed price data must not stop the cancellation from being applied
+  let newRow: ReturnType<typeof toNewSubscription> | null;
+  try {
+    newRow = toNewSubscription({
+      subscription,
+      userId,
+      spaceId,
+      syncedAt: answeredAt,
+    });
+  } catch {
+    newRow = null;
+  }
 
   const tier = yield* transaction(
     Effect.gen(function* () {
@@ -544,20 +594,29 @@ const onCustomerSubscriptionDeleted = Effect.fnUntraced(function* (
       }
 
       // Written whatever the row holds: a cancelled subscription never comes
-      // back. updateMany so a missing row doesn't abort the transaction before
-      // the tier sync runs.
-      yield* txQuery((tx) =>
+      // back, so its order against other fetches does not matter.
+      const { count } = yield* txQuery((tx) =>
         tx.subscription.updateMany({
           where: {
             id: subscription.id,
           },
-          data: {
-            active: false,
-            status: "canceled",
-            syncedAt,
-          },
+          data: canceled,
         }),
       );
+
+      // The created event may still be on its way with an older fetch, and
+      // needs a row to be compared with. Skipped when the row is missing
+      // because its user was deleted.
+      if (count === 0 && newRow) {
+        const users = yield* txQuery((tx) =>
+          tx.user.count({ where: { id: userId } }),
+        );
+        if (users > 0) {
+          yield* txQuery((tx) =>
+            tx.subscription.create({ data: { ...newRow, ...canceled } }),
+          );
+        }
+      }
 
       return yield* syncSpaceTier(spaceId);
     }),
@@ -619,97 +678,22 @@ const onCustomerSubscriptionDeleted = Effect.fnUntraced(function* (
 const onCustomerSubscriptionUpdated = Effect.fnUntraced(function* (
   event: Stripe.Event,
 ) {
-  if (event.type !== "customer.subscription.updated") {
-    return;
-  }
-
-  const { subscription, syncedAt } = yield* getExpandedSubscription(
-    (event.data.object as Stripe.Subscription).id,
-  );
-
-  const isActive = isSubscriptionActive(subscription);
-  const activated = isActivationEvent(event);
-  const row = toSubscriptionRow(subscription);
-  reportUnreadableApiPollAddon(subscription);
-
-  const owner = yield* getSubscriptionOwner(subscription);
-
-  if (!owner) {
-    return;
-  }
-
-  const { userId, spaceId } = owner;
-  const now = yield* Clock.currentTimeMillis;
-
-  // Update the subscription in the database
-  const synced = yield* transaction(
-    Effect.gen(function* () {
-      if (!(yield* lockSpace(spaceId))) {
-        return null;
-      }
-
-      const superseded = yield* isSupersededFetch(subscription.id, syncedAt);
-      if (!superseded) {
-        yield* txQuery((tx) =>
-          tx.subscription.upsert({
-            where: {
-              id: subscription.id,
-            },
-            update: {
-              active: isActive,
-              ...row,
-              status: subscription.status,
-              periodStart: toDate(subscription.current_period_start),
-              periodEnd: toDate(subscription.current_period_end),
-              cancelAtPeriodEnd: subscription.cancel_at_period_end,
-              syncedAt,
-            },
-            create: {
-              id: subscription.id,
-              userId,
-              spaceId,
-              active: isActive,
-              ...row,
-              status: subscription.status,
-              createdAt: toDate(subscription.created),
-              periodStart: toDate(subscription.current_period_start),
-              periodEnd: toDate(subscription.current_period_end),
-              cancelAtPeriodEnd: subscription.cancel_at_period_end,
-              syncedAt,
-            },
-          }),
-        );
-      }
-
-      if (activated) {
-        yield* queueSubscriptionFeedbackEmail({
-          userId,
-          subscriptionId: subscription.id,
-          now,
-        });
-      }
-
-      return { tier: yield* syncSpaceTier(spaceId), superseded };
-    }),
-  );
+  const synced = yield* syncSubscription(event);
 
   if (synced === null) {
     return;
   }
 
-  const { tier, superseded } = synced;
+  const { userId, spaceId, row, activated, tier } = synced;
 
-  // The event that wrote the newer data reports the seat count
-  if (!superseded) {
-    identifyGroup({
-      groupType: "space",
-      groupKey: spaceId,
-      properties: {
-        seat_count: row.quantity,
-        ...getSpaceTierGroupProperties(tier),
-      },
-    });
-  }
+  identifyGroup({
+    groupType: "space",
+    groupKey: spaceId,
+    properties: {
+      seat_count: row.quantity,
+      ...getSpaceTierGroupProperties(tier),
+    },
+  });
 
   posthog()?.capture({
     distinctId: userId,

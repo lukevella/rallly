@@ -97,23 +97,42 @@ function handle(
   );
 }
 
-/** Starts an update whose fetch has begun but answers only on `finish`. */
-async function startSlowUpdate(subscription: Stripe.Subscription) {
+/**
+ * Starts an event whose first fetch has begun but answers only on `finish`.
+ * Any fetch after that one gets `current`.
+ */
+async function startSlow(
+  type: "created" | "updated",
+  subscriptionId: string,
+  current: Stripe.Subscription,
+) {
   const fetching = Promise.withResolvers<void>();
   const answer = Promise.withResolvers<Stripe.Subscription>();
-  const handled = handle("updated", subscription.id, () => {
+  let fetches = 0;
+  const handled = handle(type, subscriptionId, async () => {
+    fetches++;
+    if (fetches > 1) return current;
     fetching.resolve();
     return answer.promise;
   });
   await fetching.promise;
-  // The fetch start is kept in milliseconds; the next one must be later.
+  // Fetch times are kept in milliseconds; the next one must be later.
   await new Promise((resolve) => setTimeout(resolve, 10));
   return {
-    finish: () => {
+    finish: (subscription: Stripe.Subscription) => {
       answer.resolve(subscription);
       return handled;
     },
   };
+}
+
+async function expectCancelled(id: string) {
+  const row = await prisma.subscription.findUniqueOrThrow({
+    where: { id },
+    include: { space: true },
+  });
+  expect(row).toMatchObject({ active: false, status: "canceled" });
+  expect(row.space.tier).toBe("hobby");
 }
 
 function lockWaiters() {
@@ -125,34 +144,93 @@ function lockWaiters() {
 
 test("a slow fetch does not overwrite newer subscription data", async () => {
   const id = `sub_seats_${spaceId}`;
-  await handle("created", id, async () => stripeSubscription({ id, seats: 5 }));
+  const before = stripeSubscription({ id, seats: 5 });
+  const after = stripeSubscription({ id, seats: 10 });
+  await handle("created", id, async () => before);
 
-  const slow = await startSlowUpdate(stripeSubscription({ id, seats: 5 }));
-  await handle("updated", id, async () =>
-    stripeSubscription({ id, seats: 10 }),
-  );
-  await slow.finish();
+  const slow = await startSlow("updated", id, after);
+  await handle("updated", id, async () => after);
+  await slow.finish(before);
 
   const row = await prisma.subscription.findUniqueOrThrow({ where: { id } });
   expect(row.quantity).toBe(10);
 });
 
+test("a fetch that started first but read last is not lost", async () => {
+  const id = `sub_read_last_${spaceId}`;
+  const before = stripeSubscription({ id, seats: 5 });
+  const after = stripeSubscription({ id, seats: 10 });
+
+  const slow = await startSlow("updated", id, after);
+  await handle("updated", id, async () => before);
+  await slow.finish(after);
+
+  const row = await prisma.subscription.findUniqueOrThrow({ where: { id } });
+  expect(row.quantity).toBe(10);
+});
+
+test("a fetch that started last but read first does not overwrite newer data", async () => {
+  const id = `sub_read_first_${spaceId}`;
+  const before = stripeSubscription({ id, seats: 5 });
+  const after = stripeSubscription({ id, seats: 10 });
+
+  const first = await startSlow("updated", id, after);
+  const last = await startSlow("updated", id, after);
+  await first.finish(after);
+  await last.finish(before);
+
+  const row = await prisma.subscription.findUniqueOrThrow({ where: { id } });
+  expect(row.quantity).toBe(10);
+});
+
+test("an event that keeps overlapping others fails so Stripe retries it", async () => {
+  const id = `sub_contended_${spaceId}`;
+  await handle("created", id, async () => stripeSubscription({ id, seats: 5 }));
+  await prisma.subscription.update({
+    where: { id },
+    data: { syncedAt: new Date(Date.now() + 60_000) },
+  });
+
+  await expect(
+    handle("updated", id, async () => stripeSubscription({ id, seats: 10 })),
+  ).rejects.toThrow(/overlapping/);
+
+  const row = await prisma.subscription.findUniqueOrThrow({ where: { id } });
+  expect(row.quantity).toBe(5);
+});
+
 test("a slow fetch does not reactivate a cancelled subscription", async () => {
   const id = `sub_cancelled_${spaceId}`;
-  await handle("created", id, async () => stripeSubscription({ id }));
+  const active = stripeSubscription({ id });
+  const canceled = stripeSubscription({ id, status: "canceled" });
+  await handle("created", id, async () => active);
 
-  const slow = await startSlowUpdate(stripeSubscription({ id }));
-  await handle("deleted", id, async () =>
-    stripeSubscription({ id, status: "canceled" }),
-  );
-  await slow.finish();
+  const slow = await startSlow("updated", id, canceled);
+  await handle("deleted", id, async () => canceled);
+  await slow.finish(active);
 
-  const row = await prisma.subscription.findUniqueOrThrow({
-    where: { id },
-    include: { space: true },
-  });
-  expect(row).toMatchObject({ active: false, status: "canceled" });
-  expect(row.space.tier).toBe("hobby");
+  await expectCancelled(id);
+});
+
+test("a cancellation that arrives before the subscription is saved sticks", async () => {
+  const id = `sub_cancelled_early_${spaceId}`;
+  const canceled = stripeSubscription({ id, status: "canceled" });
+
+  const slow = await startSlow("created", id, canceled);
+  await handle("deleted", id, async () => canceled);
+  await slow.finish(stripeSubscription({ id }));
+
+  await expectCancelled(id);
+});
+
+test("a cancellation is handled when the subscriber's account is gone", async () => {
+  const id = `sub_no_user_${spaceId}`;
+  const canceled = stripeSubscription({ id, status: "canceled" });
+  canceled.metadata.userId = "deleted-user";
+
+  await handle("deleted", id, async () => canceled);
+
+  expect(await prisma.subscription.count({ where: { id } })).toBe(0);
 });
 
 test("a space stays pro when one subscription ends as another starts", async () => {
