@@ -52,6 +52,13 @@ import {
  */
 const pollNotFound = () =>
   Effect.fail(new AppError({ code: "NOT_FOUND", message: "Poll not found" }));
+const pollChanged = () =>
+  Effect.fail(
+    new AppError({
+      code: "POLL_CHANGED",
+      message: "The poll was changed since the user saw it",
+    }),
+  );
 const conferencingNotConnected = () =>
   Effect.fail(
     new AppError({
@@ -414,13 +421,10 @@ export const reopenPollAction = authActionClient
         eventId,
         user: ctx.user,
         notifyParticipants,
-      }),
+      }).pipe(Effect.catchTag("PollChangedError", pollChanged)),
     );
 
     if (!result.ok) {
-      if (result.error.code === "SCHEDULED_EVENT_CHANGED") {
-        refresh();
-      }
       return result;
     }
 

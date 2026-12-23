@@ -41,6 +41,8 @@ export function ReopenScheduledPollDialog({
       .executeOrThrow({ pollId, eventId, notifyParticipants })
       // useSafeAction reports the error
       .catch(() => null);
+    // Opened again meanwhile, it may ask about an event that is gone.
+    props.onOpenChange?.(false);
     if (!res) {
       toast.dismiss(id);
       return;
@@ -51,19 +53,7 @@ export function ReopenScheduledPollDialog({
       showOpenPollLimit("reopen", refusal.usage);
       return;
     }
-    if (!res.ok) {
-      toast.error(
-        t("reopenScheduledPollChanged", {
-          defaultValue:
-            "This poll was changed since you opened it. Check it and try again.",
-        }),
-        { id },
-      );
-      return;
-    }
-    // Opened again meanwhile, it would ask about an event that is gone.
-    props.onOpenChange?.(false);
-    if (res.notificationsFailed) {
+    if (res.ok && res.notificationsFailed) {
       toast.error(
         t("reopenScheduledPollNotifyFailed", {
           defaultValue:

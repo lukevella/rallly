@@ -346,6 +346,11 @@ describe("reopenPoll", () => {
   });
 
   it.each([
+    [
+      "was booked while it showed as closed",
+      poll("scheduled", "event-1"),
+      undefined,
+    ],
     ["was booked again", poll("scheduled", "event-2"), "event-1"],
     [
       "was booked again after the page refreshed",
@@ -357,9 +362,8 @@ describe("reopenPoll", () => {
   ])("changes nothing when the poll %s", async (_, current, eventId) => {
     mockFindUnique.mockResolvedValue(current);
 
-    expect(await reopen(eventId)).toEqual({
-      ok: false,
-      error: { code: "SCHEDULED_EVENT_CHANGED" },
+    await expect(reopen(eventId)).rejects.toMatchObject({
+      _tag: "PollChangedError",
     });
     expect(mockUpdateMany).not.toHaveBeenCalled();
     expect(mockEventUpdateMany).not.toHaveBeenCalled();

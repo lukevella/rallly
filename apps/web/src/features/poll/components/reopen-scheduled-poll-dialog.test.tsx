@@ -32,7 +32,7 @@ function Page() {
   );
 }
 
-it("closes a confirmation opened again while the poll was reopening", async () => {
+async function reopenTwice(result: object) {
   let settle: (result: object) => void = () => {};
   vi.mocked(reopenPollAction).mockImplementation(
     () =>
@@ -40,7 +40,12 @@ it("closes a confirmation opened again while the poll was reopening", async () =
         settle = resolve as typeof settle;
       }),
   );
-  render(<Page />);
+  render(
+    <>
+      <Page />
+      <Toaster />
+    </>,
+  );
   const open = () =>
     userEvent.click(screen.getByRole("button", { name: "Open" }));
   const expectClosed = () =>
@@ -54,29 +59,23 @@ it("closes a confirmation opened again while the poll was reopening", async () =
 
   await open();
   expect(screen.getByRole("alertdialog")).toBeInTheDocument();
-  await act(async () => settle({ data: { ok: true } }));
+  await act(async () => settle(result));
   await expectClosed();
+}
+
+it("closes a confirmation opened again while the poll was reopening", async () => {
+  await reopenTwice({ data: { ok: true } });
+
+  expect(await screen.findByText("Poll reopened")).toBeInTheDocument();
+  expect(reopenPollAction).toHaveBeenCalledWith(
+    expect.objectContaining({ eventId: "event-1" }),
+  );
 });
 
-it("reports a poll that changed and does not say it reopened", async () => {
-  vi.mocked(reopenPollAction).mockResolvedValue({
-    data: { ok: false, error: { code: "SCHEDULED_EVENT_CHANGED" } },
-  } as never);
-  render(
-    <>
-      <Page />
-      <Toaster />
-    </>,
-  );
-
-  await userEvent.click(screen.getByRole("button", { name: "Open" }));
-  await userEvent.click(screen.getByRole("button", { name: "Reopen poll" }));
+it("closes it and reports the change when the poll was changed", async () => {
+  await reopenTwice({ serverError: "POLL_CHANGED" });
 
   expect(
     await screen.findByText(/This poll was changed since you opened it/),
   ).toBeInTheDocument();
-  expect(screen.queryByText("Poll reopened")).not.toBeInTheDocument();
-  expect(reopenPollAction).toHaveBeenCalledWith(
-    expect.objectContaining({ eventId: "event-1" }),
-  );
 });

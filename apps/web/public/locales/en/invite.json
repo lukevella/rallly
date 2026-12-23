@@ -14,6 +14,7 @@
   "actionErrorNotFound": "The resource was not found",
   "actionErrorPayloadTooLarge": "The file you uploaded is too large. Please try a smaller file.",
   "actionErrorPaymentRequired": "You need to upgrade to perform this action",
+  "actionErrorPollChanged": "This poll was changed since you opened it. Check it and try again.",
   "actionErrorServiceUnavailable": "The service required to perform this action is not available",
   "actionErrorTooManyRequests": "You are making too many requests",
   "actionErrorUnauthorized": "You are not authorized to perform this action",

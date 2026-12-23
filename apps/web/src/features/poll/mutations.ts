@@ -59,6 +59,9 @@ import type {
 /** No live poll has this id, or the caller cannot reach it. */
 export class PollNotFoundError extends Data.TaggedError("PollNotFoundError") {}
 
+/** The poll was scheduled, rebooked or reopened since the caller saw it. */
+export class PollChangedError extends Data.TaggedError("PollChangedError") {}
+
 /**
  * The poll names a conferencing provider the account that mints its meeting
  * has not connected: a stale form after a disconnect in another tab.
@@ -1935,8 +1938,8 @@ export const closeManagedPoll = Effect.fn("poll.closeManagedPoll")(function* ({
  * Reopens a closed or scheduled poll. A scheduled poll's event is canceled
  * and, when `notifyParticipants` is set, its attendees are emailed. The
  * caller proves admin access to the poll; `user` is the member reopening it.
- * With an `eventId`, only the booking of that event is undone: another admin
- * may have reopened or rebooked the poll since the member saw it.
+ * `eventId` is the event the member saw, left out for a closed poll: another
+ * admin may have booked or reopened the poll since.
  */
 export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
   pollId,
@@ -1973,16 +1976,13 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
         }),
       );
 
+      const isScheduled = target?.status === "scheduled";
       if (
-        eventId !== undefined &&
-        (target?.status !== "scheduled" || target.scheduledEventId !== eventId)
+        eventId === undefined
+          ? isScheduled
+          : !isScheduled || target.scheduledEventId !== eventId
       ) {
-        return {
-          refusal: { code: "SCHEDULED_EVENT_CHANGED" as const },
-          reopened: false,
-          canceledEventId: null,
-          organizer: null,
-        };
+        return yield* new PollChangedError();
       }
 
       if (target?.userId && target.status !== "open") {
@@ -1992,10 +1992,7 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
         });
         if (!capacity.ok) {
           return {
-            refusal: {
-              code: "OPEN_POLL_LIMIT_REACHED" as const,
-              usage: capacity.usage,
-            },
+            refusal: capacity.usage,
             reopened: false,
             canceledEventId: null,
             organizer: null,
@@ -2093,7 +2090,10 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
   }
 
   if (refusal) {
-    return { ok: false as const, error: refusal };
+    return {
+      ok: false as const,
+      error: { code: "OPEN_POLL_LIMIT_REACHED" as const, usage: refusal },
+    };
   }
 
   return { ok: true as const, canceledEventId, notificationsFailed };

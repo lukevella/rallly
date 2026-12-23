@@ -174,8 +174,8 @@ export const closePollSchema = z.object({
 export const reopenPollSchema = z.object({
   pollId: z.string(),
   /**
-   * The event a scheduled poll showed when its reopen was confirmed. The
-   * reopen is refused if the poll is no longer scheduled with it.
+   * The event of the scheduled poll the user saw, left out for a closed one.
+   * The reopen is refused if the poll is now scheduled differently.
    */
   eventId: z.string().nullable().optional(),
   /** Email the event's attendees that it's canceled, when the poll was scheduled. */

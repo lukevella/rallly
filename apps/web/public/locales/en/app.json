@@ -1095,7 +1095,6 @@
   "removeTimeSlot": "Remove time slot",
   "renameContactGroup": "Rename group",
   "reopenPoll": "Reopen poll",
-  "reopenScheduledPollChanged": "This poll was changed since you opened it. Check it and try again.",
   "reopenScheduledPollDialogDescription": "The scheduled event will be canceled and participants will be able to change their responses again.",
   "reopenScheduledPollDialogTitle": "Reopen poll?",
   "reopenScheduledPollNotifyFailed": "The poll was reopened, but participants couldn't be emailed.",
