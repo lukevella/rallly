@@ -34,6 +34,7 @@ import {
   resolveEditEntryTimeZone,
   resolveEditedPollZones,
   resolveHideParticipants,
+  resolvePrivacySettings,
   resolveResultsVisibilityInput,
   toCreatedPollTimes,
   toResultsVisibilityColumns,
@@ -224,11 +225,11 @@ export const createPoll = Effect.fn("poll.createPoll")(function* ({
             floating: false,
             requireParticipantEmail,
             ...toResultsVisibilityColumns(resultsVisibility),
-            hideParticipants: resolveHideParticipants({
+            ...resolvePrivacySettings({
               resultsVisibility,
               hideParticipants,
+              disableComments,
             }),
-            disableComments,
             allowTentativeVotes,
             userId,
             spaceId,
@@ -968,11 +969,11 @@ export const createPollFromForm = Effect.fn("poll.createPollFromForm")(
               },
               allowTentativeVotes: input.allowTentativeVotes,
               ...toResultsVisibilityColumns(resultsVisibility),
-              hideParticipants: resolveHideParticipants({
+              ...resolvePrivacySettings({
                 resultsVisibility,
                 hideParticipants: input.hideParticipants,
+                disableComments: input.disableComments,
               }),
-              disableComments: input.disableComments,
               requireParticipantEmail: input.requireParticipantEmail,
               recoveryEmail:
                 isGuest && input.recoveryEmail
@@ -1120,7 +1121,16 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
             hideParticipants: undefined,
           }),
       });
-      const { disableComments } = input;
+      // Comments are off when names are hidden. An edit that touches none of
+      // these settings leaves an older poll's comments alone.
+      const editsPrivacy =
+        nextVisibility !== undefined ||
+        input.hideParticipants !== undefined ||
+        input.disableComments !== undefined;
+      const disableComments =
+        editsPrivacy && (hideParticipants ?? prior.hideParticipants)
+          ? true
+          : input.disableComments;
 
       const entryTimeZone = resolveEditEntryTimeZone({
         priorTimeZone: prior.timeZone,
@@ -2211,11 +2221,11 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
             requireParticipantEmail: poll.requireParticipantEmail,
             description: poll.description,
             ...toResultsVisibilityColumns(resultsVisibility),
-            hideParticipants: resolveHideParticipants({
+            ...resolvePrivacySettings({
               resultsVisibility,
               hideParticipants: poll.hideParticipants,
+              disableComments: poll.disableComments,
             }),
-            disableComments: poll.disableComments,
             allowTentativeVotes: poll.allowTentativeVotes,
             kind: poll.kind,
             options: {

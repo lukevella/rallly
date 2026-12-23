@@ -206,7 +206,7 @@ const pollSettingsFields = {
   }),
   resultsVisibility: resultsVisibilitySchema.optional().meta({
     description:
-      "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, and participant names are hidden. Defaults to `always`.",
+      "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, participant names are hidden and comments are disabled. Defaults to `always`.",
     example: "afterResponse",
   }),
   hideScores: z.boolean().optional().meta({
@@ -217,7 +217,7 @@ const pollSettingsFields = {
   }),
   disableComments: z.boolean().optional().meta({
     description:
-      "Disable the comments section. Defaults to true: new polls have comments disabled unless this is set to false.",
+      "Disable the comments section. Defaults to true: new polls have comments disabled unless this is set to false. Always true when participant names are hidden.",
     example: false,
   }),
   allowTentativeVotes: z.boolean().optional().meta({

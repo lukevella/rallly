@@ -110,7 +110,7 @@ test.describe("show results setting", () => {
       resultsVisibility: "never",
       hideScores: true,
       hideParticipants: true,
-      disableComments: false,
+      disableComments: true,
     };
 
     await loginWithEmail(page, { email: HOST_EMAIL });
@@ -219,7 +219,7 @@ test.describe("show results setting", () => {
     });
   });
 
-  test("leaving never does not reveal names by itself", async () => {
+  test("leaving never does not reveal names or comments by itself", async () => {
     const { user, space } = await createProHost();
     // The flags as code from before the setting could have stored them.
     const { id: pollId } = await prisma.poll.create({
@@ -259,7 +259,43 @@ test.describe("show results setting", () => {
       resultsVisibility: "always",
       hideScores: false,
       hideParticipants: true,
-      disableComments: false,
+      disableComments: true,
     });
+  });
+
+  test("an unrelated edit keeps comments on an older poll that hides names", async () => {
+    const { user, space } = await createProHost();
+    const { id: pollId } = await prisma.poll.create({
+      data: {
+        id: `results-visibility-older-${Date.now()}`,
+        title: "Older poll",
+        kind: "time",
+        timeZone: "Europe/London",
+        userId: user.id,
+        spaceId: space.id,
+        hideParticipants: true,
+        disableComments: false,
+        options: {
+          create: {
+            startTime: new Date(`${YEAR}-09-10T09:00:00.000Z`),
+            duration: 60,
+          },
+        },
+      },
+    });
+    const save = (input: { title?: string; hideParticipants?: boolean }) =>
+      Effect.runPromise(
+        updatePoll({ userId: user.id, input: { pollId, ...input } }).pipe(
+          Effect.provide(Database.layer(() => prisma)),
+        ),
+      );
+    const readDisabled = async () =>
+      (await prisma.poll.findUniqueOrThrow({ where: { id: pollId } }))
+        .disableComments;
+
+    expect(await save({ title: "Renamed" })).toMatchObject({ ok: true });
+    expect(await readDisabled()).toBe(false);
+    expect(await save({ hideParticipants: true })).toMatchObject({ ok: true });
+    expect(await readDisabled()).toBe(true);
   });
 });

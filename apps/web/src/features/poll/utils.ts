@@ -111,6 +111,30 @@ export function resolveHideParticipants<T extends boolean | undefined>({
   return resultsVisibility === "never" ? true : hideParticipants;
 }
 
+/**
+ * The privacy settings to save. Comments name their authors, so they are off
+ * when names are hidden. Only for writes: polls saved before this rule keep
+ * the comments they have.
+ */
+export function resolvePrivacySettings<T extends boolean | undefined>({
+  resultsVisibility,
+  hideParticipants: requested,
+  disableComments,
+}: {
+  resultsVisibility: ResultsVisibility;
+  hideParticipants: T;
+  disableComments: T;
+}): { hideParticipants: T | true; disableComments: T | true } {
+  const hideParticipants = resolveHideParticipants({
+    resultsVisibility,
+    hideParticipants: requested,
+  });
+  return {
+    hideParticipants,
+    disableComments: hideParticipants ? true : disableComments,
+  };
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 

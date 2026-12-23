@@ -89,6 +89,14 @@ export const PollSettingsForm = ({
   const isFree = useIsFree();
   // Names are then always hidden, so there is nothing to choose.
   const resultsNeverShown = form.watch("resultsVisibility") === "never";
+  // Comments name their authors, so they are off when names are hidden. A poll
+  // saved before that rule can still have both, and must be able to turn its
+  // comments off.
+  const { defaultValues } = form.formState;
+  const hasOlderComments =
+    !!defaultValues?.hideParticipants && !!defaultValues.enableComments;
+  const showComments =
+    !resultsNeverShown && (!form.watch("hideParticipants") || hasOlderComments);
 
   return (
     <Card>
@@ -130,38 +138,43 @@ export const PollSettingsForm = ({
               </Field>
             )}
           />
-          <FormField
-            control={form.control}
-            name="enableComments"
-            render={({ field }) => (
-              <Field orientation="horizontal">
-                <SettingIcon>
-                  <MessageCircleIcon />
-                </SettingIcon>
-                <FieldContent>
-                  <FieldLabel htmlFor="enable-comments">
-                    <Trans i18nKey="commentsSettingTitle" defaults="Comments" />
-                  </FieldLabel>
-                  <FieldDescription>
-                    <Trans
-                      i18nKey="commentsSettingDescription"
-                      defaults="Allow participants to post public comments on the poll."
-                    />
-                  </FieldDescription>
-                </FieldContent>
-                <Switch
-                  id="enable-comments"
-                  checked={!!field.value}
-                  onCheckedChange={(checked) => {
-                    field.onChange(checked);
-                    posthog?.capture("poll_settings:comments_toggle_click", {
-                      enabled: checked,
-                    });
-                  }}
-                />
-              </Field>
-            )}
-          />
+          {showComments ? (
+            <FormField
+              control={form.control}
+              name="enableComments"
+              render={({ field }) => (
+                <Field orientation="horizontal">
+                  <SettingIcon>
+                    <MessageCircleIcon />
+                  </SettingIcon>
+                  <FieldContent>
+                    <FieldLabel htmlFor="enable-comments">
+                      <Trans
+                        i18nKey="commentsSettingTitle"
+                        defaults="Comments"
+                      />
+                    </FieldLabel>
+                    <FieldDescription>
+                      <Trans
+                        i18nKey="commentsSettingDescription"
+                        defaults="Allow participants to post public comments on the poll."
+                      />
+                    </FieldDescription>
+                  </FieldContent>
+                  <Switch
+                    id="enable-comments"
+                    checked={!!field.value}
+                    onCheckedChange={(checked) => {
+                      field.onChange(checked);
+                      posthog?.capture("poll_settings:comments_toggle_click", {
+                        enabled: checked,
+                      });
+                    }}
+                  />
+                </Field>
+              )}
+            />
+          ) : null}
           <FormField
             control={form.control}
             name="allowTentativeVotes"

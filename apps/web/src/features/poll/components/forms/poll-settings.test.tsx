@@ -23,19 +23,21 @@ function TestForm({
   hasTentativeVotes = false,
   requireParticipantEmail = false,
   resultsVisibility = "always",
+  hideParticipants = false,
 }: {
   enableComments?: boolean;
   allowTentativeVotes?: boolean;
   hasTentativeVotes?: boolean;
   requireParticipantEmail?: boolean;
   resultsVisibility?: PollSettingsFormData["resultsVisibility"];
+  hideParticipants?: boolean;
 }) {
   const form = useForm<PollSettingsFormData>({
     defaultValues: {
       enableComments,
       allowTentativeVotes,
       requireParticipantEmail,
-      hideParticipants: false,
+      hideParticipants,
       resultsVisibility,
     },
   });
@@ -146,13 +148,14 @@ describe("PollSettingsForm show results setting", () => {
     await user.click(trigger);
     await user.click(await screen.findByRole("option", { name: "Never" }));
     expect(queryNames()).not.toBeInTheDocument();
-    const comments = screen.getByRole("switch", { name: /comments/i });
-    expect(comments).toBeChecked();
-    expect(comments).toBeEnabled();
+    expect(
+      screen.queryByRole("switch", { name: /comments/i }),
+    ).not.toBeInTheDocument();
 
     await user.click(trigger);
     await user.click(await screen.findByRole("option", { name: "Always" }));
     expect(queryNames()).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: /comments/i })).toBeChecked();
   });
 });
 
@@ -168,6 +171,22 @@ describe("PollSettingsForm comments setting", () => {
     const commentsSwitch = screen.getByRole("switch", { name: /comments/i });
     await user.click(commentsSwitch);
     expect(commentsSwitch).toBeChecked();
+  });
+
+  it("is not offered while names are hidden", async () => {
+    const user = userEvent.setup();
+    render(<TestForm />);
+    await user.click(
+      screen.getByRole("switch", { name: /hide participant names/i }),
+    );
+    expect(
+      screen.queryByRole("switch", { name: /comments/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("can be switched off on an older poll that also hides names", () => {
+    render(<TestForm enableComments={true} hideParticipants={true} />);
+    expect(screen.getByRole("switch", { name: /comments/i })).toBeChecked();
   });
 
   it("reflects polls that already have comments enabled", () => {

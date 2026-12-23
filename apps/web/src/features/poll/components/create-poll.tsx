@@ -42,6 +42,7 @@ import {
 } from "@/features/poll/limit/client";
 import type { OpenPollUsage } from "@/features/poll/limit/types";
 import { isAtOpenPollLimit } from "@/features/poll/limit/utils";
+import { resolvePrivacySettings } from "@/features/poll/utils";
 import { useUser } from "@/features/user/client";
 import { UserDropdown } from "@/features/user/components/user-dropdown";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -312,9 +313,11 @@ export const CreatePoll = ({
       setCreatedPollDetails({
         allowTentativeVotes: formData.allowTentativeVotes,
         requireParticipantEmail: formData.requireParticipantEmail,
-        disableComments:
-          !formData.enableComments || formData.resultsVisibility === "never",
-        hideParticipants: formData.hideParticipants,
+        ...resolvePrivacySettings({
+          resultsVisibility: formData.resultsVisibility,
+          hideParticipants: formData.hideParticipants,
+          disableComments: !formData.enableComments,
+        }),
         resultsVisibility: formData.resultsVisibility,
         // As the poll's page decides it: a time poll is one with an
         // option that lasts, and a floating poll never converts.

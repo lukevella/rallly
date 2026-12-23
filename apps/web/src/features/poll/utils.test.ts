@@ -17,6 +17,7 @@ import {
   resolveEditedPollZones,
   resolveHideParticipants,
   resolvePollViewTimeZone,
+  resolvePrivacySettings,
   resolveResultsVisibilityInput,
   summarizeNotifySelection,
   toAvailabilitySpans,
@@ -120,6 +121,20 @@ describe("results visibility", () => {
         hideParticipants: false,
       }),
     ).toBe(false);
+  });
+
+  it.each([
+    ["always", false, false],
+    ["always", true, true],
+    ["never", false, true],
+  ] as const)("saves comments off when names are hidden (%s, %s)", (resultsVisibility, hideParticipants, off) => {
+    expect(
+      resolvePrivacySettings({
+        resultsVisibility,
+        hideParticipants,
+        disableComments: false,
+      }),
+    ).toEqual({ hideParticipants: off, disableComments: off });
   });
 });
 
