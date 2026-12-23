@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyResultsVisibility,
   bestOptionIds,
   convertWallTimes,
   filterCommentsForViewer,
@@ -86,6 +87,16 @@ describe("results visibility", () => {
     expect(
       resolveResultsVisibilityInput({ hideScores: true, current: "never" }),
     ).toBe("never");
+  });
+
+  it("forces names hidden and comments off when results are never shown", () => {
+    const sent = { hideParticipants: false, disableComments: false };
+    expect(
+      applyResultsVisibility({ resultsVisibility: "never", ...sent }),
+    ).toEqual({ hideParticipants: true, disableComments: true });
+    expect(
+      applyResultsVisibility({ resultsVisibility: "afterResponse", ...sent }),
+    ).toEqual(sent);
   });
 });
 

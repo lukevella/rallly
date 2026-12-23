@@ -1224,7 +1224,7 @@
   "showPassword": "Show password",
   "showResultsAfterResponse": "After they respond",
   "showResultsAlways": "Always",
-  "showResultsDescription": "When participants can see how many votes each option has.",
+  "showResultsDescription": "Choose when participants can see the vote count for each option.",
   "showResultsNever": "Never",
   "showResultsTitle": "Show results",
   "shrink": "Shrink",

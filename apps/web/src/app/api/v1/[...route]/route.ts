@@ -685,7 +685,7 @@ app.post(
             hasDescription: !!poll.description,
             timeZone: poll.timeZone,
             requireParticipantEmail: input.requireEmail,
-            hideParticipants: input.hideParticipants,
+            hideParticipants: poll.hideParticipants,
             hideScores: poll.hideScores,
             resultsVisibility: getResultsVisibility(poll),
             disableComments: poll.disableComments,

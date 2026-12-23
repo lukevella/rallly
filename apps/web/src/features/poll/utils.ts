@@ -95,6 +95,24 @@ export function toResultsVisibilityColumns(
   return { resultsVisibility, hideScores: resultsVisibility !== "always" };
 }
 
+/**
+ * The settings that would reveal other participants, as a write should store
+ * them. "never" forces names hidden and comments off, whatever was sent.
+ */
+export function applyResultsVisibility({
+  resultsVisibility,
+  hideParticipants,
+  disableComments,
+}: {
+  resultsVisibility: ResultsVisibility;
+  hideParticipants: boolean | undefined;
+  disableComments: boolean | undefined;
+}) {
+  return resultsVisibility === "never"
+    ? { hideParticipants: true, disableComments: true }
+    : { hideParticipants, disableComments };
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 

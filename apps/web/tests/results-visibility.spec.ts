@@ -41,6 +41,7 @@ async function createProHost() {
 const settingsSelect = {
   resultsVisibility: true,
   hideScores: true,
+  hideParticipants: true,
   disableComments: true,
 } as const;
 
@@ -65,6 +66,7 @@ test.describe("show results setting", () => {
     ).toEqual({
       resultsVisibility: "afterResponse",
       hideScores: true,
+      hideParticipants: false,
       disableComments: true,
     });
   });
@@ -107,6 +109,7 @@ test.describe("show results setting", () => {
     const fullyHidden = {
       resultsVisibility: "never",
       hideScores: true,
+      hideParticipants: true,
       disableComments: true,
     };
 
@@ -119,10 +122,16 @@ test.describe("show results setting", () => {
     expect(await readSettings()).toEqual(fullyHidden);
 
     // A page loaded before the setting had three values sends the boolean.
+    // Nothing it sends can reveal the participants again.
     await Effect.runPromise(
       updatePoll({
         userId: user.id,
-        input: { pollId, hideScores: true, disableComments: false },
+        input: {
+          pollId,
+          hideScores: true,
+          hideParticipants: false,
+          disableComments: false,
+        },
       }).pipe(Effect.provide(Database.layer(() => prisma))),
     );
     expect(await readSettings()).toEqual(fullyHidden);

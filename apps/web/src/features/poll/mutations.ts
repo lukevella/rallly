@@ -28,6 +28,7 @@ import {
 import type { OpenPollUsage } from "@/features/poll/limit/types";
 import type { ResultsVisibility } from "@/features/poll/schema";
 import {
+  applyResultsVisibility,
   getLegacyDateOptionFixes,
   getResultsVisibility,
   normalizeEmail,
@@ -222,12 +223,12 @@ export const createPoll = Effect.fn("poll.createPoll")(function* ({
             displayTimeZone: kind === "time" ? displayTimeZone : null,
             floating: false,
             requireParticipantEmail,
-            hideParticipants,
             ...toResultsVisibilityColumns(resultsVisibility),
-            // Comments name their authors, which a fully hidden poll
-            // must not reveal.
-            disableComments:
-              resultsVisibility === "never" ? true : disableComments,
+            ...applyResultsVisibility({
+              resultsVisibility,
+              hideParticipants,
+              disableComments,
+            }),
             allowTentativeVotes,
             userId,
             spaceId,
@@ -965,11 +966,13 @@ export const createPollFromForm = Effect.fn("poll.createPollFromForm")(
                   data: optionsData,
                 },
               },
-              hideParticipants: input.hideParticipants,
-              disableComments:
-                resultsVisibility === "never" ? true : input.disableComments,
               allowTentativeVotes: input.allowTentativeVotes,
               ...toResultsVisibilityColumns(resultsVisibility),
+              ...applyResultsVisibility({
+                resultsVisibility,
+                hideParticipants: input.hideParticipants,
+                disableComments: input.disableComments,
+              }),
               requireParticipantEmail: input.requireParticipantEmail,
               recoveryEmail:
                 isGuest && input.recoveryEmail
@@ -1106,12 +1109,11 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
         hideScores: input.hideScores,
         current: priorVisibility,
       });
-      // Comments name their authors, which a fully hidden poll must not
-      // reveal, so they stay off whatever this edit sends.
-      const nextDisableComments =
-        (nextVisibility ?? priorVisibility) === "never"
-          ? true
-          : input.disableComments;
+      const { hideParticipants, disableComments } = applyResultsVisibility({
+        resultsVisibility: nextVisibility ?? priorVisibility,
+        hideParticipants: input.hideParticipants,
+        disableComments: input.disableComments,
+      });
 
       const entryTimeZone = resolveEditEntryTimeZone({
         priorTimeZone: prior.timeZone,
@@ -1310,8 +1312,8 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
             ...(nextVisibility
               ? toResultsVisibilityColumns(nextVisibility)
               : {}),
-            hideParticipants: input.hideParticipants,
-            disableComments: nextDisableComments,
+            hideParticipants,
+            disableComments,
             allowTentativeVotes: input.allowTentativeVotes,
             requireParticipantEmail: input.requireParticipantEmail,
             kind,
@@ -1344,9 +1346,9 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
           location: input.location,
           conferencing,
           timeZone: zones.activity.to,
-          hideParticipants: input.hideParticipants,
+          hideParticipants,
           resultsVisibility: nextVisibility,
-          disableComments: nextDisableComments,
+          disableComments,
           allowTentativeVotes: input.allowTentativeVotes,
           requireParticipantEmail: input.requireParticipantEmail,
         },

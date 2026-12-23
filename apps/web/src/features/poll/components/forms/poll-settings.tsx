@@ -298,7 +298,7 @@ export const PollSettingsForm = ({
                       <FieldDescription>
                         <Trans
                           i18nKey="showResultsDescription"
-                          defaults="When participants can see how many votes each option has."
+                          defaults="Choose when participants can see the vote count for each option."
                         />
                       </FieldDescription>
                     </FieldContent>
