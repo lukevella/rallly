@@ -66,6 +66,12 @@ describe("results visibility", () => {
     ).toBe("always");
   });
 
+  it("stays never when older code turned hideScores off", () => {
+    expect(
+      getResultsVisibility({ hideScores: false, resultsVisibility: "never" }),
+    ).toBe("never");
+  });
+
   it("maps the boolean input", () => {
     expect(resolveResultsVisibilityInput({ hideScores: true })).toBe(
       "afterResponse",

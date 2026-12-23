@@ -49,8 +49,9 @@ export function filterCommentsForViewer({
 
 /**
  * When participants see each option's votes, from the stored pair of
- * columns. `hideScores` decides whether they are hidden at all, because code
- * from before `resultsVisibility` writes only that column.
+ * columns. Code from before `resultsVisibility` writes only `hideScores`, so
+ * that decides between the two values it knows. It can't tell that a poll is
+ * on "never", so its writes don't end that: only new code does.
  */
 export function getResultsVisibility({
   hideScores,
@@ -59,10 +60,10 @@ export function getResultsVisibility({
   hideScores: boolean;
   resultsVisibility: ResultsVisibility;
 }): ResultsVisibility {
-  if (!hideScores) {
-    return "always";
+  if (resultsVisibility === "never") {
+    return "never";
   }
-  return resultsVisibility === "never" ? "never" : "afterResponse";
+  return hideScores ? "afterResponse" : "always";
 }
 
 /**
