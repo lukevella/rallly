@@ -10,6 +10,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
@@ -237,6 +238,7 @@ function FinalizeContent({
         isOpen={payWall.dialogProps.open}
         onOpenChange={payWall.dialogProps.onOpenChange}
       />
+      <DialogPending when={finalize.isPending} />
       <DialogFooter>
         <Button disabled={finalize.isPending} onClick={onClose}>
           <Trans i18nKey="cancel" defaults="Cancel" />

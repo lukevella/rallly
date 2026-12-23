@@ -52,9 +52,9 @@ export function OpenPollLimitDialog() {
   return (
     <Dialog
       open={isOpen && isOnOpeningPage}
-      disablePointerDismissal={!dismissible}
+      dismissible={dismissible}
       onOpenChange={(open) => {
-        if (!open && dismissible) {
+        if (!open) {
           hide();
         }
       }}

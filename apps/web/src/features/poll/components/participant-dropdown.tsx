@@ -7,6 +7,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import {
@@ -385,6 +386,7 @@ export const ChangeNameModal = (props: {
             />
           </form>
         </Form>
+        <DialogPending when={formState.isSubmitting} />
         <DialogFooter>
           <Button
             disabled={formState.isSubmitting}

@@ -9,6 +9,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import {
@@ -367,6 +368,7 @@ export function RemoveMemberDialog({
             </AlertDescription>
           </Alert>
         ) : null}
+        <DialogPending when={pending} />
         <DialogFooter>
           <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />

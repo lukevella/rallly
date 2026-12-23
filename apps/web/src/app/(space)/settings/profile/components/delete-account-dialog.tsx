@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   DialogTrigger,
   useDialog,
@@ -56,15 +57,7 @@ function ScheduleAccountDeletionDialog({
   };
 
   return (
-    <Dialog
-      {...dialog.dialogProps}
-      onOpenChange={(open) => {
-        // A running action can't be canceled, so wait for its result.
-        if (!scheduleAccountDeletion.isPending) {
-          dialog.dialogProps.onOpenChange(open);
-        }
-      }}
-    >
+    <Dialog {...dialog.dialogProps}>
       <DialogTrigger render={trigger} />
       <DialogContent>
         <DialogHeader>
@@ -97,11 +90,9 @@ function ScheduleAccountDeletionDialog({
             />
           </p>
         </div>
+        <DialogPending when={scheduleAccountDeletion.isPending} />
         <DialogFooter>
-          <DialogClose
-            render={<Button />}
-            disabled={scheduleAccountDeletion.isPending}
-          >
+          <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
           </DialogClose>
           <Button
@@ -222,6 +213,7 @@ function InstantDeleteAccountDialog({
                 )}
               />
             </div>
+            <DialogPending when={deleteAccount.isPending} />
             <DialogFooter>
               <DialogClose render={<Button />}>
                 <Trans i18nKey="cancel" defaults="Cancel" />

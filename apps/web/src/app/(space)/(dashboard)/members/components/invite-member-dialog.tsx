@@ -11,6 +11,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import {
@@ -123,23 +124,17 @@ function RolePermissions({ role, id }: { role: MemberRole; id?: string }) {
   );
 }
 
-function useInviteMember() {
-  return useSafeAction(inviteMemberAction);
-}
-
 export function InviteMemberForm({
   availableSeats,
-  inviteMember,
   onSuccess,
 }: {
   availableSeats: number;
-  /** Held by the dialog, which stays open while it runs. */
-  inviteMember: ReturnType<typeof useInviteMember>;
   onSuccess: () => void;
 }) {
   const { t } = useTranslation();
   const formSchema = useInviteMemberFormSchema();
   const rolePermissionsId = React.useId();
+  const inviteMember = useSafeAction(inviteMemberAction);
 
   const form = useForm({
     defaultValues: {
@@ -283,6 +278,7 @@ export function InviteMemberForm({
           />
           <FormMessage />
         </div>
+        <DialogPending when={inviteMember.isPending} />
         <DialogFooter>
           <p className="self-center text-center text-muted-foreground text-sm sm:mr-auto sm:text-left">
             <Trans
@@ -291,7 +287,7 @@ export function InviteMemberForm({
               values={{ count: availableSeats }}
             />
           </p>
-          <DialogClose render={<Button />} disabled={inviteMember.isPending}>
+          <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
           </DialogClose>
           <Button
@@ -402,17 +398,8 @@ export function InviteMemberDialog({
   canManageBilling,
   ...props
 }: DialogProps & { availableSeats: number; canManageBilling: boolean }) {
-  const inviteMember = useInviteMember();
   return (
-    <Dialog
-      {...props}
-      onOpenChange={(open) => {
-        // A running action can't be canceled, so wait for its result.
-        if (!inviteMember.isPending) {
-          props.onOpenChange?.(open);
-        }
-      }}
-    >
+    <Dialog {...props}>
       <DialogContent size="sm">
         {availableSeats <= 0 ? (
           <NoSeatsAvailableDialogContent canManageBilling={canManageBilling} />
@@ -431,7 +418,6 @@ export function InviteMemberDialog({
             </DialogHeader>
             <InviteMemberForm
               availableSeats={availableSeats}
-              inviteMember={inviteMember}
               onSuccess={() => props.onOpenChange?.(false)}
             />
           </>

@@ -4,6 +4,7 @@ import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
 
 import { cn } from "./lib/utils";
+import { usePopupContainer } from "./popup-layer";
 
 function Select<Value, Multiple extends boolean | undefined = false>(
   props: SelectPrimitive.Root.Props<Value, Multiple>,
@@ -55,7 +56,7 @@ function SelectContent({
 }: SelectPrimitive.Popup.Props &
   Pick<SelectPrimitive.Positioner.Props, "align">) {
   return (
-    <SelectPrimitive.Portal>
+    <SelectPrimitive.Portal container={usePopupContainer()}>
       <SelectPrimitive.Positioner
         alignItemWithTrigger={false}
         align={align}

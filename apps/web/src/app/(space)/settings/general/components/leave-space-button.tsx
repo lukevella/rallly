@@ -10,6 +10,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   DialogTrigger,
 } from "@rallly/ui/dialog";
@@ -124,6 +125,7 @@ function LeaveSpaceDialog({
               )}
             />
           </form>
+          <DialogPending when={leaveSpace.isPending} />
           <DialogFooter>
             <DialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />

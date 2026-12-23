@@ -4,10 +4,12 @@ import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
@@ -57,15 +59,7 @@ export function ReopenScheduledPollDialog({
     }
   };
   return (
-    <Dialog
-      {...props}
-      onOpenChange={(open) => {
-        // A running action can't be canceled, so wait for its result.
-        if (!reopenPoll.isPending) {
-          props.onOpenChange?.(open);
-        }
-      }}
-    >
+    <Dialog {...props}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -85,13 +79,11 @@ export function ReopenScheduledPollDialog({
           checked={notifyParticipants}
           onCheckedChange={setNotifyParticipants}
         />
+        <DialogPending when={reopenPoll.isPending} />
         <DialogFooter>
-          <Button
-            disabled={reopenPoll.isPending}
-            onClick={() => props.onOpenChange?.(false)}
-          >
+          <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
-          </Button>
+          </DialogClose>
           <Button
             variant="primary"
             loading={reopenPoll.isPending}

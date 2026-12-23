@@ -4,10 +4,12 @@ import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { closePollAction } from "@/features/poll/actions";
@@ -31,15 +33,7 @@ export function ClosePollDialog({
     props.onOpenChange?.(false);
   };
   return (
-    <Dialog
-      {...props}
-      onOpenChange={(open) => {
-        // A running action can't be canceled, so wait for its result.
-        if (!closePoll.isPending) {
-          props.onOpenChange?.(open);
-        }
-      }}
-    >
+    <Dialog {...props}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -52,13 +46,11 @@ export function ClosePollDialog({
             />
           </DialogDescription>
         </DialogHeader>
+        <DialogPending when={closePoll.isPending} />
         <DialogFooter>
-          <Button
-            disabled={closePoll.isPending}
-            onClick={() => props.onOpenChange?.(false)}
-          >
+          <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
-          </Button>
+          </DialogClose>
           <Button
             variant="primary"
             loading={closePoll.isPending}

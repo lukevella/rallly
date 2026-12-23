@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
@@ -139,26 +140,13 @@ export function ContactsBulkDelete({
         </Button>
       </ListSelectionBar>
       {/* Outside the bar, which unmounts when the selection clears */}
-      <Dialog
-        {...dialog.dialogProps}
-        onOpenChange={(open) => {
-          // The result belongs to this confirmation, so it stays until then.
-          if (!deleteContacts.isPending) {
-            dialog.dialogProps.onOpenChange(open);
-          }
-        }}
-        onOpenChangeComplete={(open) => {
-          // The button that opened the dialog went with the selection, and
-          // the rows may be gone too.
-          if (!open && !isBarOpen) {
-            areaRef.current?.focus({ preventScroll: true });
-          }
-        }}
-      >
+      <Dialog {...dialog.dialogProps}>
         <DialogContent
           size="sm"
+          // The button that opened the dialog may go with the selection, and
+          // the rows with the deleted items.
           finalFocus={() =>
-            isBarOpen ? (dialog.triggerProps.ref.current ?? false) : false
+            isBarOpen ? dialog.triggerProps.ref.current : areaRef.current
           }
         >
           <DialogHeader>
@@ -183,11 +171,9 @@ export function ContactsBulkDelete({
               ) : null}
             </output>
           </DialogHeader>
+          <DialogPending when={deleteContacts.isPending} />
           <DialogFooter>
-            <DialogClose
-              render={<Button />}
-              disabled={deleteContacts.isPending}
-            >
+            <DialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
             </DialogClose>
             <Button

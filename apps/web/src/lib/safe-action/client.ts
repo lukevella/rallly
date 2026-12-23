@@ -76,7 +76,8 @@ export function isActionFailedError(
  * error. The error toast has already shown by then. Catch the rejection in
  * every handler: an uncaught one is an unhandled rejection. A dialog that
  * closes itself after its action ignores close requests while the action
- * is pending, so the result cannot close or clear a later opening.
+ * is pending (`DialogPending`), so the result cannot close or clear a later
+ * opening.
  */
 export function useSafeAction<
   ServerError,

@@ -9,6 +9,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
@@ -114,15 +115,7 @@ export function ScheduledEventRowActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog
-        {...dialog.dialogProps}
-        onOpenChange={(open) => {
-          // A running action can't be canceled, so wait for its result.
-          if (!cancelEvent.isPending) {
-            dialog.dialogProps.onOpenChange(open);
-          }
-        }}
-      >
+      <Dialog {...dialog.dialogProps}>
         <DialogContent size="sm">
           <DialogHeader>
             <DialogTitle>
@@ -139,11 +132,9 @@ export function ScheduledEventRowActions({
             checked={notifyParticipants}
             onCheckedChange={setNotifyParticipants}
           />
+          <DialogPending when={cancelEvent.isPending} />
           <DialogFooter>
-            <DialogClose
-              render={<Button variant="default" />}
-              disabled={cancelEvent.isPending}
-            >
+            <DialogClose render={<Button variant="default" />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
             </DialogClose>
             <Button

@@ -11,6 +11,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
@@ -204,6 +205,7 @@ export function CreateWebhookButton() {
                       )}
                     />
                   </div>
+                  <DialogPending when={createWebhook.isPending} />
                   <DialogFooter>
                     <DialogClose render={<Button />}>
                       <Trans i18nKey="cancel" defaults="Cancel" />

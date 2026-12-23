@@ -65,7 +65,7 @@ const Clock = ({ className }: { className?: string }) => {
 
 const ClockPreferences = ({ children }: { children: React.ReactElement }) => {
   return (
-    <Dialog modal={false}>
+    <Dialog>
       <DialogTrigger render={children} />
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
