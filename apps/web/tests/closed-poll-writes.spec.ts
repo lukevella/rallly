@@ -104,7 +104,7 @@ test.describe
       await reopenPoll();
       await row().getByTestId("participant-menu").click();
       await page.getByRole("menuitem", { name: "Delete" }).click();
-      const dialog = page.getByRole("dialog", { name: "Delete Anne?" });
+      const dialog = page.getByRole("alertdialog", { name: "Delete Anne?" });
 
       await closePoll();
       await dialog.getByRole("button", { name: "Delete" }).click();

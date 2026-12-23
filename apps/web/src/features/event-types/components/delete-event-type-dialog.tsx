@@ -1,17 +1,17 @@
 "use client";
 
 import { posthog } from "@rallly/posthog/client";
-import { Button } from "@rallly/ui/button";
-import type { DialogProps } from "@rallly/ui/dialog";
+import type { AlertDialogProps } from "@rallly/ui/alert-dialog";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
 import { toast } from "@rallly/ui/sonner";
 import { deleteEventTypeAction } from "@/features/event-types/actions";
 import { Trans } from "@/i18n/client";
@@ -22,7 +22,7 @@ export function DeleteEventTypeDialog({
   eventTypeName,
   open,
   onOpenChange,
-}: DialogProps & {
+}: AlertDialogProps & {
   eventTypeId: string;
   eventTypeName: string;
 }) {
@@ -43,16 +43,16 @@ export function DeleteEventTypeDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent size="sm">
+        <AlertDialogHeader>
+          <AlertDialogTitle>
             <Trans
               i18nKey="deleteEventTypeTitle"
               defaults="Delete event type?"
             />
-          </DialogTitle>
-          <DialogDescription>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
             <Trans
               i18nKey="deleteEventTypeDescription"
               defaults="<b>{name}</b> will be hidden from creation pickers. This cannot be undone."
@@ -61,21 +61,21 @@ export function DeleteEventTypeDialog({
                 b: <b className="font-semibold text-foreground" />,
               }}
             />
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose render={<Button />}>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
-          </DialogClose>
-          <DialogClose
+          </AlertDialogClose>
+          <AlertDialogClose
             render={<Button variant="destructive" />}
             disabled={softDelete.isPending}
             onClick={handleDelete}
           >
             <Trans i18nKey="delete" defaults="Delete" />
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogClose>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

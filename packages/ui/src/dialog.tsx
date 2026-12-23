@@ -2,10 +2,10 @@
 
 import * as DialogPrimitive from "@ui-sdk/react/dialog";
 import type { VariantProps } from "class-variance-authority";
-import { cva } from "class-variance-authority";
 import { XIcon } from "lucide-react";
 import React from "react";
 import { buttonVariants } from "./button-variants";
+import { dialogClassNames, dialogVariants } from "./dialog-variants";
 import { cn } from "./lib/utils";
 import { PopupContainer } from "./popup-layer";
 
@@ -18,6 +18,10 @@ const DialogPendingContext = React.createContext<{
   setPending: (pending: boolean) => void;
 }>({ pending: false, setPending: () => {} });
 
+/**
+ * For a task that needs input, such as a form. To confirm an action, use
+ * `AlertDialog`.
+ */
 function Dialog({ onOpenChange, ...props }: DialogPrimitive.DialogProps) {
   const [pending, setPending] = React.useState(false);
   const context = React.useMemo(() => ({ pending, setPending }), [pending]);
@@ -73,36 +77,11 @@ function DialogOverlay({
 }: React.ComponentProps<typeof DialogPrimitive.DialogBackdrop>) {
   return (
     <DialogPrimitive.DialogBackdrop
-      className={cn(
-        "data-ending-style:fade-out-0 data-open:fade-in-0 fixed inset-0 backdrop-blur-xs data-ending-style:animate-out data-open:animate-in",
-        className,
-      )}
+      className={cn(dialogClassNames.overlay, className)}
       {...props}
     />
   );
 }
-
-const dialogVariants = cva(
-  cn(
-    "data-ending-style:fade-out-0 data-open:fade-in-0 data-ending-style:zoom-out-95 data-open:zoom-in-95 relative my-auto flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-popover-border bg-popover shadow-lg outline-none duration-200 data-ending-style:animate-out data-open:animate-in",
-  ),
-  {
-    variants: {
-      size: {
-        sm: "sm:max-w-sm",
-        md: "sm:max-w-md",
-        lg: "sm:max-w-lg",
-        xl: "sm:max-w-xl",
-        "2xl": "sm:max-w-2xl",
-        "3xl": "sm:max-w-3xl",
-        "4xl": "sm:max-w-4xl",
-        "5xl": "sm:max-w-5xl",
-        "6xl": "sm:max-w-6xl",
-        "7xl": "sm:max-w-7xl",
-      },
-    },
-  },
-);
 
 function DialogContent({
   className,
@@ -124,9 +103,7 @@ function DialogContent({
   return (
     <>
       <DialogOverlay />
-      {/* A dialog taller than the screen scrolls as one card inside the
-          viewport rather than scrolling its own content. */}
-      <DialogPrimitive.DialogViewport className="fixed inset-0 flex size-full max-h-none max-w-none flex-col items-center overflow-y-auto overscroll-contain p-4 text-foreground">
+      <DialogPrimitive.DialogViewport className={dialogClassNames.viewport}>
         <DialogPrimitive.DialogContent
           className={cn(dialogVariants({ size }), className)}
           data-close-button={showCloseButton ? "" : undefined}
@@ -208,10 +185,7 @@ function DialogTitle({
 }: React.ComponentProps<typeof DialogPrimitive.DialogTitle>) {
   return (
     <DialogPrimitive.DialogTitle
-      className={cn(
-        "font-medium text-base text-foreground tracking-tight",
-        className,
-      )}
+      className={cn(dialogClassNames.title, className)}
       {...props}
     />
   );
@@ -223,10 +197,7 @@ function DialogDescription({
 }: React.ComponentProps<typeof DialogPrimitive.DialogDescription>) {
   return (
     <DialogPrimitive.DialogDescription
-      className={cn(
-        "text-pretty text-muted-foreground text-sm leading-normal",
-        className,
-      )}
+      className={cn(dialogClassNames.description, className)}
       {...props}
     />
   );

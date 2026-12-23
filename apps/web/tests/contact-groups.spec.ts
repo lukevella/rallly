@@ -148,7 +148,7 @@ test("creates, renames and deletes a group, keeping its contacts", async ({
   await renamed.getByRole("button", { name: "More options" }).click();
   await page.getByRole("menuitem", { name: "Delete group" }).click();
   await page
-    .getByRole("dialog", { name: "Delete group" })
+    .getByRole("alertdialog", { name: "Delete group" })
     .getByRole("button", { name: "Delete" })
     .click();
 
@@ -560,7 +560,10 @@ test("renames and deletes nothing when another tab switched space", async ({
 
     // What switching space in another tab does.
     await selectSpace(second.id, now + 5000);
-    const dialog = page.getByRole("dialog", { name: `${action} group` });
+    const dialog = page.getByRole(
+      action === "Rename" ? "dialog" : "alertdialog",
+      { name: `${action} group` },
+    );
     if (action === "Rename") {
       await dialog.getByRole("textbox").fill("Committee");
       await dialog.getByRole("button", { name: "Save" }).click();

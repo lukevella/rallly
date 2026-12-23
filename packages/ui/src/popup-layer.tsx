@@ -68,7 +68,9 @@ function PopupContainer({
     // The dialog moves focus into itself after this. Strict Mode's second run
     // finds it there, and must keep the first run's answer.
     const opener = document.activeElement;
-    const dialog = containerRef.current?.closest("[data-slot=dialog-content]");
+    const dialog = containerRef.current?.closest(
+      "[data-slot=dialog-content], [data-slot=alert-dialog-content]",
+    );
     if (!dialog?.contains(opener)) {
       onOpen(findPopupTrigger(opener));
     }

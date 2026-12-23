@@ -1,15 +1,16 @@
 "use client";
 import { cn } from "@rallly/ui";
-import { Button } from "@rallly/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  useDialog,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
 
 import { useVotingForm } from "@/features/poll/components/voting-form";
@@ -71,41 +72,34 @@ export function DeclineButton({ className }: { className?: string }) {
       >
         <Trans i18nKey="decline" defaults="Decline" />
       </Button>
-      <Dialog {...confirmDialog.dialogProps}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>
+      <AlertDialog {...confirmDialog.dialogProps}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
               <Trans i18nKey="declineConfirmTitle" defaults="Decline?" />
-            </DialogTitle>
-            <DialogDescription>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
               <Trans
                 i18nKey="declineConfirmDescription"
                 defaults="{count, plural, one {This will discard your selected option and respond no to everything.} other {This will discard your # selected options and respond no to everything.}}"
                 values={{ count: selectedCount }}
               />
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              onClick={() => {
-                confirmDialog.dismiss();
-              }}
-            >
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
-            </Button>
-            <Button
-              variant="destructive"
+            </AlertDialogClose>
+            <AlertDialogClose
+              render={<Button variant="destructive" />}
               disabled={votingForm.formState.isSubmitting}
-              onClick={() => {
-                confirmDialog.dismiss();
-                submitAllNo();
-              }}
+              onClick={submitAllNo}
             >
               <Trans i18nKey="decline" defaults="Decline" />
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogClose>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

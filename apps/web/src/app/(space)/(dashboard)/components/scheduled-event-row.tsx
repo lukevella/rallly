@@ -1,17 +1,17 @@
 "use client";
 
 import { subject } from "@casl/ability";
-import { Button } from "@rallly/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  useDialog,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -112,37 +112,37 @@ export function ScheduledEventRowActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog {...dialog.dialogProps}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>
+      <AlertDialog {...dialog.dialogProps}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
               <Trans i18nKey="cancelEvent" defaults="Cancel event" />
-            </DialogTitle>
-            <DialogDescription>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
               <Trans
                 i18nKey="cancelEventConfirmDescription"
                 defaults="Are you sure you want to cancel this event?"
               />
-            </DialogDescription>
-          </DialogHeader>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
           <NotifyCancellationField
             checked={notifyParticipants}
             onCheckedChange={setNotifyParticipants}
           />
-          <DialogFooter>
-            <DialogClose render={<Button variant="default" />}>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="default" />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
-            <DialogClose
+            </AlertDialogClose>
+            <AlertDialogClose
               render={<Button variant="destructive" />}
               disabled={cancelEvent.isPending}
               onClick={handleCancelEvent}
             >
               <Trans i18nKey="cancelEvent" defaults="Cancel event" />
-            </DialogClose>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogClose>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

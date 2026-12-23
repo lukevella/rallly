@@ -43,7 +43,7 @@ test.describe.serial(() => {
     await manageButton.click();
     await page.click("text=Delete");
 
-    const deletePollDialog = page.getByRole("dialog");
+    const deletePollDialog = page.getByRole("alertdialog");
 
     await deletePollDialog.getByRole("button", { name: "delete" }).click();
 

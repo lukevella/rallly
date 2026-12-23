@@ -1,6 +1,15 @@
 "use client";
 
 import { Alert, AlertDescription } from "@rallly/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
 import {
@@ -221,7 +230,7 @@ export function RemoveMemberDialog({
   summary: MemberContentSummary;
   // Current, effective members other than the one leaving.
   recipients: RemovalRecipient[];
-} & DialogProps) {
+} & Pick<DialogProps, "open" | "onOpenChange">) {
   const { t } = useTranslation();
   const defaultRecipientId =
     recipients.find((recipient) => recipient.isActor)?.id ??
@@ -261,24 +270,24 @@ export function RemoveMemberDialog({
 
   if (!hasAnyContent(summary)) {
     return (
-      <Dialog {...dialogProps}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>
+      <AlertDialog {...dialogProps}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
               <Trans i18nKey="removeMember" defaults="Remove member" />
-            </DialogTitle>
-            <DialogDescription>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
               <Trans
                 i18nKey="removeMemberConfirmation"
                 defaults="Are you sure you want to remove this member?"
               />
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button />}>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
-            <DialogClose
+            </AlertDialogClose>
+            <AlertDialogClose
               render={<Button variant="destructive" />}
               disabled={removeMember.isPending}
               onClick={() => {
@@ -295,10 +304,10 @@ export function RemoveMemberDialog({
               }}
             >
               <Trans i18nKey="confirm" defaults="Confirm" />
-            </DialogClose>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogClose>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     );
   }
 

@@ -1,5 +1,15 @@
 "use client";
 import { passwordManagerIgnoreProps } from "@rallly/ui";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@rallly/ui/alert-dialog";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -60,23 +70,23 @@ function ScheduleAccountDeletionDialog({
   };
 
   return (
-    <Dialog {...dialog.dialogProps}>
-      <DialogTrigger render={trigger} />
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
+    <AlertDialog {...dialog.dialogProps}>
+      <AlertDialogTrigger render={trigger} />
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
             <Trans
               i18nKey="deleteAccountDialogTitle"
               defaults="Delete account"
             />
-          </DialogTitle>
-          <DialogDescription>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
             <Trans
               i18nKey="deleteAccountDialogScheduleDescription"
               defaults="Your account will be scheduled for deletion."
             />
-          </DialogDescription>
-        </DialogHeader>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
         <div className="space-y-3 text-sm">
           <p>
             <Trans
@@ -93,20 +103,20 @@ function ScheduleAccountDeletionDialog({
             />
           </p>
         </div>
-        <DialogFooter>
-          <DialogClose render={<Button />}>
+        <AlertDialogFooter>
+          <AlertDialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
-          </DialogClose>
-          <DialogClose
+          </AlertDialogClose>
+          <AlertDialogClose
             render={<Button variant="destructive" />}
             disabled={scheduleAccountDeletion.isPending}
             onClick={handleSchedule}
           >
             <Trans i18nKey="deleteAccount" defaults="Delete account" />
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogClose>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

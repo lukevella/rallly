@@ -1,9 +1,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { posthog } from "@rallly/posthog/client";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -218,28 +226,28 @@ export const DeleteParticipantModal = ({
   const deleteParticipant = useDeleteParticipant();
   const token = useEditToken();
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
             <Trans
               i18nKey="deleteParticipant"
               defaults="Delete {name}?"
               values={{ name: participantName }}
             />
-          </DialogTitle>
-          <DialogDescription>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
             <Trans
               i18nKey="deleteParticipantDescription"
               defaults="Are you sure you want to delete this participant? This action cannot be undone."
             />
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose render={<Button />}>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogClose render={<Button />}>
             <Trans i18nKey="cancel" />
-          </DialogClose>
-          <DialogClose
+          </AlertDialogClose>
+          <AlertDialogClose
             render={<Button variant="destructive" />}
             disabled={deleteParticipant.isPending}
             onClick={() => {
@@ -268,10 +276,10 @@ export const DeleteParticipantModal = ({
             }}
           >
             <Trans i18nKey="delete" />
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogClose>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 };
 

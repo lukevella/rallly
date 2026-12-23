@@ -52,7 +52,7 @@ describe("ClosePollDialog", () => {
     const settle = await confirm();
 
     await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
     );
     expect(await screen.findByText("Loading...")).toBeInTheDocument();
 
@@ -64,7 +64,7 @@ describe("ClosePollDialog", () => {
   it("can't be confirmed again while the action runs", async () => {
     const settle = await confirm();
     await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
     );
 
     await userEvent.click(screen.getByRole("button", { name: "Open" }));

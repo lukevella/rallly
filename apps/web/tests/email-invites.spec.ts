@@ -95,7 +95,7 @@ async function renameThroughInviteLink(
 async function deleteResponse(page: Page, name: string) {
   await page.getByRole("button", { name: `Actions for ${name}` }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
-  const dialog = page.getByRole("dialog", { name: `Delete ${name}?` });
+  const dialog = page.getByRole("alertdialog", { name: `Delete ${name}?` });
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(dialog).toBeHidden();
   // The list update is optimistic, so wait for the row to actually be gone

@@ -1,16 +1,16 @@
 "use client";
 
-import { Button } from "@rallly/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  useDialog,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
 import { cancelInviteAction } from "@/features/space/member/actions";
 import { Trans } from "@/i18n/client";
@@ -39,25 +39,25 @@ export function CancelInviteButton({
       >
         <Trans i18nKey="cancel" defaults="Cancel" />
       </Button>
-      <Dialog {...cancelInviteDialog.dialogProps}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>
+      <AlertDialog {...cancelInviteDialog.dialogProps}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
               <Trans i18nKey="cancelInvite" defaults="Cancel invite" />
-            </DialogTitle>
-            <DialogDescription>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
               <Trans
                 i18nKey="cancelInviteConfirmation"
                 defaults="Are you sure you want to cancel the invite for {email}?"
                 values={{ email: inviteEmail }}
               />
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button />}>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
-            <DialogClose
+            </AlertDialogClose>
+            <AlertDialogClose
               render={<Button variant="destructive" />}
               disabled={cancelInvite.isPending}
               onClick={() => {
@@ -73,10 +73,10 @@ export function CancelInviteButton({
               }}
             >
               <Trans i18nKey="confirm" defaults="Confirm" />
-            </DialogClose>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogClose>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

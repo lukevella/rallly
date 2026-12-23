@@ -1,16 +1,16 @@
 "use client";
 
-import { Button } from "@rallly/ui/button";
-import type { DialogProps } from "@rallly/ui/dialog";
+import type { AlertDialogProps } from "@rallly/ui/alert-dialog";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
 import { toast } from "@rallly/ui/sonner";
 import React from "react";
 import { reopenPollAction } from "@/features/poll/actions";
@@ -26,7 +26,7 @@ import { useSafeAction } from "@/lib/safe-action/client";
 export function ReopenScheduledPollDialog({
   pollId,
   ...props
-}: DialogProps & { pollId: string }) {
+}: AlertDialogProps & { pollId: string }) {
   const { t } = useTranslation();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   const reopenPoll = useSafeAction(reopenPollAction);
@@ -65,39 +65,39 @@ export function ReopenScheduledPollDialog({
     });
   };
   return (
-    <Dialog {...props}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
+    <AlertDialog {...props}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
             <Trans
               i18nKey="reopenScheduledPollDialogTitle"
               defaults="Reopen poll?"
             />
-          </DialogTitle>
-          <DialogDescription>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
             <Trans
               i18nKey="reopenScheduledPollDialogDescription"
               defaults="The scheduled event will be canceled and participants will be able to change their responses again."
             />
-          </DialogDescription>
-        </DialogHeader>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
         <NotifyCancellationField
           checked={notifyParticipants}
           onCheckedChange={setNotifyParticipants}
         />
-        <DialogFooter>
-          <DialogClose render={<Button />}>
+        <AlertDialogFooter>
+          <AlertDialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
-          </DialogClose>
-          <DialogClose
+          </AlertDialogClose>
+          <AlertDialogClose
             render={<Button variant="primary" />}
             disabled={reopenPoll.isPending}
             onClick={handleReopen}
           >
             <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogClose>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

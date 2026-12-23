@@ -115,7 +115,7 @@ test("spaces and poll admin screenshots", async ({ page }) => {
     clip: { x: 0, y: 0, width: 1280, height: 560 },
   });
   await page.getByRole("menuitem", { name: "Delete" }).click();
-  const confirm = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+  const confirm = page.getByRole("alertdialog");
   const box = await settledBox(confirm);
   await page.screenshot({
     path: docsImagePath("administrators/delete-poll-confirm"),

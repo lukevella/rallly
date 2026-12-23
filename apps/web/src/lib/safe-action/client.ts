@@ -77,7 +77,7 @@ export function isActionFailedError(
  * every handler: an uncaught one is an unhandled rejection. A dialog that
  * closes itself after its action ignores close requests while the action
  * is pending (`DialogPending`), so the result cannot close or clear a later
- * opening. A simple confirmation closes at once instead and shows progress
+ * opening. An `AlertDialog` closes at once instead and shows progress
  * with `toast.promise(executeOrThrow(...), { loading, success })`. Leave out
  * `error` there: the loading toast then goes away on a rejection, whose error
  * toast this hook has already shown. Disable its confirm button while the
