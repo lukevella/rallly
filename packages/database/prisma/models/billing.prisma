@@ -26,6 +26,9 @@ model Subscription {
   // accrued in the period is not suddenly over the limit.
   apiPollRetainedTier  String?              @map("api_poll_retained_tier")
   apiPollRetainedUntil DateTime?            @map("api_poll_retained_until")
+  // When the Stripe fetch behind this row started, so a webhook holding an
+  // older fetch does not overwrite it. Null until the next webhook.
+  syncedAt             DateTime?            @map("synced_at")
 
   user  User  @relation("UserToSubscription", fields: [userId], references: [id], onDelete: Cascade)
   space Space @relation("SpaceToSubscription", fields: [spaceId], references: [id], onDelete: Cascade)
