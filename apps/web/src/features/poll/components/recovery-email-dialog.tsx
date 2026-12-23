@@ -9,6 +9,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import {
@@ -123,6 +124,7 @@ export function RecoveryEmailDialog({
                 </FormItem>
               )}
             />
+            <DialogPending when={pending} />
             <DialogFooter className="mt-6 sm:items-center sm:justify-between">
               <p className="text-muted-foreground text-sm">
                 <Trans

@@ -1,16 +1,16 @@
 "use client";
 
-import { Button } from "@rallly/ui/button";
-import type { DialogProps } from "@rallly/ui/dialog";
+import type { AlertDialogProps } from "@rallly/ui/alert-dialog";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
 import { toast } from "@rallly/ui/sonner";
 import { isNavigationError } from "next-safe-action";
 
@@ -24,7 +24,7 @@ export function DeletePollDialog({
   redirectTo,
   onDeleted,
   ...props
-}: DialogProps & {
+}: AlertDialogProps & {
   pollId: string;
   title: string;
   redirectTo?: "/polls";
@@ -35,13 +35,13 @@ export function DeletePollDialog({
   const deletePoll = useSafeAction(deletePollAction);
 
   return (
-    <Dialog {...props}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
+    <AlertDialog {...props}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
             <Trans i18nKey="deletePoll" />
-          </DialogTitle>
-          <DialogDescription>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
             <Trans
               i18nKey="deletePollConfirmation"
               defaults="<pollTitle /> and all its responses will be deleted. This cannot be undone."
@@ -49,14 +49,15 @@ export function DeletePollDialog({
                 pollTitle: <b className="font-semibold">{title}</b>,
               }}
             />
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose render={<Button />}>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogClose render={<Button />}>
             <Trans i18nKey="cancel" />
-          </DialogClose>
-          <DialogClose
+          </AlertDialogClose>
+          <AlertDialogClose
             render={<Button variant="destructive" />}
+            disabled={deletePoll.isPending}
             onClick={() => {
               const deleted = deletePoll
                 .executeOrThrow({ pollId, redirectTo })
@@ -71,19 +72,13 @@ export function DeletePollDialog({
                 success: (
                   <Trans i18nKey="pollDeleted" defaults="Poll deleted" />
                 ),
-                error: (
-                  <Trans
-                    i18nKey="pollDeleteError"
-                    defaults="Failed to delete poll"
-                  />
-                ),
               });
             }}
           >
             <Trans i18nKey="delete" />
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogClose>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

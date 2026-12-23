@@ -35,7 +35,7 @@ async function captureDialog(page: Page, name: string) {
   const box = await settledBox(page.getByRole("dialog"));
   // The backdrop fades in separately from the dialog.
   await page
-    .locator('[data-slot="dialog-overlay"]')
+    .locator('[data-slot="dialog-backdrop"]')
     .evaluate((el) =>
       Promise.all(el.getAnimations().map((animation) => animation.finished)),
     );

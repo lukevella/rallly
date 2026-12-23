@@ -16,6 +16,7 @@ import {
   DialogContent,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
@@ -99,31 +100,21 @@ export function InviteByEmailDialog({
   inviteUsage: EmailInviteUsage | null;
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const sendInvites = useSendInvites();
   return (
     // A click outside would throw away the list being built; the close button
     // and Escape still close it.
-    <Dialog
-      {...dialogProps}
-      disablePointerDismissal
-      onOpenChange={(open) => {
-        // A running action can't be canceled, so wait for its result.
-        if (!sendInvites.isPending) {
-          dialogProps.onOpenChange?.(open);
-        }
-      }}
-    >
+    <Dialog {...dialogProps} closeOnOutsidePress={false}>
       <DialogContent
         size="lg"
         // The form grows with the list up to a cap, then the list scrolls.
         // Other states (the limit view) stop at the viewport and scroll.
         className="max-h-full has-data-[slot=invite-form]:max-h-[min(100%,--spacing(140))] *:data-[slot=dialog-scroller]:min-h-0 *:data-[slot=dialog-scroller]:flex-1 not-has-data-[slot=invite-form]:*:data-[slot=dialog-scroller]:overflow-y-auto has-data-[slot=invite-form]:*:data-[slot=dialog-scroller]:grid-rows-[auto_minmax(0,1fr)_auto]"
         // Start in the email field, not on the usage meter in the header. A
-        // closed poll disables the field, so focus falls back to the default.
+        // closed poll disables the field, so focus goes to the dialog.
         initialFocus={() =>
           inputRef.current && !inputRef.current.disabled
             ? inputRef.current
-            : true
+            : null
         }
       >
         {/* Mounted only while open, so each opening starts empty. */}
@@ -132,7 +123,6 @@ export function InviteByEmailDialog({
           pollStatus={pollStatus}
           inviteUsage={inviteUsage}
           inputRef={inputRef}
-          sendInvites={sendInvites}
           onSent={() => dialogProps.onOpenChange?.(false)}
         />
       </DialogContent>
@@ -140,28 +130,22 @@ export function InviteByEmailDialog({
   );
 }
 
-function useSendInvites() {
-  return useSafeAction(sendPollInvitesAction);
-}
-
 function InviteByEmailForm({
   pollId,
   pollStatus,
   inviteUsage,
   inputRef,
-  sendInvites,
   onSent,
 }: {
   pollId: string;
   pollStatus: PollStatus;
   inviteUsage: EmailInviteUsage | null;
   inputRef: React.RefObject<HTMLInputElement | null>;
-  /** Held by the dialog, which stays open while it runs. */
-  sendInvites: ReturnType<typeof useSendInvites>;
   onSent: () => void;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
+  const sendInvites = useSafeAction(sendPollInvitesAction);
   const fieldRowRef = React.useRef<HTMLDivElement>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [draft, setDraft] = React.useState("");
@@ -855,6 +839,7 @@ function InviteByEmailForm({
         ) : null}
       </div>
 
+      <DialogPending when={sendInvites.isPending} />
       <DialogFooter>
         {rows.length > 0 ? (
           <Button

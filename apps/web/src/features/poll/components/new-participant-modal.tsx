@@ -7,6 +7,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import {
@@ -479,8 +480,14 @@ export const NewParticipantForm = (props: NewParticipantModalProps) => {
           ) : null}
         </form>
       </Form>
+      <DialogPending when={formState.isSubmitting} />
       <DialogFooter>
-        <Button type="button" variant="ghost" onClick={props.onCancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={formState.isSubmitting}
+          onClick={props.onCancel}
+        >
           {t("back")}
         </Button>
         <Button

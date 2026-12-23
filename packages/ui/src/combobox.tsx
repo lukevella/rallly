@@ -11,6 +11,7 @@ import {
   InputGroupInput,
 } from "./input-group";
 import { cn } from "./lib/utils";
+import { usePopupContainer } from "./popup-layer";
 
 const Combobox = ComboboxPrimitive.Root;
 
@@ -99,7 +100,7 @@ function ComboboxContent({
     "side" | "align" | "sideOffset" | "alignOffset" | "anchor"
   >) {
   return (
-    <ComboboxPrimitive.Portal>
+    <ComboboxPrimitive.Portal container={usePopupContainer()}>
       <ComboboxPrimitive.Positioner
         side={side}
         sideOffset={sideOffset}

@@ -3,6 +3,7 @@
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 
 import { cn } from "./lib/utils";
+import { usePopupContainer } from "./popup-layer";
 
 function TooltipProvider({ ...props }: TooltipPrimitive.Provider.Props) {
   return <TooltipPrimitive.Provider data-slot="tooltip-provider" {...props} />;
@@ -30,7 +31,7 @@ function TooltipContent({
     "side" | "sideOffset" | "align" | "alignOffset"
   >) {
   return (
-    <TooltipPrimitive.Portal>
+    <TooltipPrimitive.Portal container={usePopupContainer()}>
       <TooltipPrimitive.Positioner
         side={side}
         sideOffset={sideOffset}

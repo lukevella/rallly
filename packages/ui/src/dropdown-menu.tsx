@@ -7,6 +7,7 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import type * as React from "react";
 
 import { cn } from "./lib/utils";
+import { usePopupContainer } from "./popup-layer";
 
 function DropdownMenu<Payload>({
   ...props
@@ -37,7 +38,7 @@ function DropdownMenuContent({
     "side" | "sideOffset" | "align" | "alignOffset"
   >) {
   return (
-    <MenuPrimitive.Portal>
+    <MenuPrimitive.Portal container={usePopupContainer()}>
       <MenuPrimitive.Positioner
         side={side}
         sideOffset={sideOffset}
@@ -237,7 +238,7 @@ function DropdownMenuSubContent({
 }: MenuPrimitive.Popup.Props &
   Pick<MenuPrimitive.Positioner.Props, "sideOffset" | "alignOffset">) {
   return (
-    <MenuPrimitive.Portal>
+    <MenuPrimitive.Portal container={usePopupContainer()}>
       <MenuPrimitive.Positioner
         sideOffset={sideOffset}
         alignOffset={alignOffset}

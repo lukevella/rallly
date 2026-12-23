@@ -1,5 +1,15 @@
 "use client";
 import { passwordManagerIgnoreProps } from "@rallly/ui";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@rallly/ui/alert-dialog";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -8,12 +18,14 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   DialogTrigger,
   useDialog,
 } from "@rallly/ui/dialog";
 import { Form, FormField, FormItem, FormMessage } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
+import { toast } from "@rallly/ui/sonner";
 import { useForm } from "react-hook-form";
 import { ACCOUNT_DELETION_GRACE_DAYS } from "@/features/user/account-deletion/constants";
 import { useAuthedUser } from "@/features/user/client";
@@ -45,42 +57,36 @@ function ScheduleAccountDeletionDialog({
   const dialog = useDialog();
   const scheduleAccountDeletion = useSafeAction(scheduleAccountDeletionAction);
 
-  const handleSchedule = async () => {
-    try {
-      await scheduleAccountDeletion.executeOrThrow();
-    } catch {
-      // useSafeAction reports the error
-      return;
-    }
-    dialog.dismiss();
+  const handleSchedule = () => {
+    toast.promise(scheduleAccountDeletion.executeOrThrow(), {
+      loading: <Trans i18nKey="loading" defaults="Loading..." />,
+      success: (
+        <Trans
+          i18nKey="accountDeletionScheduled"
+          defaults="Your account is scheduled for deletion"
+        />
+      ),
+    });
   };
 
   return (
-    <Dialog
-      {...dialog.dialogProps}
-      onOpenChange={(open) => {
-        // A running action can't be canceled, so wait for its result.
-        if (!scheduleAccountDeletion.isPending) {
-          dialog.dialogProps.onOpenChange(open);
-        }
-      }}
-    >
-      <DialogTrigger render={trigger} />
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
+    <AlertDialog {...dialog.dialogProps}>
+      <AlertDialogTrigger render={trigger} />
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
             <Trans
               i18nKey="deleteAccountDialogTitle"
               defaults="Delete account"
             />
-          </DialogTitle>
-          <DialogDescription>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
             <Trans
               i18nKey="deleteAccountDialogScheduleDescription"
               defaults="Your account will be scheduled for deletion."
             />
-          </DialogDescription>
-        </DialogHeader>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
         <div className="space-y-3 text-sm">
           <p>
             <Trans
@@ -97,23 +103,20 @@ function ScheduleAccountDeletionDialog({
             />
           </p>
         </div>
-        <DialogFooter>
-          <DialogClose
-            render={<Button />}
-            disabled={scheduleAccountDeletion.isPending}
-          >
+        <AlertDialogFooter>
+          <AlertDialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
-          </DialogClose>
-          <Button
-            variant="destructive"
-            loading={scheduleAccountDeletion.isPending}
+          </AlertDialogClose>
+          <AlertDialogClose
+            render={<Button variant="destructive" />}
+            disabled={scheduleAccountDeletion.isPending}
             onClick={handleSchedule}
           >
             <Trans i18nKey="deleteAccount" defaults="Delete account" />
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogClose>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -222,6 +225,7 @@ function InstantDeleteAccountDialog({
                 )}
               />
             </div>
+            <DialogPending when={deleteAccount.isPending} />
             <DialogFooter>
               <DialogClose render={<Button />}>
                 <Trans i18nKey="cancel" defaults="Cancel" />

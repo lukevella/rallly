@@ -1,16 +1,16 @@
 "use client";
 
-import { Button } from "@rallly/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  useDialog,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,22 +34,11 @@ export function RevokeApiKeyButton({
   const revokeDialog = useDialog();
   const revokeApiKey = useSafeAction(revokeApiKeyAction);
 
-  // Handled at the call site, not in hook callbacks: the refreshed list
-  // removes this button once the key is revoked, and useAction's callbacks
-  // do not run after an unmount.
   const handleRevoke = () => {
-    revokeApiKey
-      .executeOrThrow({ id: apiKeyId })
-      .then(
-        () => {
-          toast.success(t("revoked", { defaultValue: "Revoked" }));
-        },
-        // useSafeAction reports the error
-        () => {},
-      )
-      .finally(() => {
-        revokeDialog.dismiss();
-      });
+    toast.promise(revokeApiKey.executeOrThrow({ id: apiKeyId }), {
+      loading: <Trans i18nKey="loading" defaults="Loading..." />,
+      success: <Trans i18nKey="revoked" defaults="Revoked" />,
+    });
   };
 
   return (
@@ -78,13 +67,13 @@ export function RevokeApiKeyButton({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog {...revokeDialog.dialogProps}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>
+      <AlertDialog {...revokeDialog.dialogProps}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
               <Trans i18nKey="revoke" defaults="Revoke" />
-            </DialogTitle>
-            <DialogDescription>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
               <Trans
                 i18nKey="revokeConfirmation"
                 defaults="Are you sure you want to revoke {name}? This will immediately disable the key."
@@ -93,22 +82,22 @@ export function RevokeApiKeyButton({
                   b: <b className="whitespace-nowrap font-semibold" />,
                 }}
               />
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button />}>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
-            <Button
-              variant="destructive"
-              loading={revokeApiKey.isPending}
+            </AlertDialogClose>
+            <AlertDialogClose
+              render={<Button variant="destructive" />}
+              disabled={revokeApiKey.isPending}
               onClick={handleRevoke}
             >
               <Trans i18nKey="revoke" defaults="Revoke" />
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogClose>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

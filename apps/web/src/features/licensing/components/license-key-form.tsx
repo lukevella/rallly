@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@rallly/ui/button";
+import { DialogPending } from "@rallly/ui/dialog";
 import {
   Form,
   FormControl,
@@ -86,6 +87,7 @@ export function LicenseKeyForm({ onSuccess }: { onSuccess?: () => void }) {
           }}
         />
 
+        <DialogPending when={validateLicenseKey.isPending} />
         <div className="flex gap-2">
           <Button
             variant="primary"

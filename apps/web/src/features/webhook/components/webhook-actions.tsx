@@ -1,16 +1,16 @@
 "use client";
 
-import { Button } from "@rallly/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  useDialog,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,21 +44,14 @@ export function WebhookActions({
   const sendTestEvent = useSafeAction(sendWebhookTestEventAction);
   const deleteWebhook = useSafeAction(deleteWebhookAction);
 
-  // Handled at the call site, not in hook callbacks: the deleted webhook's
-  // row (and this component with it) can unmount before the hook's
-  // callbacks run.
-  const handleDelete = async () => {
-    try {
-      await deleteWebhook.executeOrThrow({ webhookId });
-      toast.success(t("webhookDeleted", { defaultValue: "Webhook deleted" }));
-    } catch {
-      // useSafeAction reports the error
-    } finally {
-      deleteDialog.dismiss();
-    }
+  const handleDelete = () => {
+    toast.promise(deleteWebhook.executeOrThrow({ webhookId }), {
+      loading: <Trans i18nKey="loading" defaults="Loading..." />,
+      success: <Trans i18nKey="webhookDeleted" defaults="Webhook deleted" />,
+    });
   };
 
-  // Also handled at the call site: the loading toast outlives this
+  // Handled at the call site, not in hook callbacks: the loading toast outlives this
   // component, so it must settle even if the row unmounts meanwhile.
   const handleSendTestEvent = async () => {
     const id = `webhook-test-${webhookId}`;
@@ -134,34 +127,34 @@ export function WebhookActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog {...deleteDialog.dialogProps}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>
+      <AlertDialog {...deleteDialog.dialogProps}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
               <Trans i18nKey="deleteWebhook" defaults="Delete webhook" />
-            </DialogTitle>
-            <DialogDescription>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
               <Trans
                 i18nKey="deleteWebhookConfirmation"
                 defaults="Are you sure you want to delete {url}? Rallly will stop sending events to it immediately."
                 values={{ url: webhookUrl }}
               />
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button />}>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
-            <Button
-              variant="destructive"
-              loading={deleteWebhook.isPending}
+            </AlertDialogClose>
+            <AlertDialogClose
+              render={<Button variant="destructive" />}
+              disabled={deleteWebhook.isPending}
               onClick={handleDelete}
             >
               <Trans i18nKey="delete" defaults="Delete" />
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogClose>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

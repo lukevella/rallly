@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
@@ -182,6 +183,7 @@ export function RsvpVerifyEmail({
               }}
             />
           ) : null}
+          <DialogPending when={form.formState.isSubmitting} />
           <Form {...form}>
             <form onSubmit={handleSubmit}>
               <FormField

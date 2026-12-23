@@ -106,6 +106,14 @@ export function useErrorToast() {
             }),
           );
           break;
+        case "POLL_CHANGED":
+          toast.error(
+            t("actionErrorPollChanged", {
+              defaultValue:
+                "This poll was changed since you opened it. Check it and try again.",
+            }),
+          );
+          break;
         case "TOO_MANY_REQUESTS":
           toast.error(
             t("actionErrorTooManyRequests", {

@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import {
@@ -61,15 +62,7 @@ export function BanUserDialog({
   const banUser = useSafeAction(banUserAction);
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(open) => {
-        // A running action can't be canceled, so wait for its result.
-        if (!banUser.isPending) {
-          onOpenChange(open);
-        }
-      }}
-    >
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -119,8 +112,9 @@ export function BanUserDialog({
                 </FormItem>
               )}
             />
+            <DialogPending when={banUser.isPending} />
             <DialogFooter>
-              <DialogClose render={<Button />} disabled={banUser.isPending}>
+              <DialogClose render={<Button />}>
                 <Trans i18nKey="cancel" defaults="Cancel" />
               </DialogClose>
               <Button

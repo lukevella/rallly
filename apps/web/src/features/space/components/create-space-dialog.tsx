@@ -10,6 +10,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import {
@@ -83,6 +84,7 @@ export function CreateSpaceDialog(props: DialogProps) {
                 </FormItem>
               )}
             />
+            <DialogPending when={form.formState.isSubmitting} />
             <DialogFooter>
               <Button
                 loading={form.formState.isSubmitting}

@@ -153,7 +153,7 @@ describe("LeaveSpaceDialog", () => {
 
     await act(async () => resolveConfirm());
     await user.keyboard("{Escape}");
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
   });
 
   it("clears the form when its own submission succeeds", async () => {

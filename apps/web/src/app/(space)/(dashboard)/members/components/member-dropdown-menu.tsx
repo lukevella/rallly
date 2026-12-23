@@ -11,10 +11,7 @@ import {
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
 import { MoreHorizontalIcon, ShieldIcon, UserIcon, XIcon } from "lucide-react";
-import {
-  changeMemberRoleAction,
-  removeMemberAction,
-} from "@/features/space/member/actions";
+import { changeMemberRoleAction } from "@/features/space/member/actions";
 import type {
   MemberContentSummary,
   MemberDTO,
@@ -40,7 +37,6 @@ export function MemberDropdownMenu({
 }) {
   const removeMemberDialog = useDialog();
   const { t } = useTranslation();
-  const removeMember = useSafeAction(removeMemberAction);
   const changeMemberRole = useSafeAction(changeMemberRoleAction);
 
   const handleRoleChange = async (newRole: MemberRole) => {
@@ -108,40 +104,10 @@ export function MemberDropdownMenu({
       </DropdownMenu>
       <RemoveMemberDialog
         {...removeMemberDialog.dialogProps}
+        memberId={member.id}
         memberName={member.name}
         summary={contentSummary}
         recipients={recipients}
-        pending={removeMember.isPending}
-        onConfirm={async (content) => {
-          // Handled at the call site, not in hook callbacks: the members
-          // page refresh removes this row, and hook callbacks do not run
-          // after unmount.
-          let result: Awaited<ReturnType<typeof removeMember.executeOrThrow>>;
-          try {
-            result = await removeMember.executeOrThrow({
-              memberId: member.id,
-              content,
-            });
-          } catch {
-            // useSafeAction reports the error.
-            return;
-          }
-          if (result && !result.ok) {
-            toast.error(
-              t("removeMemberRecipientUnavailable", {
-                defaultValue:
-                  "The member you chose can no longer receive this content. Choose someone else.",
-              }),
-            );
-            return;
-          }
-          removeMemberDialog.dismiss();
-          toast.success(
-            t("removeMemberSuccess", {
-              defaultValue: "Member removed successfully",
-            }),
-          );
-        }}
       />
     </>
   );

@@ -59,6 +59,9 @@ import type {
 /** No live poll has this id, or the caller cannot reach it. */
 export class PollNotFoundError extends Data.TaggedError("PollNotFoundError") {}
 
+/** The poll was scheduled, rebooked or reopened since the caller saw it. */
+export class PollChangedError extends Data.TaggedError("PollChangedError") {}
+
 /**
  * The poll names a conferencing provider the account that mints its meeting
  * has not connected: a stale form after a disconnect in another tab.
@@ -1935,13 +1938,17 @@ export const closeManagedPoll = Effect.fn("poll.closeManagedPoll")(function* ({
  * Reopens a closed or scheduled poll. A scheduled poll's event is canceled
  * and, when `notifyParticipants` is set, its attendees are emailed. The
  * caller proves admin access to the poll; `user` is the member reopening it.
+ * `eventId` is the event the member saw, left out for a closed poll: another
+ * admin may have booked or reopened the poll since.
  */
 export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
   pollId,
+  eventId,
   user,
   notifyParticipants,
 }: {
   pollId: string;
+  eventId?: string | null;
   user: { id: string; name: string; email: string };
   notifyParticipants: boolean;
 }) {
@@ -1968,6 +1975,15 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
           },
         }),
       );
+
+      const isScheduled = target?.status === "scheduled";
+      if (
+        eventId === undefined
+          ? isScheduled
+          : !isScheduled || target.scheduledEventId !== eventId
+      ) {
+        return yield* new PollChangedError();
+      }
 
       if (target?.userId && target.status !== "open") {
         const capacity = yield* checkOpenPollCapacity({

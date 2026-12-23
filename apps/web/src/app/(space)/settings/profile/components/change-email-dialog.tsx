@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   DialogTrigger,
   useDialog,
@@ -148,6 +149,7 @@ function RequestEmailChangeForm({
           />
         </FieldGroup>
 
+        <DialogPending when={formState.isSubmitting} />
         <DialogFooter>
           <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
@@ -338,6 +340,7 @@ function VerifyEmailChangeForm({
           />
         </FieldGroup>
 
+        <DialogPending when={formState.isSubmitting} />
         <DialogFooter>
           <Button type="button" onClick={onBack}>
             <Trans i18nKey="back" defaults="Back" />

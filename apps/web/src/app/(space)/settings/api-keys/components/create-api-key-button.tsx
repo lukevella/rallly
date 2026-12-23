@@ -9,6 +9,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
@@ -186,6 +187,7 @@ export function CreateApiKeyButton() {
                       )}
                     />
                   </div>
+                  <DialogPending when={createApiKey.isPending} />
                   <DialogFooter>
                     <Button
                       variant="primary"

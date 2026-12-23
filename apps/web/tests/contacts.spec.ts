@@ -573,7 +573,7 @@ test.describe("Deleting contacts in bulk", () => {
       .click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await page
-      .getByRole("dialog")
+      .getByRole("alertdialog")
       .getByRole("button", { name: "Delete" })
       .click();
 

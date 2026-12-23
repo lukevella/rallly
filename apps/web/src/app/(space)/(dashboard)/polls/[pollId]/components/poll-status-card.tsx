@@ -105,7 +105,7 @@ export function PollStatusCard({
             />
           </AlertDescription>
           <AlertAction className="flex gap-2">
-            <ReopenScheduledButton pollId={pollId} />
+            <ReopenScheduledButton pollId={pollId} eventId={event.id} />
             <AddToCalendarButton eventId={event.id} />
           </AlertAction>
         </Alert>
@@ -170,7 +170,13 @@ function ReopenButton({ pollId }: { pollId: string }) {
   );
 }
 
-function ReopenScheduledButton({ pollId }: { pollId: string }) {
+function ReopenScheduledButton({
+  pollId,
+  eventId,
+}: {
+  pollId: string;
+  eventId: string;
+}) {
   const dialog = useDialog();
   return (
     <>
@@ -178,7 +184,11 @@ function ReopenScheduledButton({ pollId }: { pollId: string }) {
         <PlayIcon data-icon="inline-start" aria-hidden="true" />
         <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
       </Button>
-      <ReopenScheduledPollDialog pollId={pollId} {...dialog.dialogProps} />
+      <ReopenScheduledPollDialog
+        pollId={pollId}
+        eventId={eventId}
+        {...dialog.dialogProps}
+      />
     </>
   );
 }

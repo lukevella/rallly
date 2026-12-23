@@ -1,16 +1,16 @@
 "use client";
 
-import { Button } from "@rallly/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  useDialog,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,9 +37,10 @@ export function ContactGroupActions({
   const deleteDialog = useDialog();
   const deleteGroup = useSafeAction(deleteContactGroupAction);
 
-  // Handled at the call site, not in hook callbacks: deleting the group can
-  // unmount this component before the hook's callbacks run.
+  // Settled at the call site, not in a hook callback: deleting the group can
+  // unmount this component before a hook callback would run.
   const handleDelete = async () => {
+    const id = toast.loading(<Trans i18nKey="loading" defaults="Loading..." />);
     try {
       const result = await deleteGroup.executeOrThrow({
         spaceId,
@@ -50,16 +51,17 @@ export function ContactGroupActions({
           t("contactGroupSpaceChanged", {
             defaultValue: "You switched to another space. Nothing was changed.",
           }),
+          { id },
         );
         return;
       }
       toast.success(
         t("contactGroupDeleted", { defaultValue: "Group deleted" }),
+        { id },
       );
     } catch {
       // useSafeAction reports the error
-    } finally {
-      deleteDialog.dismiss();
+      toast.dismiss(id);
     }
   };
 
@@ -96,34 +98,34 @@ export function ContactGroupActions({
         spaceId={spaceId}
         group={group}
       />
-      <Dialog {...deleteDialog.dialogProps}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>
+      <AlertDialog {...deleteDialog.dialogProps}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
               <Trans i18nKey="deleteContactGroup" defaults="Delete group" />
-            </DialogTitle>
-            <DialogDescription>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
               <Trans
                 i18nKey="deleteContactGroupConfirmation"
                 defaults="Delete {group}? The people in it stay in this space's contacts."
                 values={{ group: group.name }}
               />
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button />}>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
-            <Button
-              variant="destructive"
-              loading={deleteGroup.isPending}
+            </AlertDialogClose>
+            <AlertDialogClose
+              render={<Button variant="destructive" />}
+              disabled={deleteGroup.isPending}
               onClick={handleDelete}
             >
               <Trans i18nKey="delete" defaults="Delete" />
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogClose>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
