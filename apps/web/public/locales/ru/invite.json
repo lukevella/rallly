@@ -14,6 +14,7 @@
   "actionErrorNotFound": "Ресурс не найден",
   "actionErrorPayloadTooLarge": "Загруженный вами файл слишком большой. Пожалуйста, попробуйте меньший файл.",
   "actionErrorPaymentRequired": "Вам необходимо улучшить план, чтобы выполнить это действие",
+  "actionErrorPollChanged": "Этот опрос изменился с тех пор, как вы его открыли. Проверьте его и попробуйте снова.",
   "actionErrorServiceUnavailable": "Сервис, необходимый для выполнения этого действия, недоступен",
   "actionErrorTooManyRequests": "Вы отправляете слишком много запросов",
   "actionErrorUnauthorized": "Вы не авторизованы для выполнения этого действия",
