@@ -50,6 +50,8 @@ export function ReopenScheduledPollDialog({
       showOpenPollLimit("reopen", refusal.usage);
       return;
     }
+    // Opened again meanwhile, it would ask about an event that is gone.
+    props.onOpenChange?.(false);
     if (res.ok && res.notificationsFailed) {
       toast.error(
         t("reopenScheduledPollNotifyFailed", {
