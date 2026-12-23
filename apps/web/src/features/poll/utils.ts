@@ -48,7 +48,7 @@ export function filterCommentsForViewer({
 }
 
 /**
- * When participants see each other's responses, from the stored pair of
+ * When participants see each option's votes, from the stored pair of
  * columns. `hideScores` decides whether they are hidden at all, because code
  * from before `resultsVisibility` writes only that column.
  */

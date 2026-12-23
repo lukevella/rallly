@@ -205,7 +205,7 @@ const pollSettingsFields = {
   }),
   resultsVisibility: resultsVisibilitySchema.optional().meta({
     description:
-      "When participants can see each other's responses: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, and comments are turned off. Defaults to `always`.",
+      "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, and comments are turned off. Defaults to `always`.",
     example: "afterResponse",
   }),
   hideScores: z.boolean().optional().meta({
@@ -525,7 +525,7 @@ const pollSchema = z
     }),
     resultsVisibility: resultsVisibilitySchema.meta({
       description:
-        "When participants can see each other's responses: `always`, `afterResponse` (once they have responded themselves) or `never`",
+        "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`",
       example: "always",
     }),
     hideScores: z.boolean().meta({

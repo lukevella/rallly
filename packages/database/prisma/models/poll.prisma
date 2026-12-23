@@ -29,7 +29,7 @@ enum PollClosedReason {
   @@map("poll_closed_reason")
 }
 
-/// When participants can see each other's responses.
+/// When participants can see how many votes each option has.
 enum ResultsVisibility {
   always
   afterResponse

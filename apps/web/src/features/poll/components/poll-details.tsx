@@ -146,7 +146,7 @@ export function PollDetails({
         description={
           <Trans
             i18nKey="resultsShownAfterRespondingDescription"
-            defaults="Participants see other people's responses once they have responded."
+            defaults="Participants see how many votes each option has once they have responded."
           />
         }
       />

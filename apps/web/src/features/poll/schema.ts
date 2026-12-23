@@ -121,7 +121,7 @@ const pollDescriptionInput = z
   .transform(collapseNewlines)
   .optional();
 
-/** When participants can see each other's responses. */
+/** When participants can see how many votes each option has. */
 export const resultsVisibilitySchema = z.enum([
   "always",
   "afterResponse",

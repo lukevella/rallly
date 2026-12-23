@@ -205,7 +205,7 @@
               "afterResponse",
               "never"
             ],
-            "description": "When participants can see each other's responses: `always`, `afterResponse` (once they have responded themselves) or `never`",
+            "description": "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`",
             "example": "always"
           },
           "hideScores": {
@@ -546,7 +546,7 @@
             "type": "boolean"
           },
           "resultsVisibility": {
-            "description": "When participants can see each other's responses: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, and comments are turned off. Defaults to `always`.",
+            "description": "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, and comments are turned off. Defaults to `always`.",
             "example": "afterResponse",
             "type": "string",
             "enum": [
@@ -742,7 +742,7 @@
             "type": "boolean"
           },
           "resultsVisibility": {
-            "description": "When participants can see each other's responses: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, and comments are turned off. Defaults to `always`.",
+            "description": "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, and comments are turned off. Defaults to `always`.",
             "example": "afterResponse",
             "type": "string",
             "enum": [
