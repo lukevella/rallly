@@ -28,12 +28,12 @@ import {
 import type { OpenPollUsage } from "@/features/poll/limit/types";
 import type { ResultsVisibility } from "@/features/poll/schema";
 import {
-  applyResultsVisibility,
   getLegacyDateOptionFixes,
   getResultsVisibility,
   normalizeEmail,
   resolveEditEntryTimeZone,
   resolveEditedPollZones,
+  resolveHideParticipants,
   resolveResultsVisibilityInput,
   toCreatedPollTimes,
   toResultsVisibilityColumns,
@@ -224,11 +224,11 @@ export const createPoll = Effect.fn("poll.createPoll")(function* ({
             floating: false,
             requireParticipantEmail,
             ...toResultsVisibilityColumns(resultsVisibility),
-            ...applyResultsVisibility({
+            hideParticipants: resolveHideParticipants({
               resultsVisibility,
               hideParticipants,
-              disableComments,
             }),
+            disableComments,
             allowTentativeVotes,
             userId,
             spaceId,
@@ -968,11 +968,11 @@ export const createPollFromForm = Effect.fn("poll.createPollFromForm")(
               },
               allowTentativeVotes: input.allowTentativeVotes,
               ...toResultsVisibilityColumns(resultsVisibility),
-              ...applyResultsVisibility({
+              hideParticipants: resolveHideParticipants({
                 resultsVisibility,
                 hideParticipants: input.hideParticipants,
-                disableComments: input.disableComments,
               }),
+              disableComments: input.disableComments,
               requireParticipantEmail: input.requireParticipantEmail,
               recoveryEmail:
                 isGuest && input.recoveryEmail
@@ -1109,18 +1109,18 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
         hideScores: input.hideScores,
         current: priorVisibility,
       });
-      // Leaving "never" keeps names hidden and comments off unless this edit
-      // changes them, even when older code stored the flags as false.
-      const inForce = applyResultsVisibility({
-        resultsVisibility: priorVisibility,
-        hideParticipants: undefined,
-        disableComments: undefined,
-      });
-      const { hideParticipants, disableComments } = applyResultsVisibility({
+      // Leaving "never" keeps names hidden unless this edit changes that, even
+      // when older code stored the flag as false.
+      const hideParticipants = resolveHideParticipants({
         resultsVisibility: nextVisibility ?? priorVisibility,
-        hideParticipants: input.hideParticipants ?? inForce.hideParticipants,
-        disableComments: input.disableComments ?? inForce.disableComments,
+        hideParticipants:
+          input.hideParticipants ??
+          resolveHideParticipants({
+            resultsVisibility: priorVisibility,
+            hideParticipants: undefined,
+          }),
       });
+      const { disableComments } = input;
 
       const entryTimeZone = resolveEditEntryTimeZone({
         priorTimeZone: prior.timeZone,
@@ -2211,11 +2211,11 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
             requireParticipantEmail: poll.requireParticipantEmail,
             description: poll.description,
             ...toResultsVisibilityColumns(resultsVisibility),
-            ...applyResultsVisibility({
+            hideParticipants: resolveHideParticipants({
               resultsVisibility,
               hideParticipants: poll.hideParticipants,
-              disableComments: poll.disableComments,
             }),
+            disableComments: poll.disableComments,
             allowTentativeVotes: poll.allowTentativeVotes,
             kind: poll.kind,
             options: {

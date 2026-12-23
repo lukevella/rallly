@@ -2762,7 +2762,7 @@ describe("API v1 - /polls", () => {
         resultsVisibility: "never",
         hideScores: true,
         hideParticipants: true,
-        disableComments: true,
+        disableComments: false,
       });
     });
 

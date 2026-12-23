@@ -97,23 +97,18 @@ export function toResultsVisibilityColumns(
 }
 
 /**
- * The settings that would reveal other participants, as they take effect.
- * "never" forces names hidden and comments off. Applied to reads as well as
- * writes, because code from before "never" existed can still store them as
- * false.
+ * Whether names are hidden, as it takes effect: "never" always hides them.
+ * Applied to reads as well as writes, because code from before "never"
+ * existed can still store the setting as false.
  */
-export function applyResultsVisibility<T extends boolean | undefined>({
+export function resolveHideParticipants<T extends boolean | undefined>({
   resultsVisibility,
   hideParticipants,
-  disableComments,
 }: {
   resultsVisibility: ResultsVisibility;
   hideParticipants: T;
-  disableComments: T;
-}): { hideParticipants: T | true; disableComments: T | true } {
-  return resultsVisibility === "never"
-    ? { hideParticipants: true, disableComments: true }
-    : { hideParticipants, disableComments };
+}): T | true {
+  return resultsVisibility === "never" ? true : hideParticipants;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

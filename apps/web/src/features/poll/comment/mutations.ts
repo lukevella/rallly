@@ -3,8 +3,6 @@ import "server-only";
 import { Data, Effect } from "effect";
 import { MAX_COMMENT_AUTHOR_NAME_LENGTH } from "@/features/poll/constants";
 import { revalidatePollPages } from "@/features/poll/mutations";
-import type { ResultsVisibility } from "@/features/poll/schema";
-import { getResultsVisibility } from "@/features/poll/utils";
 import { query, transaction, txQuery } from "@/lib/effect/db";
 
 type CommentRefusal = "notFound" | "disabled";
@@ -72,12 +70,9 @@ export const addComment = Effect.fn("poll.comment.addComment")(
             {
               deleted: boolean;
               disable_comments: boolean;
-              hide_scores: boolean;
-              results_visibility: ResultsVisibility;
             }[]
           >`
-            SELECT deleted, disable_comments, hide_scores, results_visibility
-            FROM polls WHERE id = ${pollId} FOR UPDATE
+            SELECT deleted, disable_comments FROM polls WHERE id = ${pollId} FOR UPDATE
           `,
         );
 
@@ -87,13 +82,7 @@ export const addComment = Effect.fn("poll.comment.addComment")(
 
         // The comment UI is hidden when the host turns comments off, but
         // the setting is only real if the mutation enforces it too.
-        if (
-          lockedPoll.disable_comments ||
-          getResultsVisibility({
-            hideScores: lockedPoll.hide_scores,
-            resultsVisibility: lockedPoll.results_visibility,
-          }) === "never"
-        ) {
+        if (lockedPoll.disable_comments) {
           return yield* new CommentRefusedError({ reason: "disabled" });
         }
 

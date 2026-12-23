@@ -135,21 +135,24 @@ describe("PollSettingsForm show results setting", () => {
     expect(billing.showPayWall).not.toHaveBeenCalled();
   });
 
-  it("locks names hidden and comments off while results are never shown", async () => {
+  it("offers to hide names only while results can be shown", async () => {
     const user = userEvent.setup();
     render(<TestForm enableComments={true} />);
     const trigger = screen.getByRole("combobox", { name: /show results/i });
+    const queryNames = () =>
+      screen.queryByRole("switch", { name: /hide participant names/i });
+    expect(queryNames()).toBeInTheDocument();
+
     await user.click(trigger);
     await user.click(await screen.findByRole("option", { name: "Never" }));
-
-    const names = screen.getByRole("switch", {
-      name: /hide participant names/i,
-    });
+    expect(queryNames()).not.toBeInTheDocument();
     const comments = screen.getByRole("switch", { name: /comments/i });
-    expect(names).toBeChecked();
-    expect(names).toBeDisabled();
-    expect(comments).not.toBeChecked();
-    expect(comments).toBeDisabled();
+    expect(comments).toBeChecked();
+    expect(comments).toBeEnabled();
+
+    await user.click(trigger);
+    await user.click(await screen.findByRole("option", { name: "Always" }));
+    expect(queryNames()).not.toBeChecked();
   });
 });
 

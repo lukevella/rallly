@@ -37,8 +37,8 @@ import { createPoll, deletePoll } from "@/features/poll/mutations";
 import { schedulePoll } from "@/features/poll/schedule/mutations";
 import type { ResultsVisibility } from "@/features/poll/schema";
 import {
-  applyResultsVisibility,
   getResultsVisibility,
+  resolveHideParticipants,
   resolveResultsVisibilityInput,
   toAvailabilitySpans,
   toResultsVisibilityColumns,
@@ -158,11 +158,6 @@ function toPollResponseBody(poll: {
   // The settings in force: code from before "never" can leave the stored
   // columns disagreeing with it.
   const resultsVisibility = getResultsVisibility(poll);
-  const { hideParticipants, disableComments } = applyResultsVisibility({
-    resultsVisibility,
-    hideParticipants: poll.hideParticipants,
-    disableComments: poll.disableComments,
-  });
 
   return {
     data: {
@@ -187,9 +182,12 @@ function toPollResponseBody(poll: {
           }
         : null,
       requireEmail: poll.requireParticipantEmail,
-      hideParticipants,
+      hideParticipants: resolveHideParticipants({
+        resultsVisibility,
+        hideParticipants: poll.hideParticipants,
+      }),
       ...toResultsVisibilityColumns(resultsVisibility),
-      disableComments,
+      disableComments: poll.disableComments,
       allowTentativeVotes: poll.allowTentativeVotes,
       participantCount: poll.participantCount,
       options: poll.options.map((option) =>

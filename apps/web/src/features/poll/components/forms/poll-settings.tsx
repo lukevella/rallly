@@ -87,8 +87,7 @@ export const PollSettingsForm = ({
 }>) => {
   const form = useFormContext<PollSettingsFormData>();
   const isFree = useIsFree();
-  // Participants then learn nothing about each other, so the settings that
-  // would name them have no effect.
+  // Names are then always hidden, so there is nothing to choose.
   const resultsNeverShown = form.watch("resultsVisibility") === "never";
 
   return (
@@ -144,23 +143,15 @@ export const PollSettingsForm = ({
                     <Trans i18nKey="commentsSettingTitle" defaults="Comments" />
                   </FieldLabel>
                   <FieldDescription>
-                    {resultsNeverShown ? (
-                      <Trans
-                        i18nKey="commentsResultsNeverShown"
-                        defaults="Comments stay off while results are never shown, because they reveal who else was asked."
-                      />
-                    ) : (
-                      <Trans
-                        i18nKey="commentsSettingDescription"
-                        defaults="Allow participants to post public comments on the poll."
-                      />
-                    )}
+                    <Trans
+                      i18nKey="commentsSettingDescription"
+                      defaults="Allow participants to post public comments on the poll."
+                    />
                   </FieldDescription>
                 </FieldContent>
                 <Switch
                   id="enable-comments"
-                  disabled={resultsNeverShown}
-                  checked={!!field.value && !resultsNeverShown}
+                  checked={!!field.value}
                   onCheckedChange={(checked) => {
                     field.onChange(checked);
                     posthog?.capture("poll_settings:comments_toggle_click", {
@@ -343,53 +334,47 @@ export const PollSettingsForm = ({
                   </Field>
                 )}
               />
-              <FormField
-                control={form.control}
-                name="hideParticipants"
-                render={({ field }) => (
-                  <Field orientation="horizontal">
-                    <SettingIcon>
-                      <VenetianMaskIcon />
-                    </SettingIcon>
-                    <FieldContent>
-                      <FieldLabel htmlFor="hide-participants">
-                        <Trans
-                          i18nKey="hideParticipantsTitle"
-                          defaults="Hide participant names"
-                        />
-                      </FieldLabel>
-                      <FieldDescription>
-                        {resultsNeverShown ? (
+              {resultsNeverShown ? null : (
+                <FormField
+                  control={form.control}
+                  name="hideParticipants"
+                  render={({ field }) => (
+                    <Field orientation="horizontal">
+                      <SettingIcon>
+                        <VenetianMaskIcon />
+                      </SettingIcon>
+                      <FieldContent>
+                        <FieldLabel htmlFor="hide-participants">
                           <Trans
-                            i18nKey="hideParticipantsResultsNeverShown"
-                            defaults="Names stay hidden while results are never shown."
+                            i18nKey="hideParticipantsTitle"
+                            defaults="Hide participant names"
                           />
-                        ) : (
+                        </FieldLabel>
+                        <FieldDescription>
                           <Trans
                             i18nKey="hideParticipantsDescription"
                             defaults="Participants will not be able to see the names of other respondents."
                           />
-                        )}
-                      </FieldDescription>
-                    </FieldContent>
-                    <Switch
-                      id="hide-participants"
-                      disabled={resultsNeverShown}
-                      checked={!!field.value || resultsNeverShown}
-                      onCheckedChange={(checked) => {
-                        if (checked && isFree) {
-                          showPayWall({
-                            from: "poll-settings",
-                            setting: "hideParticipants",
-                          });
-                        } else {
-                          field.onChange(checked);
-                        }
-                      }}
-                    />
-                  </Field>
-                )}
-              />
+                        </FieldDescription>
+                      </FieldContent>
+                      <Switch
+                        id="hide-participants"
+                        checked={!!field.value}
+                        onCheckedChange={(checked) => {
+                          if (checked && isFree) {
+                            showPayWall({
+                              from: "poll-settings",
+                              setting: "hideParticipants",
+                            });
+                          } else {
+                            field.onChange(checked);
+                          }
+                        }}
+                      />
+                    </Field>
+                  )}
+                />
+              )}
             </FieldGroup>
           </FieldSet>
         </div>

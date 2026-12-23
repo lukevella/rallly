@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyResultsVisibility,
   bestOptionIds,
   convertWallTimes,
   filterCommentsForViewer,
@@ -16,6 +15,7 @@ import {
   pollEventProperties,
   rankOptionsByPopularity,
   resolveEditedPollZones,
+  resolveHideParticipants,
   resolvePollViewTimeZone,
   resolveResultsVisibilityInput,
   summarizeNotifySelection,
@@ -107,14 +107,19 @@ describe("results visibility", () => {
     ).toBe("always");
   });
 
-  it("forces names hidden and comments off when results are never shown", () => {
-    const sent = { hideParticipants: false, disableComments: false };
+  it("always hides names when results are never shown", () => {
     expect(
-      applyResultsVisibility({ resultsVisibility: "never", ...sent }),
-    ).toEqual({ hideParticipants: true, disableComments: true });
+      resolveHideParticipants({
+        resultsVisibility: "never",
+        hideParticipants: false,
+      }),
+    ).toBe(true);
     expect(
-      applyResultsVisibility({ resultsVisibility: "afterResponse", ...sent }),
-    ).toEqual(sent);
+      resolveHideParticipants({
+        resultsVisibility: "afterResponse",
+        hideParticipants: false,
+      }),
+    ).toBe(false);
   });
 });
 

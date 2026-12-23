@@ -110,13 +110,16 @@ test.describe("show results setting", () => {
       resultsVisibility: "never",
       hideScores: true,
       hideParticipants: true,
-      disableComments: true,
+      disableComments: false,
     };
 
     await loginWithEmail(page, { email: HOST_EMAIL });
     await page.goto(`/poll/${pollId}/edit`);
     await page.getByRole("combobox", { name: "Show results" }).click();
     await page.getByRole("option", { name: "Never" }).click();
+    await expect(
+      page.getByRole("switch", { name: "Hide participant names" }),
+    ).toHaveCount(0);
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page).toHaveURL(new RegExp(`${pollId}$`));
     expect(await readSettings()).toEqual(fullyHidden);
@@ -196,7 +199,8 @@ test.describe("show results setting", () => {
     ).toBeVisible();
     await expect(
       invitePage.getByRole("button", { name: "Comments" }),
-    ).toHaveCount(0);
+    ).toBeVisible();
+    // Names are hidden, so other people's comments are not sent.
     expect(await invitePage.content()).not.toContain("Works for my team");
 
     await page.getByRole("button", { name: "Save changes" }).click();
@@ -210,12 +214,12 @@ test.describe("show results setting", () => {
       resultsVisibility: "never",
       hideScores: true,
       hideParticipants: true,
-      disableComments: true,
+      disableComments: false,
       requireParticipantEmail: true,
     });
   });
 
-  test("leaving never does not reveal names or comments by itself", async () => {
+  test("leaving never does not reveal names by itself", async () => {
     const { user, space } = await createProHost();
     // The flags as code from before the setting could have stored them.
     const { id: pollId } = await prisma.poll.create({
@@ -255,7 +259,7 @@ test.describe("show results setting", () => {
       resultsVisibility: "always",
       hideScores: false,
       hideParticipants: true,
-      disableComments: true,
+      disableComments: false,
     });
   });
 });

@@ -16,8 +16,8 @@ import type {
   PollUnavailableReason,
 } from "@/features/poll/types";
 import {
-  applyResultsVisibility,
   getResultsVisibility,
+  resolveHideParticipants,
 } from "@/features/poll/utils";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type {
@@ -900,10 +900,9 @@ export async function getPollWithAvailability({
   const details = {
     ...pollFields,
     resultsVisibility,
-    ...applyResultsVisibility({
+    hideParticipants: resolveHideParticipants({
       resultsVisibility,
       hideParticipants: pollFields.hideParticipants,
-      disableComments: pollFields.disableComments,
     }),
     conferencing: parsePollConferencing(conferencing, { pollId: poll.id }),
     user: user ? { id: user.id, name: user.name, image: user.image } : null,
