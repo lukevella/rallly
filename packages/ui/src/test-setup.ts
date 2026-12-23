@@ -8,11 +8,11 @@ HTMLElement.prototype.hidePopover = function () {
   openPopovers.delete(this);
 };
 const matches = Element.prototype.matches;
-Element.prototype.matches = function (selector: string) {
+Element.prototype.matches = function (this: Element, selector: string) {
   return selector === ":popover-open"
     ? openPopovers.has(this)
     : matches.call(this, selector);
-};
+} as typeof matches;
 Element.prototype.getAnimations = () => [];
 Element.prototype.checkVisibility = () => true;
 document.head.append(
