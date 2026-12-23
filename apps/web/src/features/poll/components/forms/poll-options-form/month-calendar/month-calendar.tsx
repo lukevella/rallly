@@ -515,8 +515,9 @@ const MonthCalendar: React.FunctionComponent<DateTimePickerProps> = ({
                                           startTime: option.start.substring(
                                             option.start.indexOf("T"),
                                           ),
-                                          endTime: option.end.substring(
-                                            option.end.indexOf("T"),
+                                          minutes: wallTimeDiffInMinutes(
+                                            option.start,
+                                            option.end,
                                           ),
                                         };
                                       },
@@ -532,7 +533,7 @@ const MonthCalendar: React.FunctionComponent<DateTimePickerProps> = ({
                                             start: start,
                                             end: addMinutesToWallTime(
                                               start,
-                                              slotDuration,
+                                              time.minutes,
                                             ),
                                           });
                                         });

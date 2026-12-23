@@ -68,3 +68,40 @@ describe("MonthCalendar delete date", () => {
     expect(onChange).toHaveBeenCalledWith([slot("2026-12-24")]);
   });
 });
+
+describe("MonthCalendar apply to all dates", () => {
+  const timeSlot = (start: string, end: string): DateTimeOption => ({
+    type: "timeSlot",
+    start,
+    end,
+  });
+
+  it("copies each slot with its own duration", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Harness
+        options={[
+          timeSlot("2026-12-24T14:00:00", "2026-12-24T16:00:00"),
+          timeSlot("2026-12-24T15:00:00", "2026-12-24T15:30:00"),
+          timeSlot("2026-12-24T23:00:00", "2026-12-25T01:00:00"),
+          slot("2026-12-31"),
+        ]}
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(screen.getAllByLabelText("More options")[0]);
+    await user.click(await screen.findByText("Apply to all dates"));
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith([
+      timeSlot("2026-12-24T14:00:00", "2026-12-24T16:00:00"),
+      timeSlot("2026-12-24T15:00:00", "2026-12-24T15:30:00"),
+      timeSlot("2026-12-24T23:00:00", "2026-12-25T01:00:00"),
+      timeSlot("2026-12-31T14:00:00", "2026-12-31T16:00:00"),
+      timeSlot("2026-12-31T15:00:00", "2026-12-31T15:30:00"),
+      timeSlot("2026-12-31T23:00:00", "2027-01-01T01:00:00"),
+    ]);
+  });
+});
