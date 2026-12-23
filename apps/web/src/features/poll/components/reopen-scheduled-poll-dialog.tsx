@@ -25,8 +25,9 @@ import { useSafeAction } from "@/lib/safe-action/client";
 /** Reopens a scheduled poll, which cancels its event. */
 export function ReopenScheduledPollDialog({
   pollId,
+  eventId,
   ...props
-}: AlertDialogProps & { pollId: string }) {
+}: AlertDialogProps & { pollId: string; eventId: string | null }) {
   const { t } = useTranslation();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   const reopenPoll = useSafeAction(reopenPollAction);
@@ -37,7 +38,7 @@ export function ReopenScheduledPollDialog({
   const handleReopen = async () => {
     const id = toast.loading(<Trans i18nKey="loading" defaults="Loading..." />);
     const res = await reopenPoll
-      .executeOrThrow({ pollId, notifyParticipants })
+      .executeOrThrow({ pollId, eventId, notifyParticipants })
       // useSafeAction reports the error
       .catch(() => null);
     if (!res) {
@@ -50,9 +51,19 @@ export function ReopenScheduledPollDialog({
       showOpenPollLimit("reopen", refusal.usage);
       return;
     }
+    if (!res.ok) {
+      toast.error(
+        t("reopenScheduledPollChanged", {
+          defaultValue:
+            "This poll was changed since you opened it. Check it and try again.",
+        }),
+        { id },
+      );
+      return;
+    }
     // Opened again meanwhile, it would ask about an event that is gone.
     props.onOpenChange?.(false);
-    if (res.ok && res.notificationsFailed) {
+    if (res.notificationsFailed) {
       toast.error(
         t("reopenScheduledPollNotifyFailed", {
           defaultValue:

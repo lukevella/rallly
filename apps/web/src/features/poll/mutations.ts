@@ -1935,13 +1935,17 @@ export const closeManagedPoll = Effect.fn("poll.closeManagedPoll")(function* ({
  * Reopens a closed or scheduled poll. A scheduled poll's event is canceled
  * and, when `notifyParticipants` is set, its attendees are emailed. The
  * caller proves admin access to the poll; `user` is the member reopening it.
+ * With an `eventId`, only the booking of that event is undone: another admin
+ * may have reopened or rebooked the poll since the member saw it.
  */
 export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
   pollId,
+  eventId,
   user,
   notifyParticipants,
 }: {
   pollId: string;
+  eventId?: string | null;
   user: { id: string; name: string; email: string };
   notifyParticipants: boolean;
 }) {
@@ -1969,6 +1973,18 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
         }),
       );
 
+      if (
+        eventId !== undefined &&
+        (target?.status !== "scheduled" || target.scheduledEventId !== eventId)
+      ) {
+        return {
+          refusal: { code: "SCHEDULED_EVENT_CHANGED" as const },
+          reopened: false,
+          canceledEventId: null,
+          organizer: null,
+        };
+      }
+
       if (target?.userId && target.status !== "open") {
         const capacity = yield* checkOpenPollCapacity({
           userId: target.userId,
@@ -1976,7 +1992,10 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
         });
         if (!capacity.ok) {
           return {
-            refusal: capacity.usage,
+            refusal: {
+              code: "OPEN_POLL_LIMIT_REACHED" as const,
+              usage: capacity.usage,
+            },
             reopened: false,
             canceledEventId: null,
             organizer: null,
@@ -2074,10 +2093,7 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
   }
 
   if (refusal) {
-    return {
-      ok: false as const,
-      error: { code: "OPEN_POLL_LIMIT_REACHED" as const, usage: refusal },
-    };
+    return { ok: false as const, error: refusal };
   }
 
   return { ok: true as const, canceledEventId, notificationsFailed };
