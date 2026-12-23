@@ -14,6 +14,7 @@
   "actionErrorNotFound": "Ressursen ble ikke funnet",
   "actionErrorPayloadTooLarge": "Filen du lastet opp er for stor. Prøv en mindre fil.",
   "actionErrorPaymentRequired": "Du må oppgradere for å kunne utføre denne handlingen",
+  "actionErrorPollChanged": "Denne avstemningen ble endret etter at du åpnet den. Kontroller den og prøv igjen.",
   "actionErrorServiceUnavailable": "Tjenesten som trengs for å utføre denne handlingen er ikke tilgjengelig",
   "actionErrorTooManyRequests": "Du sender for mange forespørsler",
   "actionErrorUnauthorized": "Du er ikke autorisert til å utføre denne handlingen",

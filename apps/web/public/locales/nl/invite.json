@@ -14,6 +14,7 @@
   "actionErrorNotFound": "Het bestand is niet gevonden",
   "actionErrorPayloadTooLarge": "Het bestand dat je hebt geüpload is te groot. Probeer een kleiner bestand.",
   "actionErrorPaymentRequired": "Je moet upgraden om deze actie uit te voeren",
+  "actionErrorPollChanged": "Deze poll is gewijzigd sinds je deze hebt geopend. Controleer de poll en probeer het opnieuw.",
   "actionErrorServiceUnavailable": "De service die nodig is om deze actie uit te voeren is niet beschikbaar",
   "actionErrorTooManyRequests": "Er zijn te veel aanvragen gedaan",
   "actionErrorUnauthorized": "Je bent niet bevoegd om deze actie uit te voeren",

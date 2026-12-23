@@ -14,6 +14,7 @@
   "actionErrorNotFound": "Resursen hittades inte",
   "actionErrorPayloadTooLarge": "Filen du laddade upp är för stor. Försök med en mindre fil.",
   "actionErrorPaymentRequired": "Du måste uppgradera för att utföra denna åtgärd",
+  "actionErrorPollChanged": "Den här förfrågan har ändrats sedan du öppnade den. Kontrollera den och försök igen.",
   "actionErrorServiceUnavailable": "Tjänsten som krävs för att utföra denna åtgärd är inte tillgänglig",
   "actionErrorTooManyRequests": "Du gör för många förfrågningar",
   "actionErrorUnauthorized": "Du är inte behörig att utföra denna åtgärd",

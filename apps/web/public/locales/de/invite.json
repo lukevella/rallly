@@ -14,6 +14,7 @@
   "actionErrorNotFound": "Die Ressource wurde nicht gefunden",
   "actionErrorPayloadTooLarge": "Die hochgeladene Datei ist zu groß. Bitte versuche es mit einer kleineren Datei.",
   "actionErrorPaymentRequired": "Du musst deinen Plan upgraden, um diese Aktion auszuführen",
+  "actionErrorPollChanged": "Diese Umfrage wurde geändert, seit du sie geöffnet hast. Überprüfe sie und versuche es erneut.",
   "actionErrorServiceUnavailable": "Der für diese Aktion benötigte Dienst ist nicht verfügbar",
   "actionErrorTooManyRequests": "Du sendest zu viele Anfragen",
   "actionErrorUnauthorized": "Du bist nicht berechtigt, diese Aktion auszuführen",

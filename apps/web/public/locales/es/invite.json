@@ -14,6 +14,7 @@
   "actionErrorNotFound": "El recurso no fue encontrado",
   "actionErrorPayloadTooLarge": "El archivo que subiste es demasiado grande. Por favor, intenta con un archivo más pequeño.",
   "actionErrorPaymentRequired": "Necesitas mejorar tu cuenta para realizar esta acción",
+  "actionErrorPollChanged": "Esta encuesta ha cambiado desde que la abriste. Compruébala e inténtalo de nuevo.",
   "actionErrorServiceUnavailable": "El servicio requerido para realizar esta acción no está disponible",
   "actionErrorTooManyRequests": "Estás realizando demasiadas solicitudes",
   "actionErrorUnauthorized": "No tienes autorización para realizar esta acción",

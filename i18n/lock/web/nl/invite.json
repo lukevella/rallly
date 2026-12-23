@@ -14,6 +14,7 @@
   "actionErrorNotFound": "d958c98320c696f2",
   "actionErrorPayloadTooLarge": "deadcd4c8546b28e",
   "actionErrorPaymentRequired": "82c7ee49f600a179",
+  "actionErrorPollChanged": "c106a48e4d217d77",
   "actionErrorServiceUnavailable": "2615b28ffc456d71",
   "actionErrorTooManyRequests": "6edddbc5f1fbd4b9",
   "actionErrorUnauthorized": "c3a72b784bbb66e8",

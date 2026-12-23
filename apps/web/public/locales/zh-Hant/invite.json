@@ -14,6 +14,7 @@
   "actionErrorNotFound": "找不到此資源",
   "actionErrorPayloadTooLarge": "你上傳的檔案太大。請改用較小的檔案。",
   "actionErrorPaymentRequired": "你需要升級才能執行此操作",
+  "actionErrorPollChanged": "此投票在您開啟後已有變更。請檢查後再試一次。",
   "actionErrorServiceUnavailable": "執行此操作所需的服務目前無法使用",
   "actionErrorTooManyRequests": "你的請求過於頻繁",
   "actionErrorUnauthorized": "你未獲授權執行此操作",
