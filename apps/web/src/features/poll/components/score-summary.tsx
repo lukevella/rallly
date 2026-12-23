@@ -6,7 +6,6 @@ import * as m from "motion/react-m";
 import * as React from "react";
 import { usePrevious } from "react-use";
 import { usePollScores } from "@/features/poll/components/use-poll-scores";
-import { IfScoresVisible } from "@/features/poll/components/visibility";
 
 export interface PopularityScoreProps {
   yesScore: number;
@@ -28,15 +27,13 @@ export const ConnectedScoreSummary: React.FunctionComponent<{
   const score = yes + ifNeedBe;
   const highlight = score === highScore && score > 1;
   return (
-    <IfScoresVisible>
-      <ScoreSummary
-        yesScore={yes}
-        ifNeedBeScore={ifNeedBe}
-        highScore={highScore}
-        highlight={highlight}
-        showTentative={poll.allowTentativeVotes}
-      />
-    </IfScoresVisible>
+    <ScoreSummary
+      yesScore={yes}
+      ifNeedBeScore={ifNeedBe}
+      highScore={highScore}
+      highlight={highlight}
+      showTentative={poll.allowTentativeVotes}
+    />
   );
 };
 

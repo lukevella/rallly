@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { pollConferencingSchema } from "@/features/conferencing/schema";
 import { MAX_POLL_TITLE_LENGTH } from "@/features/poll/constants";
+import { resultsVisibilitySchema } from "@/features/poll/schema";
 import {
   hasTzOffset,
   MAX_SLOT_GENERATION_DAYS,
@@ -202,8 +203,15 @@ const pollSettingsFields = {
     description: "Hide participant names from other participants",
     example: false,
   }),
+  resultsVisibility: resultsVisibilitySchema.optional().meta({
+    description:
+      "When participants can see each other's responses: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, and comments are turned off. Defaults to `always`.",
+    example: "afterResponse",
+  }),
   hideScores: z.boolean().optional().meta({
-    description: "Hide vote counts from participants",
+    description:
+      "Use `resultsVisibility` instead. `true` is the same as `afterResponse` and `false` the same as `always`. Ignored when `resultsVisibility` is sent.",
+    deprecated: true,
     example: false,
   }),
   disableComments: z.boolean().optional().meta({
@@ -243,6 +251,7 @@ const createDatePollInputSchema = z
     conferencing: pollSettingsFields.conferencing,
     requireEmail: pollSettingsFields.requireEmail,
     hideParticipants: pollSettingsFields.hideParticipants,
+    resultsVisibility: pollSettingsFields.resultsVisibility,
     hideScores: pollSettingsFields.hideScores,
     disableComments: pollSettingsFields.disableComments,
     allowTentativeVotes: pollSettingsFields.allowTentativeVotes,
@@ -265,6 +274,7 @@ const createTimePollInputSchema = z
     conferencing: pollSettingsFields.conferencing,
     requireEmail: pollSettingsFields.requireEmail,
     hideParticipants: pollSettingsFields.hideParticipants,
+    resultsVisibility: pollSettingsFields.resultsVisibility,
     hideScores: pollSettingsFields.hideScores,
     disableComments: pollSettingsFields.disableComments,
     allowTentativeVotes: pollSettingsFields.allowTentativeVotes,
@@ -513,8 +523,15 @@ const pollSchema = z
         "Whether participant names are hidden from other participants",
       example: false,
     }),
+    resultsVisibility: resultsVisibilitySchema.meta({
+      description:
+        "When participants can see each other's responses: `always`, `afterResponse` (once they have responded themselves) or `never`",
+      example: "always",
+    }),
     hideScores: z.boolean().meta({
-      description: "Whether vote counts are hidden from participants",
+      description:
+        "Use `resultsVisibility` instead. `true` when it is `afterResponse` or `never`.",
+      deprecated: true,
       example: false,
     }),
     disableComments: z.boolean().meta({

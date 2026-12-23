@@ -35,7 +35,12 @@ import { sendPollInvite } from "@/features/poll/invite/mutations";
 import { getPollInvitePath } from "@/features/poll/invite/utils";
 import { createPoll, deletePoll } from "@/features/poll/mutations";
 import { schedulePoll } from "@/features/poll/schedule/mutations";
-import { toAvailabilitySpans } from "@/features/poll/utils";
+import type { ResultsVisibility } from "@/features/poll/schema";
+import {
+  getResultsVisibility,
+  resolveResultsVisibilityInput,
+  toAvailabilitySpans,
+} from "@/features/poll/utils";
 import { getSpaceMemberByEmail } from "@/features/space/member/data";
 import type { SpaceTier } from "@/features/space/schema";
 import type { AuthorizedSpaceId } from "@/features/space/types";
@@ -136,6 +141,7 @@ function toPollResponseBody(poll: {
   requireParticipantEmail: boolean;
   hideParticipants: boolean;
   hideScores: boolean;
+  resultsVisibility: ResultsVisibility;
   disableComments: boolean;
   allowTentativeVotes: boolean;
   participantCount: number;
@@ -171,6 +177,7 @@ function toPollResponseBody(poll: {
         : null,
       requireEmail: poll.requireParticipantEmail,
       hideParticipants: poll.hideParticipants,
+      resultsVisibility: getResultsVisibility(poll),
       hideScores: poll.hideScores,
       disableComments: poll.disableComments,
       allowTentativeVotes: poll.allowTentativeVotes,
@@ -679,7 +686,8 @@ app.post(
             timeZone: poll.timeZone,
             requireParticipantEmail: input.requireEmail,
             hideParticipants: input.hideParticipants,
-            hideScores: input.hideScores,
+            hideScores: poll.hideScores,
+            resultsVisibility: getResultsVisibility(poll),
             disableComments: poll.disableComments,
             allowTentativeVotes: poll.allowTentativeVotes,
             isGuest: false,
@@ -808,7 +816,7 @@ app.post(
         conferencing,
         requireParticipantEmail: input.requireEmail,
         hideParticipants: input.hideParticipants,
-        hideScores: input.hideScores,
+        resultsVisibility: resolveResultsVisibilityInput(input),
         disableComments: input.disableComments,
         allowTentativeVotes: input.allowTentativeVotes,
         options,
@@ -886,7 +894,7 @@ app.post(
       displayTimeZone: input.displayTimeZone ?? null,
       requireParticipantEmail: input.requireEmail,
       hideParticipants: input.hideParticipants,
-      hideScores: input.hideScores,
+      resultsVisibility: resolveResultsVisibilityInput(input),
       disableComments: input.disableComments,
       allowTentativeVotes: input.allowTentativeVotes,
       options,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { pollChangeSchema } from "./schema";
 import { getPollChanges } from "./utils";
 
 const prior = {
@@ -8,7 +9,7 @@ const prior = {
   conferencing: null,
   timeZone: "Europe/London",
   hideParticipants: false,
-  hideScores: false,
+  resultsVisibility: "always" as const,
   disableComments: false,
   allowTentativeVotes: true,
   requireParticipantEmail: false,
@@ -77,14 +78,14 @@ describe("getPollChanges", () => {
         next: {
           ...unchanged,
           hideParticipants: true,
-          hideScores: true,
+          resultsVisibility: "never",
           disableComments: true,
           requireParticipantEmail: true,
         },
       }),
     ).toEqual([
+      { field: "resultsVisibility", from: "always" },
       { field: "hideParticipants", from: false },
-      { field: "hideScores", from: false },
       { field: "disableComments", from: false },
       { field: "requireParticipantEmail", from: false },
     ]);
@@ -113,12 +114,19 @@ describe("getPollChanges", () => {
         next: {
           ...unchanged,
           hideParticipants: false,
-          hideScores: false,
+          resultsVisibility: "always",
           disableComments: false,
           allowTentativeVotes: true,
           requireParticipantEmail: false,
         },
       }),
     ).toEqual([]);
+  });
+});
+
+describe("pollChangeSchema", () => {
+  it("still reads hide votes changes stored before the setting had three values", () => {
+    const stored = { field: "hideScores", from: true };
+    expect(pollChangeSchema.parse(stored)).toEqual(stored);
   });
 });

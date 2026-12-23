@@ -168,7 +168,7 @@ export const CreatePoll = ({
       conferencingLabel: "",
       view: "month",
       options: [],
-      hideScores: false,
+      resultsVisibility: "always",
       hideParticipants: false,
       requireParticipantEmail: true,
       enableComments: false,
@@ -189,12 +189,21 @@ export const CreatePoll = ({
     defaultTimeZoneRef.current = defaultTimeZone;
   }, [defaultTimeZone]);
   const handleDataRestored = React.useCallback(
-    (data: Partial<NewEventData> & { lockTimeZone?: boolean }) => {
+    (
+      data: Partial<NewEventData> & {
+        lockTimeZone?: boolean;
+        hideScores?: boolean;
+      },
+    ) => {
       if (data.options && hasMixedOptionTypes(data.options)) {
         setValue(
           "options",
           data.options.filter((option) => option.type === "timeSlot"),
         );
+      }
+      // Drafts saved before there were three choices stored a boolean.
+      if (data.hideScores && data.resultsVisibility === undefined) {
+        setValue("resultsVisibility", "afterResponse");
       }
       // Drafts saved before the display choice locked the time zone instead.
       if (data.lockTimeZone && data.displayTimeZone === undefined) {
@@ -279,7 +288,7 @@ export const CreatePoll = ({
         ...zones,
         hideParticipants: formData?.hideParticipants,
         disableComments: !formData?.enableComments,
-        hideScores: formData?.hideScores,
+        resultsVisibility: formData?.resultsVisibility,
         allowTentativeVotes: formData?.allowTentativeVotes,
         requireParticipantEmail: formData?.requireParticipantEmail,
         recoveryEmail,
@@ -303,9 +312,10 @@ export const CreatePoll = ({
       setCreatedPollDetails({
         allowTentativeVotes: formData.allowTentativeVotes,
         requireParticipantEmail: formData.requireParticipantEmail,
-        disableComments: !formData.enableComments,
+        disableComments:
+          !formData.enableComments || formData.resultsVisibility === "never",
         hideParticipants: formData.hideParticipants,
-        hideScores: formData.hideScores,
+        resultsVisibility: formData.resultsVisibility,
         // As the poll's page decides it: a time poll is one with an
         // option that lasts, and a floating poll never converts.
         convertsTimeZones:

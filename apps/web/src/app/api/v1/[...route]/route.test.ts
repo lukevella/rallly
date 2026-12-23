@@ -1032,6 +1032,7 @@ describe("API v1 - /polls", () => {
         requireParticipantEmail: true,
         hideParticipants: true,
         hideScores: true,
+        resultsVisibility: "afterResponse",
         disableComments: false,
         allowTentativeVotes: true,
         participantCount: 0,
@@ -1068,6 +1069,7 @@ describe("API v1 - /polls", () => {
         requireEmail: true,
         hideParticipants: true,
         hideScores: true,
+        resultsVisibility: "afterResponse",
         disableComments: false,
         allowTentativeVotes: true,
         participantCount: 0,
@@ -1085,7 +1087,7 @@ describe("API v1 - /polls", () => {
         expect.objectContaining({
           requireParticipantEmail: true,
           hideParticipants: true,
-          hideScores: true,
+          resultsVisibility: "afterResponse",
           disableComments: false,
         }),
       );

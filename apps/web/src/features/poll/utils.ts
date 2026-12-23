@@ -1,5 +1,6 @@
 import type { DateTimeOption } from "@/features/poll/components/forms/poll-options-form/types";
 import type { VoteType } from "@/features/poll/constants";
+import type { ResultsVisibility } from "@/features/poll/schema";
 import type { PollComment } from "@/features/poll/types";
 import {
   addMinutesToWallTime,
@@ -44,6 +45,54 @@ export function filterCommentsForViewer({
     return [];
   }
   return comments.filter((comment) => comment.userId === viewerUserId);
+}
+
+/**
+ * When participants see each other's responses, from the stored pair of
+ * columns. `hideScores` decides whether they are hidden at all, because code
+ * from before `resultsVisibility` writes only that column.
+ */
+export function getResultsVisibility({
+  hideScores,
+  resultsVisibility,
+}: {
+  hideScores: boolean;
+  resultsVisibility: ResultsVisibility;
+}): ResultsVisibility {
+  if (!hideScores) {
+    return "always";
+  }
+  return resultsVisibility === "never" ? "never" : "afterResponse";
+}
+
+/**
+ * The visibility a write asks for, or undefined when it leaves the setting
+ * alone. The boolean cannot express "never", so sending it as true keeps a
+ * poll that is already fully hidden that way.
+ */
+export function resolveResultsVisibilityInput({
+  resultsVisibility,
+  hideScores,
+  current = "always",
+}: {
+  resultsVisibility?: ResultsVisibility;
+  hideScores?: boolean;
+  current?: ResultsVisibility;
+}): ResultsVisibility | undefined {
+  if (resultsVisibility !== undefined || hideScores === undefined) {
+    return resultsVisibility;
+  }
+  if (!hideScores) {
+    return "always";
+  }
+  return current === "never" ? "never" : "afterResponse";
+}
+
+/** Both columns, so code that reads only `hideScores` still hides results. */
+export function toResultsVisibilityColumns(
+  resultsVisibility: ResultsVisibility,
+) {
+  return { resultsVisibility, hideScores: resultsVisibility !== "always" };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -9,15 +9,18 @@ import {
   getFinalizeTiming,
   getLegacyDateOptionFixes,
   getOptionChanges,
+  getResultsVisibility,
   getStoredOptionDate,
   normalizeEmail,
   pollEventProperties,
   rankOptionsByPopularity,
   resolveEditedPollZones,
   resolvePollViewTimeZone,
+  resolveResultsVisibilityInput,
   summarizeNotifySelection,
   toAvailabilitySpans,
   toCreatedPollTimes,
+  toResultsVisibilityColumns,
 } from "./utils";
 
 const _participant = (
@@ -37,6 +40,53 @@ const _participant = (
   createdAt: new Date("2026-01-01T00:00:00Z"),
   token: `token-${id}`,
   votes: [{ optionId: "opt-1", type: "yes" as const }],
+});
+
+describe("results visibility", () => {
+  it.each([
+    "always",
+    "afterResponse",
+    "never",
+  ] as const)("reads back %s from the columns it is stored in", (visibility) => {
+    expect(getResultsVisibility(toResultsVisibilityColumns(visibility))).toBe(
+      visibility,
+    );
+  });
+
+  it("follows hideScores when older code wrote only that column", () => {
+    expect(
+      getResultsVisibility({ hideScores: true, resultsVisibility: "always" }),
+    ).toBe("afterResponse");
+    expect(
+      getResultsVisibility({
+        hideScores: false,
+        resultsVisibility: "afterResponse",
+      }),
+    ).toBe("always");
+  });
+
+  it("maps the boolean input", () => {
+    expect(resolveResultsVisibilityInput({ hideScores: true })).toBe(
+      "afterResponse",
+    );
+    expect(resolveResultsVisibilityInput({ hideScores: false })).toBe("always");
+    expect(resolveResultsVisibilityInput({})).toBeUndefined();
+  });
+
+  it("prefers resultsVisibility over the boolean", () => {
+    expect(
+      resolveResultsVisibilityInput({
+        resultsVisibility: "never",
+        hideScores: false,
+      }),
+    ).toBe("never");
+  });
+
+  it("does not expose a fully hidden poll when the boolean is sent as true", () => {
+    expect(
+      resolveResultsVisibilityInput({ hideScores: true, current: "never" }),
+    ).toBe("never");
+  });
 });
 
 describe("filterCommentsForViewer", () => {

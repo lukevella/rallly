@@ -29,6 +29,15 @@ enum PollClosedReason {
   @@map("poll_closed_reason")
 }
 
+/// When participants can see each other's responses.
+enum ResultsVisibility {
+  always
+  afterResponse
+  never
+
+  @@map("results_visibility")
+}
+
 model Poll {
   id                      String            @id @unique @map("id")
   createdAt               DateTime          @default(now()) @map("created_at")
@@ -60,7 +69,11 @@ model Poll {
   eventId                 String?           @unique @map("event_id")
   scheduledEventId        String?           @map("scheduled_event_id")
   hideParticipants        Boolean           @default(false) @map("hide_participants")
+  /// Superseded by resultsVisibility and written alongside it until the code
+  /// that reads only this column is gone. Always true unless results are
+  /// always visible, so read the pair through getResultsVisibility.
   hideScores              Boolean           @default(false) @map("hide_scores")
+  resultsVisibility       ResultsVisibility @default(always) @map("results_visibility")
   disableComments         Boolean           @default(true) @map("disable_comments")
   requireParticipantEmail Boolean           @default(false) @map("require_participant_email")
   /// Whether participants may cast the tentative "if need be" vote. Positive

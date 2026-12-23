@@ -22,11 +22,13 @@ function TestForm({
   allowTentativeVotes = true,
   hasTentativeVotes = false,
   requireParticipantEmail = false,
+  resultsVisibility = "always",
 }: {
   enableComments?: boolean;
   allowTentativeVotes?: boolean;
   hasTentativeVotes?: boolean;
   requireParticipantEmail?: boolean;
+  resultsVisibility?: PollSettingsFormData["resultsVisibility"];
 }) {
   const form = useForm<PollSettingsFormData>({
     defaultValues: {
@@ -34,7 +36,7 @@ function TestForm({
       allowTentativeVotes,
       requireParticipantEmail,
       hideParticipants: false,
-      hideScores: false,
+      resultsVisibility,
     },
   });
   return (
@@ -83,7 +85,7 @@ describe("PollSettingsForm require email setting on a free space", () => {
       within(advanced).getByRole("switch", { name: /hide participant names/i }),
     ).toBeInTheDocument();
     expect(
-      within(advanced).getByRole("switch", { name: /hide votes/i }),
+      within(advanced).getByRole("combobox", { name: /show results/i }),
     ).toBeInTheDocument();
   });
 
@@ -96,6 +98,58 @@ describe("PollSettingsForm require email setting on a free space", () => {
     expect(billing.showPayWall).toHaveBeenCalledWith(
       expect.objectContaining({ setting: "hideParticipants" }),
     );
+  });
+});
+
+describe("PollSettingsForm show results setting", () => {
+  afterEach(() => {
+    billing.isFree = false;
+  });
+
+  it.each([
+    "After they respond",
+    "Never",
+  ])("keeps %s behind the pay wall on a free space", async (name) => {
+    billing.isFree = true;
+    billing.showPayWall.mockClear();
+    const user = userEvent.setup();
+    render(<TestForm />);
+    const trigger = screen.getByRole("combobox", { name: /show results/i });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("option", { name }));
+    expect(billing.showPayWall).toHaveBeenCalledWith(
+      expect.objectContaining({ setting: "resultsVisibility" }),
+    );
+    expect(trigger).toHaveTextContent("Always");
+  });
+
+  it("lets a free space go back to always", async () => {
+    billing.isFree = true;
+    billing.showPayWall.mockClear();
+    const user = userEvent.setup();
+    render(<TestForm resultsVisibility="never" />);
+    const trigger = screen.getByRole("combobox", { name: /show results/i });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("option", { name: "Always" }));
+    expect(trigger).toHaveTextContent("Always");
+    expect(billing.showPayWall).not.toHaveBeenCalled();
+  });
+
+  it("locks names hidden and comments off while results are never shown", async () => {
+    const user = userEvent.setup();
+    render(<TestForm enableComments={true} />);
+    const trigger = screen.getByRole("combobox", { name: /show results/i });
+    await user.click(trigger);
+    await user.click(await screen.findByRole("option", { name: "Never" }));
+
+    const names = screen.getByRole("switch", {
+      name: /hide participant names/i,
+    });
+    const comments = screen.getByRole("switch", { name: /comments/i });
+    expect(names).toBeChecked();
+    expect(names).toBeDisabled();
+    expect(comments).not.toBeChecked();
+    expect(comments).toBeDisabled();
   });
 });
 

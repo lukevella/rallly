@@ -37,7 +37,6 @@ import {
   SharePollDialog,
   useSharePollDialog,
 } from "@/features/poll/components/share-dialog";
-import { useVisibleParticipants } from "@/features/poll/components/visibility";
 import { VotingFooter } from "@/features/poll/components/voting-footer";
 import { useVotingForm } from "@/features/poll/components/voting-form";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -299,7 +298,6 @@ const DesktopPoll: React.FunctionComponent = () => {
   const mode = votingForm.watch("mode");
 
   const { participants } = useParticipants();
-  const visibleParticipants = useVisibleParticipants();
 
   const scrollRef = React.useRef<HTMLDivElement>(null);
 
@@ -424,8 +422,8 @@ const DesktopPoll: React.FunctionComponent = () => {
                         {mode === "new" ? (
                           <ParticipantRowForm isNew={true} />
                         ) : null}
-                        {visibleParticipants.length > 0
-                          ? visibleParticipants.map((participant, i) => {
+                        {participants.length > 0
+                          ? participants.map((participant, i) => {
                               return (
                                 <ParticipantRow
                                   key={participant.id}
@@ -446,7 +444,7 @@ const DesktopPoll: React.FunctionComponent = () => {
                                       participant.id
                                   }
                                   className={
-                                    i === visibleParticipants.length - 1
+                                    i === participants.length - 1
                                       ? "last-row"
                                       : ""
                                   }

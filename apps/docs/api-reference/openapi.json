@@ -198,9 +198,20 @@
             "description": "Whether participant names are hidden from other participants",
             "example": false
           },
+          "resultsVisibility": {
+            "type": "string",
+            "enum": [
+              "always",
+              "afterResponse",
+              "never"
+            ],
+            "description": "When participants can see each other's responses: `always`, `afterResponse` (once they have responded themselves) or `never`",
+            "example": "always"
+          },
           "hideScores": {
             "type": "boolean",
-            "description": "Whether vote counts are hidden from participants",
+            "description": "Use `resultsVisibility` instead. `true` when it is `afterResponse` or `never`.",
+            "deprecated": true,
             "example": false
           },
           "disableComments": {
@@ -251,6 +262,7 @@
           "organizer",
           "requireEmail",
           "hideParticipants",
+          "resultsVisibility",
           "hideScores",
           "disableComments",
           "allowTentativeVotes",
@@ -533,8 +545,19 @@
             "example": false,
             "type": "boolean"
           },
+          "resultsVisibility": {
+            "description": "When participants can see each other's responses: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, and comments are turned off. Defaults to `always`.",
+            "example": "afterResponse",
+            "type": "string",
+            "enum": [
+              "always",
+              "afterResponse",
+              "never"
+            ]
+          },
           "hideScores": {
-            "description": "Hide vote counts from participants",
+            "description": "Use `resultsVisibility` instead. `true` is the same as `afterResponse` and `false` the same as `always`. Ignored when `resultsVisibility` is sent.",
+            "deprecated": true,
             "example": false,
             "type": "boolean"
           },
@@ -718,8 +741,19 @@
             "example": false,
             "type": "boolean"
           },
+          "resultsVisibility": {
+            "description": "When participants can see each other's responses: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, and comments are turned off. Defaults to `always`.",
+            "example": "afterResponse",
+            "type": "string",
+            "enum": [
+              "always",
+              "afterResponse",
+              "never"
+            ]
+          },
           "hideScores": {
-            "description": "Hide vote counts from participants",
+            "description": "Use `resultsVisibility` instead. `true` is the same as `afterResponse` and `false` the same as `always`. Ignored when `resultsVisibility` is sent.",
+            "deprecated": true,
             "example": false,
             "type": "boolean"
           },

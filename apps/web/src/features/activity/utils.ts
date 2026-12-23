@@ -5,13 +5,17 @@ type ChangeAction = "added" | "changed" | "removed";
 
 const settingFields = [
   "hideParticipants",
-  "hideScores",
   "disableComments",
   "allowTentativeVotes",
   "requireParticipantEmail",
 ] as const;
 
-type PollSettings = Record<(typeof settingFields)[number], boolean>;
+type PollSettings = Record<(typeof settingFields)[number], boolean> & {
+  resultsVisibility: Extract<
+    PollChange,
+    { field: "resultsVisibility" }
+  >["from"];
+};
 
 const getChangeAction = (from: unknown, to: unknown): ChangeAction =>
   from === null ? "added" : to === null ? "removed" : "changed";
@@ -71,6 +75,13 @@ export function getPollChanges({
 
   if (next.timeZone !== prior.timeZone) {
     changes.push({ field: "timeZone", from: prior.timeZone });
+  }
+
+  if (
+    next.resultsVisibility !== undefined &&
+    next.resultsVisibility !== prior.resultsVisibility
+  ) {
+    changes.push({ field: "resultsVisibility", from: prior.resultsVisibility });
   }
 
   for (const field of settingFields) {

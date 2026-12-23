@@ -42,7 +42,7 @@ export const loadInviteBallot = cache(
         displayTimeZone: poll.displayTimeZone,
         floating: poll.floating,
         hideParticipants: poll.hideParticipants,
-        hideScores: poll.hideScores,
+        resultsVisibility: poll.resultsVisibility,
         allowTentativeVotes: poll.allowTentativeVotes,
         requireParticipantEmail: poll.requireParticipantEmail,
         options: poll.options,

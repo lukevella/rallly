@@ -91,7 +91,7 @@ function getDefaultValues({
     displayTimeZone: poll.displayTimeZone,
     duration: poll.options[0]?.duration || 60,
     hideParticipants: poll.hideParticipants,
-    hideScores: poll.hideScores,
+    resultsVisibility: poll.resultsVisibility,
     enableComments: !poll.disableComments,
     allowTentativeVotes: poll.allowTentativeVotes,
     requireParticipantEmail: poll.requireParticipantEmail,
@@ -165,7 +165,7 @@ const detailFields = [
 
 const settingFields = [
   "hideParticipants",
-  "hideScores",
+  "resultsVisibility",
   "enableComments",
   "allowTentativeVotes",
   "requireParticipantEmail",
@@ -243,7 +243,7 @@ export function EditPoll({
     const settingsChanged = settingFields.some(isChanged);
     if (settingsChanged) {
       input.hideParticipants = data.hideParticipants;
-      input.hideScores = data.hideScores;
+      input.resultsVisibility = data.resultsVisibility;
       input.disableComments = !data.enableComments;
       input.allowTentativeVotes = data.allowTentativeVotes;
       input.requireParticipantEmail = data.requireParticipantEmail;

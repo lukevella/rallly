@@ -1,0 +1,142 @@
+import { expect, test } from "@playwright/test";
+import { prisma } from "@rallly/database";
+import { Effect } from "effect";
+import { updatePoll } from "@/features/poll/mutations";
+import { Database } from "@/lib/effect/db";
+import { NewPollPage } from "./new-poll-page";
+import {
+  createUserInDb,
+  loginWithEmail,
+  upgradeSpaceToPro,
+} from "./test-utils";
+
+/**
+ * The Show results setting as the host uses it. What participants then see is
+ * covered by the invite ballot spec.
+ */
+
+const HOST_EMAIL = "results-visibility-host@rallly.co";
+const YEAR = new Date().getFullYear() + 1;
+
+async function cleanup() {
+  await prisma.scheduledEvent.deleteMany({
+    where: { user: { email: HOST_EMAIL } },
+  });
+  await prisma.poll.deleteMany({ where: { user: { email: HOST_EMAIL } } });
+  await prisma.user.deleteMany({ where: { email: HOST_EMAIL } });
+}
+
+async function createProHost() {
+  const user = await createUserInDb({
+    email: HOST_EMAIL,
+    name: "Results Host",
+  });
+  const space = await prisma.space.findFirstOrThrow({
+    where: { ownerId: user.id },
+  });
+  await upgradeSpaceToPro({ spaceId: space.id, userId: user.id, seats: 1 });
+  return { user, space };
+}
+
+const settingsSelect = {
+  resultsVisibility: true,
+  hideScores: true,
+  disableComments: true,
+} as const;
+
+test.describe("show results setting", () => {
+  test.beforeEach(cleanup);
+  test.afterAll(cleanup);
+
+  test("is saved with a new poll", async ({ page }) => {
+    const { user } = await createProHost();
+    await loginWithEmail(page, { email: HOST_EMAIL });
+    const newPollPage = new NewPollPage(page);
+    await newPollPage.goto();
+    await page.getByRole("combobox", { name: "Show results" }).click();
+    await page.getByRole("option", { name: "After they respond" }).click();
+    await newPollPage.create({ name: "After responding poll" });
+
+    expect(
+      await prisma.poll.findFirstOrThrow({
+        where: { userId: user.id },
+        select: settingsSelect,
+      }),
+    ).toEqual({
+      resultsVisibility: "afterResponse",
+      hideScores: true,
+      disableComments: true,
+    });
+  });
+
+  test("never keeps participants apart from edit to scheduled event", async ({
+    page,
+  }) => {
+    const { user, space } = await createProHost();
+    const { id: pollId } = await prisma.poll.create({
+      data: {
+        id: `results-visibility-${Date.now()}`,
+        title: "Candidate availability",
+        kind: "time",
+        userId: user.id,
+        spaceId: space.id,
+        timeZone: "Europe/London",
+        disableComments: false,
+        options: {
+          create: {
+            startTime: new Date(`${YEAR}-09-10T09:00:00.000Z`),
+            duration: 60,
+          },
+        },
+      },
+    });
+    const option = await prisma.option.findFirstOrThrow({ where: { pollId } });
+    await prisma.participant.create({
+      data: {
+        name: "Alice",
+        token: `${pollId}-token`,
+        pollId,
+        votes: { create: { optionId: option.id, pollId, type: "yes" } },
+      },
+    });
+    const readSettings = () =>
+      prisma.poll.findUniqueOrThrow({
+        where: { id: pollId },
+        select: settingsSelect,
+      });
+    const fullyHidden = {
+      resultsVisibility: "never",
+      hideScores: true,
+      disableComments: true,
+    };
+
+    await loginWithEmail(page, { email: HOST_EMAIL });
+    await page.goto(`/poll/${pollId}/edit`);
+    await page.getByRole("combobox", { name: "Show results" }).click();
+    await page.getByRole("option", { name: "Never" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page).toHaveURL(new RegExp(`${pollId}$`));
+    expect(await readSettings()).toEqual(fullyHidden);
+
+    // A page loaded before the setting had three values sends the boolean.
+    await Effect.runPromise(
+      updatePoll({
+        userId: user.id,
+        input: { pollId, hideScores: true, disableComments: false },
+      }).pipe(Effect.provide(Database.layer(() => prisma))),
+    );
+    expect(await readSettings()).toEqual(fullyHidden);
+
+    // The host still sees everyone.
+    await page.goto(`/polls/${pollId}/results`);
+    await page.getByRole("button", { name: /^Pick .*September 10/ }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: /^Finalize/ }).click();
+    await expect(dialog.getByText("Date scheduled")).toBeVisible();
+    const { scheduledEvent } = await prisma.poll.findUniqueOrThrow({
+      where: { id: pollId },
+      select: { scheduledEvent: { select: { hideAttendees: true } } },
+    });
+    expect(scheduledEvent?.hideAttendees).toBe(true);
+  });
+});

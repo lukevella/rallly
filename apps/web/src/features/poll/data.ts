@@ -15,6 +15,7 @@ import type {
   PollDetails,
   PollUnavailableReason,
 } from "@/features/poll/types";
+import { getResultsVisibility } from "@/features/poll/utils";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type {
   AuthorizedSpaceId,
@@ -276,6 +277,7 @@ export async function listPolls({
       requireParticipantEmail: true,
       hideParticipants: true,
       hideScores: true,
+      resultsVisibility: true,
       disableComments: true,
       allowTentativeVotes: true,
       user: {
@@ -694,6 +696,7 @@ export async function getPollWithOptions({
       requireParticipantEmail: true,
       hideParticipants: true,
       hideScores: true,
+      resultsVisibility: true,
       disableComments: true,
       allowTentativeVotes: true,
       user: {
@@ -787,6 +790,7 @@ export async function getPollWithAvailability({
       disableComments: true,
       allowTentativeVotes: true,
       hideScores: true,
+      resultsVisibility: true,
       requireParticipantEmail: true,
       muted: true,
       userId: true,
@@ -871,6 +875,8 @@ export async function getPollWithAvailability({
     user,
     space,
     conferencing,
+    hideScores,
+    resultsVisibility,
     ...pollFields
   } = poll;
 
@@ -885,6 +891,7 @@ export async function getPollWithAvailability({
 
   const details = {
     ...pollFields,
+    resultsVisibility: getResultsVisibility({ hideScores, resultsVisibility }),
     conferencing: parsePollConferencing(conferencing, { pollId: poll.id }),
     user: user ? { id: user.id, name: user.name, image: user.image } : null,
     space: space
