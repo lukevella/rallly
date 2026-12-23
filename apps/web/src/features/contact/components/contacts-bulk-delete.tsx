@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -13,7 +12,6 @@ import {
   useDialog,
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { Trash2Icon } from "lucide-react";
 import React from "react";
 import {
@@ -21,6 +19,7 @@ import {
   useListSelection,
 } from "@/components/list-selection";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { deleteContactsAction } from "../actions";
 import { useContactsNavigation, useGetContactSelection } from "../client";
 import type { DeleteContactsInput } from "../schema";
@@ -62,49 +61,54 @@ export function ContactsBulkDelete({
     countChanged?: boolean;
   } | null>(null);
 
-  const deleteContacts = useMutation(
-    mutationOptions(deleteContactsAction, {
-      onSuccess: (result) => {
-        if (!result.ok && result.reason === "count_changed") {
-          const { count } = result;
-          setConfirming((current) =>
-            current?.input.mode === "all"
-              ? {
-                  input: { ...current.input, confirmedCount: count },
-                  count,
-                  countChanged: true,
-                }
-              : current,
-          );
-          return;
-        }
+  const deleteContacts = useSafeAction(deleteContactsAction);
 
-        dialog.dismiss();
-        clear();
+  // Handled at the call site, not in hook callbacks: the deleted rows can
+  // take this bar with them before the hook's callbacks run.
+  const handleDelete = async (input: DeleteContactsInput) => {
+    let result: Awaited<ReturnType<typeof deleteContacts.executeOrThrow>>;
+    try {
+      result = await deleteContacts.executeOrThrow(input);
+    } catch {
+      // useSafeAction reports the error
+      dialog.dismiss();
+      return;
+    }
 
-        if (!result.ok) {
-          toast.error(
-            t("contactsDeleteSpaceChanged", {
-              defaultValue:
-                "You switched to another space. Nothing was deleted.",
-            }),
-          );
-          return;
-        }
+    if (!result.ok && result.reason === "count_changed") {
+      const { count } = result;
+      setConfirming((current) =>
+        current?.input.mode === "all"
+          ? {
+              input: { ...current.input, confirmedCount: count },
+              count,
+              countChanged: true,
+            }
+          : current,
+      );
+      return;
+    }
 
-        toast.success(
-          t("contactsDeleted", {
-            defaultValue:
-              "{count, plural, one {1 contact deleted} other {# contacts deleted}}",
-            count: result.count,
-          }),
-        );
-      },
-      onError: () => {
-        dialog.dismiss();
-      },
-    }),
-  );
+    dialog.dismiss();
+    clear();
+
+    if (!result.ok) {
+      toast.error(
+        t("contactsDeleteSpaceChanged", {
+          defaultValue: "You switched to another space. Nothing was deleted.",
+        }),
+      );
+      return;
+    }
+
+    toast.success(
+      t("contactsDeleted", {
+        defaultValue:
+          "{count, plural, one {1 contact deleted} other {# contacts deleted}}",
+        count: result.count,
+      }),
+    );
+  };
 
   return (
     <>
@@ -193,7 +197,7 @@ export function ContactsBulkDelete({
               disabled={deleteContacts.isPending}
               onClick={() => {
                 if (confirming) {
-                  deleteContacts.mutate(confirming.input);
+                  void handleDelete(confirming.input);
                 }
               }}
             >

@@ -1,4 +1,3 @@
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
@@ -8,7 +7,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
-import { useMutation } from "@tanstack/react-query";
 import {
   CircleStopIcon,
   CopyIcon,
@@ -31,6 +29,7 @@ import {
   showOpenPollLimit,
 } from "@/features/poll/limit/client";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { useCsvExporter } from "./manage-poll/use-csv-exporter";
 import { NotificationMenuItem } from "./poll-notifications";
 
@@ -38,23 +37,25 @@ function OpenCloseToggle() {
   const poll = usePoll();
   // The poll is served from the layout's server props; the actions refresh
   // them, which is what makes the new status show.
-  const openPoll = useMutation(
-    mutationOptions(reopenPollAction, {
-      onSuccess: (res) => {
-        const refusal = res && getOpenPollLimitRefusal(res);
-        if (refusal) {
-          showOpenPollLimit("reopen", refusal.usage);
-        }
-      },
-    }),
-  );
-  const closePoll = useMutation(mutationOptions(closePollAction));
+  const openPoll = useSafeAction(reopenPollAction);
+  const closePoll = useSafeAction(closePollAction);
 
   if (poll.status === "closed") {
     return (
       <DropdownMenuItem
         onClick={() => {
-          openPoll.mutate({ pollId: poll.id });
+          // The menu unmounts this item as it closes, so the result is
+          // handled here: a hook callback would no longer run.
+          openPoll.executeOrThrow({ pollId: poll.id }).then(
+            (res) => {
+              const refusal = res && getOpenPollLimitRefusal(res);
+              if (refusal) {
+                showOpenPollLimit("reopen", refusal.usage);
+              }
+            },
+            // useSafeAction reports the error
+            () => {},
+          );
         }}
       >
         <PlayIcon />
@@ -65,7 +66,7 @@ function OpenCloseToggle() {
     return (
       <DropdownMenuItem
         onClick={() => {
-          closePoll.mutate({ pollId: poll.id });
+          closePoll.execute({ pollId: poll.id });
         }}
       >
         <CircleStopIcon />

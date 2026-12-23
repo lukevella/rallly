@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -20,9 +19,9 @@ import {
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
 import { Switch } from "@rallly/ui/switch";
-import { useMutation } from "@tanstack/react-query";
 import { MoreVerticalIcon, SendIcon, Trash2Icon } from "lucide-react";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import {
   deleteWebhookAction,
   sendWebhookTestEventAction,
@@ -41,52 +40,58 @@ export function WebhookActions({
   const { t } = useTranslation();
   const deleteDialog = useDialog();
 
-  const setEnabled = useMutation(mutationOptions(setWebhookEnabledAction));
-  const sendTestEvent = useMutation(
-    mutationOptions(sendWebhookTestEventAction, {
-      onMutate: () => {
-        toast.loading(
-          t("webhookTestEventSending", { defaultValue: "Sending test event" }),
-          { id: `webhook-test-${webhookId}` },
-        );
-      },
-      onSuccess: (data) => {
-        const id = `webhook-test-${webhookId}`;
-        if (data.ok) {
-          toast.success(
-            t("webhookTestEventDelivered", {
-              defaultValue: "Test event delivered",
+  const setEnabled = useSafeAction(setWebhookEnabledAction);
+  const sendTestEvent = useSafeAction(sendWebhookTestEventAction);
+  const deleteWebhook = useSafeAction(deleteWebhookAction);
+
+  // Handled at the call site, not in hook callbacks: the deleted webhook's
+  // row (and this component with it) can unmount before the hook's
+  // callbacks run.
+  const handleDelete = async () => {
+    try {
+      await deleteWebhook.executeOrThrow({ webhookId });
+      toast.success(t("webhookDeleted", { defaultValue: "Webhook deleted" }));
+    } catch {
+      // useSafeAction reports the error
+    } finally {
+      deleteDialog.dismiss();
+    }
+  };
+
+  // Also handled at the call site: the loading toast outlives this
+  // component, so it must settle even if the row unmounts meanwhile.
+  const handleSendTestEvent = async () => {
+    const id = `webhook-test-${webhookId}`;
+    toast.loading(
+      t("webhookTestEventSending", { defaultValue: "Sending test event" }),
+      { id },
+    );
+    try {
+      const data = await sendTestEvent.executeOrThrow({ webhookId });
+      if (data.ok) {
+        toast.success(
+          t("webhookTestEventDelivered", {
+            defaultValue: "Test event delivered",
+          }),
+          {
+            id,
+            description: t("webhookTestEventRespondedWith", {
+              defaultValue: "Endpoint responded {status}",
+              status: data.status,
             }),
-            {
-              id,
-              description: t("webhookTestEventRespondedWith", {
-                defaultValue: "Endpoint responded {status}",
-                status: data.status,
-              }),
-            },
-          );
-        } else {
-          toast.error(
-            t("webhookTestEventFailed", { defaultValue: "Test event failed" }),
-            { id, description: data.error },
-          );
-        }
-      },
-      onError: () => {
-        toast.dismiss(`webhook-test-${webhookId}`);
-      },
-    }),
-  );
-  const deleteWebhook = useMutation(
-    mutationOptions(deleteWebhookAction, {
-      onSuccess: () => {
-        toast.success(t("webhookDeleted", { defaultValue: "Webhook deleted" }));
-      },
-      onSettled: () => {
-        deleteDialog.dismiss();
-      },
-    }),
-  );
+          },
+        );
+      } else {
+        toast.error(
+          t("webhookTestEventFailed", { defaultValue: "Test event failed" }),
+          { id, description: data.error },
+        );
+      }
+    } catch {
+      // useSafeAction reports the error
+      toast.dismiss(id);
+    }
+  };
 
   return (
     <>
@@ -95,7 +100,7 @@ export function WebhookActions({
         disabled={setEnabled.isPending}
         aria-label={t("enabled", { defaultValue: "Enabled" })}
         onCheckedChange={(checked) => {
-          setEnabled.mutate({ webhookId, enabled: checked });
+          setEnabled.execute({ webhookId, enabled: checked });
         }}
       />
       <DropdownMenu>
@@ -113,9 +118,7 @@ export function WebhookActions({
         <DropdownMenuContent align="end">
           <DropdownMenuItem
             disabled={sendTestEvent.isPending}
-            onClick={() => {
-              sendTestEvent.mutate({ webhookId });
-            }}
+            onClick={handleSendTestEvent}
           >
             <SendIcon />
             <Trans i18nKey="webhookSendTestEvent" defaults="Send test event" />
@@ -152,9 +155,7 @@ export function WebhookActions({
             <Button
               variant="destructive"
               loading={deleteWebhook.isPending}
-              onClick={() => {
-                deleteWebhook.mutate({ webhookId });
-              }}
+              onClick={handleDelete}
             >
               <Trans i18nKey="delete" defaults="Delete" />
             </Button>

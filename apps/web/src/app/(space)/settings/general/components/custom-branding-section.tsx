@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Alert, AlertDescription } from "@rallly/ui/alert";
 import {
   Field,
@@ -12,7 +11,6 @@ import {
 } from "@rallly/ui/field";
 import { toast } from "@rallly/ui/sonner";
 import { Switch } from "@rallly/ui/switch";
-import { useMutation } from "@tanstack/react-query";
 import { LockIcon } from "lucide-react";
 import React from "react";
 import { ColorPickerWithSaveButton } from "@/components/color-picker-with-save-button";
@@ -34,6 +32,7 @@ import {
 import { useSpace } from "@/features/space/client";
 import { useAuthedUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { BrandingPreview } from "./branding-preview";
 import { RemoveAttributionSetting } from "./remove-attribution-setting";
 
@@ -54,10 +53,8 @@ export function CustomBrandingSection({
   const isDefault = color.toLowerCase() === DEFAULT_PRIMARY_COLOR.toLowerCase();
   const isDirty = color.toLowerCase() !== currentColor.toLowerCase();
 
-  const updateShowBranding = useMutation(
-    mutationOptions(updateSpaceShowBrandingAction),
-  );
-  const updateSpace = useMutation(mutationOptions(updateSpaceAction));
+  const updateShowBranding = useSafeAction(updateSpaceShowBrandingAction);
+  const updateSpace = useSafeAction(updateSpaceAction);
 
   // Optimistic value shown until the post-action router refresh delivers
   // the updated space data; reverts automatically if the action fails.
@@ -74,7 +71,7 @@ export function CustomBrandingSection({
     React.startTransition(async () => {
       setOptimisticShowBranding(newChecked);
       try {
-        await updateShowBranding.mutateAsync({ showBranding: newChecked });
+        await updateShowBranding.executeOrThrow({ showBranding: newChecked });
         toast.success(t("saved", { defaultValue: "Saved" }));
       } catch {}
     });
@@ -82,7 +79,7 @@ export function CustomBrandingSection({
 
   const persistColor = async (value: string | null) => {
     try {
-      await updateSpace.mutateAsync({ primaryColor: value });
+      await updateSpace.executeOrThrow({ primaryColor: value });
       toast.success(t("saved", { defaultValue: "Saved" }));
     } catch {}
   };

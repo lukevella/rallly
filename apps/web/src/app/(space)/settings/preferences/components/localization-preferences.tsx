@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import {
   Field,
   FieldContent,
@@ -21,7 +20,6 @@ import {
   SelectValue,
 } from "@rallly/ui/select";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import {
   CalendarIcon,
   ClockIcon,
@@ -37,6 +35,7 @@ import { useDateTime } from "@/lib/datetime/client";
 import { getLocaleDefaults } from "@/lib/datetime/locales";
 import type { TimeFormat } from "@/lib/datetime/types";
 import { setLocaleCookie, useLocale } from "@/lib/locale/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 
 export const LocalizationPreferences = ({
@@ -53,9 +52,7 @@ export const LocalizationPreferences = ({
   const { locale } = useLocale();
   const localeDefaults = getLocaleDefaults(locale);
   const { weekdays } = useDateTime();
-  const updateLocalization = useMutation(
-    mutationOptions(updateLocalizationAction),
-  );
+  const updateLocalization = useSafeAction(updateLocalizationAction);
 
   // Seed from the page's locale, not the stored user.locale: the page is
   // rendered in that locale, and the session snapshot can still hold the
@@ -78,7 +75,7 @@ export const LocalizationPreferences = ({
     weekStart?: number;
   }) => {
     try {
-      await updateLocalization.mutateAsync(input);
+      await updateLocalization.executeOrThrow(input);
     } catch {
       return false;
     }

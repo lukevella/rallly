@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { cn, passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
@@ -14,11 +13,11 @@ import {
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { NumberTicker } from "@rallly/ui/number-ticker";
-import { useMutation } from "@tanstack/react-query";
 import { MinusIcon, PlusIcon } from "lucide-react";
 import * as React from "react";
 import { updateSeatsAction } from "@/features/billing/actions";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 const MAX_SEATS = 999;
 
@@ -102,7 +101,7 @@ export function ManageSeatsDialog({
   const belowUsedSeats = newSeatCount < usedSeats;
   const hasChanges = seatDelta !== 0;
 
-  const updateSeats = useMutation(mutationOptions(updateSeatsAction));
+  const updateSeats = useSafeAction(updateSeatsAction);
 
   // Holds the raw text while the field is focused so it can be empty or
   // mid-edit; null means the ticker shows the committed count.
@@ -160,7 +159,7 @@ export function ManageSeatsDialog({
   };
 
   const handleUpdate = () => {
-    updateSeats.mutate({ seatDelta });
+    updateSeats.execute({ seatDelta });
   };
 
   return (

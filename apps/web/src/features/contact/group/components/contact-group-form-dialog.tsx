@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
@@ -16,10 +15,10 @@ import {
 import { Field, FieldError, FieldLabel } from "@rallly/ui/field";
 import { Input } from "@rallly/ui/input";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import React from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import type { ContactSelection } from "../../schema";
 import { createContactGroupAction, renameContactGroupAction } from "../actions";
 import { CONTACT_GROUP_MAX_CONTACTS } from "../constants";
@@ -79,11 +78,11 @@ function ContactGroupForm({
   onDone,
 }: GroupFormProps & { onDone: () => void }) {
   const { t } = useTranslation();
-  const createGroup = useMutation(mutationOptions(createContactGroupAction));
-  const renameGroup = useMutation(mutationOptions(renameContactGroupAction));
+  const createGroup = useSafeAction(createContactGroupAction);
+  const renameGroup = useSafeAction(renameContactGroupAction);
 
   const rename = async (groupId: string, name: string) => {
-    const result = await renameGroup.mutateAsync({
+    const result = await renameGroup.executeOrThrow({
       spaceId,
       id: groupId,
       name,
@@ -112,7 +111,11 @@ function ContactGroupForm({
     if (selection === null) {
       return;
     }
-    const result = await createGroup.mutateAsync({ spaceId, name, selection });
+    const result = await createGroup.executeOrThrow({
+      spaceId,
+      name,
+      selection,
+    });
     if (result.ok) {
       onDone();
       onCreated?.(result.group);
@@ -201,7 +204,7 @@ export function ContactGroupNameForm({
             });
           }
         } catch {
-          // The mutation cache toasts the error
+          // useSafeAction reports the error
         }
       })}
     >

@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { buttonVariants, passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
@@ -31,7 +30,6 @@ import {
   SelectValue,
 } from "@rallly/ui/select";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { CheckIcon, XIcon } from "lucide-react";
 import React from "react";
 import { useForm } from "react-hook-form";
@@ -43,6 +41,7 @@ import type { MemberRole } from "@/features/space/schema";
 import { memberRoleSchema } from "@/features/space/schema";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useFeatureFlag } from "@/lib/feature-flags/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 function useInviteMemberFormSchema() {
   const { t } = useTranslation();
@@ -124,12 +123,19 @@ function RolePermissions({ role, id }: { role: MemberRole; id?: string }) {
   );
 }
 
+function useInviteMember() {
+  return useSafeAction(inviteMemberAction);
+}
+
 export function InviteMemberForm({
   availableSeats,
+  inviteMember,
   onSuccess,
 }: {
   availableSeats: number;
-  onSuccess?: () => void;
+  /** Held by the dialog, which stays open while it runs. */
+  inviteMember: ReturnType<typeof useInviteMember>;
+  onSuccess: () => void;
 }) {
   const { t } = useTranslation();
   const formSchema = useInviteMemberFormSchema();
@@ -143,76 +149,78 @@ export function InviteMemberForm({
     resolver: zodResolver(formSchema),
   });
 
-  const inviteMember = useMutation(
-    mutationOptions(inviteMemberAction, {
-      onSuccess: (data) => {
-        if (data.ok) {
-          switch (data.code) {
-            case "INVITE_SENT":
-              toast.success(
-                t("inviteSent", {
-                  defaultValue: "Invitation sent",
-                }),
-              );
-              form.reset();
-              break;
-            case "INVITE_UPDATED":
-              toast.success(
-                t("inviteUpdated", {
-                  defaultValue: "Invitation updated with new role",
-                }),
-              );
-              form.reset();
-              break;
-          }
-          onSuccess?.();
-        } else {
-          switch (data.reason) {
-            case "ALREADY_MEMBER":
-              form.setError("email", {
-                type: "manual",
-                message: t("alreadyMember", {
-                  defaultValue: "This person is already a member of this space",
-                }),
-              });
-              break;
-            case "INVITE_PENDING":
-              form.setError("email", {
-                type: "manual",
-                message: t("invitePending", {
-                  defaultValue:
-                    "An invitation has already been sent to this email address",
-                }),
-              });
-              break;
-            case "NOT_ENOUGH_SEATS":
-              form.setError("root", {
-                type: "manual",
-                message: t("inviteNotEnoughSeats", {
-                  defaultValue:
-                    "There are not enough seats available to send this invite",
-                }),
-              });
-              break;
-            case "INVITE_FAILED":
-              form.setError("root", {
-                type: "manual",
-                message: t("inviteFailed", {
-                  defaultValue: "Failed to send invitation",
-                }),
-              });
-              break;
-          }
-        }
-      },
-    }),
-  );
+  const handleInvite = async (
+    input: Parameters<typeof inviteMember.executeOrThrow>[0],
+  ) => {
+    let data: Awaited<ReturnType<typeof inviteMember.executeOrThrow>>;
+    try {
+      data = await inviteMember.executeOrThrow(input);
+    } catch {
+      // useSafeAction reports the error
+      return;
+    }
+    if (data.ok) {
+      switch (data.code) {
+        case "INVITE_SENT":
+          toast.success(
+            t("inviteSent", {
+              defaultValue: "Invitation sent",
+            }),
+          );
+          break;
+        case "INVITE_UPDATED":
+          toast.success(
+            t("inviteUpdated", {
+              defaultValue: "Invitation updated with new role",
+            }),
+          );
+          break;
+      }
+      form.reset();
+      onSuccess();
+    } else {
+      switch (data.reason) {
+        case "ALREADY_MEMBER":
+          form.setError("email", {
+            type: "manual",
+            message: t("alreadyMember", {
+              defaultValue: "This person is already a member of this space",
+            }),
+          });
+          break;
+        case "INVITE_PENDING":
+          form.setError("email", {
+            type: "manual",
+            message: t("invitePending", {
+              defaultValue:
+                "An invitation has already been sent to this email address",
+            }),
+          });
+          break;
+        case "NOT_ENOUGH_SEATS":
+          form.setError("root", {
+            type: "manual",
+            message: t("inviteNotEnoughSeats", {
+              defaultValue:
+                "There are not enough seats available to send this invite",
+            }),
+          });
+          break;
+        case "INVITE_FAILED":
+          form.setError("root", {
+            type: "manual",
+            message: t("inviteFailed", {
+              defaultValue: "Failed to send invitation",
+            }),
+          });
+          break;
+      }
+    }
+  };
+
   return (
     <Form {...form}>
-      <form
-        className="grid gap-4"
-        onSubmit={form.handleSubmit((data) => inviteMember.mutate(data))}
-      >
+      <form className="grid gap-4" onSubmit={form.handleSubmit(handleInvite)}>
         <div className="space-y-4">
           <FormField
             control={form.control}
@@ -283,7 +291,7 @@ export function InviteMemberForm({
               values={{ count: availableSeats }}
             />
           </p>
-          <DialogClose render={<Button />}>
+          <DialogClose render={<Button />} disabled={inviteMember.isPending}>
             <Trans i18nKey="cancel" defaults="Cancel" />
           </DialogClose>
           <Button
@@ -394,8 +402,17 @@ export function InviteMemberDialog({
   canManageBilling,
   ...props
 }: DialogProps & { availableSeats: number; canManageBilling: boolean }) {
+  const inviteMember = useInviteMember();
   return (
-    <Dialog {...props}>
+    <Dialog
+      {...props}
+      onOpenChange={(open) => {
+        // A running action can't be canceled, so wait for its result.
+        if (!inviteMember.isPending) {
+          props.onOpenChange?.(open);
+        }
+      }}
+    >
       <DialogContent size="sm">
         {availableSeats <= 0 ? (
           <NoSeatsAvailableDialogContent canManageBilling={canManageBilling} />
@@ -414,9 +431,8 @@ export function InviteMemberDialog({
             </DialogHeader>
             <InviteMemberForm
               availableSeats={availableSeats}
-              onSuccess={() => {
-                props.onOpenChange?.(false);
-              }}
+              inviteMember={inviteMember}
+              onSuccess={() => props.onOpenChange?.(false)}
             />
           </>
         )}

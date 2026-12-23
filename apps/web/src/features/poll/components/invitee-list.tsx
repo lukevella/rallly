@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { cn } from "@rallly/ui";
 import { Avatar, AvatarFallback } from "@rallly/ui/avatar";
@@ -12,7 +11,6 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import copy from "copy-to-clipboard";
 import {
   LinkIcon,
@@ -25,6 +23,7 @@ import { usePoll } from "@/features/poll/client";
 import { revokePollInviteAction } from "@/features/poll/invite/actions";
 import type { PollInviteStatus } from "@/features/poll/invite/utils";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export function InviteeStatusPill({ status }: { status: PollInviteStatus }) {
   const label = {
@@ -69,10 +68,14 @@ export function InviteeRowMenu({
   const poll = usePoll();
   const { t } = useTranslation();
 
-  // The success handler refetches the list, which is what drops the row.
-  const revoke = useMutation(
-    mutationOptions(revokePollInviteAction, {
-      onSuccess: (data) => {
+  // useSafeAction refetches the list after success, which is what drops the
+  // row, so the result is handled at the call site: a hook callback would
+  // not run once the row unmounts.
+  const revoke = useSafeAction(revokePollInviteAction);
+
+  const revokeInvite = () => {
+    revoke.executeOrThrow({ pollId: poll.id, inviteId }).then(
+      (data) => {
         if (data.ok) {
           toast(
             t("shareDialogInviteRemoved", {
@@ -93,8 +96,10 @@ export function InviteeRowMenu({
               }),
         );
       },
-    }),
-  );
+      // useSafeAction reports the error
+      () => {},
+    );
+  };
 
   const copyInviteUrl = () => {
     if (!copy(inviteUrl)) {
@@ -146,7 +151,7 @@ export function InviteeRowMenu({
           <DropdownMenuItem
             variant="destructive"
             disabled={revoke.isPending}
-            onClick={() => revoke.mutate({ pollId: poll.id, inviteId })}
+            onClick={revokeInvite}
           >
             <Trash2Icon />
             <Trans i18nKey="shareDialogRemoveInvite" defaults="Remove invite" />

@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
@@ -10,7 +9,6 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { CrownIcon, LayersIcon, MoreVerticalIcon } from "lucide-react";
 import { useState } from "react";
 import {
@@ -25,6 +23,7 @@ import { SpaceIcon } from "@/features/space/components/space-icon";
 import { SpaceRole } from "@/features/space/components/space-role";
 import type { SpaceDTO } from "@/features/space/types";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { LeaveSpaceDialog } from "./leave-space-dialog";
 
 interface SpacesListProps {
@@ -37,19 +36,19 @@ export function SpacesList({ spaces, currentUserId }: SpacesListProps) {
   const leaveSpaceDialog = useDialog();
   const [selectedSpace, setSelectedSpace] = useState<SpaceDTO | null>(null);
 
-  const leaveSpace = useMutation(
-    mutationOptions(leaveSpaceAction, {
-      onSuccess: () => {
-        toast.success(
-          t("leftSpaceSuccess", {
-            defaultValue: "You have left the space",
-          }),
-        );
-        leaveSpaceDialog.dismiss();
-        setSelectedSpace(null);
-      },
-    }),
-  );
+  const leaveSpace = useSafeAction(leaveSpaceAction);
+
+  // Rejects when the action fails, so the dialog keeps what was typed.
+  const leave = async (spaceId: string) => {
+    await leaveSpace.executeOrThrow({ spaceId });
+    toast.success(
+      t("leftSpaceSuccess", {
+        defaultValue: "You have left the space",
+      }),
+    );
+    leaveSpaceDialog.dismiss();
+    setSelectedSpace(null);
+  };
 
   const handleLeaveSpace = (space: SpaceDTO) => {
     setSelectedSpace(space);
@@ -128,9 +127,7 @@ export function SpacesList({ spaces, currentUserId }: SpacesListProps) {
         <LeaveSpaceDialog
           {...leaveSpaceDialog.dialogProps}
           spaceName={selectedSpace.name}
-          onConfirm={async () => {
-            await leaveSpace.mutateAsync({ spaceId: selectedSpace.id });
-          }}
+          onConfirm={() => leave(selectedSpace.id)}
         />
       )}
     </>

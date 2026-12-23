@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { cn } from "@rallly/ui";
 import { Badge } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
@@ -15,7 +14,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
-import { useMutation } from "@tanstack/react-query";
 import {
   ChevronDownIcon,
   PlusIcon,
@@ -23,6 +21,7 @@ import {
   UserPlusIcon,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { isNavigationError } from "next-safe-action";
 import React from "react";
 import { Link } from "@/components/link";
 import { setActiveSpaceAction } from "@/features/space/actions";
@@ -30,6 +29,7 @@ import { useSpace } from "@/features/space/client";
 import { SpaceTierLabel } from "@/features/space/components/space-tier";
 import type { SpaceTier } from "@/features/space/schema";
 import { Trans } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { CreateSpaceDialog } from "./create-space-dialog";
 import { SpaceIcon } from "./space-icon";
 
@@ -47,11 +47,7 @@ export function SpaceDropdown({
   const pathname = usePathname();
   const [pendingSpaceId, setPendingSpaceId] = React.useState<string>();
 
-  const setActiveSpace = useMutation(
-    mutationOptions(setActiveSpaceAction, {
-      onError: () => setPendingSpaceId(undefined),
-    }),
-  );
+  const setActiveSpace = useSafeAction(setActiveSpaceAction);
   const newSpaceDialog = useDialog();
 
   const pendingSpace = spaces.find((space) => space.id === pendingSpaceId);
@@ -103,17 +99,25 @@ export function SpaceDropdown({
             </DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={selectedSpaceId}
-              onValueChange={(value) => {
+              onValueChange={async (value) => {
                 if (value === selectedSpaceId) return;
                 setPendingSpaceId(value);
-                // A poll belongs to the space it was opened in, so leaving
-                // it for another space lands on that space's poll list.
-                setActiveSpace.mutate({
-                  spaceId: value,
-                  redirectTo: /\/polls\/[^/]+/.test(pathname)
-                    ? "/polls"
-                    : undefined,
-                });
+                try {
+                  // A poll belongs to the space it was opened in, so leaving
+                  // it for another space lands on that space's poll list.
+                  await setActiveSpace.executeOrThrow({
+                    spaceId: value,
+                    redirectTo: /\/polls\/[^/]+/.test(pathname)
+                      ? "/polls"
+                      : undefined,
+                  });
+                } catch (error) {
+                  // useSafeAction reports the error. A redirect is the
+                  // switch going ahead, so the pending space stays shown.
+                  if (!isNavigationError(error)) {
+                    setPendingSpaceId(undefined);
+                  }
+                }
               }}
             >
               {spaces.map((space) => (

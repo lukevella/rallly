@@ -1,7 +1,6 @@
 "use client";
 
 import { subject } from "@casl/ability";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -24,7 +23,6 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { shortUrl } from "@rallly/utils/absolute-url";
-import { useMutation } from "@tanstack/react-query";
 import { CalendarPlusIcon, MoreHorizontalIcon } from "lucide-react";
 import React from "react";
 import { CopyLinkButton } from "@/components/copy-link-button";
@@ -34,6 +32,7 @@ import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
 import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useFeatureFlag } from "@/lib/feature-flags/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { cancelScheduledEventAction } from "../actions";
 
 export function ScheduledEventRowActions({
@@ -57,13 +56,17 @@ export function ScheduledEventRowActions({
   const dialog = useDialog();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   // The action refreshes the server rendered events list.
-  const cancelEvent = useMutation(
-    mutationOptions(cancelScheduledEventAction, {
-      onSuccess: () => {
-        dialog.dismiss();
-      },
-    }),
-  );
+  const cancelEvent = useSafeAction(cancelScheduledEventAction);
+
+  const handleCancelEvent = async () => {
+    try {
+      await cancelEvent.executeOrThrow({ eventId, notifyParticipants });
+    } catch {
+      // useSafeAction reports the error
+      return;
+    }
+    dialog.dismiss();
+  };
 
   return (
     <div className="relative z-10 flex items-center gap-x-1">
@@ -111,7 +114,15 @@ export function ScheduledEventRowActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog {...dialog.dialogProps}>
+      <Dialog
+        {...dialog.dialogProps}
+        onOpenChange={(open) => {
+          // A running action can't be canceled, so wait for its result.
+          if (!cancelEvent.isPending) {
+            dialog.dialogProps.onOpenChange(open);
+          }
+        }}
+      >
         <DialogContent size="sm">
           <DialogHeader>
             <DialogTitle>
@@ -129,18 +140,16 @@ export function ScheduledEventRowActions({
             onCheckedChange={setNotifyParticipants}
           />
           <DialogFooter>
-            <DialogClose render={<Button variant="default" />}>
+            <DialogClose
+              render={<Button variant="default" />}
+              disabled={cancelEvent.isPending}
+            >
               <Trans i18nKey="cancel" defaults="Cancel" />
             </DialogClose>
             <Button
               variant="destructive"
               loading={cancelEvent.isPending}
-              onClick={() =>
-                cancelEvent.mutate({
-                  eventId,
-                  notifyParticipants,
-                })
-              }
+              onClick={handleCancelEvent}
             >
               <Trans i18nKey="cancelEvent" defaults="Cancel event" />
             </Button>

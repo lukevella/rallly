@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -19,10 +18,10 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { BanIcon, MoreVerticalIcon } from "lucide-react";
 import { revokeApiKeyAction } from "@/features/api-keys/actions";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export function RevokeApiKeyButton({
   apiKeyId,
@@ -33,16 +32,25 @@ export function RevokeApiKeyButton({
 }) {
   const { t } = useTranslation();
   const revokeDialog = useDialog();
-  const revokeApiKey = useMutation(
-    mutationOptions(revokeApiKeyAction, {
-      onSuccess: () => {
-        toast.success(t("revoked", { defaultValue: "Revoked" }));
-      },
-      onSettled: () => {
+  const revokeApiKey = useSafeAction(revokeApiKeyAction);
+
+  // Handled at the call site, not in hook callbacks: the refreshed list
+  // removes this button once the key is revoked, and useAction's callbacks
+  // do not run after an unmount.
+  const handleRevoke = () => {
+    revokeApiKey
+      .executeOrThrow({ id: apiKeyId })
+      .then(
+        () => {
+          toast.success(t("revoked", { defaultValue: "Revoked" }));
+        },
+        // useSafeAction reports the error
+        () => {},
+      )
+      .finally(() => {
         revokeDialog.dismiss();
-      },
-    }),
-  );
+      });
+  };
 
   return (
     <>
@@ -94,9 +102,7 @@ export function RevokeApiKeyButton({
             <Button
               variant="destructive"
               loading={revokeApiKey.isPending}
-              onClick={() => {
-                revokeApiKey.mutate({ id: apiKeyId });
-              }}
+              onClick={handleRevoke}
             >
               <Trans i18nKey="revoke" defaults="Revoke" />
             </Button>

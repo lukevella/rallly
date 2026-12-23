@@ -1,6 +1,5 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -21,10 +20,10 @@ import {
   FormMessage,
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
-import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { deleteUserAction } from "../actions";
 
 const useSchema = (email: string) => {
@@ -59,16 +58,18 @@ export function DeleteUserDialog({
     },
   });
 
-  const deleteUser = useMutation(
-    mutationOptions(deleteUserAction, {
-      onSuccess: () => {
-        onOpenChange(false);
-      },
-    }),
-  );
+  const deleteUser = useSafeAction(deleteUserAction);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(open) => {
+        // A running action can't be canceled, so wait for its result.
+        if (!deleteUser.isPending) {
+          onOpenChange(open);
+        }
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
@@ -83,8 +84,14 @@ export function DeleteUserDialog({
         </DialogHeader>
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit(() => {
-              deleteUser.mutate({ userId });
+            onSubmit={form.handleSubmit(async () => {
+              try {
+                await deleteUser.executeOrThrow({ userId });
+              } catch {
+                // useSafeAction reports the error
+                return;
+              }
+              onOpenChange(false);
             })}
           >
             <FormField
@@ -113,7 +120,7 @@ export function DeleteUserDialog({
               )}
             />
             <DialogFooter>
-              <DialogClose render={<Button />}>
+              <DialogClose render={<Button />} disabled={deleteUser.isPending}>
                 <Trans i18nKey="cancel" defaults="Cancel" />
               </DialogClose>
               <Button

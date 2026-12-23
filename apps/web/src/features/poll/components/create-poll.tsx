@@ -1,5 +1,4 @@
 "use client";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { buttonVariants, cn } from "@rallly/ui";
 import { badgeVariants } from "@rallly/ui/badge";
@@ -15,7 +14,6 @@ import { useDialog } from "@rallly/ui/dialog";
 import { Form } from "@rallly/ui/form";
 import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { ArrowLeftIcon, CheckIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React from "react";
@@ -48,6 +46,7 @@ import { useUser } from "@/features/user/client";
 import { UserDropdown } from "@/features/user/components/user-dropdown";
 import { Trans, useTranslation } from "@/i18n/client";
 import { wallTimeDiffInMinutes } from "@/lib/datetime/wall-time";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { createSessionStorage } from "@/lib/session-storage";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 
@@ -214,16 +213,22 @@ export const CreatePoll = ({
     onDataRestored: handleDataRestored,
   });
 
-  const makePoll = useMutation(mutationOptions(createPollAction));
+  const makePoll = useSafeAction(createPollAction);
   const showPollWriteError = usePollWriteErrorToast();
 
   // Explain the limit before the organizer fills in a form they can't submit.
   // The form persists, so it survives closing a poll to make room. The count
   // is the server's at page load, so the poll created here can't trip it.
   React.useEffect(() => {
-    // router.refresh() after creating brings back a count that now includes
-    // the new poll; the created dialog stays on top without the limit dialog.
-    if (!openPollUsage || createdPollId) {
+    if (!openPollUsage) {
+      return;
+    }
+    // The create action revalidates the page, so a count that includes the
+    // new poll can render before createdPollId is set and open the limit
+    // dialog. Once the poll exists, close it: the created dialog stays on
+    // top on its own.
+    if (createdPollId) {
+      hideOpenPollLimit("create");
       return;
     }
     if (isAtOpenPollLimit(openPollUsage)) {
@@ -266,7 +271,7 @@ export const CreatePoll = ({
       displayTimeZone: formData?.displayTimeZone ?? null,
     });
     const res = await makePoll
-      .mutateAsync({
+      .executeOrThrow({
         title: title,
         location: formData?.location?.trim(),
         conferencing: toPollConferencing(formData),
@@ -283,7 +288,7 @@ export const CreatePoll = ({
           endDate: option.type === "timeSlot" ? option.end : undefined,
         })),
       })
-      // The provider's mutation cache has already shown the error.
+      // useSafeAction has already shown the error.
       .catch(() => null);
 
     if (!res) {

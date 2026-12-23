@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
 import {
@@ -16,13 +15,13 @@ import { Field, FieldLabel } from "@rallly/ui/field";
 import { RadioGroup, RadioGroupItem } from "@rallly/ui/radio-group";
 import { toast } from "@rallly/ui/sonner";
 import { Textarea } from "@rallly/ui/textarea";
-import { useMutation } from "@tanstack/react-query";
 import React from "react";
 import { cancelPlanAction } from "@/features/billing/actions";
 import { CANCELLATION_COMMENT_MAX_LENGTH } from "@/features/billing/constants";
 import type { CancellationReason } from "@/features/billing/schema";
 import { cancellationReasonSchema } from "@/features/billing/schema";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 function ReasonOption({
   value,
@@ -53,24 +52,7 @@ export function CancelPlanDialog({
   const { t } = useTranslation();
   const [reason, setReason] = React.useState<CancellationReason | null>(null);
   const [comment, setComment] = React.useState("");
-  const cancelPlan = useMutation(
-    mutationOptions(cancelPlanAction, {
-      onSuccess: () => {
-        dialogProps.onOpenChange?.(false);
-        toast.success(
-          t("planCancelScheduledAlertTitle", {
-            defaultValue: "Cancellation scheduled",
-          }),
-          {
-            description: t("planCancelScheduledAlertDescription", {
-              defaultValue:
-                "Your plan stays active until the end of the current billing period. You can resume it any time before then.",
-            }),
-          },
-        );
-      },
-    }),
-  );
+  const cancelPlan = useSafeAction(cancelPlanAction);
 
   return (
     <Dialog {...dialogProps}>
@@ -157,10 +139,31 @@ export function CancelPlanDialog({
             variant="destructive"
             disabled={!reason}
             loading={cancelPlan.isPending}
-            onClick={() => {
-              if (reason) {
-                cancelPlan.mutate({ reason, comment });
+            onClick={async () => {
+              if (!reason) {
+                return;
               }
+              // Handled at the call site, not in hook callbacks: the page
+              // refresh unmounts this dialog once the plan ends at period
+              // end, and hook callbacks do not run after unmount.
+              try {
+                await cancelPlan.executeOrThrow({ reason, comment });
+              } catch {
+                // useSafeAction reports the error.
+                return;
+              }
+              dialogProps.onOpenChange?.(false);
+              toast.success(
+                t("planCancelScheduledAlertTitle", {
+                  defaultValue: "Cancellation scheduled",
+                }),
+                {
+                  description: t("planCancelScheduledAlertDescription", {
+                    defaultValue:
+                      "Your plan stays active until the end of the current billing period. You can resume it any time before then.",
+                  }),
+                },
+              );
             }}
           >
             <Trans i18nKey="cancelPlan" defaults="Cancel plan" />

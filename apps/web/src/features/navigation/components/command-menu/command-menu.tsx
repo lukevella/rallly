@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import type { CommandFilter } from "@rallly/ui/command";
 import {
@@ -15,7 +14,7 @@ import {
   commandTrimmedFilter,
 } from "@rallly/ui/command";
 import { useDialog } from "@rallly/ui/dialog";
-import { keepPreviousData, useMutation } from "@tanstack/react-query";
+import { keepPreviousData } from "@tanstack/react-query";
 import type { inferRouterOutputs } from "@trpc/server";
 import {
   BarChart2Icon,
@@ -41,6 +40,7 @@ import { useSpace } from "@/features/space/client";
 import { SpaceIcon } from "@/features/space/components/space-icon";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTime } from "@/lib/datetime/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import { trpc } from "@/trpc/client";
@@ -498,7 +498,7 @@ export function CommandMenuProvider({
   spaces: SwitchableSpace[];
   children: React.ReactNode;
 }) {
-  const setActiveSpace = useMutation(mutationOptions(setActiveSpaceAction));
+  const setActiveSpace = useSafeAction(setActiveSpaceAction);
   const { trigger, dismiss, dialogProps } = useDialog();
   // useDialog only refocuses a trigger it holds a ref to, and the menu has
   // several (button, shortcut), so remember whatever had focus on open.
@@ -522,7 +522,7 @@ export function CommandMenuProvider({
       <CommandGlobalShortcut trigger={open} />
       <CommandMenu
         spaces={spaces}
-        onSwitchSpace={(spaceId) => setActiveSpace.mutate({ spaceId })}
+        onSwitchSpace={(spaceId) => setActiveSpace.execute({ spaceId })}
         dialogProps={{
           open: dialogProps.open,
           onOpenChange: (nextOpen) => (nextOpen ? open() : close()),

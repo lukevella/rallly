@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
@@ -11,7 +10,6 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { MoreHorizontalIcon, ShieldIcon, UserIcon, XIcon } from "lucide-react";
 import {
   changeMemberRoleAction,
@@ -23,6 +21,7 @@ import type {
 } from "@/features/space/member/types";
 import type { MemberRole } from "@/features/space/schema";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import type { RemovalRecipient } from "./remove-member-dialog";
 import { RemoveMemberDialog } from "./remove-member-dialog";
 
@@ -41,44 +40,24 @@ export function MemberDropdownMenu({
 }) {
   const removeMemberDialog = useDialog();
   const { t } = useTranslation();
-  const removeMember = useMutation(
-    mutationOptions(removeMemberAction, {
-      onSuccess: (result) => {
-        if (result && !result.ok) {
-          toast.error(
-            t("removeMemberRecipientUnavailable", {
-              defaultValue:
-                "The member you chose can no longer receive this content. Choose someone else.",
-            }),
-          );
-          return;
-        }
-        removeMemberDialog.dismiss();
-        toast.success(
-          t("removeMemberSuccess", {
-            defaultValue: "Member removed successfully",
-          }),
-        );
-      },
-    }),
-  );
-  const changeMemberRole = useMutation(
-    mutationOptions(changeMemberRoleAction, {
-      onSuccess: () => {
-        toast.success(
-          t("roleChangedSuccess", {
-            defaultValue: "Role changed successfully",
-          }),
-        );
-      },
-    }),
-  );
+  const removeMember = useSafeAction(removeMemberAction);
+  const changeMemberRole = useSafeAction(changeMemberRoleAction);
 
-  const handleRoleChange = (newRole: MemberRole) => {
-    changeMemberRole.mutate({
-      memberId: member.id,
-      role: newRole,
-    });
+  const handleRoleChange = async (newRole: MemberRole) => {
+    try {
+      await changeMemberRole.executeOrThrow({
+        memberId: member.id,
+        role: newRole,
+      });
+    } catch {
+      // useSafeAction reports the error
+      return;
+    }
+    toast.success(
+      t("roleChangedSuccess", {
+        defaultValue: "Role changed successfully",
+      }),
+    );
   };
 
   return (
@@ -133,8 +112,35 @@ export function MemberDropdownMenu({
         summary={contentSummary}
         recipients={recipients}
         pending={removeMember.isPending}
-        onConfirm={(content) => {
-          removeMember.mutate({ memberId: member.id, content });
+        onConfirm={async (content) => {
+          // Handled at the call site, not in hook callbacks: the members
+          // page refresh removes this row, and hook callbacks do not run
+          // after unmount.
+          let result: Awaited<ReturnType<typeof removeMember.executeOrThrow>>;
+          try {
+            result = await removeMember.executeOrThrow({
+              memberId: member.id,
+              content,
+            });
+          } catch {
+            // useSafeAction reports the error.
+            return;
+          }
+          if (result && !result.ok) {
+            toast.error(
+              t("removeMemberRecipientUnavailable", {
+                defaultValue:
+                  "The member you chose can no longer receive this content. Choose someone else.",
+              }),
+            );
+            return;
+          }
+          removeMemberDialog.dismiss();
+          toast.success(
+            t("removeMemberSuccess", {
+              defaultValue: "Member removed successfully",
+            }),
+          );
         }}
       />
     </>

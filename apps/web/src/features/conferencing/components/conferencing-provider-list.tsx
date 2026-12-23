@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   DropdownMenu,
@@ -9,7 +8,6 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { MoreVerticalIcon, UnplugIcon } from "lucide-react";
 import { StackedList, StackedListItem } from "@/components/stacked-list";
 import { disconnectConferencingConnectionAction } from "@/features/conferencing/actions";
@@ -21,6 +19,7 @@ import {
   conferencingProviderLabels,
 } from "@/features/conferencing/utils";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export function ConferencingProviderList({
   providers,
@@ -31,9 +30,7 @@ export function ConferencingProviderList({
   }[];
 }) {
   const { t } = useTranslation();
-  const disconnect = useMutation(
-    mutationOptions(disconnectConferencingConnectionAction),
-  );
+  const disconnect = useSafeAction(disconnectConferencingConnectionAction);
 
   return (
     <StackedList variant="plain">
@@ -71,7 +68,7 @@ export function ConferencingProviderList({
                       disabled={disconnect.isPending}
                       onClick={() => {
                         toast.promise(
-                          disconnect.mutateAsync({ id: connection.id }),
+                          disconnect.executeOrThrow({ id: connection.id }),
                           {
                             loading: t("conferencingDisconnecting", {
                               defaultValue: "Disconnecting account…",

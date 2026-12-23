@@ -1,5 +1,4 @@
 "use client";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
 import {
@@ -11,12 +10,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@rallly/ui/dialog";
-import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { duplicatePollAction } from "@/features/poll/actions";
 import { DuplicateForm } from "@/features/poll/components/duplicate-form";
 import { showOpenPollLimit } from "@/features/poll/limit/client";
 import { Trans } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 const formName = "duplicate-form";
 export function DuplicateDialog({
@@ -24,7 +23,7 @@ export function DuplicateDialog({
   pollTitle,
   ...props
 }: DialogProps & { pollId: string; pollTitle: string }) {
-  const duplicate = useMutation(mutationOptions(duplicatePollAction));
+  const duplicate = useSafeAction(duplicatePollAction);
   const router = useRouter();
   return (
     <Dialog {...props}>
@@ -46,21 +45,20 @@ export function DuplicateDialog({
             title: pollTitle,
           }}
           onSubmit={(data) => {
-            duplicate.mutate(
-              { pollId, newTitle: data.title },
-              {
-                onSuccess: async (res) => {
-                  if (!res) {
-                    return;
-                  }
-                  if (res.ok) {
-                    router.push(`/polls/${res.data.id}`);
-                    return;
-                  }
-                  props.onOpenChange?.(false);
-                  showOpenPollLimit("duplicate", res.error.usage);
-                },
+            duplicate.executeOrThrow({ pollId, newTitle: data.title }).then(
+              (res) => {
+                if (!res) {
+                  return;
+                }
+                if (res.ok) {
+                  router.push(`/polls/${res.data.id}`);
+                  return;
+                }
+                props.onOpenChange?.(false);
+                showOpenPollLimit("duplicate", res.error.usage);
               },
+              // useSafeAction reports the error
+              () => {},
             );
           }}
         />

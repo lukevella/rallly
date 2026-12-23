@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -14,18 +13,16 @@ import {
   useDialog,
 } from "@rallly/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
-import { useMutation } from "@tanstack/react-query";
 import { XIcon } from "lucide-react";
 import { useTransition } from "react";
 import { Trans } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { removeInstanceLicenseAction } from "../actions";
 
 export function RemoveLicenseButton() {
   const [isPending, startTransition] = useTransition();
   const dialog = useDialog();
-  const removeInstanceLicense = useMutation(
-    mutationOptions(removeInstanceLicenseAction),
-  );
+  const removeInstanceLicense = useSafeAction(removeInstanceLicenseAction);
   return (
     <Dialog {...dialog.dialogProps}>
       <Tooltip>
@@ -69,9 +66,9 @@ export function RemoveLicenseButton() {
             onClick={() =>
               startTransition(async () => {
                 try {
-                  await removeInstanceLicense.mutateAsync();
+                  await removeInstanceLicense.executeOrThrow();
                 } catch {
-                  // The mutation cache toasts the error; keep the dialog open to retry
+                  // useSafeAction reports the error; keep the dialog open to retry
                   return;
                 }
                 dialog.dismiss();

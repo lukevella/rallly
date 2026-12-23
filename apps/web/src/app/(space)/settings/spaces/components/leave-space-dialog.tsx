@@ -63,7 +63,15 @@ export function LeaveSpaceDialog({
 
   return (
     <Form {...form}>
-      <Dialog {...rest}>
+      <Dialog
+        {...rest}
+        onOpenChange={(open) => {
+          // A running action can't be canceled, so wait for its result.
+          if (!form.formState.isSubmitting) {
+            rest.onOpenChange?.(open);
+          }
+        }}
+      >
         {children}
         <DialogContent>
           <DialogHeader>
@@ -79,7 +87,12 @@ export function LeaveSpaceDialog({
           </DialogHeader>
           <form
             onSubmit={form.handleSubmit(async () => {
-              await onConfirm();
+              try {
+                await onConfirm();
+              } catch {
+                // The caller reports the error; keep what was typed.
+                return;
+              }
               form.reset();
             })}
           >
@@ -107,7 +120,10 @@ export function LeaveSpaceDialog({
               )}
             />
             <DialogFooter>
-              <DialogClose render={<Button />}>
+              <DialogClose
+                render={<Button />}
+                disabled={form.formState.isSubmitting}
+              >
                 <Trans i18nKey="cancel" defaults="Cancel" />
               </DialogClose>
               <Button

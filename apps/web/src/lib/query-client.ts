@@ -1,15 +1,20 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-// The browser's one QueryClient, created by `QueryProvider`. Held here so
-// sign-out can drop it without the provider having to watch for sign-out:
-// cached responses carry data the next person at this browser must not
-// see (host-only notes, un-hidden participants, response edit links).
+// The browser's QueryClient while `QueryProvider` is mounted (space routes
+// only). Held here so code that must not load React Query can still reach
+// it: sign-out drops its cache, because cached responses carry data the
+// next person at this browser must not see (host-only notes, un-hidden
+// participants, response edit links), and a server action refreshes the
+// tRPC queries it may have changed.
 let browserQueryClient: QueryClient | undefined;
 
 export function registerBrowserQueryClient(client: QueryClient) {
-  if (typeof window !== "undefined") {
-    browserQueryClient = client;
-  }
+  browserQueryClient = client;
+  return () => {
+    if (browserQueryClient === client) {
+      browserQueryClient = undefined;
+    }
+  };
 }
 
 export function clearBrowserQueryCache() {

@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
@@ -22,11 +21,11 @@ import {
   FormMessage,
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
-import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { createSpaceAction } from "@/features/space/actions";
 import { createSpaceSchema } from "@/features/space/schema";
 import { Trans } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export function CreateSpaceDialog(props: DialogProps) {
   const form = useForm({
@@ -36,7 +35,7 @@ export function CreateSpaceDialog(props: DialogProps) {
     },
   });
 
-  const createSpace = useMutation(mutationOptions(createSpaceAction));
+  const createSpace = useSafeAction(createSpaceAction);
 
   return (
     <Dialog {...props}>
@@ -56,9 +55,9 @@ export function CreateSpaceDialog(props: DialogProps) {
           <form
             onSubmit={form.handleSubmit(async ({ name }) => {
               try {
-                await createSpace.mutateAsync({ name });
+                await createSpace.executeOrThrow({ name });
               } catch {
-                // The mutation cache toasts the error
+                // useSafeAction reports the error
                 return;
               }
               props.onOpenChange?.(false);
