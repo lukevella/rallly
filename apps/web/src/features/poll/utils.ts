@@ -96,18 +96,20 @@ export function toResultsVisibilityColumns(
 }
 
 /**
- * The settings that would reveal other participants, as a write should store
- * them. "never" forces names hidden and comments off, whatever was sent.
+ * The settings that would reveal other participants, as they take effect.
+ * "never" forces names hidden and comments off. Applied to reads as well as
+ * writes, because code from before "never" existed can still store them as
+ * false.
  */
-export function applyResultsVisibility({
+export function applyResultsVisibility<T extends boolean | undefined>({
   resultsVisibility,
   hideParticipants,
   disableComments,
 }: {
   resultsVisibility: ResultsVisibility;
-  hideParticipants: boolean | undefined;
-  disableComments: boolean | undefined;
-}) {
+  hideParticipants: T;
+  disableComments: T;
+}): { hideParticipants: T | true; disableComments: T | true } {
   return resultsVisibility === "never"
     ? { hideParticipants: true, disableComments: true }
     : { hideParticipants, disableComments };

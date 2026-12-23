@@ -15,7 +15,10 @@ import type {
   PollDetails,
   PollUnavailableReason,
 } from "@/features/poll/types";
-import { getResultsVisibility } from "@/features/poll/utils";
+import {
+  applyResultsVisibility,
+  getResultsVisibility,
+} from "@/features/poll/utils";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type {
   AuthorizedSpaceId,
@@ -876,9 +879,14 @@ export async function getPollWithAvailability({
     space,
     conferencing,
     hideScores,
-    resultsVisibility,
+    resultsVisibility: storedResultsVisibility,
     ...pollFields
   } = poll;
+
+  const resultsVisibility = getResultsVisibility({
+    hideScores,
+    resultsVisibility: storedResultsVisibility,
+  });
 
   // The minted meeting is already public through the event's calendar
   // links, which this page offers to anyone holding the poll link.
@@ -891,7 +899,12 @@ export async function getPollWithAvailability({
 
   const details = {
     ...pollFields,
-    resultsVisibility: getResultsVisibility({ hideScores, resultsVisibility }),
+    resultsVisibility,
+    ...applyResultsVisibility({
+      resultsVisibility,
+      hideParticipants: pollFields.hideParticipants,
+      disableComments: pollFields.disableComments,
+    }),
     conferencing: parsePollConferencing(conferencing, { pollId: poll.id }),
     user: user ? { id: user.id, name: user.name, image: user.image } : null,
     space: space

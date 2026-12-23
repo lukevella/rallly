@@ -123,7 +123,7 @@ test.describe("show results setting", () => {
 
     // A page loaded before the setting had three values sends the boolean.
     // Nothing it sends can reveal the participants again.
-    await Effect.runPromise(
+    const legacySave = await Effect.runPromise(
       updatePoll({
         userId: user.id,
         input: {
@@ -134,6 +134,7 @@ test.describe("show results setting", () => {
         },
       }).pipe(Effect.provide(Database.layer(() => prisma))),
     );
+    expect(legacySave?.ok).toBe(true);
     expect(await readSettings()).toEqual(fullyHidden);
 
     // The host still sees everyone.
@@ -147,5 +148,70 @@ test.describe("show results setting", () => {
       select: { scheduledEvent: { select: { hideAttendees: true } } },
     });
     expect(scheduledEvent?.hideAttendees).toBe(true);
+  });
+
+  test("never holds against a page left open and flags stored by older code", async ({
+    page,
+  }) => {
+    const { user, space } = await createProHost();
+    const { id: pollId } = await prisma.poll.create({
+      data: {
+        id: `results-visibility-stale-${Date.now()}`,
+        title: "Stale settings",
+        kind: "time",
+        userId: user.id,
+        spaceId: space.id,
+        timeZone: "Europe/London",
+        requireParticipantEmail: false,
+        disableComments: false,
+        options: {
+          create: {
+            startTime: new Date(`${YEAR}-09-10T09:00:00.000Z`),
+            duration: 60,
+          },
+        },
+        comments: {
+          create: { authorName: "Alice", content: "Works for my team" },
+        },
+      },
+    });
+
+    await loginWithEmail(page, { email: HOST_EMAIL });
+    await page.goto(`/poll/${pollId}/edit`);
+    const requireEmail = page.getByRole("switch", { name: /require email/i });
+    await requireEmail.click();
+    await expect(requireEmail).toBeChecked();
+
+    // Someone else picks Never while this page is open. The flags are left
+    // as code from before the setting would store them.
+    await prisma.poll.update({
+      where: { id: pollId },
+      data: { resultsVisibility: "never", hideScores: true },
+    });
+
+    const invitePage = await page.context().newPage();
+    await invitePage.goto(`/invite/${pollId}`);
+    await expect(
+      invitePage.getByRole("heading", { name: "Stale settings" }),
+    ).toBeVisible();
+    await expect(
+      invitePage.getByRole("button", { name: "Comments" }),
+    ).toHaveCount(0);
+    expect(await invitePage.content()).not.toContain("Works for my team");
+
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page).toHaveURL(new RegExp(`${pollId}$`));
+    expect(
+      await prisma.poll.findUniqueOrThrow({
+        where: { id: pollId },
+        select: { ...settingsSelect, requireParticipantEmail: true },
+      }),
+    ).toEqual({
+      resultsVisibility: "never",
+      hideScores: true,
+      hideParticipants: true,
+      disableComments: true,
+      requireParticipantEmail: true,
+    });
   });
 });

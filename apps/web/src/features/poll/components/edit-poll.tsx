@@ -241,11 +241,21 @@ export function EditPoll({
     }
 
     const settingsChanged = settingFields.some(isChanged);
-    if (settingsChanged) {
+    // One by one, so saving a page left open doesn't undo a privacy setting
+    // someone else has changed since.
+    if (isChanged("hideParticipants")) {
       input.hideParticipants = data.hideParticipants;
+    }
+    if (isChanged("resultsVisibility")) {
       input.resultsVisibility = data.resultsVisibility;
+    }
+    if (isChanged("enableComments")) {
       input.disableComments = !data.enableComments;
+    }
+    if (isChanged("allowTentativeVotes")) {
       input.allowTentativeVotes = data.allowTentativeVotes;
+    }
+    if (isChanged("requireParticipantEmail")) {
       input.requireParticipantEmail = data.requireParticipantEmail;
     }
 

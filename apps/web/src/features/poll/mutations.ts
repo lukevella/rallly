@@ -2175,6 +2175,8 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
     return { ok: false as const, error: { code: "PAYMENT_REQUIRED" as const } };
   }
 
+  const resultsVisibility = getResultsVisibility(poll);
+
   const result = yield* transaction(
     Effect.gen(function* () {
       const capacity = yield* checkOpenPollCapacity({
@@ -2201,9 +2203,12 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
             spaceId: poll.spaceId,
             requireParticipantEmail: poll.requireParticipantEmail,
             description: poll.description,
-            hideParticipants: poll.hideParticipants,
-            ...toResultsVisibilityColumns(getResultsVisibility(poll)),
-            disableComments: poll.disableComments,
+            ...toResultsVisibilityColumns(resultsVisibility),
+            ...applyResultsVisibility({
+              resultsVisibility,
+              hideParticipants: poll.hideParticipants,
+              disableComments: poll.disableComments,
+            }),
             allowTentativeVotes: poll.allowTentativeVotes,
             kind: poll.kind,
             options: {
