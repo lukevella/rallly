@@ -343,6 +343,10 @@ describe("reopenPoll", () => {
       canceledEventId: "event-1",
       notificationsFailed: false,
     });
+    expect(mockEventUpdateMany).toHaveBeenCalledExactlyOnceWith({
+      where: { id: "event-1", status: { not: "canceled" } },
+      data: { status: "canceled", sequence: { increment: 1 } },
+    });
   });
 
   it.each([
@@ -375,6 +379,15 @@ describe("reopenPoll", () => {
 
     expect(await reopen()).toMatchObject({ ok: true, canceledEventId: null });
     expect(mockUpdateMany).toHaveBeenCalledOnce();
+  });
+
+  it("succeeds without recording a reopen when a closed poll was already reopened", async () => {
+    mockFindUnique.mockResolvedValue(poll("open", null));
+    mockUpdateMany.mockResolvedValue({ count: 0 });
+
+    expect(await reopen()).toMatchObject({ ok: true, canceledEventId: null });
+    expect(mockEventUpdateMany).not.toHaveBeenCalled();
+    expect(mockActivityCreateMany).not.toHaveBeenCalled();
   });
 });
 
