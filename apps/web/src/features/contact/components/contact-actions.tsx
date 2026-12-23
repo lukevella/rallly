@@ -86,18 +86,16 @@ export function ContactActions({
 
   const deleteContact = useSafeAction(deleteContactAction);
 
-  // Handled at the call site, not in hook callbacks: the deleted row (and
-  // this component with it) can unmount before the hook's callbacks run.
-  const handleDelete = async () => {
-    try {
-      await deleteContact.executeOrThrow({ id: contact.id });
-      forget(contact.id);
-      toast.success(t("contactDeleted", { defaultValue: "Contact deleted" }));
-    } catch {
-      // useSafeAction reports the error
-    } finally {
-      deleteDialog.dismiss();
-    }
+  const handleDelete = () => {
+    toast.promise(
+      deleteContact
+        .executeOrThrow({ id: contact.id })
+        .then(() => forget(contact.id)),
+      {
+        loading: <Trans i18nKey="loading" defaults="Loading..." />,
+        success: <Trans i18nKey="contactDeleted" defaults="Contact deleted" />,
+      },
+    );
   };
 
   return (
@@ -164,13 +162,12 @@ export function ContactActions({
             <DialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
             </DialogClose>
-            <Button
-              variant="destructive"
-              loading={deleteContact.isPending}
+            <DialogClose
+              render={<Button variant="destructive" />}
               onClick={handleDelete}
             >
               <Trans i18nKey="delete" defaults="Delete" />
-            </Button>
+            </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>

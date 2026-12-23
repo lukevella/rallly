@@ -71,12 +71,6 @@ export function DeletePollDialog({
                 success: (
                   <Trans i18nKey="pollDeleted" defaults="Poll deleted" />
                 ),
-                error: (
-                  <Trans
-                    i18nKey="pollDeleteError"
-                    defaults="Failed to delete poll"
-                  />
-                ),
               });
             }}
           >

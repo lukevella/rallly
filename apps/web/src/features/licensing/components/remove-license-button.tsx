@@ -12,15 +12,14 @@ import {
   DialogTrigger,
   useDialog,
 } from "@rallly/ui/dialog";
+import { toast } from "@rallly/ui/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import { XIcon } from "lucide-react";
-import { useTransition } from "react";
 import { Trans } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 import { removeInstanceLicenseAction } from "../actions";
 
 export function RemoveLicenseButton() {
-  const [isPending, startTransition] = useTransition();
   const dialog = useDialog();
   const removeInstanceLicense = useSafeAction(removeInstanceLicenseAction);
   return (
@@ -60,23 +59,19 @@ export function RemoveLicenseButton() {
           <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
           </DialogClose>
-          <Button
-            loading={isPending}
-            variant="destructive"
-            onClick={() =>
-              startTransition(async () => {
-                try {
-                  await removeInstanceLicense.executeOrThrow();
-                } catch {
-                  // useSafeAction reports the error; keep the dialog open to retry
-                  return;
-                }
-                dialog.dismiss();
-              })
-            }
+          <DialogClose
+            render={<Button variant="destructive" />}
+            onClick={() => {
+              toast.promise(removeInstanceLicense.executeOrThrow(), {
+                loading: <Trans i18nKey="loading" defaults="Loading..." />,
+                success: (
+                  <Trans i18nKey="licenseRemoved" defaults="License removed" />
+                ),
+              });
+            }}
           >
             <Trans i18nKey="removeLicense" defaults="Remove license" />
-          </Button>
+          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>

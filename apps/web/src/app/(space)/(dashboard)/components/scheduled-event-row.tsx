@@ -9,7 +9,6 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogPending,
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
@@ -23,6 +22,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
+import { toast } from "@rallly/ui/sonner";
 import { shortUrl } from "@rallly/utils/absolute-url";
 import { CalendarPlusIcon, MoreHorizontalIcon } from "lucide-react";
 import React from "react";
@@ -59,14 +59,11 @@ export function ScheduledEventRowActions({
   // The action refreshes the server rendered events list.
   const cancelEvent = useSafeAction(cancelScheduledEventAction);
 
-  const handleCancelEvent = async () => {
-    try {
-      await cancelEvent.executeOrThrow({ eventId, notifyParticipants });
-    } catch {
-      // useSafeAction reports the error
-      return;
-    }
-    dialog.dismiss();
+  const handleCancelEvent = () => {
+    toast.promise(cancelEvent.executeOrThrow({ eventId, notifyParticipants }), {
+      loading: <Trans i18nKey="loading" defaults="Loading..." />,
+      success: <Trans i18nKey="eventCanceled" defaults="Event canceled" />,
+    });
   };
 
   return (
@@ -132,18 +129,16 @@ export function ScheduledEventRowActions({
             checked={notifyParticipants}
             onCheckedChange={setNotifyParticipants}
           />
-          <DialogPending when={cancelEvent.isPending} />
           <DialogFooter>
             <DialogClose render={<Button variant="default" />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
             </DialogClose>
-            <Button
-              variant="destructive"
-              loading={cancelEvent.isPending}
+            <DialogClose
+              render={<Button variant="destructive" />}
               onClick={handleCancelEvent}
             >
               <Trans i18nKey="cancelEvent" defaults="Cancel event" />
-            </Button>
+            </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -15,6 +15,7 @@ import {
 } from "@rallly/ui/dialog";
 import { Form, FormField, FormItem, FormMessage } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
+import { toast } from "@rallly/ui/sonner";
 import { useForm } from "react-hook-form";
 import { ACCOUNT_DELETION_GRACE_DAYS } from "@/features/user/account-deletion/constants";
 import { useAuthedUser } from "@/features/user/client";
@@ -46,14 +47,16 @@ function ScheduleAccountDeletionDialog({
   const dialog = useDialog();
   const scheduleAccountDeletion = useSafeAction(scheduleAccountDeletionAction);
 
-  const handleSchedule = async () => {
-    try {
-      await scheduleAccountDeletion.executeOrThrow();
-    } catch {
-      // useSafeAction reports the error
-      return;
-    }
-    dialog.dismiss();
+  const handleSchedule = () => {
+    toast.promise(scheduleAccountDeletion.executeOrThrow(), {
+      loading: <Trans i18nKey="loading" defaults="Loading..." />,
+      success: (
+        <Trans
+          i18nKey="accountDeletionScheduled"
+          defaults="Your account is scheduled for deletion"
+        />
+      ),
+    });
   };
 
   return (
@@ -90,18 +93,16 @@ function ScheduleAccountDeletionDialog({
             />
           </p>
         </div>
-        <DialogPending when={scheduleAccountDeletion.isPending} />
         <DialogFooter>
           <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
           </DialogClose>
-          <Button
-            variant="destructive"
-            loading={scheduleAccountDeletion.isPending}
+          <DialogClose
+            render={<Button variant="destructive" />}
             onClick={handleSchedule}
           >
             <Trans i18nKey="deleteAccount" defaults="Delete account" />
-          </Button>
+          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -9,9 +9,9 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
+import { toast } from "@rallly/ui/sonner";
 import { closePollAction } from "@/features/poll/actions";
 import { Trans } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
@@ -23,14 +23,11 @@ export function ClosePollDialog({
   // The action refreshes the server rendered page, so the new status shows.
   const closePoll = useSafeAction(closePollAction);
 
-  const handleClose = async () => {
-    try {
-      await closePoll.executeOrThrow({ pollId });
-    } catch {
-      // useSafeAction reports the error
-      return;
-    }
-    props.onOpenChange?.(false);
+  const handleClose = () => {
+    toast.promise(closePoll.executeOrThrow({ pollId }), {
+      loading: <Trans i18nKey="loading" defaults="Loading..." />,
+      success: <Trans i18nKey="pollClosed" defaults="Poll closed" />,
+    });
   };
   return (
     <Dialog {...props}>
@@ -46,18 +43,16 @@ export function ClosePollDialog({
             />
           </DialogDescription>
         </DialogHeader>
-        <DialogPending when={closePoll.isPending} />
         <DialogFooter>
           <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
           </DialogClose>
-          <Button
-            variant="primary"
-            loading={closePoll.isPending}
+          <DialogClose
+            render={<Button variant="primary" />}
             onClick={handleClose}
           >
             <Trans i18nKey="closePollDialogConfirm" defaults="Close poll" />
-          </Button>
+          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>

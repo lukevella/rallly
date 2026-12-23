@@ -14,7 +14,7 @@ import {
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
 import { deleteEventTypeAction } from "@/features/event-types/actions";
-import { Trans, useTranslation } from "@/i18n/client";
+import { Trans } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
 export function DeleteEventTypeDialog({
@@ -26,22 +26,20 @@ export function DeleteEventTypeDialog({
   eventTypeId: string;
   eventTypeName: string;
 }) {
-  const { t } = useTranslation();
   const softDelete = useSafeAction(deleteEventTypeAction);
 
-  const handleDelete = async () => {
-    try {
-      await softDelete.executeOrThrow({ id: eventTypeId });
-    } catch {
-      toast.error(
-        t("deleteEventTypeError", {
-          defaultValue: "Failed to delete event type",
-        }),
-      );
-      return;
-    }
-    posthog?.capture("event_type_deletion:confirm");
-    onOpenChange?.(false);
+  const handleDelete = () => {
+    toast.promise(
+      softDelete.executeOrThrow({ id: eventTypeId }).then(() => {
+        posthog?.capture("event_type_deletion:confirm");
+      }),
+      {
+        loading: <Trans i18nKey="loading" defaults="Loading..." />,
+        success: (
+          <Trans i18nKey="eventTypeDeleted" defaults="Event type deleted" />
+        ),
+      },
+    );
   };
 
   return (
@@ -66,19 +64,15 @@ export function DeleteEventTypeDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <DialogClose
-            render={<Button type="button" disabled={softDelete.isPending} />}
-          >
+          <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
           </DialogClose>
-          <Button
-            type="button"
-            variant="destructive"
+          <DialogClose
+            render={<Button variant="destructive" />}
             onClick={handleDelete}
-            loading={softDelete.isPending}
           >
             <Trans i18nKey="delete" defaults="Delete" />
-          </Button>
+          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>

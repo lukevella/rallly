@@ -44,21 +44,14 @@ export function WebhookActions({
   const sendTestEvent = useSafeAction(sendWebhookTestEventAction);
   const deleteWebhook = useSafeAction(deleteWebhookAction);
 
-  // Handled at the call site, not in hook callbacks: the deleted webhook's
-  // row (and this component with it) can unmount before the hook's
-  // callbacks run.
-  const handleDelete = async () => {
-    try {
-      await deleteWebhook.executeOrThrow({ webhookId });
-      toast.success(t("webhookDeleted", { defaultValue: "Webhook deleted" }));
-    } catch {
-      // useSafeAction reports the error
-    } finally {
-      deleteDialog.dismiss();
-    }
+  const handleDelete = () => {
+    toast.promise(deleteWebhook.executeOrThrow({ webhookId }), {
+      loading: <Trans i18nKey="loading" defaults="Loading..." />,
+      success: <Trans i18nKey="webhookDeleted" defaults="Webhook deleted" />,
+    });
   };
 
-  // Also handled at the call site: the loading toast outlives this
+  // Handled at the call site, not in hook callbacks: the loading toast outlives this
   // component, so it must settle even if the row unmounts meanwhile.
   const handleSendTestEvent = async () => {
     const id = `webhook-test-${webhookId}`;
@@ -152,13 +145,12 @@ export function WebhookActions({
             <DialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
             </DialogClose>
-            <Button
-              variant="destructive"
-              loading={deleteWebhook.isPending}
+            <DialogClose
+              render={<Button variant="destructive" />}
               onClick={handleDelete}
             >
               <Trans i18nKey="delete" defaults="Delete" />
-            </Button>
+            </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>

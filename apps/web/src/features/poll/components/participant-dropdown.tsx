@@ -3,6 +3,7 @@ import { posthog } from "@rallly/posthog/client";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -235,39 +236,38 @@ export const DeleteParticipantModal = ({
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button
-            onClick={() => {
-              onOpenChange(false);
-            }}
-          >
+          <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" />
-          </Button>
-          <Button
-            loading={deleteParticipant.isPending}
-            variant="destructive"
-            onClick={async () => {
-              const result = await deleteParticipant.execute({
-                participantId,
-                token,
-              });
-              if (!result.ok) {
-                toast.error(
-                  result.reason === "closed"
+          </DialogClose>
+          <DialogClose
+            render={<Button variant="destructive" />}
+            onClick={() => {
+              const deleted = deleteParticipant
+                .execute({ participantId, token })
+                .then((result) => {
+                  if (!result.ok) {
+                    throw new Error(result.reason);
+                  }
+                  onDelete?.();
+                });
+              toast.promise(deleted, {
+                loading: <Trans i18nKey="loading" defaults="Loading..." />,
+                success: t("responseDeleted", {
+                  defaultValue: "Response deleted",
+                }),
+                error: (error: unknown) =>
+                  error instanceof Error && error.message === "closed"
                     ? t("pollClosedDescription", {
                         defaultValue: "No more responses are being accepted.",
                       })
                     : t("actionErrorInternalServerError", {
                         defaultValue: "An internal server error occurred",
                       }),
-                );
-                return;
-              }
-              onDelete?.();
-              onOpenChange(false);
+              });
             }}
           >
             <Trans i18nKey="delete" />
-          </Button>
+          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>

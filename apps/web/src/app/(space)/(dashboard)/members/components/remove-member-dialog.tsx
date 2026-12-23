@@ -2,6 +2,7 @@
 
 import { Alert, AlertDescription } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
+import type { DialogProps } from "@rallly/ui/dialog";
 import {
   Dialog,
   DialogClose,
@@ -27,11 +28,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@rallly/ui/select";
+import { toast } from "@rallly/ui/sonner";
 import { VideoOffIcon } from "lucide-react";
 import React from "react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
+import { removeMemberAction } from "@/features/space/member/actions";
 import type { MemberContentSummary } from "@/features/space/member/types";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export type RemovalRecipient = {
   id: string;
@@ -206,20 +210,18 @@ function OutcomeOption({
 }
 
 export function RemoveMemberDialog({
+  memberId,
   memberName,
   summary,
   recipients,
-  pending,
-  onConfirm,
   ...dialogProps
 }: {
+  memberId: string;
   memberName: string;
   summary: MemberContentSummary;
   // Current, effective members other than the one leaving.
   recipients: RemovalRecipient[];
-  pending: boolean;
-  onConfirm: (content: RemovedMemberContent) => void;
-} & Pick<React.ComponentProps<typeof Dialog>, "open" | "onOpenChange">) {
+} & DialogProps) {
   const { t } = useTranslation();
   const defaultRecipientId =
     recipients.find((recipient) => recipient.isActor)?.id ??
@@ -230,6 +232,32 @@ export function RemoveMemberDialog({
     hasActiveContent(summary) && canReassign ? "reassign" : "delete",
   );
   const [recipientId, setRecipientId] = React.useState(defaultRecipientId);
+
+  const removeMember = useSafeAction(removeMemberAction);
+  const removedMessage = t("removeMemberSuccess", {
+    defaultValue: "Member removed successfully",
+  });
+
+  const handleRemove = async (content: RemovedMemberContent) => {
+    let result: Awaited<ReturnType<typeof removeMember.executeOrThrow>>;
+    try {
+      result = await removeMember.executeOrThrow({ memberId, content });
+    } catch {
+      // useSafeAction reports the error
+      return;
+    }
+    if (result && !result.ok) {
+      toast.error(
+        t("removeMemberRecipientUnavailable", {
+          defaultValue:
+            "The member you chose can no longer receive this content. Choose someone else.",
+        }),
+      );
+      return;
+    }
+    dialogProps.onOpenChange?.(false);
+    toast.success(removedMessage);
+  };
 
   if (!hasAnyContent(summary)) {
     return (
@@ -250,13 +278,23 @@ export function RemoveMemberDialog({
             <DialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
             </DialogClose>
-            <Button
-              variant="destructive"
-              loading={pending}
-              onClick={() => onConfirm({ delete: true })}
+            <DialogClose
+              render={<Button variant="destructive" />}
+              onClick={() => {
+                toast.promise(
+                  removeMember.executeOrThrow({
+                    memberId,
+                    content: { delete: true },
+                  }),
+                  {
+                    loading: <Trans i18nKey="loading" defaults="Loading..." />,
+                    success: removedMessage,
+                  },
+                );
+              }}
             >
               <Trans i18nKey="confirm" defaults="Confirm" />
-            </Button>
+            </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -368,17 +406,17 @@ export function RemoveMemberDialog({
             </AlertDescription>
           </Alert>
         ) : null}
-        <DialogPending when={pending} />
+        <DialogPending when={removeMember.isPending} />
         <DialogFooter>
           <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
           </DialogClose>
           <Button
             variant={reassigning ? "primary" : "destructive"}
-            loading={pending}
+            loading={removeMember.isPending}
             disabled={reassigning && !recipientId}
             onClick={() =>
-              onConfirm(
+              handleRemove(
                 reassigning ? { reassignTo: recipientId } : { delete: true },
               )
             }

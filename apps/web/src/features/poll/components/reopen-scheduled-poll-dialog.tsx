@@ -9,7 +9,6 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
@@ -36,16 +35,18 @@ export function ReopenScheduledPollDialog({
   // server rendered page, whose new status unmounts this dialog, and
   // useAction's callbacks do not run after an unmount.
   const handleReopen = async () => {
+    const id = toast.loading(<Trans i18nKey="loading" defaults="Loading..." />);
     const res = await reopenPoll
       .executeOrThrow({ pollId, notifyParticipants })
       // useSafeAction reports the error
       .catch(() => null);
     if (!res) {
+      toast.dismiss(id);
       return;
     }
-    props.onOpenChange?.(false);
     const refusal = getOpenPollLimitRefusal(res);
     if (refusal) {
+      toast.dismiss(id);
       showOpenPollLimit("reopen", refusal.usage);
       return;
     }
@@ -55,8 +56,13 @@ export function ReopenScheduledPollDialog({
           defaultValue:
             "The poll was reopened, but participants couldn't be emailed.",
         }),
+        { id },
       );
+      return;
     }
+    toast.success(<Trans i18nKey="pollReopened" defaults="Poll reopened" />, {
+      id,
+    });
   };
   return (
     <Dialog {...props}>
@@ -79,18 +85,16 @@ export function ReopenScheduledPollDialog({
           checked={notifyParticipants}
           onCheckedChange={setNotifyParticipants}
         />
-        <DialogPending when={reopenPoll.isPending} />
         <DialogFooter>
           <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
           </DialogClose>
-          <Button
-            variant="primary"
-            loading={reopenPoll.isPending}
+          <DialogClose
+            render={<Button variant="primary" />}
             onClick={handleReopen}
           >
             <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
-          </Button>
+          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>

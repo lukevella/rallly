@@ -37,9 +37,10 @@ export function ContactGroupActions({
   const deleteDialog = useDialog();
   const deleteGroup = useSafeAction(deleteContactGroupAction);
 
-  // Handled at the call site, not in hook callbacks: deleting the group can
-  // unmount this component before the hook's callbacks run.
+  // Settled at the call site, not in a hook callback: deleting the group can
+  // unmount this component before a hook callback would run.
   const handleDelete = async () => {
+    const id = toast.loading(<Trans i18nKey="loading" defaults="Loading..." />);
     try {
       const result = await deleteGroup.executeOrThrow({
         spaceId,
@@ -50,16 +51,17 @@ export function ContactGroupActions({
           t("contactGroupSpaceChanged", {
             defaultValue: "You switched to another space. Nothing was changed.",
           }),
+          { id },
         );
         return;
       }
       toast.success(
         t("contactGroupDeleted", { defaultValue: "Group deleted" }),
+        { id },
       );
     } catch {
       // useSafeAction reports the error
-    } finally {
-      deleteDialog.dismiss();
+      toast.dismiss(id);
     }
   };
 
@@ -114,13 +116,12 @@ export function ContactGroupActions({
             <DialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
             </DialogClose>
-            <Button
-              variant="destructive"
-              loading={deleteGroup.isPending}
+            <DialogClose
+              render={<Button variant="destructive" />}
               onClick={handleDelete}
             >
               <Trans i18nKey="delete" defaults="Delete" />
-            </Button>
+            </DialogClose>
           </DialogFooter>
         </DialogContent>
       </Dialog>
