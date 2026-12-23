@@ -16,7 +16,7 @@ import * as React from "react";
 
 import { TimesShownIn } from "@/components/clock";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
-import { usePermissions } from "@/features/poll/client";
+import { useParticipants, usePermissions } from "@/features/poll/client";
 import {
   Participant,
   ParticipantName,
@@ -24,7 +24,6 @@ import {
 import { ParticipantDropdown } from "@/features/poll/components/participant-dropdown";
 import { ParticipantNote } from "@/features/poll/components/participant-note";
 import { useOptions, usePoll } from "@/features/poll/components/poll-context";
-import { useVisibleParticipants } from "@/features/poll/components/visibility";
 import { VotingFooter } from "@/features/poll/components/voting-footer";
 import { useVotingForm } from "@/features/poll/components/voting-form";
 import { YouAvatar } from "@/features/poll/components/you-avatar";
@@ -45,9 +44,9 @@ const MobilePoll: React.FunctionComponent = () => {
 
   const selectedParticipantId = votingForm.watch("participantId");
 
-  const visibleParticipants = useVisibleParticipants();
+  const { participants } = useParticipants();
   const selectedParticipant = selectedParticipantId
-    ? visibleParticipants.find(
+    ? participants.find(
         (participant) => participant.id === selectedParticipantId,
       )
     : undefined;
@@ -93,7 +92,7 @@ const MobilePoll: React.FunctionComponent = () => {
         </div>
       ),
     },
-    ...visibleParticipants.map((participant) => ({
+    ...participants.map((participant) => ({
       value: participant.id,
       label: (
         <Participant>

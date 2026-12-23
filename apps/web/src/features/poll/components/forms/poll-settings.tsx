@@ -34,6 +34,7 @@ import { showPayWall, useIsFree } from "@/features/billing/client";
 import { ProBadge } from "@/features/billing/components/pro-badge";
 import type { PollSettingsFormData } from "@/features/poll/components/forms/types";
 import type { VoteType } from "@/features/poll/constants";
+import type { ResultsVisibility } from "@/features/poll/schema";
 import { Trans } from "@/i18n/client";
 
 /**
@@ -62,6 +63,14 @@ function VoteOptionLabel({ types }: { types: VoteType[] }) {
   );
 }
 
+const resultsVisibilityLabels: Record<ResultsVisibility, React.ReactNode> = {
+  always: <Trans i18nKey="showResultsAlways" defaults="Always" />,
+  afterResponse: (
+    <Trans i18nKey="showResultsAfterResponse" defaults="After they respond" />
+  ),
+  never: <Trans i18nKey="showResultsNever" defaults="Never" />,
+};
+
 export const PollSettingsForm = ({
   children,
   hasTentativeVotes = false,
@@ -78,6 +87,16 @@ export const PollSettingsForm = ({
 }>) => {
   const form = useFormContext<PollSettingsFormData>();
   const isFree = useIsFree();
+  // Names are then always hidden, so there is nothing to choose.
+  const resultsNeverShown = form.watch("resultsVisibility") === "never";
+  // Comments name their authors, so they are off when names are hidden. A poll
+  // saved before that rule can still have both, and must be able to turn its
+  // comments off.
+  const { defaultValues } = form.formState;
+  const hasOlderComments =
+    !!defaultValues?.hideParticipants && !!defaultValues.enableComments;
+  const showComments =
+    !resultsNeverShown && (!form.watch("hideParticipants") || hasOlderComments);
 
   return (
     <Card>
@@ -119,38 +138,43 @@ export const PollSettingsForm = ({
               </Field>
             )}
           />
-          <FormField
-            control={form.control}
-            name="enableComments"
-            render={({ field }) => (
-              <Field orientation="horizontal">
-                <SettingIcon>
-                  <MessageCircleIcon />
-                </SettingIcon>
-                <FieldContent>
-                  <FieldLabel htmlFor="enable-comments">
-                    <Trans i18nKey="commentsSettingTitle" defaults="Comments" />
-                  </FieldLabel>
-                  <FieldDescription>
-                    <Trans
-                      i18nKey="commentsSettingDescription"
-                      defaults="Allow participants to post public comments on the poll."
-                    />
-                  </FieldDescription>
-                </FieldContent>
-                <Switch
-                  id="enable-comments"
-                  checked={!!field.value}
-                  onCheckedChange={(checked) => {
-                    field.onChange(checked);
-                    posthog?.capture("poll_settings:comments_toggle_click", {
-                      enabled: checked,
-                    });
-                  }}
-                />
-              </Field>
-            )}
-          />
+          {showComments ? (
+            <FormField
+              control={form.control}
+              name="enableComments"
+              render={({ field }) => (
+                <Field orientation="horizontal">
+                  <SettingIcon>
+                    <MessageCircleIcon />
+                  </SettingIcon>
+                  <FieldContent>
+                    <FieldLabel htmlFor="enable-comments">
+                      <Trans
+                        i18nKey="commentsSettingTitle"
+                        defaults="Comments"
+                      />
+                    </FieldLabel>
+                    <FieldDescription>
+                      <Trans
+                        i18nKey="commentsSettingDescription"
+                        defaults="Allow participants to post public comments on the poll."
+                      />
+                    </FieldDescription>
+                  </FieldContent>
+                  <Switch
+                    id="enable-comments"
+                    checked={!!field.value}
+                    onCheckedChange={(checked) => {
+                      field.onChange(checked);
+                      posthog?.capture("poll_settings:comments_toggle_click", {
+                        enabled: checked,
+                      });
+                    }}
+                  />
+                </Field>
+              )}
+            />
+          ) : null}
           <FormField
             control={form.control}
             name="allowTentativeVotes"
@@ -259,82 +283,111 @@ export const PollSettingsForm = ({
             <FieldGroup variant="divided">
               <FormField
                 control={form.control}
-                name="hideParticipants"
+                name="resultsVisibility"
                 render={({ field }) => (
-                  <Field orientation="horizontal">
-                    <SettingIcon>
-                      <VenetianMaskIcon />
-                    </SettingIcon>
-                    <FieldContent>
-                      <FieldLabel htmlFor="hide-participants">
-                        <Trans
-                          i18nKey="hideParticipantsTitle"
-                          defaults="Hide participant names"
-                        />
-                      </FieldLabel>
-                      <FieldDescription>
-                        <Trans
-                          i18nKey="hideParticipantsDescription"
-                          defaults="Participants will not be able to see the names of other respondents."
-                        />
-                      </FieldDescription>
-                    </FieldContent>
-                    <Switch
-                      id="hide-participants"
-                      checked={!!field.value}
-                      onCheckedChange={(checked) => {
-                        if (checked && isFree) {
-                          showPayWall({
-                            from: "poll-settings",
-                            setting: "hideParticipants",
-                          });
-                        } else {
-                          field.onChange(checked);
-                        }
-                      }}
-                    />
-                  </Field>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="hideScores"
-                render={({ field }) => (
-                  <Field orientation="horizontal">
+                  <Field
+                    orientation="responsive"
+                    className="@md/field-group:gap-2 gap-4"
+                  >
                     <SettingIcon>
                       <BarChart2Icon />
                     </SettingIcon>
                     <FieldContent>
-                      <FieldLabel htmlFor="hide-scores">
+                      <FieldLabel htmlFor="results-visibility">
                         <Trans
-                          i18nKey="hideScoresTitle"
-                          defaults="Hide votes"
+                          i18nKey="showResultsTitle"
+                          defaults="Show results"
                         />
                       </FieldLabel>
                       <FieldDescription>
                         <Trans
-                          i18nKey="hideScoresDescription"
-                          defaults="Hide everyone's votes from a participant until they cast their own."
+                          i18nKey="showResultsDescription"
+                          defaults="Choose when participants can see the vote count for each option."
                         />
                       </FieldDescription>
                     </FieldContent>
-                    <Switch
-                      id="hide-scores"
-                      checked={!!field.value}
-                      onCheckedChange={(checked) => {
-                        if (checked && isFree) {
-                          showPayWall({
-                            from: "poll-settings",
-                            setting: "hideScores",
-                          });
-                        } else {
-                          field.onChange(checked);
-                        }
-                      }}
-                    />
+                    <div>
+                      <Select
+                        items={resultsVisibilityLabels}
+                        value={field.value}
+                        onValueChange={(value) => {
+                          if (!value) {
+                            return;
+                          }
+                          if (value !== "always" && isFree) {
+                            showPayWall({
+                              from: "poll-settings",
+                              setting: "resultsVisibility",
+                            });
+                            return;
+                          }
+                          field.onChange(value);
+                          posthog?.capture(
+                            "poll_settings:results_visibility_change",
+                            { results_visibility: value },
+                          );
+                        }}
+                      >
+                        <SelectTrigger id="results-visibility">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="always">
+                            {resultsVisibilityLabels.always}
+                          </SelectItem>
+                          <SelectItem value="afterResponse">
+                            {resultsVisibilityLabels.afterResponse}
+                          </SelectItem>
+                          <SelectItem value="never">
+                            {resultsVisibilityLabels.never}
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </Field>
                 )}
               />
+              {resultsNeverShown ? null : (
+                <FormField
+                  control={form.control}
+                  name="hideParticipants"
+                  render={({ field }) => (
+                    <Field orientation="horizontal">
+                      <SettingIcon>
+                        <VenetianMaskIcon />
+                      </SettingIcon>
+                      <FieldContent>
+                        <FieldLabel htmlFor="hide-participants">
+                          <Trans
+                            i18nKey="hideParticipantsTitle"
+                            defaults="Hide participant names"
+                          />
+                        </FieldLabel>
+                        <FieldDescription>
+                          <Trans
+                            i18nKey="hideParticipantsDescription"
+                            defaults="Participants will not be able to see the names of other respondents."
+                          />
+                        </FieldDescription>
+                      </FieldContent>
+                      <Switch
+                        id="hide-participants"
+                        checked={!!field.value}
+                        onCheckedChange={(checked) => {
+                          if (checked && isFree) {
+                            showPayWall({
+                              from: "poll-settings",
+                              setting: "hideParticipants",
+                            });
+                          } else {
+                            field.onChange(checked);
+                          }
+                        }}
+                      />
+                    </Field>
+                  )}
+                />
+              )}
             </FieldGroup>
           </FieldSet>
         </div>

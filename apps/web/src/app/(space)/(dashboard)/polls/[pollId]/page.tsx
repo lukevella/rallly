@@ -90,7 +90,7 @@ export default async function Page({
               requireParticipantEmail={poll.requireParticipantEmail}
               disableComments={poll.disableComments}
               hideParticipants={poll.hideParticipants}
-              hideScores={poll.hideScores}
+              resultsVisibility={poll.resultsVisibility}
               convertsTimeZones={
                 poll.options.some((option) => option.duration > 0) &&
                 !poll.floating &&

@@ -198,9 +198,20 @@
             "description": "Whether participant names are hidden from other participants",
             "example": false
           },
+          "resultsVisibility": {
+            "type": "string",
+            "enum": [
+              "always",
+              "afterResponse",
+              "never"
+            ],
+            "description": "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`",
+            "example": "always"
+          },
           "hideScores": {
             "type": "boolean",
-            "description": "Whether vote counts are hidden from participants",
+            "description": "Use `resultsVisibility` instead. `true` when it is `afterResponse` or `never`.",
+            "deprecated": true,
             "example": false
           },
           "disableComments": {
@@ -251,6 +262,7 @@
           "organizer",
           "requireEmail",
           "hideParticipants",
+          "resultsVisibility",
           "hideScores",
           "disableComments",
           "allowTentativeVotes",
@@ -529,17 +541,28 @@
             "type": "boolean"
           },
           "hideParticipants": {
-            "description": "Hide participant names from other participants",
+            "description": "Hide participant names from other participants. Always true when `resultsVisibility` is `never`.",
             "example": false,
             "type": "boolean"
           },
+          "resultsVisibility": {
+            "description": "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, participant names are hidden and comments are disabled. Defaults to `always`.",
+            "example": "afterResponse",
+            "type": "string",
+            "enum": [
+              "always",
+              "afterResponse",
+              "never"
+            ]
+          },
           "hideScores": {
-            "description": "Hide vote counts from participants",
+            "description": "Use `resultsVisibility` instead. `true` is the same as `afterResponse` and `false` the same as `always`. Ignored when `resultsVisibility` is sent.",
+            "deprecated": true,
             "example": false,
             "type": "boolean"
           },
           "disableComments": {
-            "description": "Disable the comments section. Defaults to true: new polls have comments disabled unless this is set to false.",
+            "description": "Disable the comments section. Defaults to true: new polls have comments disabled unless this is set to false. Always true when participant names are hidden.",
             "example": false,
             "type": "boolean"
           },
@@ -714,17 +737,28 @@
             "type": "boolean"
           },
           "hideParticipants": {
-            "description": "Hide participant names from other participants",
+            "description": "Hide participant names from other participants. Always true when `resultsVisibility` is `never`.",
             "example": false,
             "type": "boolean"
           },
+          "resultsVisibility": {
+            "description": "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, participant names are hidden and comments are disabled. Defaults to `always`.",
+            "example": "afterResponse",
+            "type": "string",
+            "enum": [
+              "always",
+              "afterResponse",
+              "never"
+            ]
+          },
           "hideScores": {
-            "description": "Hide vote counts from participants",
+            "description": "Use `resultsVisibility` instead. `true` is the same as `afterResponse` and `false` the same as `always`. Ignored when `resultsVisibility` is sent.",
+            "deprecated": true,
             "example": false,
             "type": "boolean"
           },
           "disableComments": {
-            "description": "Disable the comments section. Defaults to true: new polls have comments disabled unless this is set to false.",
+            "description": "Disable the comments section. Defaults to true: new polls have comments disabled unless this is set to false. Always true when participant names are hidden.",
             "example": false,
             "type": "boolean"
           },

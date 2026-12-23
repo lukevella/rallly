@@ -1,4 +1,5 @@
 import type { ConferencingProvider } from "@/features/conferencing/schema";
+import type { ResultsVisibility } from "@/features/poll/schema";
 import type { DateTimeOption } from "./poll-options-form/types";
 
 export interface PollDetailsData {
@@ -23,7 +24,7 @@ export type PollOptionsData = {
 export type PollSettingsFormData = {
   requireParticipantEmail: boolean;
   hideParticipants: boolean;
-  hideScores: boolean;
+  resultsVisibility: ResultsVisibility;
   enableComments: boolean;
   allowTentativeVotes: boolean;
 };

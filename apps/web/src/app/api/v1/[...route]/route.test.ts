@@ -1032,6 +1032,7 @@ describe("API v1 - /polls", () => {
         requireParticipantEmail: true,
         hideParticipants: true,
         hideScores: true,
+        resultsVisibility: "afterResponse",
         disableComments: false,
         allowTentativeVotes: true,
         participantCount: 0,
@@ -1068,6 +1069,7 @@ describe("API v1 - /polls", () => {
         requireEmail: true,
         hideParticipants: true,
         hideScores: true,
+        resultsVisibility: "afterResponse",
         disableComments: false,
         allowTentativeVotes: true,
         participantCount: 0,
@@ -1085,7 +1087,7 @@ describe("API v1 - /polls", () => {
         expect.objectContaining({
           requireParticipantEmail: true,
           hideParticipants: true,
-          hideScores: true,
+          resultsVisibility: "afterResponse",
           disableComments: false,
         }),
       );
@@ -2736,6 +2738,33 @@ describe("API v1 - /polls", () => {
         },
       ],
     };
+
+    it("returns the settings in force when older code changed a never poll", async () => {
+      mockGetPollWithOptions.mockResolvedValue({
+        ...mockPoll,
+        resultsVisibility: "never",
+        hideScores: false,
+        hideParticipants: false,
+        disableComments: false,
+      });
+
+      const res = await app.request("/v1/polls/test-poll-id", {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${testApiKey}`,
+        },
+      });
+
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expectMatchesContract(pollResponseSchema, json);
+      expect(json.data).toMatchObject({
+        resultsVisibility: "never",
+        hideScores: true,
+        hideParticipants: true,
+        disableComments: false,
+      });
+    });
 
     it("should return poll data", async () => {
       mockGetPollWithOptions.mockResolvedValue(mockPoll);

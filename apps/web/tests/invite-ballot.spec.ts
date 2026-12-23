@@ -16,6 +16,7 @@ async function seedPoll({
   id,
   hideParticipants = false,
   hideScores = false,
+  resultsVisibility,
   withPastOption = false,
   description,
   disableComments = false,
@@ -24,6 +25,7 @@ async function seedPoll({
   id: string;
   hideParticipants?: boolean;
   hideScores?: boolean;
+  resultsVisibility?: "always" | "afterResponse" | "never";
   /** Adds a fourth option two days ago. */
   withPastOption?: boolean;
   description?: string;
@@ -50,6 +52,7 @@ async function seedPoll({
       allowTentativeVotes,
       hideParticipants,
       hideScores,
+      resultsVisibility,
       options: {
         create: starts.map((startTime, i) => ({
           id: `${id}-o${i}`,
@@ -734,6 +737,27 @@ test.describe("invite ballot", () => {
     await addParticipant(page, "Scorer");
     await page.reload();
     await expect(page.getByTestId("ballot-tally").first()).toBeVisible();
+    await context.close();
+  });
+
+  test("never showing results sends a responder nothing about others", async ({
+    browser,
+  }) => {
+    const id = "ballot-spec-never";
+    await seedPoll({ id, hideScores: true, resultsVisibility: "never" });
+    const { context, page } = await freshPage(browser);
+    await page.goto(`/invite/${id}`);
+    await expect(options(page).first()).toBeVisible();
+
+    await addParticipant(page, "Candidate");
+    const response = await page.reload();
+    await expect(options(page).first()).toBeVisible();
+    await expect(page.getByTestId("ballot-tally")).toHaveCount(0);
+
+    const html = (await response?.text()) ?? "";
+    expect(html).toContain("Candidate");
+    expect(html).not.toContain("Other Person");
+    expect(html).not.toContain(`${id}-other`);
     await context.close();
   });
 

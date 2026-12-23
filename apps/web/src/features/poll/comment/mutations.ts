@@ -67,10 +67,12 @@ export const addComment = Effect.fn("poll.comment.addComment")(
         // insert.
         const [lockedPoll] = yield* txQuery(
           (tx) => tx.$queryRaw<
-            { deleted: boolean; disable_comments: boolean }[]
+            {
+              deleted: boolean;
+              disable_comments: boolean;
+            }[]
           >`
-            SELECT deleted, disable_comments
-            FROM polls WHERE id = ${pollId} FOR UPDATE
+            SELECT deleted, disable_comments FROM polls WHERE id = ${pollId} FOR UPDATE
           `,
         );
 

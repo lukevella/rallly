@@ -1,5 +1,6 @@
 import type { DateTimeOption } from "@/features/poll/components/forms/poll-options-form/types";
 import type { VoteType } from "@/features/poll/constants";
+import type { ResultsVisibility } from "@/features/poll/schema";
 import type { PollComment } from "@/features/poll/types";
 import {
   addMinutesToWallTime,
@@ -44,6 +45,94 @@ export function filterCommentsForViewer({
     return [];
   }
   return comments.filter((comment) => comment.userId === viewerUserId);
+}
+
+/**
+ * When participants see each option's votes, from the stored pair of
+ * columns. Code from before `resultsVisibility` writes only `hideScores`, so
+ * that decides between the two values it knows. It can't tell that a poll is
+ * on "never", so its writes don't end that: only new code does.
+ */
+export function getResultsVisibility({
+  hideScores,
+  resultsVisibility,
+}: {
+  hideScores: boolean;
+  resultsVisibility: ResultsVisibility;
+}): ResultsVisibility {
+  if (resultsVisibility === "never") {
+    return "never";
+  }
+  return hideScores ? "afterResponse" : "always";
+}
+
+/**
+ * The visibility a write asks for, or undefined when it leaves the setting
+ * alone. The boolean cannot express "never", so whoever sends it hasn't seen
+ * that setting, and a poll already on it stays there.
+ */
+export function resolveResultsVisibilityInput({
+  resultsVisibility,
+  hideScores,
+  current = "always",
+}: {
+  resultsVisibility?: ResultsVisibility;
+  hideScores?: boolean;
+  current?: ResultsVisibility;
+}): ResultsVisibility | undefined {
+  if (resultsVisibility !== undefined || hideScores === undefined) {
+    return resultsVisibility;
+  }
+  if (current === "never") {
+    return "never";
+  }
+  return hideScores ? "afterResponse" : "always";
+}
+
+/** Both columns, so code that reads only `hideScores` still hides results. */
+export function toResultsVisibilityColumns(
+  resultsVisibility: ResultsVisibility,
+) {
+  return { resultsVisibility, hideScores: resultsVisibility !== "always" };
+}
+
+/**
+ * Whether names are hidden, as it takes effect: "never" always hides them.
+ * Applied to reads as well as writes, because code from before "never"
+ * existed can still store the setting as false.
+ */
+export function resolveHideParticipants<T extends boolean | undefined>({
+  resultsVisibility,
+  hideParticipants,
+}: {
+  resultsVisibility: ResultsVisibility;
+  hideParticipants: T;
+}): T | true {
+  return resultsVisibility === "never" ? true : hideParticipants;
+}
+
+/**
+ * The privacy settings to save. Comments name their authors, so they are off
+ * when names are hidden. Only for writes: polls saved before this rule keep
+ * the comments they have.
+ */
+export function resolvePrivacySettings<T extends boolean | undefined>({
+  resultsVisibility,
+  hideParticipants: requested,
+  disableComments,
+}: {
+  resultsVisibility: ResultsVisibility;
+  hideParticipants: T;
+  disableComments: T;
+}): { hideParticipants: T | true; disableComments: T | true } {
+  const hideParticipants = resolveHideParticipants({
+    resultsVisibility,
+    hideParticipants: requested,
+  });
+  return {
+    hideParticipants,
+    disableComments: hideParticipants ? true : disableComments,
+  };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
