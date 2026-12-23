@@ -214,4 +214,48 @@ test.describe("show results setting", () => {
       requireParticipantEmail: true,
     });
   });
+
+  test("leaving never does not reveal names or comments by itself", async () => {
+    const { user, space } = await createProHost();
+    // The flags as code from before the setting could have stored them.
+    const { id: pollId } = await prisma.poll.create({
+      data: {
+        id: `results-visibility-leave-${Date.now()}`,
+        title: "Leaving never",
+        kind: "time",
+        timeZone: "Europe/London",
+        userId: user.id,
+        spaceId: space.id,
+        resultsVisibility: "never",
+        hideScores: true,
+        hideParticipants: false,
+        disableComments: false,
+        options: {
+          create: {
+            startTime: new Date(`${YEAR}-09-10T09:00:00.000Z`),
+            duration: 60,
+          },
+        },
+      },
+    });
+
+    const save = await Effect.runPromise(
+      updatePoll({
+        userId: user.id,
+        input: { pollId, resultsVisibility: "always" },
+      }).pipe(Effect.provide(Database.layer(() => prisma))),
+    );
+    expect(save).toMatchObject({ ok: true });
+    expect(
+      await prisma.poll.findUniqueOrThrow({
+        where: { id: pollId },
+        select: settingsSelect,
+      }),
+    ).toEqual({
+      resultsVisibility: "always",
+      hideScores: false,
+      hideParticipants: true,
+      disableComments: true,
+    });
+  });
 });

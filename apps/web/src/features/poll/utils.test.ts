@@ -83,10 +83,22 @@ describe("results visibility", () => {
     ).toBe("never");
   });
 
-  it("does not expose a fully hidden poll when the boolean is sent as true", () => {
+  it.each([
+    true,
+    false,
+  ])("does not expose a fully hidden poll when the boolean is sent as %s", (hideScores) => {
     expect(
-      resolveResultsVisibilityInput({ hideScores: true, current: "never" }),
+      resolveResultsVisibilityInput({ hideScores, current: "never" }),
     ).toBe("never");
+  });
+
+  it("leaves never when a visibility is sent", () => {
+    expect(
+      resolveResultsVisibilityInput({
+        resultsVisibility: "always",
+        current: "never",
+      }),
+    ).toBe("always");
   });
 
   it("forces names hidden and comments off when results are never shown", () => {

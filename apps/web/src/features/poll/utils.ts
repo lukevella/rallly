@@ -67,8 +67,8 @@ export function getResultsVisibility({
 
 /**
  * The visibility a write asks for, or undefined when it leaves the setting
- * alone. The boolean cannot express "never", so sending it as true keeps a
- * poll that is already fully hidden that way.
+ * alone. The boolean cannot express "never", so whoever sends it hasn't seen
+ * that setting, and a poll already on it stays there.
  */
 export function resolveResultsVisibilityInput({
   resultsVisibility,
@@ -82,10 +82,10 @@ export function resolveResultsVisibilityInput({
   if (resultsVisibility !== undefined || hideScores === undefined) {
     return resultsVisibility;
   }
-  if (!hideScores) {
-    return "always";
+  if (current === "never") {
+    return "never";
   }
-  return current === "never" ? "never" : "afterResponse";
+  return hideScores ? "afterResponse" : "always";
 }
 
 /** Both columns, so code that reads only `hideScores` still hides results. */

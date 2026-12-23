@@ -1109,10 +1109,17 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
         hideScores: input.hideScores,
         current: priorVisibility,
       });
+      // Leaving "never" keeps names hidden and comments off unless this edit
+      // changes them, even when older code stored the flags as false.
+      const inForce = applyResultsVisibility({
+        resultsVisibility: priorVisibility,
+        hideParticipants: undefined,
+        disableComments: undefined,
+      });
       const { hideParticipants, disableComments } = applyResultsVisibility({
         resultsVisibility: nextVisibility ?? priorVisibility,
-        hideParticipants: input.hideParticipants,
-        disableComments: input.disableComments,
+        hideParticipants: input.hideParticipants ?? inForce.hideParticipants,
+        disableComments: input.disableComments ?? inForce.disableComments,
       });
 
       const entryTimeZone = resolveEditEntryTimeZone({
