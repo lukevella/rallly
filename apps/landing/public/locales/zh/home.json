@@ -191,7 +191,7 @@
   "legalFaqBranding": "投票能否使用我们事务所的品牌标识？",
   "legalFaqBrandingAnswer": "使用 <0>Rallly Pro</0>，您可以添加自己的徽标和配色并移除 Rallly 标识，这样发送给其他事务所或客户的投票看起来就像出自贵所。",
   "legalFaqConfidential": "投票会泄露我们委托人或案件的信息吗？",
-  "legalFaqConfidentialAnswer": "只会显示您主动填入的内容。许多事务所以案件编号而非当事人姓名作为投票标题，并将说明留空。使用 <0>Rallly Pro</0>，您还可以隐藏参与者姓名，使一方无法看到还有谁受邀，并在本人回复之前隐藏其他人的选择。",
+  "legalFaqConfidentialAnswer": "只会显示您主动填入的内容。许多事务所以案件编号而非当事人姓名作为投票标题，并将说明留空。使用 <0>Rallly Pro</0>，您还可以隐藏参与者姓名，使一方无法看到还有谁受邀；在每位参与者回复前隐藏其他人的投票，或始终隐藏投票。",
   "legalFaqOpposingCounsel": "对方律师可以不注册就回复吗？",
   "legalFaqOpposingCounselAnswer": "可以。任何拿到链接的人都能回复，无论其是否使用 Rallly，也不论其所在事务所使用哪种系统。在跨事务所协调时这一点很重要，因为对方没有理由仅仅为了提供三个日期就启用一款新工具。",
   "legalFaqTimeZones": "它能处理身处不同法域的当事人吗？",

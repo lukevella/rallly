@@ -191,7 +191,7 @@
   "legalFaqBranding": "As enquetes podem levar a identidade visual do nosso escritório?",
   "legalFaqBrandingAnswer": "Com o <0>Rallly Pro</0>, você pode adicionar seu próprio logotipo e suas cores e remover a menção ao Rallly, para que uma enquete enviada a outro escritório ou cliente pareça vir do seu escritório.",
   "legalFaqConfidential": "A enquete revela dados do nosso cliente ou do caso?",
-  "legalFaqConfidentialAnswer": "Apenas o que você escolher colocar nela. Muitos escritórios intitulam a enquete pelo número do processo em vez do nome da parte e deixam a descrição em branco. Com o <0>Rallly Pro</0> você também pode ocultar os nomes dos participantes, de modo que uma parte não veja quem mais foi convidado, e ocultar os votos até que a pessoa tenha respondido.",
+  "legalFaqConfidentialAnswer": "Apenas o que você escolher colocar nela. Muitos escritórios intitulam a enquete pelo número do processo em vez do nome da parte e deixam a descrição em branco. Com o <0>Rallly Pro</0> você também pode ocultar os nomes dos participantes, de modo que uma parte não veja quem mais foi convidado, e ocultar os votos de cada participante até que ele responda, ou mantê-los ocultos durante todo o tempo.",
   "legalFaqOpposingCounsel": "A parte contrária pode responder sem se cadastrar?",
   "legalFaqOpposingCounselAnswer": "Sim. Qualquer pessoa com o link pode responder, usando o Rallly ou não e qualquer que seja o sistema do escritório dela. Isso importa quando você se articula entre escritórios, porque a outra parte não tem motivo para adotar uma ferramenta só para te passar três datas.",
   "legalFaqTimeZones": "Funciona com partes em jurisdições diferentes?",

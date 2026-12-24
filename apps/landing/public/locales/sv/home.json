@@ -191,7 +191,7 @@
   "legalFaqBranding": "Kan omröstningar bära vår byrås grafiska profil?",
   "legalFaqBrandingAnswer": "Med <0>Rallly Pro</0> kan du lägga till din egen logotyp och dina färger och ta bort hänvisningen till Rallly, så att en förfrågan du skickar till en annan byrå eller en klient ser ut att komma från din byrå.",
   "legalFaqConfidential": "Avslöjar omröstningen uppgifter om vår klient eller vårt ärende?",
-  "legalFaqConfidentialAnswer": "Bara det du själv väljer att lägga in. Många byråer namnger omröstningen efter ärendenummer i stället för partsnamn och lämnar beskrivningen tom. Med <0>Rallly Pro</0> kan du dessutom dölja deltagarnas namn, så att den ena parten inte ser vilka andra som bjudits in, och dölja röster tills personen själv har svarat.",
+  "legalFaqConfidentialAnswer": "Bara det du själv väljer att lägga in. Många byråer namnger förfrågan efter ärendenummer i stället för partsnamn och lämnar beskrivningen tom. Med <0>Rallly Pro</0> kan du dessutom dölja deltagarnas namn, så att den ena parten inte ser vilka andra som bjudits in, och dölja rösterna för varje deltagare tills de svarar, eller hålla dem dolda hela tiden.",
   "legalFaqOpposingCounsel": "Kan motpartens ombud svara utan att registrera sig?",
   "legalFaqOpposingCounselAnswer": "Ja. Alla med länken kan svara, oavsett om de använder Rallly eller inte och oavsett vilket system deras egen byrå kör. Det spelar roll när du samordnar mellan byråer, för motparten har ingen anledning att börja använda ett verktyg bara för att ge dig tre datum.",
   "legalFaqTimeZones": "Fungerar det med parter i olika jurisdiktioner?",

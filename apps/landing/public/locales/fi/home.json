@@ -191,7 +191,7 @@
   "legalFaqBranding": "Voiko kyselyissä käyttää yrityksemme brändi-ilmettä?",
   "legalFaqBrandingAnswer": "<0>Rallly Pro</0> -palvelulla voit lisätä oman logosi ja värisi sekä poistaa Rallly-maininnan, jolloin toiselle yritykselle tai asiakkaalle lähettämäsi kysely näyttää tulevan omasta toimistostasi.",
   "legalFaqConfidential": "Näkyvätkö päämiehemme tai toimeksiannon tiedot kyselyssä?",
-  "legalFaqConfidentialAnswer": "Vain ne tiedot, jotka itse lisäät kyselyyn. Monet asianajotoimistot käyttävät kyselyn otsikkona asian viitettä osapuolten nimien sijaan ja jättävät kuvauksen tyhjäksi. <0>Rallly Prolla</0> voit myös piilottaa osallistujien nimet, jolloin osapuolet eivät näe, keitä muita on kutsuttu, sekä piilottaa muiden vastaukset siihen asti, kunnes osallistuja on itse vastannut.",
+  "legalFaqConfidentialAnswer": "Vain sen, minkä itse päätät kyselyyn lisätä. Monet asianajotoimistot käyttävät kyselyn otsikkona asian viitettä osapuolten nimien sijaan ja jättävät kuvauksen tyhjäksi. <0>Rallly Prolla</0> voit myös piilottaa osallistujien nimet, jolloin toinen osapuoli ei näe, keitä muita on kutsuttu, sekä piilottaa kunkin osallistujan äänet siihen asti, kunnes hän vastaa, tai pitää ne piilossa koko ajan.",
   "legalFaqOpposingCounsel": "Voiko vastapuolen avustaja vastata ilman rekisteröitymistä?",
   "legalFaqOpposingCounselAnswer": "Kyllä. Kuka tahansa linkin saanut voi vastata riippumatta siitä, käyttääkö hän Ralllya tai siitä, mitä järjestelmää hänen oma toimistonsa käyttää. Tämä on tärkeää eri asianajotoimistojen välillä sovittaessa, sillä vastapuolella ei ole mitään syytä ottaa uutta työkalua käyttöön vain ilmoittaakseen muutaman sopivan päivän.",
   "legalFaqTimeZones": "Toimiiko se myös silloin, kun osapuolet ovat eri oikeusalueilla?",

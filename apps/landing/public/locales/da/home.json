@@ -191,7 +191,7 @@
   "legalFaqBranding": "Kan afstemninger bære vores firmas identitet?",
   "legalFaqBrandingAnswer": "Med <0>Rallly Pro</0> kan du tilføje dit eget logo og dine farver og fjerne henvisningen til Rallly, så en afstemning, du sender til et andet firma eller en klient, ser ud til at komme fra dit kontor.",
   "legalFaqConfidential": "Afslører afstemningen oplysninger om vores klient eller sag?",
-  "legalFaqConfidentialAnswer": "Kun det, du selv vælger at skrive i den. Mange firmaer navngiver afstemningen efter sagsnummer i stedet for partens navn og lader beskrivelsen stå tom. Med <0>Rallly Pro</0> kan du desuden skjule deltagernes navne, så den ene part ikke kan se, hvem der ellers er inviteret, og skjule stemmer, indtil vedkommende selv har svaret.",
+  "legalFaqConfidentialAnswer": "Kun det, du selv vælger at skrive i den. Mange firmaer navngiver afstemningen efter sagsnummer i stedet for partens navn og lader beskrivelsen stå tom. Med <0>Rallly Pro</0> kan du desuden skjule deltagernes navne, så den ene part ikke kan se, hvem der ellers er inviteret, og skjule stemmerne for hver deltager, indtil vedkommende selv har svaret, eller holde dem skjult hele tiden.",
   "legalFaqOpposingCounsel": "Kan modpartens advokat svare uden at oprette sig?",
   "legalFaqOpposingCounselAnswer": "Ja. Alle med linket kan svare, uanset om de bruger Rallly, og uanset hvilket system deres eget firma kører. Det betyder noget, når man koordinerer på tværs af firmaer, for modparten har ingen grund til at tage et værktøj i brug bare for at give dig tre datoer.",
   "legalFaqTimeZones": "Håndterer den parter i forskellige jurisdiktioner?",
