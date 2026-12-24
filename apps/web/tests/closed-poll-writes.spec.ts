@@ -11,7 +11,15 @@ import { fromNow } from "./test-utils";
 // the page may or may not have re-rendered by the time the refusal lands, so
 // nothing here depends on what it shows afterwards.
 
-const refusal = "This poll is no longer accepting responses.";
+// The reply also re-renders the page as closed, which can take the message
+// with it, so read the refusal from the action itself.
+const waitForRefusal = (page: Page) =>
+  page.waitForResponse(
+    async (response) =>
+      response.request().headers()["next-action"] !== undefined &&
+      // A response the page navigated away from has no body to read.
+      (await response.text().catch(() => "")).includes('"reason":"closed"'),
+  );
 
 test.describe
   .serial("writes to a closed poll", () => {
@@ -78,9 +86,10 @@ test.describe
       await dialog.getByLabel("Name").fill("Renamed");
 
       await closePoll();
+      const refused = waitForRefusal(page);
       await dialog.getByRole("button", { name: "Save" }).click();
+      await refused;
 
-      await expect(page.getByText(refusal).first()).toBeVisible();
       const participant = await prisma.participant.findUniqueOrThrow({
         where: { id: participantId },
       });
@@ -96,9 +105,10 @@ test.describe
       await new InvitePage(page).answer(1, "Yes");
 
       await closePoll();
+      const refused = waitForRefusal(page);
       await page.getByRole("button", { name: "Save changes" }).click();
+      await refused;
 
-      await expect(page.getByText(refusal).first()).toBeVisible();
       const after = await prisma.vote.findMany({
         where: { participantId },
         orderBy: { optionId: "asc" },
@@ -114,9 +124,10 @@ test.describe
       const dialog = page.getByRole("dialog", { name: "Delete your answers?" });
 
       await closePoll();
+      const refused = waitForRefusal(page);
       await dialog.getByRole("button", { name: "Delete" }).click();
+      await refused;
 
-      await expect(page.getByText(refusal).first()).toBeVisible();
       expect(
         await prisma.participant.count({ where: { id: participantId } }),
       ).toBe(1);
@@ -132,14 +143,7 @@ test.describe
       await visitor.getByLabel("Name").fill("Late");
 
       await closePoll();
-      // Starting a guest session re-renders the page as closed, which can take
-      // the message with it, so read the refusal from the action itself.
-      const refused = visitor.waitForResponse(
-        async (response) =>
-          response.request().headers()["next-action"] !== undefined &&
-          // A response the page navigated away from has no body to read.
-          (await response.text().catch(() => "")).includes('"reason":"closed"'),
-      );
+      const refused = waitForRefusal(visitor);
       await visitor.getByRole("button", { name: "Confirm" }).click();
       await refused;
       expect(await prisma.participant.count({ where: { pollId } })).toBe(1);
