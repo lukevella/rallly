@@ -1,6 +1,6 @@
 "use client";
 
-import { bindPersistentLayer } from "@ui-sdk/core";
+import { bindPersistentLayer, supportsTopLayer } from "@ui-sdk/core";
 import * as React from "react";
 import { cn } from "./lib/utils";
 
@@ -15,6 +15,12 @@ function TopLayer({ className, ...props }: React.ComponentProps<"div">) {
   React.useLayoutEffect(() => {
     const layer = layerRef.current;
     if (!layer) return;
+    if (!supportsTopLayer()) {
+      // Safari 16 and Firefox 124 or older. ui-sdk then gives its popups a
+      // z-index in <body>, and this one is above it.
+      layer.style.zIndex = "2147483647";
+      return bindPersistentLayer(layer);
+    }
     layer.showPopover();
     const release = bindPersistentLayer(layer);
     return () => {
