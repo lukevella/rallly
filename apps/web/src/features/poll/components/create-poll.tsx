@@ -83,7 +83,7 @@ const GuestModeBadge = () => {
         <p className="mt-1 text-pretty text-muted-foreground text-sm">
           <Trans
             i18nKey="createPollGuestModeRecovery"
-            defaults="Guest polls are managed from the browser they were created in. Log in with your recovery email to get them back on another device."
+            defaults="To manage your poll, log in with your recovery email. You can do this from any device."
           />
         </p>
       </PopoverContent>

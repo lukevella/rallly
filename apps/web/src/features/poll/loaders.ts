@@ -176,8 +176,8 @@ export const loadOptionalGuestPollTitle = cache(async (pollId: string) => {
 });
 
 /**
- * The host's poll for the guest-capable /poll/[urlId] page. Anyone without
- * access lands on the invite page, the same place a guest does.
+ * The host's poll for old /poll/[urlId] links, which guests can hold too.
+ * Anyone without access lands on the invite page.
  */
 export const loadAdminPoll = cache(async (pollId: string) => {
   const result = await resolveAdminPoll(pollId);

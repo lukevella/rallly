@@ -771,9 +771,10 @@ export const removeDeletedPolls = Effect.fn("poll.removeDeletedPolls")(
 );
 
 /**
- * The two pages that render a poll's responses and comments. Nothing they
- * read is cached, so this only makes the action response carry a fresh
- * render of the page that called it and drops the router's copy of both.
+ * The invite page renders a poll's responses and comments. Nothing it reads
+ * is cached, so this only makes the action response carry a fresh render of
+ * the page that called it, the poll's own page included, and drops the
+ * router's copy.
  */
 export const revalidatePollPages = Effect.fn("poll.revalidatePollPages")(
   function* () {
@@ -781,7 +782,6 @@ export const revalidatePollPages = Effect.fn("poll.revalidatePollPages")(
       // "layout" so the nested /vote route is covered too; as a "page" it
       // would keep serving a response the viewer has just deleted.
       revalidatePath("/invite/[urlId]", "layout");
-      revalidatePath("/(optional-space)/poll/[urlId]", "layout");
     });
   },
 );

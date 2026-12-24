@@ -58,6 +58,42 @@ test.describe("guest poll login", () => {
     expect(errors).toEqual([]);
   });
 
+  test("an old link sends the guest to login", async ({ page }) => {
+    const pollId = await createGuestPoll(page);
+
+    await page.goto(`/poll/${pollId}`);
+    await expect(page).toHaveURL(loginPath(pollId));
+    await expect(page.getByText(`to manage ${title}.`)).toBeVisible();
+  });
+
+  test("an old link sends a stranger to the invite page", async ({
+    page,
+    browser,
+  }) => {
+    const pollId = await createGuestPoll(page);
+    const context = await browser.newContext();
+    const stranger = await context.newPage();
+
+    await stranger.goto(`/poll/${pollId}`);
+    await expect(stranger).toHaveURL(new RegExp(`/invite/${pollId}$`));
+
+    await context.close();
+  });
+
+  test("an old link to a deleted poll is not found", async ({ page }) => {
+    const pollId = await createGuestPoll(page);
+    await prisma.poll.update({
+      where: { id: pollId },
+      data: { deleted: true, deletedAt: new Date() },
+    });
+
+    await page.goto(`/poll/${pollId}`);
+    await expect(
+      page.getByRole("heading", { name: "Page not found" }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/poll/${pollId}$`));
+  });
+
   test("another visitor sees the usual login page", async ({
     page,
     browser,

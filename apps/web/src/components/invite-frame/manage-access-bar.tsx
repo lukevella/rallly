@@ -7,7 +7,14 @@ import { Trans, useTranslation } from "@/i18n/client";
  * A strip above the page for a viewer who can manage what it shows, with the
  * way in as its action. `InviteFrame` leaves room for it from lg.
  */
-export function ManageAccessBar({ children }: { children: React.ReactNode }) {
+export function ManageAccessBar({
+  children,
+  message,
+}: {
+  children: React.ReactNode;
+  /** Replaces "You have manage access". */
+  message?: React.ReactNode;
+}) {
   const { t } = useTranslation("invite");
 
   return (
@@ -21,11 +28,13 @@ export function ManageAccessBar({ children }: { children: React.ReactNode }) {
       <p className="mr-auto flex min-w-0 items-center gap-2">
         <KeyRoundIcon aria-hidden className="size-4 shrink-0 opacity-75" />
         <span className="truncate">
-          <Trans
-            ns="invite"
-            i18nKey="voteAdminBarManageAccess"
-            defaults="You have manage access"
-          />
+          {message ?? (
+            <Trans
+              ns="invite"
+              i18nKey="voteAdminBarManageAccess"
+              defaults="You have manage access"
+            />
+          )}
         </span>
       </p>
       {children}

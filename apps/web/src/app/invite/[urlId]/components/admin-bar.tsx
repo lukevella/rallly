@@ -11,6 +11,7 @@ import { Link } from "@/components/link";
 import { claimGuestPollAction } from "@/features/poll/actions";
 import { Trans, useTranslation } from "@/i18n/client";
 import { invalidateBrowserQueries } from "@/lib/query-client";
+import { buildSafeRedirectUrl } from "@/lib/utils/redirect";
 
 function ClaimButton({ pollId }: { pollId: string }) {
   const { t } = useTranslation("invite");
@@ -68,7 +69,9 @@ function ClaimButton({ pollId }: { pollId: string }) {
 /**
  * The manage access bar for anyone who can manage the poll: guests who
  * created it in this browser, members who can manage it, and the organizer
- * signed in with a guest poll's recovery email, who can claim it.
+ * signed in with a guest poll's recovery email, who can claim it. Managing
+ * takes an account, so a guest's way in is the login page, which brings them
+ * back to the poll.
  */
 export function AdminBar({
   pollId,
@@ -78,14 +81,30 @@ export function AdminBar({
   mode: "guest" | "member" | "claim";
 }) {
   return (
-    <ManageAccessBar>
+    <ManageAccessBar
+      message={
+        mode === "guest" ? (
+          <Trans
+            ns="invite"
+            i18nKey="voteAdminBarCreatedPoll"
+            defaults="You created this poll"
+          />
+        ) : undefined
+      }
+    >
       {mode === "claim" ? (
         <ClaimButton pollId={pollId} />
       ) : (
-        // Guests manage from the legacy admin page until it is retired.
         <Link
           className={buttonVariants()}
-          href={mode === "member" ? `/polls/${pollId}` : `/poll/${pollId}`}
+          href={
+            mode === "member"
+              ? `/polls/${pollId}`
+              : buildSafeRedirectUrl({
+                  destination: "/login",
+                  returnUrl: `/polls/${pollId}`,
+                })
+          }
           onClick={() =>
             posthog?.capture("poll_vote:admin_bar_manage_click", {
               poll_id: pollId,
@@ -93,7 +112,15 @@ export function AdminBar({
             })
           }
         >
-          <Trans ns="invite" i18nKey="manage" defaults="Manage" />
+          {mode === "member" ? (
+            <Trans ns="invite" i18nKey="manage" defaults="Manage" />
+          ) : (
+            <Trans
+              ns="invite"
+              i18nKey="logInToManage"
+              defaults="Log in to manage"
+            />
+          )}
         </Link>
       )}
     </ManageAccessBar>

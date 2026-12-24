@@ -10,10 +10,6 @@ const testUser = {
   email: "testuser@example.com",
 };
 
-function loginPath(pollId: string) {
-  return `/login?redirectTo=${encodeURIComponent(`/polls/${pollId}`)}`;
-}
-
 test.describe.serial(() => {
   test.beforeAll(async () => {
     await deleteAllMessages();
@@ -37,7 +33,8 @@ test.describe.serial(() => {
     const { pollId } = await newPollPage.create({ name: "Monthly Meetup" });
 
     // Step 2: Go to the combined login and registration page
-    await page.goto(loginPath(pollId));
+    await page.getByRole("link", { name: "Log in to manage" }).click();
+    await expect(page).toHaveURL(/\/login\?/);
 
     // Step 3: Complete registration
     const registerPage = new RegisterPage(page);
@@ -51,6 +48,10 @@ test.describe.serial(() => {
     await expect(page).toHaveURL(new RegExp(`/polls/${pollId}$`));
     const poll = await prisma.poll.findUnique({ where: { id: pollId } });
     expect(poll?.spaceId).toBeTruthy();
+
+    // A link to the retired guest page still finds the poll
+    await page.goto(`/poll/${pollId}`);
+    await expect(page).toHaveURL(new RegExp(`/polls/${pollId}$`));
   });
 
   test("guest user can create a poll and link it to existing user", async ({
@@ -66,7 +67,8 @@ test.describe.serial(() => {
     expect(guestPoll?.userId).toBeTruthy();
 
     // Step 2: Go to login
-    await page.goto(loginPath(pollId));
+    await page.getByRole("link", { name: "Log in to manage" }).click();
+    await expect(page).toHaveURL(/\/login\?/);
 
     // Step 3: Complete login
     const loginPage = new LoginPage(page);
@@ -84,6 +86,8 @@ test.describe.serial(() => {
       prisma.user.findUnique({ where: { email: testUser.email } }),
     ]);
     expect(poll?.userId).toBe(user?.id);
+    // Opening the poll put it in the account's space
+    expect(poll?.spaceId).toBeTruthy();
 
     // The guest is removed only once its content has moved
     const guest = await prisma.user.findUnique({
