@@ -1,6 +1,6 @@
 # Retire the legacy poll page
 
-Status: waiting for approval
+Status: approved 2026-12-24
 
 ## Intent
 
