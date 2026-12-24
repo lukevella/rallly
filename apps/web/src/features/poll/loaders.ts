@@ -287,7 +287,7 @@ export const loadOptionalParticipantContactGroups = cache(
 // The meeting is minted from the poll owner's account at booking, whoever
 // edits the poll, so the form offers what the owner can use.
 export const loadPollConferencingOptions = cache(async (pollId: string) => {
-  const { poll } = await loadAdminPoll(pollId);
+  const { poll } = await loadManagedPoll(pollId);
   const owner = poll.userId ? await getUser(poll.userId) : null;
   const host = owner && !owner.isGuest ? owner : null;
   return loadConferencingOptions({ userId: host?.id ?? null });

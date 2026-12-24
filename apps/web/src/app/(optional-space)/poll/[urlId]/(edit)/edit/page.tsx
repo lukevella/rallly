@@ -12,24 +12,20 @@ import {
 import { Link } from "@/components/link";
 import { EditPoll } from "@/features/poll/components/edit-poll";
 import {
-  loadAdminPoll,
+  loadManagedPoll,
   loadPollConferencingOptions,
 } from "@/features/poll/loaders";
 import { Trans } from "@/i18n/client";
 
 async function EditPollPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ urlId: string }>;
-  searchParams: Promise<{ from?: string | string[] }>;
 }) {
-  const [{ urlId }, { from }] = await Promise.all([params, searchParams]);
-  // Only a known surface can be returned to, so the param can't redirect
-  // off site.
-  const returnHref = from === "admin" ? `/polls/${urlId}` : `/poll/${urlId}`;
+  const { urlId } = await params;
+  const returnHref = `/polls/${urlId}`;
   const [{ poll }, conferencing] = await Promise.all([
-    loadAdminPoll(urlId),
+    loadManagedPoll(urlId),
     loadPollConferencingOptions(urlId),
   ]);
 
@@ -69,14 +65,12 @@ async function EditPollPage({
 
 export default function Page({
   params,
-  searchParams,
 }: {
   params: Promise<{ urlId: string }>;
-  searchParams: Promise<{ from?: string | string[] }>;
 }) {
   return (
     <Suspense>
-      <EditPollPage params={params} searchParams={searchParams} />
+      <EditPollPage params={params} />
     </Suspense>
   );
 }

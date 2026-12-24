@@ -103,7 +103,7 @@ export function PollAdminMenu() {
           {poll.status === "scheduled" ? null : (
             <>
               <DropdownMenuItem
-                render={<Link href={`/poll/${poll.id}/edit?from=admin`} />}
+                render={<Link href={`/poll/${poll.id}/edit`} />}
               >
                 <PencilIcon />
                 <Trans i18nKey="edit" defaults="Edit" />
