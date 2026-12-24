@@ -107,7 +107,7 @@ function OpenPollLimitContent({
           {data.tier === "guest" ? (
             <Trans
               i18nKey="openPollLimitGuestDescription"
-              defaults="Guests can have one open poll at a time. Finalize or close polls to make room, or log in to increase your limit."
+              defaults="Guests can have one open poll at a time. Log in to manage your poll and increase your limit."
             />
           ) : (
             <Trans

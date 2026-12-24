@@ -757,7 +757,7 @@
   "oidcAutoSignInDescription": "You are being redirected to the login page...",
   "onboardingStepProgress": "Step {current} of {total}",
   "openPollLimitFreeDescription": "{planName} includes up to {limit} open polls at a time. Finalize or close polls to make room, or upgrade for unlimited open polls.",
-  "openPollLimitGuestDescription": "Guests can have one open poll at a time. Finalize or close polls to make room, or log in to increase your limit.",
+  "openPollLimitGuestDescription": "Guests can have one open poll at a time. Log in to manage your poll and increase your limit.",
   "openPollLimitReachedTitle": "Open poll limit reached",
   "openPollLimitUsage": "{openCount} of {limit}",
   "openPolls": "Open polls",

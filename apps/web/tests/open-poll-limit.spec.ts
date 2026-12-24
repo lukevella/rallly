@@ -310,6 +310,10 @@ test("a guest is limited to one poll and keeps every poll on sign in", async ({
   await expect(
     dialog.getByRole("progressbar", { name: "Open polls" }),
   ).toHaveAttribute("aria-valuetext", "1 of 1");
+  // A guest has no way to close a poll, so logging in is the only way on.
+  await expect(dialog).toContainText(
+    "Guests can have one open poll at a time. Log in to manage your poll and increase your limit.",
+  );
   await expect(
     dialog.getByRole("link", { name: "Log in or sign up" }),
   ).toBeVisible();
