@@ -58,6 +58,26 @@ test.describe("guest poll login", () => {
     expect(errors).toEqual([]);
   });
 
+  test("a long title without spaces does not widen the page", async ({
+    page,
+  }) => {
+    const pollId = await createGuestPoll(page);
+    const longTitle = "Q".repeat(120);
+    await prisma.poll.update({
+      where: { id: pollId },
+      data: { title: longTitle },
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(loginPath(pollId));
+    await expect(page.getByText(`to manage ${longTitle}.`)).toBeVisible();
+    const overflow = await page.evaluate(
+      "document.documentElement.scrollWidth - window.innerWidth",
+    );
+    await prisma.poll.deleteMany({ where: { id: pollId } });
+    expect(overflow).toBe(0);
+  });
+
   test("an old link sends the guest to login", async ({ page }) => {
     const pollId = await createGuestPoll(page);
 

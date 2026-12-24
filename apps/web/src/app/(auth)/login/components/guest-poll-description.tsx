@@ -4,7 +4,7 @@ import { getTranslation } from "@/i18n/server";
 // Takes the title as a prop: interpolated into the translation, a title with
 // markup in it would be parsed as part of the message.
 function PollTitle({ title }: { title: string }) {
-  return <strong className="text-foreground">{title}</strong>;
+  return <strong className="wrap-anywhere text-foreground">{title}</strong>;
 }
 
 /** Why a guest is asked to log in: to manage the poll they just created. */
