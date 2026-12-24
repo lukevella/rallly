@@ -33,11 +33,13 @@ export default async function CalendarsPage() {
     notFound();
   }
 
+  const isCalendarEventsEnabled = isFeatureEnabled("calendarEvents");
+
   const trpc = await createPrivateSSRHelper();
 
   await Promise.all([
     trpc.calendars.list.prefetch(),
-    trpc.calendars.getDefault.prefetch(),
+    isCalendarEventsEnabled ? trpc.calendars.getDefault.prefetch() : null,
   ]);
 
   return (
@@ -59,23 +61,30 @@ export default async function CalendarsPage() {
           </SettingsPageAction>
         </SettingsPageHeader>
         <SettingsPageContent>
-          <PageSection variant="card">
-            <PageSectionHeader>
-              <PageSectionTitle>
-                <Trans i18nKey="defaultCalendar" defaults="Default calendar" />
-              </PageSectionTitle>
-              <PageSectionDescription>
-                <Trans
-                  i18nKey="defaultCalendarDescription"
-                  defaults="Select the calendar that we should create events in"
-                />
-              </PageSectionDescription>
-            </PageSectionHeader>
-            <PageSectionContent>
-              <DefaultCalendarSelect />
-            </PageSectionContent>
-          </PageSection>
-          <PageSectionDivider />
+          {isCalendarEventsEnabled ? (
+            <>
+              <PageSection variant="card">
+                <PageSectionHeader>
+                  <PageSectionTitle>
+                    <Trans
+                      i18nKey="defaultCalendar"
+                      defaults="Default calendar"
+                    />
+                  </PageSectionTitle>
+                  <PageSectionDescription>
+                    <Trans
+                      i18nKey="defaultCalendarDescription"
+                      defaults="Select the calendar that we should create events in"
+                    />
+                  </PageSectionDescription>
+                </PageSectionHeader>
+                <PageSectionContent>
+                  <DefaultCalendarSelect />
+                </PageSectionContent>
+              </PageSection>
+              <PageSectionDivider />
+            </>
+          ) : null}
           <CalendarConnectionList />
         </SettingsPageContent>
       </SettingsPage>

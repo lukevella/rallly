@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert, AlertAction, AlertDescription } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
 import {
   DropdownMenu,
@@ -18,6 +19,7 @@ import {
   EmptyStateTitle,
 } from "@/components/empty-state";
 import { Spinner } from "@/components/spinner";
+import { connectToCalendar } from "@/features/calendars/client";
 import { CalendarProviderIcon } from "@/features/calendars/components/calendar-provider-icon";
 import { Trans, useTranslation } from "@/i18n/client";
 import { trpc } from "@/trpc/client";
@@ -146,6 +148,24 @@ export function CalendarConnectionList() {
               </DropdownMenu>
             </div>
           </div>
+          {calendar.needsReconnect ? (
+            <Alert variant="warning">
+              <AlertDescription>
+                <Trans
+                  i18nKey="calendarNeedsReconnect"
+                  defaults="This account is missing permissions that Rallly needs. Reconnect it to check it for conflicts."
+                />
+              </AlertDescription>
+              <AlertAction>
+                <Button
+                  size="sm"
+                  onClick={() => connectToCalendar(calendar.integrationId)}
+                >
+                  <Trans i18nKey="reconnectCalendar" defaults="Reconnect" />
+                </Button>
+              </AlertAction>
+            </Alert>
+          ) : null}
           <hr />
           <div className="space-y-4">
             <p className="text-muted-foreground text-sm">

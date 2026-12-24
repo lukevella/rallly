@@ -19,6 +19,20 @@ export function CalendarConnectionFlash() {
       toast.success(
         t("calendarConnected", { defaultValue: "Calendar connected" }),
       );
+    } else if (flash.startsWith("error:missing_permission:")) {
+      toast.error(
+        t("calendarMissingPermission", {
+          defaultValue: "Google Calendar wasn't connected",
+        }),
+        {
+          description: t("calendarMissingPermissionDescription", {
+            defaultValue:
+              "Some calendar permissions weren't selected. Connect again and select all of them when Google asks what to allow.",
+          }),
+          duration: Number.POSITIVE_INFINITY,
+          closeButton: true,
+        },
+      );
     } else if (flash.startsWith("error:")) {
       toast.error(
         t("calendarConnectFailed", {

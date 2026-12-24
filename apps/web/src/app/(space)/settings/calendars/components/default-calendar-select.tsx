@@ -17,7 +17,16 @@ const NONE_VALUE = "none";
 
 export function DefaultCalendarSelect() {
   const { data: defaultCalendar } = trpc.calendars.getDefault.useQuery();
-  const { data: connections } = trpc.calendars.list.useQuery();
+  const { data: allConnections } = trpc.calendars.list.useQuery();
+  // Events can only be created in calendars the user owns.
+  const connections = allConnections
+    ?.map((connection) => ({
+      ...connection,
+      providerCalendars: connection.providerCalendars.filter(
+        (calendar) => calendar.isWritable,
+      ),
+    }))
+    .filter((connection) => connection.providerCalendars.length > 0);
 
   const setDefaultCalendar = trpc.calendars.setDefault.useMutation();
   const { t } = useTranslation();

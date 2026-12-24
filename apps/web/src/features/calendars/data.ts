@@ -1,9 +1,10 @@
 import "server-only";
 
 import { prisma } from "@rallly/database";
+import { canReadGoogleCalendars } from "./utils";
 
 export const getCalendars = async (userId: string) => {
-  return await prisma.calendarConnection.findMany({
+  const connections = await prisma.calendarConnection.findMany({
     where: {
       userId,
     },
@@ -13,6 +14,7 @@ export const getCalendars = async (userId: string) => {
       email: true,
       provider: true,
       integrationId: true,
+      credential: { select: { scopes: true } },
       providerCalendars: {
         where: {
           isDeleted: false,
@@ -21,6 +23,7 @@ export const getCalendars = async (userId: string) => {
           id: true,
           name: true,
           isSelected: true,
+          isWritable: true,
         },
         orderBy: {
           name: "asc",
@@ -28,6 +31,13 @@ export const getCalendars = async (userId: string) => {
       },
     },
   });
+
+  return connections.map(({ credential, ...connection }) => ({
+    ...connection,
+    needsReconnect:
+      connection.provider === "google" &&
+      !canReadGoogleCalendars(credential.scopes),
+  }));
 };
 
 export const getDefaultCalendar = async (userId: string) => {

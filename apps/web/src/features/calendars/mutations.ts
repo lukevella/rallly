@@ -224,6 +224,19 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
             }),
           );
         }
+
+        // Clear a default calendar that events can no longer be created in
+        yield* txQuery((tx) =>
+          tx.user.updateMany({
+            where: {
+              defaultDestinationCalendar: {
+                calendarConnectionId: connection.id,
+                OR: [{ isWritable: false }, { isDeleted: true }],
+              },
+            },
+            data: { defaultDestinationCalendarId: null },
+          }),
+        );
       }),
     );
 
@@ -278,7 +291,8 @@ export const setDefaultCalendar = Effect.fn("calendars.setDefaultCalendar")(
         db.providerCalendar.findFirst({
           where: { id: calendarId },
           select: {
-            calendarConnectionId: true,
+            isWritable: true,
+            isDeleted: true,
             calendarConnection: {
               select: { userId: true },
             },
@@ -295,6 +309,10 @@ export const setDefaultCalendar = Effect.fn("calendars.setDefaultCalendar")(
           success: false,
           error: "Calendar does not belong to user" as const,
         };
+      }
+
+      if (!calendar.isWritable || calendar.isDeleted) {
+        return { success: false, error: "Calendar is not writable" as const };
       }
     }
 
