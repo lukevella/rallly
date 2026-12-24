@@ -157,6 +157,25 @@ const resolveAdminPoll = cache(async (pollId: string) => {
 });
 
 /**
+ * The title of a poll the current guest session owns, for asking them to log
+ * in to manage it. Null for everyone else, so a login link never reveals a
+ * poll to a visitor who did not create it.
+ */
+export const loadOptionalGuestPollTitle = cache(async (pollId: string) => {
+  const [poll, session] = await Promise.all([
+    loadPollDetails(pollId),
+    getSession(),
+  ]);
+  const user = session?.user;
+
+  if (!poll || !user?.isGuest || !(await canUserManagePoll(user, poll))) {
+    return null;
+  }
+
+  return poll.title;
+});
+
+/**
  * The host's poll for the guest-capable /poll/[urlId] page. Anyone without
  * access lands on the invite page, the same place a guest does.
  */

@@ -1,0 +1,63 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { prisma } from "@rallly/database";
+import { NewPollPage } from "./new-poll-page";
+
+// Markup and ICU braces, so the title only shows right when it is rendered as
+// text rather than interpolated into the translation.
+const title = "Q1 <Team> & {lunch}";
+
+const usualDescription = "Log in to your account or create a new one";
+
+function loginPath(pollId: string) {
+  return `/login?redirectTo=${encodeURIComponent(`/polls/${pollId}`)}`;
+}
+
+async function createGuestPoll(page: Page) {
+  const newPollPage = new NewPollPage(page);
+  await newPollPage.goto();
+  await newPollPage.create({ name: title });
+  const poll = await prisma.poll.findFirstOrThrow({
+    where: { title, user: { isAnonymous: true } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  return poll.id;
+}
+
+test.describe("guest poll login", () => {
+  test.afterEach(async () => {
+    await prisma.poll.deleteMany({ where: { title } });
+  });
+
+  test("the login page names the guest's own poll", async ({ page }) => {
+    const pollId = await createGuestPoll(page);
+
+    await page.goto(loginPath(pollId));
+    await expect(
+      page.getByText(
+        `Log in or create an account to manage ${title}. Your poll will be added to your account.`,
+      ),
+    ).toBeVisible();
+    await expect(page.getByText(usualDescription)).toHaveCount(0);
+
+    // Not a path to one poll, so there is no poll to name.
+    await page.goto(`${loginPath(pollId)}&redirectTo=%2Fpolls`);
+    await expect(page.getByText(usualDescription)).toBeVisible();
+  });
+
+  test("another visitor sees the usual login page", async ({
+    page,
+    browser,
+  }) => {
+    const pollId = await createGuestPoll(page);
+    const context = await browser.newContext();
+    const visitor = await context.newPage();
+
+    await visitor.goto(loginPath(pollId));
+    await expect(visitor.getByText(usualDescription)).toBeVisible();
+    await expect(visitor.getByText(title)).toHaveCount(0);
+
+    await context.close();
+  });
+});

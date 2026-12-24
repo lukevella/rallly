@@ -8,6 +8,8 @@ import { LoginWithOIDC } from "@/features/auth/components/login-with-oidc";
 import { OrDivider } from "@/features/auth/components/or-divider";
 import { SSOProvider } from "@/features/auth/components/sso-provider";
 import { getRegistrationEnabled } from "@/features/instance-settings/data";
+import { loadOptionalGuestPollTitle } from "@/features/poll/loaders";
+import { getManagedPollIdFromPath } from "@/features/poll/utils";
 import { getTranslation } from "@/i18n/server";
 import { authLib, getSessionState } from "@/lib/auth";
 import { LAST_LOGIN_METHOD_COOKIE_NAME } from "@/lib/auth-config";
@@ -21,6 +23,7 @@ import {
   AuthPageTitle,
 } from "../components/auth-page";
 import { AuthErrors } from "./components/auth-errors";
+import { GuestPollDescription } from "./components/guest-poll-description";
 import { LoginWithEmailForm } from "./components/login-email-form";
 
 async function loadData() {
@@ -58,7 +61,12 @@ export default async function LoginPage(props: {
     return <AlreadyLoggedIn redirectTo={searchParams?.redirectTo} />;
   }
 
-  const { isRegistrationEnabled, lastLoginMethod, t, i18n } = await loadData();
+  const guestPollId = getManagedPollIdFromPath(searchParams?.redirectTo);
+  const [{ isRegistrationEnabled, lastLoginMethod, t, i18n }, guestPollTitle] =
+    await Promise.all([
+      loadData(),
+      guestPollId ? loadOptionalGuestPollTitle(guestPollId) : null,
+    ]);
   const isEmailLoginEnabled = isFeatureEnabled("emailLogin");
 
   const hasGoogleProvider = !!authLib.options.socialProviders.google;
@@ -112,6 +120,11 @@ export default async function LoginPage(props: {
               ns="app"
               i18nKey="loginNotConfigured"
               defaults="Login is currently not configured."
+            />
+          ) : guestPollTitle ? (
+            <GuestPollDescription
+              title={guestPollTitle}
+              isRegistrationEnabled={isRegistrationEnabled}
             />
           ) : isRegistrationEnabled ? (
             <Trans
