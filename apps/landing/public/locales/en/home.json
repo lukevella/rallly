@@ -191,7 +191,7 @@
   "legalFaqBranding": "Can polls carry our firm branding?",
   "legalFaqBrandingAnswer": "With <0>Rallly Pro</0> you can add your own logo and colours and remove Rallly attribution, so a poll you send to another firm or a client looks like it came from your practice.",
   "legalFaqConfidential": "Will the poll reveal our client or matter details?",
-  "legalFaqConfidentialAnswer": "Only what you choose to put in it. Many firms title the poll by matter reference rather than by party name, and leave the description empty. With <0>Rallly Pro</0> you can also hide participant names, so one side cannot see who else was invited, and hide votes until someone has responded themselves.",
+  "legalFaqConfidentialAnswer": "Only what you choose to put in it. Many firms title the poll by matter reference rather than by party name, and leave the description empty. With <0>Rallly Pro</0> you can also hide participant names, so one side cannot see who else was invited, and hide votes until someone has responded, or keep them hidden the whole time.",
   "legalFaqOpposingCounsel": "Can opposing counsel respond without signing up?",
   "legalFaqOpposingCounselAnswer": "Yes. Anyone with the link can reply whether or not they use Rallly, and whichever system their own firm runs. That matters when you are coordinating across firms, because the other side has no reason to adopt a tool just to give you three dates.",
   "legalFaqTimeZones": "Does it handle parties in different jurisdictions?",
