@@ -781,9 +781,9 @@ test.describe("invite ballot", () => {
   }) => {
     const newPollPage = new NewPollPage(page);
     await newPollPage.goto();
-    await newPollPage.create({ name: "Guest Organizer Bar" });
-    await expect(page).toHaveURL(/\/poll\/[^/?]+/);
-    const pollId = page.url().match(/\/poll\/([^/?]+)/)?.[1];
+    const { pollId } = await newPollPage.create({
+      name: "Guest Organizer Bar",
+    });
 
     await page.goto(`/invite/${pollId}`);
     const bar = page.getByRole("complementary", { name: "Manage access" });

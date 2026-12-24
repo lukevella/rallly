@@ -23,9 +23,7 @@ async function openEditorWithVotes(
 
   const newPollPage = new NewPollPage(page);
   await newPollPage.goto();
-  await newPollPage.create(poll);
-  const pollId = page.url().match(/\/polls\/([^/?#]+)/)?.[1];
-  if (!pollId) throw new Error("No poll id");
+  const { pollId } = await newPollPage.create(poll);
 
   const options = await prisma.option.findMany({
     where: { pollId },
@@ -58,9 +56,7 @@ async function openEditorWithVotes(
 test("a guest who opens the edit page goes to login", async ({ page }) => {
   const newPollPage = new NewPollPage(page);
   await newPollPage.goto();
-  const title = `Guest edit ${randomUUID()}`;
-  await newPollPage.create({ name: title });
-  const { id } = await prisma.poll.findFirstOrThrow({ where: { title } });
+  const { pollId: id } = await newPollPage.create({ name: "Guest edit" });
 
   await page.goto(`/poll/${id}/edit`);
   await expect(page).toHaveURL(

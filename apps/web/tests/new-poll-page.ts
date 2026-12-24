@@ -9,6 +9,7 @@ export class NewPollPage {
     await this.page.goto("/new");
   }
 
+  /** Ends on the poll's page, or for a guest on the poll created dialog. */
   async create({
     name,
     enableComments,
@@ -104,9 +105,8 @@ export class NewPollPage {
     });
 
     // Signed in hosts land on the poll's page; guests get the poll created
-    // dialog, whose invite link ends in the new poll's id. Tests continue as
-    // the guest on the legacy page, which its manage link goes to. Creating can take a while on a cold dev
-    // server.
+    // dialog, whose invite link ends in the new poll's id. Creating can take a
+    // while on a cold dev server.
     const dialog = page.getByRole("dialog", { name: "Poll created" });
     const pollPageUrl = /\/polls\/([^/?#]+)$/;
     let recoverySubmitted = false;
@@ -135,9 +135,6 @@ export class NewPollPage {
     if (!pollId) {
       throw new Error("Couldn't tell which poll was created");
     }
-    if (!pollPageUrl.test(new URL(page.url()).pathname)) {
-      await page.goto(`/poll/${pollId}`);
-    }
-    return new PollPage(page);
+    return new PollPage(page, pollId);
   }
 }

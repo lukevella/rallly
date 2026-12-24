@@ -77,12 +77,10 @@ test.describe("accessibility (axe-core, WCAG 2.1 A/AA)", () => {
       const page = await browser.newPage();
       const newPollPage = new NewPollPage(page);
       await newPollPage.goto();
-      await newPollPage.create({ name: "Accessibility Scan" });
-      const match = page.url().match(/\/poll\/([a-zA-Z0-9]+)/);
-      if (!match) {
-        throw new Error(`could not extract poll id from ${page.url()}`);
-      }
-      inviteUrl = `/invite/${match[1]}`;
+      const { pollId } = await newPollPage.create({
+        name: "Accessibility Scan",
+      });
+      inviteUrl = `/invite/${pollId}`;
       await page.close();
     });
 
@@ -107,12 +105,11 @@ test.describe("accessibility (axe-core, WCAG 2.1 A/AA)", () => {
       const page = await browser.newPage();
       const newPollPage = new NewPollPage(page);
       await newPollPage.goto();
-      await newPollPage.create({ name: "Accessibility Dates", allDay: true });
-      const match = page.url().match(/\/poll\/([a-zA-Z0-9]+)/);
-      if (!match) {
-        throw new Error(`could not extract poll id from ${page.url()}`);
-      }
-      voteUrl = `/invite/${match[1]}`;
+      const { pollId } = await newPollPage.create({
+        name: "Accessibility Dates",
+        allDay: true,
+      });
+      voteUrl = `/invite/${pollId}`;
       await page.close();
     });
 

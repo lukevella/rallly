@@ -10,6 +10,10 @@ const testUser = {
   email: "testuser@example.com",
 };
 
+function loginPath(pollId: string) {
+  return `/login?redirectTo=${encodeURIComponent(`/polls/${pollId}`)}`;
+}
+
 test.describe.serial(() => {
   test.beforeAll(async () => {
     await deleteAllMessages();
@@ -30,11 +34,10 @@ test.describe.serial(() => {
     // Step 1: Create a poll as guest
     const newPollPage = new NewPollPage(page);
     await newPollPage.goto();
-    await newPollPage.create({ name: "Monthly Meetup" });
+    const { pollId } = await newPollPage.create({ name: "Monthly Meetup" });
 
-    // Step 2: Navigate to registration (redirects to the combined login page)
-    await page.click("text=Create an account");
-    await expect(page).toHaveURL(/login/);
+    // Step 2: Go to the combined login and registration page
+    await page.goto(loginPath(pollId));
 
     // Step 3: Complete registration
     const registerPage = new RegisterPage(page);
@@ -45,9 +48,8 @@ test.describe.serial(() => {
     await expect(
       page.getByRole("heading", { name: "Monthly Meetup" }).first(),
     ).toBeVisible();
-    const urlId = page.url().match(/\/polls\/([^/?]+)/)?.[1];
-    expect(urlId).toBeTruthy();
-    const poll = await prisma.poll.findUnique({ where: { id: urlId } });
+    await expect(page).toHaveURL(new RegExp(`/polls/${pollId}$`));
+    const poll = await prisma.poll.findUnique({ where: { id: pollId } });
     expect(poll?.spaceId).toBeTruthy();
   });
 
@@ -57,19 +59,14 @@ test.describe.serial(() => {
     // Step 1: Create a poll as guest
     const newPollPage = new NewPollPage(page);
     await newPollPage.goto();
-    await newPollPage.create({ name: "Board Meeting" });
-    await expect(
-      page.getByRole("heading", { name: "Board Meeting" }),
-    ).toBeVisible();
-    const guestPollId = page.url().match(/\/poll\/([^/?]+)/)?.[1];
+    const { pollId } = await newPollPage.create({ name: "Board Meeting" });
     const guestPoll = await prisma.poll.findUnique({
-      where: { id: guestPollId },
+      where: { id: pollId },
     });
     expect(guestPoll?.userId).toBeTruthy();
 
-    // Step 2: Navigate to registration
-    await page.getByRole("link", { name: "Login" }).click();
-    await expect(page).toHaveURL(/login/);
+    // Step 2: Go to login
+    await page.goto(loginPath(pollId));
 
     // Step 3: Complete login
     const loginPage = new LoginPage(page);
@@ -81,11 +78,9 @@ test.describe.serial(() => {
     await expect(
       page.getByRole("heading", { name: "Board Meeting" }).first(),
     ).toBeVisible();
-    const url = page.url();
-    const urlId = url.match(/\/polls?\/([^/?]+)/)?.[1];
-    expect(urlId).toBeTruthy();
+    await expect(page).toHaveURL(new RegExp(`/polls/${pollId}$`));
     const [poll, user] = await Promise.all([
-      prisma.poll.findUnique({ where: { id: urlId } }),
+      prisma.poll.findUnique({ where: { id: pollId } }),
       prisma.user.findUnique({ where: { email: testUser.email } }),
     ]);
     expect(poll?.userId).toBe(user?.id);

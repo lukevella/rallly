@@ -16,13 +16,8 @@ function loginPath(pollId: string) {
 async function createGuestPoll(page: Page) {
   const newPollPage = new NewPollPage(page);
   await newPollPage.goto();
-  await newPollPage.create({ name: title });
-  const poll = await prisma.poll.findFirstOrThrow({
-    where: { title, user: { isAnonymous: true } },
-    orderBy: { createdAt: "desc" },
-    select: { id: true },
-  });
-  return poll.id;
+  const { pollId } = await newPollPage.create({ name: title });
+  return pollId;
 }
 
 test.describe("guest poll login", () => {
@@ -44,6 +39,23 @@ test.describe("guest poll login", () => {
     // Not a path to one poll, so there is no poll to name.
     await page.goto(`${loginPath(pollId)}&redirectTo=%2Fpolls`);
     await expect(page.getByText(usualDescription)).toBeVisible();
+  });
+
+  // The page lists the guest's recent polls by age. A mismatch with the server
+  // makes React rebuild the page, dropping what was typed before then.
+  test("a clock ahead of the server does not break hydration", async ({
+    page,
+  }) => {
+    const pollId = await createGuestPoll(page);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+
+    await page.clock.install({ time: Date.now() + 5 * 60 * 1000 });
+    await page.goto(loginPath(pollId));
+    await expect(
+      page.getByRole("link", { name: /Created 5 minutes ago/ }),
+    ).toBeVisible();
+    expect(errors).toEqual([]);
   });
 
   test("another visitor sees the usual login page", async ({
