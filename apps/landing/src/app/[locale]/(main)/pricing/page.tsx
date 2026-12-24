@@ -627,7 +627,7 @@ export default async function Page(props: {
                       t={t}
                       ns="pricing"
                       i18nKey="advancedPollSettingsPrivacyDescription"
-                      defaults="Hide participant names and hide votes"
+                      defaults="Hide participant names and choose when participants see results"
                     />
                   </CompareTableFeatureDescription>
                 </CompareTableFeature>
