@@ -108,11 +108,10 @@ async function loginAs(browser: Browser, email: string) {
 }
 
 async function expectAdminPage(page: Page, pollId: string) {
-  // The poll page when the poll is in the active space, else the legacy page
   await page.goto(`/poll/${pollId}`);
-  await expect(page).toHaveURL(new RegExp(`/polls?/${pollId}$`));
+  await expect(page).toHaveURL(new RegExp(`/polls/${pollId}$`));
   await expect(
-    page.getByRole("button", { name: /^(Manage|Poll options)$/ }),
+    page.getByRole("button", { name: "Poll options" }),
   ).toBeVisible();
 }
 
@@ -168,8 +167,7 @@ test.describe("Poll access after a member is removed", () => {
       userId: member.user.id,
       spaceId: owner.space.id,
     });
-    // The shared space is the active one, so the poll page is the space's
-    // admin page and not the legacy one. A personal space created in the
+    // The shared space is the active one. A personal space created in the
     // same instant could otherwise win the tie.
     await prisma.spaceMember.updateMany({
       where: { spaceId: owner.space.id, userId: member.user.id },

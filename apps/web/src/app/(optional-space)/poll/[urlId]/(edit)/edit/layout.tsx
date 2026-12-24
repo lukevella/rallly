@@ -15,19 +15,14 @@ async function ManagedPollLayout({
   children: React.ReactNode;
 }) {
   const { urlId } = await params;
-  const { poll, participants, comments } = await loadManagedPoll(urlId);
+  const { poll, participants } = await loadManagedPoll(urlId);
 
   // Access is proven against the poll's space, not the active one, so the
   // paid features on this page follow the poll's space too: the server gates
   // them on the same tier.
   return (
     <TierProvider tier={poll.space ? resolveSpaceTier(poll.space.tier) : null}>
-      <PollProvider
-        poll={poll}
-        participants={participants}
-        comments={comments}
-        viewerRole="admin"
-      >
+      <PollProvider poll={poll} participants={participants}>
         <EditPollLayout>{children}</EditPollLayout>
       </PollProvider>
     </TierProvider>

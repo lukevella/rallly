@@ -6,7 +6,7 @@ async function PollRedirect({
   params,
 }: {
   params: Promise<{ urlId: string }>;
-}) {
+}): Promise<React.ReactNode> {
   const { urlId } = await params;
   const { poll } = await loadAdminPoll(urlId);
 
