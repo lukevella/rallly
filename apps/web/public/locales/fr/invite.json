@@ -14,6 +14,7 @@
   "actionErrorNotFound": "La ressource n'a pas été trouvée",
   "actionErrorPayloadTooLarge": "Le fichier que vous avez téléchargé est trop volumineux. Essayez un fichier plus petit.",
   "actionErrorPaymentRequired": "Vous devez passer à un forfait supérieur pour effectuer cette action",
+  "actionErrorPollChanged": "Ce sondage a été modifié depuis que vous l'avez ouvert. Vérifiez-le et réessayez.",
   "actionErrorServiceUnavailable": "Le service requis pour effectuer cette action n'est pas disponible",
   "actionErrorTooManyRequests": "Vous faites trop de requêtes",
   "actionErrorUnauthorized": "Vous n'êtes pas autorisé à effectuer cette action",

@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import "@rallly/ui/test-setup";
 import "@/lib/dayjs";
 import { vi } from "vitest";
 

@@ -10,6 +10,7 @@ import {
   DialogContent,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@rallly/ui/field";
@@ -247,6 +248,7 @@ export function ContactGroupNameForm({
           </Field>
         )}
       />
+      <DialogPending when={isPending} />
       <DialogFooter>
         <DialogClose render={<Button />}>
           <Trans i18nKey="cancel" defaults="Cancel" />

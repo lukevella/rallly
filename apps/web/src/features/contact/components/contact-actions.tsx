@@ -1,16 +1,16 @@
 "use client";
 
-import { Button } from "@rallly/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  useDialog,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -86,18 +86,16 @@ export function ContactActions({
 
   const deleteContact = useSafeAction(deleteContactAction);
 
-  // Handled at the call site, not in hook callbacks: the deleted row (and
-  // this component with it) can unmount before the hook's callbacks run.
-  const handleDelete = async () => {
-    try {
-      await deleteContact.executeOrThrow({ id: contact.id });
-      forget(contact.id);
-      toast.success(t("contactDeleted", { defaultValue: "Contact deleted" }));
-    } catch {
-      // useSafeAction reports the error
-    } finally {
-      deleteDialog.dismiss();
-    }
+  const handleDelete = () => {
+    toast.promise(
+      deleteContact
+        .executeOrThrow({ id: contact.id })
+        .then(() => forget(contact.id)),
+      {
+        loading: <Trans i18nKey="loading" defaults="Loading..." />,
+        success: <Trans i18nKey="contactDeleted" defaults="Contact deleted" />,
+      },
+    );
   };
 
   return (
@@ -146,34 +144,34 @@ export function ContactActions({
         spaceId={spaceId}
         getSelection={() => ({ mode: "some", ids: [contact.id] })}
       />
-      <Dialog {...deleteDialog.dialogProps}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>
+      <AlertDialog {...deleteDialog.dialogProps}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
               <Trans i18nKey="deleteContact" defaults="Delete contact" />
-            </DialogTitle>
-            <DialogDescription>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
               <Trans
                 i18nKey="deleteContactConfirmation"
                 defaults="Delete {contact} from this space's contacts? Polls they were invited to are not affected."
                 values={{ contact: contact.name }}
               />
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button />}>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
-            <Button
-              variant="destructive"
-              loading={deleteContact.isPending}
+            </AlertDialogClose>
+            <AlertDialogClose
+              render={<Button variant="destructive" />}
+              disabled={deleteContact.isPending}
               onClick={handleDelete}
             >
               <Trans i18nKey="delete" defaults="Delete" />
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogClose>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

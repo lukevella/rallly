@@ -40,7 +40,7 @@ export function PollCreatedDialog({
   const inviteLink = shortUrl(`/invite/${pollId}`);
 
   return (
-    <Dialog open disablePointerDismissal onOpenChange={() => {}}>
+    <Dialog open dismissible={false}>
       <DialogContent
         size="2xl"
         showCloseButton={false}

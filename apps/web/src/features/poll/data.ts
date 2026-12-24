@@ -15,6 +15,10 @@ import type {
   PollDetails,
   PollUnavailableReason,
 } from "@/features/poll/types";
+import {
+  getResultsVisibility,
+  resolveHideParticipants,
+} from "@/features/poll/utils";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type {
   AuthorizedSpaceId,
@@ -276,6 +280,7 @@ export async function listPolls({
       requireParticipantEmail: true,
       hideParticipants: true,
       hideScores: true,
+      resultsVisibility: true,
       disableComments: true,
       allowTentativeVotes: true,
       user: {
@@ -694,6 +699,7 @@ export async function getPollWithOptions({
       requireParticipantEmail: true,
       hideParticipants: true,
       hideScores: true,
+      resultsVisibility: true,
       disableComments: true,
       allowTentativeVotes: true,
       user: {
@@ -787,6 +793,7 @@ export async function getPollWithAvailability({
       disableComments: true,
       allowTentativeVotes: true,
       hideScores: true,
+      resultsVisibility: true,
       requireParticipantEmail: true,
       muted: true,
       userId: true,
@@ -871,8 +878,15 @@ export async function getPollWithAvailability({
     user,
     space,
     conferencing,
+    hideScores,
+    resultsVisibility: storedResultsVisibility,
     ...pollFields
   } = poll;
+
+  const resultsVisibility = getResultsVisibility({
+    hideScores,
+    resultsVisibility: storedResultsVisibility,
+  });
 
   // The minted meeting is already public through the event's calendar
   // links, which this page offers to anyone holding the poll link.
@@ -885,6 +899,11 @@ export async function getPollWithAvailability({
 
   const details = {
     ...pollFields,
+    resultsVisibility,
+    hideParticipants: resolveHideParticipants({
+      resultsVisibility,
+      hideParticipants: pollFields.hideParticipants,
+    }),
     conferencing: parsePollConferencing(conferencing, { pollId: poll.id }),
     user: user ? { id: user.id, name: user.name, image: user.image } : null,
     space: space

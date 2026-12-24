@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@rallly/ui/button";
+import { DialogPending } from "@rallly/ui/dialog";
 import {
   Form,
   FormControl,
@@ -123,6 +124,7 @@ export function RegistrationForm({
             </FormItem>
           )}
         />
+        <DialogPending when={submitRsvp.isPending} />
         <Button
           size="lg"
           variant="primary"

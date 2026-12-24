@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type React from "react";
 import VoteIcon from "@/features/poll/components/vote-icon";
+import type { ResultsVisibility } from "@/features/poll/schema";
 import { Trans } from "@/i18n/client";
 
 /**
@@ -51,7 +52,7 @@ export function PollDetails({
   requireParticipantEmail,
   disableComments,
   hideParticipants,
-  hideScores,
+  resultsVisibility,
   convertsTimeZones,
   className,
 }: {
@@ -59,7 +60,7 @@ export function PollDetails({
   requireParticipantEmail: boolean;
   disableComments: boolean;
   hideParticipants: boolean;
-  hideScores: boolean;
+  resultsVisibility: ResultsVisibility;
   /** Times show in each participant's own zone. */
   convertsTimeZones: boolean;
   className?: string;
@@ -132,15 +133,38 @@ export function PollDetails({
         }
       />
     ) : null,
-    hideScores ? (
+    resultsVisibility === "afterResponse" ? (
       <SettingItem
-        key="hideScores"
+        key="resultsVisibility"
         icon={BarChart2Icon}
-        label={<Trans i18nKey="hideScoresTitle" defaults="Hide votes" />}
+        label={
+          <Trans
+            i18nKey="resultsShownAfterResponding"
+            defaults="Results shown after responding"
+          />
+        }
         description={
           <Trans
-            i18nKey="hideScoresDescription"
-            defaults="Hide everyone's votes from a participant until they cast their own."
+            i18nKey="resultsShownAfterRespondingDescription"
+            defaults="Participants see how many votes each option has once they have responded."
+          />
+        }
+      />
+    ) : null,
+    resultsVisibility === "never" ? (
+      <SettingItem
+        key="resultsVisibility"
+        icon={BarChart2Icon}
+        label={
+          <Trans
+            i18nKey="resultsNeverShown"
+            defaults="Results never shown to participants"
+          />
+        }
+        description={
+          <Trans
+            i18nKey="resultsNeverShownDescription"
+            defaults="Participants only see their own response."
           />
         }
       />

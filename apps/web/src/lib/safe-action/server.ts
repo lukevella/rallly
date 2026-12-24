@@ -74,19 +74,20 @@ export const actionClient = createSafeActionClient({
 
     if (
       error instanceof AppError &&
-      // Maintenance mode, a signed out user, a record deleted concurrently,
+      // Maintenance mode, a signed out user, a record deleted or changed concurrently,
       // or a video call account its owner has to reconnect or fix: expected,
       // not reported to Sentry. CONFERENCING_FAILED is the provider failing
       // and stays reported.
       (error.code === "SERVICE_UNAVAILABLE" ||
         error.code === "UNAUTHORIZED" ||
         error.code === "NOT_FOUND" ||
+        error.code === "POLL_CHANGED" ||
         error.code === "CONFERENCING_NOT_CONNECTED" ||
         error.code === "CONFERENCING_MISSING_PERMISSION" ||
         error.code === "CONFERENCING_CANNOT_HOST")
     ) {
-      if (error.code === "NOT_FOUND") {
-        // The page still shows something that was removed elsewhere.
+      if (error.code === "NOT_FOUND" || error.code === "POLL_CHANGED") {
+        // The page still shows something that was removed or changed elsewhere.
         refresh();
       }
       return error.code;

@@ -1,7 +1,6 @@
 "use client";
 
-import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
-import { cn } from "@rallly/ui";
+import * as SheetPrimitive from "@ui-sdk/react/dialog";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
 import {
@@ -10,20 +9,23 @@ import {
   ChevronsRightIcon,
   ChevronsUpIcon,
 } from "lucide-react";
-import type * as React from "react";
+import * as React from "react";
 import { Button } from "./button";
+import { cn } from "./lib/utils";
+import { PopupContainer } from "./popup-layer";
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />;
+function Sheet(props: SheetPrimitive.DialogProps) {
+  return (
+    <SheetPrimitive.Dialog
+      // In <body>, so the page's styles, forms and links don't contain it.
+      container={typeof document === "undefined" ? undefined : document.body}
+      {...props}
+    />
+  );
 }
 
-function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
-  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />;
-}
-
-function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
-  return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
-}
+const SheetTrigger = SheetPrimitive.DialogTrigger;
+const SheetClose = SheetPrimitive.DialogClose;
 
 // Points the way the sheet slides out when it closes.
 const closeIcons = {
@@ -44,8 +46,7 @@ function SheetCloseButton({
 }) {
   const CloseIcon = closeIcons[side ?? "right"];
   return (
-    <SheetPrimitive.Close
-      data-slot="sheet-close-button"
+    <SheetPrimitive.DialogClose
       render={
         <Button
           variant="ghost"
@@ -56,20 +57,18 @@ function SheetCloseButton({
       }
     >
       <CloseIcon />
-    </SheetPrimitive.Close>
+    </SheetPrimitive.DialogClose>
   );
 }
 
-function SheetPortal({ ...props }: SheetPrimitive.Portal.Props) {
-  return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />;
-}
-
-function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
+function SheetOverlay({
+  className,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.DialogBackdrop>) {
   return (
-    <SheetPrimitive.Backdrop
-      data-slot="sheet-overlay"
+    <SheetPrimitive.DialogBackdrop
       className={cn(
-        "data-closed:fade-out-0 data-open:fade-in-0 fixed inset-0 z-50 data-closed:animate-out data-open:animate-in",
+        "data-ending-style:fade-out-0 data-open:fade-in-0 fixed inset-0 data-ending-style:animate-out data-open:animate-in",
         className,
       )}
       {...props}
@@ -78,16 +77,16 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
 }
 
 const sheetVariants = cva(
-  "fixed z-50 flex flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 transition ease-in-out data-closed:animate-out data-open:animate-in data-closed:duration-200 data-open:duration-200",
+  "fixed m-0 flex max-h-none flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 transition ease-in-out [--card:inherit] data-ending-style:animate-out data-open:animate-in data-ending-style:duration-200 data-open:duration-200",
   {
     variants: {
       side: {
-        top: "data-closed:slide-out-to-top data-open:slide-in-from-top inset-x-2 top-2",
+        top: "data-ending-style:slide-out-to-top data-open:slide-in-from-top inset-x-2 top-2",
         bottom:
-          "data-closed:slide-out-to-bottom data-open:slide-in-from-bottom inset-x-2 bottom-2",
-        left: "data-closed:slide-out-to-left data-open:slide-in-from-left inset-y-2 left-2 w-[calc(100%-1rem)] sm:max-w-sm",
+          "data-ending-style:slide-out-to-bottom data-open:slide-in-from-bottom inset-x-2 bottom-2",
+        left: "data-ending-style:slide-out-to-left data-open:slide-in-from-left inset-y-2 left-2 w-[calc(100%-1rem)] sm:max-w-sm",
         right:
-          "data-closed:slide-out-to-right data-open:slide-in-from-right inset-y-2 right-2 w-[calc(100%-1rem)] sm:max-w-sm",
+          "data-ending-style:slide-out-to-right data-open:slide-in-from-right inset-y-2 right-2 w-[calc(100%-1rem)] sm:max-w-sm",
       },
     },
     defaultVariants: {
@@ -103,22 +102,26 @@ function SheetContent({
   showCloseButton = true,
   closeLabel,
   ...props
-}: SheetPrimitive.Popup.Props &
+}: Omit<React.ComponentProps<typeof SheetPrimitive.DialogContent>, "children"> &
   VariantProps<typeof sheetVariants> & {
+    children?: React.ReactNode;
     /** Off when the sheet has no header, such as the mobile sidebar. */
     showCloseButton?: boolean;
     /** Translated name for the close button. */
     closeLabel?: string;
   }) {
+  const [popupTrigger, setPopupTrigger] = React.useState<HTMLElement | null>(
+    null,
+  );
   return (
-    <SheetPortal>
+    <>
       <SheetOverlay />
-      <SheetPrimitive.Popup
-        data-slot="sheet-content"
+      <SheetPrimitive.DialogContent
         className={cn(sheetVariants({ side }), className)}
+        finalFocus={popupTrigger ?? "trigger"}
         {...props}
       >
-        {children}
+        <PopupContainer onOpen={setPopupTrigger}>{children}</PopupContainer>
         {showCloseButton ? (
           // Centred in the header bar, whose end padding leaves room for it.
           <SheetCloseButton
@@ -127,8 +130,8 @@ function SheetContent({
             className="absolute top-3.5 right-3.5"
           />
         ) : null}
-      </SheetPrimitive.Popup>
-    </SheetPortal>
+      </SheetPrimitive.DialogContent>
+    </>
   );
 }
 
@@ -158,10 +161,12 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
+function SheetTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.DialogTitle>) {
   return (
-    <SheetPrimitive.Title
-      data-slot="sheet-title"
+    <SheetPrimitive.DialogTitle
       className={cn(
         "min-w-0 truncate font-medium text-base text-foreground",
         className,
@@ -174,10 +179,9 @@ function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
 function SheetDescription({
   className,
   ...props
-}: SheetPrimitive.Description.Props) {
+}: React.ComponentProps<typeof SheetPrimitive.DialogDescription>) {
   return (
-    <SheetPrimitive.Description
-      data-slot="sheet-description"
+    <SheetPrimitive.DialogDescription
       className={cn("text-muted-foreground text-sm", className)}
       {...props}
     />
@@ -192,7 +196,6 @@ export {
   SheetFooter,
   SheetHeader,
   SheetOverlay,
-  SheetPortal,
   SheetTitle,
   SheetTrigger,
 };

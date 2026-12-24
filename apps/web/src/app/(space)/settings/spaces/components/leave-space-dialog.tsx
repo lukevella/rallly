@@ -11,6 +11,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import {
@@ -63,15 +64,7 @@ export function LeaveSpaceDialog({
 
   return (
     <Form {...form}>
-      <Dialog
-        {...rest}
-        onOpenChange={(open) => {
-          // A running action can't be canceled, so wait for its result.
-          if (!form.formState.isSubmitting) {
-            rest.onOpenChange?.(open);
-          }
-        }}
-      >
+      <Dialog {...rest}>
         {children}
         <DialogContent>
           <DialogHeader>
@@ -119,11 +112,9 @@ export function LeaveSpaceDialog({
                 </FormItem>
               )}
             />
+            <DialogPending when={form.formState.isSubmitting} />
             <DialogFooter>
-              <DialogClose
-                render={<Button />}
-                disabled={form.formState.isSubmitting}
-              >
+              <DialogClose render={<Button />}>
                 <Trans i18nKey="cancel" defaults="Cancel" />
               </DialogClose>
               <Button

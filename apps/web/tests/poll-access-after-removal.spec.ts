@@ -127,7 +127,7 @@ async function expectInvitePage(page: Page, pollId: string) {
 async function openClosePollDialog(page: Page) {
   await page.getByRole("button", { name: "Poll options" }).click();
   await page.getByRole("menuitem", { name: "Close" }).click();
-  const dialog = page.getByRole("dialog", { name: "Close poll?" });
+  const dialog = page.getByRole("alertdialog", { name: "Close poll?" });
   await expect(dialog).toBeVisible();
   return dialog;
 }

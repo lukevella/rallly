@@ -14,6 +14,7 @@
   "actionErrorNotFound": "Denne ressource kunne ikke findes",
   "actionErrorPayloadTooLarge": "Den fil, du har uploadet, er for stor. Prøv venligst en mindre fil.",
   "actionErrorPaymentRequired": "Du skal opgradere for at udføre denne handling",
+  "actionErrorPollChanged": "Denne afstemning er blevet ændret, siden du åbnede den. Kontrollér den, og prøv igen.",
   "actionErrorServiceUnavailable": "Den tjeneste, der kræves for at udføre denne handling, er ikke tilgængelig",
   "actionErrorTooManyRequests": "Du foretager for mange anmodninger",
   "actionErrorUnauthorized": "Du har ikke tilladelse til at udføre denne handling",

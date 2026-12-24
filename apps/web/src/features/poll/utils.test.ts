@@ -10,15 +10,20 @@ import {
   getLegacyDateOptionFixes,
   getManagedPollIdFromPath,
   getOptionChanges,
+  getResultsVisibility,
   getStoredOptionDate,
   normalizeEmail,
   pollEventProperties,
   rankOptionsByPopularity,
   resolveEditedPollZones,
+  resolveHideParticipants,
   resolvePollViewTimeZone,
+  resolvePrivacySettings,
+  resolveResultsVisibilityInput,
   summarizeNotifySelection,
   toAvailabilitySpans,
   toCreatedPollTimes,
+  toResultsVisibilityColumns,
 } from "./utils";
 
 const _participant = (
@@ -38,6 +43,100 @@ const _participant = (
   createdAt: new Date("2026-01-01T00:00:00Z"),
   token: `token-${id}`,
   votes: [{ optionId: "opt-1", type: "yes" as const }],
+});
+
+describe("results visibility", () => {
+  it.each([
+    "always",
+    "afterResponse",
+    "never",
+  ] as const)("reads back %s from the columns it is stored in", (visibility) => {
+    expect(getResultsVisibility(toResultsVisibilityColumns(visibility))).toBe(
+      visibility,
+    );
+  });
+
+  it("follows hideScores when older code wrote only that column", () => {
+    expect(
+      getResultsVisibility({ hideScores: true, resultsVisibility: "always" }),
+    ).toBe("afterResponse");
+    expect(
+      getResultsVisibility({
+        hideScores: false,
+        resultsVisibility: "afterResponse",
+      }),
+    ).toBe("always");
+  });
+
+  it("stays never when older code turned hideScores off", () => {
+    expect(
+      getResultsVisibility({ hideScores: false, resultsVisibility: "never" }),
+    ).toBe("never");
+  });
+
+  it("maps the boolean input", () => {
+    expect(resolveResultsVisibilityInput({ hideScores: true })).toBe(
+      "afterResponse",
+    );
+    expect(resolveResultsVisibilityInput({ hideScores: false })).toBe("always");
+    expect(resolveResultsVisibilityInput({})).toBeUndefined();
+  });
+
+  it("prefers resultsVisibility over the boolean", () => {
+    expect(
+      resolveResultsVisibilityInput({
+        resultsVisibility: "never",
+        hideScores: false,
+      }),
+    ).toBe("never");
+  });
+
+  it.each([
+    true,
+    false,
+  ])("does not expose a fully hidden poll when the boolean is sent as %s", (hideScores) => {
+    expect(
+      resolveResultsVisibilityInput({ hideScores, current: "never" }),
+    ).toBe("never");
+  });
+
+  it("leaves never when a visibility is sent", () => {
+    expect(
+      resolveResultsVisibilityInput({
+        resultsVisibility: "always",
+        current: "never",
+      }),
+    ).toBe("always");
+  });
+
+  it("always hides names when results are never shown", () => {
+    expect(
+      resolveHideParticipants({
+        resultsVisibility: "never",
+        hideParticipants: false,
+      }),
+    ).toBe(true);
+    expect(
+      resolveHideParticipants({
+        resultsVisibility: "afterResponse",
+        hideParticipants: false,
+      }),
+    ).toBe(false);
+  });
+
+  it.each([
+    ["always", false, false],
+    ["always", true, true],
+    ["never", false, true],
+  ] as const)("saves comments off when names are hidden (%s, %s)", (resultsVisibility, hideParticipants, off) => {
+    expect(
+      resolvePrivacySettings({
+        resultsVisibility,
+        hideParticipants,
+        disableComments: false,
+      }),
+    ).toEqual({ hideParticipants: off, disableComments: off });
+  });
 });
 
 describe("filterCommentsForViewer", () => {

@@ -87,7 +87,7 @@ async function expectReopenRefused(
   await page.getByRole("button", { name: "Reopen poll" }).click();
   if (scheduled) {
     await page
-      .getByRole("dialog", { name: "Reopen poll?" })
+      .getByRole("alertdialog", { name: "Reopen poll?" })
       .getByRole("button", { name: "Reopen poll" })
       .click();
   }

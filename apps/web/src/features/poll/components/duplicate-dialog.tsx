@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { useRouter } from "next/navigation";
@@ -62,6 +63,7 @@ export function DuplicateDialog({
             );
           }}
         />
+        <DialogPending when={duplicate.isPending} />
         <DialogFooter>
           <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" />

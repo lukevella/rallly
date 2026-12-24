@@ -166,6 +166,7 @@
 @layer base {
   :where(
       [data-slot="dialog-content"],
+      [data-slot="alert-dialog-content"],
       [data-slot="popover-content"],
       [data-slot="card"] > *
     ) {
@@ -175,6 +176,7 @@
   .dark
     :where(
       [data-slot="dialog-content"],
+      [data-slot="alert-dialog-content"],
       [data-slot="popover-content"],
       [data-slot="card"] > *
     ) {

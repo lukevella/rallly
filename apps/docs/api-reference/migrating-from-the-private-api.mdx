@@ -24,7 +24,7 @@ Your API keys, poll IDs, invite links and rate limits carry over unchanged. What
 | Time zone field | `timezone` (response), `slots.timezone` (request) | `timeZone` at the top level of both |
 | Date options | `startTime` at UTC midnight with `duration: 0` | `date` as `YYYY-MM-DD` |
 | Organizer | `user: { name, image }` | `organizer: { id, name, email, image }` |
-| Poll settings in responses | Not returned | `requireEmail`, `hideParticipants`, `hideScores`, `disableComments`, `allowTentativeVotes` |
+| Poll settings in responses | Not returned | `requireEmail`, `hideParticipants`, `resultsVisibility`, `hideScores`, `disableComments`, `allowTentativeVotes` |
 | `participantCount` | List items only | Every poll response |
 | `updatedAt` | Not returned | Every poll response |
 | Unknown request fields | Ignored | Rejected with `VALIDATION_ERROR` |
@@ -152,6 +152,7 @@ Every endpoint that returns a poll (`POST /polls`, `GET /polls`, `GET /polls/{po
     },
     "requireEmail": false,
     "hideParticipants": false,
+    "resultsVisibility": "always",
     "hideScores": false,
     "disableComments": true,
     "allowTentativeVotes": true,
@@ -266,7 +267,7 @@ Field by field:
 | `spaceId` | Removed | Was ignored; now rejected |
 | `title` | `title` | Capped at 255 characters |
 
-Everything else (`description`, `location`, `requireEmail`, `hideParticipants`, `hideScores`, `disableComments`, `allowTentativeVotes`, `organizer`) is unchanged. A `startTime` without an offset is wall clock time in `timeZone`. The private API created a floating poll when `timeZone` was left out; v1 rejects that with `VALIDATION_ERROR`. Polls built from `generators` always need a `timeZone`, since generator times are wall clock times; a poll with only explicit `options` can instead give each `startTime` an offset.
+Everything else (`description`, `location`, `requireEmail`, `hideParticipants`, `hideScores`, `disableComments`, `allowTentativeVotes`, `organizer`) is unchanged. `hideScores` still works but is deprecated: use `resultsVisibility` (`always`, `afterResponse` or `never`). A `startTime` without an offset is wall clock time in `timeZone`. The private API created a floating poll when `timeZone` was left out; v1 rejects that with `VALIDATION_ERROR`. Polls built from `generators` always need a `timeZone`, since generator times are wall clock times; a poll with only explicit `options` can instead give each `startTime` an offset.
 
 **Generator validation.** The private API expanded a generator and only then failed with `NO_OPTIONS_GENERATED` if nothing came out. v1 rejects an impossible generator up front with `VALIDATION_ERROR` naming the field: `to` not later than `from`, a daily window shorter than `duration`, or a date range containing none of the listed days. Times in a generator are `HH:mm`; the private API also accepted seconds.
 

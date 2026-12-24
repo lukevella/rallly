@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   DialogTrigger,
   useDialog,
@@ -185,6 +186,7 @@ export function ChangePasswordDialog({
               />
             </FieldGroup>
 
+            <DialogPending when={formState.isSubmitting} />
             <DialogFooter>
               <DialogClose render={<Button />}>
                 <Trans i18nKey="cancel" defaults="Cancel" />

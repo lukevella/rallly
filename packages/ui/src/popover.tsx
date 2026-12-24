@@ -4,6 +4,7 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import type * as React from "react";
 
 import { cn } from "./lib/utils";
+import { usePopupContainer } from "./popup-layer";
 
 function Popover<Payload>({ ...props }: PopoverPrimitive.Root.Props<Payload>) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
@@ -36,7 +37,7 @@ function PopoverContent({
     "align" | "alignOffset" | "side" | "sideOffset" | "positionMethod"
   >) {
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal container={usePopupContainer()}>
       <PopoverPrimitive.Positioner
         align={align}
         alignOffset={alignOffset}

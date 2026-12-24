@@ -11,6 +11,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
@@ -308,6 +309,7 @@ function ImportContactsForm({
         {error}
       </p>
 
+      <DialogPending when={importContacts.isPending} />
       <DialogFooter>
         {review === null ? (
           <DialogClose render={<Button />}>

@@ -1,15 +1,16 @@
 "use client";
 
-import { Button } from "@rallly/ui/button";
-import type { DialogProps } from "@rallly/ui/dialog";
+import type { AlertDialogProps } from "@rallly/ui/alert-dialog";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
 import { toast } from "@rallly/ui/sonner";
 import React from "react";
 import { reopenPollAction } from "@/features/poll/actions";
@@ -24,8 +25,9 @@ import { useSafeAction } from "@/lib/safe-action/client";
 /** Reopens a scheduled poll, which cancels its event. */
 export function ReopenScheduledPollDialog({
   pollId,
+  eventId,
   ...props
-}: DialogProps & { pollId: string }) {
+}: AlertDialogProps & { pollId: string; eventId: string | null }) {
   const { t } = useTranslation();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   const reopenPoll = useSafeAction(reopenPollAction);
@@ -34,16 +36,20 @@ export function ReopenScheduledPollDialog({
   // server rendered page, whose new status unmounts this dialog, and
   // useAction's callbacks do not run after an unmount.
   const handleReopen = async () => {
+    const id = toast.loading(<Trans i18nKey="loading" defaults="Loading..." />);
     const res = await reopenPoll
-      .executeOrThrow({ pollId, notifyParticipants })
+      .executeOrThrow({ pollId, eventId, notifyParticipants })
       // useSafeAction reports the error
       .catch(() => null);
+    // Opened again meanwhile, it may ask about an event that is gone.
+    props.onOpenChange?.(false);
     if (!res) {
+      toast.dismiss(id);
       return;
     }
-    props.onOpenChange?.(false);
     const refusal = getOpenPollLimitRefusal(res);
     if (refusal) {
+      toast.dismiss(id);
       showOpenPollLimit("reopen", refusal.usage);
       return;
     }
@@ -53,54 +59,48 @@ export function ReopenScheduledPollDialog({
           defaultValue:
             "The poll was reopened, but participants couldn't be emailed.",
         }),
+        { id },
       );
+      return;
     }
+    toast.success(<Trans i18nKey="pollReopened" defaults="Poll reopened" />, {
+      id,
+    });
   };
   return (
-    <Dialog
-      {...props}
-      onOpenChange={(open) => {
-        // A running action can't be canceled, so wait for its result.
-        if (!reopenPoll.isPending) {
-          props.onOpenChange?.(open);
-        }
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
+    <AlertDialog {...props}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
             <Trans
               i18nKey="reopenScheduledPollDialogTitle"
               defaults="Reopen poll?"
             />
-          </DialogTitle>
-          <DialogDescription>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
             <Trans
               i18nKey="reopenScheduledPollDialogDescription"
               defaults="The scheduled event will be canceled and participants will be able to change their responses again."
             />
-          </DialogDescription>
-        </DialogHeader>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
         <NotifyCancellationField
           checked={notifyParticipants}
           onCheckedChange={setNotifyParticipants}
         />
-        <DialogFooter>
-          <Button
-            disabled={reopenPoll.isPending}
-            onClick={() => props.onOpenChange?.(false)}
-          >
+        <AlertDialogFooter>
+          <AlertDialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
-          </Button>
-          <Button
-            variant="primary"
-            loading={reopenPoll.isPending}
+          </AlertDialogClose>
+          <AlertDialogClose
+            render={<Button variant="primary" />}
+            disabled={reopenPoll.isPending}
             onClick={handleReopen}
           >
             <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogClose>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

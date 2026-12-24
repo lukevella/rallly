@@ -10,6 +10,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { Form, FormField, FormItem, FormMessage } from "@rallly/ui/form";
@@ -76,6 +77,7 @@ export function FeedbackDialog(props: DialogProps) {
                     </FormItem>
                   )}
                 />
+                <DialogPending when={submitFeedback.isPending} />
                 <DialogFooter>
                   <DialogClose render={<Button />}>
                     <Trans i18nKey="cancel" defaults="Cancel" />

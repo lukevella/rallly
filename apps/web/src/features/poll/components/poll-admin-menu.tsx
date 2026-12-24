@@ -171,6 +171,7 @@ export function PollAdminMenu() {
       <ClosePollDialog pollId={poll.id} {...closeDialog.dialogProps} />
       <ReopenScheduledPollDialog
         pollId={poll.id}
+        eventId={poll.event?.id ?? null}
         {...reopenScheduledDialog.dialogProps}
       />
     </>

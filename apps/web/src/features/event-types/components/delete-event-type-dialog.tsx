@@ -1,20 +1,20 @@
 "use client";
 
 import { posthog } from "@rallly/posthog/client";
-import { Button } from "@rallly/ui/button";
-import type { DialogProps } from "@rallly/ui/dialog";
+import type { AlertDialogProps } from "@rallly/ui/alert-dialog";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
 import { toast } from "@rallly/ui/sonner";
 import { deleteEventTypeAction } from "@/features/event-types/actions";
-import { Trans, useTranslation } from "@/i18n/client";
+import { Trans } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
 export function DeleteEventTypeDialog({
@@ -22,39 +22,37 @@ export function DeleteEventTypeDialog({
   eventTypeName,
   open,
   onOpenChange,
-}: DialogProps & {
+}: AlertDialogProps & {
   eventTypeId: string;
   eventTypeName: string;
 }) {
-  const { t } = useTranslation();
   const softDelete = useSafeAction(deleteEventTypeAction);
 
-  const handleDelete = async () => {
-    try {
-      await softDelete.executeOrThrow({ id: eventTypeId });
-    } catch {
-      toast.error(
-        t("deleteEventTypeError", {
-          defaultValue: "Failed to delete event type",
-        }),
-      );
-      return;
-    }
-    posthog?.capture("event_type_deletion:confirm");
-    onOpenChange?.(false);
+  const handleDelete = () => {
+    toast.promise(
+      softDelete.executeOrThrow({ id: eventTypeId }).then(() => {
+        posthog?.capture("event_type_deletion:confirm");
+      }),
+      {
+        loading: <Trans i18nKey="loading" defaults="Loading..." />,
+        success: (
+          <Trans i18nKey="eventTypeDeleted" defaults="Event type deleted" />
+        ),
+      },
+    );
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="sm">
-        <DialogHeader>
-          <DialogTitle>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent size="sm">
+        <AlertDialogHeader>
+          <AlertDialogTitle>
             <Trans
               i18nKey="deleteEventTypeTitle"
               defaults="Delete event type?"
             />
-          </DialogTitle>
-          <DialogDescription>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
             <Trans
               i18nKey="deleteEventTypeDescription"
               defaults="<b>{name}</b> will be hidden from creation pickers. This cannot be undone."
@@ -63,24 +61,21 @@ export function DeleteEventTypeDialog({
                 b: <b className="font-semibold text-foreground" />,
               }}
             />
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose
-            render={<Button type="button" disabled={softDelete.isPending} />}
-          >
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
-          </DialogClose>
-          <Button
-            type="button"
-            variant="destructive"
+          </AlertDialogClose>
+          <AlertDialogClose
+            render={<Button variant="destructive" />}
+            disabled={softDelete.isPending}
             onClick={handleDelete}
-            loading={softDelete.isPending}
           >
             <Trans i18nKey="delete" defaults="Delete" />
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogClose>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

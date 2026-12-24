@@ -1,17 +1,17 @@
 "use client";
 
 import { subject } from "@casl/ability";
-import { Button } from "@rallly/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  useDialog,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,6 +22,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
+import { toast } from "@rallly/ui/sonner";
 import { shortUrl } from "@rallly/utils/absolute-url";
 import { CalendarPlusIcon, MoreHorizontalIcon } from "lucide-react";
 import React from "react";
@@ -58,14 +59,11 @@ export function ScheduledEventRowActions({
   // The action refreshes the server rendered events list.
   const cancelEvent = useSafeAction(cancelScheduledEventAction);
 
-  const handleCancelEvent = async () => {
-    try {
-      await cancelEvent.executeOrThrow({ eventId, notifyParticipants });
-    } catch {
-      // useSafeAction reports the error
-      return;
-    }
-    dialog.dismiss();
+  const handleCancelEvent = () => {
+    toast.promise(cancelEvent.executeOrThrow({ eventId, notifyParticipants }), {
+      loading: <Trans i18nKey="loading" defaults="Loading..." />,
+      success: <Trans i18nKey="eventCanceled" defaults="Event canceled" />,
+    });
   };
 
   return (
@@ -114,48 +112,37 @@ export function ScheduledEventRowActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog
-        {...dialog.dialogProps}
-        onOpenChange={(open) => {
-          // A running action can't be canceled, so wait for its result.
-          if (!cancelEvent.isPending) {
-            dialog.dialogProps.onOpenChange(open);
-          }
-        }}
-      >
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>
+      <AlertDialog {...dialog.dialogProps}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
               <Trans i18nKey="cancelEvent" defaults="Cancel event" />
-            </DialogTitle>
-            <DialogDescription>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
               <Trans
                 i18nKey="cancelEventConfirmDescription"
                 defaults="Are you sure you want to cancel this event?"
               />
-            </DialogDescription>
-          </DialogHeader>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
           <NotifyCancellationField
             checked={notifyParticipants}
             onCheckedChange={setNotifyParticipants}
           />
-          <DialogFooter>
-            <DialogClose
-              render={<Button variant="default" />}
-              disabled={cancelEvent.isPending}
-            >
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="default" />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
-            <Button
-              variant="destructive"
-              loading={cancelEvent.isPending}
+            </AlertDialogClose>
+            <AlertDialogClose
+              render={<Button variant="destructive" />}
+              disabled={cancelEvent.isPending}
               onClick={handleCancelEvent}
             >
               <Trans i18nKey="cancelEvent" defaults="Cancel event" />
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogClose>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

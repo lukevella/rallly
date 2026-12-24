@@ -14,6 +14,7 @@
   "actionErrorNotFound": "找不到此资源",
   "actionErrorPayloadTooLarge": "您上传的文件过大。请尝试较小的文件。",
   "actionErrorPaymentRequired": "您需要升级以执行此操作",
+  "actionErrorPollChanged": "此投票在您打开后发生了更改。请检查后重试。",
   "actionErrorServiceUnavailable": "执行此操作所需的服务不可用",
   "actionErrorTooManyRequests": "您发送的请求过多",
   "actionErrorUnauthorized": "您没有权限执行此操作",

@@ -91,7 +91,7 @@ function getDefaultValues({
     displayTimeZone: poll.displayTimeZone,
     duration: poll.options[0]?.duration || 60,
     hideParticipants: poll.hideParticipants,
-    hideScores: poll.hideScores,
+    resultsVisibility: poll.resultsVisibility,
     enableComments: !poll.disableComments,
     allowTentativeVotes: poll.allowTentativeVotes,
     requireParticipantEmail: poll.requireParticipantEmail,
@@ -165,7 +165,7 @@ const detailFields = [
 
 const settingFields = [
   "hideParticipants",
-  "hideScores",
+  "resultsVisibility",
   "enableComments",
   "allowTentativeVotes",
   "requireParticipantEmail",
@@ -241,11 +241,21 @@ export function EditPoll({
     }
 
     const settingsChanged = settingFields.some(isChanged);
-    if (settingsChanged) {
+    // One by one, so saving a page left open doesn't undo a privacy setting
+    // someone else has changed since.
+    if (isChanged("hideParticipants")) {
       input.hideParticipants = data.hideParticipants;
-      input.hideScores = data.hideScores;
+    }
+    if (isChanged("resultsVisibility")) {
+      input.resultsVisibility = data.resultsVisibility;
+    }
+    if (isChanged("enableComments")) {
       input.disableComments = !data.enableComments;
+    }
+    if (isChanged("allowTentativeVotes")) {
       input.allowTentativeVotes = data.allowTentativeVotes;
+    }
+    if (isChanged("requireParticipantEmail")) {
       input.requireParticipantEmail = data.requireParticipantEmail;
     }
 

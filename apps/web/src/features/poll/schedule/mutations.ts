@@ -31,10 +31,12 @@ import {
   getScheduledEventTimes,
   resolveNotifyParticipantIds,
 } from "@/features/poll/schedule/utils";
+import type { ResultsVisibility } from "@/features/poll/schema";
 import {
   getChosenOptionRank,
   getEventTimeZone,
   getFinalizeTiming,
+  getResultsVisibility,
   summarizeNotifySelection,
 } from "@/features/poll/utils";
 import { formatEventDateTime } from "@/features/scheduled-event/utils";
@@ -535,14 +537,16 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
               status: string;
               deleted: boolean;
               hide_participants: boolean;
+              hide_scores: boolean;
+              results_visibility: ResultsVisibility;
               time_zone: string | null;
               display_time_zone: string | null;
               floating: boolean;
               space_id: string | null;
             }[]
           >`
-        SELECT status, deleted, hide_participants, time_zone,
-          display_time_zone, floating, space_id
+        SELECT status, deleted, hide_participants, hide_scores,
+          results_visibility, time_zone, display_time_zone, floating, space_id
         FROM polls WHERE id = ${poll.id} FOR UPDATE
       `,
         );
@@ -655,7 +659,12 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
               spaceId,
               allDay: eventTimes.allDay,
               status: "confirmed",
-              hideAttendees: locked.hide_participants,
+              hideAttendees:
+                locked.hide_participants ||
+                getResultsVisibility({
+                  hideScores: locked.hide_scores,
+                  resultsVisibility: locked.results_visibility,
+                }) === "never",
               invites: {
                 createMany: {
                   data: invites,

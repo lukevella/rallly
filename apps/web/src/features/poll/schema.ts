@@ -121,6 +121,15 @@ const pollDescriptionInput = z
   .transform(collapseNewlines)
   .optional();
 
+/** When participants can see how many votes each option has. */
+export const resultsVisibilitySchema = z.enum([
+  "always",
+  "afterResponse",
+  "never",
+]);
+
+export type ResultsVisibility = z.infer<typeof resultsVisibilitySchema>;
+
 export const createPollSchema = z.object({
   title: z.string().trim().min(1),
   timeZone: timeZoneInput,
@@ -129,6 +138,8 @@ export const createPollSchema = z.object({
   conferencing: pollConferencingSchema.optional(),
   description: pollDescriptionInput,
   hideParticipants: z.boolean().optional(),
+  resultsVisibility: resultsVisibilitySchema.optional(),
+  // Sent by pages loaded before resultsVisibility existed.
   hideScores: z.boolean().optional(),
   disableComments: z.boolean().optional(),
   allowTentativeVotes: z.boolean().optional(),
@@ -161,6 +172,8 @@ export const updatePollSchema = z.object({
   hideParticipants: z.boolean().optional(),
   disableComments: z.boolean().optional(),
   allowTentativeVotes: z.boolean().optional(),
+  resultsVisibility: resultsVisibilitySchema.optional(),
+  // Sent by pages loaded before resultsVisibility existed.
   hideScores: z.boolean().optional(),
   requireParticipantEmail: z.boolean().optional(),
 });
@@ -173,6 +186,11 @@ export const closePollSchema = z.object({
 
 export const reopenPollSchema = z.object({
   pollId: z.string(),
+  /**
+   * The event of the scheduled poll the user saw, left out for a closed one.
+   * The reopen is refused if the poll is now scheduled differently.
+   */
+  eventId: z.string().nullable().optional(),
   /** Email the event's attendees that it's canceled, when the poll was scheduled. */
   notifyParticipants: z.boolean().default(true),
 });

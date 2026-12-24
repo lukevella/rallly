@@ -10,6 +10,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   DialogTrigger,
 } from "@rallly/ui/dialog";
@@ -131,6 +132,7 @@ function DeleteSpaceDialog({
                 )}
               />
             </div>
+            <DialogPending when={deleteSpace.isPending} />
             <DialogFooter>
               <DialogClose render={<Button />}>
                 <Trans i18nKey="cancel" defaults="Cancel" />

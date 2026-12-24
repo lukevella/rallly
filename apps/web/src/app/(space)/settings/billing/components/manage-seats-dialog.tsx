@@ -10,6 +10,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { NumberTicker } from "@rallly/ui/number-ticker";
@@ -254,6 +255,7 @@ export function ManageSeatsDialog({
             </p>
           ) : null}
         </div>
+        <DialogPending when={updateSeats.isPending} />
         <DialogFooter className="flex-col-reverse gap-2 sm:flex-col-reverse">
           <DialogClose render={<Button className="w-full" />}>
             <Trans i18nKey="cancel" defaults="Cancel" />

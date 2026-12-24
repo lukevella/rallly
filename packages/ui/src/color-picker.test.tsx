@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -28,6 +28,13 @@ async function setup(initialValue = "#336699") {
   const input = await screen.findByRole<HTMLInputElement>("textbox", {
     name: "Hex color",
   });
+  // The popover focuses its first control a moment after it opens, which would
+  // take focus from a field already being typed in.
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("slider", { name: "Saturation and brightness" }),
+    ),
+  );
   const type = async (text: string) => {
     await user.clear(input);
     await user.type(input, text);

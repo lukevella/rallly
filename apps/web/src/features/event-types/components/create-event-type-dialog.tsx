@@ -11,6 +11,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { Form } from "@rallly/ui/form";
@@ -97,12 +98,9 @@ export function CreateEventTypeDialog({ open, onOpenChange }: DialogProps) {
               showDescription={showDescription}
               setShowDescription={setShowDescription}
             />
+            <DialogPending when={createEventType.isPending} />
             <DialogFooter>
-              <DialogClose
-                render={
-                  <Button type="button" disabled={createEventType.isPending} />
-                }
-              >
+              <DialogClose render={<Button type="button" />}>
                 <Trans i18nKey="cancel" defaults="Cancel" />
               </DialogClose>
               <Button

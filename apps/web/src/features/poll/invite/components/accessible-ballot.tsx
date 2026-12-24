@@ -1031,7 +1031,8 @@ export function AccessibleBallot({
         : date(first.startTime, "weekdayMonthDay");
 
   const total =
-    ballot.responseCount + (state.canChange && !state.activeResponseId ? 1 : 0);
+    (ballot.responseCount ?? 0) +
+    (state.canChange && !state.activeResponseId ? 1 : 0);
 
   // Who answered what, for options whose count opens it. Not when the poll
   // withholds other people's names: there would be no one to list.

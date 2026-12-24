@@ -9,6 +9,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { Field, FieldLabel } from "@rallly/ui/field";
@@ -131,6 +132,7 @@ export function CancelPlanDialog({
             onChange={(e) => setComment(e.target.value)}
           />
         </Field>
+        <DialogPending when={cancelPlan.isPending} />
         <DialogFooter>
           <DialogClose render={<Button />}>
             <Trans i18nKey="keepPlan" defaults="Keep plan" />
