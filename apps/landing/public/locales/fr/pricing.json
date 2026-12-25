@@ -1,6 +1,6 @@
 {
   "advancedPollSettings": "Paramètres avancés des sondages",
-  "advancedPollSettingsPrivacyDescription": "Masquez les noms des participants et choisissez quand les participants voient les résultats",
+  "advancedPollSettingsPrivacyDescription": "Masquez la liste des participants et choisissez quand les participants voient les résultats",
   "apiAccess": "Accès à l'API",
   "apiAccessDescription": "Créez des sondages et récupérez les résultats depuis vos propres systèmes. <a>Lire la documentation de l'API</a>",
   "apiAndWebhooks": "API et webhooks",

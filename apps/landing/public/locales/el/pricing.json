@@ -1,6 +1,6 @@
 {
   "advancedPollSettings": "Σύνθετες ρυθμίσεις ψηφοφορίας",
-  "advancedPollSettingsPrivacyDescription": "Απόκρυψη ονομάτων συμμετεχόντων και επιλογή του πότε θα βλέπουν τα αποτελέσματα",
+  "advancedPollSettingsPrivacyDescription": "Απόκρυψη της λίστας συμμετεχόντων και επιλογή του πότε θα βλέπουν τα αποτελέσματα",
   "apiAccess": "Πρόσβαση API",
   "apiAccessDescription": "Δημιουργήστε ψηφοφορίες και διαβάστε αποτελέσματα από τα δικά σας συστήματα. <a>Διαβάστε την τεκμηρίωση του API</a>",
   "apiAndWebhooks": "API και webhook",
