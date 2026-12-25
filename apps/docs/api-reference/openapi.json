@@ -195,7 +195,7 @@
           },
           "hideParticipants": {
             "type": "boolean",
-            "description": "Whether participant names are hidden from other participants",
+            "description": "Whether the participant list is hidden, so participants can't see who else is taking part",
             "example": false
           },
           "resultsVisibility": {
@@ -541,12 +541,12 @@
             "type": "boolean"
           },
           "hideParticipants": {
-            "description": "Hide participant names from other participants. Always true when `resultsVisibility` is `never`.",
+            "description": "Hide the participant list, so participants can't see who else is taking part. Always true when `resultsVisibility` is `never`.",
             "example": false,
             "type": "boolean"
           },
           "resultsVisibility": {
-            "description": "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, participant names are hidden and comments are disabled. Defaults to `always`.",
+            "description": "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, the participant list is hidden and comments are disabled. Defaults to `always`.",
             "example": "afterResponse",
             "type": "string",
             "enum": [
@@ -562,7 +562,7 @@
             "type": "boolean"
           },
           "disableComments": {
-            "description": "Disable the comments section. Defaults to true: new polls have comments disabled unless this is set to false. Always true when participant names are hidden.",
+            "description": "Disable the comments section. Defaults to true: new polls have comments disabled unless this is set to false. Always true when the participant list is hidden.",
             "example": false,
             "type": "boolean"
           },
@@ -737,12 +737,12 @@
             "type": "boolean"
           },
           "hideParticipants": {
-            "description": "Hide participant names from other participants. Always true when `resultsVisibility` is `never`.",
+            "description": "Hide the participant list, so participants can't see who else is taking part. Always true when `resultsVisibility` is `never`.",
             "example": false,
             "type": "boolean"
           },
           "resultsVisibility": {
-            "description": "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, participant names are hidden and comments are disabled. Defaults to `always`.",
+            "description": "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, the participant list is hidden and comments are disabled. Defaults to `always`.",
             "example": "afterResponse",
             "type": "string",
             "enum": [
@@ -758,7 +758,7 @@
             "type": "boolean"
           },
           "disableComments": {
-            "description": "Disable the comments section. Defaults to true: new polls have comments disabled unless this is set to false. Always true when participant names are hidden.",
+            "description": "Disable the comments section. Defaults to true: new polls have comments disabled unless this is set to false. Always true when the participant list is hidden.",
             "example": false,
             "type": "boolean"
           },

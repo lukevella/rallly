@@ -286,12 +286,12 @@ function ChangeDescription({ change }: { change: PollChange }) {
       return change.from ? (
         <Trans
           i18nKey="pollActivityParticipantNamesShown"
-          defaults="Participant names shown"
+          defaults="Participant list shown"
         />
       ) : (
         <Trans
           i18nKey="pollActivityParticipantNamesHidden"
-          defaults="Participant names hidden"
+          defaults="Participant list hidden"
         />
       );
     case "hideScores":
