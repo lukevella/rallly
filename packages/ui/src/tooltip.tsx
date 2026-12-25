@@ -38,23 +38,35 @@ function TooltipProvider({
  * with a tooltip in every cell.
  */
 function Tooltip({
-  open,
+  open: openProp,
   defaultOpen,
   onOpenChange,
   onOpenChangeComplete,
+  disabled,
   children,
   ...props
 }: TooltipPrimitive.TooltipProps) {
   const delays = React.useContext(TooltipDelayContext);
+  const [openState, setOpenState] = React.useState(Boolean(defaultOpen));
   const [mounted, setMounted] = React.useState(Boolean(defaultOpen));
+  // ui-sdk's `disabled` stops a tooltip from opening, but leaves one that is
+  // already open until the pointer moves away.
+  if (disabled && openState) {
+    setOpenState(false);
+  }
+  const open = openProp ?? openState;
   return (
     <TooltipPrimitive.Tooltip
       {...delays}
       open={open}
-      defaultOpen={defaultOpen}
+      disabled={disabled}
       onOpenChange={(next, details) => {
         onOpenChange?.(next, details);
-        if (next && !details.canceled) {
+        if (details.canceled) {
+          return;
+        }
+        setOpenState(next);
+        if (next) {
           setMounted(true);
         }
       }}
@@ -66,7 +78,7 @@ function Tooltip({
       }}
       {...props}
     >
-      <TooltipMountedContext.Provider value={Boolean(open) || mounted}>
+      <TooltipMountedContext.Provider value={open || mounted}>
         {children}
       </TooltipMountedContext.Provider>
     </TooltipPrimitive.Tooltip>

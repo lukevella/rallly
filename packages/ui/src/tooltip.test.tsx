@@ -118,4 +118,24 @@ describe("Tooltip", () => {
     await wait(50);
     expect(content()).toBeNull();
   });
+
+  it("closes when it becomes disabled, and stays closed when enabled", async () => {
+    const { rerender } = render(<Example delay={0} />);
+    hover();
+    await wait(50);
+    expect(content()).not.toBeNull();
+
+    rerender(<Example delay={0} disabled />);
+    await wait(50);
+    expect(content()).toBeNull();
+
+    rerender(<Example delay={0} />);
+    await wait(50);
+    expect(content()).toBeNull();
+
+    fireEvent.pointerLeave(screen.getByRole("button"));
+    hover();
+    await wait(50);
+    expect(content()).not.toBeNull();
+  });
 });
