@@ -45,7 +45,8 @@ export class GoogleCalendarService implements CalendarService {
       isPrimary: Boolean(item.primary),
       isSelected: Boolean(item.selected),
       isDeleted: Boolean(item.deleted),
-      isWritable: item.accessRole === "owner" || item.accessRole === "writer",
+      // The scope for creating events covers only calendars the user owns.
+      isWritable: item.accessRole === "owner",
       _rawData: item,
     }));
   }

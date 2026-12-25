@@ -6,6 +6,7 @@ export interface FeatureFlagConfig {
   captcha: boolean;
   registration: boolean;
   calendars: boolean;
+  calendarEvents: boolean;
   conferencing: boolean;
   events: boolean;
   eventTypes: boolean;

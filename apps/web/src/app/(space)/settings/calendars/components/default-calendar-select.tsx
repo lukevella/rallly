@@ -17,15 +17,31 @@ const NONE_VALUE = "none";
 
 export function DefaultCalendarSelect() {
   const { data: defaultCalendar } = trpc.calendars.getDefault.useQuery();
-  const { data: connections } = trpc.calendars.list.useQuery();
+  const { data: allConnections } = trpc.calendars.list.useQuery();
+  // Events can only be created in calendars the user owns.
+  const connections = allConnections
+    ?.map((connection) => ({
+      ...connection,
+      providerCalendars: connection.providerCalendars.filter(
+        (calendar) => calendar.isOwned,
+      ),
+    }))
+    .filter((connection) => connection.providerCalendars.length > 0);
 
-  const setDefaultCalendar = trpc.calendars.setDefault.useMutation();
+  const utils = trpc.useUtils();
+  const setDefaultCalendar = trpc.calendars.setDefault.useMutation({
+    onSettled: () => utils.calendars.getDefault.invalidate(),
+  });
   const { t } = useTranslation();
   const onValueChange = (value: string) => {
     toast.promise(
-      setDefaultCalendar.mutateAsync({
-        calendarId: value === NONE_VALUE ? null : value,
-      }),
+      setDefaultCalendar
+        .mutateAsync({ calendarId: value === NONE_VALUE ? null : value })
+        .then((result) => {
+          if (!result.success) {
+            throw new Error("Default calendar was refused");
+          }
+        }),
       {
         loading: t("settingDefaultCalendar", {
           defaultValue: "Setting default calendar...",
@@ -39,6 +55,19 @@ export function DefaultCalendarSelect() {
       },
     );
   };
+
+  const savedCalendarId = defaultCalendar?.defaultDestinationCalendarId;
+  const isSavedCalendarOffered = connections?.some((connection) =>
+    connection.providerCalendars.some(
+      (calendar) => calendar.id === savedCalendarId,
+    ),
+  );
+
+  const savedValue =
+    savedCalendarId && isSavedCalendarOffered ? savedCalendarId : NONE_VALUE;
+  const value = setDefaultCalendar.isPending
+    ? (setDefaultCalendar.variables.calendarId ?? NONE_VALUE)
+    : savedValue;
 
   return (
     <Select
@@ -58,7 +87,7 @@ export function DefaultCalendarSelect() {
           ),
         ),
       }}
-      defaultValue={defaultCalendar?.defaultDestinationCalendarId ?? NONE_VALUE}
+      value={value}
       onValueChange={(value) => {
         if (value) {
           onValueChange(value);

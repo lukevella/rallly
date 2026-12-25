@@ -11,6 +11,7 @@ import {
 } from "@/lib/effect/db";
 import type { UserInfo } from "@/lib/oauth/types";
 import { createCalendarService } from "./service";
+import { isOwnedCalendar } from "./utils";
 
 /** A calendar provider call rejected; `cause` is the provider's error. */
 class CalendarProviderError extends Data.TaggedError("CalendarProviderError")<{
@@ -168,20 +169,6 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
         if (deletedCalendars.length > 0) {
           const deletedCalendarIds = deletedCalendars.map((cal) => cal.id);
 
-          // Clear any users who have a deleted calendar as their default destination
-          yield* txQuery((tx) =>
-            tx.user.updateMany({
-              where: {
-                defaultDestinationCalendarId: {
-                  in: deletedCalendarIds,
-                },
-              },
-              data: {
-                defaultDestinationCalendarId: null,
-              },
-            }),
-          );
-
           yield* txQuery((tx) =>
             tx.providerCalendar.updateMany({
               where: { id: { in: deletedCalendarIds } },
@@ -224,6 +211,21 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
             }),
           );
         }
+
+        // Clear a default calendar that events can no longer be created in. This
+        // comes after the calendar writes, so users are always locked after
+        // calendars, as in setDefaultCalendar.
+        yield* txQuery((tx) =>
+          tx.user.updateMany({
+            where: {
+              defaultDestinationCalendar: {
+                calendarConnectionId: connection.id,
+                OR: [{ isWritable: false }, { isDeleted: true }],
+              },
+            },
+            data: { defaultDestinationCalendarId: null },
+          }),
+        );
       }),
     );
 
@@ -273,38 +275,54 @@ export const setDefaultCalendar = Effect.fn("calendars.setDefaultCalendar")(
     userId: string;
     calendarId: string | null;
   }) {
-    if (calendarId) {
-      const calendar = yield* query((db) =>
-        db.providerCalendar.findFirst({
-          where: { id: calendarId },
-          select: {
-            calendarConnectionId: true,
-            calendarConnection: {
-              select: { userId: true },
-            },
-          },
+    if (calendarId === null) {
+      yield* query((db) =>
+        db.user.update({
+          where: { id: userId },
+          data: { defaultDestinationCalendarId: null },
         }),
       );
 
-      if (!calendar) {
-        return { success: false, error: "Calendar not found" as const };
-      }
-
-      if (calendar.calendarConnection.userId !== userId) {
-        return {
-          success: false,
-          error: "Calendar does not belong to user" as const,
-        };
-      }
+      return { success: true };
     }
 
-    yield* query((db) =>
-      db.user.update({
-        where: { id: userId },
-        data: { defaultDestinationCalendarId: calendarId },
+    return yield* transaction(
+      Effect.gen(function* () {
+        // A sync can find that the user no longer owns the calendar. The lock
+        // makes it wait, so it clears this choice instead of missing it.
+        yield* txQuery(
+          (tx) =>
+            tx.$queryRaw`SELECT id FROM provider_calendars WHERE id = ${calendarId} FOR UPDATE`,
+        );
+
+        const calendar = yield* txQuery((tx) =>
+          tx.providerCalendar.findFirst({
+            where: { id: calendarId, calendarConnection: { userId } },
+            select: {
+              isWritable: true,
+              isDeleted: true,
+              providerData: true,
+            },
+          }),
+        );
+
+        if (!calendar) {
+          return { success: false, error: "Calendar not found" as const };
+        }
+
+        if (calendar.isDeleted || !isOwnedCalendar(calendar)) {
+          return { success: false, error: "Calendar is not writable" as const };
+        }
+
+        yield* txQuery((tx) =>
+          tx.user.update({
+            where: { id: userId },
+            data: { defaultDestinationCalendarId: calendarId },
+          }),
+        );
+
+        return { success: true };
       }),
     );
-
-    return { success: true };
   },
 );
