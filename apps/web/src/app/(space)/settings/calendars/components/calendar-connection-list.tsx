@@ -9,7 +9,6 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
-import { Switch } from "@rallly/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import { CalendarIcon, MoreVerticalIcon, RefreshCcwIcon } from "lucide-react";
 import {
@@ -18,22 +17,32 @@ import {
   EmptyStateIcon,
   EmptyStateTitle,
 } from "@/components/empty-state";
-import { Spinner } from "@/components/spinner";
+import {
+  disconnectCalendarAction,
+  syncCalendarAction,
+} from "@/features/calendars/actions";
 import { connectToCalendar } from "@/features/calendars/client";
 import { CalendarProviderIcon } from "@/features/calendars/components/calendar-provider-icon";
 import { Trans, useTranslation } from "@/i18n/client";
-import { trpc } from "@/trpc/client";
+import { useSafeAction } from "@/lib/safe-action/client";
+import { CalendarSelectionSwitch } from "./calendar-selection-switch";
 
-export function CalendarConnectionList() {
-  const { data: connections } = trpc.calendars.list.useQuery();
-  const disconnectCalendar = trpc.calendars.disconnect.useMutation();
-  const syncCalendar = trpc.calendars.sync.useMutation();
+export function CalendarConnectionList({
+  connections,
+}: {
+  connections: {
+    id: string;
+    displayName: string | null;
+    email: string;
+    provider: string;
+    integrationId: string;
+    needsReconnect: boolean;
+    providerCalendars: { id: string; name: string; isSelected: boolean }[];
+  }[];
+}) {
   const { t } = useTranslation();
-  const setCalendarSelection = trpc.calendars.setSelection.useMutation();
-
-  if (connections === undefined) {
-    return <Spinner />;
-  }
+  const disconnectCalendar = useSafeAction(disconnectCalendarAction);
+  const syncCalendar = useSafeAction(syncCalendarAction);
 
   if (connections.length === 0) {
     return (
@@ -79,17 +88,13 @@ export function CalendarConnectionList() {
                       size="icon"
                       onClick={() => {
                         toast.promise(
-                          syncCalendar.mutateAsync({ id: calendar.id }),
+                          syncCalendar.executeOrThrow({ id: calendar.id }),
                           {
                             loading: t("syncCalendarLoading", {
                               defaultValue: "Syncing calendar…",
                             }),
                             success: t("syncCalendarSuccess", {
                               defaultValue: "Calendar synced",
-                            }),
-                            error: t("syncCalendarError", {
-                              defaultValue:
-                                "There was an issue syncing your calendar",
                             }),
                           },
                         );
@@ -120,9 +125,10 @@ export function CalendarConnectionList() {
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem
                     variant="destructive"
+                    disabled={disconnectCalendar.isPending}
                     onClick={() => {
                       toast.promise(
-                        disconnectCalendar.mutateAsync({
+                        disconnectCalendar.executeOrThrow({
                           id: calendar.id,
                         }),
                         {
@@ -131,9 +137,6 @@ export function CalendarConnectionList() {
                           }),
                           success: t("calendarDisconnectedSuccess", {
                             defaultValue: "Calendar disconnected successfully",
-                          }),
-                          error: t("calendarDisconnectedError", {
-                            defaultValue: "Failed to disconnect calendar",
                           }),
                         },
                       );
@@ -178,28 +181,10 @@ export function CalendarConnectionList() {
               {calendar.providerCalendars.map((c) => {
                 return (
                   <li key={c.id} className="flex items-center gap-x-4">
-                    <Switch
-                      defaultChecked={c.isSelected}
-                      onCheckedChange={(checked) => {
-                        toast.promise(
-                          setCalendarSelection.mutateAsync({
-                            calendarId: c.id,
-                            isSelected: checked,
-                          }),
-                          {
-                            loading: t("settingCalendarSelection", {
-                              defaultValue: "Setting calendar selection...",
-                            }),
-                            success: t("calendarSelectionSetSuccess", {
-                              defaultValue:
-                                "Calendar selection set successfully",
-                            }),
-                            error: t("calendarSelectionSetError", {
-                              defaultValue: "Failed to set calendar selection",
-                            }),
-                          },
-                        );
-                      }}
+                    <CalendarSelectionSwitch
+                      calendarId={c.id}
+                      name={c.name}
+                      isSelected={c.isSelected}
                     />
                     <span className="text-sm">{c.name}</span>
                   </li>

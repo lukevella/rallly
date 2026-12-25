@@ -127,7 +127,16 @@ const { handler } = OAuthIntegration<Integration>({
                   displayName: "Google Calendar",
                 });
 
-                yield* syncCalendars({ userId, connectionId: connection.id });
+                // The connection was saved just above, so it can't be missing.
+                yield* syncCalendars({
+                  userId,
+                  connectionId: connection.id,
+                }).pipe(
+                  Effect.catchTag(
+                    "CalendarConnectionNotFoundError",
+                    Effect.die,
+                  ),
+                );
               }),
             );
           },
