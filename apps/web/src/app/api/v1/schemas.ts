@@ -201,12 +201,12 @@ const pollSettingsFields = {
   }),
   hideParticipants: z.boolean().optional().meta({
     description:
-      "Hide participant names from other participants. Always true when `resultsVisibility` is `never`.",
+      "Hide the participant list, so participants can't see who else is taking part. Always true when `resultsVisibility` is `never`.",
     example: false,
   }),
   resultsVisibility: resultsVisibilitySchema.optional().meta({
     description:
-      "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, participant names are hidden and comments are disabled. Defaults to `always`.",
+      "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, the participant list is hidden and comments are disabled. Defaults to `always`.",
     example: "afterResponse",
   }),
   hideScores: z.boolean().optional().meta({
@@ -217,7 +217,7 @@ const pollSettingsFields = {
   }),
   disableComments: z.boolean().optional().meta({
     description:
-      "Disable the comments section. Defaults to true: new polls have comments disabled unless this is set to false. Always true when participant names are hidden.",
+      "Disable the comments section. Defaults to true: new polls have comments disabled unless this is set to false. Always true when the participant list is hidden.",
     example: false,
   }),
   allowTentativeVotes: z.boolean().optional().meta({
@@ -521,7 +521,7 @@ const pollSchema = z
     }),
     hideParticipants: z.boolean().meta({
       description:
-        "Whether participant names are hidden from other participants",
+        "Whether the participant list is hidden, so participants can't see who else is taking part",
       example: false,
     }),
     resultsVisibility: resultsVisibilitySchema.meta({

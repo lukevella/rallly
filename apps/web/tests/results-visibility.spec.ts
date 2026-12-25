@@ -118,7 +118,7 @@ test.describe("show results setting", () => {
     await page.getByRole("combobox", { name: "Show results" }).click();
     await page.getByRole("option", { name: "Never" }).click();
     await expect(
-      page.getByRole("switch", { name: "Hide participant names" }),
+      page.getByRole("switch", { name: "Hide participant list" }),
     ).toHaveCount(0);
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page).toHaveURL(new RegExp(`${pollId}$`));

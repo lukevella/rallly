@@ -360,13 +360,13 @@ export const PollSettingsForm = ({
                         <FieldLabel htmlFor="hide-participants">
                           <Trans
                             i18nKey="hideParticipantsTitle"
-                            defaults="Hide participant names"
+                            defaults="Hide participant list"
                           />
                         </FieldLabel>
                         <FieldDescription>
                           <Trans
                             i18nKey="hideParticipantsDescription"
-                            defaults="Participants will not be able to see the names of other respondents."
+                            defaults="Participants can't see who else is taking part."
                           />
                         </FieldDescription>
                       </FieldContent>
