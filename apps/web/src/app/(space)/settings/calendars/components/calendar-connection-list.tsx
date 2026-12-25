@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
+import { toast } from "@rallly/ui/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import { CalendarIcon, MoreVerticalIcon, RefreshCcwIcon } from "lucide-react";
 import {
@@ -25,7 +26,6 @@ import { CalendarProviderIcon } from "@/features/calendars/components/calendar-p
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 import { CalendarSelectionSwitch } from "./calendar-selection-switch";
-import { toastCalendarAction } from "./toast-calendar-action";
 
 export function CalendarConnectionList({
   connections,
@@ -87,7 +87,7 @@ export function CalendarConnectionList({
                       variant="ghost"
                       size="icon"
                       onClick={() => {
-                        toastCalendarAction(
+                        toast.promise(
                           syncCalendar.executeOrThrow({ id: calendar.id }),
                           {
                             loading: t("syncCalendarLoading", {
@@ -95,10 +95,6 @@ export function CalendarConnectionList({
                             }),
                             success: t("syncCalendarSuccess", {
                               defaultValue: "Calendar synced",
-                            }),
-                            error: t("syncCalendarError", {
-                              defaultValue:
-                                "There was an issue syncing your calendar",
                             }),
                           },
                         );
@@ -131,7 +127,7 @@ export function CalendarConnectionList({
                     variant="destructive"
                     disabled={disconnectCalendar.isPending}
                     onClick={() => {
-                      toastCalendarAction(
+                      toast.promise(
                         disconnectCalendar.executeOrThrow({
                           id: calendar.id,
                         }),
@@ -141,9 +137,6 @@ export function CalendarConnectionList({
                           }),
                           success: t("calendarDisconnectedSuccess", {
                             defaultValue: "Calendar disconnected successfully",
-                          }),
-                          error: t("calendarDisconnectedError", {
-                            defaultValue: "Failed to disconnect calendar",
                           }),
                         },
                       );

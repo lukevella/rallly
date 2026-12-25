@@ -18,6 +18,21 @@ class CalendarProviderError extends Data.TaggedError("CalendarProviderError")<{
   cause: unknown;
 }> {}
 
+/** The connection is gone, belongs to another user or lost its credential. */
+export class CalendarConnectionNotFoundError extends Data.TaggedError(
+  "CalendarConnectionNotFoundError",
+) {}
+
+/** The calendar is gone or belongs to another user. */
+export class CalendarNotFoundError extends Data.TaggedError(
+  "CalendarNotFoundError",
+) {}
+
+/** Events can't be created in the calendar: it is shared with the user or deleted. */
+export class CalendarNotOwnedError extends Data.TaggedError(
+  "CalendarNotOwnedError",
+) {}
+
 export const createCalendarConnection = Effect.fn(
   "calendars.createCalendarConnection",
 )(function* (params: {
@@ -75,10 +90,7 @@ export const disconnectCalendarConnection = Effect.fn(
   );
 
   if (!connection) {
-    return {
-      success: false,
-      error: "Calendar connection not found" as const,
-    };
+    return yield* new CalendarConnectionNotFoundError();
   }
 
   // A Google credential can also back a Google Meet connection on the same
@@ -93,8 +105,6 @@ export const disconnectCalendarConnection = Effect.fn(
       },
     }),
   ]);
-
-  return { success: true };
 });
 
 /**
@@ -116,10 +126,7 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
     );
 
     if (!connection) {
-      return {
-        success: false,
-        error: "Calendar connection not found" as const,
-      };
+      return yield* new CalendarConnectionNotFoundError();
     }
 
     const credential = yield* fromPrisma(() =>
@@ -127,10 +134,7 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
     );
 
     if (!credential) {
-      return {
-        success: false,
-        error: "Credential not found" as const,
-      };
+      return yield* new CalendarConnectionNotFoundError();
     }
 
     const calendars = yield* Effect.tryPromise({
@@ -228,8 +232,6 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
         );
       }),
     );
-
-    return { success: true };
   },
   // A provider failure is not an outcome any caller branches on: it reaches
   // the caller's error handler as the provider's own error, as it did before.
@@ -251,7 +253,7 @@ export const setCalendarSelection = Effect.fn("calendars.setCalendarSelection")(
     );
 
     if (!calendar) {
-      return { success: false, error: "Calendar not found" as const };
+      return yield* new CalendarNotFoundError();
     }
 
     yield* query((db) =>
@@ -262,8 +264,6 @@ export const setCalendarSelection = Effect.fn("calendars.setCalendarSelection")(
         },
       }),
     );
-
-    return { success: true };
   },
 );
 
@@ -283,10 +283,10 @@ export const setDefaultCalendar = Effect.fn("calendars.setDefaultCalendar")(
         }),
       );
 
-      return { success: true };
+      return;
     }
 
-    return yield* transaction(
+    yield* transaction(
       Effect.gen(function* () {
         // A sync can find that the user no longer owns the calendar. The lock
         // makes it wait, so it clears this choice instead of missing it.
@@ -307,11 +307,11 @@ export const setDefaultCalendar = Effect.fn("calendars.setDefaultCalendar")(
         );
 
         if (!calendar) {
-          return { success: false, error: "Calendar not found" as const };
+          return yield* new CalendarNotFoundError();
         }
 
         if (calendar.isDeleted || !isOwnedCalendar(calendar)) {
-          return { success: false, error: "Calendar is not writable" as const };
+          return yield* new CalendarNotOwnedError();
         }
 
         yield* txQuery((tx) =>
@@ -320,8 +320,6 @@ export const setDefaultCalendar = Effect.fn("calendars.setDefaultCalendar")(
             data: { defaultDestinationCalendarId: calendarId },
           }),
         );
-
-        return { success: true };
       }),
     );
   },

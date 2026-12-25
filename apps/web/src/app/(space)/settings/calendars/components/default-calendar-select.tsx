@@ -9,11 +9,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@rallly/ui/select";
+import { toast } from "@rallly/ui/sonner";
 import React from "react";
 import { setDefaultCalendarAction } from "@/features/calendars/actions";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
-import { toastCalendarAction } from "./toast-calendar-action";
 
 const NONE_VALUE = "none";
 
@@ -38,22 +38,22 @@ export function DefaultCalendarSelect({
   const onValueChange = (nextValue: string) => {
     React.startTransition(async () => {
       setValue(nextValue);
-      await toastCalendarAction(
-        setDefaultCalendar.executeOrThrow({
-          calendarId: nextValue === NONE_VALUE ? null : nextValue,
+      const saving = setDefaultCalendar.executeOrThrow({
+        calendarId: nextValue === NONE_VALUE ? null : nextValue,
+      });
+      toast.promise(saving, {
+        loading: t("settingDefaultCalendar", {
+          defaultValue: "Setting default calendar...",
         }),
-        {
-          loading: t("settingDefaultCalendar", {
-            defaultValue: "Setting default calendar...",
-          }),
-          success: t("defaultCalendarSetSuccess", {
-            defaultValue: "Default calendar set successfully",
-          }),
-          error: t("defaultCalendarSetError", {
-            defaultValue: "Failed to set default calendar",
-          }),
-        },
-      );
+        success: t("defaultCalendarSetSuccess", {
+          defaultValue: "Default calendar set successfully",
+        }),
+      });
+      try {
+        await saving;
+      } catch {
+        // useSafeAction reports the error
+      }
     });
   };
 

@@ -1,11 +1,11 @@
 "use client";
 
+import { toast } from "@rallly/ui/sonner";
 import { Switch } from "@rallly/ui/switch";
 import React from "react";
 import { setCalendarSelectionAction } from "@/features/calendars/actions";
 import { useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
-import { toastCalendarAction } from "./toast-calendar-action";
 
 export function CalendarSelectionSwitch({
   calendarId,
@@ -29,23 +29,23 @@ export function CalendarSelectionSwitch({
       onCheckedChange={(nextChecked) => {
         React.startTransition(async () => {
           setChecked(nextChecked);
-          await toastCalendarAction(
-            setCalendarSelection.executeOrThrow({
-              calendarId,
-              isSelected: nextChecked,
+          const saving = setCalendarSelection.executeOrThrow({
+            calendarId,
+            isSelected: nextChecked,
+          });
+          toast.promise(saving, {
+            loading: t("settingCalendarSelection", {
+              defaultValue: "Setting calendar selection...",
             }),
-            {
-              loading: t("settingCalendarSelection", {
-                defaultValue: "Setting calendar selection...",
-              }),
-              success: t("calendarSelectionSetSuccess", {
-                defaultValue: "Calendar selection set successfully",
-              }),
-              error: t("calendarSelectionSetError", {
-                defaultValue: "Failed to set calendar selection",
-              }),
-            },
-          );
+            success: t("calendarSelectionSetSuccess", {
+              defaultValue: "Calendar selection set successfully",
+            }),
+          });
+          try {
+            await saving;
+          } catch {
+            // useSafeAction reports the error
+          }
         });
       }}
     />
