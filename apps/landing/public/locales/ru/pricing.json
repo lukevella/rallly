@@ -1,6 +1,6 @@
 {
   "advancedPollSettings": "Расширенные настройки опросов",
-  "advancedPollSettingsPrivacyDescription": "Скрывайте имена участников и выбирайте, когда участники увидят результаты",
+  "advancedPollSettingsPrivacyDescription": "Скрывайте список участников и выбирайте, когда участники увидят результаты",
   "apiAccess": "Доступ через API",
   "apiAccessDescription": "Создавайте опросы и просматривайте результаты в собственных системах. <a>Читайте документацию по API</a>",
   "apiAndWebhooks": "API и вебхуки",

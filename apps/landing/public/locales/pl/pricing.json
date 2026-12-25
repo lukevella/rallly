@@ -1,6 +1,6 @@
 {
   "advancedPollSettings": "Zaawansowane ustawienia ankiet",
-  "advancedPollSettingsPrivacyDescription": "Ukrywaj imiona uczestników i wybieraj, kiedy uczestnicy widzą wyniki",
+  "advancedPollSettingsPrivacyDescription": "Ukrywaj listę uczestników i wybieraj, kiedy uczestnicy widzą wyniki",
   "apiAccess": "Dostęp do API",
   "apiAccessDescription": "Twórz ankiety i odczytuj wyniki z własnych systemów. <a>Przeczytaj dokumentację API</a>",
   "apiAndWebhooks": "API i webhooki",

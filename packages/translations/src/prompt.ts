@@ -187,6 +187,8 @@ ${productBrief}
 - Translate only the human-readable text.
 - Never translate these terms: ${glossary.doNotTranslate.join(", ")}.
 - Follow ${language}'s own capitalization conventions rather than copying English capitalization.
+- \`previous\`, when present, is an earlier translation of this string, often corrected by a person: reuse its wording where it still matches the source, and change only what the source requires.
+- \`error\`, when present, lists why your last answer (\`previous\`) was rejected: fix every point.
 - Return every requested key.`,
     `## Glossary
 Use these terms consistently.

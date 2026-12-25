@@ -1,6 +1,6 @@
 {
   "advancedPollSettings": "Erweiterte Umfrageeinstellungen",
-  "advancedPollSettingsPrivacyDescription": "Teilnehmernamen ausblenden und festlegen, wann Teilnehmer die Ergebnisse sehen",
+  "advancedPollSettingsPrivacyDescription": "Teilnehmerliste ausblenden und festlegen, wann Teilnehmer die Ergebnisse sehen",
   "apiAccess": "API-Zugriff",
   "apiAccessDescription": "Erstelle Umfragen und rufe Ergebnisse aus deinen eigenen Systemen heraus ab. <a>Sieh dir die API-Dokumentation an</a>",
   "apiAndWebhooks": "API und Webhooks",

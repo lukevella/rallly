@@ -11,15 +11,38 @@ import { fromNow } from "./test-utils";
 // the page may or may not have re-rendered by the time the refusal lands, so
 // nothing here depends on what it shows afterwards.
 
-// The reply also re-renders the page as closed, which can take the message
-// with it, so read the refusal from the action itself.
-const waitForRefusal = (page: Page) =>
-  page.waitForResponse(
-    async (response) =>
-      response.request().headers()["next-action"] !== undefined &&
-      // A response the page navigated away from has no body to read.
-      (await response.text().catch(() => "")).includes('"reason":"closed"'),
-  );
+// Submits a write and waits until the server refuses it because the poll is
+// closed. The browser can abort the reply once the page has what it needs from
+// it, and then Playwright has no body to read. So the page keeps its own copy:
+// reading a clone to the end also keeps the reply from being aborted.
+const expectRefusal = async (page: Page, submit: () => Promise<void>) => {
+  const replies = await page.evaluateHandle(() => {
+    const bodies: string[] = [];
+    const originalFetch = window.fetch;
+    window.fetch = async (input, init) => {
+      const response = await originalFetch(input, init);
+      if (new Headers(init?.headers).has("next-action")) {
+        response
+          .clone()
+          .text()
+          .then((body) => bodies.push(body));
+      }
+      return response;
+    };
+    return bodies;
+  });
+
+  await submit();
+  await expect
+    .poll(
+      () =>
+        replies.evaluate((bodies) =>
+          bodies.some((body) => body.includes('"reason":"closed"')),
+        ),
+      { message: "the server refuses the write because the poll is closed" },
+    )
+    .toBe(true);
+};
 
 test.describe
   .serial("writes to a closed poll", () => {
@@ -86,9 +109,9 @@ test.describe
       await dialog.getByLabel("Name").fill("Renamed");
 
       await closePoll();
-      const refused = waitForRefusal(page);
-      await dialog.getByRole("button", { name: "Save" }).click();
-      await refused;
+      await expectRefusal(page, () =>
+        dialog.getByRole("button", { name: "Save" }).click(),
+      );
 
       const participant = await prisma.participant.findUniqueOrThrow({
         where: { id: participantId },
@@ -105,9 +128,9 @@ test.describe
       await new InvitePage(page).answer(1, "Yes");
 
       await closePoll();
-      const refused = waitForRefusal(page);
-      await page.getByRole("button", { name: "Save changes" }).click();
-      await refused;
+      await expectRefusal(page, () =>
+        page.getByRole("button", { name: "Save changes" }).click(),
+      );
 
       const after = await prisma.vote.findMany({
         where: { participantId },
@@ -124,9 +147,9 @@ test.describe
       const dialog = page.getByRole("dialog", { name: "Delete your answers?" });
 
       await closePoll();
-      const refused = waitForRefusal(page);
-      await dialog.getByRole("button", { name: "Delete" }).click();
-      await refused;
+      await expectRefusal(page, () =>
+        dialog.getByRole("button", { name: "Delete" }).click(),
+      );
 
       expect(
         await prisma.participant.count({ where: { id: participantId } }),
@@ -143,9 +166,9 @@ test.describe
       await visitor.getByLabel("Name").fill("Late");
 
       await closePoll();
-      const refused = waitForRefusal(visitor);
-      await visitor.getByRole("button", { name: "Confirm" }).click();
-      await refused;
+      await expectRefusal(visitor, () =>
+        visitor.getByRole("button", { name: "Confirm" }).click(),
+      );
       expect(await prisma.participant.count({ where: { pollId } })).toBe(1);
       await context.close();
     });
