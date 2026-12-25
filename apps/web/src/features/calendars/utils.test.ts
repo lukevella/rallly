@@ -73,6 +73,15 @@ describe("isOwnedCalendar", () => {
     ).toBe(false);
   });
 
+  it("rejects a row that is not writable", () => {
+    expect(
+      isOwnedCalendar({
+        isWritable: false,
+        providerData: { accessRole: "owner" },
+      }),
+    ).toBe(false);
+  });
+
   it("rejects a row without a known role", () => {
     expect(isOwnedCalendar({ isWritable: true, providerData: null })).toBe(
       false,
