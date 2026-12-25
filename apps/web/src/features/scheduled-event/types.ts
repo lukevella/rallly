@@ -12,5 +12,7 @@ export type EventRow = {
   timeZone: string | null;
   conferencing: Conferencing | null;
   attendeeCount: number;
+  /** The event in the viewer's own Google Calendar. */
+  googleCalendarUrl: string | null;
   createdBy: { id: string; name: string; image?: string };
 };

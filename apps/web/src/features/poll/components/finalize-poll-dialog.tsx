@@ -506,7 +506,7 @@ export function PickedDateText({ option }: { option: RankedOption }) {
   );
 }
 
-function DetailRow({
+export function DetailRow({
   icon,
   children,
 }: {

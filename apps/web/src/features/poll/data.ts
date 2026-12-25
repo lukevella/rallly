@@ -655,6 +655,25 @@ export async function getResponsesByEmail({
   });
 }
 
+/** What the poll's event does in its owner's calendar. */
+export function getPollCalendarState({ pollId }: { pollId: string }) {
+  return prisma.poll.findUnique({
+    where: { id: pollId },
+    select: {
+      status: true,
+      userId: true,
+      space: { select: { selfManagedParticipantEmails: true } },
+      scheduledEvent: {
+        select: {
+          calendarEntry: {
+            select: { status: true, url: true, failureReason: true },
+          },
+        },
+      },
+    },
+  });
+}
+
 /** The response an emailed link may edit: a token names exactly one row. */
 export async function listParticipantIdsByToken({
   pollId,

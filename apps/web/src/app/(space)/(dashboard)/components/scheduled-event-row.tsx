@@ -27,6 +27,7 @@ import { shortUrl } from "@rallly/utils/absolute-url";
 import { CalendarPlusIcon, MoreHorizontalIcon } from "lucide-react";
 import React from "react";
 import { CopyLinkButton } from "@/components/copy-link-button";
+import GoogleCalendarIcon from "@/features/calendars/assets/google-calendar.svg";
 import { AddToCalendarMenuItems } from "@/features/calendars/components/add-to-calendar-menu-items";
 import { NotifyCancellationField } from "@/features/scheduled-event/components/notify-cancellation-field";
 import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
@@ -40,10 +41,12 @@ export function ScheduledEventRowActions({
   eventId,
   status,
   creatorId,
+  googleCalendarUrl,
 }: {
   eventId: string;
   status: ScheduledEventStatus;
   creatorId: string;
+  googleCalendarUrl: string | null;
 }) {
   const { t } = useTranslation();
   const isEventsEnabled = useFeatureFlag("events");
@@ -62,7 +65,15 @@ export function ScheduledEventRowActions({
   const handleCancelEvent = () => {
     toast.promise(cancelEvent.executeOrThrow({ eventId, notifyParticipants }), {
       loading: <Trans i18nKey="loading" defaults="Loading..." />,
-      success: <Trans i18nKey="eventCanceled" defaults="Event canceled" />,
+      success: (data) =>
+        data?.calendarRemoval === "failed" ? (
+          <Trans
+            i18nKey="eventCanceledCalendarFailed"
+            defaults="Event canceled, but it couldn't be removed from Google Calendar. The host needs to delete it there."
+          />
+        ) : (
+          <Trans i18nKey="eventCanceled" defaults="Event canceled" />
+        ),
     });
   };
 
@@ -90,6 +101,23 @@ export function ScheduledEventRowActions({
           <MoreHorizontalIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {googleCalendarUrl ? (
+            <DropdownMenuItem
+              render={
+                <a
+                  href={googleCalendarUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+              }
+            >
+              <GoogleCalendarIcon className="size-4" />
+              <Trans
+                i18nKey="openInGoogleCalendar"
+                defaults="Open in Google Calendar"
+              />
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <CalendarPlusIcon />

@@ -63,6 +63,16 @@ export function ReopenScheduledPollDialog({
       );
       return;
     }
+    if (res.ok && res.calendarRemoval === "failed") {
+      toast.warning(
+        <Trans
+          i18nKey="pollReopenedCalendarFailed"
+          defaults="Poll reopened, but the event couldn't be removed from Google Calendar. The host needs to delete it there."
+        />,
+        { id },
+      );
+      return;
+    }
     toast.success(<Trans i18nKey="pollReopened" defaults="Poll reopened" />, {
       id,
     });
