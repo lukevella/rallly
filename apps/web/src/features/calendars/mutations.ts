@@ -83,7 +83,7 @@ export const disconnectCalendarConnection = Effect.fn(
 
   // A Google credential can also back a Google Meet connection on the same
   // account, so the credential goes only once nothing references it.
-  const [deleted] = yield* batch((db) => [
+  yield* batch((db) => [
     db.calendarConnection.delete({ where: { id: connection.id } }),
     db.credential.deleteMany({
       where: {
@@ -94,7 +94,7 @@ export const disconnectCalendarConnection = Effect.fn(
     }),
   ]);
 
-  return deleted;
+  return { success: true };
 });
 
 /**
