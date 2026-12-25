@@ -691,3 +691,16 @@ export function convertWallTimes({
     };
   });
 }
+
+const MANAGED_POLL_PATH = /^\/polls\/([\w-]+)$/;
+
+/**
+ * The poll a path to its page names, or null for any other path. Takes a raw
+ * query param, which is an array when it is repeated.
+ */
+export function getManagedPollIdFromPath(path: unknown) {
+  if (typeof path !== "string") {
+    return null;
+  }
+  return path.match(MANAGED_POLL_PATH)?.[1] ?? null;
+}

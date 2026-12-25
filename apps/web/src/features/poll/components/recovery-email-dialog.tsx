@@ -71,7 +71,7 @@ export function RecoveryEmailDialog({
           <DialogDescription>
             <Trans
               i18nKey="recoveryEmailDialogDescription"
-              defaults="Guest polls are managed from this browser. If you lose access, log in with this email to get the poll back."
+              defaults="To manage your poll, log in with this email. You can do this from any device."
             />
           </DialogDescription>
         </DialogHeader>

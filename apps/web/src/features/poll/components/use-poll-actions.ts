@@ -2,30 +2,10 @@ import { toast } from "@rallly/ui/sonner";
 import { useRouter, useSearchParams } from "next/navigation";
 import React from "react";
 import { updatePollAction } from "@/features/poll/actions";
-import {
-  addCommentAction,
-  deleteCommentAction,
-} from "@/features/poll/comment/actions";
-import {
-  addParticipantAction,
-  deleteParticipantAction,
-  renameParticipantAction,
-  updateParticipantVotesAction,
-} from "@/features/poll/participant/actions";
+import { deleteParticipantAction } from "@/features/poll/participant/actions";
 import { useTranslation } from "@/i18n/client";
 import type { AppErrorCode } from "@/lib/errors/app-error";
 import { useSafeAction } from "@/lib/safe-action/client";
-import type { ParticipantForm } from "./types";
-
-export const normalizeVotes = (
-  optionIds: string[],
-  votes: ParticipantForm["votes"],
-) => {
-  return optionIds.map((optionId, i) => ({
-    optionId,
-    type: votes[i]?.type ?? ("no" as const),
-  }));
-};
 
 /**
  * The token from an emailed link: a response's edit token or an invite
@@ -88,20 +68,8 @@ function useServerAction<TInput, TData extends { ok: boolean }>(
   return { execute, isPending };
 }
 
-export const useAddParticipant = () => useServerAction(addParticipantAction);
-
-export const useUpdateParticipantVotes = () =>
-  useServerAction(updateParticipantVotesAction);
-
-export const useRenameParticipant = () =>
-  useServerAction(renameParticipantAction);
-
 export const useDeleteParticipant = () =>
   useServerAction(deleteParticipantAction);
-
-export const useAddComment = () => useServerAction(addCommentAction);
-
-export const useDeleteComment = () => useServerAction(deleteCommentAction);
 
 type PollWriteErrorCode =
   | "INAPPROPRIATE_CONTENT"

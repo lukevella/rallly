@@ -1,15 +1,18 @@
+import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
+import { prisma } from "@rallly/database";
 import { captureOne } from "@rallly/test-helpers";
 import { load } from "cheerio";
 import { NewPollPage } from "./new-poll-page";
 import type { PollPage } from "./poll-page";
+import { createUserInDb, loginWithEmail } from "./test-utils";
 
 test.describe(() => {
+  const hostEmail = `vote-and-comment-${randomUUID()}@example.com`;
   let page: Page;
   let pollPage: PollPage;
   let editSubmissionUrl: string;
-  let pollId: string;
 
   test.beforeAll(async ({ browser }) => {
     // A context made here does not inherit the config's permissions, and
@@ -18,41 +21,17 @@ test.describe(() => {
       permissions: ["clipboard-read"],
     });
     page = await context.newPage();
+    await createUserInDb({ email: hostEmail, name: "Vote Host" });
+    await loginWithEmail(page, { email: hostEmail });
 
     const newPollPage = new NewPollPage(page);
     await newPollPage.goto();
-    pollPage = await newPollPage.create({
-      name: "Monthly Meetup",
-      enableComments: true,
-    });
-
-    // Extract the poll ID from the URL
-    const url = page.url();
-    const match = url.match(/\/poll\/([a-zA-Z0-9]+)/);
-    pollId = match ? match[1] : "";
-    expect(pollId).not.toBe("");
+    pollPage = await newPollPage.create({ name: "Monthly Meetup" });
   });
 
-  test("a guest host is sent to log in instead of finalizing", async () => {
-    await expect(
-      page.getByRole("link", { name: "Log in to manage" }),
-    ).toHaveAttribute(
-      "href",
-      `/login?redirectTo=${encodeURIComponent(`/polls/${pollId}`)}`,
-    );
-    await expect(page.getByRole("button", { name: "Finalize" })).toHaveCount(0);
-  });
-
-  test("should be able to comment", async () => {
-    await pollPage.addComment();
-    const comment = page.locator("data-testid=comment");
-    await expect(comment.locator("text='This is a comment!'")).toBeVisible();
-    await expect(comment.locator("text=You")).toBeVisible();
-
-    // The comments sheet is modal; close it so later tests can reach the page.
-    const sheet = page.getByRole("dialog", { name: "Comments" });
-    await sheet.getByRole("button", { name: "Close" }).click();
-    await expect(sheet).toBeHidden();
+  test.afterAll(async () => {
+    await page?.context().close();
+    await prisma.user.deleteMany({ where: { email: hostEmail } });
   });
 
   test("copy participant link", async () => {
@@ -96,8 +75,8 @@ test.describe(() => {
   // The host copies the same link the confirmation email carried, so a
   // respondent who left no email can still be handed edit access.
   test("host copies the participant's edit link", async () => {
-    await page.goto(`/poll/${pollId}`);
-    await page.getByTestId("participant-menu").click();
+    await page.goto(`/polls/${pollPage.pollId}`);
+    await page.getByRole("button", { name: "Actions for Anne" }).click();
     await page.getByRole("menuitem", { name: "Copy edit link" }).click();
     await expect(page.getByText("Edit link for Anne copied")).toBeVisible();
     expect(await page.evaluate("navigator.clipboard.readText()")).toBe(

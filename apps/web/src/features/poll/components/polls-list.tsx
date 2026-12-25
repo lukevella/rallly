@@ -153,9 +153,7 @@ function PollRowActions({
           {/* Same grouping as the poll page's menu */}
           {status === "scheduled" ? null : (
             <>
-              <DropdownMenuItem
-                render={<Link href={`/poll/${id}/edit?from=admin`} />}
-              >
+              <DropdownMenuItem render={<Link href={`/poll/${id}/edit`} />}>
                 <PencilIcon />
                 <Trans i18nKey="edit" defaults="Edit" />
               </DropdownMenuItem>

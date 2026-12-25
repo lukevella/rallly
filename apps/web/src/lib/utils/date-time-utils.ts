@@ -44,15 +44,6 @@ export interface ParsedTimeSlotOption {
   year: string;
 }
 
-export type ParsedDateTimeOpton = ParsedDateOption | ParsedTimeSlotOption;
-
-export const getOptionDateTimeLabel = (option: ParsedDateTimeOpton) => {
-  const date = `${option.dow} ${option.day} ${option.month} ${option.year}`;
-  return option.type === "timeSlot"
-    ? `${date}, ${option.startTime} – ${option.endTime}`
-    : date;
-};
-
 export const expectTimeOption = (d: DateTimeOption): TimeOption => {
   if (d.type === "date") {
     throw new Error("Expected timeSlot but got date instead");

@@ -800,20 +800,22 @@ test.describe("invite ballot", () => {
     await prisma.user.deleteMany({ where: { email } });
   });
 
-  test("a guest who created the poll manages it from the legacy page", async ({
-    page,
-  }) => {
+  test("a guest who created the poll is asked to log in", async ({ page }) => {
     const newPollPage = new NewPollPage(page);
     await newPollPage.goto();
-    await newPollPage.create({ name: "Guest Organizer Bar" });
-    await expect(page).toHaveURL(/\/poll\/[^/?]+/);
-    const pollId = page.url().match(/\/poll\/([^/?]+)/)?.[1];
+    const { pollId } = await newPollPage.create({
+      name: "Guest Organizer Bar",
+    });
 
     await page.goto(`/invite/${pollId}`);
     const bar = page.getByRole("complementary", { name: "Manage access" });
+    await expect(bar).toContainText("You created this poll");
     await expect(
-      bar.getByRole("link", { name: "Manage", exact: true }),
-    ).toHaveAttribute("href", `/poll/${pollId}`);
+      bar.getByRole("link", { name: "Log in to manage" }),
+    ).toHaveAttribute(
+      "href",
+      `/login?redirectTo=${encodeURIComponent(`/polls/${pollId}`)}`,
+    );
     await prisma.poll.deleteMany({ where: { id: pollId } });
   });
 

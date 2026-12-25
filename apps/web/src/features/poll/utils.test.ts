@@ -8,6 +8,7 @@ import {
   getEventTimeZone,
   getFinalizeTiming,
   getLegacyDateOptionFixes,
+  getManagedPollIdFromPath,
   getOptionChanges,
   getResultsVisibility,
   getStoredOptionDate,
@@ -1064,5 +1065,20 @@ describe("getEventTimeZone", () => {
 describe("normalizeEmail", () => {
   it("trims and lowercases the address", () => {
     expect(normalizeEmail(" Jo@Example.COM ")).toBe("jo@example.com");
+  });
+});
+
+describe("getManagedPollIdFromPath", () => {
+  it.each([
+    ["/polls/abc123", "abc123"],
+    ["/polls/abc123/results", null],
+    ["/polls", null],
+    ["/poll/abc123", null],
+    ["https://evil.com/polls/abc123", null],
+    ["//evil.com/polls/abc123", null],
+    [["/polls/a", "/polls/b"], null],
+    [undefined, null],
+  ])("%j -> %j", (path, expected) => {
+    expect(getManagedPollIdFromPath(path)).toBe(expected);
   });
 });

@@ -1,16 +1,25 @@
+import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
-import { deleteAllMessages } from "@rallly/test-helpers";
 import { NewPollPage } from "./new-poll-page";
+import { createUserInDb, loginWithEmail } from "./test-utils";
 
 test.describe.serial(() => {
   let page: Page;
   let pollId: string;
 
+  const hostEmail = `create-delete-${randomUUID()}@example.com`;
+
   test.beforeAll(async ({ browser }) => {
     page = await browser.newPage();
-    await deleteAllMessages(); // Clean the mailbox before tests
+    await createUserInDb({ email: hostEmail, name: "Create Host" });
+    await loginWithEmail(page, { email: hostEmail });
+  });
+
+  test.afterAll(async () => {
+    await page?.close();
+    await prisma.user.deleteMany({ where: { email: hostEmail } });
   });
 
   test("create a new poll", async () => {
@@ -18,16 +27,14 @@ test.describe.serial(() => {
     await newPollPage.goto();
     // Leaves the require email switch at its default, so the stored value
     // checks what an untouched form submits.
-    await newPollPage.create({
+    ({ pollId } = await newPollPage.create({
       name: "Monthly Meetup",
       requireEmail: true,
-    });
+    }));
 
     await expect(
-      page.getByRole("heading", { name: "Monthly Meetup" }),
+      page.getByRole("heading", { name: "Monthly Meetup" }).first(),
     ).toBeVisible();
-    pollId = page.url().match(/\/poll\/([a-zA-Z0-9]+)/)?.[1] ?? "";
-    expect(pollId).not.toBe("");
     expect(
       await prisma.poll.findUnique({
         where: { id: pollId },
@@ -38,18 +45,15 @@ test.describe.serial(() => {
 
   // delete the poll we just created
   test("delete existing poll", async () => {
-    const manageButton = page.getByRole("button", { name: "Manage" });
-    await manageButton.waitFor();
-    await manageButton.click();
-    await page.click("text=Delete");
+    await page.getByRole("button", { name: "Poll options" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
 
     const deletePollDialog = page.getByRole("alertdialog");
 
     await deletePollDialog.getByRole("button", { name: "delete" }).click();
 
-    // Delete → server redirect to /polls → bounce to /login is a
-    // long chain for the dev server; give it more than the 5s default.
-    await expect(page).toHaveURL("/login?redirectTo=%2Fpolls", {
+    // The redirect can take longer than the 5s default on the dev server.
+    await expect(page).toHaveURL("/polls", {
       timeout: 15_000,
     });
 

@@ -1,22 +1,30 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
-import { NewPollPage } from "./new-poll-page";
-import type { PollPage } from "./poll-page";
+import { InvitePage } from "./invite-page";
+import { fromNow } from "./test-utils";
 
-// The client hides the voting controls once a poll leaves "open"
-// (`canAddNewParticipant` / `canEditParticipant`). These tests pin the
-// server-side rule behind that: a page opened while the poll was open goes
-// stale when the organizer closes it, and every write it can still send has
-// to be refused by the action. The database is the witness; the page may or
-// may not have re-rendered by the time the refusal lands, so nothing here
-// depends on what it shows afterwards.
+// The client hides the voting controls once a poll leaves "open". These
+// tests pin the server-side rule behind that: a page opened while the poll
+// was open goes stale when the organizer closes it, and every write it can
+// still send has to be refused by the action. The database is the witness;
+// the page may or may not have re-rendered by the time the refusal lands, so
+// nothing here depends on what it shows afterwards.
+
+// The reply also re-renders the page as closed, which can take the message
+// with it, so read the refusal from the action itself.
+const waitForRefusal = (page: Page) =>
+  page.waitForResponse(
+    async (response) =>
+      response.request().headers()["next-action"] !== undefined &&
+      // A response the page navigated away from has no body to read.
+      (await response.text().catch(() => "")).includes('"reason":"closed"'),
+  );
 
 test.describe
   .serial("writes to a closed poll", () => {
+    const pollId = `closed-poll-writes-${Date.now().toString(36)}`;
     let page: Page;
-    let pollPage: PollPage;
-    let pollId: string;
     let participantId: string;
 
     const closePoll = () =>
@@ -32,50 +40,60 @@ test.describe
         where: { id: pollId },
         data: { status: "open", closedReason: null },
       });
-      await page.goto(`/poll/${pollId}`);
-      await expect(page.getByTestId("participant-row")).toBeVisible();
+      await page.goto(`/invite/${pollId}`);
+      await expect(statusBar()).toContainText("Anne");
     };
 
-    const row = () => page.getByTestId("participant-row").first();
+    const statusBar = () => page.getByRole("region", { name: "Status" });
 
     test.beforeAll(async ({ browser }) => {
-      page = await (await browser.newContext()).newPage();
-      const newPollPage = new NewPollPage(page);
-      await newPollPage.goto();
-      pollPage = await newPollPage.create({ name: "Closed Poll Meetup" });
-      pollId = page.url().match(/\/poll\/([^/?]+)/)?.[1] as string;
-      expect(pollId).toBeTruthy();
+      await prisma.poll.create({
+        data: {
+          id: pollId,
+          title: "Closed Poll Meetup",
+          kind: "time",
+          timeZone: "UTC",
+          requireParticipantEmail: false,
+          options: {
+            create: [1, 2, 3].map((days) => ({
+              startTime: fromNow({ days, startOfHour: true }),
+              duration: 60,
+            })),
+          },
+        },
+      });
 
+      page = await (await browser.newContext()).newPage();
       // A response added while the poll is open, so the edit paths below have
       // a real target that only the poll's status disqualifies.
-      await pollPage.addParticipant("Anne");
+      await page.goto(`/invite/${pollId}`);
+      await new InvitePage(page).addParticipant("Anne");
       const participant = await prisma.participant.findFirstOrThrow({
         where: { pollId },
       });
       participantId = participant.id;
     });
 
+    test.afterAll(async () => {
+      await page?.context().close();
+      await prisma.poll.deleteMany({ where: { id: pollId } });
+    });
+
     test("a rename is refused", async () => {
       await reopenPoll();
-      await row().getByTestId("participant-menu").click();
-      await page.getByRole("menuitem", { name: "Change name" }).click();
+      await statusBar().getByRole("button", { name: "Change name" }).click();
       const dialog = page.getByRole("dialog", { name: "Change name" });
       await dialog.getByLabel("Name").fill("Renamed");
 
       await closePoll();
+      const refused = waitForRefusal(page);
       await dialog.getByRole("button", { name: "Save" }).click();
+      await refused;
 
-      await expect(
-        page.getByText("No more responses are being accepted.").first(),
-      ).toBeVisible();
-      await expect
-        .poll(async () => {
-          const participant = await prisma.participant.findUniqueOrThrow({
-            where: { id: participantId },
-          });
-          return participant.name;
-        })
-        .toBe("Anne");
+      const participant = await prisma.participant.findUniqueOrThrow({
+        where: { id: participantId },
+      });
+      expect(participant.name).toBe("Anne");
     });
 
     test("a vote change is refused", async () => {
@@ -84,15 +102,13 @@ test.describe
         where: { participantId },
         orderBy: { optionId: "asc" },
       });
-      await row().getByTestId("participant-menu").click();
-      await page.getByRole("menuitem", { name: "Edit votes" }).click();
+      await new InvitePage(page).answer(1, "Yes");
 
       await closePoll();
-      await page.getByRole("button", { name: "Save", exact: true }).click();
+      const refused = waitForRefusal(page);
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await refused;
 
-      await expect(
-        page.getByText("No more responses are being accepted.").first(),
-      ).toBeVisible();
       const after = await prisma.vote.findMany({
         where: { participantId },
         orderBy: { optionId: "asc" },
@@ -102,43 +118,47 @@ test.describe
 
     test("a delete is refused", async () => {
       await reopenPoll();
-      await row().getByTestId("participant-menu").click();
-      await page.getByRole("menuitem", { name: "Delete" }).click();
-      const dialog = page.getByRole("alertdialog", { name: "Delete Anne?" });
+      await statusBar()
+        .getByRole("button", { name: "Delete response" })
+        .click();
+      const dialog = page.getByRole("dialog", { name: "Delete your answers?" });
 
       await closePoll();
+      const refused = waitForRefusal(page);
       await dialog.getByRole("button", { name: "Delete" }).click();
+      await refused;
 
-      await expect(
-        page.getByText("No more responses are being accepted.").first(),
-      ).toBeVisible();
       expect(
         await prisma.participant.count({ where: { id: participantId } }),
       ).toBe(1);
     });
 
-    test("a new response is refused", async () => {
+    test("a new response is refused", async ({ browser }) => {
       await reopenPoll();
-      await page.getByTestId("add-participant-button").click();
-      await page.locator("data-testid=vote-selector >> nth=0").click();
-      await page.click("button >> text='Continue'");
-      await page.type('[placeholder="Jessie Smith"]', "Late");
+      const context = await browser.newContext();
+      const visitor = await context.newPage();
+      await visitor.goto(`/invite/${pollId}`);
+      await new InvitePage(visitor).answer(0, "Yes");
+      await visitor.getByRole("button", { name: "Continue" }).click();
+      await visitor.getByLabel("Name").fill("Late");
 
       await closePoll();
-      await page.click("text='Save availability'");
-
-      await expect(
-        page.getByText("This poll is no longer accepting responses."),
-      ).toBeVisible();
+      const refused = waitForRefusal(visitor);
+      await visitor.getByRole("button", { name: "Confirm" }).click();
+      await refused;
       expect(await prisma.participant.count({ where: { pollId } })).toBe(1);
+      await context.close();
     });
 
-    test("a response is still accepted while the poll is open", async () => {
+    test("a response is still accepted while the poll is open", async ({
+      browser,
+    }) => {
       await reopenPoll();
-      await pollPage.addParticipant("Ben");
-      await expect(
-        page.getByTestId("participant-row").filter({ hasText: "Ben" }),
-      ).toBeVisible();
+      const context = await browser.newContext();
+      const visitor = await context.newPage();
+      await visitor.goto(`/invite/${pollId}`);
+      await new InvitePage(visitor).addParticipant("Ben");
       expect(await prisma.participant.count({ where: { pollId } })).toBe(2);
+      await context.close();
     });
   });

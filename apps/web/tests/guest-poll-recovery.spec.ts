@@ -11,9 +11,10 @@ async function createGuestPoll(browser: Browser, recoveryEmail: string) {
   const page = await context.newPage();
   const newPollPage = new NewPollPage(page);
   await newPollPage.goto();
-  await newPollPage.create({ name: "Recoverable poll", recoveryEmail });
-  const pollId = page.url().match(/\/poll\/([^/?]+)/)?.[1];
-  if (!pollId) throw new Error("No poll id");
+  const { pollId } = await newPollPage.create({
+    name: "Recoverable poll",
+    recoveryEmail,
+  });
   return { context, page, pollId };
 }
 

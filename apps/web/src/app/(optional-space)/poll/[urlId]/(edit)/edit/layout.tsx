@@ -4,10 +4,10 @@ import { Suspense } from "react";
 import { TierProvider } from "@/features/billing/client";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import { PollProvider } from "@/features/poll/client";
-import { PollLayout } from "@/features/poll/components/poll-layout";
-import { loadAdminPoll, loadPollAvailability } from "@/features/poll/loaders";
+import { EditPollLayout } from "@/features/poll/components/edit-poll-layout";
+import { loadManagedPoll, loadPollAvailability } from "@/features/poll/loaders";
 
-async function AdminPollLayout({
+async function ManagedPollLayout({
   params,
   children,
 }: {
@@ -15,21 +15,15 @@ async function AdminPollLayout({
   children: React.ReactNode;
 }) {
   const { urlId } = await params;
-  const { poll, participants, comments } = await loadAdminPoll(urlId);
+  const { poll, participants } = await loadManagedPoll(urlId);
 
   // Access is proven against the poll's space, not the active one, so the
-  // paid features on these pages follow the poll's space too: the server
-  // gates them on the same tier. A poll outside any space keeps the active
-  // space's tier from the parent layout.
+  // paid features on this page follow the poll's space too: the server gates
+  // them on the same tier.
   return (
     <TierProvider tier={poll.space ? resolveSpaceTier(poll.space.tier) : null}>
-      <PollProvider
-        poll={poll}
-        participants={participants}
-        comments={comments}
-        viewerRole="admin"
-      >
-        <PollLayout>{children}</PollLayout>
+      <PollProvider poll={poll} participants={participants}>
+        <EditPollLayout>{children}</EditPollLayout>
       </PollProvider>
     </TierProvider>
   );
@@ -44,7 +38,7 @@ export default function Layout({
 }) {
   return (
     <Suspense>
-      <AdminPollLayout params={params}>{children}</AdminPollLayout>
+      <ManagedPollLayout params={params}>{children}</ManagedPollLayout>
     </Suspense>
   );
 }

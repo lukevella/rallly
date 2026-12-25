@@ -1,10 +1,4 @@
-"use client";
-import type { TimeFormat, VoteType } from "@rallly/database";
-import React from "react";
-import { useRequiredContext } from "@/components/use-required-context";
-import { useParticipants, usePollTimeZone } from "@/features/poll/client";
-import type { PollDetails } from "@/features/poll/types";
-import { useDateTimeConfig } from "@/lib/datetime/client";
+import type { TimeFormat } from "@rallly/database";
 import {
   formatDateParts,
   formatDateTime,
@@ -15,88 +9,6 @@ import type {
   ParsedTimeSlotOption,
 } from "@/lib/utils/date-time-utils";
 
-type PollContextValue = {
-  poll: PollDetails;
-  highScore: number;
-  optionIds: string[];
-  getScore: (optionId: string) => {
-    yes: number;
-    ifNeedBe: number;
-    no: number;
-    skip: number;
-  };
-  getVote: (participantId: string, optionId: string) => VoteType | undefined;
-};
-
-export const PollContext = React.createContext<PollContextValue | null>(null);
-
-PollContext.displayName = "PollContext.Provider";
-
-export const usePoll = () => {
-  const context = useRequiredContext(PollContext);
-  return context;
-};
-
-export const PollContextProvider: React.FunctionComponent<{
-  poll: PollDetails;
-  children?: React.ReactNode;
-}> = ({ poll, children }) => {
-  const { participants } = useParticipants();
-
-  const getScore = React.useCallback(
-    (optionId: string) => {
-      return (participants ?? []).reduce(
-        (acc, curr) => {
-          curr.votes.forEach((vote) => {
-            if (vote.optionId !== optionId) {
-              return;
-            }
-            if (vote.type === "yes") {
-              acc.yes += 1;
-            } else if (vote.type === "ifNeedBe") {
-              acc.ifNeedBe += 1;
-            } else if (vote.type === "no") {
-              acc.no += 1;
-            } else {
-              acc.skip += 1;
-            }
-          });
-          return acc;
-        },
-        { yes: 0, ifNeedBe: 0, no: 0, skip: 0 },
-      );
-    },
-    [participants],
-  );
-
-  const contextValue = React.useMemo<PollContextValue>(() => {
-    const highScore = poll.options.reduce((acc, curr) => {
-      const { yes, ifNeedBe } = getScore(curr.id);
-      const score = yes + ifNeedBe;
-      return score > acc ? score : acc;
-    }, 1);
-
-    const optionIds = poll.options.map(({ id }) => id);
-
-    return {
-      optionIds,
-      poll,
-      highScore,
-      getVote: (participantId, optionId) => {
-        const vote = participants
-          .find((participant) => participant.id === participantId)
-          ?.votes.find((vote) => vote.optionId === optionId);
-        return vote?.type;
-      },
-      getScore,
-    };
-  }, [getScore, participants, poll]);
-
-  return (
-    <PollContext.Provider value={contextValue}>{children}</PollContext.Provider>
-  );
-};
-
 type OptionsContextValue =
   | {
       pollType: "date";
@@ -106,16 +18,6 @@ type OptionsContextValue =
       pollType: "timeSlot";
       options: ParsedTimeSlotOption[];
     };
-
-const OptionsContext = React.createContext<OptionsContextValue>({
-  pollType: "date",
-  options: [],
-});
-
-export const useOptions = () => {
-  const context = React.useContext(OptionsContext);
-  return context;
-};
 
 export function createOptionsContextValue({
   pollOptions,
@@ -202,26 +104,3 @@ export function createOptionsContextValue({
     };
   }
 }
-
-export const OptionsProvider = (props: React.PropsWithChildren) => {
-  const { poll } = usePoll();
-  const { locale, timeFormat } = useDateTimeConfig();
-  const { timeZone } = usePollTimeZone();
-
-  const options = React.useMemo(() => {
-    return createOptionsContextValue({
-      pollOptions: poll.options,
-      // Any zone marks fixed instants, shown in the poll's zone.
-      pollTimeZone: poll.floating ? null : (timeZone ?? "UTC"),
-      locale,
-      timeZone,
-      timeFormat,
-    });
-  }, [poll.options, poll.floating, locale, timeZone, timeFormat]);
-
-  return (
-    <OptionsContext.Provider value={options}>
-      {props.children}
-    </OptionsContext.Provider>
-  );
-};
