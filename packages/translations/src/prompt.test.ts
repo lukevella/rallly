@@ -43,7 +43,7 @@ describe("buildSystem", () => {
       "- Strings are short interface labels, buttons, messages and emails. Keep translations about as concise as the English.",
     );
     expect(createHash("sha256").update(system).digest("hex")).toBe(
-      "e092008227ea58372e9f0792dac7e11cf469e10bc7bec3d7026a6198a5226d2c",
+      "db89475d2428987cc6b309a9c982af6bff0475bcde3c8b7b11145562302bbda1",
     );
   });
 
@@ -100,6 +100,12 @@ describe("buildSystem", () => {
     ]) {
       expect(s).toContain(rule);
     }
+  });
+
+  it("explains the previous and error fields buildUser sends", () => {
+    const s = buildSystem({ locale: "de", glossary, reference: {} });
+    expect(s).toContain("- `previous`, when present,");
+    expect(s).toContain("- `error`, when present,");
   });
 
   it("does not tell the model to pick a term for do-not-translate entries", () => {
