@@ -19,6 +19,7 @@ export async function getCalendarDestination({ userId }: { userId: string }) {
       defaultDestinationCalendar: {
         select: {
           providerCalendarId: true,
+          timeZone: true,
           isDeleted: true,
           isWritable: true,
           providerData: true,
@@ -52,6 +53,7 @@ export async function getCalendarDestination({ userId }: { userId: string }) {
     provider: connection.provider,
     providerAccountId: connection.providerAccountId,
     providerCalendarId: calendar.providerCalendarId,
+    timeZone: calendar.timeZone,
   };
 }
 
@@ -83,7 +85,7 @@ export async function getCalendarEntryForCreate(scheduledEventId: string) {
       providerAccountId: true,
       providerCalendarId: true,
       status: true,
-      user: { select: { timeZone: true } },
+      timeZone: true,
       scheduledEvent: {
         select: {
           id: true,
@@ -118,34 +120,17 @@ export async function getCalendarEntryForCreate(scheduledEventId: string) {
   if (!entry) {
     return null;
   }
-  const [connection, calendar] = await Promise.all([
-    prisma.calendarConnection.findUnique({
-      where: {
-        user_provider_account_unique: {
-          userId: entry.userId,
-          provider: entry.provider,
-          providerAccountId: entry.providerAccountId,
-        },
+  const connection = await prisma.calendarConnection.findUnique({
+    where: {
+      user_provider_account_unique: {
+        userId: entry.userId,
+        provider: entry.provider,
+        providerAccountId: entry.providerAccountId,
       },
-      select: { email: true },
-    }),
-    prisma.providerCalendar.findFirst({
-      where: {
-        providerCalendarId: entry.providerCalendarId,
-        calendarConnection: {
-          userId: entry.userId,
-          provider: entry.provider,
-          providerAccountId: entry.providerAccountId,
-        },
-      },
-      select: { timeZone: true },
-    }),
-  ]);
-  return {
-    ...entry,
-    organizerEmail: connection?.email,
-    calendarTimeZone: calendar?.timeZone ?? null,
-  };
+    },
+    select: { email: true },
+  });
+  return { ...entry, organizerEmail: connection?.email };
 }
 
 /**

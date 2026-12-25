@@ -2,7 +2,10 @@ import "server-only";
 
 import { createLogger } from "@rallly/logger";
 import { Context, Data, Effect, Layer } from "effect";
-import { getGoogleRequestFailure } from "@/features/calendars/google/utils";
+import {
+  describeGoogleError,
+  getGoogleRequestFailure,
+} from "@/features/calendars/google/utils";
 import { createCalendarService } from "@/features/calendars/service";
 import type {
   CalendarEventInput,
@@ -11,6 +14,7 @@ import type {
 } from "@/features/calendars/types";
 import { canCreateCalendarEvents } from "@/features/calendars/utils";
 import { loadCredential } from "@/features/credentials/data";
+import { CALENDAR_REQUEST_TIMEOUT_MS } from "./constants";
 import { getCalendarAccountConnection } from "./data";
 
 const logger = createLogger("calendars/entry");
@@ -77,10 +81,9 @@ const request = Effect.fnUntraced(function* <A>({
 }) {
   const fail = (error: unknown) => {
     const reason = getGoogleRequestFailure(error);
-    // `err` is the key pino's default serializer expands. A grant the user
-    // withdrew is their choice, not a fault.
+    // A grant the user withdrew is their choice, not a fault.
     logger[reason === "access_revoked" ? "warn" : "error"](
-      { err: error, userId, provider, action, reason },
+      { ...describeGoogleError(error), userId, provider, action, reason },
       "Calendar event request failed",
     );
     return new CalendarRequestError({ reason });
@@ -113,5 +116,10 @@ const request = Effect.fnUntraced(function* <A>({
         }),
       ),
     catch: fail,
-  });
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: CALENDAR_REQUEST_TIMEOUT_MS,
+      orElse: () => Effect.fail(fail(new Error("Calendar request timed out"))),
+    }),
+  );
 });

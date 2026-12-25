@@ -433,19 +433,24 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       pollId: poll.id,
     });
 
+    const calendarDestination = yield* fromPrisma(() =>
+      getCalendarDestination({ userId: host.id }),
+    );
+
     // A floating time is read as the host's wall clock: the meeting and the
     // host's calendar copy must name the same instant, so both are anchored
     // in the host's zone. The stored event stays floating.
+    const hostTimeZone = host.timeZone ?? calendarDestination?.timeZone ?? null;
     const hostAnchoredTimes =
-      poll.floating && !eventTimes.allDay && host.timeZone
+      poll.floating && !eventTimes.allDay && hostTimeZone
         ? anchorFloatingTime({
             start: eventTimes.start,
             end: eventTimes.end,
-            timeZone: host.timeZone,
+            timeZone: hostTimeZone,
           })
         : undefined;
     const hostTimes = hostAnchoredTimes
-      ? { ...hostAnchoredTimes, timeZone: host.timeZone }
+      ? { ...hostAnchoredTimes, timeZone: hostTimeZone }
       : eventTimes;
 
     // The meeting is minted before anything is written: a failed provider
@@ -519,10 +524,6 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     }
 
     const hostIcsContent = hostIcs.value;
-
-    const calendarDestination = yield* fromPrisma(() =>
-      getCalendarDestination({ userId: host.id }),
-    );
 
     const committed = yield* transaction(
       Effect.gen(function* () {
@@ -736,6 +737,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
           yield* recordCalendarEntry({
             scheduledEventId: event.id,
             userId: host.id,
+            timeZone: hostTimeZone,
             destination: calendarDestination,
           });
         } else {

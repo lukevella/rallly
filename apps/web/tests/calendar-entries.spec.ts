@@ -51,7 +51,8 @@ function calendarThat({
   remove,
   onCreate,
 }: {
-  create?: CalendarRequestFailure;
+  /** One answer for every request, or one for each in turn. */
+  create?: CalendarRequestFailure | CalendarRequestFailure[];
   remove?: CalendarRequestFailure;
   onCreate?: () => Promise<unknown>;
 } = {}) {
@@ -66,8 +67,11 @@ function calendarThat({
           if (onCreate) {
             yield* Effect.promise(onCreate);
           }
-          if (create) {
-            return yield* new CalendarRequestError({ reason: create });
+          const reason = Array.isArray(create)
+            ? create[created.length - 1]
+            : create;
+          if (reason) {
+            return yield* new CalendarRequestError({ reason });
           }
           return { url };
         }),
@@ -102,7 +106,7 @@ function run<A, E>(
 }
 
 /** A booked event with two guests to invite and one participant left out. */
-async function bookEvent() {
+async function bookEvent({ floating = false } = {}) {
   const scheduledEventId = nanoid();
   const invites = ["ada", "grace", "left-out"].map((name) => ({
     uid: nanoid(),
@@ -119,7 +123,7 @@ async function bookEvent() {
       title: "Team offsite",
       start: fromNow({ days: 1, startOfHour: true }),
       end: fromNow({ days: 2, startOfHour: true }),
-      timeZone: "Europe/London",
+      timeZone: floating ? null : "Europe/London",
       hideAttendees: true,
       invites: { createMany: { data: invites } },
     },
@@ -129,6 +133,7 @@ async function bookEvent() {
       recordCalendarEntry({
         scheduledEventId,
         userId,
+        timeZone: "Europe/Malta",
         destination: {
           provider: "google",
           providerAccountId: "account",
@@ -231,6 +236,70 @@ test("an event Google may have created without answering is removed quietly", as
   expect(calendar.removed).toEqual([
     expect.objectContaining({ notifyGuests: false }),
   ]);
+});
+
+test("an unanswered request is not forgotten when the next one is refused", async () => {
+  const { scheduledEventId } = await bookEvent();
+
+  expect(
+    await run(
+      createCalendarEntry({ scheduledEventId }),
+      calendarThat({ create: ["unreachable", "access_revoked"] }),
+    ),
+  ).toEqual({ status: "failed", reason: "access_revoked" });
+  expect(await getEntry(scheduledEventId)).toMatchObject({
+    status: "removing",
+    failureReason: "access_revoked",
+    notifyGuests: false,
+  });
+});
+
+test("a repeat that is refused still removes what the first run may have created", async () => {
+  const { scheduledEventId } = await bookEvent();
+  await prisma.calendarEntry.update({
+    where: { scheduledEventId },
+    data: { claimedAt: new Date(0) },
+  });
+
+  await run(syncCalendarEntries(), calendarThat({ create: "refused" }));
+  expect(await getEntry(scheduledEventId)).toMatchObject({
+    status: "removing",
+    failureReason: "refused",
+  });
+});
+
+test("an event created after another run gave up on it is removed", async () => {
+  const { scheduledEventId, guestUids } = await bookEvent();
+  const calendar: Calendar = calendarThat({
+    // Another run fails, and its removal finds nothing yet.
+    onCreate: async () => {
+      await run(
+        createCalendarEntry({ scheduledEventId }),
+        calendarThat({ create: "unreachable" }),
+      );
+      await prisma.calendarEntry.update({
+        where: { scheduledEventId },
+        data: { nextAttemptAt: new Date(0) },
+      });
+      await run(removeCalendarEntry({ scheduledEventId }));
+    },
+  });
+
+  expect(
+    await run(createCalendarEntry({ scheduledEventId }), calendar),
+  ).toEqual({ status: "none" });
+  expect(calendar.removed).toEqual([
+    expect.objectContaining({ notifyGuests: false }),
+  ]);
+  expect(await getEntry(scheduledEventId)).toMatchObject({ status: "removed" });
+  expect(await queuedSubjects(scheduledEventId)).toHaveLength(guestUids.length);
+});
+
+test("a floating time keeps the zone it was booked in", async () => {
+  const { scheduledEventId } = await bookEvent({ floating: true });
+  const calendar = calendarThat();
+  await run(createCalendarEntry({ scheduledEventId }), calendar);
+  expect(calendar.created[0].timeZone).toBe("Europe/Malta");
 });
 
 test("canceling removes the event once", async () => {

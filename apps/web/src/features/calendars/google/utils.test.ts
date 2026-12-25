@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getGoogleRequestFailure, toGoogleEvent } from "./utils";
+import {
+  describeGoogleError,
+  getGoogleRequestFailure,
+  toGoogleEvent,
+} from "./utils";
 
 const response = (status: number, data?: unknown) =>
   Object.assign(new Error("Request failed"), { response: { status, data } });
@@ -28,6 +32,26 @@ describe("getGoogleRequestFailure", () => {
   it("is refused for any other answer", () => {
     expect(getGoogleRequestFailure(apiError(403, "forbidden"))).toBe("refused");
     expect(getGoogleRequestFailure(response(400))).toBe("refused");
+  });
+});
+
+describe("describeGoogleError", () => {
+  it("leaves out the request, which names the guests", () => {
+    const error = Object.assign(apiError(403, "forbidden"), {
+      config: { data: { attendees: [{ email: "ada@example.com" }] } },
+    });
+    const described = describeGoogleError(error);
+    expect(described).toMatchObject({
+      status: 403,
+      providerReason: "forbidden",
+    });
+    expect(JSON.stringify(described)).not.toContain("ada@example.com");
+    expect(described).not.toHaveProperty("err");
+  });
+
+  it("keeps an error that did not come from a request", () => {
+    const error = new Error("Bad credential");
+    expect(describeGoogleError(error)).toEqual({ err: error });
   });
 });
 

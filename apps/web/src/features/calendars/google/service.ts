@@ -14,6 +14,7 @@ import { getGoogleErrorStatus, toGoogleEvent } from "./utils";
 // A finalize request waits for these calls. Google's client would otherwise
 // wait without limit and repeat a failed request on its own.
 const EVENT_REQUEST_OPTIONS = { timeout: 5_000, retry: false };
+const LIST_REQUEST_OPTIONS = { timeout: 30_000 };
 
 export class GoogleCalendarService implements CalendarService {
   private readonly client: calendar_v3.Calendar;
@@ -27,6 +28,8 @@ export class GoogleCalendarService implements CalendarService {
     const oauth2Client = new auth.OAuth2({
       clientId: env.GOOGLE_CLIENT_ID,
       clientSecret: env.GOOGLE_CLIENT_SECRET,
+      // A token refresh takes no options of its own.
+      transporterOptions: { timeout: 5_000 },
     });
 
     oauth2Client.setCredentials({
@@ -41,7 +44,10 @@ export class GoogleCalendarService implements CalendarService {
   }
 
   async listCalendars(): Promise<CalendarInfo[]> {
-    const calendarList = await this.client.calendarList.list();
+    const calendarList = await this.client.calendarList.list(
+      {},
+      LIST_REQUEST_OPTIONS,
+    );
 
     if (!calendarList.data.items) {
       return [];
@@ -86,6 +92,10 @@ export class GoogleCalendarService implements CalendarService {
         { calendarId, eventId: event.id },
         EVENT_REQUEST_OPTIONS,
       );
+      // The host deleted it since, and a deleted event keeps its id.
+      if (data.status === "cancelled") {
+        throw error;
+      }
       return { url: getEventUrl(data) };
     }
   }

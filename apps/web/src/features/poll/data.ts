@@ -666,7 +666,12 @@ export function getPollCalendarState({ pollId }: { pollId: string }) {
       scheduledEvent: {
         select: {
           calendarEntry: {
-            select: { status: true, url: true, failureReason: true },
+            select: {
+              userId: true,
+              status: true,
+              url: true,
+              failureReason: true,
+            },
           },
         },
       },

@@ -47,11 +47,14 @@ export const recordCalendarEntry = Effect.fn(
 )(function* ({
   scheduledEventId,
   userId,
+  timeZone,
   destination,
 }: {
   scheduledEventId: string;
   /** The host, whose calendar it is. */
   userId: string;
+  /** Where a floating time was anchored for the booking's meeting. */
+  timeZone: string | null;
   destination: {
     provider: string;
     providerAccountId: string;
@@ -64,7 +67,10 @@ export const recordCalendarEntry = Effect.fn(
       data: {
         scheduledEventId,
         userId,
-        ...destination,
+        timeZone,
+        provider: destination.provider,
+        providerAccountId: destination.providerAccountId,
+        providerCalendarId: destination.providerCalendarId,
         providerEventId: getProviderEventId(scheduledEventId),
         // The booking itself makes the first attempt.
         claimedAt: now,
@@ -92,8 +98,11 @@ export const createCalendarEntry = Effect.fn(
   "calendars.entry.createCalendarEntry",
 )(function* ({
   scheduledEventId,
+  isRepeat = false,
 }: {
   scheduledEventId: string;
+  /** An earlier run was cut off, so its request may have gone through. */
+  isRepeat?: boolean;
 }): Effect.fn.Return<
   CreateCalendarEntryResult,
   DatabaseError,
@@ -108,6 +117,9 @@ export const createCalendarEntry = Effect.fn(
   const { scheduledEvent: event } = entry;
   const poll = event.polls[0];
   const calendarEvents = yield* CalendarEvents;
+  // Any request without an answer may have created the event, whatever a
+  // later one is told.
+  let mayExist = isRepeat;
 
   const outcome = yield* Effect.gen(function* () {
     const branding = yield* Effect.promise(() => getSpaceBranding(event.space));
@@ -130,7 +142,7 @@ export const createCalendarEntry = Effect.fn(
         email: invite.inviteeEmail,
       })),
       organizerEmail: entry.organizerEmail,
-      fallbackTimeZone: entry.user.timeZone ?? entry.calendarTimeZone ?? "UTC",
+      fallbackTimeZone: entry.timeZone ?? "UTC",
     });
     const { url } = yield* calendarEvents
       .create({
@@ -143,6 +155,11 @@ export const createCalendarEntry = Effect.fn(
         event: input,
       })
       .pipe(
+        Effect.tapError(({ reason }) =>
+          Effect.sync(() => {
+            mayExist ||= reason === "unreachable";
+          }),
+        ),
         Effect.retry({
           times: 1,
           while: (error) => error.reason === "unreachable",
@@ -180,9 +197,8 @@ export const createCalendarEntry = Effect.fn(
     return { status: "none" };
   }
 
-  // Without an answer the event may exist all the same. Rallly's invites go
-  // out now, so it is removed, quietly, to leave each guest one entry.
-  const mayExist = outcome.reason === "unreachable";
+  // Rallly's invites go out now, so an event that may exist all the same is
+  // removed, quietly, to leave each guest one entry.
   const now = new Date(yield* Clock.currentTimeMillis);
   const recorded = yield* transaction(
     Effect.gen(function* () {
@@ -193,12 +209,10 @@ export const createCalendarEntry = Effect.fn(
             status: mayExist ? "removing" : "failed",
             failureReason: outcome.reason,
             claimedAt: null,
-            ...(mayExist
-              ? {
-                  notifyGuests: false,
-                  nextAttemptAt: getNextRemovalAttemptAt({ attempts: 1, now }),
-                }
-              : {}),
+            notifyGuests: false,
+            nextAttemptAt: mayExist
+              ? getNextRemovalAttemptAt({ attempts: 1, now })
+              : null,
           },
         }),
       );
@@ -227,8 +241,9 @@ export const createCalendarEntry = Effect.fn(
 });
 
 /**
- * The event was canceled while the request to create it was in flight, so a
- * removal may have run before there was anything to remove. It runs again.
+ * The entry was canceled, or given up on by another run, while the request to
+ * create its event was in flight. A removal may have run before there was
+ * anything to remove, so it runs again.
  */
 const removeLateCalendarEntry = Effect.fnUntraced(function* ({
   scheduledEventId,
@@ -242,11 +257,11 @@ const removeLateCalendarEntry = Effect.fnUntraced(function* ({
     db.calendarEntry.updateMany({
       where: {
         scheduledEventId,
-        failureReason: null,
-        status: { in: ["removing", "removed", "remove_failed"] },
+        status: { in: ["failed", "removing", "removed", "remove_failed"] },
       },
       data: {
         status: "removing",
+        attempts: 0,
         nextAttemptAt: now,
         claimedAt: null,
         ...(url ? { url } : {}),
@@ -484,7 +499,7 @@ export const syncCalendarEntries = Effect.fn(
           }),
         );
         if (count > 0) {
-          yield* createCalendarEntry({ scheduledEventId });
+          yield* createCalendarEntry({ scheduledEventId, isRepeat: true });
         }
       }).pipe(
         Effect.catchCause((cause) =>

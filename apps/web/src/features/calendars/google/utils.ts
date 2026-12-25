@@ -45,6 +45,23 @@ export function getGoogleErrorStatus(error: unknown) {
   return parseGoogleCalendarError(error)?.status;
 }
 
+/**
+ * What may be logged of a failed request. Google's client keeps the request on
+ * its errors, with the guests' names and addresses or the refresh token.
+ */
+export function describeGoogleError(error: unknown) {
+  if (!(error instanceof Error) || !("config" in error)) {
+    return { err: error };
+  }
+  const parsed = parseGoogleCalendarError(error);
+  return {
+    errorName: error.name,
+    errorCode: "code" in error ? error.code : undefined,
+    status: parsed?.status,
+    providerReason: parsed?.reason,
+  };
+}
+
 /** See https://developers.google.com/workspace/calendar/api/guides/errors */
 export function getGoogleRequestFailure(
   error: unknown,

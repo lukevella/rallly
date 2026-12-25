@@ -85,6 +85,8 @@ model CalendarEntry {
   providerCalendarId String              @map("provider_calendar_id")
   /// Chosen by Rallly before the request, so a repeated create cannot make a second event
   providerEventId    String              @map("provider_event_id")
+  /// Anchors a floating time, fixed at booking so the event matches the meeting
+  timeZone           String?             @map("time_zone")
   /// Where the host opens it. Set once the provider confirmed the event
   url                String?
   status             CalendarEntryStatus @default(pending)

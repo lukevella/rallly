@@ -305,8 +305,9 @@ export const loadPollCalendar = cache(
   async (pollId: string): Promise<PollCalendar> => {
     const { poll, user } = await loadManagedPoll(pollId);
     const state = await getPollCalendarState({ pollId });
-    const isOwner = poll.userId === user.id;
     const entry = state?.scheduledEvent?.calendarEntry;
+    // A poll can change hands, but its event stays in the calendar it is in.
+    const isOwner = (entry?.userId ?? poll.userId) === user.id;
     const destination =
       state?.userId && state.status !== "scheduled"
         ? await getCalendarDestination({ userId: state.userId })

@@ -267,10 +267,29 @@ export const setInitialDefaultCalendar = Effect.fn(
   if (!calendar) {
     return;
   }
-  yield* query((db) =>
-    db.user.updateMany({
-      where: { id: userId, defaultDestinationCalendarId: null },
-      data: { defaultDestinationCalendarId: calendar.id },
+  yield* transaction(
+    Effect.gen(function* () {
+      // Locked and read again as in setDefaultCalendar, so a sync that finds
+      // the calendar gone can't clear the default before it is set.
+      yield* txQuery(
+        (tx) =>
+          tx.$queryRaw`SELECT id FROM provider_calendars WHERE id = ${calendar.id} FOR UPDATE`,
+      );
+      const current = yield* txQuery((tx) =>
+        tx.providerCalendar.findFirst({
+          where: { id: calendar.id, isDeleted: false },
+          select: { isWritable: true, providerData: true },
+        }),
+      );
+      if (!current || !isOwnedCalendar(current)) {
+        return;
+      }
+      yield* txQuery((tx) =>
+        tx.user.updateMany({
+          where: { id: userId, defaultDestinationCalendarId: null },
+          data: { defaultDestinationCalendarId: calendar.id },
+        }),
+      );
     }),
   );
 });
