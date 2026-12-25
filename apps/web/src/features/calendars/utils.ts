@@ -16,3 +16,22 @@ export function needsReconnect({
 }) {
   return provider === "google" && !canReadGoogleCalendars(credential.scopes);
 }
+
+// `isWritable` alone is not enough: rows saved before it meant ownership also
+// have it set for calendars that were shared with write access, until a sync
+// corrects them. The role Google reported is stored with every row.
+export function isOwnedCalendar({
+  isWritable,
+  providerData,
+}: {
+  isWritable: boolean;
+  providerData: unknown;
+}) {
+  return (
+    isWritable &&
+    typeof providerData === "object" &&
+    providerData !== null &&
+    "accessRole" in providerData &&
+    providerData.accessRole === "owner"
+  );
+}

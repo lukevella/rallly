@@ -18,19 +18,20 @@ const NONE_VALUE = "none";
 export function DefaultCalendarSelect() {
   const { data: defaultCalendar } = trpc.calendars.getDefault.useQuery();
   const { data: allConnections } = trpc.calendars.list.useQuery();
-  // Events can only be created in calendars the user owns. An account that
-  // needs reconnecting has not had its calendars checked for that yet.
+  // Events can only be created in calendars the user owns.
   const connections = allConnections
-    ?.filter((connection) => !connection.needsReconnect)
-    .map((connection) => ({
+    ?.map((connection) => ({
       ...connection,
       providerCalendars: connection.providerCalendars.filter(
-        (calendar) => calendar.isWritable,
+        (calendar) => calendar.isOwned,
       ),
     }))
     .filter((connection) => connection.providerCalendars.length > 0);
 
-  const setDefaultCalendar = trpc.calendars.setDefault.useMutation();
+  const utils = trpc.useUtils();
+  const setDefaultCalendar = trpc.calendars.setDefault.useMutation({
+    onSettled: () => utils.calendars.getDefault.invalidate(),
+  });
   const { t } = useTranslation();
   const onValueChange = (value: string) => {
     toast.promise(
@@ -62,6 +63,12 @@ export function DefaultCalendarSelect() {
     ),
   );
 
+  const savedValue =
+    savedCalendarId && isSavedCalendarOffered ? savedCalendarId : NONE_VALUE;
+  const value = setDefaultCalendar.isPending
+    ? (setDefaultCalendar.variables.calendarId ?? NONE_VALUE)
+    : savedValue;
+
   return (
     <Select
       items={{
@@ -80,9 +87,7 @@ export function DefaultCalendarSelect() {
           ),
         ),
       }}
-      defaultValue={
-        savedCalendarId && isSavedCalendarOffered ? savedCalendarId : NONE_VALUE
-      }
+      value={value}
       onValueChange={(value) => {
         if (value) {
           onValueChange(value);

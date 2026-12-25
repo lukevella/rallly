@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@rallly/database";
-import { needsReconnect } from "./utils";
+import { isOwnedCalendar, needsReconnect } from "./utils";
 
 export const getCalendars = async (userId: string) => {
   const connections = await prisma.calendarConnection.findMany({
@@ -24,6 +24,7 @@ export const getCalendars = async (userId: string) => {
           name: true,
           isSelected: true,
           isWritable: true,
+          providerData: true,
         },
         orderBy: {
           name: "asc",
@@ -32,13 +33,21 @@ export const getCalendars = async (userId: string) => {
     },
   });
 
-  return connections.map(({ credential, ...connection }) => ({
-    ...connection,
-    needsReconnect: needsReconnect({
-      provider: connection.provider,
-      credential,
+  return connections.map(
+    ({ credential, providerCalendars, ...connection }) => ({
+      ...connection,
+      providerCalendars: providerCalendars.map(
+        ({ isWritable, providerData, ...calendar }) => ({
+          ...calendar,
+          isOwned: isOwnedCalendar({ isWritable, providerData }),
+        }),
+      ),
+      needsReconnect: needsReconnect({
+        provider: connection.provider,
+        credential,
+      }),
     }),
-  }));
+  );
 };
 
 export const getDefaultCalendar = async (userId: string) => {

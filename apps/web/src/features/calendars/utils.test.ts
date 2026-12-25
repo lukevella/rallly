@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { canReadGoogleCalendars, needsReconnect } from "./utils";
+import {
+  canReadGoogleCalendars,
+  isOwnedCalendar,
+  needsReconnect,
+} from "./utils";
 
 const calendarList =
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
@@ -47,5 +51,31 @@ describe("needsReconnect", () => {
     expect(
       needsReconnect({ provider: "microsoft", credential: { scopes: [] } }),
     ).toBe(false);
+  });
+});
+
+describe("isOwnedCalendar", () => {
+  it("accepts a calendar the user owns", () => {
+    expect(
+      isOwnedCalendar({
+        isWritable: true,
+        providerData: { accessRole: "owner" },
+      }),
+    ).toBe(true);
+  });
+
+  it("rejects an older row for a calendar shared with write access", () => {
+    expect(
+      isOwnedCalendar({
+        isWritable: true,
+        providerData: { accessRole: "writer" },
+      }),
+    ).toBe(false);
+  });
+
+  it("rejects a row without a known role", () => {
+    expect(isOwnedCalendar({ isWritable: true, providerData: null })).toBe(
+      false,
+    );
   });
 });

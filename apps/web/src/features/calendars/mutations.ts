@@ -11,7 +11,7 @@ import {
 } from "@/lib/effect/db";
 import type { UserInfo } from "@/lib/oauth/types";
 import { createCalendarService } from "./service";
-import { needsReconnect } from "./utils";
+import { isOwnedCalendar } from "./utils";
 
 /** A calendar provider call rejected; `cause` is the provider's error. */
 class CalendarProviderError extends Data.TaggedError("CalendarProviderError")<{
@@ -301,12 +301,7 @@ export const setDefaultCalendar = Effect.fn("calendars.setDefaultCalendar")(
             select: {
               isWritable: true,
               isDeleted: true,
-              calendarConnection: {
-                select: {
-                  provider: true,
-                  credential: { select: { scopes: true } },
-                },
-              },
+              providerData: true,
             },
           }),
         );
@@ -315,13 +310,7 @@ export const setDefaultCalendar = Effect.fn("calendars.setDefaultCalendar")(
           return { success: false, error: "Calendar not found" as const };
         }
 
-        // Until an account is reconnected, its calendars may still be marked
-        // writable because they were shared with write access.
-        if (
-          !calendar.isWritable ||
-          calendar.isDeleted ||
-          needsReconnect(calendar.calendarConnection)
-        ) {
+        if (calendar.isDeleted || !isOwnedCalendar(calendar)) {
           return { success: false, error: "Calendar is not writable" as const };
         }
 
