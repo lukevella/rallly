@@ -1,0 +1,545 @@
+import "server-only";
+
+import { sendCalendarEventNotRemovedEmail } from "@rallly/emails/templates/calendar-event-not-removed";
+import { createLogger } from "@rallly/logger";
+import { shortUrl } from "@rallly/utils/absolute-url";
+import { Cause, Clock, Effect } from "effect";
+import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
+import type { CalendarRequestFailure } from "@/features/calendars/types";
+import { parseConferencing } from "@/features/conferencing/data";
+import { getConferencingUri } from "@/features/conferencing/utils";
+import { queueEmails } from "@/features/email-queue/mutations";
+import {
+  QueuedEmailFailed,
+  QueuedEmailSkipped,
+} from "@/features/email-queue/service";
+import { parseLocation } from "@/features/location/data";
+import { formatLocationText } from "@/features/location/utils";
+import type { Database, DatabaseError } from "@/lib/effect/db";
+import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
+import {
+  CALENDAR_ENTRY_BATCH_SIZE,
+  CALENDAR_ENTRY_CLAIM_TIMEOUT_MS,
+  CALENDAR_ENTRY_CONCURRENCY,
+} from "./constants";
+import {
+  getCalendarEntryForCreate,
+  getCalendarEntryForEmail,
+  listDueCalendarEntries,
+} from "./data";
+import { CalendarEvents, CalendarRequestError } from "./service";
+import {
+  buildCalendarEventInput,
+  getNextRemovalAttemptAt,
+  getProviderEventId,
+} from "./utils";
+
+const logger = createLogger("calendars/entry");
+
+/**
+ * Records, with the booking, that its event belongs in the host's calendar.
+ * `createCalendarEntry` then creates it there. Until it has, a scheduled run
+ * picks up an entry whose server stopped in between, so the guests always
+ * hear from the calendar provider or from Rallly.
+ */
+export const recordCalendarEntry = Effect.fn(
+  "calendars.entry.recordCalendarEntry",
+)(function* ({
+  scheduledEventId,
+  userId,
+  destination,
+}: {
+  scheduledEventId: string;
+  /** The host, whose calendar it is. */
+  userId: string;
+  destination: {
+    provider: string;
+    providerAccountId: string;
+    providerCalendarId: string;
+  };
+}) {
+  const now = new Date(yield* Clock.currentTimeMillis);
+  yield* txQuery((tx) =>
+    tx.calendarEntry.create({
+      data: {
+        scheduledEventId,
+        userId,
+        ...destination,
+        providerEventId: getProviderEventId(scheduledEventId),
+        // The booking itself makes the first attempt.
+        claimedAt: now,
+      },
+    }),
+  );
+});
+
+export type CreateCalendarEntryResult =
+  | {
+      status: "created";
+      /** Guests the provider invited. */
+      guestCount: number;
+    }
+  | { status: "failed"; reason: CalendarRequestFailure }
+  /** Nothing to do: the event was canceled, or its entry already settled. */
+  | { status: "none" };
+
+/**
+ * Creates the event in the host's calendar, which invites the guests. When
+ * that fails, Rallly's own invites are queued instead, with the event as
+ * their batch.
+ */
+export const createCalendarEntry = Effect.fn(
+  "calendars.entry.createCalendarEntry",
+)(function* ({
+  scheduledEventId,
+}: {
+  scheduledEventId: string;
+}): Effect.fn.Return<
+  CreateCalendarEntryResult,
+  DatabaseError,
+  Database | CalendarEvents
+> {
+  const entry = yield* fromPrisma(() =>
+    getCalendarEntryForCreate(scheduledEventId),
+  );
+  if (!entry || entry.status !== "pending") {
+    return { status: "none" };
+  }
+  const { scheduledEvent: event } = entry;
+  const poll = event.polls[0];
+  const calendarEvents = yield* CalendarEvents;
+
+  const outcome = yield* Effect.gen(function* () {
+    const branding = yield* Effect.promise(() => getSpaceBranding(event.space));
+    const location = parseLocation(event.location, { scheduledEventId });
+    const conferencing = parseConferencing(event.conferencing, {
+      scheduledEventId,
+    });
+    const input = buildCalendarEventInput({
+      event,
+      locationText: location ? formatLocationText(location) : undefined,
+      conferencingUri: conferencing
+        ? getConferencingUri(conferencing)
+        : undefined,
+      pollUrl:
+        poll && !branding.hideAttribution
+          ? shortUrl(`/invite/${poll.id}`)
+          : undefined,
+      guests: event.invites.map((invite) => ({
+        name: invite.inviteeName,
+        email: invite.inviteeEmail,
+      })),
+      organizerEmail: entry.organizerEmail,
+      fallbackTimeZone: entry.user.timeZone ?? entry.calendarTimeZone ?? "UTC",
+    });
+    const { url } = yield* calendarEvents
+      .create({
+        target: {
+          userId: entry.userId,
+          provider: entry.provider,
+          providerAccountId: entry.providerAccountId,
+          calendarId: entry.providerCalendarId,
+        },
+        event: input,
+      })
+      .pipe(
+        Effect.retry({
+          times: 1,
+          while: (error) => error.reason === "unreachable",
+        }),
+      );
+    return { ok: true as const, url, guestCount: input.guests.length };
+  }).pipe(
+    // Bad stored data must not leave the guests without an invite.
+    Effect.catchDefect((defect) => {
+      logger.error(
+        { err: defect, scheduledEventId },
+        "Calendar event could not be built",
+      );
+      return Effect.fail(new CalendarRequestError({ reason: "refused" }));
+    }),
+    Effect.catchTag("CalendarRequestError", ({ reason }) =>
+      Effect.succeed({ ok: false as const, reason }),
+    ),
+  );
+
+  if (outcome.ok) {
+    const { count } = yield* query((db) =>
+      db.calendarEntry.updateMany({
+        where: { scheduledEventId, status: "pending" },
+        data: { status: "created", url: outcome.url, claimedAt: null },
+      }),
+    );
+    if (count > 0) {
+      return {
+        status: "created",
+        guestCount: outcome.guestCount,
+      };
+    }
+    yield* removeLateCalendarEntry({ scheduledEventId, url: outcome.url });
+    return { status: "none" };
+  }
+
+  // Without an answer the event may exist all the same. Rallly's invites go
+  // out now, so it is removed, quietly, to leave each guest one entry.
+  const mayExist = outcome.reason === "unreachable";
+  const now = new Date(yield* Clock.currentTimeMillis);
+  const recorded = yield* transaction(
+    Effect.gen(function* () {
+      const { count } = yield* txQuery((tx) =>
+        tx.calendarEntry.updateMany({
+          where: { scheduledEventId, status: "pending" },
+          data: {
+            status: mayExist ? "removing" : "failed",
+            failureReason: outcome.reason,
+            claimedAt: null,
+            ...(mayExist
+              ? {
+                  notifyGuests: false,
+                  nextAttemptAt: getNextRemovalAttemptAt({ attempts: 1, now }),
+                }
+              : {}),
+          },
+        }),
+      );
+      if (count === 0) {
+        return false;
+      }
+      yield* queueEmails({
+        kind: "scheduled_event_invite",
+        userId: event.userId,
+        batchId: scheduledEventId,
+        subjectIds: event.invites.map((invite) => invite.uid),
+      });
+      return true;
+    }),
+  );
+  if (!recorded) {
+    if (mayExist) {
+      yield* removeLateCalendarEntry({ scheduledEventId, url: null });
+    }
+    return { status: "none" };
+  }
+  return {
+    status: "failed",
+    reason: outcome.reason,
+  };
+});
+
+/**
+ * The event was canceled while the request to create it was in flight, so a
+ * removal may have run before there was anything to remove. It runs again.
+ */
+const removeLateCalendarEntry = Effect.fnUntraced(function* ({
+  scheduledEventId,
+  url,
+}: {
+  scheduledEventId: string;
+  url: string | null;
+}) {
+  const now = new Date(yield* Clock.currentTimeMillis);
+  yield* query((db) =>
+    db.calendarEntry.updateMany({
+      where: {
+        scheduledEventId,
+        failureReason: null,
+        status: { in: ["removing", "removed", "remove_failed"] },
+      },
+      data: {
+        status: "removing",
+        nextAttemptAt: now,
+        claimedAt: null,
+        ...(url ? { url } : {}),
+      },
+    }),
+  );
+  yield* removeCalendarEntry({ scheduledEventId });
+});
+
+/**
+ * Marks the calendar entries of canceled events for removal, inside the
+ * transaction that cancels them. `removeCalendarEntry` then removes one at
+ * once; the scheduled run removes the rest.
+ */
+export const requestCalendarEntryRemoval = Effect.fn(
+  "calendars.entry.requestCalendarEntryRemoval",
+)(function* ({
+  scheduledEventIds,
+  notifyGuests,
+}: {
+  scheduledEventIds: string[];
+  /** Whether the calendar provider tells the guests. */
+  notifyGuests: boolean;
+}) {
+  const now = new Date(yield* Clock.currentTimeMillis);
+  yield* txQuery((tx) =>
+    tx.calendarEntry.updateMany({
+      where: {
+        scheduledEventId: { in: scheduledEventIds },
+        status: { in: ["pending", "created"] },
+      },
+      data: {
+        status: "removing",
+        notifyGuests,
+        attempts: 0,
+        nextAttemptAt: now,
+        claimedAt: null,
+      },
+    }),
+  );
+});
+
+export type RemoveCalendarEntryResult =
+  | "removed"
+  /** The provider can't be reached. A scheduled run tries again. */
+  | "retrying"
+  /** The host has to delete the event, and is emailed about it. */
+  | "failed"
+  /** There is nothing to remove, or another run is removing it. */
+  | "none";
+
+/** Makes one try at an entry marked for removal, if it is due. */
+export const removeCalendarEntry = Effect.fn(
+  "calendars.entry.removeCalendarEntry",
+)(function* ({
+  scheduledEventId,
+}: {
+  scheduledEventId: string;
+}): Effect.fn.Return<
+  RemoveCalendarEntryResult,
+  DatabaseError,
+  Database | CalendarEvents
+> {
+  const now = new Date(yield* Clock.currentTimeMillis);
+  const claimed = yield* query((db) =>
+    db.calendarEntry.updateMany({
+      where: {
+        scheduledEventId,
+        status: "removing",
+        nextAttemptAt: { lte: now },
+        ...unclaimedWhere(now),
+      },
+      data: { claimedAt: now, attempts: { increment: 1 } },
+    }),
+  );
+  if (claimed.count === 0) {
+    return "none";
+  }
+  const entry = yield* query((db) =>
+    db.calendarEntry.findUniqueOrThrow({ where: { scheduledEventId } }),
+  );
+  // Holds only while this claim does: a create that finished late starts the
+  // removal over, and its outcome is then the one that counts.
+  const claim = { id: entry.id, status: "removing", claimedAt: now } as const;
+
+  const calendarEvents = yield* CalendarEvents;
+  const failure = yield* calendarEvents
+    .remove({
+      target: {
+        userId: entry.userId,
+        provider: entry.provider,
+        providerAccountId: entry.providerAccountId,
+        calendarId: entry.providerCalendarId,
+      },
+      eventId: entry.providerEventId,
+      notifyGuests: entry.notifyGuests,
+    })
+    .pipe(
+      Effect.as(null),
+      Effect.catchTag("CalendarRequestError", ({ reason }) =>
+        Effect.succeed(reason),
+      ),
+    );
+
+  if (!failure) {
+    yield* query((db) =>
+      db.calendarEntry.updateMany({
+        where: claim,
+        data: { status: "removed", claimedAt: null },
+      }),
+    );
+    return "removed";
+  }
+
+  const nextAttemptAt =
+    failure === "unreachable"
+      ? getNextRemovalAttemptAt({ attempts: entry.attempts, now })
+      : null;
+  if (nextAttemptAt) {
+    yield* query((db) =>
+      db.calendarEntry.updateMany({
+        where: claim,
+        data: { nextAttemptAt, claimedAt: null },
+      }),
+    );
+    return "retrying";
+  }
+
+  // Without a link the event was never confirmed to exist, so there is
+  // nothing to ask the host to delete.
+  const askHost = entry.url !== null;
+  yield* transaction(
+    Effect.gen(function* () {
+      const { count } = yield* txQuery((tx) =>
+        tx.calendarEntry.updateMany({
+          where: claim,
+          data: { status: "remove_failed", claimedAt: null },
+        }),
+      );
+      if (count > 0 && askHost) {
+        yield* queueEmails({
+          kind: "calendar_event_not_removed",
+          userId: entry.userId,
+          batchId: entry.id,
+          subjectIds: [entry.id],
+        });
+      }
+    }),
+  );
+  return askHost ? "failed" : "none";
+});
+
+/**
+ * `createCalendarEntry` right after a booking commits. The booking stands
+ * whatever happens here, so an unexpected failure is logged and the scheduled
+ * run finishes the entry.
+ */
+export const createCalendarEntryAfterBooking = Effect.fn(
+  "calendars.entry.createCalendarEntryAfterBooking",
+)(function* ({ scheduledEventId }: { scheduledEventId: string }) {
+  return yield* createCalendarEntry({ scheduledEventId }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.sync((): CreateCalendarEntryResult => {
+        logger.error(
+          { err: Cause.squash(cause), scheduledEventId },
+          "Failed to create a calendar entry after booking",
+        );
+        return { status: "none" };
+      }),
+    ),
+  );
+});
+
+/**
+ * `removeCalendarEntry` right after a cancellation commits, with the same
+ * guarantee: the event stays canceled and the scheduled run tries again.
+ */
+export const removeCalendarEntryAfterCancel = Effect.fn(
+  "calendars.entry.removeCalendarEntryAfterCancel",
+)(function* ({ scheduledEventId }: { scheduledEventId: string }) {
+  return yield* removeCalendarEntry({ scheduledEventId }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.sync((): RemoveCalendarEntryResult => {
+        logger.error(
+          { err: Cause.squash(cause), scheduledEventId },
+          "Failed to remove a calendar entry after cancellation",
+        );
+        return "retrying";
+      }),
+    ),
+  );
+});
+
+function unclaimedWhere(now: Date) {
+  return {
+    OR: [
+      { claimedAt: null },
+      {
+        claimedAt: {
+          lt: new Date(now.getTime() - CALENDAR_ENTRY_CLAIM_TIMEOUT_MS),
+        },
+      },
+    ],
+  };
+}
+
+/**
+ * The scheduled run: finishes creates that were cut off and makes the
+ * removals that are due. An entry that fails is logged and left for the next
+ * run, so it cannot hold up the others.
+ */
+export const syncCalendarEntries = Effect.fn(
+  "calendars.entry.syncCalendarEntries",
+)(function* () {
+  const now = new Date(yield* Clock.currentTimeMillis);
+  const entries = yield* fromPrisma(() =>
+    listDueCalendarEntries({ now, limit: CALENDAR_ENTRY_BATCH_SIZE }),
+  );
+  yield* Effect.forEach(
+    entries,
+    ({ scheduledEventId, status }) =>
+      Effect.gen(function* () {
+        if (status === "removing") {
+          yield* removeCalendarEntry({ scheduledEventId });
+          return;
+        }
+        const { count } = yield* query((db) =>
+          db.calendarEntry.updateMany({
+            where: {
+              scheduledEventId,
+              status: "pending",
+              ...unclaimedWhere(now),
+            },
+            data: { claimedAt: now },
+          }),
+        );
+        if (count > 0) {
+          yield* createCalendarEntry({ scheduledEventId });
+        }
+      }).pipe(
+        Effect.catchCause((cause) =>
+          Effect.sync(() =>
+            logger.error(
+              { err: Cause.squash(cause), scheduledEventId },
+              "Failed to sync a calendar entry",
+            ),
+          ),
+        ),
+      ),
+    { concurrency: CALENDAR_ENTRY_CONCURRENCY, discard: true },
+  );
+  return { attempted: entries.length };
+});
+
+const failWith = (message: string) => () => new QueuedEmailFailed({ message });
+
+/**
+ * The queue handler for `calendar_event_not_removed`: asks the host to delete
+ * a canceled event Rallly could not remove from their calendar. The subject
+ * is the calendar entry.
+ */
+export const sendCalendarEventNotRemoved = Effect.fn(
+  "calendars.entry.sendCalendarEventNotRemoved",
+)(function* ({ subjectId }: { id: string; subjectId: string }) {
+  const entry = yield* Effect.tryPromise({
+    try: () => getCalendarEntryForEmail(subjectId),
+    catch: failWith("Failed to load the calendar entry"),
+  });
+  if (!entry?.url || entry.status !== "remove_failed") {
+    return yield* new QueuedEmailSkipped({
+      reason: "Calendar entry no longer needs removing",
+    });
+  }
+  const { url, user, scheduledEvent, notifyGuests } = entry;
+  const branding = yield* Effect.tryPromise({
+    try: () => getInstanceBranding(),
+    catch: failWith("Failed to load branding"),
+  });
+  // The mailer logs and swallows transport failures, so its result is what
+  // tells a sent email from a failed one.
+  const sent = yield* Effect.tryPromise({
+    try: () =>
+      sendCalendarEventNotRemovedEmail({
+        to: user.email,
+        locale: user.locale ?? undefined,
+        branding,
+        props: { title: scheduledEvent.title, eventUrl: url, notifyGuests },
+      }),
+    catch: failWith("Email failed to render"),
+  });
+  if (!sent) {
+    return yield* new QueuedEmailFailed({
+      message: "Transport rejected the email",
+    });
+  }
+});

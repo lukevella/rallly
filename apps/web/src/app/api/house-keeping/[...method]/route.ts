@@ -9,6 +9,8 @@ import {
   deleteStripeCustomer,
 } from "@/features/billing/mutations";
 import { StripeClient } from "@/features/billing/service";
+import { syncCalendarEntries } from "@/features/calendars/entry/mutations";
+import { CalendarEvents } from "@/features/calendars/entry/service";
 import {
   autoClosePolls,
   deleteInactivePolls,
@@ -254,6 +256,23 @@ app.get("/send-queued-emails", async (c) => {
     logger.info(
       { task: "send-queued-emails", ...summary },
       "Sent queued emails",
+    );
+  }
+
+  return c.json({ success: true, summary });
+});
+
+app.get("/sync-calendar-entries", async (c) => {
+  // Finishes calendar events a request could not: ones it was cut off
+  // creating, and removals the provider did not answer.
+  const summary = await runEffect(
+    syncCalendarEntries().pipe(Effect.provide(CalendarEvents.layer)),
+  );
+
+  if (summary.attempted > 0) {
+    logger.info(
+      { task: "sync-calendar-entries", ...summary },
+      "Synced calendar entries",
     );
   }
 

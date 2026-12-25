@@ -1,9 +1,10 @@
 "use server";
 
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { CalendarEvents } from "@/features/calendars/entry/service";
 import { EmailBudgetStore } from "@/features/email-budget/service";
 import { hasPollAdminAccess } from "@/features/poll/data";
 import {
@@ -421,7 +422,10 @@ export const reopenPollAction = authActionClient
         eventId,
         user: ctx.user,
         notifyParticipants,
-      }).pipe(Effect.catchTag("PollChangedError", pollChanged)),
+      }).pipe(
+        Effect.catchTag("PollChangedError", pollChanged),
+        Effect.provide(CalendarEvents.layer),
+      ),
     );
 
     if (!result.ok) {
@@ -444,6 +448,7 @@ export const reopenPollAction = authActionClient
     return {
       ok: true as const,
       notificationsFailed: result.notificationsFailed,
+      calendarRemoval: result.calendarRemoval,
     };
   });
 
@@ -451,7 +456,7 @@ export const bookPollAction = authActionClient
   .metadata({ actionName: "book_poll" })
   .inputSchema(bookPollSchema)
   .action(async ({ ctx, parsedInput }) => {
-    const { pollId, optionId, notify } = parsedInput;
+    const { pollId, optionId, notify, showGuestList } = parsedInput;
 
     if (!(await getActiveSpaceForUser(ctx.user.id))) {
       throw new AppError({
@@ -473,8 +478,13 @@ export const bookPollAction = authActionClient
         optionId,
         userId: ctx.user.id,
         notify,
+        showGuestList,
         source: "app",
-      }).pipe(Effect.provide(EmailBudgetStore.layer)),
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(EmailBudgetStore.layer, CalendarEvents.layer),
+        ),
+      ),
     );
 
     if (!result.ok) {
@@ -511,6 +521,7 @@ export const bookPollAction = authActionClient
     return {
       ok: true as const,
       skippedNotifications: result.skippedNotifications,
+      calendarEvent: result.calendarEvent,
     };
   });
 

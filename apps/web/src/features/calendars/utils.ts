@@ -1,10 +1,23 @@
-import { GOOGLE_CALENDAR_SCOPES } from "./constants";
+import {
+  GOOGLE_CALENDAR_EVENTS_SCOPE,
+  GOOGLE_CALENDAR_SCOPES,
+} from "./constants";
 
 // Google lets the user leave single permissions unticked and still completes
 // the sign in, and a credential shared with Google Meet can be replaced by a
 // grant without the calendar permissions.
 export function canReadGoogleCalendars(grantedScopes: string[]) {
   return GOOGLE_CALENDAR_SCOPES.every((scope) => grantedScopes.includes(scope));
+}
+
+export function canCreateCalendarEvents({
+  provider,
+  scopes,
+}: {
+  provider: string;
+  scopes: string[];
+}) {
+  return provider === "google" && scopes.includes(GOOGLE_CALENDAR_EVENTS_SCOPE);
 }
 
 export function needsReconnect({

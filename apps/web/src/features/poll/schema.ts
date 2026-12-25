@@ -206,6 +206,8 @@ export const bookPollSchema = z.object({
       participantIds: z.array(z.string()),
     }),
   ]),
+  // Missing from a page loaded before the option existed, which reads as off.
+  showGuestList: z.boolean().optional(),
 });
 
 export const duplicatePollSchema = z.object({

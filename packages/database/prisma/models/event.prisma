@@ -48,12 +48,63 @@ model ScheduledEvent {
   rescheduledDates RescheduledEventDate[]
   invites          ScheduledEventInvite[]
   polls            Poll[]
+  calendarEntry    CalendarEntry?
 
   @@index([spaceId])
   @@index([userId])
   @@index([eventTypeId])
   @@index([spaceId, status, start])
   @@map("scheduled_events")
+}
+
+enum CalendarEntryStatus {
+  /// Being created
+  pending
+  created
+  /// The provider refused it, so Rallly sent its own invites
+  failed
+  /// Being removed, or waiting for the next try
+  removing
+  removed
+  /// Could not be removed. The host has to delete it
+  remove_failed
+
+  @@map("calendar_entry_status")
+}
+
+/// The copy of an event in its host's own calendar. The calendar provider
+/// invites the guests from it.
+model CalendarEntry {
+  id                 String              @id @default(cuid())
+  scheduledEventId   String              @unique @map("scheduled_event_id")
+  /// Whose calendar it is in: the poll owner at booking, not whoever booked
+  userId             String              @map("user_id")
+  provider           String
+  /// The account rather than the connection, so an account that is disconnected and connected again can still remove the event
+  providerAccountId  String              @map("provider_account_id")
+  providerCalendarId String              @map("provider_calendar_id")
+  /// Chosen by Rallly before the request, so a repeated create cannot make a second event
+  providerEventId    String              @map("provider_event_id")
+  /// Where the host opens it. Set once the provider confirmed the event
+  url                String?
+  status             CalendarEntryStatus @default(pending)
+  /// Why it could not be created. Set means the guests got Rallly's invites
+  failureReason      String?             @map("failure_reason")
+  /// Whether the provider tells the guests when the event is removed
+  notifyGuests       Boolean             @default(true) @map("notify_guests")
+  /// Tries at removing it
+  attempts           Int                 @default(0)
+  nextAttemptAt      DateTime?           @map("next_attempt_at")
+  claimedAt          DateTime?           @map("claimed_at")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+
+  scheduledEvent ScheduledEvent @relation(fields: [scheduledEventId], references: [id], onDelete: Cascade)
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status, nextAttemptAt])
+  @@map("calendar_entries")
 }
 
 model RescheduledEventDate {
@@ -81,6 +132,8 @@ model ScheduledEventInvite {
   inviteeId        String?                    @map("invitee_id")
   inviteeTimeZone  String?                    @map("invitee_time_zone")
   inviteeLocale    String?                    @map("invitee_locale")
+  /// The host chose to invite this person when booking. An event has an invite for every participant with an email, including those the host left out, so only these may be named to other guests or added to a calendar event
+  onGuestList      Boolean                    @default(false) @map("on_guest_list")
   status           ScheduledEventInviteStatus @default(pending)
   createdAt        DateTime                   @default(now()) @map("created_at")
   updatedAt        DateTime                   @updatedAt @map("updated_at")

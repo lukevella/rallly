@@ -13,6 +13,10 @@ import { after } from "next/server";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
 import { toEmailConferencing } from "@/emails/conferencing";
 import { sendsParticipantEmails } from "@/emails/participants";
+import {
+  removeCalendarEntryAfterCancel,
+  requestCalendarEntryRemoval,
+} from "@/features/calendars/entry/mutations";
 import { parseConferencing } from "@/features/conferencing/data";
 import { getConferencingUri } from "@/features/conferencing/utils";
 import {
@@ -325,34 +329,54 @@ export const cancelScheduledEvent = Effect.fn(
   notifyParticipants: boolean;
 }) {
   // Atomically update only if not already canceled to ensure idempotency
-  const { count } = yield* query((db) =>
-    db.scheduledEvent.updateMany({
-      where: {
-        id: eventId,
-        status: { not: "canceled" },
-      },
-      data: {
-        status: "canceled",
-        sequence: { increment: 1 },
-      },
+  const canceled = yield* transaction(
+    Effect.gen(function* () {
+      const { count } = yield* txQuery((tx) =>
+        tx.scheduledEvent.updateMany({
+          where: {
+            id: eventId,
+            status: { not: "canceled" },
+          },
+          data: {
+            status: "canceled",
+            sequence: { increment: 1 },
+          },
+        }),
+      );
+      if (count === 0) {
+        return false;
+      }
+      yield* requestCalendarEntryRemoval({
+        scheduledEventIds: [eventId],
+        notifyGuests: notifyParticipants,
+      });
+      return true;
     }),
   );
 
-  if (count === 0) {
-    return;
+  if (!canceled) {
+    return { calendarRemoval: "none" as const };
   }
 
   updateTag(scheduledEventTag(eventId));
 
+  const calendarRemoval = yield* removeCalendarEntryAfterCancel({
+    scheduledEventId: eventId,
+  });
+
   if (notifyParticipants) {
     yield* sendScheduledEventCanceledEmails({ eventId, organizer });
   }
+
+  return { calendarRemoval };
 });
 
 /**
  * Tells every attendee who hasn't declined that the event is canceled, once
  * the response is out. Call after the cancellation has committed: the email
- * carries the event as it is now, with the bumped sequence.
+ * carries the event as it is now, with the bumped sequence. Guests the host's
+ * calendar provider invited hear from that provider instead: Rallly never sent
+ * them an event to cancel.
  */
 export const sendScheduledEventCanceledEmails = Effect.fn(
   "scheduledEvent.sendScheduledEventCanceledEmails",
@@ -368,6 +392,7 @@ export const sendScheduledEventCanceledEmails = Effect.fn(
       where: { id: eventId },
       include: {
         invites: true,
+        calendarEntry: { select: { failureReason: true } },
         space: { select: { selfManagedParticipantEmails: true } },
       },
     }),
@@ -416,12 +441,19 @@ export const sendScheduledEventCanceledEmails = Effect.fn(
     return ics.value;
   };
 
+  const invitedByCalendar =
+    event.calendarEntry !== null && event.calendarEntry.failureReason === null;
+
   // Every attachment is built before any email is scheduled, so a failure
   // sends none. A failure is a defect: no caller branches on it, and
   // `runEffect` rethrows it as the Error the Promise version threw.
   const recipients = yield* Effect.sync(() =>
     event.invites
-      .filter((invite) => invite.status !== "declined")
+      .filter(
+        (invite) =>
+          invite.status !== "declined" &&
+          !(invitedByCalendar && invite.onGuestList),
+      )
       .map((invite) => ({
         invite,
         icsContent: getIcsContent(invite),

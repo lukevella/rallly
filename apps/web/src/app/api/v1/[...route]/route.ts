@@ -1,5 +1,5 @@
 import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import {
@@ -16,6 +16,7 @@ import {
   reserveApiPollSlot,
 } from "@/features/api-keys/quota/mutations";
 import { startOfNextUtcMonth } from "@/features/api-keys/quota/utils";
+import { CalendarEvents } from "@/features/calendars/entry/service";
 import { getAvailableConferencingProviders } from "@/features/conferencing/constants";
 import { getConnectedConferencingProviders } from "@/features/conferencing/data";
 import type { PollConferencing } from "@/features/conferencing/schema";
@@ -1618,7 +1619,11 @@ app.post(
             : { mode: input.notify },
         notifyOrganizer: input.notifyOrganizer,
         source: "api",
-      }).pipe(Effect.provide(EmailBudgetStore.layer)),
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(EmailBudgetStore.layer, CalendarEvents.layer),
+        ),
+      ),
     );
 
     if (!result.ok) {

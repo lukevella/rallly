@@ -13,6 +13,10 @@ import { recordPollActivities } from "@/features/activity/mutations";
 import { getPollChanges } from "@/features/activity/utils";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import {
+  removeCalendarEntryAfterCancel,
+  requestCalendarEntryRemoval,
+} from "@/features/calendars/entry/mutations";
+import {
   getConnectedConferencingProviders,
   parsePollConferencing,
 } from "@/features/conferencing/data";
@@ -2091,6 +2095,10 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
         );
         if (canceled.count > 0) {
           canceledEventId = scheduledEventId;
+          yield* requestCalendarEntryRemoval({
+            scheduledEventIds: [scheduledEventId],
+            notifyGuests: notifyParticipants,
+          });
         }
       }
 
@@ -2116,6 +2124,12 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
   if (reopened) {
     scheduleWebhookDispatch({ pollId });
   }
+
+  const calendarRemoval = canceledEventId
+    ? yield* removeCalendarEntryAfterCancel({
+        scheduledEventId: canceledEventId,
+      })
+    : ("none" as const);
 
   // The reopen has committed, so a failed send is reported, not thrown.
   let notificationsFailed = false;
@@ -2145,7 +2159,12 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
     };
   }
 
-  return { ok: true as const, canceledEventId, notificationsFailed };
+  return {
+    ok: true as const,
+    canceledEventId,
+    notificationsFailed,
+    calendarRemoval,
+  };
 });
 
 /**
