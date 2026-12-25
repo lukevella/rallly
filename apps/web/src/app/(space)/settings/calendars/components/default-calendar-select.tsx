@@ -18,9 +18,11 @@ const NONE_VALUE = "none";
 export function DefaultCalendarSelect() {
   const { data: defaultCalendar } = trpc.calendars.getDefault.useQuery();
   const { data: allConnections } = trpc.calendars.list.useQuery();
-  // Events can only be created in calendars the user owns.
+  // Events can only be created in calendars the user owns. An account that
+  // needs reconnecting has not had its calendars checked for that yet.
   const connections = allConnections
-    ?.map((connection) => ({
+    ?.filter((connection) => !connection.needsReconnect)
+    .map((connection) => ({
       ...connection,
       providerCalendars: connection.providerCalendars.filter(
         (calendar) => calendar.isWritable,
@@ -32,9 +34,13 @@ export function DefaultCalendarSelect() {
   const { t } = useTranslation();
   const onValueChange = (value: string) => {
     toast.promise(
-      setDefaultCalendar.mutateAsync({
-        calendarId: value === NONE_VALUE ? null : value,
-      }),
+      setDefaultCalendar
+        .mutateAsync({ calendarId: value === NONE_VALUE ? null : value })
+        .then((result) => {
+          if (!result.success) {
+            throw new Error("Default calendar was refused");
+          }
+        }),
       {
         loading: t("settingDefaultCalendar", {
           defaultValue: "Setting default calendar...",
@@ -48,6 +54,13 @@ export function DefaultCalendarSelect() {
       },
     );
   };
+
+  const savedCalendarId = defaultCalendar?.defaultDestinationCalendarId;
+  const isSavedCalendarOffered = connections?.some((connection) =>
+    connection.providerCalendars.some(
+      (calendar) => calendar.id === savedCalendarId,
+    ),
+  );
 
   return (
     <Select
@@ -67,7 +80,9 @@ export function DefaultCalendarSelect() {
           ),
         ),
       }}
-      defaultValue={defaultCalendar?.defaultDestinationCalendarId ?? NONE_VALUE}
+      defaultValue={
+        savedCalendarId && isSavedCalendarOffered ? savedCalendarId : NONE_VALUE
+      }
       onValueChange={(value) => {
         if (value) {
           onValueChange(value);

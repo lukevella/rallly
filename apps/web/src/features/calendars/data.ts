@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@rallly/database";
-import { canReadGoogleCalendars } from "./utils";
+import { needsReconnect } from "./utils";
 
 export const getCalendars = async (userId: string) => {
   const connections = await prisma.calendarConnection.findMany({
@@ -34,9 +34,10 @@ export const getCalendars = async (userId: string) => {
 
   return connections.map(({ credential, ...connection }) => ({
     ...connection,
-    needsReconnect:
-      connection.provider === "google" &&
-      !canReadGoogleCalendars(credential.scopes),
+    needsReconnect: needsReconnect({
+      provider: connection.provider,
+      credential,
+    }),
   }));
 };
 

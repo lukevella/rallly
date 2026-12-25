@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canReadGoogleCalendars } from "./utils";
+import { canReadGoogleCalendars, needsReconnect } from "./utils";
 
 const calendarList =
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
@@ -23,6 +23,29 @@ describe("canReadGoogleCalendars", () => {
         "https://www.googleapis.com/auth/calendar.readonly",
         "https://www.googleapis.com/auth/calendar.events",
       ]),
+    ).toBe(false);
+  });
+});
+
+describe("needsReconnect", () => {
+  it("is true for a Google account without the calendar permissions", () => {
+    expect(
+      needsReconnect({ provider: "google", credential: { scopes: [email] } }),
+    ).toBe(true);
+  });
+
+  it("is false once both permissions are granted", () => {
+    expect(
+      needsReconnect({
+        provider: "google",
+        credential: { scopes: [calendarList, freeBusy] },
+      }),
+    ).toBe(false);
+  });
+
+  it("does not judge another provider by Google's permissions", () => {
+    expect(
+      needsReconnect({ provider: "microsoft", credential: { scopes: [] } }),
     ).toBe(false);
   });
 });
