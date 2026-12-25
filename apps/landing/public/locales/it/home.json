@@ -191,7 +191,7 @@
   "legalFaqBranding": "I sondaggi possono avere il marchio del nostro studio?",
   "legalFaqBrandingAnswer": "Con <0>Rallly Pro</0> puoi aggiungere il tuo logo e i tuoi colori e rimuovere il riferimento a Rallly, così un sondaggio inviato a un altro studio o a un cliente sembrerà provenire dal tuo studio.",
   "legalFaqConfidential": "Il sondaggio rivela dettagli sul nostro cliente o sulla pratica?",
-  "legalFaqConfidentialAnswer": "Solo ciò che scegli di inserirvi. Molti studi intitolano il sondaggio con il riferimento della pratica anziché con il nome della parte e lasciano vuota la descrizione. Con <0>Rallly Pro</0> puoi anche nascondere i nomi dei partecipanti, così una parte non può vedere chi altro è stato invitato, e nascondere i voti finché la persona non ha risposto a sua volta.",
+  "legalFaqConfidentialAnswer": "Solo ciò che scegli di inserirvi. Molti studi intitolano il sondaggio con il riferimento della pratica anziché con il nome della parte e lasciano vuota la descrizione. Con <0>Rallly Pro</0> puoi anche nascondere i nomi dei partecipanti, così una parte non può vedere chi altro è stato invitato, e nascondere i voti a ciascun partecipante finché non ha risposto a sua volta, oppure mantenerli nascosti per tutto il tempo.",
   "legalFaqOpposingCounsel": "La controparte può rispondere senza registrarsi?",
   "legalFaqOpposingCounselAnswer": "Sì. Chiunque abbia il link può rispondere, che usi Rallly o meno e qualunque sia il sistema del proprio studio. È importante quando ci si coordina tra studi, perché la controparte non ha alcun motivo di adottare uno strumento solo per comunicarti tre date.",
   "legalFaqTimeZones": "Gestisce parti situate in giurisdizioni diverse?",

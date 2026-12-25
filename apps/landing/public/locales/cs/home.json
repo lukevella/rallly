@@ -191,7 +191,7 @@
   "legalFaqBranding": "Mohou ankety nést branding vlastní společnosti?",
   "legalFaqBrandingAnswer": "S <0>Rallly Pro</0> můžete přidat vlastní logo a barvy a odstranit zmínku o Rallly, takže hlasování, které pošlete jiné firmě nebo klientovi, bude působit, jako by pocházelo z vaší praxe.",
   "legalFaqConfidential": "Odhalí anketa detaily o našich klientech nebo záležitostech?",
-  "legalFaqConfidentialAnswer": "Odhalí pouze to, co se rozhodnete do ní vložit. Mnoho firem pojmenovává ankety s odkazem na záležitost k projednání a nechává popis prázdný. S <0>Rallly Pro</0> můžete také skrýt jména účastníků, takže jedna strana nemůže vidět, kdo další byl pozván, a skrýt hlasy, dokud se někdo sám nevyjádří.",
+  "legalFaqConfidentialAnswer": "Odhalí jen to, co se rozhodnete do ní vložit. Mnoho firem pojmenovává anketu podle projednávané záležitosti, nikoli podle názvu strany, a nechává popis prázdný. S <0>Rallly Pro</0> můžete také skrýt jména účastníků, takže jedna strana neuvidí, kdo další byl pozván, a skrýt hlasy před jednotlivými účastníky, dokud sami neodpoví, nebo je ponechat skryté po celou dobu.",
   "legalFaqOpposingCounsel": "Může protistrana odpovědět bez registrace?",
   "legalFaqOpposingCounselAnswer": "Ano. Kdokoli s odkazem na anketu může odpovědět bez ohledu na to zda jejich firma používá Rallly nebo jiný systém. To pomáhá při koordinaci mezi firmami, kdy druhá strana nepotřebuje zavádět nový nástroj jen proto, aby vám poskytla tři termíny.",
   "legalFaqTimeZones": "Umí pracovat s účastníky z různých jurisdikcí?",

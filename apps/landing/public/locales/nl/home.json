@@ -191,7 +191,7 @@
   "legalFaqBranding": "Kunnen polls de huisstijl van ons kantoor dragen?",
   "legalFaqBrandingAnswer": "Met <0>Rallly Pro</0> voeg je je eigen logo en kleuren toe en verwijder je de vermelding van Rallly, zodat een poll die je naar een ander kantoor of een cliënt stuurt eruitziet alsof die van jouw kantoor komt.",
   "legalFaqConfidential": "Onthult de poll gegevens over onze cliënt of zaak?",
-  "legalFaqConfidentialAnswer": "Alleen wat je er zelf in zet. Veel kantoren geven de poll de titel van het dossiernummer in plaats van de naam van de partij en laten de omschrijving leeg. Met <0>Rallly Pro</0> kun je bovendien de namen van deelnemers verbergen, zodat de ene partij niet ziet wie er verder is uitgenodigd, en stemmen verbergen totdat iemand zelf heeft gereageerd.",
+  "legalFaqConfidentialAnswer": "Alleen wat je er zelf in zet. Veel kantoren geven de poll de titel van het dossiernummer in plaats van de naam van de partij en laten de omschrijving leeg. Met <0>Rallly Pro</0> kun je bovendien de namen van deelnemers verbergen, zodat de ene partij niet ziet wie er verder is uitgenodigd, en de stemmen voor elke deelnemer verbergen totdat die zelf heeft gereageerd, of ze de hele tijd verborgen houden.",
   "legalFaqOpposingCounsel": "Kan de advocaat van de wederpartij reageren zonder zich te registreren?",
   "legalFaqOpposingCounselAnswer": "Ja. Iedereen met de link kan reageren, of ze Rallly nu gebruiken of niet en welk systeem hun eigen kantoor ook draait. Dat is van belang wanneer je tussen kantoren afstemt, want de wederpartij heeft geen reden een tool in gebruik te nemen enkel om je drie data door te geven.",
   "legalFaqTimeZones": "Werkt het met partijen in verschillende rechtsgebieden?",
