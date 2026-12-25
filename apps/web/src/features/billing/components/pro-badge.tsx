@@ -12,9 +12,8 @@ export const ProBadge = ({ className }: { className?: string }) => {
     <Trans i18nKey="proBadgeUnlock" defaults="Unlock with Rallly Pro" />
   );
   return (
-    <Tooltip>
+    <Tooltip delay={0}>
       <TooltipTrigger
-        delay={0}
         render={<span />}
         className={cn(
           "inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary",

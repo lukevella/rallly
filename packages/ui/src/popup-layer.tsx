@@ -43,8 +43,8 @@ function TopLayer({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 /*
- * The rest of this file lets Base UI popups (select, combobox, popover, menu,
- * tooltip) work with ui-sdk dialogs. Remove it once those use ui-sdk too.
+ * The rest of this file lets Base UI popups (select, combobox, popover, menu)
+ * work with ui-sdk dialogs. Remove it once those use ui-sdk too.
  */
 
 const PopupContainerContext = React.createContext<HTMLElement | undefined>(

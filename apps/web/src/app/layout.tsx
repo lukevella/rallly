@@ -1,7 +1,6 @@
 import "./globals.css";
 
 import { Toaster } from "@rallly/ui/sonner";
-import { TooltipProvider } from "@rallly/ui/tooltip";
 import { domAnimation, LazyMotion } from "motion/react";
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
@@ -110,11 +109,9 @@ export default async function Root({
                   <LazyMotion features={domAnimation}>
                     <SkipNavLink />
                     <TimeZoneSync>
-                      <TooltipProvider>
-                        <Suspense>
-                          <PostHogSessionInit>{children}</PostHogSessionInit>
-                        </Suspense>
-                      </TooltipProvider>
+                      <Suspense>
+                        <PostHogSessionInit>{children}</PostHogSessionInit>
+                      </Suspense>
                     </TimeZoneSync>
                   </LazyMotion>
                 </I18nProvider>
