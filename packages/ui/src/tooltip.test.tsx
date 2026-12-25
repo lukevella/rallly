@@ -138,4 +138,14 @@ describe("Tooltip", () => {
     await wait(50);
     expect(content()).not.toBeNull();
   });
+
+  it("closes when it becomes disabled while its open prop is true", async () => {
+    const { rerender } = render(<Example open />);
+    await wait(50);
+    expect(content()).not.toBeNull();
+
+    rerender(<Example open disabled />);
+    await wait(50);
+    expect(content()).toBeNull();
+  });
 });

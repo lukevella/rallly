@@ -54,7 +54,7 @@ function Tooltip({
   if (disabled && openState) {
     setOpenState(false);
   }
-  const open = openProp ?? openState;
+  const open = !disabled && (openProp ?? openState);
   return (
     <TooltipPrimitive.Tooltip
       {...delays}
