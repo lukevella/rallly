@@ -750,7 +750,9 @@ export function AccessibleBallot({
     const data = new FormData(form);
     const nextErrors: FieldError[] = [];
 
-    if (answeredCount === 0) {
+    // Only a new response has to answer something. Saving changes needs only a
+    // change, and that can be to a past time, which answeredCount leaves out.
+    if (isNew && answeredCount === 0) {
       nextErrors.push({
         field: "votes",
         message: t("screenReaderErrorNoAnswers", {
