@@ -39,7 +39,7 @@ export function PollNoAccess({
   }, [pollId]);
 
   return (
-    <div className="flex flex-1 items-center justify-center">
+    <div className="flex flex-1 items-center justify-center px-4">
       <EmptyState>
         <EmptyStateIcon>
           <LockIcon />
