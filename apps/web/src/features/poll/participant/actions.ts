@@ -155,6 +155,15 @@ async function authorizeParticipantEdit({
       : false;
 
   if (!ownedBySession && !ownedByLink) {
+    if (!user) {
+      // The page only offers edits to a viewer it recognised, so they have
+      // signed out since it loaded.
+      throw new AppError({
+        code: "UNAUTHORIZED",
+        message: "Sign in or use an edit link to modify this participant",
+      });
+    }
+
     throw new AppError({
       code: "FORBIDDEN",
       message: "You are not allowed to modify this participant",
