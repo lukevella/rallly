@@ -14,6 +14,7 @@ export const ProBadge = ({ className }: { className?: string }) => {
   return (
     <Tooltip>
       <TooltipTrigger
+        delay={0}
         render={<span />}
         className={cn(
           "inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary",
