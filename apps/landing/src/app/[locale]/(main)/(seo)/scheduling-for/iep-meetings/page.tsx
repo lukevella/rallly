@@ -184,7 +184,7 @@ export default async function Page(props: {
               t={t}
               ns="home"
               i18nKey="iepMeetingsFaqHideNamesAnswer"
-              defaults="Yes. With <0>Rallly Pro</0> you can hide participant names, so each person sees the times that work without seeing who else responded. Pro also lets you add your school's logo and colours."
+              defaults="Yes. With <0>Rallly Pro</0> you can hide the participant list, so each person sees the times that work without seeing who else responded. Pro also lets you add your school's logo and colours."
               components={[
                 <LinkBase
                   key="pricing"

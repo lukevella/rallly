@@ -84,18 +84,18 @@ describe("PollSettingsForm require email setting on a free space", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText("Unlock with Rallly Pro")).toHaveLength(1);
     expect(
-      within(advanced).getByRole("switch", { name: /hide participant names/i }),
+      within(advanced).getByRole("switch", { name: /hide participant list/i }),
     ).toBeInTheDocument();
     expect(
       within(advanced).getByRole("combobox", { name: /show results/i }),
     ).toBeInTheDocument();
   });
 
-  it("keeps hide participant names behind the pay wall", async () => {
+  it("keeps hide participant list behind the pay wall", async () => {
     const user = userEvent.setup();
     render(<TestForm />);
     await user.click(
-      screen.getByRole("switch", { name: /hide participant names/i }),
+      screen.getByRole("switch", { name: /hide participant list/i }),
     );
     expect(billing.showPayWall).toHaveBeenCalledWith(
       expect.objectContaining({ setting: "hideParticipants" }),
@@ -142,7 +142,7 @@ describe("PollSettingsForm show results setting", () => {
     render(<TestForm enableComments={true} />);
     const trigger = screen.getByRole("combobox", { name: /show results/i });
     const queryNames = () =>
-      screen.queryByRole("switch", { name: /hide participant names/i });
+      screen.queryByRole("switch", { name: /hide participant list/i });
     expect(queryNames()).toBeInTheDocument();
 
     await user.click(trigger);
@@ -177,7 +177,7 @@ describe("PollSettingsForm comments setting", () => {
     const user = userEvent.setup();
     render(<TestForm />);
     await user.click(
-      screen.getByRole("switch", { name: /hide participant names/i }),
+      screen.getByRole("switch", { name: /hide participant list/i }),
     );
     expect(
       screen.queryByRole("switch", { name: /comments/i }),
