@@ -20,6 +20,14 @@ async function createGuestPoll(page: Page) {
   return pollId;
 }
 
+// After a page load, React briefly keeps a second hidden copy of the streamed
+// page content in a staging <div hidden> under <body>. Wait for the live copy
+// first, then for the staging copy to go: a duplicate that stays still fails.
+async function expectShownOnce(page: Page, text: string) {
+  await expect(page.locator("#main-content").getByText(text)).toBeVisible();
+  await expect(page.getByText(text)).toHaveCount(1);
+}
+
 test.describe("guest poll login", () => {
   test.afterEach(async () => {
     await prisma.poll.deleteMany({ where: { title } });
@@ -29,16 +37,15 @@ test.describe("guest poll login", () => {
     const pollId = await createGuestPoll(page);
 
     await page.goto(loginPath(pollId));
-    await expect(
-      page.getByText(
-        `Log in or create an account to manage ${title}. Your poll will be added to your account.`,
-      ),
-    ).toBeVisible();
+    await expectShownOnce(
+      page,
+      `Log in or create an account to manage ${title}. Your poll will be added to your account.`,
+    );
     await expect(page.getByText(usualDescription)).toHaveCount(0);
 
     // Not a path to one poll, so there is no poll to name.
     await page.goto(`${loginPath(pollId)}&redirectTo=%2Fpolls`);
-    await expect(page.getByText(usualDescription)).toBeVisible();
+    await expectShownOnce(page, usualDescription);
   });
 
   // The page lists the guest's recent polls by age. A mismatch with the server
@@ -70,7 +77,7 @@ test.describe("guest poll login", () => {
 
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(loginPath(pollId));
-    await expect(page.getByText(`to manage ${longTitle}.`)).toBeVisible();
+    await expectShownOnce(page, `to manage ${longTitle}.`);
     const overflow = await page.evaluate(
       "document.documentElement.scrollWidth - window.innerWidth",
     );
@@ -83,7 +90,7 @@ test.describe("guest poll login", () => {
 
     await page.goto(`/poll/${pollId}`);
     await expect(page).toHaveURL(loginPath(pollId));
-    await expect(page.getByText(`to manage ${title}.`)).toBeVisible();
+    await expectShownOnce(page, `to manage ${title}.`);
   });
 
   test("an old link sends a stranger to the invite page", async ({
@@ -123,7 +130,7 @@ test.describe("guest poll login", () => {
     const visitor = await context.newPage();
 
     await visitor.goto(loginPath(pollId));
-    await expect(visitor.getByText(usualDescription)).toBeVisible();
+    await expectShownOnce(visitor, usualDescription);
     await expect(visitor.getByText(title)).toHaveCount(0);
 
     await context.close();
