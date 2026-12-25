@@ -19,7 +19,8 @@ import { signOut } from "@/lib/auth-client";
 /**
  * A poll that exists but that the signed in user can't manage. Usually a
  * respondent who was sent the organizer's link, or the organizer signed in
- * with a different account than the one that created it.
+ * with a different account than the one that created it, or the organizer of
+ * a guest poll that is not in their account.
  */
 export function PollNoAccess({
   pollId,
@@ -52,7 +53,7 @@ export function PollNoAccess({
         <EmptyStateDescription>
           <Trans
             i18nKey="pollNoAccessDescription"
-            defaults="If you were invited to respond, go to the invite page. If you created it, you may be signed in with a different account. You're signed in as <b>{email}</b>."
+            defaults="If you were invited to respond, go to the invite page. If you created it as a guest, you can get it back there with your recovery email. If you created it with an account, you may be signed in with a different one. You're signed in as <b>{email}</b>."
             values={{ email }}
             components={{ b: <strong className="text-foreground" /> }}
           />
