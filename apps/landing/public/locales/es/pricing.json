@@ -1,6 +1,6 @@
 {
   "advancedPollSettings": "Configuración avanzada de encuestas",
-  "advancedPollSettingsPrivacyDescription": "Oculta los nombres de los participantes y elige cuándo pueden ver los resultados",
+  "advancedPollSettingsPrivacyDescription": "Oculta la lista de participantes y elige cuándo pueden ver los resultados",
   "apiAccess": "Acceso a la API",
   "apiAccessDescription": "Crea encuestas y consulta los resultados desde tus propios sistemas. <a>Consulta la documentación de la API</a>",
   "apiAndWebhooks": "API y webhooks",

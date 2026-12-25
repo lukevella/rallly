@@ -1,6 +1,6 @@
 {
   "advancedPollSettings": "Avanserte avstemningsinnstillinger",
-  "advancedPollSettingsPrivacyDescription": "Skjul deltakernavn og velg når deltakerne kan se resultatene",
+  "advancedPollSettingsPrivacyDescription": "Skjul deltakerlisten og velg når deltakerne kan se resultatene",
   "apiAccess": "API-tilgang",
   "apiAccessDescription": "Opprett avstemninger og les resultater fra dine egne systemer. <a>Les API-dokumentasjonen</a>",
   "apiAndWebhooks": "API og webhooks",
