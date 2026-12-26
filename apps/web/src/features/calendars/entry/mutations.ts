@@ -132,8 +132,15 @@ export const createCalendarEntry = Effect.fn(
       ? []
       : event.invites;
 
+  // Handed to another member since the booking, whose calendar this isn't.
+  const hasNewOwner = poll !== undefined && poll.userId !== entry.userId;
+
   const outcome = yield* Effect.gen(function* () {
-    if (event.status === "canceled" || !(yield* AllowCalendarEventCreation)) {
+    if (
+      event.status === "canceled" ||
+      hasNewOwner ||
+      !(yield* AllowCalendarEventCreation)
+    ) {
       return yield* new CalendarRequestError({ reason: "refused" });
     }
     const branding = yield* Effect.promise(() => getSpaceBranding(event.space));

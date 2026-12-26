@@ -42,6 +42,11 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  // Unset when the setup failed, and Prisma drops an undefined filter: the
+  // deletes would then empty both tables.
+  if (!userId) {
+    return;
+  }
   await prisma.queuedEmail.deleteMany({ where: { userId } });
   await prisma.user.deleteMany({ where: { id: userId } });
 });
@@ -58,12 +63,14 @@ function calendarThat({
   onCreate?: () => Promise<unknown>;
 } = {}) {
   const created: CalendarEventInput[] = [];
+  const targets: { providerAccountId: string; calendarId: string }[] = [];
   const removed: { eventId: string; notifyGuests: boolean }[] = [];
   const layer = Layer.succeed(
     CalendarEvents,
     CalendarEvents.of({
-      create: ({ event }) =>
+      create: ({ target, event }) =>
         Effect.gen(function* () {
+          targets.push(target);
           created.push(event);
           if (onCreate) {
             yield* Effect.promise(onCreate);
@@ -85,7 +92,7 @@ function calendarThat({
         }),
     }),
   );
-  return { layer, created, removed };
+  return { layer, created, targets, removed };
 }
 
 type Calendar = ReturnType<typeof calendarThat>;
@@ -125,8 +132,13 @@ async function bookEvent({ floating = false } = {}) {
       userId,
       spaceId,
       title: "Team offsite",
-      start: fromNow({ days: 1, startOfHour: true }),
-      end: fromNow({ days: 2, startOfHour: true }),
+      // A floating time is stored as its wall clock, read as UTC.
+      start: floating
+        ? new Date("2027-07-01T09:00:00Z")
+        : fromNow({ days: 1, startOfHour: true }),
+      end: floating
+        ? new Date("2027-07-01T10:00:00Z")
+        : fromNow({ days: 2, startOfHour: true }),
       timeZone: floating ? null : "Europe/London",
       hideAttendees: true,
       invites: { createMany: { data: invites } },
@@ -182,6 +194,10 @@ test("Google invites only the guests the host chose, and Rallly emails nobody", 
   ).toEqual({ status: "created", guestCount: 2 });
 
   expect(calendar.created).toHaveLength(1);
+  expect(calendar.targets[0]).toMatchObject({
+    providerAccountId: "account",
+    calendarId: "calendar",
+  });
   expect(calendar.created[0].guests.map((guest) => guest.name).sort()).toEqual([
     "ada",
     "grace",
@@ -303,7 +319,12 @@ test("a floating time keeps the zone it was booked in", async () => {
   const { scheduledEventId } = await bookEvent({ floating: true });
   const calendar = calendarThat();
   await run(createCalendarEntry({ scheduledEventId }), calendar);
-  expect(calendar.created[0].timeZone).toBe("Europe/Malta");
+  expect(calendar.created[0]).toMatchObject({
+    timeZone: "Europe/Malta",
+    // Two hours ahead of UTC in July.
+    start: new Date("2027-07-01T07:00:00Z"),
+    end: new Date("2027-07-01T08:00:00Z"),
+  });
 });
 
 test("canceling removes the event once", async () => {
@@ -474,6 +495,38 @@ test("with calendar events turned off, Rallly sends the invites that were waitin
     notifyGuests: false,
   });
   expect(await queuedSubjects(scheduledEventId)).toHaveLength(guestUids.length);
+});
+
+test("a poll handed over since the booking stays out of the previous owner's calendar", async () => {
+  const { scheduledEventId, guestUids } = await bookEvent();
+  const newOwner = await createUserInDb({
+    email: `calendar-entries-new-owner-${nanoid()}@example.com`,
+    name: "New Owner",
+  });
+  try {
+    await prisma.poll.create({
+      data: {
+        id: nanoid(),
+        title: "Team offsite",
+        userId: newOwner.id,
+        spaceId,
+        scheduledEventId,
+        status: "scheduled",
+      },
+    });
+    const calendar = calendarThat();
+    await run(createCalendarEntry({ scheduledEventId }), calendar);
+
+    expect(calendar.created).toHaveLength(0);
+    expect(await getEntry(scheduledEventId)).toMatchObject({
+      status: "failed",
+    });
+    expect(await queuedSubjects(scheduledEventId)).toHaveLength(
+      guestUids.length,
+    );
+  } finally {
+    await prisma.user.delete({ where: { id: newOwner.id } });
+  }
 });
 
 test("an event already canceled is not created", async () => {

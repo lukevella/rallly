@@ -107,7 +107,7 @@ export async function getCalendarEntryForCreate(scheduledEventId: string) {
             where: { onGuestList: true },
             select: { uid: true, inviteeName: true, inviteeEmail: true },
           },
-          polls: { select: { id: true }, take: 1 },
+          polls: { select: { id: true, userId: true }, take: 1 },
           space: {
             select: {
               tier: true,
