@@ -267,18 +267,12 @@ export const PollSettingsForm = ({
             }}
           />
         </FieldGroup>
-        {/* Plan gated settings share one Pro label on the section instead of
-          a badge per row. Each switch still opens the pay wall on a free
-          space, so the controls stay enabled. The divider sits on a wrapper
-          because a legend cuts into its own fieldset's border. */}
+        {/* The divider sits on a wrapper because a legend cuts into its own
+          fieldset's border. */}
         <div className="border-t pt-4">
           <FieldSet className="gap-0">
-            <FieldLegend
-              variant="label"
-              className="mb-4 flex items-center gap-2"
-            >
+            <FieldLegend variant="label" className="mb-4">
               <Trans i18nKey="pollSettingsAdvanced" defaults="Advanced" />
-              {isFree ? <ProBadge /> : null}
             </FieldLegend>
             <FieldGroup variant="divided">
               <FormField
@@ -336,10 +330,16 @@ export const PollSettingsForm = ({
                             {resultsVisibilityLabels.always}
                           </SelectItem>
                           <SelectItem value="afterResponse">
-                            {resultsVisibilityLabels.afterResponse}
+                            <span className="flex items-center gap-2">
+                              {resultsVisibilityLabels.afterResponse}
+                              {isFree ? <ProBadge /> : null}
+                            </span>
                           </SelectItem>
                           <SelectItem value="never">
-                            {resultsVisibilityLabels.never}
+                            <span className="flex items-center gap-2">
+                              {resultsVisibilityLabels.never}
+                              {isFree ? <ProBadge /> : null}
+                            </span>
                           </SelectItem>
                         </SelectContent>
                       </Select>
@@ -362,6 +362,7 @@ export const PollSettingsForm = ({
                             i18nKey="hideParticipantsTitle"
                             defaults="Hide participant list"
                           />
+                          {isFree ? <ProBadge /> : null}
                         </FieldLabel>
                         <FieldDescription>
                           <Trans
