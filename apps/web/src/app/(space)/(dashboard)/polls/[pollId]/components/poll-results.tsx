@@ -126,8 +126,8 @@ function PollResultsContent({
   contactGroups: ParticipantContactGroups | null;
   /** The poll's times float: shown as entered, not converted. */
   floating: boolean;
-  /** Whether a date can still be picked: not once the poll is scheduled. */
   calendar: PollCalendar;
+  /** Whether a date can still be picked: not once the poll is scheduled. */
   canPick: boolean;
   /** The view the host last picked; the URL's `view` overrides it. */
   savedView: View;

@@ -2125,11 +2125,11 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
     scheduleWebhookDispatch({ pollId });
   }
 
-  const calendarRemoval = canceledEventId
-    ? yield* removeCalendarEntryAfterCancel({
-        scheduledEventId: canceledEventId,
-      })
-    : ("none" as const);
+  if (canceledEventId) {
+    yield* removeCalendarEntryAfterCancel({
+      scheduledEventId: canceledEventId,
+    });
+  }
 
   // The reopen has committed, so a failed send is reported, not thrown.
   let notificationsFailed = false;
@@ -2159,12 +2159,7 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
     };
   }
 
-  return {
-    ok: true as const,
-    canceledEventId,
-    notificationsFailed,
-    calendarRemoval,
-  };
+  return { ok: true as const, canceledEventId, notificationsFailed };
 });
 
 /**

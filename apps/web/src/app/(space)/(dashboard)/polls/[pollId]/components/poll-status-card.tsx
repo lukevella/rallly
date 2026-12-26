@@ -11,19 +11,15 @@ import {
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
-  AlertTriangleIcon,
   CalendarCheckIcon,
   ExternalLinkIcon,
   LockIcon,
   PlayIcon,
 } from "lucide-react";
 import type React from "react";
-import { Link } from "@/components/link";
-import GoogleCalendarIcon from "@/features/calendars/assets/google-calendar.svg";
 import { AddToCalendarButton } from "@/features/calendars/components/add-to-calendar-button";
 import { reopenPollAction } from "@/features/poll/actions";
 import { PollTimesScope, usePoll } from "@/features/poll/client";
-import { CalendarEventFailedText } from "@/features/poll/components/calendar-event-failed-text";
 import {
   CopyInviteLinkButton,
   InvitePageCard,
@@ -34,7 +30,6 @@ import {
   showOpenPollLimit,
 } from "@/features/poll/limit/client";
 import type { PollStatus } from "@/features/poll/schema";
-import type { PollCalendar } from "@/features/poll/types";
 import { pollEventProperties } from "@/features/poll/utils";
 import { Trans } from "@/i18n/client";
 import { useDateTime } from "@/lib/datetime/client";
@@ -48,7 +43,6 @@ export function PollStatusCard({
   inviteLink,
   event,
   floating,
-  calendar,
   showInviteLink = true,
   preview,
   details,
@@ -59,7 +53,6 @@ export function PollStatusCard({
   event: { id: string; start: Date; duration: number } | null;
   /** Times stored as UTC wall time: an all-day event or a floating poll. */
   floating: boolean;
-  calendar: PollCalendar;
   /** Off where only the closed or scheduled alert belongs, as on Results. */
   showInviteLink?: boolean;
   /** A thumbnail of the invite page, beside the link from lg. */
@@ -68,8 +61,6 @@ export function PollStatusCard({
   details?: React.ReactNode;
 }) {
   const alert = status === "closed" || (status === "scheduled" && event);
-  const googleCalendarUrl =
-    calendar.event?.status === "created" ? calendar.event.url : null;
   // Nothing to show takes no space, so it never adds a gap above the page.
   if (!alert && !showInviteLink) {
     return null;
@@ -112,62 +103,11 @@ export function PollStatusCard({
               i18nKey="pollStatusAlertScheduledDescription"
               defaults="Participants can no longer change their responses."
             />
-            {googleCalendarUrl ? (
-              <>
-                {" "}
-                <Trans
-                  i18nKey="googleCalendarOneWay"
-                  defaults="Changes you make in Google Calendar don't appear in Rallly."
-                />
-              </>
-            ) : null}
           </AlertDescription>
           <AlertAction className="flex gap-2">
             <ReopenScheduledButton pollId={pollId} eventId={event.id} />
-            {googleCalendarUrl ? (
-              <a
-                href={googleCalendarUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonVariants()}
-              >
-                <GoogleCalendarIcon
-                  data-icon="inline-start"
-                  aria-hidden="true"
-                />
-                <Trans
-                  i18nKey="openInGoogleCalendar"
-                  defaults="Open in Google Calendar"
-                />
-              </a>
-            ) : (
-              <AddToCalendarButton eventId={event.id} />
-            )}
+            <AddToCalendarButton eventId={event.id} />
           </AlertAction>
-        </Alert>
-      ) : null}
-      {status === "scheduled" && calendar.event?.status === "failed" ? (
-        <Alert variant="warning" className={alertBleedClassName}>
-          <AlertTriangleIcon aria-hidden="true" />
-          <AlertTitle>
-            <Trans
-              i18nKey="calendarEventFailedTitle"
-              defaults="Not in Google Calendar"
-            />
-          </AlertTitle>
-          <AlertDescription>
-            <CalendarEventFailedText calendar={calendar} />
-          </AlertDescription>
-          {calendar.isOwner && calendar.event.accessRevoked ? (
-            <AlertAction>
-              <Link href="/settings/calendars" className={buttonVariants()}>
-                <Trans
-                  i18nKey="reconnectGoogleCalendar"
-                  defaults="Reconnect Google Calendar"
-                />
-              </Link>
-            </AlertAction>
-          ) : null}
         </Alert>
       ) : null}
       {showInviteLink ? (

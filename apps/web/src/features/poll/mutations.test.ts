@@ -356,7 +356,6 @@ describe("reopenPoll", () => {
       ok: true,
       canceledEventId: "event-1",
       notificationsFailed: false,
-      calendarRemoval: "none",
     });
     expect(mockEventUpdateMany).toHaveBeenCalledExactlyOnceWith({
       where: { id: "event-1", status: { not: "canceled" } },

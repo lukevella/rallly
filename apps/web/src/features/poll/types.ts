@@ -75,7 +75,7 @@ export type PollComment = {
   createdAt: Date;
 };
 
-/** What finalizing does, or did, in the poll owner's Google Calendar. */
+/** What finalizing can do in the poll owner's Google Calendar. */
 export type PollCalendar = {
   isOwner: boolean;
   /** The owner has a default calendar that finalizing can add the event to. */
@@ -86,9 +86,4 @@ export type PollCalendar = {
   defaultCalendarId: string | null;
   /** Participants are invited. Off where the space sends its own emails. */
   sendsInvites: boolean;
-  /** The scheduled event. Null when it was never meant to be there. */
-  event:
-    | { status: "created"; url: string | null }
-    | { status: "failed"; accessRevoked: boolean }
-    | null;
 };

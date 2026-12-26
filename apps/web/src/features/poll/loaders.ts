@@ -18,7 +18,7 @@ import {
   canUserManagePoll,
   getLastOpenPollActivityAt,
   getPoll,
-  getPollCalendarState,
+  getPollSpaceEmailSettings,
   getPollStatusCounts,
   getPolls,
   getPollWithAvailability,
@@ -298,40 +298,29 @@ export const loadPollConferencingOptions = cache(async (pollId: string) => {
   return loadConferencingOptions({ userId: host?.id ?? null });
 });
 
-/**
- * What finalizing does, or did, in the poll owner's Google Calendar. The link
- * to the event is only for the owner: nobody else can open it.
- */
+/** What finalizing can do in the poll owner's Google Calendar. */
 export const loadPollCalendar = cache(
   async (pollId: string): Promise<PollCalendar> => {
     const { poll, user } = await loadManagedPoll(pollId);
-    const state = await getPollCalendarState({ pollId });
-    const entry = state?.scheduledEvent?.calendarEntry;
-    // A poll can change hands, but its event stays in the calendar it is in.
-    const isOwner = (entry?.userId ?? poll.userId) === user.id;
-    const destination =
-      state?.userId && state.status !== "scheduled"
-        ? await getCalendarDestination({ userId: state.userId })
-        : null;
-    // Only the owner sees the names of their calendars.
-    const { accounts, defaultCalendarId } =
-      isOwner && state?.status !== "scheduled"
-        ? await loadEventCalendars()
-        : { accounts: [], defaultCalendarId: null };
+    const isOwner = poll.userId === user.id;
+    const canFinalize = poll.status !== "scheduled";
+    const [space, destination, { accounts, defaultCalendarId }] =
+      await Promise.all([
+        getPollSpaceEmailSettings({ pollId }),
+        canFinalize && poll.userId
+          ? getCalendarDestination({ userId: poll.userId })
+          : null,
+        // Only the owner sees the names of their calendars.
+        canFinalize && isOwner
+          ? loadEventCalendars()
+          : { accounts: [], defaultCalendarId: null },
+      ]);
     return {
       isOwner,
       hasDefault: destination !== null,
       accounts,
       defaultCalendarId,
-      sendsInvites: sendsParticipantEmails(state?.space),
-      event: entry?.failureReason
-        ? {
-            status: "failed",
-            accessRevoked: entry.failureReason === "access_revoked",
-          }
-        : entry?.status === "created"
-          ? { status: "created", url: isOwner ? entry.url : null }
-          : null,
+      sendsInvites: sendsParticipantEmails(space),
     };
   },
 );

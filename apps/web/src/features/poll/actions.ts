@@ -448,7 +448,6 @@ export const reopenPollAction = authActionClient
     return {
       ok: true as const,
       notificationsFailed: result.notificationsFailed,
-      calendarRemoval: result.calendarRemoval,
     };
   });
 

@@ -655,28 +655,17 @@ export async function getResponsesByEmail({
   });
 }
 
-/** What the poll's event does in its owner's calendar. */
-export function getPollCalendarState({ pollId }: { pollId: string }) {
-  return prisma.poll.findUnique({
+/** Whether the poll's space sends its own participant emails. */
+export async function getPollSpaceEmailSettings({
+  pollId,
+}: {
+  pollId: string;
+}) {
+  const poll = await prisma.poll.findUnique({
     where: { id: pollId },
-    select: {
-      status: true,
-      userId: true,
-      space: { select: { selfManagedParticipantEmails: true } },
-      scheduledEvent: {
-        select: {
-          calendarEntry: {
-            select: {
-              userId: true,
-              status: true,
-              url: true,
-              failureReason: true,
-            },
-          },
-        },
-      },
-    },
+    select: { space: { select: { selfManagedParticipantEmails: true } } },
   });
+  return poll?.space ?? null;
 }
 
 /** The response an emailed link may edit: a token names exactly one row. */

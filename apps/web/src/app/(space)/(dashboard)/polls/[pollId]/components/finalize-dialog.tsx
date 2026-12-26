@@ -30,7 +30,6 @@ import { PayWallDialog } from "@/features/billing/components/pay-wall-dialog";
 import { CalendarSelect } from "@/features/calendars/components/calendar-select";
 import { bookPollAction } from "@/features/poll/actions";
 import { useParticipants, usePoll } from "@/features/poll/client";
-import { CalendarEventFailedText } from "@/features/poll/components/calendar-event-failed-text";
 import type { NotifyMode } from "@/features/poll/components/finalize-poll-dialog";
 import {
   NotifyField,
@@ -109,6 +108,7 @@ function FinalizeContent({
   onDone: () => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const poll = usePoll();
   const { participants } = useParticipants();
   // The pay wall nests inside the dialog so it stacks above it.
@@ -148,9 +148,26 @@ function FinalizeContent({
     !poll.hideParticipants &&
     poll.resultsVisibility !== "never";
   const [skippedNotifications, setSkippedNotifications] = React.useState(0);
-  const [calendarEvent, setCalendarEvent] = React.useState<
-    "created" | "failed" | null
-  >(null);
+
+  // Plain strings: the toaster sits outside the translation providers.
+  const showCalendarError = () =>
+    toast.warning(
+      calendar.isOwner
+        ? t("calendarEventFailed", {
+            defaultValue: "The event couldn't be added to your Google Calendar",
+          })
+        : t("calendarEventFailedOwner", {
+            defaultValue:
+              "The event couldn't be added to the poll owner's Google Calendar",
+          }),
+      {
+        description: googleSendsInvites
+          ? t("calendarEventFailedInvites", {
+              defaultValue: "Rallly will email the invites instead.",
+            })
+          : undefined,
+      },
+    );
 
   const showFinalizeError = () =>
     toast.error(
@@ -177,7 +194,9 @@ function FinalizeContent({
         return;
       }
       setSkippedNotifications(data.skippedNotifications);
-      setCalendarEvent(data.calendarEvent);
+      if (data.calendarEvent === "failed") {
+        showCalendarError();
+      }
       onDone();
     } catch (error) {
       const code = isActionFailedError(error) ? error.serverError : undefined;
@@ -216,31 +235,8 @@ function FinalizeContent({
             <DialogDescription>
               <PickedDateText option={option} />
             </DialogDescription>
-            {calendarEvent === "created" ? (
-              <DialogDescription>
-                {calendar.isOwner ? (
-                  <Trans
-                    i18nKey="finalizeCalendarCreated"
-                    defaults="The event is in your Google Calendar."
-                  />
-                ) : (
-                  <Trans
-                    i18nKey="finalizeCalendarCreatedOwner"
-                    defaults="The event is in the poll owner's Google Calendar."
-                  />
-                )}
-              </DialogDescription>
-            ) : null}
           </DialogHeader>
         </div>
-        {calendarEvent === "failed" ? (
-          <Alert variant="warning">
-            <AlertTriangleIcon />
-            <AlertDescription>
-              <CalendarEventFailedText calendar={calendar} />
-            </AlertDescription>
-          </Alert>
-        ) : null}
         {skippedNotifications > 0 ? (
           <Alert variant="warning">
             <AlertTriangleIcon />

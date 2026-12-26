@@ -61,7 +61,6 @@ export default async function Page({
         inviteLink={poll.inviteLink}
         event={poll.event}
         floating={poll.floating}
-        calendar={calendar}
         showInviteLink={false}
       />
       <PollResults
