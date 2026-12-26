@@ -126,8 +126,8 @@ model RescheduledEventDate {
 model ScheduledEventInvite {
   id               String                     @id @default(cuid())
   uid              String                     @unique
-  /// Per registration link: grants access to this registration without a session. App minted at creation, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet), never a DB default so a code path that forgets to mint is caught. Rows that predate minting were backfilled with gen_random_uuid() hex. Nullable for one release: the code running while the migration applies still inserts rows without one
-  token            String?                    @unique
+  /// Per registration link: grants access to this registration without a session. App minted at creation, CSPRNG alphanumeric ≥32 chars (nanoid customAlphabet), never a DB default so a code path that forgets to mint is caught. Rows that predate minting were backfilled with gen_random_uuid() hex
+  token            String                     @unique
   scheduledEventId String                     @map("scheduled_event_id")
   inviteeName      String                     @map("invitee_name")
   inviteeEmail     String                     @map("invitee_email") @db.Citext

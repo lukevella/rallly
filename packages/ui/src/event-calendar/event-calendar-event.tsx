@@ -9,12 +9,7 @@ import { addDays, format } from "date-fns";
 import type { CSSProperties, ReactNode } from "react";
 import { createContext, useContext, useMemo } from "react";
 import { cn } from "../lib/utils";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "../tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
 import {
   useEventCalendar,
   useEventCalendarSelector,
@@ -536,17 +531,15 @@ function EventCalendarEvent<TData = unknown>({
       value={{ occurrence, segment, isDragging, isSelected }}
     >
       {tooltipOn ? (
-        <TooltipProvider delay={tooltipOpts?.delay ?? 600}>
-          <Tooltip>
-            <TooltipTrigger render={chip} />
-            <TooltipContent
-              side={tooltipOpts?.side ?? "top"}
-              className={viewConfig.classNames?.eventTooltip}
-            >
-              {tooltipContent}
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        <Tooltip delay={tooltipOpts?.delay ?? 600}>
+          <TooltipTrigger render={chip} />
+          <TooltipContent
+            side={tooltipOpts?.side ?? "top"}
+            className={viewConfig.classNames?.eventTooltip}
+          >
+            {tooltipContent}
+          </TooltipContent>
+        </Tooltip>
       ) : (
         chip
       )}

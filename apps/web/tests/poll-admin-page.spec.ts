@@ -107,7 +107,9 @@ test.describe("poll admin page", () => {
     // list shows the month and day apart, so the pick button names the date.
     const pickBest = page.getByRole("button", { name: /^Pick .*September 10/ });
     await expect(pickBest).toBeVisible();
-    await expect(page.getByText("Best date", { exact: true })).toHaveCount(1);
+    await expect(
+      page.getByRole("button", { name: "Best date", exact: true }),
+    ).toHaveCount(1);
 
     await pickBest.click();
     const dialog = page.getByRole("dialog");

@@ -938,7 +938,9 @@ test.describe("Email invites", () => {
     await newPollPage.create({ name: `${POLL_TITLE} Free` });
 
     const tile = page.getByRole("button", { name: /^Invite by email/ }).first();
-    await expect(tile.getByText("Unlock with Rallly Pro")).not.toBeAttached();
+    await expect(
+      tile.getByRole("img", { name: "Unlock with Rallly Pro" }),
+    ).not.toBeAttached();
     await tile.click();
     const dialog = page.getByRole("dialog", { name: "Invite by email" });
     await expect(dialog.getByText("10 invites left")).toBeVisible();

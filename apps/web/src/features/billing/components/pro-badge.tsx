@@ -4,25 +4,25 @@ import { cn } from "@rallly/ui";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import { LockIcon } from "lucide-react";
 
-import { Trans } from "@/i18n/client";
+import { useTranslation } from "@/i18n/client";
 
-/** Marks a feature the space unlocks by upgrading to Pro. */
+/**
+ * Marks a feature the space unlocks by upgrading to Pro. An image rather than
+ * a button, because it also sits inside menu items, labels and buttons.
+ */
 export const ProBadge = ({ className }: { className?: string }) => {
-  const label = (
-    <Trans i18nKey="proBadgeUnlock" defaults="Unlock with Rallly Pro" />
-  );
+  const { t } = useTranslation();
+  const label = t("proBadgeUnlock", { defaultValue: "Unlock with Rallly Pro" });
   return (
-    <Tooltip>
+    <Tooltip delay={0}>
       <TooltipTrigger
-        delay={0}
-        render={<span />}
+        render={<span role="img" aria-label={label} />}
         className={cn(
           "inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary",
           className,
         )}
       >
         <LockIcon aria-hidden="true" className="size-3 text-current" />
-        <span className="sr-only">{label}</span>
       </TooltipTrigger>
       <TooltipContent side="top">{label}</TooltipContent>
     </Tooltip>

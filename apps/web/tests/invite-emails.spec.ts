@@ -81,6 +81,7 @@ async function seed({
           data: [
             {
               uid: QUEUED_INVITE_UID,
+              token: "invite-email-queued",
               inviteeName: "Queued Invitee",
               inviteeEmail: "invite-queued@example.com",
               inviteeTimeZone: "America/New_York",
@@ -89,6 +90,7 @@ async function seed({
             },
             {
               uid: "invite-email-not-queued",
+              token: "invite-email-not-queued",
               inviteeName: "Not Queued Invitee",
               inviteeEmail: "invite-not-queued@example.com",
               status: "accepted",

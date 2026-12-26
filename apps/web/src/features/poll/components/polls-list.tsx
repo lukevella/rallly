@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@rallly/ui";
-import { Badge } from "@rallly/ui/badge";
+import { badgeVariants } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
@@ -88,20 +88,18 @@ function PollTitleLink({
         {title}
       </HoverPrefetchLink>
       {status === "closed" && closedReason === "auto" && (
-        <Tooltip>
+        <Tooltip toggleable>
           <TooltipTrigger
-            render={
-              <Badge
-                size="sm"
-                className="relative z-10 hidden shrink-0 cursor-help sm:inline-flex"
-              >
-                <Trans
-                  i18nKey="pollAutoClosedBadge"
-                  defaults="Automatically closed"
-                />
-              </Badge>
-            }
-          />
+            className={cn(
+              badgeVariants({ size: "sm" }),
+              "relative z-10 hidden shrink-0 cursor-help sm:inline-flex",
+            )}
+          >
+            <Trans
+              i18nKey="pollAutoClosedBadge"
+              defaults="Automatically closed"
+            />
+          </TooltipTrigger>
           <TooltipContent>
             <Trans
               i18nKey="pollAutoClosedTooltip"
