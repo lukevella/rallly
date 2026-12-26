@@ -39,13 +39,13 @@ function PasswordSetupAlertInner() {
             <AlertTitle>
               <Trans
                 i18nKey="setupPasswordAlertTitle"
-                defaults="Log in without an email code"
+                defaults="Log in faster"
               />
             </AlertTitle>
             <AlertDescription>
               <Trans
                 i18nKey="setupPasswordAlertDesc"
-                defaults="Set up a password so you don't have to wait for a code each time you log in."
+                defaults="Use a password instead of waiting for an email code."
               />
             </AlertDescription>
             <AlertAction>
