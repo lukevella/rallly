@@ -273,7 +273,7 @@ export type SchedulePollResult =
       /**
        * Whether the event was created in the owner's calendar. When it
        * failed, Rallly emailed the invites itself. Null when the owner has no
-       * calendar to create it in.
+       * calendar to create it in, or it was not to be added to one.
        */
       calendarEvent: "created" | "failed" | null;
     }
@@ -308,6 +308,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     userId,
     notify,
     showGuestList = false,
+    calendarId,
     notifyOrganizer = true,
     spaceId: scopeSpaceId,
     source,
@@ -318,6 +319,11 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     notify: ScheduleNotify;
     /** Lets the guests see each other. A poll that hides its participants wins. */
     showGuestList?: boolean;
+    /**
+     * The owner's calendar to add the event to, null for none. Their default
+     * when left out. Only the owner may name one.
+     */
+    calendarId?: string | null;
     /** Whether the organizer gets the "Date booked" email. API callers may opt out. */
     notifyOrganizer?: boolean;
     /** Restricts the poll to a space, for callers whose proof is the space (API keys). */
@@ -433,9 +439,17 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       pollId: poll.id,
     });
 
-    const calendarDestination = yield* fromPrisma(() =>
-      getCalendarDestination({ userId: host.id }),
-    );
+    const mayUseCalendar =
+      calendarId === undefined || (calendarId !== null && userId === host.id);
+    const calendarDestination = mayUseCalendar
+      ? yield* fromPrisma(() =>
+          getCalendarDestination({ userId: host.id, calendarId }),
+        )
+      : null;
+    // Disconnected since the page loaded, say. The booking goes ahead and
+    // Rallly sends the invites, as when the provider refuses the event.
+    const isCalendarUnavailable =
+      typeof calendarId === "string" && !calendarDestination;
 
     // A floating time is read as the host's wall clock: the meeting and the
     // host's calendar copy must name the same instant, so both are anchored
@@ -862,7 +876,11 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
           notify_budget_skipped_count: budget.skipped,
           guest_list_available: guestListAvailable,
           guest_list_shown: guestListAvailable && !scheduledEvent.hideAttendees,
-          calendar_event: calendarEntry?.status ?? "not_connected",
+          calendar_event: isCalendarUnavailable
+            ? "failed"
+            : calendarId === null
+              ? "not_added"
+              : (calendarEntry?.status ?? "not_connected"),
           ...summarizeNotifySelection({
             participants,
             optionId,
@@ -906,8 +924,9 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       notifyParticipantIds,
       skippedNotifications: budget.skipped,
       participantCount: participants.length,
-      calendarEvent:
-        calendarEntry && calendarEntry.status !== "none"
+      calendarEvent: isCalendarUnavailable
+        ? "failed"
+        : calendarEntry && calendarEntry.status !== "none"
           ? calendarEntry.status
           : null,
     };

@@ -112,25 +112,25 @@ test.describe("poll admin page", () => {
     await pickBest.click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Notify participants" }),
+      dialog.getByRole("heading", { name: "Invites" }),
     ).toBeVisible();
 
     // Emailing everyone is the default; the list shows only for specific
     // participants and starts empty. Carol has no email to send to.
     const notifyMode = dialog.getByRole("combobox", {
-      name: "Notify participants",
+      name: "Invites",
     });
-    await expect(notifyMode).toContainText("Email all participants");
+    await expect(notifyMode).toContainText("Invite all participants");
     await expect(dialog.getByLabel("Alice")).toHaveCount(0);
     await notifyMode.click();
     await page
-      .getByRole("option", { name: "Email specific participants…" })
+      .getByRole("option", { name: "Invite specific participants…" })
       .click();
     await expect(dialog.getByLabel("Carol")).toBeDisabled();
     await dialog.getByLabel("Alice").check();
 
     await dialog
-      .getByRole("button", { name: "Finalize and notify 1 participant" })
+      .getByRole("button", { name: "Finalize and invite 1 participant" })
       .click();
     await expect(dialog.getByText("Date scheduled")).toBeVisible();
 
@@ -202,7 +202,7 @@ test.describe("poll admin page", () => {
     await page.getByRole("button", { name: /^Pick .*September 10/ }).click();
     const dialog = page.getByRole("dialog");
     await dialog
-      .getByRole("button", { name: "Finalize and notify 1 participant" })
+      .getByRole("button", { name: "Finalize and invite 1 participant" })
       .click();
     await expect(dialog.getByText("Date scheduled")).toBeVisible();
 

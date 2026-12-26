@@ -408,17 +408,19 @@ export function NotifyField({
   const items: Record<NotifyMode, React.ReactNode> = {
     all: (
       <Trans
-        i18nKey="finalizeEmailAllParticipants"
-        defaults="Email all participants"
+        i18nKey="finalizeInviteAllParticipants"
+        defaults="Invite all participants"
       />
     ),
     selected: (
       <Trans
-        i18nKey="finalizeEmailSpecificParticipants"
-        defaults="Email specific participants…"
+        i18nKey="finalizeInviteSpecificParticipants"
+        defaults="Invite specific participants…"
       />
     ),
-    none: <Trans i18nKey="finalizeEmailNoOne" defaults="Don't email anyone" />,
+    none: (
+      <Trans i18nKey="finalizeInviteNoOne" defaults="Don't invite anyone" />
+    ),
   };
   return (
     <div className="flex flex-col gap-3">
@@ -440,9 +442,7 @@ export function NotifyField({
       >
         <SelectTrigger
           className="w-full"
-          aria-label={t("notifyParticipants", {
-            defaultValue: "Notify participants",
-          })}
+          aria-label={t("finalizeInvites", { defaultValue: "Invites" })}
         >
           <SelectValue />
         </SelectTrigger>
@@ -459,8 +459,8 @@ export function NotifyField({
           <AlertTriangleIcon />
           <AlertDescription>
             <Trans
-              i18nKey="finalizeNotifyMissingEmails"
-              defaults="{count, plural, one {# participant has no email and won't be notified.} other {# participants have no email and won't be notified.}}"
+              i18nKey="finalizeInviteMissingEmails"
+              defaults="{count, plural, one {# participant has no email and won't be invited.} other {# participants have no email and won't be invited.}}"
               values={{ count: withoutEmailCount }}
             />
           </AlertDescription>

@@ -2,53 +2,55 @@ import "server-only";
 
 import { prisma } from "@rallly/database";
 import { isCalendarEventsEnabled } from "@/features/calendars/constants";
-import { canCreateCalendarEvents, isOwnedCalendar } from "../utils";
+import { canCreateEventsIn } from "../utils";
 import { CALENDAR_ENTRY_CLAIM_TIMEOUT_MS } from "./constants";
 
+const destinationSelect = {
+  providerCalendarId: true,
+  timeZone: true,
+  isDeleted: true,
+  isWritable: true,
+  providerData: true,
+  calendarConnection: {
+    select: {
+      userId: true,
+      provider: true,
+      providerAccountId: true,
+      credential: { select: { scopes: true } },
+    },
+  },
+} as const;
+
 /**
- * The calendar a user's events are created in: their default one. Null when
- * they have none, or Rallly may not create events in it.
+ * The calendar to create a user's event in: the given one, or their default.
+ * Null when there is none, it isn't theirs, or Rallly may not create events
+ * in it.
  */
-export async function getCalendarDestination({ userId }: { userId: string }) {
+export async function getCalendarDestination({
+  userId,
+  calendarId,
+}: {
+  userId: string;
+  calendarId?: string;
+}) {
   if (!isCalendarEventsEnabled) {
     return null;
   }
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      defaultDestinationCalendar: {
-        select: {
-          providerCalendarId: true,
-          timeZone: true,
-          isDeleted: true,
-          isWritable: true,
-          providerData: true,
-          calendarConnection: {
-            select: {
-              userId: true,
-              provider: true,
-              providerAccountId: true,
-              credential: { select: { scopes: true } },
-            },
-          },
-        },
-      },
-    },
-  });
-  const calendar = user?.defaultDestinationCalendar;
-  if (!calendar || calendar.isDeleted || !isOwnedCalendar(calendar)) {
+  const calendar = calendarId
+    ? await prisma.providerCalendar.findUnique({
+        where: { id: calendarId },
+        select: destinationSelect,
+      })
+    : (
+        await prisma.user.findUnique({
+          where: { id: userId },
+          select: { defaultDestinationCalendar: { select: destinationSelect } },
+        })
+      )?.defaultDestinationCalendar;
+  if (!calendar || !canCreateEventsIn({ calendar, userId })) {
     return null;
   }
-  const { credential, ...connection } = calendar.calendarConnection;
-  if (
-    connection.userId !== userId ||
-    !canCreateCalendarEvents({
-      provider: connection.provider,
-      scopes: credential.scopes,
-    })
-  ) {
-    return null;
-  }
+  const connection = calendar.calendarConnection;
   return {
     provider: connection.provider,
     providerAccountId: connection.providerAccountId,

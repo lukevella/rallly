@@ -1,3 +1,4 @@
+import type { CalendarAccount } from "@/features/calendars/types";
 import type { PollConferencing } from "@/features/conferencing/schema";
 import type { VoteType } from "@/features/poll/constants";
 import type {
@@ -77,8 +78,12 @@ export type PollComment = {
 /** What finalizing does, or did, in the poll owner's Google Calendar. */
 export type PollCalendar = {
   isOwner: boolean;
-  /** Finalizing creates the event there. */
-  createsEvent: boolean;
+  /** The owner has a default calendar that finalizing can add the event to. */
+  hasDefault: boolean;
+  /** The calendars to pick from. Empty for anyone but the owner. */
+  accounts: CalendarAccount[];
+  /** The one picked to begin with. Null for anyone but the owner. */
+  defaultCalendarId: string | null;
   /** Participants are invited. Off where the space sends its own emails. */
   sendsInvites: boolean;
   /** The scheduled event. Null when it was never meant to be there. */

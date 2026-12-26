@@ -14,19 +14,25 @@ import {
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@rallly/ui/select";
 import { toast } from "@rallly/ui/sonner";
 import { SuccessCheck, SuccessCheckIcon } from "@rallly/ui/success-check";
 import { AlertTriangleIcon } from "lucide-react";
 import React from "react";
 import { primePayWall, usePayWallStore } from "@/features/billing/client";
 import { PayWallDialog } from "@/features/billing/components/pay-wall-dialog";
-import GoogleCalendarIcon from "@/features/calendars/assets/google-calendar.svg";
+import { CalendarSelect } from "@/features/calendars/components/calendar-select";
 import { bookPollAction } from "@/features/poll/actions";
 import { useParticipants, usePoll } from "@/features/poll/client";
 import { CalendarEventFailedText } from "@/features/poll/components/calendar-event-failed-text";
 import type { NotifyMode } from "@/features/poll/components/finalize-poll-dialog";
 import {
-  DetailRow,
   NotifyField,
   PickedDateText,
   SummaryStep,
@@ -38,12 +44,16 @@ import {
   pollEventProperties,
   rankOptionsByPopularity,
 } from "@/features/poll/utils";
-import { Trans } from "@/i18n/client";
+import { Trans, useTranslation } from "@/i18n/client";
 import { isActionFailedError, useSafeAction } from "@/lib/safe-action/client";
+
+// Stands for the owner's default calendar where someone else finalizes, who
+// doesn't get to see which one it is.
+const OWNER_DEFAULT = "owner-default";
 
 /**
  * Finalizes the poll on a date already picked: a summary of what the event
- * carries, then who to notify.
+ * carries, then the calendar to add it to and who to invite.
  */
 export function FinalizeDialog({
   optionId,
@@ -117,12 +127,23 @@ function FinalizeContent({
     mode: notifyMode,
     selectedIds: notifyIds,
   });
+  const canPickCalendar = calendar.isOwner
+    ? calendar.accounts.length > 0
+    : calendar.hasDefault;
+  const [calendarId, setCalendarId] = React.useState(
+    calendar.isOwner
+      ? calendar.defaultCalendarId
+      : calendar.hasDefault
+        ? OWNER_DEFAULT
+        : null,
+  );
+  const googleSendsInvites =
+    calendarId !== null && calendar.sendsInvites && notifyRequest.count > 0;
   const [showGuestList, setShowGuestList] = React.useState(false);
   // One guest has no one else to see, and a poll that hides its participants
   // never shows them to each other here either.
   const canShowGuestList =
-    calendar.createsEvent &&
-    calendar.sendsInvites &&
+    googleSendsInvites &&
     notifyRequest.count >= 2 &&
     !poll.hideParticipants &&
     poll.resultsVisibility !== "never";
@@ -147,6 +168,7 @@ function FinalizeContent({
     optionId: string;
     notify: typeof notifyRequest.notify;
     showGuestList: boolean;
+    calendarId: string | null | undefined;
   }) => {
     try {
       const data = await finalize.executeOrThrow(input);
@@ -255,34 +277,23 @@ function FinalizeContent({
         </h3>
         <div className="grid gap-4 rounded-xl border border-card-border bg-card p-4">
           <SummaryStep option={option} showPendingLink />
-          {calendar.createsEvent ? (
-            <DetailRow icon={<GoogleCalendarIcon aria-hidden="true" />}>
-              {calendar.isOwner ? (
-                <Trans
-                  i18nKey="finalizeCalendarDestination"
-                  defaults="Added to your Google Calendar"
-                />
-              ) : (
-                <Trans
-                  i18nKey="finalizeCalendarDestinationOwner"
-                  defaults="Added to the poll owner's Google Calendar"
-                />
-              )}
-              {calendar.sendsInvites ? (
-                <div className="text-muted-foreground">
-                  <Trans
-                    i18nKey="finalizeCalendarSendsInvites"
-                    defaults="Google sends the invites to the participants you notify."
-                  />
-                </div>
-              ) : null}
-            </DetailRow>
-          ) : null}
         </div>
       </div>
+      {canPickCalendar ? (
+        <div className="flex flex-col gap-3">
+          <h3 className="font-medium text-sm">
+            <Trans i18nKey="finalizeAddToCalendar" defaults="Add to calendar" />
+          </h3>
+          <CalendarField
+            calendar={calendar}
+            value={calendarId}
+            onValueChange={setCalendarId}
+          />
+        </div>
+      ) : null}
       <div className="flex flex-col gap-3">
         <h3 className="font-medium text-sm">
-          <Trans i18nKey="notifyParticipants" defaults="Notify participants" />
+          <Trans i18nKey="finalizeInvites" defaults="Invites" />
         </h3>
         {participants.length > 0 ? (
           <NotifyField
@@ -296,11 +307,19 @@ function FinalizeContent({
         ) : (
           <p className="rounded-xl border border-card-border p-4 text-muted-foreground text-sm">
             <Trans
-              i18nKey="finalizeDialogNoParticipants"
-              defaults="No one has responded, so there's no one to notify."
+              i18nKey="finalizeNoOneToInvite"
+              defaults="No one has responded, so there's no one to invite."
             />
           </p>
         )}
+        {googleSendsInvites ? (
+          <p className="text-muted-foreground text-sm">
+            <Trans
+              i18nKey="finalizeGoogleSendsInvites"
+              defaults="Google Calendar sends the invites."
+            />
+          </p>
+        ) : null}
         {canShowGuestList ? (
           <GuestListField
             checked={showGuestList}
@@ -327,16 +346,75 @@ function FinalizeContent({
               optionId: option.id,
               notify: notifyRequest.notify,
               showGuestList: canShowGuestList && showGuestList,
+              calendarId:
+                !canPickCalendar || calendarId === OWNER_DEFAULT
+                  ? undefined
+                  : calendarId,
             });
           }}
         >
           <Trans
-            i18nKey="finalizeAndNotify"
-            defaults="{count, plural, =0 {Finalize} one {Finalize and notify # participant} other {Finalize and notify # participants}}"
+            i18nKey="finalizeAndInvite"
+            defaults="{count, plural, =0 {Finalize} one {Finalize and invite # participant} other {Finalize and invite # participants}}"
             values={{ count: notifyRequest.count }}
           />
         </Button>
       </DialogFooter>
     </div>
+  );
+}
+
+/** The calendar the event is added to, null for none. */
+function CalendarField({
+  calendar,
+  value,
+  onValueChange,
+}: {
+  calendar: PollCalendar;
+  value: string | null;
+  onValueChange: (value: string | null) => void;
+}) {
+  const { t } = useTranslation();
+  const label = t("finalizeAddToCalendar", { defaultValue: "Add to calendar" });
+  const noneLabel = (
+    <Trans i18nKey="finalizeCalendarNone" defaults="Don't add to a calendar" />
+  );
+  if (calendar.isOwner) {
+    return (
+      <CalendarSelect
+        className="w-full"
+        aria-label={label}
+        accounts={calendar.accounts}
+        value={value}
+        onValueChange={onValueChange}
+        noneLabel={noneLabel}
+      />
+    );
+  }
+  const items = {
+    [OWNER_DEFAULT]: (
+      <Trans
+        i18nKey="finalizeCalendarOwner"
+        defaults="Poll owner's Google Calendar"
+      />
+    ),
+    none: noneLabel,
+  };
+  return (
+    <Select
+      items={items}
+      value={value ?? "none"}
+      onValueChange={(next) =>
+        onValueChange(next === OWNER_DEFAULT ? OWNER_DEFAULT : null)
+      }
+    >
+      <SelectTrigger className="w-full" aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={OWNER_DEFAULT}>{items[OWNER_DEFAULT]}</SelectItem>
+        <SelectItem value="none">{items.none}</SelectItem>
+      </SelectContent>
+    </Select>
   );
 }

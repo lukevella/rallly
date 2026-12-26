@@ -6,6 +6,7 @@ import { cache } from "react";
 import { sendsParticipantEmails } from "@/emails/participants";
 import { listPollActivity } from "@/features/activity/data";
 import { getCalendarDestination } from "@/features/calendars/entry/data";
+import { loadEventCalendars } from "@/features/calendars/loaders";
 import { loadConferencingOptions } from "@/features/conferencing/loaders";
 import {
   listContactGroupIdsByEmail,
@@ -312,9 +313,16 @@ export const loadPollCalendar = cache(
       state?.userId && state.status !== "scheduled"
         ? await getCalendarDestination({ userId: state.userId })
         : null;
+    // Only the owner sees the names of their calendars.
+    const { accounts, defaultCalendarId } =
+      isOwner && state?.status !== "scheduled"
+        ? await loadEventCalendars()
+        : { accounts: [], defaultCalendarId: null };
     return {
       isOwner,
-      createsEvent: destination !== null,
+      hasDefault: destination !== null,
+      accounts,
+      defaultCalendarId,
       sendsInvites: sendsParticipantEmails(state?.space),
       event: entry?.failureReason
         ? {
