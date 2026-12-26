@@ -330,6 +330,7 @@ Reads filtered or grouped by the viewer's present ("upcoming", "past", agenda gr
   import { Trans } from "@/i18n/client";
   <Trans i18nKey="menu" defaults="Menu" />
   ```
+- **Toasts take strings from `t()`, never a `<Trans>` element.** The toaster is mounted in the root layout outside the translation providers, so a `<Trans>` there reads the global i18n instance, which may not hold `app`. `biome-plugins/no-trans-in-toast.grit` enforces it in `pnpm check`.
 - When a server component needs `t` or `i18n` itself — for a string outside JSX, or to render `TransWithoutContext` — get them from `getTranslation` in `@/i18n/server` (rendering the client `Trans` instead needs neither; see below):
   ```tsx
   import { Trans } from "react-i18next/TransWithoutContext";

@@ -61,8 +61,8 @@ export function ScheduledEventRowActions({
 
   const handleCancelEvent = () => {
     toast.promise(cancelEvent.executeOrThrow({ eventId, notifyParticipants }), {
-      loading: <Trans i18nKey="loading" defaults="Loading..." />,
-      success: <Trans i18nKey="eventCanceled" defaults="Event canceled" />,
+      loading: t("loading", { defaultValue: "Loading..." }),
+      success: t("eventCanceled", { defaultValue: "Event canceled" }),
     });
   };
 

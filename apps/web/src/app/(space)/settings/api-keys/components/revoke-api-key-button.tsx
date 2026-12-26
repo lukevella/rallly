@@ -36,8 +36,8 @@ export function RevokeApiKeyButton({
 
   const handleRevoke = () => {
     toast.promise(revokeApiKey.executeOrThrow({ id: apiKeyId }), {
-      loading: <Trans i18nKey="loading" defaults="Loading..." />,
-      success: <Trans i18nKey="revoked" defaults="Revoked" />,
+      loading: t("loading", { defaultValue: "Loading..." }),
+      success: t("revoked", { defaultValue: "Revoked" }),
     });
   };
 

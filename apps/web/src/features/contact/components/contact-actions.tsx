@@ -92,8 +92,8 @@ export function ContactActions({
         .executeOrThrow({ id: contact.id })
         .then(() => forget(contact.id)),
       {
-        loading: <Trans i18nKey="loading" defaults="Loading..." />,
-        success: <Trans i18nKey="contactDeleted" defaults="Contact deleted" />,
+        loading: t("loading", { defaultValue: "Loading..." }),
+        success: t("contactDeleted", { defaultValue: "Contact deleted" }),
       },
     );
   };
