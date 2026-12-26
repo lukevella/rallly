@@ -39,13 +39,13 @@ function PasswordSetupAlertInner() {
             <AlertTitle>
               <Trans
                 i18nKey="setupPasswordAlertTitle"
-                defaults="Login quicker with a password"
+                defaults="Log in faster"
               />
             </AlertTitle>
             <AlertDescription>
               <Trans
                 i18nKey="setupPasswordAlertDesc"
-                defaults="Set up a password to make logging in faster and more convenient."
+                defaults="Use a password instead of waiting for a verification code."
               />
             </AlertDescription>
             <AlertAction>
@@ -64,12 +64,9 @@ function PasswordSetupAlertInner() {
                 </Button>
                 <Link
                   href="/settings/security"
-                  className={buttonVariants({ variant: "primary", size: "sm" })}
+                  className={buttonVariants({ variant: "default", size: "sm" })}
                 >
-                  <Trans
-                    i18nKey="setupPasswordButton"
-                    defaults="Set up password"
-                  />
+                  <Trans i18nKey="setPassword" defaults="Set password" />
                 </Link>
               </div>
             </AlertAction>
