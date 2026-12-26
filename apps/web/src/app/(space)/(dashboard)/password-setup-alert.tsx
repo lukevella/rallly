@@ -45,7 +45,7 @@ function PasswordSetupAlertInner() {
             <AlertDescription>
               <Trans
                 i18nKey="setupPasswordAlertDesc"
-                defaults="Use a password instead of waiting for an email code."
+                defaults="Use a password instead of waiting for a verification code."
               />
             </AlertDescription>
             <AlertAction>

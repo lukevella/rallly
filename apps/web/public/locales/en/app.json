@@ -1144,7 +1144,7 @@
   "setupFinishAccount": "Let's finish setting up your account.",
   "setupFooterLoggedInAs": "Logged in as <email>{email}</email>",
   "setupOrganizationNameMissing": "Enter your organization's name",
-  "setupPasswordAlertDesc": "Use a password instead of waiting for an email code.",
+  "setupPasswordAlertDesc": "Use a password instead of waiting for a verification code.",
   "setupPasswordAlertTitle": "Log in faster",
   "setupPasswordButton": "Set up password",
   "setupSpaceAudience": "Who is it for?",
