@@ -3,7 +3,6 @@ import {
   bestOptionIds,
   convertWallTimes,
   filterCommentsForViewer,
-  filterParticipantsByVote,
   getChosenOptionRank,
   getEventTimeZone,
   getFinalizeTiming,
@@ -20,6 +19,7 @@ import {
   resolvePollViewTimeZone,
   resolvePrivacySettings,
   resolveResultsVisibilityInput,
+  shouldWarnOnOptionDelete,
   summarizeNotifySelection,
   toAvailabilitySpans,
   toCreatedPollTimes,
@@ -188,17 +188,35 @@ describe("filterCommentsForViewer", () => {
   });
 });
 
-describe("filterParticipantsByVote", () => {
-  it("keeps participants who cast the given vote on the option", () => {
-    const result = filterParticipantsByVote(
-      [
-        { id: "a", votes: [{ optionId: "opt-1", type: "yes" as const }] },
-        { id: "b", votes: [{ optionId: "opt-1", type: "no" as const }] },
-      ],
-      "opt-1",
-      "yes",
-    );
-    expect(result.map((p) => p.id)).toEqual(["a"]);
+describe("shouldWarnOnOptionDelete", () => {
+  it.each([
+    ["yes", true],
+    ["ifNeedBe", true],
+    ["no", false],
+  ] as const)("checks %s votes on a removed option", (type, expected) => {
+    const participants = [{ votes: [{ optionId: "a", type }] }];
+    expect(shouldWarnOnOptionDelete(participants, ["a"])).toBe(expected);
+  });
+
+  it("does not warn when nobody voted", () => {
+    expect(shouldWarnOnOptionDelete([{ votes: [] }], ["a"])).toBe(false);
+  });
+
+  it("ignores votes on options that are kept", () => {
+    const participants = [{ votes: [{ optionId: "a", type: "yes" as const }] }];
+    expect(shouldWarnOnOptionDelete(participants, ["b"])).toBe(false);
+  });
+
+  it("warns if any removed option has a tentative vote", () => {
+    expect(
+      shouldWarnOnOptionDelete(
+        [
+          { votes: [{ optionId: "a", type: "no" }] },
+          { votes: [{ optionId: "b", type: "ifNeedBe" }] },
+        ],
+        ["a", "b"],
+      ),
+    ).toBe(true);
   });
 });
 

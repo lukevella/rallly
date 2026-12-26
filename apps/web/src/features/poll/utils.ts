@@ -1,7 +1,7 @@
 import type { DateTimeOption } from "@/features/poll/components/forms/poll-options-form/types";
 import type { VoteType } from "@/features/poll/constants";
 import type { ResultsVisibility } from "@/features/poll/schema";
-import type { PollComment } from "@/features/poll/types";
+import type { PollComment, Vote } from "@/features/poll/types";
 import {
   addMinutesToWallTime,
   instantToWallTime,
@@ -15,14 +15,19 @@ export function normalizeEmail(value: string) {
   return value.trim().toLowerCase();
 }
 
-export function filterParticipantsByVote<
-  T extends { votes: { optionId: string; type: VoteType }[] },
->(participants: T[], optionId: string, voteType: VoteType): T[] {
-  return participants.filter((participant) => {
-    return participant.votes.some((vote) => {
-      return vote.optionId === optionId && vote.type === voteType;
-    });
-  });
+export function shouldWarnOnOptionDelete(
+  participants: { votes: Vote[] }[],
+  optionsToDelete: string[],
+) {
+  if (optionsToDelete.length === 0) {
+    return false;
+  }
+  const deletedIds = new Set(optionsToDelete);
+  return participants.some(({ votes }) =>
+    votes.some(
+      ({ optionId, type }) => type !== "no" && deletedIds.has(optionId),
+    ),
+  );
 }
 
 /**
