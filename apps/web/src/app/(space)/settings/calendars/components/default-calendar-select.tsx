@@ -10,34 +10,51 @@ import {
   SelectValue,
 } from "@rallly/ui/select";
 import { toast } from "@rallly/ui/sonner";
+import React from "react";
+import { setDefaultCalendarAction } from "@/features/calendars/actions";
 import { Trans, useTranslation } from "@/i18n/client";
-import { trpc } from "@/trpc/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 const NONE_VALUE = "none";
 
-export function DefaultCalendarSelect() {
-  const { data: defaultCalendar } = trpc.calendars.getDefault.useQuery();
-  const { data: connections } = trpc.calendars.list.useQuery();
-
-  const setDefaultCalendar = trpc.calendars.setDefault.useMutation();
+export function DefaultCalendarSelect({
+  defaultCalendarId,
+  accounts,
+}: {
+  defaultCalendarId: string | null;
+  accounts: {
+    id: string;
+    email: string;
+    calendars: { id: string; name: string }[];
+  }[];
+}) {
   const { t } = useTranslation();
-  const onValueChange = (value: string) => {
-    toast.promise(
-      setDefaultCalendar.mutateAsync({
-        calendarId: value === NONE_VALUE ? null : value,
-      }),
-      {
+  const setDefaultCalendar = useSafeAction(setDefaultCalendarAction);
+  // Goes back to the saved value if the action fails.
+  const [value, setValue] = React.useOptimistic(
+    defaultCalendarId ?? NONE_VALUE,
+  );
+
+  const onValueChange = (nextValue: string) => {
+    React.startTransition(async () => {
+      setValue(nextValue);
+      const saving = setDefaultCalendar.executeOrThrow({
+        calendarId: nextValue === NONE_VALUE ? null : nextValue,
+      });
+      toast.promise(saving, {
         loading: t("settingDefaultCalendar", {
           defaultValue: "Setting default calendar...",
         }),
         success: t("defaultCalendarSetSuccess", {
           defaultValue: "Default calendar set successfully",
         }),
-        error: t("defaultCalendarSetError", {
-          defaultValue: "Failed to set default calendar",
-        }),
-      },
-    );
+      });
+      try {
+        await saving;
+      } catch {
+        // useSafeAction reports the error
+      }
+    });
   };
 
   return (
@@ -50,18 +67,15 @@ export function DefaultCalendarSelect() {
           />
         ),
         ...Object.fromEntries(
-          (connections ?? []).flatMap((connection) =>
-            connection.providerCalendars.map((calendar) => [
-              calendar.id,
-              calendar.name,
-            ]),
+          accounts.flatMap((account) =>
+            account.calendars.map((calendar) => [calendar.id, calendar.name]),
           ),
         ),
       }}
-      defaultValue={defaultCalendar?.defaultDestinationCalendarId ?? NONE_VALUE}
-      onValueChange={(value) => {
-        if (value) {
-          onValueChange(value);
+      value={value}
+      onValueChange={(nextValue) => {
+        if (nextValue) {
+          onValueChange(nextValue);
         }
       }}
       disabled={setDefaultCalendar.isPending}
@@ -76,10 +90,10 @@ export function DefaultCalendarSelect() {
             defaults="No calendar selected"
           />
         </SelectItem>
-        {connections?.map((connection) => (
-          <SelectGroup key={connection.id}>
-            <SelectLabel>{connection.email}</SelectLabel>
-            {connection.providerCalendars.map((calendar) => (
+        {accounts.map((account) => (
+          <SelectGroup key={account.id}>
+            <SelectLabel>{account.email}</SelectLabel>
+            {account.calendars.map((calendar) => (
               <SelectItem key={calendar.id} value={calendar.id}>
                 {calendar.name}
               </SelectItem>

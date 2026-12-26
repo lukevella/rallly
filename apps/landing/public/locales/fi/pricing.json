@@ -1,6 +1,6 @@
 {
   "advancedPollSettings": "Kyselyjen lisäasetukset",
-  "advancedPollSettingsPrivacyDescription": "Piilota osallistujien nimet ja äänet",
+  "advancedPollSettingsPrivacyDescription": "Piilota osallistujaluettelo ja määritä, milloin osallistujat näkevät tulokset",
   "apiAccess": "API-käyttöoikeus",
   "apiAccessDescription": "Luo kyselyitä ja tarkastele tuloksia omista järjestelmistäsi. <a>Lue API-dokumentaatiota</a>",
   "apiAndWebhooks": "API ja webhookit",

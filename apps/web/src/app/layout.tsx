@@ -1,7 +1,6 @@
 import "./globals.css";
 
 import { Toaster } from "@rallly/ui/sonner";
-import { TooltipProvider } from "@rallly/ui/tooltip";
 import { domAnimation, LazyMotion } from "motion/react";
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
@@ -21,7 +20,6 @@ import { chunkRegistrationLogScript } from "@/lib/chunk-registration-log";
 import { TimeZoneSync } from "@/lib/datetime/timezone-sync";
 import { FeatureFlagsProvider } from "@/lib/feature-flags/client";
 import { featureFlagConfig } from "@/lib/feature-flags/config";
-import { QueryProvider } from "@/lib/query-provider";
 import { ThemeProvider } from "@/lib/theme";
 
 const inter = Inter({
@@ -108,18 +106,14 @@ export default async function Root({
                   locale={locale}
                   resources={resources}
                 >
-                  <QueryProvider>
-                    <LazyMotion features={domAnimation}>
-                      <SkipNavLink />
-                      <TimeZoneSync>
-                        <TooltipProvider>
-                          <Suspense>
-                            <PostHogSessionInit>{children}</PostHogSessionInit>
-                          </Suspense>
-                        </TooltipProvider>
-                      </TimeZoneSync>
-                    </LazyMotion>
-                  </QueryProvider>
+                  <LazyMotion features={domAnimation}>
+                    <SkipNavLink />
+                    <TimeZoneSync>
+                      <Suspense>
+                        <PostHogSessionInit>{children}</PostHogSessionInit>
+                      </Suspense>
+                    </TimeZoneSync>
+                  </LazyMotion>
                 </I18nProvider>
               </BrandingProvider>
             </InstancePolicyProvider>

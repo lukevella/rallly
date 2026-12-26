@@ -1,6 +1,6 @@
 {
   "advancedPollSettings": "高级投票设置",
-  "advancedPollSettingsPrivacyDescription": "隐藏参与者姓名和票数",
+  "advancedPollSettingsPrivacyDescription": "隐藏参与者列表，并选择参与者何时可以查看结果",
   "apiAccess": "API 访问",
   "apiAccessDescription": "从您自己的系统创建投票并读取结果。<a>阅读 API 文档</a>",
   "apiAndWebhooks": "API 和 Webhook",

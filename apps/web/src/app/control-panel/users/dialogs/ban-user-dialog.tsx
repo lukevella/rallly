@@ -1,6 +1,5 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -9,6 +8,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import {
@@ -20,10 +20,10 @@ import {
   FormMessage,
 } from "@rallly/ui/form";
 import { Textarea } from "@rallly/ui/textarea";
-import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { banUserAction } from "../actions";
 
 const useSchema = () => {
@@ -59,13 +59,7 @@ export function BanUserDialog({
     },
   });
 
-  const banUser = useMutation(
-    mutationOptions(banUserAction, {
-      onSuccess: () => {
-        onOpenChange(false);
-      },
-    }),
-  );
+  const banUser = useSafeAction(banUserAction);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -87,11 +81,17 @@ export function BanUserDialog({
         </DialogHeader>
         <Form {...form}>
           <form
-            onSubmit={form.handleSubmit((data) => {
-              banUser.mutate({
-                userId,
-                reason: data.reason || undefined,
-              });
+            onSubmit={form.handleSubmit(async (data) => {
+              try {
+                await banUser.executeOrThrow({
+                  userId,
+                  reason: data.reason || undefined,
+                });
+              } catch {
+                // useSafeAction reports the error
+                return;
+              }
+              onOpenChange(false);
             })}
           >
             <FormField
@@ -112,6 +112,7 @@ export function BanUserDialog({
                 </FormItem>
               )}
             />
+            <DialogPending when={banUser.isPending} />
             <DialogFooter>
               <DialogClose render={<Button />}>
                 <Trans i18nKey="cancel" defaults="Cancel" />

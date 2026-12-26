@@ -1,6 +1,6 @@
 {
   "advancedPollSettings": "Speciális szavazásbeállítások",
-  "advancedPollSettingsPrivacyDescription": "Résztvevők neveinek és szavazatainak elrejtése",
+  "advancedPollSettingsPrivacyDescription": "Résztvevők listájának elrejtése és annak kiválasztása, hogy mikor láthatják az eredményeket",
   "apiAccess": "API hozzáférés",
   "apiAccessDescription": "Hozz létre szavazásokat és tekintsd meg az eredményt a saját rendszeredből. <a>Olvasd el az API dokumentációt</a>",
   "apiAndWebhooks": "API és webhookok",

@@ -1,0 +1,17 @@
+language js(typescript, jsx)
+
+// The toaster is mounted in the root layout, outside the translation
+// providers. A <Trans> element handed to it falls back to react-i18next's
+// global instance, which may not hold the `app` namespace: development throws
+// and production renders the English default.
+or {
+  JsxSelfClosingElement(),
+  JsxElement()
+} as $element where {
+  $element <: r"(?s)^<Trans\b.*",
+  $element <: within `$callee($_)` where { $callee <: r"^toast(?:\.\w+)?$" } ,
+  // Still passes one <Trans>, left alone while lukevella/rallly#4217 reworks
+  // the file. Drop this line once that toast uses t().
+  ! $filename <: r".*/finalize-dialog\.tsx$",
+  register_diagnostic(span=$element, message="Pass toasts a string from t(), not a <Trans> element: the toaster renders outside the translation providers.", severity="error")
+}

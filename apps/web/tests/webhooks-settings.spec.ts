@@ -265,7 +265,7 @@ test.describe("Webhooks settings", () => {
     await row.getByRole("button", { name: "More options" }).click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await page
-      .getByRole("dialog")
+      .getByRole("alertdialog")
       .getByRole("button", { name: "Delete" })
       .click();
 

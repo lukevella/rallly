@@ -1,32 +1,11 @@
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import React from "react";
 import { updatePollAction } from "@/features/poll/actions";
-import {
-  addCommentAction,
-  deleteCommentAction,
-} from "@/features/poll/comment/actions";
-import {
-  addParticipantAction,
-  deleteParticipantAction,
-  renameParticipantAction,
-  updateParticipantVotesAction,
-} from "@/features/poll/participant/actions";
+import { deleteParticipantAction } from "@/features/poll/participant/actions";
 import { useTranslation } from "@/i18n/client";
 import type { AppErrorCode } from "@/lib/errors/app-error";
-import type { ParticipantForm } from "./types";
-
-export const normalizeVotes = (
-  optionIds: string[],
-  votes: ParticipantForm["votes"],
-) => {
-  return optionIds.map((optionId, i) => ({
-    optionId,
-    type: votes[i]?.type ?? ("no" as const),
-  }));
-};
+import { useSafeAction } from "@/lib/safe-action/client";
 
 /**
  * The token from an emailed link: a response's edit token or an invite
@@ -89,20 +68,8 @@ function useServerAction<TInput, TData extends { ok: boolean }>(
   return { execute, isPending };
 }
 
-export const useAddParticipant = () => useServerAction(addParticipantAction);
-
-export const useUpdateParticipantVotes = () =>
-  useServerAction(updateParticipantVotesAction);
-
-export const useRenameParticipant = () =>
-  useServerAction(renameParticipantAction);
-
 export const useDeleteParticipant = () =>
   useServerAction(deleteParticipantAction);
-
-export const useAddComment = () => useServerAction(addCommentAction);
-
-export const useDeleteComment = () => useServerAction(deleteCommentAction);
 
 type PollWriteErrorCode =
   | "INAPPROPRIATE_CONTENT"
@@ -185,17 +152,22 @@ export const usePollWriteErrorToast = () => {
 export const useUpdatePollMutation = () => {
   const router = useRouter();
   const showPollWriteError = usePollWriteErrorToast();
-  return useMutation(
-    mutationOptions(updatePollAction, {
-      onSuccess: (data) => {
-        if (!data.ok) {
-          showPollWriteError(data.error.code);
-          return;
-        }
-        // The poll is served from the layout's server props; the edit pages
-        // navigate back to it, so the refresh has to precede that navigation.
-        router.refresh();
-      },
-    }),
+  const { executeOrThrow, isPending } = useSafeAction(updatePollAction);
+  // Handled here rather than in a hook callback so it runs before the
+  // caller's own handling of the result.
+  const updatePoll = React.useCallback(
+    async (input: Parameters<typeof executeOrThrow>[0]) => {
+      const data = await executeOrThrow(input);
+      if (!data.ok) {
+        showPollWriteError(data.error.code);
+        return data;
+      }
+      // The poll is served from the layout's server props; the edit pages
+      // navigate back to it, so the refresh has to precede that navigation.
+      router.refresh();
+      return data;
+    },
+    [executeOrThrow, router, showPollWriteError],
   );
+  return { executeOrThrow: updatePoll, isPending };
 };

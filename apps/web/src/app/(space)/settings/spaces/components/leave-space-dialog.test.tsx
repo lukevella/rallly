@@ -1,3 +1,4 @@
+import { act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@/test/test-utils";
@@ -121,6 +122,50 @@ describe("LeaveSpaceDialog", () => {
     await waitFor(() => {
       expect(onConfirm).toHaveBeenCalled();
     });
+  });
+
+  it("cannot be closed while its submission runs", async () => {
+    const user = userEvent.setup();
+    let resolveConfirm: () => void = () => {};
+    const onConfirm = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveConfirm = resolve;
+        }),
+    );
+    const onOpenChange = vi.fn();
+
+    render(
+      <LeaveSpaceDialog
+        {...defaultProps}
+        onConfirm={onConfirm}
+        onOpenChange={onOpenChange}
+      />,
+    );
+    await user.type(screen.getByPlaceholderText("Test Space"), "Test Space");
+    await user.click(screen.getByRole("button", { name: "Leave space" }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledOnce());
+
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    await act(async () => resolveConfirm());
+    await user.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
+  });
+
+  it("clears the form when its own submission succeeds", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn().mockResolvedValue(undefined);
+
+    render(<LeaveSpaceDialog {...defaultProps} onConfirm={onConfirm} />);
+    const input = screen.getByPlaceholderText("Test Space");
+    await user.type(input, "Test Space");
+    await user.click(screen.getByRole("button", { name: "Leave space" }));
+
+    await waitFor(() => expect(input).toHaveValue(""));
   });
 
   it("handles async form submission", async () => {

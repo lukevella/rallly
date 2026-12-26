@@ -1,6 +1,6 @@
 {
   "advancedPollSettings": "進階投票設定",
-  "advancedPollSettingsPrivacyDescription": "隱藏參與者姓名和投票結果",
+  "advancedPollSettingsPrivacyDescription": "隱藏參與者名單，並選擇參與者查看結果的時機",
   "apiAccess": "API 存取權",
   "apiAccessDescription": "從您自己的系統建立投票並讀取結果。<a>閱讀 API 文件</a>",
   "apiAndWebhooks": "API 和 Webhook",

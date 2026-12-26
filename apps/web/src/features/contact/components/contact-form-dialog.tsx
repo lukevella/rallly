@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
@@ -12,15 +11,16 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@rallly/ui/field";
 import { Input } from "@rallly/ui/input";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import React from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { createContactAction, updateContactAction } from "../actions";
 import { CONTACT_GROUP_MAX_CONTACTS } from "../group/constants";
 import { createContactSchema } from "../schema";
@@ -87,8 +87,8 @@ function ContactForm({
   onDone: () => void;
 }) {
   const { t } = useTranslation();
-  const createContact = useMutation(mutationOptions(createContactAction));
-  const updateContact = useMutation(mutationOptions(updateContactAction));
+  const createContact = useSafeAction(createContactAction);
+  const updateContact = useSafeAction(updateContactAction);
   const isPending = createContact.isPending || updateContact.isPending;
 
   const id = React.useId();
@@ -110,11 +110,11 @@ function ContactForm({
         }
         try {
           const result = contact
-            ? await updateContact.mutateAsync({
+            ? await updateContact.executeOrThrow({
                 id: contact.id,
                 ...values,
               })
-            : await createContact.mutateAsync({
+            : await createContact.executeOrThrow({
                 ...values,
                 spaceId,
                 groupId: group?.id,
@@ -182,7 +182,7 @@ function ContactForm({
           );
           onDone();
         } catch {
-          // The mutation cache toasts the error
+          // useSafeAction reports the error
         }
       })}
     >
@@ -251,6 +251,7 @@ function ContactForm({
           )}
         />
       </FieldGroup>
+      <DialogPending when={isPending} />
       <DialogFooter>
         <DialogClose render={<Button />}>
           <Trans i18nKey="cancel" defaults="Cancel" />

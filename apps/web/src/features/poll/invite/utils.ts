@@ -82,9 +82,11 @@ export function toPollInviteListItem({
 }
 
 /**
- * Narrows the shared ballot to what one viewer may see. Scores stay hidden
- * until the viewer has responded when the poll hides them, and other
- * people's names never leave the server when it hides participants.
+ * Narrows the shared ballot to what one viewer may see. Everyone's answers
+ * are sent only when the poll's results are visible to this viewer, and other
+ * people's names never leave the server when it hides participants. A poll
+ * that never shows results sends the viewer's own responses and nothing
+ * about anyone else.
  */
 export function projectBallot({
   source,
@@ -105,9 +107,12 @@ export function projectBallot({
     .sort((a, b) => Number(linked.has(b.id)) - Number(linked.has(a.id)))
     .map(({ id, name, votes }) => ({ id, name, votes }));
 
-  const showScores = !source.hideScores || ownResponses.length > 0;
+  const { resultsVisibility } = source;
+  const showResults =
+    resultsVisibility === "always" ||
+    (resultsVisibility === "afterResponse" && ownResponses.length > 0);
 
-  const tallies: Ballot["tallies"] = showScores
+  const tallies: Ballot["tallies"] = showResults
     ? {
         responses: source.responses.map((response) => ({
           id: response.id,
@@ -132,7 +137,7 @@ export function projectBallot({
     isDatePoll: source.options.every((option) => option.duration === 0),
     allowTentativeVotes: source.allowTentativeVotes,
     requireParticipantEmail: source.requireParticipantEmail,
-    hideParticipants: source.hideParticipants,
+    hideParticipants: source.hideParticipants || resultsVisibility === "never",
     canRespond: source.status === "open",
     options: source.options.map((option) => ({
       id: option.id,
@@ -140,7 +145,8 @@ export function projectBallot({
       duration: option.duration,
     })),
     tallies,
-    responseCount: source.responses.length,
+    responseCount:
+      resultsVisibility === "never" ? null : source.responses.length,
     ownResponses,
   };
 }

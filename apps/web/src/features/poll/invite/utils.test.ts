@@ -62,7 +62,7 @@ function ballotSource(overrides: Partial<BallotSource> = {}): BallotSource {
     displayTimeZone: null,
     floating: false,
     hideParticipants: false,
-    hideScores: false,
+    resultsVisibility: "always",
     allowTentativeVotes: true,
     requireParticipantEmail: false,
     options: [
@@ -149,7 +149,7 @@ describe("projectBallot", () => {
   });
 
   it("hides tallies until the viewer responds", () => {
-    const source = ballotSource({ hideScores: true });
+    const source = ballotSource({ resultsVisibility: "afterResponse" });
     expect(projectBallot({ source, viewer: anonymous }).tallies).toBeNull();
     expect(
       projectBallot({
@@ -161,12 +161,39 @@ describe("projectBallot", () => {
 
   it("leaks nothing when scores and participants are hidden", () => {
     const ballot = projectBallot({
-      source: ballotSource({ hideScores: true, hideParticipants: true }),
+      source: ballotSource({
+        resultsVisibility: "afterResponse",
+        hideParticipants: true,
+      }),
       viewer: anonymous,
     });
     const payload = JSON.stringify(ballot);
     expect(payload).not.toContain("Ann");
     expect(payload).not.toContain("Bob");
+  });
+
+  it("sends a responder only their own answers when results are never shown", () => {
+    const source = ballotSource({ resultsVisibility: "never" });
+    const ballot = projectBallot({
+      source,
+      viewer: { userId: "u1", linkedResponseIds: [] },
+    });
+    expect(ballot.ownResponses).toEqual([
+      { id: "r1", name: "Ann", votes: { o1: "yes", o2: "ifNeedBe" } },
+    ]);
+    expect(ballot.tallies).toBeNull();
+    expect(ballot.responseCount).toBeNull();
+    const payload = JSON.stringify(ballot);
+    expect(payload).not.toContain("Bob");
+    expect(payload).not.toContain("r2");
+
+    // Nor can they tell whether anyone else has responded.
+    expect(
+      projectBallot({
+        source: { ...source, responses: source.responses.slice(0, 1) },
+        viewer: { userId: "u1", linkedResponseIds: [] },
+      }),
+    ).toEqual(ballot);
   });
 
   it("reports date polls and closed polls", () => {

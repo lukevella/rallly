@@ -1,6 +1,6 @@
 {
   "advancedPollSettings": "Avancerade omröstningsinställningar",
-  "advancedPollSettingsPrivacyDescription": "Dölj deltagarnas namn och röster",
+  "advancedPollSettingsPrivacyDescription": "Dölj deltagarlistan och välj när deltagarna ser resultaten",
   "apiAccess": "API-åtkomst",
   "apiAccessDescription": "Skapa omröstningar och läs resultat från dina egna system. <a>Läs API-dokumentationen</a>",
   "apiAndWebhooks": "API och webhooks",

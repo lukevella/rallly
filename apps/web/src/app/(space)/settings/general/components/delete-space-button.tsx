@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
@@ -11,6 +10,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   DialogTrigger,
 } from "@rallly/ui/dialog";
@@ -25,12 +25,12 @@ import {
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 
 import { deleteSpaceAction } from "@/features/space/actions";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 interface DeleteSpaceDialogProps extends DialogProps {
   spaceName: string;
@@ -50,18 +50,7 @@ function DeleteSpaceDialog({
   const router = useRouter();
   const { t } = useTranslation();
 
-  const deleteSpace = useMutation(
-    mutationOptions(deleteSpaceAction, {
-      onSuccess: () => {
-        toast.success(
-          t("deletedSpaceSuccess", {
-            defaultValue: "Space has been permanently deleted",
-          }),
-        );
-        router.push("/");
-      },
-    }),
-  );
+  const deleteSpace = useSafeAction(deleteSpaceAction);
 
   return (
     <Form {...form}>
@@ -69,8 +58,22 @@ function DeleteSpaceDialog({
         {children}
         <DialogContent>
           <form
-            onSubmit={form.handleSubmit(() => {
-              deleteSpace.mutate();
+            onSubmit={form.handleSubmit(async () => {
+              // Handled at the call site, not in hook callbacks: the page
+              // refresh can unmount this dialog once another space is
+              // active, and hook callbacks do not run after unmount.
+              try {
+                await deleteSpace.executeOrThrow();
+              } catch {
+                // useSafeAction reports the error.
+                return;
+              }
+              toast.success(
+                t("deletedSpaceSuccess", {
+                  defaultValue: "Space has been permanently deleted",
+                }),
+              );
+              router.push("/");
             })}
           >
             <DialogHeader>
@@ -129,6 +132,7 @@ function DeleteSpaceDialog({
                 )}
               />
             </div>
+            <DialogPending when={deleteSpace.isPending} />
             <DialogFooter>
               <DialogClose render={<Button />}>
                 <Trans i18nKey="cancel" defaults="Cancel" />

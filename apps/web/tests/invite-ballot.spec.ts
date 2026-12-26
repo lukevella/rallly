@@ -16,6 +16,7 @@ async function seedPoll({
   id,
   hideParticipants = false,
   hideScores = false,
+  resultsVisibility,
   withPastOption = false,
   description,
   disableComments = false,
@@ -24,6 +25,7 @@ async function seedPoll({
   id: string;
   hideParticipants?: boolean;
   hideScores?: boolean;
+  resultsVisibility?: "always" | "afterResponse" | "never";
   /** Adds a fourth option two days ago. */
   withPastOption?: boolean;
   description?: string;
@@ -50,6 +52,7 @@ async function seedPoll({
       allowTentativeVotes,
       hideParticipants,
       hideScores,
+      resultsVisibility,
       options: {
         create: starts.map((startTime, i) => ({
           id: `${id}-o${i}`,
@@ -232,6 +235,39 @@ test.describe("invite ballot", () => {
             participantId: participant.id,
             optionId: "ballot-spec-past-edit-o3",
           },
+          select: { type: true },
+        }),
+      )
+      .toEqual({ type: "yes" });
+    await context.close();
+  });
+
+  test("a saved answer can be corrected once every time has passed", async ({
+    browser,
+  }) => {
+    const id = "ballot-spec-all-past-edit";
+    await seedPoll({ id, withPastOption: true });
+    await prisma.option.deleteMany({
+      where: { pollId: id, id: { not: `${id}-o3` } },
+    });
+    const participant = await prisma.participant.findUniqueOrThrow({
+      where: { id: `${id}-other` },
+    });
+
+    const { context, page } = await freshPage(browser);
+    await page.goto(`/invite/${id}?token=${participant.token}`);
+    await expect(responseBar(page)).toContainText("Other Person");
+
+    await page.getByRole("button", { name: /^Past/ }).click();
+    await expect(options(page)).toHaveCount(1);
+    await answer(options(page).first(), "Yes");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(changesSaved(page)).toBeVisible();
+
+    await expect
+      .poll(() =>
+        prisma.vote.findFirst({
+          where: { participantId: participant.id, optionId: `${id}-o3` },
           select: { type: true },
         }),
       )
@@ -737,6 +773,27 @@ test.describe("invite ballot", () => {
     await context.close();
   });
 
+  test("never showing results sends a responder nothing about others", async ({
+    browser,
+  }) => {
+    const id = "ballot-spec-never";
+    await seedPoll({ id, hideScores: true, resultsVisibility: "never" });
+    const { context, page } = await freshPage(browser);
+    await page.goto(`/invite/${id}`);
+    await expect(options(page).first()).toBeVisible();
+
+    await addParticipant(page, "Candidate");
+    const response = await page.reload();
+    await expect(options(page).first()).toBeVisible();
+    await expect(page.getByTestId("ballot-tally")).toHaveCount(0);
+
+    const html = (await response?.text()) ?? "";
+    expect(html).toContain("Candidate");
+    expect(html).not.toContain("Other Person");
+    expect(html).not.toContain(`${id}-other`);
+    await context.close();
+  });
+
   test("only someone who can manage the poll gets the organizer bar", async ({
     browser,
   }) => {
@@ -776,20 +833,22 @@ test.describe("invite ballot", () => {
     await prisma.user.deleteMany({ where: { email } });
   });
 
-  test("a guest who created the poll manages it from the legacy page", async ({
-    page,
-  }) => {
+  test("a guest who created the poll is asked to log in", async ({ page }) => {
     const newPollPage = new NewPollPage(page);
     await newPollPage.goto();
-    await newPollPage.create({ name: "Guest Organizer Bar" });
-    await expect(page).toHaveURL(/\/poll\/[^/?]+/);
-    const pollId = page.url().match(/\/poll\/([^/?]+)/)?.[1];
+    const { pollId } = await newPollPage.create({
+      name: "Guest Organizer Bar",
+    });
 
     await page.goto(`/invite/${pollId}`);
     const bar = page.getByRole("complementary", { name: "Manage access" });
+    await expect(bar).toContainText("You created this poll");
     await expect(
-      bar.getByRole("link", { name: "Manage", exact: true }),
-    ).toHaveAttribute("href", `/poll/${pollId}`);
+      bar.getByRole("link", { name: "Log in to manage" }),
+    ).toHaveAttribute(
+      "href",
+      `/login?redirectTo=${encodeURIComponent(`/polls/${pollId}`)}`,
+    );
     await prisma.poll.deleteMany({ where: { id: pollId } });
   });
 

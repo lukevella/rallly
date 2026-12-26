@@ -87,9 +87,11 @@ test.describe("Canceling an event", () => {
 
     const page = await openEventMenu(creator.email);
     await page.getByRole("menuitem", { name: "Cancel event" }).click();
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("alertdialog");
     await dialog.getByRole("button", { name: "Cancel event" }).click();
-    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByText("Event canceled", { exact: true }),
+    ).toBeVisible();
 
     const { status } = await prisma.scheduledEvent.findUniqueOrThrow({
       where: { id: event.id },

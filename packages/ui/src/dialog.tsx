@@ -1,74 +1,87 @@
 "use client";
 
-import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import * as DialogPrimitive from "@ui-sdk/react/dialog";
 import type { VariantProps } from "class-variance-authority";
-import { cva } from "class-variance-authority";
 import { XIcon } from "lucide-react";
 import React from "react";
 import { buttonVariants } from "./button-variants";
+import { dialogClassNames, dialogVariants } from "./dialog-variants";
 import { cn } from "./lib/utils";
+import { PopupContainer } from "./popup-layer";
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
-}
-
-export type DialogProps = Omit<
-  DialogPrimitive.Root.Props,
-  "children" | "onOpenChange"
-> & {
-  children?: React.ReactNode;
+export type DialogProps = Omit<DialogPrimitive.DialogProps, "onOpenChange"> & {
   onOpenChange?: (open: boolean) => void;
 };
 
-function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
-  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />;
+const DialogPendingContext = React.createContext<{
+  pending: boolean;
+  setPending: (pending: boolean) => void;
+}>({ pending: false, setPending: () => {} });
+
+/**
+ * For a task that needs input, such as a form. To confirm an action, use
+ * `AlertDialog`.
+ */
+function Dialog({ onOpenChange, ...props }: DialogPrimitive.DialogProps) {
+  const [pending, setPending] = React.useState(false);
+  const context = React.useMemo(() => ({ pending, setPending }), [pending]);
+  return (
+    <DialogPendingContext.Provider value={context}>
+      <DialogPrimitive.Dialog
+        // In <body>, so the page's styles, forms and links don't contain it.
+        container={typeof document === "undefined" ? undefined : document.body}
+        onOpenChange={(open, details) => {
+          if (!open && pending) {
+            details.cancel();
+            return;
+          }
+          onOpenChange?.(open, details);
+        }}
+        {...props}
+      />
+    </DialogPendingContext.Provider>
+  );
 }
 
-function DialogPortal({ ...props }: DialogPrimitive.Portal.Props) {
-  return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />;
+/**
+ * Refuses every way to close the dialog around it while a form submits: a
+ * server action can't be canceled, and its late result would land in a later
+ * opening. Changing the dialog's `open` prop still closes it.
+ */
+function DialogPending({ when }: { when: boolean }) {
+  const { setPending } = React.useContext(DialogPendingContext);
+  React.useLayoutEffect(() => {
+    if (when) {
+      setPending(true);
+      return () => setPending(false);
+    }
+  }, [when, setPending]);
+  return null;
 }
 
-function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
-  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
+const DialogTrigger = DialogPrimitive.DialogTrigger;
+
+function DialogClose({
+  disabled,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.DialogClose>) {
+  const { pending } = React.useContext(DialogPendingContext);
+  return (
+    <DialogPrimitive.DialogClose disabled={disabled || pending} {...props} />
+  );
 }
 
 function DialogOverlay({
   className,
   ...props
-}: DialogPrimitive.Backdrop.Props) {
+}: React.ComponentProps<typeof DialogPrimitive.DialogBackdrop>) {
   return (
-    <DialogPrimitive.Backdrop
-      data-slot="dialog-overlay"
-      className={cn(
-        "data-closed:fade-out-0 data-open:fade-in-0 fixed inset-0 z-50 backdrop-blur-xs data-closed:animate-out data-open:animate-in",
-        className,
-      )}
+    <DialogPrimitive.DialogBackdrop
+      className={cn(dialogClassNames.overlay, className)}
       {...props}
     />
   );
 }
-
-const dialogVariants = cva(
-  cn(
-    "data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 relative my-auto flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-popover-border bg-popover shadow-lg outline-none duration-200 data-closed:animate-out data-open:animate-in",
-  ),
-  {
-    variants: {
-      size: {
-        sm: "sm:max-w-sm",
-        md: "sm:max-w-md",
-        lg: "sm:max-w-lg",
-        xl: "sm:max-w-xl",
-        "2xl": "sm:max-w-2xl",
-        "3xl": "sm:max-w-3xl",
-        "4xl": "sm:max-w-4xl",
-        "5xl": "sm:max-w-5xl",
-        "6xl": "sm:max-w-6xl",
-        "7xl": "sm:max-w-7xl",
-      },
-    },
-  },
-);
 
 function DialogContent({
   className,
@@ -76,28 +89,32 @@ function DialogContent({
   showCloseButton = true,
   size = "md",
   ...props
-}: DialogPrimitive.Popup.Props &
+}: Omit<
+  React.ComponentProps<typeof DialogPrimitive.DialogContent>,
+  "children"
+> &
   VariantProps<typeof dialogVariants> & {
+    children?: React.ReactNode;
     showCloseButton?: boolean;
   }) {
+  const [popupTrigger, setPopupTrigger] = React.useState<HTMLElement | null>(
+    null,
+  );
   return (
-    <DialogPortal data-slot="dialog-portal">
+    <>
       <DialogOverlay />
-      {/* A dialog taller than the screen scrolls as one card inside the
-          viewport rather than scrolling its own content. */}
-      <DialogPrimitive.Viewport
-        data-slot="dialog-viewport"
-        className="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto overscroll-contain p-4"
-      >
-        <DialogPrimitive.Popup
-          data-slot="dialog-content"
+      <DialogPrimitive.DialogViewport className={dialogClassNames.viewport}>
+        <DialogPrimitive.DialogContent
           className={cn(dialogVariants({ size }), className)}
           data-close-button={showCloseButton ? "" : undefined}
+          finalFocus={popupTrigger ?? "trigger"}
           {...props}
         >
-          <div data-slot="dialog-scroller" className="grid gap-4 p-4">
-            {children}
-          </div>
+          <PopupContainer onOpen={setPopupTrigger}>
+            <div data-slot="dialog-scroller" className="grid gap-4 p-4">
+              {children}
+            </div>
+          </PopupContainer>
           {showCloseButton && (
             <DialogClose
               className={cn(
@@ -109,9 +126,9 @@ function DialogContent({
               <span className="sr-only">Close</span>
             </DialogClose>
           )}
-        </DialogPrimitive.Popup>
-      </DialogPrimitive.Viewport>
-    </DialogPortal>
+        </DialogPrimitive.DialogContent>
+      </DialogPrimitive.DialogViewport>
+    </>
   );
 }
 
@@ -162,14 +179,13 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
+function DialogTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.DialogTitle>) {
   return (
-    <DialogPrimitive.Title
-      data-slot="dialog-title"
-      className={cn(
-        "font-medium text-base text-foreground tracking-tight",
-        className,
-      )}
+    <DialogPrimitive.DialogTitle
+      className={cn(dialogClassNames.title, className)}
       {...props}
     />
   );
@@ -178,14 +194,10 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
 function DialogDescription({
   className,
   ...props
-}: DialogPrimitive.Description.Props) {
+}: React.ComponentProps<typeof DialogPrimitive.DialogDescription>) {
   return (
-    <DialogPrimitive.Description
-      data-slot="dialog-description"
-      className={cn(
-        "text-pretty text-muted-foreground text-sm leading-normal",
-        className,
-      )}
+    <DialogPrimitive.DialogDescription
+      className={cn(dialogClassNames.description, className)}
       {...props}
     />
   );
@@ -230,7 +242,7 @@ export {
   DialogHeader,
   DialogHiddenClose,
   DialogOverlay,
-  DialogPortal,
+  DialogPending,
   DialogTitle,
   DialogTrigger,
   useDialog,

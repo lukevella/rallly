@@ -118,7 +118,8 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
         ) =>
           formatDateTimeRange(
             ctx.activeRange.start,
-            ctx.activeRange.end,
+            // activeRange.end is an exclusive midnight boundary
+            new Date(ctx.activeRange.end.getTime() - 1),
             "date",
             {
               timeZone: FLOATING_TIME_ZONE,
@@ -127,9 +128,12 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
         formatEventTime: (start: Date, _end: Date, allDay: boolean) =>
           allDay ? "" : formatTime(start),
         formatDayRange: (range: { start: Date; end: Date }) =>
-          formatDateTimeRange(range.start, range.end, "monthDay", {
-            timeZone: FLOATING_TIME_ZONE,
-          }),
+          formatDateTimeRange(
+            range.start,
+            new Date(range.end.getTime() - 1),
+            "monthDay",
+            { timeZone: FLOATING_TIME_ZONE },
+          ),
       },
     }),
     [formatDateTimeRange, formatTime],

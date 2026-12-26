@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { pollConferencingSchema } from "@/features/conferencing/schema";
 import { MAX_POLL_TITLE_LENGTH } from "@/features/poll/constants";
+import { resultsVisibilitySchema } from "@/features/poll/schema";
 import {
   hasTzOffset,
   MAX_SLOT_GENERATION_DAYS,
@@ -199,16 +200,24 @@ const pollSettingsFields = {
     example: true,
   }),
   hideParticipants: z.boolean().optional().meta({
-    description: "Hide participant names from other participants",
+    description:
+      "Hide the participant list, so participants can't see who else is taking part. Always true when `resultsVisibility` is `never`.",
     example: false,
   }),
+  resultsVisibility: resultsVisibilitySchema.optional().meta({
+    description:
+      "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. With `never`, participants see only their own response, not how many others there are, the participant list is hidden and comments are disabled. Defaults to `always`.",
+    example: "afterResponse",
+  }),
   hideScores: z.boolean().optional().meta({
-    description: "Hide vote counts from participants",
+    description:
+      "Use `resultsVisibility` instead. `true` is the same as `afterResponse` and `false` the same as `always`. Ignored when `resultsVisibility` is sent.",
+    deprecated: true,
     example: false,
   }),
   disableComments: z.boolean().optional().meta({
     description:
-      "Disable the comments section. Defaults to true: new polls have comments disabled unless this is set to false.",
+      "Disable the comments section. Defaults to true: new polls have comments disabled unless this is set to false. Always true when the participant list is hidden.",
     example: false,
   }),
   allowTentativeVotes: z.boolean().optional().meta({
@@ -243,6 +252,7 @@ const createDatePollInputSchema = z
     conferencing: pollSettingsFields.conferencing,
     requireEmail: pollSettingsFields.requireEmail,
     hideParticipants: pollSettingsFields.hideParticipants,
+    resultsVisibility: pollSettingsFields.resultsVisibility,
     hideScores: pollSettingsFields.hideScores,
     disableComments: pollSettingsFields.disableComments,
     allowTentativeVotes: pollSettingsFields.allowTentativeVotes,
@@ -265,6 +275,7 @@ const createTimePollInputSchema = z
     conferencing: pollSettingsFields.conferencing,
     requireEmail: pollSettingsFields.requireEmail,
     hideParticipants: pollSettingsFields.hideParticipants,
+    resultsVisibility: pollSettingsFields.resultsVisibility,
     hideScores: pollSettingsFields.hideScores,
     disableComments: pollSettingsFields.disableComments,
     allowTentativeVotes: pollSettingsFields.allowTentativeVotes,
@@ -510,11 +521,18 @@ const pollSchema = z
     }),
     hideParticipants: z.boolean().meta({
       description:
-        "Whether participant names are hidden from other participants",
+        "Whether the participant list is hidden, so participants can't see who else is taking part",
       example: false,
     }),
+    resultsVisibility: resultsVisibilitySchema.meta({
+      description:
+        "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`",
+      example: "always",
+    }),
     hideScores: z.boolean().meta({
-      description: "Whether vote counts are hidden from participants",
+      description:
+        "Use `resultsVisibility` instead. `true` when it is `afterResponse` or `never`.",
+      deprecated: true,
       example: false,
     }),
     disableComments: z.boolean().meta({

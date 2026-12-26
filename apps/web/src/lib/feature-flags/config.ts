@@ -2,7 +2,10 @@ import "server-only";
 import { env } from "@/env";
 import { isApiPollQuotaEnabled } from "@/features/api-keys/quota/constants";
 import { isBillingEnabled } from "@/features/billing/constants";
-import { isCalendarsEnabled } from "@/features/calendars/constants";
+import {
+  isCalendarEventsEnabled,
+  isCalendarsEnabled,
+} from "@/features/calendars/constants";
 import { isConferencingEnabled } from "@/features/conferencing/constants";
 import { isEventTypesEnabled } from "@/features/event-types/constants";
 import { isFeedbackEnabled } from "@/features/feedback/constants";
@@ -31,6 +34,9 @@ export const featureFlagConfig: FeatureFlagConfig = {
   // on every path that mints an account, social callbacks included.
   registration: isRegistrationEnabled,
   calendars: isCalendarsEnabled,
+  // Creating events needs a sensitive Google scope, so it stays off until
+  // Google has verified the app. Reading busy times does not wait for that.
+  calendarEvents: isCalendarEventsEnabled,
   conferencing: isConferencingEnabled,
   // Public event pages are unreleased: off everywhere but development until
   // the operator opts in.

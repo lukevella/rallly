@@ -120,7 +120,7 @@ export default async function Page(props: {
               t={t}
               ns="home"
               i18nKey="legalFaqConfidentialAnswer"
-              defaults="Only what you choose to put in it. Many firms title the poll by matter reference rather than by party name, and leave the description empty. With <0>Rallly Pro</0> you can also hide participant names, so one side cannot see who else was invited, and hide votes until someone has responded themselves."
+              defaults="Only what you choose to put in it. Many firms title the poll by matter reference rather than by party name, and leave the description empty. With <0>Rallly Pro</0> you can also hide the participant list, so one side cannot see who else was invited, and hide votes from each participant until they respond, or keep them hidden the whole time."
               components={[
                 <LinkBase
                   key="pricing"

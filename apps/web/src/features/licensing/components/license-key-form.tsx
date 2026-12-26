@@ -1,11 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  isActionMutationError,
-  mutationOptions,
-} from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
+import { DialogPending } from "@rallly/ui/dialog";
 import {
   Form,
   FormControl,
@@ -15,11 +12,11 @@ import {
   FormMessage,
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
-import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { validateLicenseKeyAction } from "@/features/licensing/actions";
 import { Trans, useTranslation } from "@/i18n/client";
+import { isActionFailedError, useSafeAction } from "@/lib/safe-action/client";
 import { checkLicenseKey } from "../utils";
 
 const formSchema = z.object({
@@ -37,32 +34,35 @@ export function LicenseKeyForm({ onSuccess }: { onSuccess?: () => void }) {
     resolver: zodResolver(formSchema),
   });
 
-  const validateLicenseKey = useMutation(
-    mutationOptions(validateLicenseKeyAction, {
-      onSuccess: () => {
-        onSuccess?.();
-      },
-      onError: (error) => {
-        form.setError("licenseKey", {
-          message: isActionMutationError(error)
-            ? t("licenseKeyErrorInvalidLicenseKey", {
-                defaultValue: "Invalid license key",
-              })
-            : t("licenseKeyGenericError", {
-                defaultValue:
-                  "An error occurred while validating the license key",
-              }),
-        });
-      },
-    }),
-  );
+  const validateLicenseKey = useSafeAction(validateLicenseKeyAction);
+
+  // Handled at the call site, not in hook callbacks, so onSuccess runs even
+  // if the page's refresh unmounts this form first.
+  const handleValidate = async (licenseKey: string) => {
+    try {
+      await validateLicenseKey.executeOrThrow({ key: licenseKey });
+    } catch (error) {
+      form.setError("licenseKey", {
+        message: isActionFailedError(error)
+          ? t("licenseKeyErrorInvalidLicenseKey", {
+              defaultValue: "Invalid license key",
+            })
+          : t("licenseKeyGenericError", {
+              defaultValue:
+                "An error occurred while validating the license key",
+            }),
+      });
+      return;
+    }
+    onSuccess?.();
+  };
 
   return (
     <Form {...form}>
       <form
         className="space-y-4"
         onSubmit={form.handleSubmit((data) => {
-          validateLicenseKey.mutate({ key: data.licenseKey });
+          handleValidate(data.licenseKey);
         })}
       >
         <FormField
@@ -87,6 +87,7 @@ export function LicenseKeyForm({ onSuccess }: { onSuccess?: () => void }) {
           }}
         />
 
+        <DialogPending when={validateLicenseKey.isPending} />
         <div className="flex gap-2">
           <Button
             variant="primary"

@@ -26,12 +26,18 @@ import {
   reportAdoptionOverLimit,
 } from "@/features/poll/limit/mutations";
 import type { OpenPollUsage } from "@/features/poll/limit/types";
+import type { ResultsVisibility } from "@/features/poll/schema";
 import {
   getLegacyDateOptionFixes,
+  getResultsVisibility,
   normalizeEmail,
   resolveEditEntryTimeZone,
   resolveEditedPollZones,
+  resolveHideParticipants,
+  resolvePrivacySettings,
+  resolveResultsVisibilityInput,
   toCreatedPollTimes,
+  toResultsVisibilityColumns,
 } from "@/features/poll/utils";
 import { sendScheduledEventCanceledEmails } from "@/features/scheduled-event/mutations";
 import type { SpaceTier } from "@/features/space/schema";
@@ -58,6 +64,9 @@ import type {
 
 /** No live poll has this id, or the caller cannot reach it. */
 export class PollNotFoundError extends Data.TaggedError("PollNotFoundError") {}
+
+/** The poll was scheduled, rebooked or reopened since the caller saw it. */
+export class PollChangedError extends Data.TaggedError("PollChangedError") {}
 
 /**
  * The poll names a conferencing provider the account that mints its meeting
@@ -107,7 +116,7 @@ export type CreatePollParams = {
   displayTimeZone?: string | null;
   requireParticipantEmail?: boolean;
   hideParticipants?: boolean;
-  hideScores?: boolean;
+  resultsVisibility?: ResultsVisibility;
   disableComments?: boolean;
   allowTentativeVotes?: boolean;
   options: PollOption[];
@@ -132,6 +141,7 @@ const pollResponseSelect = {
   requireParticipantEmail: true,
   hideParticipants: true,
   hideScores: true,
+  resultsVisibility: true,
   disableComments: true,
   allowTentativeVotes: true,
   user: {
@@ -190,7 +200,7 @@ export const createPoll = Effect.fn("poll.createPoll")(function* ({
   displayTimeZone = null,
   requireParticipantEmail,
   hideParticipants,
-  hideScores,
+  resultsVisibility = "always",
   disableComments,
   allowTentativeVotes,
   options,
@@ -217,9 +227,12 @@ export const createPoll = Effect.fn("poll.createPoll")(function* ({
             displayTimeZone: kind === "time" ? displayTimeZone : null,
             floating: false,
             requireParticipantEmail,
-            hideParticipants,
-            hideScores,
-            disableComments,
+            ...toResultsVisibilityColumns(resultsVisibility),
+            ...resolvePrivacySettings({
+              resultsVisibility,
+              hideParticipants,
+              disableComments,
+            }),
             allowTentativeVotes,
             userId,
             spaceId,
@@ -771,9 +784,10 @@ export const removeDeletedPolls = Effect.fn("poll.removeDeletedPolls")(
 );
 
 /**
- * The two pages that render a poll's responses and comments. Nothing they
- * read is cached, so this only makes the action response carry a fresh
- * render of the page that called it and drops the router's copy of both.
+ * The invite page renders a poll's responses and comments. Nothing it reads
+ * is cached, so this only makes the action response carry a fresh render of
+ * the page that called it, the poll's own page included, and drops the
+ * router's copy.
  */
 export const revalidatePollPages = Effect.fn("poll.revalidatePollPages")(
   function* () {
@@ -781,7 +795,6 @@ export const revalidatePollPages = Effect.fn("poll.revalidatePollPages")(
       // "layout" so the nested /vote route is covered too; as a "page" it
       // would keep serving a response the viewer has just deleted.
       revalidatePath("/invite/[urlId]", "layout");
-      revalidatePath("/(optional-space)/poll/[urlId]", "layout");
     });
   },
 );
@@ -924,6 +937,7 @@ export const createPollFromForm = Effect.fn("poll.createPollFromForm")(
     } = createdTimes;
     const pollId = nanoid();
     const { title } = input;
+    const resultsVisibility = resolveResultsVisibilityInput(input) ?? "always";
 
     const created = yield* transaction(
       Effect.gen(function* () {
@@ -956,10 +970,13 @@ export const createPollFromForm = Effect.fn("poll.createPollFromForm")(
                   data: optionsData,
                 },
               },
-              hideParticipants: input.hideParticipants,
-              disableComments: input.disableComments,
               allowTentativeVotes: input.allowTentativeVotes,
-              hideScores: input.hideScores,
+              ...toResultsVisibilityColumns(resultsVisibility),
+              ...resolvePrivacySettings({
+                resultsVisibility,
+                hideParticipants: input.hideParticipants,
+                disableComments: input.disableComments,
+              }),
               requireParticipantEmail: input.requireParticipantEmail,
               recoveryEmail:
                 isGuest && input.recoveryEmail
@@ -1074,6 +1091,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
             floating: true,
             hideParticipants: true,
             hideScores: true,
+            resultsVisibility: true,
             disableComments: true,
             allowTentativeVotes: true,
             requireParticipantEmail: true,
@@ -1088,6 +1106,34 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
       if (!prior) {
         return null;
       }
+
+      const priorVisibility = getResultsVisibility(prior);
+      const nextVisibility = resolveResultsVisibilityInput({
+        resultsVisibility: input.resultsVisibility,
+        hideScores: input.hideScores,
+        current: priorVisibility,
+      });
+      // Leaving "never" keeps names hidden unless this edit changes that, even
+      // when older code stored the flag as false.
+      const hideParticipants = resolveHideParticipants({
+        resultsVisibility: nextVisibility ?? priorVisibility,
+        hideParticipants:
+          input.hideParticipants ??
+          resolveHideParticipants({
+            resultsVisibility: priorVisibility,
+            hideParticipants: undefined,
+          }),
+      });
+      // Comments are off when names are hidden. An edit that touches none of
+      // these settings leaves an older poll's comments alone.
+      const editsPrivacy =
+        nextVisibility !== undefined ||
+        input.hideParticipants !== undefined ||
+        input.disableComments !== undefined;
+      const disableComments =
+        editsPrivacy && (hideParticipants ?? prior.hideParticipants)
+          ? true
+          : input.disableComments;
 
       const entryTimeZone = resolveEditEntryTimeZone({
         priorTimeZone: prior.timeZone,
@@ -1283,9 +1329,11 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
             timeZone: zones.timeZone,
             displayTimeZone: zones.displayTimeZone,
             floating: zones.floating,
-            hideScores: input.hideScores,
-            hideParticipants: input.hideParticipants,
-            disableComments: input.disableComments,
+            ...(nextVisibility
+              ? toResultsVisibilityColumns(nextVisibility)
+              : {}),
+            hideParticipants,
+            disableComments,
             allowTentativeVotes: input.allowTentativeVotes,
             requireParticipantEmail: input.requireParticipantEmail,
             kind,
@@ -1307,7 +1355,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
           }),
           timeZone: zones.activity.from,
           hideParticipants: prior.hideParticipants,
-          hideScores: prior.hideScores,
+          resultsVisibility: priorVisibility,
           disableComments: prior.disableComments,
           allowTentativeVotes: prior.allowTentativeVotes,
           requireParticipantEmail: prior.requireParticipantEmail,
@@ -1318,9 +1366,9 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
           location: input.location,
           conferencing,
           timeZone: zones.activity.to,
-          hideParticipants: input.hideParticipants,
-          hideScores: input.hideScores,
-          disableComments: input.disableComments,
+          hideParticipants,
+          resultsVisibility: nextVisibility,
+          disableComments,
           allowTentativeVotes: input.allowTentativeVotes,
           requireParticipantEmail: input.requireParticipantEmail,
         },
@@ -1416,6 +1464,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
         requireParticipantEmail: true,
         hideParticipants: true,
         hideScores: true,
+        resultsVisibility: true,
         timeZone: true,
         muted: true,
         space: { select: { tier: true } },
@@ -1625,6 +1674,7 @@ export const createPollAsUser = Effect.fn("poll.createPollAsUser")(function* ({
       allowTentativeVotes: poll.allowTentativeVotes,
       hideParticipants: poll.hideParticipants,
       hideScores: poll.hideScores,
+      resultsVisibility: getResultsVisibility(poll),
       requireParticipantEmail: poll.requireParticipantEmail,
       isGuest: user.isGuest,
       hasRecoveryEmail: !!poll.recoveryEmail,
@@ -1768,6 +1818,7 @@ export const updatePollAsUser = Effect.fn("poll.updatePollAsUser")(function* ({
     input.disableComments !== undefined ||
     input.allowTentativeVotes !== undefined ||
     input.hideScores !== undefined ||
+    input.resultsVisibility !== undefined ||
     input.requireParticipantEmail !== undefined;
 
   if (hasDetailsUpdate) {
@@ -1805,6 +1856,7 @@ export const updatePollAsUser = Effect.fn("poll.updatePollAsUser")(function* ({
         allow_tentative_votes: !!updatedPoll.allowTentativeVotes,
         hide_participants: !!updatedPoll.hideParticipants,
         hide_scores: !!updatedPoll.hideScores,
+        results_visibility: getResultsVisibility(updatedPoll),
         require_participant_email: !!updatedPoll.requireParticipantEmail,
       },
       groups: {
@@ -1935,13 +1987,17 @@ export const closeManagedPoll = Effect.fn("poll.closeManagedPoll")(function* ({
  * Reopens a closed or scheduled poll. A scheduled poll's event is canceled
  * and, when `notifyParticipants` is set, its attendees are emailed. The
  * caller proves admin access to the poll; `user` is the member reopening it.
+ * `eventId` is the event the member saw, left out for a closed poll: another
+ * admin may have booked or reopened the poll since.
  */
 export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
   pollId,
+  eventId,
   user,
   notifyParticipants,
 }: {
   pollId: string;
+  eventId?: string | null;
   user: { id: string; name: string; email: string };
   notifyParticipants: boolean;
 }) {
@@ -1968,6 +2024,15 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
           },
         }),
       );
+
+      const isScheduled = target?.status === "scheduled";
+      if (
+        eventId === undefined
+          ? isScheduled
+          : !isScheduled || target.scheduledEventId !== eventId
+      ) {
+        return yield* new PollChangedError();
+      }
 
       if (target?.userId && target.status !== "open") {
         const capacity = yield* checkOpenPollCapacity({
@@ -2113,6 +2178,7 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
         floating: true,
         hideParticipants: true,
         hideScores: true,
+        resultsVisibility: true,
         requireParticipantEmail: true,
         disableComments: true,
         allowTentativeVotes: true,
@@ -2142,6 +2208,8 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
     return { ok: false as const, error: { code: "PAYMENT_REQUIRED" as const } };
   }
 
+  const resultsVisibility = getResultsVisibility(poll);
+
   const result = yield* transaction(
     Effect.gen(function* () {
       const capacity = yield* checkOpenPollCapacity({
@@ -2168,9 +2236,12 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
             spaceId: poll.spaceId,
             requireParticipantEmail: poll.requireParticipantEmail,
             description: poll.description,
-            hideParticipants: poll.hideParticipants,
-            hideScores: poll.hideScores,
-            disableComments: poll.disableComments,
+            ...toResultsVisibilityColumns(resultsVisibility),
+            ...resolvePrivacySettings({
+              resultsVisibility,
+              hideParticipants: poll.hideParticipants,
+              disableComments: poll.disableComments,
+            }),
             allowTentativeVotes: poll.allowTentativeVotes,
             kind: poll.kind,
             options: {

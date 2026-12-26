@@ -157,8 +157,27 @@ const resolveAdminPoll = cache(async (pollId: string) => {
 });
 
 /**
- * The host's poll for the guest-capable /poll/[urlId] page. Anyone without
- * access lands on the invite page, the same place a guest does.
+ * The title of a poll the current guest session owns, for asking them to log
+ * in to manage it. Null for everyone else, so a login link never reveals a
+ * poll to a visitor who did not create it.
+ */
+export const loadOptionalGuestPollTitle = cache(async (pollId: string) => {
+  const [poll, session] = await Promise.all([
+    loadPollDetails(pollId),
+    getSession(),
+  ]);
+  const user = session?.user;
+
+  if (!poll || !user?.isGuest || !(await canUserManagePoll(user, poll))) {
+    return null;
+  }
+
+  return poll.title;
+});
+
+/**
+ * The host's poll for old /poll/[urlId] links, which guests can hold too.
+ * Anyone without access lands on the invite page.
  */
 export const loadAdminPoll = cache(async (pollId: string) => {
   const result = await resolveAdminPoll(pollId);
@@ -268,7 +287,7 @@ export const loadOptionalParticipantContactGroups = cache(
 // The meeting is minted from the poll owner's account at booking, whoever
 // edits the poll, so the form offers what the owner can use.
 export const loadPollConferencingOptions = cache(async (pollId: string) => {
-  const { poll } = await loadAdminPoll(pollId);
+  const { poll } = await loadManagedPoll(pollId);
   const owner = poll.userId ? await getUser(poll.userId) : null;
   const host = owner && !owner.isGuest ? owner : null;
   return loadConferencingOptions({ userId: host?.id ?? null });

@@ -1,6 +1,10 @@
 import type { PollConferencing } from "@/features/conferencing/schema";
 import type { VoteType } from "@/features/poll/constants";
-import type { PollClosedReason, PollStatus } from "@/features/poll/schema";
+import type {
+  PollClosedReason,
+  PollStatus,
+  ResultsVisibility,
+} from "@/features/poll/schema";
 import type { SpaceTier } from "@/features/space/schema";
 
 export type PollUnavailableReason = "deleted" | "removed";
@@ -17,7 +21,7 @@ export type PollDetails = {
   hideParticipants: boolean;
   disableComments: boolean;
   allowTentativeVotes: boolean;
-  hideScores: boolean;
+  resultsVisibility: ResultsVisibility;
   requireParticipantEmail: boolean;
   muted: boolean;
   timeZone: string | null;

@@ -412,16 +412,13 @@ function PickButton({
 
 /**
  * Marks a best date (see bestOptionIds), the same ones the best date card
- * steps through. Passive: picking has its own control.
+ * steps through. Pressing it only shows its tooltip: picking has its own
+ * control.
  */
 export function BestMarker() {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={<span />}
-        tabIndex={0}
-        className="inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-amber-500/10 text-amber-500 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-      >
+    <Tooltip toggleable>
+      <TooltipTrigger className="inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-amber-500/10 text-amber-500 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
         <StarIcon aria-hidden="true" className="size-3" />
         <span className="sr-only">
           <Trans i18nKey="pollStatsBestDate" defaults="Best date" />
@@ -447,8 +444,8 @@ function SegmentNames({
   segment: React.ReactElement;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger delay={0} render={segment} />
+    <Tooltip delay={0}>
+      <TooltipTrigger render={segment} />
       {/* Styled as a popover so the avatar list reads as it does in the
           breakdown, in both themes. */}
       <TooltipContent className="max-h-80 overflow-y-auto rounded-popup bg-popover p-3 text-popover-foreground shadow-md ring-1 ring-foreground/10 dark:ring-foreground/20">
@@ -859,9 +856,8 @@ function ParticipantCell({
   return (
     <>
       <DropdownMenu>
-        <Tooltip disabled={expanded}>
+        <Tooltip delay={0} disabled={expanded}>
           <TooltipTrigger
-            delay={0}
             render={
               <DropdownMenuTrigger
                 render={
@@ -1182,11 +1178,8 @@ function ResultsTable({
                           })}
                         </span>
                         {showDuration ? (
-                          <Tooltip>
-                            <TooltipTrigger
-                              delay={0}
-                              className="flex items-center gap-x-1 text-muted-foreground text-xs"
-                            >
+                          <Tooltip delay={0}>
+                            <TooltipTrigger className="flex items-center gap-x-1 text-muted-foreground text-xs">
                               <ClockIcon
                                 aria-hidden="true"
                                 className="size-3"

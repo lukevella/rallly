@@ -95,19 +95,14 @@ export function PollPageShell({
  * runs on the layout's older copy.
  */
 export function PollAdminProvider({
-  data: { poll, participants, comments },
+  data: { poll, participants },
   children,
 }: {
   data: AdminPollData;
   children: React.ReactNode;
 }) {
   return (
-    <PollProvider
-      poll={poll}
-      participants={participants}
-      comments={comments}
-      viewerRole="admin"
-    >
+    <PollProvider poll={poll} participants={participants}>
       <PollTimeZoneProvider
         floating={poll.floating}
         displayTimeZone={poll.displayTimeZone}

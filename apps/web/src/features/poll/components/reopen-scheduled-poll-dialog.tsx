@@ -1,18 +1,17 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
-import { Button } from "@rallly/ui/button";
-import type { DialogProps } from "@rallly/ui/dialog";
+import type { AlertDialogProps } from "@rallly/ui/alert-dialog";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import React from "react";
 import { reopenPollAction } from "@/features/poll/actions";
 import {
@@ -21,72 +20,87 @@ import {
 } from "@/features/poll/limit/client";
 import { NotifyCancellationField } from "@/features/scheduled-event/components/notify-cancellation-field";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 /** Reopens a scheduled poll, which cancels its event. */
 export function ReopenScheduledPollDialog({
   pollId,
+  eventId,
   ...props
-}: DialogProps & { pollId: string }) {
+}: AlertDialogProps & { pollId: string; eventId: string | null }) {
   const { t } = useTranslation();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
-  // The action refreshes the server rendered page, so the new status shows.
-  const reopenPoll = useMutation(
-    mutationOptions(reopenPollAction, {
-      onSuccess: (res) => {
-        props.onOpenChange?.(false);
-        if (!res) {
-          return;
-        }
-        const refusal = getOpenPollLimitRefusal(res);
-        if (refusal) {
-          showOpenPollLimit("reopen", refusal.usage);
-          return;
-        }
-        if (res.ok && res.notificationsFailed) {
-          toast.error(
-            t("reopenScheduledPollNotifyFailed", {
-              defaultValue:
-                "The poll was reopened, but participants couldn't be emailed.",
-            }),
-          );
-        }
-      },
-    }),
-  );
+  const reopenPoll = useSafeAction(reopenPollAction);
+
+  // Handled at the call site, not in hook callbacks: the action refreshes the
+  // server rendered page, whose new status unmounts this dialog, and
+  // useAction's callbacks do not run after an unmount.
+  const handleReopen = async () => {
+    const id = toast.loading(t("loading", { defaultValue: "Loading..." }));
+    const res = await reopenPoll
+      .executeOrThrow({ pollId, eventId, notifyParticipants })
+      // useSafeAction reports the error
+      .catch(() => null);
+    // Opened again meanwhile, it may ask about an event that is gone.
+    props.onOpenChange?.(false);
+    if (!res) {
+      toast.dismiss(id);
+      return;
+    }
+    const refusal = getOpenPollLimitRefusal(res);
+    if (refusal) {
+      toast.dismiss(id);
+      showOpenPollLimit("reopen", refusal.usage);
+      return;
+    }
+    if (res.ok && res.notificationsFailed) {
+      toast.error(
+        t("reopenScheduledPollNotifyFailed", {
+          defaultValue:
+            "The poll was reopened, but participants couldn't be emailed.",
+        }),
+        { id },
+      );
+      return;
+    }
+    toast.success(t("pollReopened", { defaultValue: "Poll reopened" }), {
+      id,
+    });
+  };
   return (
-    <Dialog {...props}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
+    <AlertDialog {...props}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
             <Trans
               i18nKey="reopenScheduledPollDialogTitle"
               defaults="Reopen poll?"
             />
-          </DialogTitle>
-          <DialogDescription>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
             <Trans
               i18nKey="reopenScheduledPollDialogDescription"
               defaults="The scheduled event will be canceled and participants will be able to change their responses again."
             />
-          </DialogDescription>
-        </DialogHeader>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
         <NotifyCancellationField
           checked={notifyParticipants}
           onCheckedChange={setNotifyParticipants}
         />
-        <DialogFooter>
-          <Button onClick={() => props.onOpenChange?.(false)}>
+        <AlertDialogFooter>
+          <AlertDialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
-          </Button>
-          <Button
-            variant="primary"
-            loading={reopenPoll.isPending}
-            onClick={() => reopenPoll.mutate({ pollId, notifyParticipants })}
+          </AlertDialogClose>
+          <AlertDialogClose
+            render={<Button variant="primary" />}
+            disabled={reopenPoll.isPending}
+            onClick={handleReopen}
           >
             <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogClose>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

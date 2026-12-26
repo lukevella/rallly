@@ -1,18 +1,17 @@
 "use client";
 
 import { subject } from "@casl/ability";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
-import { Button } from "@rallly/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  useDialog,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,8 +22,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
+import { toast } from "@rallly/ui/sonner";
 import { shortUrl } from "@rallly/utils/absolute-url";
-import { useMutation } from "@tanstack/react-query";
 import { CalendarPlusIcon, MoreHorizontalIcon } from "lucide-react";
 import React from "react";
 import { CopyLinkButton } from "@/components/copy-link-button";
@@ -34,6 +33,7 @@ import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
 import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useFeatureFlag } from "@/lib/feature-flags/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { cancelScheduledEventAction } from "../actions";
 
 export function ScheduledEventRowActions({
@@ -57,13 +57,14 @@ export function ScheduledEventRowActions({
   const dialog = useDialog();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   // The action refreshes the server rendered events list.
-  const cancelEvent = useMutation(
-    mutationOptions(cancelScheduledEventAction, {
-      onSuccess: () => {
-        dialog.dismiss();
-      },
-    }),
-  );
+  const cancelEvent = useSafeAction(cancelScheduledEventAction);
+
+  const handleCancelEvent = () => {
+    toast.promise(cancelEvent.executeOrThrow({ eventId, notifyParticipants }), {
+      loading: t("loading", { defaultValue: "Loading..." }),
+      success: t("eventCanceled", { defaultValue: "Event canceled" }),
+    });
+  };
 
   return (
     <div className="relative z-10 flex items-center gap-x-1">
@@ -111,42 +112,37 @@ export function ScheduledEventRowActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog {...dialog.dialogProps}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>
+      <AlertDialog {...dialog.dialogProps}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
               <Trans i18nKey="cancelEvent" defaults="Cancel event" />
-            </DialogTitle>
-            <DialogDescription>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
               <Trans
                 i18nKey="cancelEventConfirmDescription"
                 defaults="Are you sure you want to cancel this event?"
               />
-            </DialogDescription>
-          </DialogHeader>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
           <NotifyCancellationField
             checked={notifyParticipants}
             onCheckedChange={setNotifyParticipants}
           />
-          <DialogFooter>
-            <DialogClose render={<Button variant="default" />}>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button variant="default" />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
-            <Button
-              variant="destructive"
-              loading={cancelEvent.isPending}
-              onClick={() =>
-                cancelEvent.mutate({
-                  eventId,
-                  notifyParticipants,
-                })
-              }
+            </AlertDialogClose>
+            <AlertDialogClose
+              render={<Button variant="destructive" />}
+              disabled={cancelEvent.isPending}
+              onClick={handleCancelEvent}
             >
               <Trans i18nKey="cancelEvent" defaults="Cancel event" />
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogClose>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

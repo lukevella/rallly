@@ -1,9 +1,11 @@
 import { Effect } from "effect";
 import { env } from "@/env";
+import { GOOGLE_CALENDAR_SCOPES } from "@/features/calendars/constants";
 import {
   createCalendarConnection,
   syncCalendars,
 } from "@/features/calendars/mutations";
+import { canReadGoogleCalendars } from "@/features/calendars/utils";
 import {
   enabledConferencingProviders,
   MICROSOFT_TEAMS_SCOPES,
@@ -89,8 +91,7 @@ const { handler } = OAuthIntegration<Integration>({
           clientSecret: env.GOOGLE_CLIENT_SECRET,
           callbackUrl,
           scopes: [
-            "https://www.googleapis.com/auth/calendar.readonly",
-            "https://www.googleapis.com/auth/calendar.events",
+            ...GOOGLE_CALENDAR_SCOPES,
             "https://www.googleapis.com/auth/userinfo.email",
             "https://www.googleapis.com/auth/userinfo.profile",
           ],
@@ -100,6 +101,9 @@ const { handler } = OAuthIntegration<Integration>({
             providerAccountId,
             userInfo,
           }) => {
+            if (!canReadGoogleCalendars(tokens.scopes)) {
+              throw new OAuthConnectionRefusedError("missing_permission");
+            }
             const userId = await requireSessionUserId();
 
             await runEffect(
@@ -123,7 +127,16 @@ const { handler } = OAuthIntegration<Integration>({
                   displayName: "Google Calendar",
                 });
 
-                yield* syncCalendars({ userId, connectionId: connection.id });
+                // The connection was saved just above, so it can't be missing.
+                yield* syncCalendars({
+                  userId,
+                  connectionId: connection.id,
+                }).pipe(
+                  Effect.catchTag(
+                    "CalendarConnectionNotFoundError",
+                    Effect.die,
+                  ),
+                );
               }),
             );
           },

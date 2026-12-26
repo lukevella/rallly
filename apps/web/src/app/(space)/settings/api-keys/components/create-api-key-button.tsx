@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Alert, AlertDescription } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
 import {
@@ -10,6 +9,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
@@ -23,7 +23,6 @@ import {
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { AlertTriangleIcon, CheckIcon, CopyIcon, PlusIcon } from "lucide-react";
 import React from "react";
 import { useForm } from "react-hook-form";
@@ -31,15 +30,15 @@ import { useCopyToClipboard } from "react-use";
 import { createApiKeyAction } from "@/features/api-keys/actions";
 import { createApiKeySchema } from "@/features/api-keys/schema";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export function CreateApiKeyButton() {
   const { t } = useTranslation();
   const dialog = useDialog();
   const [createdApiKey, setCreatedApiKey] = React.useState<string | null>(null);
-  // The result carries the plaintext key; keep it out of the mutation cache
-  const createApiKey = useMutation(
-    mutationOptions(createApiKeyAction, { gcTime: 0 }),
-  );
+  // The result carries the plaintext key; handleClose resets the hook so it
+  // does not keep the key after the dialog closes
+  const createApiKey = useSafeAction(createApiKeyAction);
   const [, copy] = useCopyToClipboard();
   const [didCopy, setDidCopy] = React.useState(false);
 
@@ -150,7 +149,7 @@ export function CreateApiKeyButton() {
                 <form
                   onSubmit={form.handleSubmit(async (data) => {
                     try {
-                      const result = await createApiKey.mutateAsync(data);
+                      const result = await createApiKey.executeOrThrow(data);
                       if (result.ok) {
                         setCreatedApiKey(result.apiKey);
                         form.reset();
@@ -188,6 +187,7 @@ export function CreateApiKeyButton() {
                       )}
                     />
                   </div>
+                  <DialogPending when={createApiKey.isPending} />
                   <DialogFooter>
                     <Button
                       variant="primary"

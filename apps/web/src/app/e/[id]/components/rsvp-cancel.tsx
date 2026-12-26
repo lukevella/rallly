@@ -1,12 +1,11 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
-import { useMutation } from "@tanstack/react-query";
 import { cancelRsvpAction } from "@/features/scheduled-event/actions";
 import { Trans } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export function RsvpCancel({ inviteUid }: { inviteUid: string }) {
-  const cancelRsvp = useMutation(mutationOptions(cancelRsvpAction));
+  const cancelRsvp = useSafeAction(cancelRsvpAction);
 
   return (
     <p className="text-muted-foreground text-sm">
@@ -20,7 +19,7 @@ export function RsvpCancel({ inviteUid }: { inviteUid: string }) {
               disabled={cancelRsvp.isPending}
               className="underline hover:text-foreground"
               onClick={() => {
-                cancelRsvp.mutate({ inviteUid });
+                cancelRsvp.execute({ inviteUid });
               }}
             />
           ),

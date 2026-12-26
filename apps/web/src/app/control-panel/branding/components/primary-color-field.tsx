@@ -1,11 +1,10 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import React from "react";
 import { ColorPickerWithSaveButton } from "@/components/color-picker-with-save-button";
 import { useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { updateBrandingSettingsAction } from "../actions";
 
 export function PrimaryColorField({
@@ -20,22 +19,22 @@ export function PrimaryColorField({
   "aria-labelledby"?: string;
 }) {
   const { t } = useTranslation();
-  const updateBranding = useMutation(
-    mutationOptions(updateBrandingSettingsAction, {
-      onSuccess: () => {
-        toast.success(t("saved", { defaultValue: "Saved" }));
-      },
-    }),
-  );
+  const updateBranding = useSafeAction(updateBrandingSettingsAction);
   const [color, setColor] = React.useState(defaultValue);
   const isDirty = color.toLowerCase() !== defaultValue.toLowerCase();
 
-  const handleSave = () => {
-    updateBranding.mutate(
-      field === "primaryColor"
-        ? { primaryColor: color }
-        : { primaryColorDark: color },
-    );
+  const handleSave = async () => {
+    try {
+      await updateBranding.executeOrThrow(
+        field === "primaryColor"
+          ? { primaryColor: color }
+          : { primaryColorDark: color },
+      );
+    } catch {
+      // useSafeAction reports the error
+      return;
+    }
+    toast.success(t("saved", { defaultValue: "Saved" }));
   };
 
   return (

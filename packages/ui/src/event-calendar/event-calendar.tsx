@@ -1420,7 +1420,7 @@ interface EventCalendarViewConfig<TData = unknown> {
   dayCountPresets: number[];
   /**
    * Nav tooltips: false disables them all; an object tunes placement and
-   * timings. @default { side: "bottom", delay: 600, closeDelay: 0, timeout: 300 }
+   * timings. @default { side: "bottom", delay: 600, closeDelay: 0 }
    */
   navTooltips?:
     | false
@@ -1428,7 +1428,6 @@ interface EventCalendarViewConfig<TData = unknown> {
         side?: "top" | "bottom" | "left" | "right";
         delay?: number;
         closeDelay?: number;
-        timeout?: number;
       };
   /**
    * Styled tooltip on event hover / keyboard focus. `false` (default) keeps

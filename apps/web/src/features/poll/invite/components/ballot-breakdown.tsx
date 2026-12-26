@@ -4,7 +4,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import { PencilIcon } from "lucide-react";
 import { PollTimesScope } from "@/features/poll/client";
 import { VoteBreakdown } from "@/features/poll/components/vote-breakdown";
-import { Trans, useTranslation } from "@/i18n/client";
+import { useTranslation } from "@/i18n/client";
 import type {
   Ballot,
   BallotBreakdownEntry,
@@ -89,28 +89,17 @@ export function BallotBreakdown({
 
 /** An unsaved answer, drawn like the Pro badge. */
 function UnsavedBadge() {
+  const { t } = useTranslation("invite");
+  const label = t("voteStatusUnsaved", { defaultValue: "Unsaved changes" });
   return (
     <Tooltip>
       <TooltipTrigger
-        render={<span />}
+        render={<span role="img" aria-label={label} />}
         className="inline-flex size-5 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary"
       >
         <PencilIcon aria-hidden="true" className="size-3" />
-        <span className="sr-only">
-          <Trans
-            ns="invite"
-            i18nKey="voteStatusUnsaved"
-            defaults="Unsaved changes"
-          />
-        </span>
       </TooltipTrigger>
-      <TooltipContent side="top">
-        <Trans
-          ns="invite"
-          i18nKey="voteStatusUnsaved"
-          defaults="Unsaved changes"
-        />
-      </TooltipContent>
+      <TooltipContent side="top">{label}</TooltipContent>
     </Tooltip>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { passwordManagerIgnoreProps } from "@rallly/ui";
 import { Alert, AlertDescription } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
@@ -12,6 +11,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
@@ -25,12 +25,12 @@ import {
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { AlertTriangleIcon, CheckIcon, CopyIcon, PlusIcon } from "lucide-react";
 import React from "react";
 import { useForm } from "react-hook-form";
 import { useCopyToClipboard } from "react-use";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { createWebhookAction } from "../actions";
 import { createWebhookInputSchema } from "../schema";
 import { WebhookEventCombobox } from "./webhook-event-combobox";
@@ -39,7 +39,7 @@ export function CreateWebhookButton() {
   const { t } = useTranslation();
   const dialog = useDialog();
   const [createdSecret, setCreatedSecret] = React.useState<string | null>(null);
-  const createWebhook = useMutation(mutationOptions(createWebhookAction));
+  const createWebhook = useSafeAction(createWebhookAction);
   const [, copy] = useCopyToClipboard();
   const [didCopy, setDidCopy] = React.useState(false);
 
@@ -145,7 +145,7 @@ export function CreateWebhookButton() {
                 <form
                   onSubmit={form.handleSubmit(async (values) => {
                     try {
-                      const data = await createWebhook.mutateAsync(values);
+                      const data = await createWebhook.executeOrThrow(values);
                       if (data.ok) {
                         setCreatedSecret(data.secret);
                         form.reset();
@@ -158,7 +158,7 @@ export function CreateWebhookButton() {
                         );
                       }
                     } catch {
-                      // The mutation cache toasts the error
+                      // useSafeAction reports the error
                     }
                   })}
                 >
@@ -205,6 +205,7 @@ export function CreateWebhookButton() {
                       )}
                     />
                   </div>
+                  <DialogPending when={createWebhook.isPending} />
                   <DialogFooter>
                     <DialogClose render={<Button />}>
                       <Trans i18nKey="cancel" defaults="Cancel" />

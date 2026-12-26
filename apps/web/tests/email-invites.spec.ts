@@ -95,7 +95,7 @@ async function renameThroughInviteLink(
 async function deleteResponse(page: Page, name: string) {
   await page.getByRole("button", { name: `Actions for ${name}` }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
-  const dialog = page.getByRole("dialog", { name: `Delete ${name}?` });
+  const dialog = page.getByRole("alertdialog", { name: `Delete ${name}?` });
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(dialog).toBeHidden();
   // The list update is optimistic, so wait for the row to actually be gone
@@ -938,7 +938,9 @@ test.describe("Email invites", () => {
     await newPollPage.create({ name: `${POLL_TITLE} Free` });
 
     const tile = page.getByRole("button", { name: /^Invite by email/ }).first();
-    await expect(tile.getByText("Unlock with Rallly Pro")).not.toBeAttached();
+    await expect(
+      tile.getByRole("img", { name: "Unlock with Rallly Pro" }),
+    ).not.toBeAttached();
     await tile.click();
     const dialog = page.getByRole("dialog", { name: "Invite by email" });
     await expect(dialog.getByText("10 invites left")).toBeVisible();

@@ -1,11 +1,10 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { toast } from "@rallly/ui/sonner";
 import { Switch } from "@rallly/ui/switch";
-import { useMutation } from "@tanstack/react-query";
 import React from "react";
 import { useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { updateBrandingSettingsAction } from "../actions";
 
 export function HideAttributionField({
@@ -16,9 +15,7 @@ export function HideAttributionField({
   disabled?: boolean;
 }) {
   const { t } = useTranslation();
-  const updateBranding = useMutation(
-    mutationOptions(updateBrandingSettingsAction),
-  );
+  const updateBranding = useSafeAction(updateBrandingSettingsAction);
 
   // Optimistic value shown until the post-action router refresh delivers
   // the updated settings; reverts automatically if the action fails.
@@ -29,7 +26,7 @@ export function HideAttributionField({
     React.startTransition(async () => {
       setOptimisticHideAttribution(newChecked);
       try {
-        await updateBranding.mutateAsync({ hideAttribution: newChecked });
+        await updateBranding.executeOrThrow({ hideAttribution: newChecked });
       } catch {
         return;
       }

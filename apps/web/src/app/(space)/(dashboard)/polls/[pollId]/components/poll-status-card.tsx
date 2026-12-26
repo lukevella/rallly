@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { posthog } from "@rallly/posthog/client";
 import { buttonVariants, cn } from "@rallly/ui";
 import {
@@ -11,7 +10,6 @@ import {
 } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
-import { useMutation } from "@tanstack/react-query";
 import {
   CalendarCheckIcon,
   ExternalLinkIcon,
@@ -35,6 +33,7 @@ import type { PollStatus } from "@/features/poll/schema";
 import { pollEventProperties } from "@/features/poll/utils";
 import { Trans } from "@/i18n/client";
 import { useDateTime } from "@/lib/datetime/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { alertBleedClassName, panelClassName } from "./poll-section";
 
 /** The vote page link and the ways to share it, under an alert when the poll is closed or scheduled. */
@@ -106,7 +105,7 @@ export function PollStatusCard({
             />
           </AlertDescription>
           <AlertAction className="flex gap-2">
-            <ReopenScheduledButton pollId={pollId} />
+            <ReopenScheduledButton pollId={pollId} eventId={event.id} />
             <AddToCalendarButton eventId={event.id} />
           </AlertAction>
         </Alert>
@@ -150,28 +149,34 @@ function EventDateText({
 
 function ReopenButton({ pollId }: { pollId: string }) {
   // The action refreshes the server rendered page, so the new status shows.
-  const reopenPoll = useMutation(
-    mutationOptions(reopenPollAction, {
-      onSuccess: (res) => {
-        const refusal = res && getOpenPollLimitRefusal(res);
-        if (refusal) {
-          showOpenPollLimit("reopen", refusal.usage);
-        }
-      },
-    }),
-  );
+  const reopenPoll = useSafeAction(reopenPollAction);
+
+  const handleReopen = async () => {
+    const res = await reopenPoll
+      .executeOrThrow({ pollId })
+      // useSafeAction reports the error
+      .catch(() => null);
+    const refusal = res && getOpenPollLimitRefusal(res);
+    if (refusal) {
+      showOpenPollLimit("reopen", refusal.usage);
+    }
+  };
+
   return (
-    <Button
-      loading={reopenPoll.isPending}
-      onClick={() => reopenPoll.mutate({ pollId })}
-    >
+    <Button loading={reopenPoll.isPending} onClick={handleReopen}>
       <PlayIcon data-icon="inline-start" aria-hidden="true" />
       <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
     </Button>
   );
 }
 
-function ReopenScheduledButton({ pollId }: { pollId: string }) {
+function ReopenScheduledButton({
+  pollId,
+  eventId,
+}: {
+  pollId: string;
+  eventId: string;
+}) {
   const dialog = useDialog();
   return (
     <>
@@ -179,7 +184,11 @@ function ReopenScheduledButton({ pollId }: { pollId: string }) {
         <PlayIcon data-icon="inline-start" aria-hidden="true" />
         <Trans i18nKey="reopenPoll" defaults="Reopen poll" />
       </Button>
-      <ReopenScheduledPollDialog pollId={pollId} {...dialog.dialogProps} />
+      <ReopenScheduledPollDialog
+        pollId={pollId}
+        eventId={eventId}
+        {...dialog.dialogProps}
+      />
     </>
   );
 }

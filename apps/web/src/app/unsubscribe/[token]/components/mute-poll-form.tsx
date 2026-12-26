@@ -1,14 +1,13 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { buttonVariants } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
-import { useMutation } from "@tanstack/react-query";
 import { BellOffIcon } from "lucide-react";
 import React from "react";
 import { Link } from "@/components/link";
 import { unsubscribeWithTokenAction } from "@/features/notifications/actions";
 import { Trans } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export function MutePollForm({
   token,
@@ -22,15 +21,17 @@ export function MutePollForm({
   initialMuted: boolean;
 }) {
   const [muted, setMuted] = React.useState(initialMuted);
-  const unsubscribe = useMutation(
-    mutationOptions(unsubscribeWithTokenAction, {
-      onSuccess: (data) => {
-        if (data.ok) {
-          setMuted(true);
-        }
-      },
-    }),
-  );
+  const unsubscribe = useSafeAction(unsubscribeWithTokenAction);
+
+  const handleUnsubscribe = async () => {
+    const data = await unsubscribe
+      .executeOrThrow({ token })
+      // useSafeAction reports the error
+      .catch(() => null);
+    if (data?.ok) {
+      setMuted(true);
+    }
+  };
 
   if (muted) {
     return (
@@ -88,7 +89,7 @@ export function MutePollForm({
         <Button
           variant="primary"
           loading={unsubscribe.isPending}
-          onClick={() => unsubscribe.mutate({ token })}
+          onClick={handleUnsubscribe}
         >
           <Trans i18nKey="muteNotifications" defaults="Mute notifications" />
         </Button>

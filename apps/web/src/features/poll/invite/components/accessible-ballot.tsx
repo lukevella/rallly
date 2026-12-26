@@ -750,7 +750,9 @@ export function AccessibleBallot({
     const data = new FormData(form);
     const nextErrors: FieldError[] = [];
 
-    if (answeredCount === 0) {
+    // Only a new response has to answer something. Saving changes needs only a
+    // change, and that can be to a past time, which answeredCount leaves out.
+    if (isNew && answeredCount === 0) {
       nextErrors.push({
         field: "votes",
         message: t("screenReaderErrorNoAnswers", {
@@ -1031,7 +1033,8 @@ export function AccessibleBallot({
         : date(first.startTime, "weekdayMonthDay");
 
   const total =
-    ballot.responseCount + (state.canChange && !state.activeResponseId ? 1 : 0);
+    (ballot.responseCount ?? 0) +
+    (state.canChange && !state.activeResponseId ? 1 : 0);
 
   // Who answered what, for options whose count opens it. Not when the poll
   // withholds other people's names: there would be no one to list.

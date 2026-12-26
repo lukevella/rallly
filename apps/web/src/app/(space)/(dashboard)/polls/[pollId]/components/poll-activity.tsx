@@ -172,6 +172,7 @@ const iconByChange: Record<PollChange["field"], LucideIcon> = {
   timeZone: GlobeIcon,
   hideParticipants: VenetianMaskIcon,
   hideScores: BarChart2Icon,
+  resultsVisibility: BarChart2Icon,
   disableComments: MessageCircleIcon,
   allowTentativeVotes: ListChecksIcon,
   requireParticipantEmail: MailIcon,
@@ -285,12 +286,12 @@ function ChangeDescription({ change }: { change: PollChange }) {
       return change.from ? (
         <Trans
           i18nKey="pollActivityParticipantNamesShown"
-          defaults="Participant names shown"
+          defaults="Participant list shown"
         />
       ) : (
         <Trans
           i18nKey="pollActivityParticipantNamesHidden"
-          defaults="Participant names hidden"
+          defaults="Participant list hidden"
         />
       );
     case "hideScores":
@@ -298,6 +299,26 @@ function ChangeDescription({ change }: { change: PollChange }) {
         <Trans i18nKey="pollActivityVotesShown" defaults="Votes shown" />
       ) : (
         <Trans i18nKey="pollActivityVotesHidden" defaults="Votes hidden" />
+      );
+    case "resultsVisibility":
+      return change.from === "always" ? (
+        <Trans
+          i18nKey="pollActivityShowResultsChangedFromAlways"
+          defaults="Show results changed from <b>Always</b>"
+          components={{ b }}
+        />
+      ) : change.from === "afterResponse" ? (
+        <Trans
+          i18nKey="pollActivityShowResultsChangedFromAfterResponse"
+          defaults="Show results changed from <b>After they respond</b>"
+          components={{ b }}
+        />
+      ) : (
+        <Trans
+          i18nKey="pollActivityShowResultsChangedFromNever"
+          defaults="Show results changed from <b>Never</b>"
+          components={{ b }}
+        />
       );
     case "disableComments":
       return change.from ? (

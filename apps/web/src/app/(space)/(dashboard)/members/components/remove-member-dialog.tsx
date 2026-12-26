@@ -1,7 +1,17 @@
 "use client";
 
 import { Alert, AlertDescription } from "@rallly/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
 import { Button } from "@rallly/ui/button";
+import type { DialogProps } from "@rallly/ui/dialog";
 import {
   Dialog,
   DialogClose,
@@ -9,6 +19,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import {
@@ -26,11 +37,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@rallly/ui/select";
+import { toast } from "@rallly/ui/sonner";
 import { VideoOffIcon } from "lucide-react";
 import React from "react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
+import { removeMemberAction } from "@/features/space/member/actions";
 import type { MemberContentSummary } from "@/features/space/member/types";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 export type RemovalRecipient = {
   id: string;
@@ -205,20 +219,18 @@ function OutcomeOption({
 }
 
 export function RemoveMemberDialog({
+  memberId,
   memberName,
   summary,
   recipients,
-  pending,
-  onConfirm,
   ...dialogProps
 }: {
+  memberId: string;
   memberName: string;
   summary: MemberContentSummary;
   // Current, effective members other than the one leaving.
   recipients: RemovalRecipient[];
-  pending: boolean;
-  onConfirm: (content: RemovedMemberContent) => void;
-} & Pick<React.ComponentProps<typeof Dialog>, "open" | "onOpenChange">) {
+} & Pick<DialogProps, "open" | "onOpenChange">) {
   const { t } = useTranslation();
   const defaultRecipientId =
     recipients.find((recipient) => recipient.isActor)?.id ??
@@ -230,35 +242,72 @@ export function RemoveMemberDialog({
   );
   const [recipientId, setRecipientId] = React.useState(defaultRecipientId);
 
+  const removeMember = useSafeAction(removeMemberAction);
+  const removedMessage = t("removeMemberSuccess", {
+    defaultValue: "Member removed successfully",
+  });
+
+  const handleRemove = async (content: RemovedMemberContent) => {
+    let result: Awaited<ReturnType<typeof removeMember.executeOrThrow>>;
+    try {
+      result = await removeMember.executeOrThrow({ memberId, content });
+    } catch {
+      // useSafeAction reports the error
+      return;
+    }
+    if (result && !result.ok) {
+      toast.error(
+        t("removeMemberRecipientUnavailable", {
+          defaultValue:
+            "The member you chose can no longer receive this content. Choose someone else.",
+        }),
+      );
+      return;
+    }
+    dialogProps.onOpenChange?.(false);
+    toast.success(removedMessage);
+  };
+
   if (!hasAnyContent(summary)) {
     return (
-      <Dialog {...dialogProps}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>
+      <AlertDialog {...dialogProps}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
               <Trans i18nKey="removeMember" defaults="Remove member" />
-            </DialogTitle>
-            <DialogDescription>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
               <Trans
                 i18nKey="removeMemberConfirmation"
                 defaults="Are you sure you want to remove this member?"
               />
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button />}>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
-            <Button
-              variant="destructive"
-              loading={pending}
-              onClick={() => onConfirm({ delete: true })}
+            </AlertDialogClose>
+            <AlertDialogClose
+              render={<Button variant="destructive" />}
+              disabled={removeMember.isPending}
+              onClick={() => {
+                toast.promise(
+                  removeMember.executeOrThrow({
+                    memberId,
+                    content: { delete: true },
+                  }),
+                  {
+                    loading: t("loading", { defaultValue: "Loading..." }),
+                    success: removedMessage,
+                  },
+                );
+              }}
             >
               <Trans i18nKey="confirm" defaults="Confirm" />
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogClose>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     );
   }
 
@@ -367,16 +416,17 @@ export function RemoveMemberDialog({
             </AlertDescription>
           </Alert>
         ) : null}
+        <DialogPending when={removeMember.isPending} />
         <DialogFooter>
           <DialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />
           </DialogClose>
           <Button
             variant={reassigning ? "primary" : "destructive"}
-            loading={pending}
+            loading={removeMember.isPending}
             disabled={reassigning && !recipientId}
             onClick={() =>
-              onConfirm(
+              handleRemove(
                 reassigning ? { reassignTo: recipientId } : { delete: true },
               )
             }

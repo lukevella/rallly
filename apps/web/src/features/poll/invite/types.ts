@@ -1,4 +1,5 @@
 import type { PollInviteStatus } from "@/features/poll/invite/utils";
+import type { ResultsVisibility } from "@/features/poll/schema";
 
 export type PollInviteListItem = {
   id: string;
@@ -71,7 +72,7 @@ export type BallotSource = {
   /** Legacy wall times, shown as stored and never converted. */
   floating: boolean;
   hideParticipants: boolean;
-  hideScores: boolean;
+  resultsVisibility: ResultsVisibility;
   allowTentativeVotes: boolean;
   requireParticipantEmail: boolean;
   /** Ordered by start time. */
@@ -124,8 +125,12 @@ export type Ballot = {
   options: { id: string; startTime: string; duration: number }[];
   /** Null when the poll hides scores from this viewer. */
   tallies: BallotTallies | null;
-  /** How many responses the poll has, the bar each option is measured against. */
-  responseCount: number;
+  /**
+   * How many responses the poll has, the bar each option is measured against.
+   * Null when the poll never shows results: the count alone reveals that
+   * other people were asked.
+   */
+  responseCount: number | null;
   /** The response an edit link names first, then newest first. */
   ownResponses: {
     id: string;

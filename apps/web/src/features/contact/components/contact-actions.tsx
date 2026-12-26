@@ -1,17 +1,16 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
-import { Button } from "@rallly/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  useDialog,
-} from "@rallly/ui/dialog";
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
+import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,11 +19,11 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useListSelection } from "@/components/list-selection";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { deleteContactAction } from "../actions";
 import {
   addContactsToGroupAction,
@@ -52,10 +51,8 @@ export function ContactActions({
   const newGroupDialog = useDialog();
   const deleteDialog = useDialog();
   const viewedGroupIds = useSearchParams().getAll("group");
-  const addToGroup = useMutation(mutationOptions(addContactsToGroupAction));
-  const removeFromGroup = useMutation(
-    mutationOptions(removeContactsFromGroupAction),
-  );
+  const addToGroup = useSafeAction(addContactsToGroupAction);
+  const removeFromGroup = useSafeAction(removeContactsFromGroupAction);
 
   const toggleGroup = async ({
     groupId,
@@ -72,9 +69,9 @@ export function ContactActions({
       selection: { mode: "some" as const, ids: [contact.id] },
     };
     if (checked) {
-      return addToGroup.mutateAsync(input);
+      return addToGroup.executeOrThrow(input);
     }
-    const result = await removeFromGroup.mutateAsync(input);
+    const result = await removeFromGroup.executeOrThrow(input);
     // In none of the filtered groups any more, the row leaves the list, so it
     // can't stay ticked.
     if (
@@ -87,17 +84,19 @@ export function ContactActions({
     return result;
   };
 
-  const deleteContact = useMutation(
-    mutationOptions(deleteContactAction, {
-      onSuccess: () => {
-        forget(contact.id);
-        toast.success(t("contactDeleted", { defaultValue: "Contact deleted" }));
+  const deleteContact = useSafeAction(deleteContactAction);
+
+  const handleDelete = () => {
+    toast.promise(
+      deleteContact
+        .executeOrThrow({ id: contact.id })
+        .then(() => forget(contact.id)),
+      {
+        loading: t("loading", { defaultValue: "Loading..." }),
+        success: t("contactDeleted", { defaultValue: "Contact deleted" }),
       },
-      onSettled: () => {
-        deleteDialog.dismiss();
-      },
-    }),
-  );
+    );
+  };
 
   return (
     <>
@@ -145,34 +144,34 @@ export function ContactActions({
         spaceId={spaceId}
         getSelection={() => ({ mode: "some", ids: [contact.id] })}
       />
-      <Dialog {...deleteDialog.dialogProps}>
-        <DialogContent size="sm">
-          <DialogHeader>
-            <DialogTitle>
+      <AlertDialog {...deleteDialog.dialogProps}>
+        <AlertDialogContent size="sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
               <Trans i18nKey="deleteContact" defaults="Delete contact" />
-            </DialogTitle>
-            <DialogDescription>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
               <Trans
                 i18nKey="deleteContactConfirmation"
                 defaults="Delete {contact} from this space's contacts? Polls they were invited to are not affected."
                 values={{ contact: contact.name }}
               />
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button />}>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
-            </DialogClose>
-            <Button
-              variant="destructive"
-              loading={deleteContact.isPending}
-              onClick={() => deleteContact.mutate({ id: contact.id })}
+            </AlertDialogClose>
+            <AlertDialogClose
+              render={<Button variant="destructive" />}
+              disabled={deleteContact.isPending}
+              onClick={handleDelete}
             >
               <Trans i18nKey="delete" defaults="Delete" />
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogClose>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

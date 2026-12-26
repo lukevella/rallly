@@ -11,19 +11,24 @@ import {
   closePoll,
   createPoll,
   deleteInactivePolls,
+  reopenPoll,
   setPollMuted,
 } from "./mutations";
 
 const {
   mockUpdateMany,
   mockFindFirst,
+  mockFindUnique,
   mockUpdate,
   mockCreate,
   mockActivityCreateMany,
+  mockEventUpdateMany,
   prisma,
 } = vi.hoisted(() => {
   const mockUpdateMany = vi.fn();
   const mockFindFirst = vi.fn();
+  const mockFindUnique = vi.fn();
+  const mockEventUpdateMany = vi.fn();
   const mockUpdate = vi.fn();
   const mockCreate = vi.fn();
   const mockActivityCreateMany = vi.fn().mockResolvedValue({ count: 1 });
@@ -31,9 +36,11 @@ const {
     poll: {
       updateMany: mockUpdateMany,
       findFirst: mockFindFirst,
+      findUnique: mockFindUnique,
       update: mockUpdate,
       create: mockCreate,
     },
+    scheduledEvent: { updateMany: mockEventUpdateMany },
     pollActivity: {
       createMany: mockActivityCreateMany,
     },
@@ -42,9 +49,11 @@ const {
   return {
     mockUpdateMany,
     mockFindFirst,
+    mockFindUnique,
     mockUpdate,
     mockCreate,
     mockActivityCreateMany,
+    mockEventUpdateMany,
     prisma: {
       ...client,
       $transaction: (fn: (tx: typeof client) => unknown) => fn(client),
@@ -298,6 +307,87 @@ describe("closePoll", () => {
         where: { id: "p1", spaceId, deletedAt: null },
       }),
     );
+  });
+});
+
+describe("reopenPoll", () => {
+  const reopen = (eventId?: string | null) =>
+    run(
+      reopenPoll({
+        pollId: "p1",
+        eventId,
+        user: { id: "u1", name: "Ada", email: "ada@example.com" },
+        notifyParticipants: false,
+      }),
+    );
+  // No owner, so the open poll limit does not apply.
+  const poll = (status: string, scheduledEventId: string | null) => ({
+    status,
+    scheduledEventId,
+    userId: null,
+    spaceId: null,
+    user: null,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockUpdateMany.mockResolvedValue({ count: 1 });
+    mockEventUpdateMany.mockResolvedValue({ count: 1 });
+  });
+
+  it("cancels the event the member confirmed", async () => {
+    mockFindUnique.mockResolvedValue(poll("scheduled", "event-1"));
+
+    expect(await reopen("event-1")).toEqual({
+      ok: true,
+      canceledEventId: "event-1",
+      notificationsFailed: false,
+    });
+    expect(mockEventUpdateMany).toHaveBeenCalledExactlyOnceWith({
+      where: { id: "event-1", status: { not: "canceled" } },
+      data: { status: "canceled", sequence: { increment: 1 } },
+    });
+  });
+
+  it.each([
+    [
+      "was booked while it showed as closed",
+      poll("scheduled", "event-1"),
+      undefined,
+    ],
+    ["was booked again", poll("scheduled", "event-2"), "event-1"],
+    [
+      "was booked again after the page refreshed",
+      poll("scheduled", "event-2"),
+      null,
+    ],
+    ["is already open", poll("open", null), "event-1"],
+    ["is already open and the page refreshed", poll("open", null), null],
+  ])("changes nothing when the poll %s", async (_, current, eventId) => {
+    mockFindUnique.mockResolvedValue(current);
+
+    await expect(reopen(eventId)).rejects.toMatchObject({
+      _tag: "PollChangedError",
+    });
+    expect(mockUpdateMany).not.toHaveBeenCalled();
+    expect(mockEventUpdateMany).not.toHaveBeenCalled();
+    expect(mockActivityCreateMany).not.toHaveBeenCalled();
+  });
+
+  it("reopens a closed poll without an event", async () => {
+    mockFindUnique.mockResolvedValue(poll("closed", null));
+
+    expect(await reopen()).toMatchObject({ ok: true, canceledEventId: null });
+    expect(mockUpdateMany).toHaveBeenCalledOnce();
+  });
+
+  it("succeeds without recording a reopen when a closed poll was already reopened", async () => {
+    mockFindUnique.mockResolvedValue(poll("open", null));
+    mockUpdateMany.mockResolvedValue({ count: 0 });
+
+    expect(await reopen()).toMatchObject({ ok: true, canceledEventId: null });
+    expect(mockEventUpdateMany).not.toHaveBeenCalled();
+    expect(mockActivityCreateMany).not.toHaveBeenCalled();
   });
 });
 

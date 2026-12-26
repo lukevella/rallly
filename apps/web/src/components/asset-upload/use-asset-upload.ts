@@ -1,12 +1,9 @@
 "use client";
 
-import {
-  hasServerError,
-  isActionMutationError,
-} from "@next-safe-action/adapter-tanstack-query";
 import { toast } from "@rallly/ui/sonner";
 import React from "react";
 import { useTranslation } from "@/i18n/client";
+import { isActionFailedError } from "@/lib/safe-action/client";
 import { uploadAsset } from "@/lib/storage/upload-client";
 
 /**
@@ -64,9 +61,9 @@ export function useAssetUpload<TAccept extends string>({
 
         options?.onSuccess?.();
       } catch (error) {
-        // The mutation cache toasts server errors and failed requests;
-        // only validation errors are left to report here
-        if (isActionMutationError(error) && !hasServerError(error)) {
+        // useSafeAction reports server errors and failed requests; only
+        // validation errors are left to report here
+        if (isActionFailedError(error) && error.serverError === undefined) {
           showUploadError();
         }
       }

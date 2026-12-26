@@ -1,8 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Button } from "@rallly/ui/button";
+import { DialogPending } from "@rallly/ui/dialog";
 import {
   Form,
   FormControl,
@@ -12,12 +12,12 @@ import {
   FormMessage,
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
-import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { submitRsvpAction } from "@/features/scheduled-event/actions";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 const formSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -40,41 +40,44 @@ export function RegistrationForm({
     },
     resolver: zodResolver(formSchema),
   });
-  const submitRsvp = useMutation(
-    mutationOptions(submitRsvpAction, {
-      onSuccess: (data, input) => {
-        if (!data.ok && data.reason === "already_responded") {
-          form.setError("email", {
-            message: t("eventRegisterAlreadyResponded", {
-              defaultValue: "This email has already been used to respond",
-            }),
-          });
-          return;
-        }
+  const submitRsvp = useSafeAction(submitRsvpAction);
 
-        // The page rendered with the action's response predates the guest
-        // session the action created, so it doesn't know this visitor yet. On
-        // a refusal, the refreshed page shows why in place of this form.
-        router.refresh();
+  // Handled at the call site, not in a hook callback: the action's response
+  // can render a page without this form (the last seat taken), and
+  // useAction's callbacks do not run after an unmount.
+  const handleSubmit = async (input: { name: string; email: string }) => {
+    const data = await submitRsvp
+      .executeOrThrow({ eventId, ...input, status: "accepted" })
+      // useSafeAction reports the error
+      .catch(() => null);
+    if (!data) {
+      return;
+    }
+    if (!data.ok && data.reason === "already_responded") {
+      form.setError("email", {
+        message: t("eventRegisterAlreadyResponded", {
+          defaultValue: "This email has already been used to respond",
+        }),
+      });
+      return;
+    }
 
-        if (data.ok) {
-          onSuccess({ name: input.name, email: input.email });
-        }
-      },
-    }),
-  );
+    // The page rendered with the action's response predates the guest
+    // session the action created, so it doesn't know this visitor yet. On
+    // a refusal, the refreshed page shows why in place of this form.
+    router.refresh();
+
+    if (data.ok) {
+      onSuccess(input);
+    }
+  };
 
   return (
     <Form {...form}>
       <form
         className="grid gap-4"
         onSubmit={form.handleSubmit((data) => {
-          submitRsvp.mutate({
-            eventId,
-            name: data.name,
-            email: data.email,
-            status: "accepted",
-          });
+          handleSubmit({ name: data.name, email: data.email });
         })}
       >
         <FormField
@@ -121,6 +124,7 @@ export function RegistrationForm({
             </FormItem>
           )}
         />
+        <DialogPending when={submitRsvp.isPending} />
         <Button
           size="lg"
           variant="primary"

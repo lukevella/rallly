@@ -87,7 +87,7 @@ function getDefaultValues({
     displayTimeZone: poll.displayTimeZone,
     duration: poll.options[0]?.duration || 60,
     hideParticipants: poll.hideParticipants,
-    hideScores: poll.hideScores,
+    resultsVisibility: poll.resultsVisibility,
     enableComments: !poll.disableComments,
     allowTentativeVotes: poll.allowTentativeVotes,
     requireParticipantEmail: poll.requireParticipantEmail,
@@ -161,7 +161,7 @@ const detailFields = [
 
 const settingFields = [
   "hideParticipants",
-  "hideScores",
+  "resultsVisibility",
   "enableComments",
   "allowTentativeVotes",
   "requireParticipantEmail",
@@ -205,7 +205,9 @@ export function EditPoll({
   const form = useForm<NewEventData>({ defaultValues });
 
   const onSubmit = form.handleSubmit((data) => {
-    const input: Parameters<typeof update.mutate>[0] = { pollId: poll.id };
+    const input: Parameters<typeof update.executeOrThrow>[0] = {
+      pollId: poll.id,
+    };
 
     // Compared against the starting values rather than dirtyFields: the
     // Remove buttons clear a field with setValue, which doesn't mark it dirty.
@@ -235,11 +237,21 @@ export function EditPoll({
     }
 
     const settingsChanged = settingFields.some(isChanged);
-    if (settingsChanged) {
+    // One by one, so saving a page left open doesn't undo a privacy setting
+    // someone else has changed since.
+    if (isChanged("hideParticipants")) {
       input.hideParticipants = data.hideParticipants;
-      input.hideScores = data.hideScores;
+    }
+    if (isChanged("resultsVisibility")) {
+      input.resultsVisibility = data.resultsVisibility;
+    }
+    if (isChanged("enableComments")) {
       input.disableComments = !data.enableComments;
+    }
+    if (isChanged("allowTentativeVotes")) {
       input.allowTentativeVotes = data.allowTentativeVotes;
+    }
+    if (isChanged("requireParticipantEmail")) {
       input.requireParticipantEmail = data.requireParticipantEmail;
     }
 
@@ -249,13 +261,15 @@ export function EditPoll({
     }
 
     const submit = () => {
-      update.mutate(input, {
-        onSuccess: (res) => {
+      update.executeOrThrow(input).then(
+        (res) => {
           if (res.ok) {
             router.push(returnHref);
           }
         },
-      });
+        // useSafeAction reports the error
+        () => {},
+      );
     };
 
     const deletedOptionIds = new Set(dateChanges?.optionsToDelete);

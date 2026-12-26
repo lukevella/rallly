@@ -6,6 +6,7 @@ import {
   DialogContent,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import React from "react";
@@ -144,6 +145,7 @@ function ImageCropper({
         </div>
       )}
 
+      <DialogPending when={isUploading} />
       <DialogFooter>
         <Button
           variant="primary"

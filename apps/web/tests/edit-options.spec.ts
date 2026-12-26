@@ -1,33 +1,87 @@
+import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import { Effect } from "effect";
 import { updatePoll } from "@/features/poll/mutations";
 import { Database } from "@/lib/effect/db";
-import type { EditOptionsPage } from "./edit-options-page";
+import { EditOptionsPage } from "./edit-options-page";
 import { NewPollPage } from "./new-poll-page";
 import { createUserInDb, fromNow, loginWithEmail } from "./test-utils";
 
-test.describe("edit options", () => {
-  let page: Page;
-  let editOptionsPage: EditOptionsPage;
+/**
+ * Signs in a new host in `page` and creates a poll with a response from Mark,
+ * then opens the editor from the poll's menu.
+ */
+async function openEditorWithVotes(
+  page: Page,
+  poll: Parameters<NewPollPage["create"]>[0],
+) {
+  const email = `edit-options-${randomUUID()}@example.com`;
+  await createUserInDb({ email, name: "Edit Host" });
+  await loginWithEmail(page, { email });
 
-  test.beforeAll(async ({ browser }) => {
-    page = await browser.newPage();
-    const newPollPage = new NewPollPage(page);
-    await newPollPage.goto();
-    const pollPage = await newPollPage.create({ name: "Monthly Meetup" });
-    await pollPage.addParticipant("Mark");
-    editOptionsPage = await pollPage.editOptions();
+  const newPollPage = new NewPollPage(page);
+  await newPollPage.goto();
+  const { pollId } = await newPollPage.create(poll);
+
+  const options = await prisma.option.findMany({
+    where: { pollId },
+    orderBy: { startTime: "asc" },
+    select: { id: true },
+  });
+  await prisma.participant.create({
+    data: {
+      name: "Mark",
+      locale: "en",
+      token: randomUUID(),
+      pollId,
+      votes: {
+        create: options.map((option, i) => ({
+          pollId,
+          optionId: option.id,
+          type: i === 0 || i === 2 ? ("yes" as const) : ("no" as const),
+        })),
+      },
+    },
   });
 
-  test("should show warning when deleting options with votes in them", async () => {
+  await page.reload();
+  await page.getByRole("button", { name: "Poll options" }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  await page.waitForURL(`**/poll/${pollId}/edit`);
+  return { email, pollId };
+}
+
+test("a guest who opens the edit page goes to login", async ({ page }) => {
+  const newPollPage = new NewPollPage(page);
+  await newPollPage.goto();
+  const { pollId: id } = await newPollPage.create({ name: "Guest edit" });
+
+  await page.goto(`/poll/${id}/edit`);
+  await expect(page).toHaveURL(
+    `/login?redirectTo=${encodeURIComponent(`/poll/${id}/edit`)}`,
+  );
+
+  await prisma.poll.deleteMany({ where: { id } });
+});
+
+test.describe("edit options", () => {
+  test("should show warning when deleting options with votes in them", async ({
+    page,
+  }) => {
+    const { email, pollId } = await openEditorWithVotes(page, {
+      name: "Monthly Meetup",
+    });
     // Polls default to timed options. Selecting all-day replaces the voted
     // time options with date options, which deletes the options that have votes.
-    await editOptionsPage.selectAllDay();
+    await new EditOptionsPage(page).selectAllDay();
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.locator('text="Are you sure?"')).toBeVisible();
     await page.click("text='Delete'");
+    await expect(page).toHaveURL(new RegExp(`/polls/${pollId}$`));
+
+    await prisma.user.deleteMany({ where: { email } });
   });
 });
 
@@ -59,19 +113,15 @@ test.describe("edit time zone", () => {
       timezoneId: "Europe/London",
     });
     const page = await context.newPage();
-    const newPollPage = new NewPollPage(page);
-    await newPollPage.goto();
-    const pollPage = await newPollPage.create({
+    const { email, pollId } = await openEditorWithVotes(page, {
       name: title,
       disableTimeZoneConversion: true,
     });
-    await pollPage.addParticipant("Mark");
 
     const before = await loadPoll();
     expect(before.displayTimeZone).toBe("Europe/London");
     expect(before.votes.length).toBeGreaterThan(0);
 
-    await pollPage.editOptions();
     const picker = page.getByRole("dialog", { name: "Time zone" });
     const search = picker.getByPlaceholder("Search city…");
 
@@ -108,7 +158,7 @@ test.describe("edit time zone", () => {
 
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Are you sure?")).toBeHidden();
-    await expect(page).not.toHaveURL(/\/edit$/);
+    await expect(page).toHaveURL(new RegExp(`/polls/${pollId}$`));
 
     await expect(async () => {
       const after = await loadPoll();
@@ -117,6 +167,7 @@ test.describe("edit time zone", () => {
       expect(after.votes).toHaveLength(before.votes.length);
     }).toPass();
 
+    await prisma.user.deleteMany({ where: { email } });
     await context.close();
   });
 });

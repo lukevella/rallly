@@ -9,6 +9,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import {
@@ -70,7 +71,7 @@ export function RecoveryEmailDialog({
           <DialogDescription>
             <Trans
               i18nKey="recoveryEmailDialogDescription"
-              defaults="Guest polls are managed from this browser. If you lose access, log in with this email to get the poll back."
+              defaults="To manage your poll, log in with this email. You can do this from any device."
             />
           </DialogDescription>
         </DialogHeader>
@@ -123,6 +124,7 @@ export function RecoveryEmailDialog({
                 </FormItem>
               )}
             />
+            <DialogPending when={pending} />
             <DialogFooter className="mt-6 sm:items-center sm:justify-between">
               <p className="text-muted-foreground text-sm">
                 <Trans

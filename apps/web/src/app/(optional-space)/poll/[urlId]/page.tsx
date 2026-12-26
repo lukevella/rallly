@@ -1,45 +1,22 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { loadFooterLinks } from "@/features/instance-settings/loaders";
 import { loadAdminPoll } from "@/features/poll/loaders";
-import { loadOptionalActiveSpace } from "@/features/space/loaders";
-import { AdminPageLoader } from "./admin-page-loader";
 
-// Keeps the route shell synchronous so it can flush before the reads
-// resolve. The page below is client-only, so this is the one server
-// boundary they can be loaded from.
-async function AdminPageWithFooterLinks({
+async function PollRedirect({
   params,
 }: {
   params: Promise<{ urlId: string }>;
-}) {
+}): Promise<React.ReactNode> {
   const { urlId } = await params;
-  const [footerLinks, activeSpace, { poll }] = await Promise.all([
-    loadFooterLinks(),
-    loadOptionalActiveSpace(),
-    loadAdminPoll(urlId),
-  ]);
+  const { poll } = await loadAdminPoll(urlId);
 
-  // A poll in a space is managed on the poll page, which switches to that
-  // space if it isn't the active one. loadAdminPoll has already proven the
-  // user is a member. This page stays for polls in no space: guest polls.
-  if (poll.spaceId) {
-    redirect(`/polls/${poll.id}`);
-  }
-
-  // The attribution action updates the active space, and only its admins
-  // may; the page checks the poll belongs to that space before showing it.
-  const manageableSpace =
-    activeSpace?.role === "admin" ? { id: activeSpace.id } : null;
-
-  return (
-    <AdminPageLoader
-      footerLinks={footerLinks}
-      manageableSpace={manageableSpace}
-    />
-  );
+  redirect(`/polls/${poll.id}`);
 }
 
+/**
+ * Guests used to manage their polls here, and old emails and bookmarks still
+ * link to it. The poll's page sends a guest to log in.
+ */
 export default function Page({
   params,
 }: {
@@ -47,7 +24,7 @@ export default function Page({
 }) {
   return (
     <Suspense>
-      <AdminPageWithFooterLinks params={params} />
+      <PollRedirect params={params} />
     </Suspense>
   );
 }

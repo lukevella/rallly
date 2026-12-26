@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { passwordManagerIgnoreProps } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import type { DialogProps } from "@rallly/ui/dialog";
@@ -11,6 +10,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
   DialogTrigger,
 } from "@rallly/ui/dialog";
@@ -24,11 +24,11 @@ import {
 } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { leaveActiveSpaceAction } from "@/features/space/actions";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 interface LeaveSpaceDialogProps extends DialogProps {
   spaceName: string;
@@ -49,18 +49,7 @@ function LeaveSpaceDialog({
     },
   });
 
-  const leaveSpace = useMutation(
-    mutationOptions(leaveActiveSpaceAction, {
-      onSuccess: () => {
-        toast.success(
-          t("leftSpaceSuccess", {
-            defaultValue: "You have left the space",
-          }),
-        );
-        router.push("/");
-      },
-    }),
-  );
+  const leaveSpace = useSafeAction(leaveActiveSpaceAction);
 
   const router = useRouter();
   const { t } = useTranslation();
@@ -84,8 +73,22 @@ function LeaveSpaceDialog({
           </DialogHeader>
           <form
             id={formName}
-            onSubmit={form.handleSubmit(() => {
-              leaveSpace.mutate();
+            onSubmit={form.handleSubmit(async () => {
+              // Handled at the call site, not in hook callbacks: the page
+              // refresh can unmount this dialog once another space is
+              // active, and hook callbacks do not run after unmount.
+              try {
+                await leaveSpace.executeOrThrow();
+              } catch {
+                // useSafeAction reports the error.
+                return;
+              }
+              toast.success(
+                t("leftSpaceSuccess", {
+                  defaultValue: "You have left the space",
+                }),
+              );
+              router.push("/");
             })}
           >
             <FormField
@@ -122,6 +125,7 @@ function LeaveSpaceDialog({
               )}
             />
           </form>
+          <DialogPending when={leaveSpace.isPending} />
           <DialogFooter>
             <DialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />

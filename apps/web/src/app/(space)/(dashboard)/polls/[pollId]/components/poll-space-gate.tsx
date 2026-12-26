@@ -1,10 +1,9 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
-import { useMutation } from "@tanstack/react-query";
 import React from "react";
 import { adoptOrphanedPollsAction } from "@/features/poll/actions";
 import { setActiveSpaceAction } from "@/features/space/actions";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 /**
  * Brings a poll the user manages into the active space, then the page
@@ -22,14 +21,10 @@ export function PollSpaceGate({
   /** Shown while the change is in flight: the tab's skeleton. */
   children: React.ReactNode;
 }) {
-  const switchSpace = useMutation(
-    mutationOptions(setActiveSpaceAction, { throwOnError: true }),
-  );
-  const adoptPolls = useMutation(
-    mutationOptions(adoptOrphanedPollsAction, { throwOnError: true }),
-  );
-  const { mutate: switchTo } = switchSpace;
-  const { mutate: adopt } = adoptPolls;
+  const switchSpace = useSafeAction(setActiveSpaceAction);
+  const adoptPolls = useSafeAction(adoptOrphanedPollsAction);
+  const { execute: switchTo } = switchSpace;
+  const { execute: adopt } = adoptPolls;
   React.useEffect(() => {
     if (spaceId) {
       switchTo({ spaceId });
@@ -37,5 +32,10 @@ export function PollSpaceGate({
       adopt();
     }
   }, [spaceId, switchTo, adopt]);
+  // A failed change leaves the skeleton up forever: hand it to the error
+  // boundary instead.
+  if (switchSpace.hasErrored || adoptPolls.hasErrored) {
+    throw new Error("Failed to move the poll into the active space");
+  }
   return children;
 }

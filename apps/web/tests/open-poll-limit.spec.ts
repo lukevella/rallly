@@ -87,7 +87,7 @@ async function expectReopenRefused(
   await page.getByRole("button", { name: "Reopen poll" }).click();
   if (scheduled) {
     await page
-      .getByRole("dialog", { name: "Reopen poll?" })
+      .getByRole("alertdialog", { name: "Reopen poll?" })
       .getByRole("button", { name: "Reopen poll" })
       .click();
   }
@@ -282,8 +282,7 @@ test("a guest is limited to one poll and keeps every poll on sign in", async ({
 
   const newPollPage = new NewPollPage(page);
   await newPollPage.goto();
-  await newPollPage.create({ name: "Guest poll" });
-  const guestPollUrl = page.url();
+  const { pollId } = await newPollPage.create({ name: "Guest poll" });
   const guestPoll = await prisma.poll.findFirstOrThrow({
     where: { title: "Guest poll", user: { isAnonymous: true } },
     orderBy: { createdAt: "desc" },
@@ -311,6 +310,10 @@ test("a guest is limited to one poll and keeps every poll on sign in", async ({
   await expect(
     dialog.getByRole("progressbar", { name: "Open polls" }),
   ).toHaveAttribute("aria-valuetext", "1 of 1");
+  // A guest has no way to close a poll, so logging in is the only way on.
+  await expect(dialog).toContainText(
+    "Guests can have one open poll at a time. Log in to manage your poll and increase your limit.",
+  );
   await expect(
     dialog.getByRole("link", { name: "Log in or sign up" }),
   ).toBeVisible();
@@ -318,12 +321,13 @@ test("a guest is limited to one poll and keeps every poll on sign in", async ({
   await expect(dialog.getByRole("link", { name: "Go to polls" })).toHaveCount(
     0,
   );
-  await page.goto(guestPollUrl);
-  await expect(page.getByRole("heading", { name: "Guest poll" })).toBeVisible();
-
-  await page.getByRole("link", { name: "Login" }).click();
+  await page.goto(
+    `/login?redirectTo=${encodeURIComponent(`/polls/${pollId}`)}`,
+  );
   await new LoginPage(page).login({ email: user.email });
-  await expect(page.getByRole("heading", { name: "Guest poll" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Guest poll" }).first(),
+  ).toBeVisible();
 
   // Adoption is never blocked, so the organizer ends up over the limit.
   expect(

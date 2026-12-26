@@ -11,6 +11,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPending,
   DialogTitle,
 } from "@rallly/ui/dialog";
 import {
@@ -79,7 +80,12 @@ export function LeaveSpaceDialog({
           </DialogHeader>
           <form
             onSubmit={form.handleSubmit(async () => {
-              await onConfirm();
+              try {
+                await onConfirm();
+              } catch {
+                // The caller reports the error; keep what was typed.
+                return;
+              }
               form.reset();
             })}
           >
@@ -106,6 +112,7 @@ export function LeaveSpaceDialog({
                 </FormItem>
               )}
             />
+            <DialogPending when={form.formState.isSubmitting} />
             <DialogFooter>
               <DialogClose render={<Button />}>
                 <Trans i18nKey="cancel" defaults="Cancel" />

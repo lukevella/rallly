@@ -1,6 +1,5 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { Alert, AlertDescription } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
 import {
@@ -14,13 +13,13 @@ import {
   useDialog,
 } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import { InfoIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { unlinkSignInAccountAction } from "@/features/user/actions";
 import { Trans, useTranslation } from "@/i18n/client";
 import { signOut } from "@/lib/auth-client";
 import { useFeatureFlag } from "@/lib/feature-flags/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 import { buildSafeRedirectUrl } from "@/lib/utils/redirect";
 
 export function UnlinkSignInAccountButton({
@@ -37,22 +36,8 @@ export function UnlinkSignInAccountButton({
   const dialog = useDialog();
   const isCalendarsEnabled = useFeatureFlag("calendars");
 
-  const unlink = useMutation(
-    mutationOptions(unlinkSignInAccountAction, {
-      onSuccess: (result) => {
-        if (!result.ok) {
-          return;
-        }
-        dialog.dismiss();
-        toast.success(
-          t("signInAccountRemoved", {
-            defaultValue: "Sign-in account removed",
-          }),
-        );
-      },
-    }),
-  );
-  const needsFreshSession = unlink.data?.ok === false;
+  const unlink = useSafeAction(unlinkSignInAccountAction);
+  const needsFreshSession = unlink.result.data?.ok === false;
 
   return (
     <Dialog
@@ -123,8 +108,26 @@ export function UnlinkSignInAccountButton({
             <Button
               variant="destructive"
               loading={unlink.isPending}
-              onClick={() => {
-                unlink.mutate({ accountId });
+              onClick={async () => {
+                // Handled at the call site, not in hook callbacks: the page
+                // refresh removes this account's row, and hook callbacks do
+                // not run after unmount.
+                let result: Awaited<ReturnType<typeof unlink.executeOrThrow>>;
+                try {
+                  result = await unlink.executeOrThrow({ accountId });
+                } catch {
+                  // useSafeAction reports the error.
+                  return;
+                }
+                if (!result.ok) {
+                  return;
+                }
+                dialog.dismiss();
+                toast.success(
+                  t("signInAccountRemoved", {
+                    defaultValue: "Sign-in account removed",
+                  }),
+                );
               }}
             >
               <Trans i18nKey="remove" defaults="Remove" />

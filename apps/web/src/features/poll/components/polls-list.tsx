@@ -1,8 +1,7 @@
 "use client";
 
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import { cn } from "@rallly/ui";
-import { Badge } from "@rallly/ui/badge";
+import { badgeVariants } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
@@ -16,7 +15,6 @@ import { Skeleton } from "@rallly/ui/skeleton";
 import { toast } from "@rallly/ui/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import { shortUrl } from "@rallly/utils/absolute-url";
-import { useMutation } from "@tanstack/react-query";
 import {
   createColumnHelper,
   getCoreRowModel,
@@ -59,6 +57,7 @@ import {
 } from "@/features/poll/limit/client";
 import type { PollClosedReason, PollStatus } from "@/features/poll/schema";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 type PollRow = {
   id: string;
@@ -89,20 +88,18 @@ function PollTitleLink({
         {title}
       </HoverPrefetchLink>
       {status === "closed" && closedReason === "auto" && (
-        <Tooltip>
+        <Tooltip toggleable>
           <TooltipTrigger
-            render={
-              <Badge
-                size="sm"
-                className="relative z-10 hidden shrink-0 cursor-help sm:inline-flex"
-              >
-                <Trans
-                  i18nKey="pollAutoClosedBadge"
-                  defaults="Automatically closed"
-                />
-              </Badge>
-            }
-          />
+            className={cn(
+              badgeVariants({ size: "sm" }),
+              "relative z-10 hidden shrink-0 cursor-help sm:inline-flex",
+            )}
+          >
+            <Trans
+              i18nKey="pollAutoClosedBadge"
+              defaults="Automatically closed"
+            />
+          </TooltipTrigger>
           <TooltipContent>
             <Trans
               i18nKey="pollAutoClosedTooltip"
@@ -131,8 +128,8 @@ function PollRowActions({
   const deletePollDialog = useDialog();
   const duplicateDialog = useDialog();
   // The actions refresh the server rendered list and status counts.
-  const closePoll = useMutation(mutationOptions(closePollAction));
-  const reopenPoll = useMutation(mutationOptions(reopenPollAction));
+  const closePoll = useSafeAction(closePollAction);
+  const reopenPoll = useSafeAction(reopenPollAction);
   return (
     <div className="relative z-10 flex items-center gap-x-1">
       <DropdownMenu>
@@ -154,9 +151,7 @@ function PollRowActions({
           {/* Same grouping as the poll page's menu */}
           {status === "scheduled" ? null : (
             <>
-              <DropdownMenuItem
-                render={<Link href={`/poll/${id}/edit?from=admin`} />}
-              >
+              <DropdownMenuItem render={<Link href={`/poll/${id}/edit`} />}>
                 <PencilIcon />
                 <Trans i18nKey="edit" defaults="Edit" />
               </DropdownMenuItem>
@@ -192,11 +187,9 @@ function PollRowActions({
           {status === "open" && (
             <DropdownMenuItem
               onClick={() => {
-                toast.promise(closePoll.mutateAsync({ pollId: id }), {
-                  loading: <Trans i18nKey="loading" defaults="Loading..." />,
-                  success: (
-                    <Trans i18nKey="pollClosed" defaults="Poll closed" />
-                  ),
+                toast.promise(closePoll.executeOrThrow({ pollId: id }), {
+                  loading: t("loading", { defaultValue: "Loading..." }),
+                  success: t("pollClosed", { defaultValue: "Poll closed" }),
                 });
               }}
             >
@@ -208,13 +201,13 @@ function PollRowActions({
             <DropdownMenuItem
               onClick={() => {
                 const toastId = toast.loading(
-                  <Trans i18nKey="loading" defaults="Loading..." />,
+                  t("loading", { defaultValue: "Loading..." }),
                 );
-                // Settled from the promise, not per-call callbacks: the
-                // action refreshes the list, which can unmount this row
-                // before those callbacks would run.
+                // Settled from the promise, not hook callbacks: the action
+                // refreshes the list, which can unmount this row before
+                // those callbacks would run.
                 reopenPoll
-                  .mutateAsync({ pollId: id })
+                  .executeOrThrow({ pollId: id })
                   .then((res) => {
                     const refusal = res && getOpenPollLimitRefusal(res);
                     if (refusal) {
@@ -223,7 +216,7 @@ function PollRowActions({
                       return;
                     }
                     toast.success(
-                      <Trans i18nKey="pollReopened" defaults="Poll reopened" />,
+                      t("pollReopened", { defaultValue: "Poll reopened" }),
                       { id: toastId },
                     );
                   })

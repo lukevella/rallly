@@ -11,9 +11,10 @@ async function createGuestPoll(browser: Browser, recoveryEmail: string) {
   const page = await context.newPage();
   const newPollPage = new NewPollPage(page);
   await newPollPage.goto();
-  await newPollPage.create({ name: "Recoverable poll", recoveryEmail });
-  const pollId = page.url().match(/\/poll\/([^/?]+)/)?.[1];
-  if (!pollId) throw new Error("No poll id");
+  const { pollId } = await newPollPage.create({
+    name: "Recoverable poll",
+    recoveryEmail,
+  });
   return { context, page, pollId };
 }
 
@@ -101,7 +102,15 @@ test.describe("guest poll recovery", () => {
     const guest = await createGuestPoll(browser, ` ${email.toUpperCase()} `);
     const host = await signedIn(browser, email);
 
-    await host.page.goto(`/invite/${guest.pollId}`);
+    // The poll's own page can't show it yet, and says where to get it back.
+    await host.page.goto(`/polls/${guest.pollId}`);
+    await expect(
+      host.page.getByText(
+        "If you created it as a guest, you can get it back there with your recovery email.",
+      ),
+    ).toBeVisible();
+    await host.page.getByRole("link", { name: "Go to invite page" }).click();
+    await expect(host.page).toHaveURL(new RegExp(`/invite/${guest.pollId}$`));
     const bar = host.page.getByRole("complementary", { name: "Manage access" });
     await expect(bar.getByText("You have manage access")).toBeVisible();
     await bar.getByRole("button", { name: "Add to your account" }).click();

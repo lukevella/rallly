@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Stripe } from "@rallly/billing";
 import { findSeatItem } from "@rallly/billing/lib/stripe";
-import type { Prisma } from "@rallly/database";
+import type { Prisma, SpaceTier } from "@rallly/database";
 import { sendRawEmail } from "@rallly/emails";
 import { sendLicenseKeyEmail } from "@rallly/emails/templates/license-key";
 import * as Sentry from "@sentry/nextjs";
@@ -68,15 +68,23 @@ function licenseDelivery<A>(request: () => Promise<A>) {
   });
 }
 
+/**
+ * The subscription as Stripe has it now, with when the fetch started and was
+ * answered. Stripe read it somewhere in between, so of two fetches only ones
+ * that do not overlap have a known order.
+ */
 const getExpandedSubscription = Effect.fnUntraced(function* (
   subscriptionId: string,
 ) {
   const stripe = yield* StripeClient;
-  return yield* stripe.request((client) =>
+  const startedAt = new Date(yield* Clock.currentTimeMillis);
+  const subscription = yield* stripe.request((client) =>
     client.subscriptions.retrieve(subscriptionId, {
       expand: ["items.data.price.currency_options"],
     }),
   );
+  const answeredAt = new Date(yield* Clock.currentTimeMillis);
+  return { subscription, startedAt, answeredAt };
 });
 
 /**
@@ -105,12 +113,27 @@ const getSubscriptionOwner = Effect.fnUntraced(function* (
 });
 
 /**
+ * Makes subscription events for one space run one at a time. Must be the
+ * first query of the transaction, so everything after it sees what the
+ * previous event committed. Returns false when the space was deleted after
+ * the caller's existence check (account deletion cancels the subscription in
+ * Stripe and then cascades the space, racing this webhook).
+ */
+const lockSpace = Effect.fnUntraced(function* (spaceId: string) {
+  // NO KEY, so rows that reference the space can still be inserted meanwhile
+  const spaces = yield* txQuery(
+    (tx) => tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM spaces WHERE id = ${spaceId} FOR NO KEY UPDATE
+    `,
+  );
+  return spaces.length > 0;
+});
+
+/**
  * Recomputes a space's tier from its subscriptions so the tier reflects whether
  * *any* subscription is active, rather than the state of a single webhook event.
- * Must run after the triggering subscription's `active` flag has been written in
- * the same transaction. Returns the resolved tier, or null when the space was
- * deleted after the caller's existence check (account deletion cancels the
- * subscription in Stripe and then cascades the space, racing this webhook).
+ * Must run after `lockSpace`, and after the triggering subscription's `active`
+ * flag has been written in the same transaction.
  */
 const syncSpaceTier = Effect.fnUntraced(function* (spaceId: string) {
   const activeSubscription = yield* txQuery((tx) =>
@@ -120,10 +143,10 @@ const syncSpaceTier = Effect.fnUntraced(function* (spaceId: string) {
     }),
   );
 
-  const tier = activeSubscription ? "pro" : "hobby";
+  const tier: SpaceTier = activeSubscription ? "pro" : "hobby";
 
-  const { count } = yield* txQuery((tx) =>
-    tx.space.updateMany({
+  yield* txQuery((tx) =>
+    tx.space.update({
       where: { id: spaceId },
       data: {
         tier,
@@ -133,10 +156,6 @@ const syncSpaceTier = Effect.fnUntraced(function* (spaceId: string) {
       },
     }),
   );
-
-  if (count === 0) {
-    return null;
-  }
 
   if (tier === "hobby") {
     yield* txQuery((tx) =>
@@ -198,6 +217,124 @@ function captureSubscriptionCreate({
     },
   });
 }
+
+/** The columns of a new row, for whichever event is the first to write it. */
+function toNewSubscription({
+  subscription,
+  userId,
+  spaceId,
+  syncedAt,
+}: {
+  subscription: Stripe.Subscription;
+  userId: string;
+  spaceId: string;
+  syncedAt: Date;
+}) {
+  return {
+    id: subscription.id,
+    userId,
+    spaceId,
+    active: isSubscriptionActive(subscription),
+    ...toSubscriptionRow(subscription),
+    status: subscription.status,
+    createdAt: toDate(subscription.created),
+    periodStart: toDate(subscription.current_period_start),
+    periodEnd: toDate(subscription.current_period_end),
+    cancelAtPeriodEnd: subscription.cancel_at_period_end,
+    syncedAt,
+  };
+}
+
+const MAX_SUBSCRIPTION_FETCHES = 4;
+
+/**
+ * Fetches the subscription an event is about and saves it with the space's
+ * tier. A fetch that overlaps the one already saved is repeated, because
+ * either could be the newer. Returns null when the space is gone.
+ */
+const syncSubscription = Effect.fnUntraced(function* (event: Stripe.Event) {
+  const subscriptionId = (event.data.object as Stripe.Subscription).id;
+  const activated = isActivationEvent(event);
+
+  for (let fetches = 0; fetches < MAX_SUBSCRIPTION_FETCHES; fetches++) {
+    const { subscription, startedAt, answeredAt } =
+      yield* getExpandedSubscription(subscriptionId);
+    const row = toSubscriptionRow(subscription);
+    reportUnreadableApiPollAddon(subscription);
+
+    const owner = yield* getSubscriptionOwner(subscription);
+
+    if (!owner) {
+      return null;
+    }
+
+    const { userId, spaceId } = owner;
+    const now = yield* Clock.currentTimeMillis;
+
+    const result = yield* transaction(
+      Effect.gen(function* () {
+        if (!(yield* lockSpace(spaceId))) {
+          return "spaceDeleted" as const;
+        }
+
+        const overlapping = yield* txQuery((tx) =>
+          tx.subscription.count({
+            where: { id: subscription.id, syncedAt: { gte: startedAt } },
+          }),
+        );
+        if (overlapping > 0) {
+          return "overlapping" as const;
+        }
+
+        const created = toNewSubscription({
+          subscription,
+          userId,
+          spaceId,
+          syncedAt: answeredAt,
+        });
+        const {
+          userId: _userId,
+          spaceId: _spaceId,
+          createdAt: _createdAt,
+          ...changes
+        } = created;
+        yield* txQuery((tx) =>
+          tx.subscription.upsert({
+            where: { id: subscription.id },
+            create: created,
+            // Only the created event may move an existing row to another owner
+            update:
+              event.type === "customer.subscription.created"
+                ? created
+                : changes,
+          }),
+        );
+
+        if (activated) {
+          yield* queueSubscriptionFeedbackEmail({
+            userId,
+            subscriptionId: subscription.id,
+            now,
+          });
+        }
+
+        return { tier: yield* syncSpaceTier(spaceId) };
+      }),
+    );
+
+    if (result === "spaceDeleted") {
+      return null;
+    }
+
+    if (result !== "overlapping") {
+      return { userId, spaceId, row, activated, tier: result.tier };
+    }
+  }
+
+  return yield* new StripeWebhookEventError({
+    message: `Subscription ${subscriptionId} kept overlapping other events`,
+  });
+});
 
 const upsertPaymentMethod = Effect.fnUntraced(function* (
   userId: string,
@@ -377,71 +514,13 @@ const onCustomerDeleted = Effect.fnUntraced(function* (event: Stripe.Event) {
 const onCustomerSubscriptionCreated = Effect.fnUntraced(function* (
   event: Stripe.Event,
 ) {
-  const subscription = yield* getExpandedSubscription(
-    (event.data.object as Stripe.Subscription).id,
-  );
+  const synced = yield* syncSubscription(event);
 
-  const isActive = isSubscriptionActive(subscription);
-  const activated = isActivationEvent(event);
-  const row = toSubscriptionRow(subscription);
-  reportUnreadableApiPollAddon(subscription);
-
-  const owner = yield* getSubscriptionOwner(subscription);
-
-  if (!owner) {
+  if (synced === null) {
     return;
   }
 
-  const { userId, spaceId } = owner;
-  const now = yield* Clock.currentTimeMillis;
-
-  const tier = yield* transaction(
-    Effect.gen(function* () {
-      yield* txQuery((tx) =>
-        tx.subscription.upsert({
-          where: { id: subscription.id },
-          create: {
-            id: subscription.id,
-            userId,
-            active: isActive,
-            ...row,
-            status: subscription.status,
-            createdAt: toDate(subscription.created),
-            periodStart: toDate(subscription.current_period_start),
-            periodEnd: toDate(subscription.current_period_end),
-            cancelAtPeriodEnd: subscription.cancel_at_period_end,
-            spaceId,
-          },
-          update: {
-            id: subscription.id,
-            userId,
-            active: isActive,
-            ...row,
-            status: subscription.status,
-            createdAt: toDate(subscription.created),
-            periodStart: toDate(subscription.current_period_start),
-            periodEnd: toDate(subscription.current_period_end),
-            cancelAtPeriodEnd: subscription.cancel_at_period_end,
-            spaceId,
-          },
-        }),
-      );
-
-      if (activated) {
-        yield* queueSubscriptionFeedbackEmail({
-          userId,
-          subscriptionId: subscription.id,
-          now,
-        });
-      }
-
-      return yield* syncSpaceTier(spaceId);
-    }),
-  );
-
-  if (tier === null) {
-    return;
-  }
+  const { userId, spaceId, row, activated, tier } = synced;
 
   identifyGroup({
     groupType: "space",
@@ -466,7 +545,7 @@ const onCustomerSubscriptionDeleted = Effect.fnUntraced(function* (
   event: Stripe.Event,
 ) {
   const stripe = yield* StripeClient;
-  const subscription = yield* getExpandedSubscription(
+  const { subscription, answeredAt } = yield* getExpandedSubscription(
     (event.data.object as Stripe.Subscription).id,
   );
 
@@ -489,22 +568,55 @@ const onCustomerSubscriptionDeleted = Effect.fnUntraced(function* (
   }
 
   const { userId, spaceId } = owner;
+  const canceled = {
+    active: false,
+    status: "canceled",
+    syncedAt: answeredAt,
+  } as const;
+
+  // Malformed price data must not stop the cancellation from being applied
+  let newRow: ReturnType<typeof toNewSubscription> | null;
+  try {
+    newRow = toNewSubscription({
+      subscription,
+      userId,
+      spaceId,
+      syncedAt: answeredAt,
+    });
+  } catch {
+    newRow = null;
+  }
 
   const tier = yield* transaction(
     Effect.gen(function* () {
-      // updateMany so a missing row (e.g. already cascade-deleted with the
-      // user or space) doesn't abort the transaction before the tier sync runs
-      yield* txQuery((tx) =>
+      if (!(yield* lockSpace(spaceId))) {
+        return null;
+      }
+
+      // Written whatever the row holds: a cancelled subscription never comes
+      // back, so its order against other fetches does not matter.
+      const { count } = yield* txQuery((tx) =>
         tx.subscription.updateMany({
           where: {
             id: subscription.id,
           },
-          data: {
-            active: false,
-            status: "canceled",
-          },
+          data: canceled,
         }),
       );
+
+      // The created event may still be on its way with an older fetch, and
+      // needs a row to be compared with. Skipped when the row is missing
+      // because its user was deleted.
+      if (count === 0 && newRow) {
+        const users = yield* txQuery((tx) =>
+          tx.user.count({ where: { id: userId } }),
+        );
+        if (users > 0) {
+          yield* txQuery((tx) =>
+            tx.subscription.create({ data: { ...newRow, ...canceled } }),
+          );
+        }
+      }
 
       return yield* syncSpaceTier(spaceId);
     }),
@@ -566,74 +678,13 @@ const onCustomerSubscriptionDeleted = Effect.fnUntraced(function* (
 const onCustomerSubscriptionUpdated = Effect.fnUntraced(function* (
   event: Stripe.Event,
 ) {
-  if (event.type !== "customer.subscription.updated") {
+  const synced = yield* syncSubscription(event);
+
+  if (synced === null) {
     return;
   }
 
-  const subscription = yield* getExpandedSubscription(
-    (event.data.object as Stripe.Subscription).id,
-  );
-
-  const isActive = isSubscriptionActive(subscription);
-  const activated = isActivationEvent(event);
-  const row = toSubscriptionRow(subscription);
-  reportUnreadableApiPollAddon(subscription);
-
-  const owner = yield* getSubscriptionOwner(subscription);
-
-  if (!owner) {
-    return;
-  }
-
-  const { userId, spaceId } = owner;
-  const now = yield* Clock.currentTimeMillis;
-
-  // Update the subscription in the database
-  const tier = yield* transaction(
-    Effect.gen(function* () {
-      yield* txQuery((tx) =>
-        tx.subscription.upsert({
-          where: {
-            id: subscription.id,
-          },
-          update: {
-            active: isActive,
-            ...row,
-            status: subscription.status,
-            periodStart: toDate(subscription.current_period_start),
-            periodEnd: toDate(subscription.current_period_end),
-            cancelAtPeriodEnd: subscription.cancel_at_period_end,
-          },
-          create: {
-            id: subscription.id,
-            userId,
-            spaceId,
-            active: isActive,
-            ...row,
-            status: subscription.status,
-            createdAt: toDate(subscription.created),
-            periodStart: toDate(subscription.current_period_start),
-            periodEnd: toDate(subscription.current_period_end),
-            cancelAtPeriodEnd: subscription.cancel_at_period_end,
-          },
-        }),
-      );
-
-      if (activated) {
-        yield* queueSubscriptionFeedbackEmail({
-          userId,
-          subscriptionId: subscription.id,
-          now,
-        });
-      }
-
-      return yield* syncSpaceTier(spaceId);
-    }),
-  );
-
-  if (tier === null) {
-    return;
-  }
+  const { userId, spaceId, row, activated, tier } = synced;
 
   identifyGroup({
     groupType: "space",

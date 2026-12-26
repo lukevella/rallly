@@ -71,7 +71,12 @@ export const pollChangeSchema = z.discriminatedUnion("field", [
   }),
   z.object({ field: z.literal("timeZone"), from: z.string().nullable() }),
   z.object({ field: z.literal("hideParticipants"), from: z.boolean() }),
+  // Written before resultsVisibility replaced it. Still read for that history.
   z.object({ field: z.literal("hideScores"), from: z.boolean() }),
+  z.object({
+    field: z.literal("resultsVisibility"),
+    from: z.enum(["always", "afterResponse", "never"]),
+  }),
   z.object({ field: z.literal("disableComments"), from: z.boolean() }),
   z.object({ field: z.literal("allowTentativeVotes"), from: z.boolean() }),
   z.object({ field: z.literal("requireParticipantEmail"), from: z.boolean() }),

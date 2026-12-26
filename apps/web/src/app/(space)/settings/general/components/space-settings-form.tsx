@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { mutationOptions } from "@next-safe-action/adapter-tanstack-query";
 import {
   Field,
   FieldContent,
@@ -11,7 +10,6 @@ import {
   FieldTitle,
 } from "@rallly/ui/field";
 import { toast } from "@rallly/ui/sonner";
-import { useMutation } from "@tanstack/react-query";
 import type React from "react";
 import type { Control } from "react-hook-form";
 import { Controller, useForm } from "react-hook-form";
@@ -32,6 +30,7 @@ import { SpaceIcon } from "@/features/space/components/space-icon";
 import { spaceIconAssetProfile } from "@/features/space/constants";
 import type { SpaceDTO } from "@/features/space/types";
 import { Trans, useTranslation } from "@/i18n/client";
+import { useSafeAction } from "@/lib/safe-action/client";
 
 const spaceSettingsSchema = z.object({
   name: z
@@ -53,12 +52,10 @@ export function SpaceSettingsForm({
 }: SpaceSettingsFormProps) {
   const { t } = useTranslation();
 
-  const updateSpace = useMutation(mutationOptions(updateSpaceAction));
-  const getImageUploadUrl = useMutation(
-    mutationOptions(getSpaceImageUploadUrlAction),
-  );
-  const updateImage = useMutation(mutationOptions(updateSpaceImageAction));
-  const removeImage = useMutation(mutationOptions(removeSpaceImageAction));
+  const updateSpace = useSafeAction(updateSpaceAction);
+  const getImageUploadUrl = useSafeAction(getSpaceImageUploadUrlAction);
+  const updateImage = useSafeAction(updateSpaceImageAction);
+  const removeImage = useSafeAction(removeSpaceImageAction);
 
   const form = useForm({
     resolver: zodResolver(spaceSettingsSchema),
@@ -88,12 +85,14 @@ export function SpaceSettingsForm({
           <ImageUploadControl
             profile={spaceIconAssetProfile}
             crop
-            signUpload={(input) => getImageUploadUrl.mutateAsync(input)}
-            persistUpload={(imageKey) => updateImage.mutateAsync({ imageKey })}
+            signUpload={(input) => getImageUploadUrl.executeOrThrow(input)}
+            persistUpload={(imageKey) =>
+              updateImage.executeOrThrow({ imageKey })
+            }
             onRemove={async () => {
               // A rejection inside ImageUpload's transition would reach the error boundary
               try {
-                await removeImage.mutateAsync();
+                await removeImage.executeOrThrow();
               } catch {}
             }}
             hasCurrentImage={!!space.image}
@@ -119,7 +118,7 @@ export function SpaceSettingsForm({
           isDirty={form.formState.isDirty}
           onSubmit={form.handleSubmit(async (data) => {
             try {
-              await updateSpace.mutateAsync({ name: data.name });
+              await updateSpace.executeOrThrow({ name: data.name });
               form.reset(data);
               toast.success(
                 t("spaceUpdatedSuccess", {
