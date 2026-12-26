@@ -110,6 +110,7 @@ async function bookEvent({ floating = false } = {}) {
   const scheduledEventId = nanoid();
   const invites = ["ada", "grace", "left-out"].map((name) => ({
     uid: nanoid(),
+    token: nanoid(32),
     inviteeName: name,
     inviteeEmail: `${name}@example.com`,
     onGuestList: name !== "left-out",
