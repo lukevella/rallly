@@ -39,7 +39,7 @@ test.describe("guest poll login", () => {
     await page.goto(loginPath(pollId));
     await expectShownOnce(
       page,
-      `Log in or create an account to manage ${title}. Your poll will be added to your account.`,
+      `Log in or create an account to manage ${title}. Polls from your current guest session will be added to your current space.`,
     );
     await expect(page.getByText(usualDescription)).toHaveCount(0);
 
