@@ -66,10 +66,7 @@ function PasswordSetupAlertInner() {
                   href="/settings/security"
                   className={buttonVariants({ variant: "default", size: "sm" })}
                 >
-                  <Trans
-                    i18nKey="setupPasswordButton"
-                    defaults="Set up password"
-                  />
+                  <Trans i18nKey="setPassword" defaults="Set password" />
                 </Link>
               </div>
             </AlertAction>
