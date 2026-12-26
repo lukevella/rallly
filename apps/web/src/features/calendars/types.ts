@@ -1,6 +1,48 @@
 export interface CalendarService {
   listCalendars: () => Promise<CalendarInfo[]>;
+  /**
+   * Creates the event and has the provider invite its guests. Repeating a
+   * call with the same event id returns the event the first one created.
+   */
+  createEvent: (params: {
+    calendarId: string;
+    event: CalendarEventInput;
+  }) => Promise<{ url: string }>;
+  /** Removes the event. One that is already gone counts as removed. */
+  removeEvent: (params: {
+    calendarId: string;
+    eventId: string;
+    notifyGuests: boolean;
+  }) => Promise<void>;
 }
+
+export type CalendarEventInput = {
+  id: string;
+  title: string;
+  description: string | undefined;
+  location: string | undefined;
+  /** For an all-day event, UTC midnight of its first day. */
+  start: Date;
+  /** Exclusive. */
+  end: Date;
+  allDay: boolean;
+  timeZone: string | null;
+  guests: { name: string; email: string }[];
+  showGuestList: boolean;
+};
+
+/**
+ * Why a provider did not do what it was asked:
+ *
+ * - `access_revoked`: only the user can fix it, by connecting again
+ * - `refused`: the same request would be refused again
+ * - `unreachable`: no usable answer, so the request may or may not have been
+ *   carried out
+ */
+export type CalendarRequestFailure =
+  | "access_revoked"
+  | "refused"
+  | "unreachable";
 
 export type CalendarInfo = {
   id: string;
@@ -12,4 +54,11 @@ export type CalendarInfo = {
   isWritable: boolean;
   // biome-ignore lint/suspicious/noExplicitAny: any is used to store the raw data from the provider
   _rawData: any;
+};
+
+/** A connected account and the calendars in it that can be picked. */
+export type CalendarAccount = {
+  id: string;
+  email: string;
+  calendars: { id: string; name: string }[];
 };

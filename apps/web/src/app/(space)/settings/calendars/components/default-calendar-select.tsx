@@ -1,45 +1,30 @@
 "use client";
 
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@rallly/ui/select";
 import { toast } from "@rallly/ui/sonner";
 import React from "react";
 import { setDefaultCalendarAction } from "@/features/calendars/actions";
+import { CalendarSelect } from "@/features/calendars/components/calendar-select";
+import type { CalendarAccount } from "@/features/calendars/types";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
-
-const NONE_VALUE = "none";
 
 export function DefaultCalendarSelect({
   defaultCalendarId,
   accounts,
 }: {
   defaultCalendarId: string | null;
-  accounts: {
-    id: string;
-    email: string;
-    calendars: { id: string; name: string }[];
-  }[];
+  accounts: CalendarAccount[];
 }) {
   const { t } = useTranslation();
   const setDefaultCalendar = useSafeAction(setDefaultCalendarAction);
   // Goes back to the saved value if the action fails.
-  const [value, setValue] = React.useOptimistic(
-    defaultCalendarId ?? NONE_VALUE,
-  );
+  const [value, setValue] = React.useOptimistic(defaultCalendarId);
 
-  const onValueChange = (nextValue: string) => {
+  const onValueChange = (nextValue: string | null) => {
     React.startTransition(async () => {
       setValue(nextValue);
       const saving = setDefaultCalendar.executeOrThrow({
-        calendarId: nextValue === NONE_VALUE ? null : nextValue,
+        calendarId: nextValue,
       });
       toast.promise(saving, {
         loading: t("settingDefaultCalendar", {
@@ -58,49 +43,14 @@ export function DefaultCalendarSelect({
   };
 
   return (
-    <Select
-      items={{
-        [NONE_VALUE]: (
-          <Trans
-            i18nKey="defaultCalendarNone"
-            defaults="No calendar selected"
-          />
-        ),
-        ...Object.fromEntries(
-          accounts.flatMap((account) =>
-            account.calendars.map((calendar) => [calendar.id, calendar.name]),
-          ),
-        ),
-      }}
+    <CalendarSelect
+      accounts={accounts}
       value={value}
-      onValueChange={(nextValue) => {
-        if (nextValue) {
-          onValueChange(nextValue);
-        }
-      }}
+      onValueChange={onValueChange}
+      noneLabel={
+        <Trans i18nKey="defaultCalendarNone" defaults="No calendar selected" />
+      }
       disabled={setDefaultCalendar.isPending}
-    >
-      <SelectTrigger>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={NONE_VALUE}>
-          <Trans
-            i18nKey="defaultCalendarNone"
-            defaults="No calendar selected"
-          />
-        </SelectItem>
-        {accounts.map((account) => (
-          <SelectGroup key={account.id}>
-            <SelectLabel>{account.email}</SelectLabel>
-            {account.calendars.map((calendar) => (
-              <SelectItem key={calendar.id} value={calendar.id}>
-                {calendar.name}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        ))}
-      </SelectContent>
-    </Select>
+    />
   );
 }

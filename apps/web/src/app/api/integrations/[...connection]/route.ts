@@ -1,8 +1,13 @@
 import { Effect } from "effect";
 import { env } from "@/env";
-import { GOOGLE_CALENDAR_SCOPES } from "@/features/calendars/constants";
+import {
+  GOOGLE_CALENDAR_EVENTS_SCOPE,
+  GOOGLE_CALENDAR_SCOPES,
+  isCalendarEventsEnabled,
+} from "@/features/calendars/constants";
 import {
   createCalendarConnection,
+  setInitialDefaultCalendar,
   syncCalendars,
 } from "@/features/calendars/mutations";
 import { canReadGoogleCalendars } from "@/features/calendars/utils";
@@ -92,6 +97,8 @@ const { handler } = OAuthIntegration<Integration>({
           callbackUrl,
           scopes: [
             ...GOOGLE_CALENDAR_SCOPES,
+            // Can be left unticked: the calendars then only check for conflicts.
+            ...(isCalendarEventsEnabled ? [GOOGLE_CALENDAR_EVENTS_SCOPE] : []),
             "https://www.googleapis.com/auth/userinfo.email",
             "https://www.googleapis.com/auth/userinfo.profile",
           ],
@@ -137,6 +144,13 @@ const { handler } = OAuthIntegration<Integration>({
                     Effect.die,
                   ),
                 );
+
+                if (isCalendarEventsEnabled) {
+                  yield* setInitialDefaultCalendar({
+                    userId,
+                    connectionId: connection.id,
+                  });
+                }
               }),
             );
           },

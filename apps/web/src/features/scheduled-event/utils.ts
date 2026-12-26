@@ -244,7 +244,11 @@ export function getEventListStatus({
 }
 
 export function toEventRow(
-  event: Omit<EventRow, "attendeeCount"> & { invites: unknown[] },
+  event: Omit<EventRow, "attendeeCount" | "googleCalendarUrl"> & {
+    invites: unknown[];
+    googleCalendar: { userId: string; url: string } | null;
+  },
+  { viewerId }: { viewerId: string },
 ): EventRow {
   return {
     id: event.id,
@@ -257,5 +261,10 @@ export function toEventRow(
     conferencing: event.conferencing,
     createdBy: event.createdBy,
     attendeeCount: event.invites.length,
+    // Nobody else can open the link.
+    googleCalendarUrl:
+      event.googleCalendar?.userId === viewerId
+        ? event.googleCalendar.url
+        : null,
   };
 }

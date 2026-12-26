@@ -1,7 +1,9 @@
 "use server";
 
 import { subject } from "@casl/ability";
+import { Effect } from "effect";
 import { refresh } from "next/cache";
+import { CalendarEvents } from "@/features/calendars/entry/service";
 import { getScheduledEventForCancellation } from "@/features/scheduled-event/data";
 import { cancelScheduledEvent } from "@/features/scheduled-event/mutations";
 import { cancelScheduledEventSchema } from "@/features/scheduled-event/schema";
@@ -44,14 +46,16 @@ export const cancelScheduledEventAction = authActionClient
       });
     }
 
-    await runEffect(
+    const { calendarRemoval } = await runEffect(
       cancelScheduledEvent({
         eventId: event.id,
         organizer: event.organizer,
         notifyParticipants: parsedInput.notifyParticipants,
-      }),
+      }).pipe(Effect.provide(CalendarEvents.layer)),
     );
 
     // The events list is server rendered.
     refresh();
+
+    return { calendarRemoval };
   });

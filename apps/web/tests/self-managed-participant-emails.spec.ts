@@ -210,10 +210,10 @@ test.describe("Self-managed participant emails", () => {
     // The host still chooses who hears about the date.
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("combobox", { name: "Notify participants" }),
-    ).toContainText("Email all participants");
+      dialog.getByRole("combobox", { name: "Invites" }),
+    ).toContainText("Invite all participants");
     await dialog
-      .getByRole("button", { name: "Finalize and notify 1 participant" })
+      .getByRole("button", { name: "Finalize and invite 1 participant" })
       .click();
     await expect(dialog.getByText("Date scheduled")).toBeVisible();
 

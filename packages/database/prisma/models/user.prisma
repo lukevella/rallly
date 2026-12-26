@@ -88,6 +88,7 @@ model User {
   hostedSheets          Sheet[]
 
   calendarConnections     CalendarConnection[]
+  calendarEntries         CalendarEntry[]
   conferencingConnections ConferencingConnection[]
   credentials             Credential[]
 

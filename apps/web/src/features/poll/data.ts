@@ -655,6 +655,19 @@ export async function getResponsesByEmail({
   });
 }
 
+/** Whether the poll's space sends its own participant emails. */
+export async function getPollSpaceEmailSettings({
+  pollId,
+}: {
+  pollId: string;
+}) {
+  const poll = await prisma.poll.findUnique({
+    where: { id: pollId },
+    select: { space: { select: { selfManagedParticipantEmails: true } } },
+  });
+  return poll?.space ?? null;
+}
+
 /** The response an emailed link may edit: a token names exactly one row. */
 export async function listParticipantIdsByToken({
   pollId,

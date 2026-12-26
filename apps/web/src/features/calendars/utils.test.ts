@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  canCreateEventsIn,
   canReadGoogleCalendars,
+  getOwnedCalendarAccounts,
+  hasCalendar,
   isOwnedCalendar,
   needsReconnect,
 } from "./utils";
@@ -86,5 +89,82 @@ describe("isOwnedCalendar", () => {
     expect(isOwnedCalendar({ isWritable: true, providerData: null })).toBe(
       false,
     );
+  });
+});
+
+describe("canCreateEventsIn", () => {
+  const calendar = {
+    isDeleted: false,
+    isWritable: true,
+    providerData: { accessRole: "owner" },
+    calendarConnection: {
+      userId: "host",
+      provider: "google",
+      credential: {
+        scopes: ["https://www.googleapis.com/auth/calendar.events.owned"],
+      },
+    },
+  };
+
+  it("accepts the user's own calendar", () => {
+    expect(canCreateEventsIn({ calendar, userId: "host" })).toBe(true);
+  });
+
+  it("rejects a calendar in someone else's account", () => {
+    expect(canCreateEventsIn({ calendar, userId: "member" })).toBe(false);
+  });
+
+  it("rejects a calendar that is gone, shared or without event access", () => {
+    for (const change of [
+      { isDeleted: true },
+      { providerData: { accessRole: "writer" } },
+      {
+        calendarConnection: {
+          ...calendar.calendarConnection,
+          credential: { scopes: [] },
+        },
+      },
+    ]) {
+      expect(
+        canCreateEventsIn({
+          calendar: { ...calendar, ...change },
+          userId: "host",
+        }),
+      ).toBe(false);
+    }
+  });
+});
+
+describe("getOwnedCalendarAccounts", () => {
+  const accounts = getOwnedCalendarAccounts([
+    {
+      id: "work",
+      email: "work@example.com",
+      providerCalendars: [
+        { id: "mine", name: "Work", isOwned: true },
+        { id: "shared", name: "Team", isOwned: false },
+      ],
+    },
+    {
+      id: "other",
+      email: "other@example.com",
+      providerCalendars: [{ id: "holidays", name: "Holidays", isOwned: false }],
+    },
+  ]);
+
+  it("leaves out shared calendars, and accounts with nothing else", () => {
+    expect(accounts).toEqual([
+      {
+        id: "work",
+        email: "work@example.com",
+        calendars: [{ id: "mine", name: "Work" }],
+      },
+    ]);
+  });
+
+  it("says whether a calendar can be picked", () => {
+    expect(hasCalendar(accounts, "mine")).toBe(true);
+    expect(hasCalendar(accounts, "shared")).toBe(false);
+    expect(hasCalendar(accounts, null)).toBe(false);
   });
 });

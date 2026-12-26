@@ -367,13 +367,13 @@ test.describe("Booking a poll", () => {
     const dialog = page.getByRole("dialog");
 
     // Notify only the first Alice.
-    await dialog.getByRole("combobox", { name: "Notify participants" }).click();
+    await dialog.getByRole("combobox", { name: "Invites" }).click();
     await page
-      .getByRole("option", { name: "Email specific participants…" })
+      .getByRole("option", { name: "Invite specific participants…" })
       .click();
     await dialog.getByLabel(/Alice$/).check();
     await dialog
-      .getByRole("button", { name: "Finalize and notify 1 participant" })
+      .getByRole("button", { name: "Finalize and invite 1 participant" })
       .click();
     await expect(dialog.getByText("Date scheduled")).toBeVisible();
 

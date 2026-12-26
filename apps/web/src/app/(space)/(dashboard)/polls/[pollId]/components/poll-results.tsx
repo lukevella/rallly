@@ -58,6 +58,7 @@ import { VoteBreakdownList } from "@/features/poll/components/vote-breakdown";
 import VoteIcon from "@/features/poll/components/vote-icon";
 import type { VoteType } from "@/features/poll/constants";
 import type { ParticipantContactGroups } from "@/features/poll/participant/types";
+import type { PollCalendar } from "@/features/poll/types";
 import {
   bestOptionIds,
   pollEventProperties,
@@ -114,6 +115,7 @@ function PollResultsContent({
   participants,
   contactGroups,
   floating,
+  calendar,
   canPick,
   savedView,
   savedSort,
@@ -124,6 +126,7 @@ function PollResultsContent({
   contactGroups: ParticipantContactGroups | null;
   /** The poll's times float: shown as entered, not converted. */
   floating: boolean;
+  calendar: PollCalendar;
   /** Whether a date can still be picked: not once the poll is scheduled. */
   canPick: boolean;
   /** The view the host last picked; the URL's `view` overrides it. */
@@ -347,6 +350,7 @@ function PollResultsContent({
           <FinalizeDialog
             {...finalizeDialog.dialogProps}
             optionId={pickedOptionId}
+            calendar={calendar}
           />
         ) : null}
       </PollPanel>

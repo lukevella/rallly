@@ -4,7 +4,17 @@ import type { calendar_v3 } from "@googleapis/calendar";
 import { auth, calendar } from "@googleapis/calendar";
 import * as z from "zod";
 import { env } from "@/env";
-import type { CalendarInfo, CalendarService } from "@/features/calendars/types";
+import type {
+  CalendarEventInput,
+  CalendarInfo,
+  CalendarService,
+} from "@/features/calendars/types";
+import { getGoogleErrorStatus, toGoogleEvent } from "./utils";
+
+// A finalize request waits for these calls. Google's client would otherwise
+// wait without limit and repeat a failed request on its own.
+const EVENT_REQUEST_OPTIONS = { timeout: 5_000, retry: false };
+const LIST_REQUEST_OPTIONS = { timeout: 30_000 };
 
 export class GoogleCalendarService implements CalendarService {
   private readonly client: calendar_v3.Calendar;
@@ -18,6 +28,8 @@ export class GoogleCalendarService implements CalendarService {
     const oauth2Client = new auth.OAuth2({
       clientId: env.GOOGLE_CLIENT_ID,
       clientSecret: env.GOOGLE_CLIENT_SECRET,
+      // A token refresh takes no options of its own.
+      transporterOptions: { timeout: 5_000 },
     });
 
     oauth2Client.setCredentials({
@@ -32,7 +44,10 @@ export class GoogleCalendarService implements CalendarService {
   }
 
   async listCalendars(): Promise<CalendarInfo[]> {
-    const calendarList = await this.client.calendarList.list();
+    const calendarList = await this.client.calendarList.list(
+      {},
+      LIST_REQUEST_OPTIONS,
+    );
 
     if (!calendarList.data.items) {
       return [];
@@ -50,4 +65,68 @@ export class GoogleCalendarService implements CalendarService {
       _rawData: item,
     }));
   }
+
+  async createEvent({
+    calendarId,
+    event,
+  }: {
+    calendarId: string;
+    event: CalendarEventInput;
+  }) {
+    try {
+      const { data } = await this.client.events.insert(
+        {
+          calendarId,
+          sendUpdates: "all",
+          requestBody: toGoogleEvent(event),
+        },
+        EVENT_REQUEST_OPTIONS,
+      );
+      return { url: getEventUrl(data) };
+    } catch (error) {
+      // The id is taken by an earlier attempt whose answer never arrived.
+      if (getGoogleErrorStatus(error) !== 409) {
+        throw error;
+      }
+      const { data } = await this.client.events.get(
+        { calendarId, eventId: event.id },
+        EVENT_REQUEST_OPTIONS,
+      );
+      // The host deleted it since, and a deleted event keeps its id.
+      if (data.status === "cancelled") {
+        throw error;
+      }
+      return { url: getEventUrl(data) };
+    }
+  }
+
+  async removeEvent({
+    calendarId,
+    eventId,
+    notifyGuests,
+  }: {
+    calendarId: string;
+    eventId: string;
+    notifyGuests: boolean;
+  }) {
+    try {
+      await this.client.events.delete(
+        {
+          calendarId,
+          eventId,
+          sendUpdates: notifyGuests ? "all" : "none",
+        },
+        EVENT_REQUEST_OPTIONS,
+      );
+    } catch (error) {
+      const status = getGoogleErrorStatus(error);
+      if (status !== 404 && status !== 410) {
+        throw error;
+      }
+    }
+  }
+}
+
+function getEventUrl(event: calendar_v3.Schema$Event) {
+  return event.htmlLink ?? "https://calendar.google.com/calendar";
 }

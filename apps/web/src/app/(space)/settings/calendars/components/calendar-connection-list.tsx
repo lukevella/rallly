@@ -37,6 +37,7 @@ export function CalendarConnectionList({
     provider: string;
     integrationId: string;
     needsReconnect: boolean;
+    needsEventAccess: boolean;
     providerCalendars: { id: string; name: string; isSelected: boolean }[];
   }[];
 }) {
@@ -151,13 +152,20 @@ export function CalendarConnectionList({
               </DropdownMenu>
             </div>
           </div>
-          {calendar.needsReconnect ? (
+          {calendar.needsReconnect || calendar.needsEventAccess ? (
             <Alert variant="warning">
               <AlertDescription>
-                <Trans
-                  i18nKey="calendarNeedsReconnect"
-                  defaults="This account is missing permissions that Rallly needs. Reconnect it to check it for conflicts."
-                />
+                {calendar.needsReconnect ? (
+                  <Trans
+                    i18nKey="calendarNeedsReconnect"
+                    defaults="This account is missing permissions that Rallly needs. Reconnect it to check it for conflicts."
+                  />
+                ) : (
+                  <Trans
+                    i18nKey="calendarNeedsEventAccess"
+                    defaults="Rallly can't create events in this account. Reconnect it to add the polls you finalize to your calendar."
+                  />
+                )}
               </AlertDescription>
               <AlertAction>
                 <Button
