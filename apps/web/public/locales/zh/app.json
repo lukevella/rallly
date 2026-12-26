@@ -640,7 +640,7 @@
   "loginTitle": "欢迎",
   "logInToManage": "登录以管理",
   "loginToManagePollDescription": "登录或创建账户以管理 <poll/>。当前访客会话中的投票将添加到您当前的空间。",
-  "loginToManagePollDescriptionNoSignUp": "登录以管理 <poll/>。您的投票将添加到您的账户。",
+  "loginToManagePollDescriptionNoSignUp": "登录以管理 <poll/>。当前访客会话中的投票将添加到您当前的空间。",
   "loginVerifyCheckEmail": "如果存在使用该邮箱的账户，验证码将发送到 <b>{email}</b>",
   "loginWithAnotherAccount": "使用其他帐户登录",
   "loginWithEmail": "使用邮箱登录",
