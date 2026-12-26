@@ -22,12 +22,7 @@ import {
 
 import { cn } from "../lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "../tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
 import {
   useEventCalendarNavigation,
   useEventCalendarSettings,
@@ -61,7 +56,6 @@ function useNavTooltipConfig(): {
   side: "top" | "bottom" | "left" | "right";
   delay: number;
   closeDelay: number;
-  timeout: number;
   className: string | undefined;
 } {
   const viewConfig = useEventCalendarViewConfig();
@@ -75,7 +69,6 @@ function useNavTooltipConfig(): {
     side: config?.side ?? "top",
     delay: config?.delay ?? 600,
     closeDelay: config?.closeDelay ?? 0,
-    timeout: config?.timeout ?? 300,
     className: viewConfig.classNames?.navTooltip,
   };
 }
@@ -91,7 +84,7 @@ type NavButtonProps = Omit<useRender.ComponentProps<"button">, "children"> & {
    * Icon-only buttons default to their accessible label; Today defaults to
    * the actual current date (info the label doesn't carry). Pass null to
    * disable one, or any node to override; viewConfig.navTooltips=false turns
-   * them all off (its object form tunes side/delay/closeDelay/timeout).
+   * them all off (its object form tunes side/delay/closeDelay).
    */
   tooltip?: ReactNode | null;
 };
@@ -109,7 +102,7 @@ function NavTooltip({
   if (tooltips.disabled || content === null || content === undefined)
     return children;
   return (
-    <Tooltip>
+    <Tooltip delay={tooltips.delay} closeDelay={tooltips.closeDelay}>
       <TooltipTrigger render={children} />
       <TooltipContent side={tooltips.side} className={tooltips.className}>
         {content}
@@ -310,9 +303,10 @@ function EventCalendarViewSwitcher({
     >
       {/* Tooltip on an overlay-opener: hover-only (focus opens ignored) and
           force-closed while the menu is up, so it never lingers or flashes
-          when focus returns on close. Inherits the nav TooltipProvider's
-          delay/closeDelay/timeout. */}
+          when focus returns on close. */}
       <Tooltip
+        delay={tooltips.delay}
+        closeDelay={tooltips.closeDelay}
         open={tipOpen && !open}
         onOpenChange={(next: boolean, details: { reason?: string }) => {
           // opens are hover-only; the trigger-focus open that follows a
@@ -587,7 +581,6 @@ function EventCalendarNav({
   ...props
 }: EventCalendarNavProps) {
   const viewConfig = useEventCalendarViewConfig();
-  const tooltips = useNavTooltipConfig();
   const defaultProps = {
     "data-slot": "event-calendar-nav",
     className: cn(
@@ -597,12 +590,7 @@ function EventCalendarNav({
       className,
     ),
     children: children ?? (
-      // Shared provider: first tooltip waits, moving between buttons is instant
-      <TooltipProvider
-        delay={tooltips.delay}
-        closeDelay={tooltips.closeDelay}
-        timeout={tooltips.timeout}
-      >
+      <>
         <EventCalendarNavToday />
         {showViewSwitcher && <EventCalendarViewSwitcher />}
         <div className="flex items-center">
@@ -613,7 +601,7 @@ function EventCalendarNav({
             period reads as its own group, not another button */}
         <EventCalendarTitle className="ms-3" />
         <div className="grow" />
-      </TooltipProvider>
+      </>
     ),
   };
   return useRender({
