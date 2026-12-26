@@ -13,20 +13,21 @@ import {
 import { Button } from "@rallly/ui/button";
 import { toast } from "@rallly/ui/sonner";
 import { closePollAction } from "@/features/poll/actions";
-import { Trans } from "@/i18n/client";
+import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
 export function ClosePollDialog({
   pollId,
   ...props
 }: AlertDialogProps & { pollId: string }) {
+  const { t } = useTranslation();
   // The action refreshes the server rendered page, so the new status shows.
   const closePoll = useSafeAction(closePollAction);
 
   const handleClose = () => {
     toast.promise(closePoll.executeOrThrow({ pollId }), {
-      loading: <Trans i18nKey="loading" defaults="Loading..." />,
-      success: <Trans i18nKey="pollClosed" defaults="Poll closed" />,
+      loading: t("loading", { defaultValue: "Loading..." }),
+      success: t("pollClosed", { defaultValue: "Poll closed" }),
     });
   };
   return (

@@ -40,7 +40,7 @@ export function ContactGroupActions({
   // Settled at the call site, not in a hook callback: deleting the group can
   // unmount this component before a hook callback would run.
   const handleDelete = async () => {
-    const id = toast.loading(<Trans i18nKey="loading" defaults="Loading..." />);
+    const id = toast.loading(t("loading", { defaultValue: "Loading..." }));
     try {
       const result = await deleteGroup.executeOrThrow({
         spaceId,

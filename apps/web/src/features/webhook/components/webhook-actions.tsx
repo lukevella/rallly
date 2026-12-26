@@ -46,8 +46,8 @@ export function WebhookActions({
 
   const handleDelete = () => {
     toast.promise(deleteWebhook.executeOrThrow({ webhookId }), {
-      loading: <Trans i18nKey="loading" defaults="Loading..." />,
-      success: <Trans i18nKey="webhookDeleted" defaults="Webhook deleted" />,
+      loading: t("loading", { defaultValue: "Loading..." }),
+      success: t("webhookDeleted", { defaultValue: "Webhook deleted" }),
     });
   };
 

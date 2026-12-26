@@ -54,18 +54,16 @@ function ScheduleAccountDeletionDialog({
   trigger: React.ReactElement;
   summary?: React.ReactNode;
 }) {
+  const { t } = useTranslation();
   const dialog = useDialog();
   const scheduleAccountDeletion = useSafeAction(scheduleAccountDeletionAction);
 
   const handleSchedule = () => {
     toast.promise(scheduleAccountDeletion.executeOrThrow(), {
-      loading: <Trans i18nKey="loading" defaults="Loading..." />,
-      success: (
-        <Trans
-          i18nKey="accountDeletionScheduled"
-          defaults="Your account is scheduled for deletion"
-        />
-      ),
+      loading: t("loading", { defaultValue: "Loading..." }),
+      success: t("accountDeletionScheduled", {
+        defaultValue: "Your account is scheduled for deletion",
+      }),
     });
   };
 

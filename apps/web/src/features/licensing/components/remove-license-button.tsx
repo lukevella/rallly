@@ -15,11 +15,12 @@ import { useDialog } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import { XIcon } from "lucide-react";
-import { Trans } from "@/i18n/client";
+import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 import { removeInstanceLicenseAction } from "../actions";
 
 export function RemoveLicenseButton() {
+  const { t } = useTranslation();
   const dialog = useDialog();
   const removeInstanceLicense = useSafeAction(removeInstanceLicenseAction);
   return (
@@ -60,10 +61,10 @@ export function RemoveLicenseButton() {
             disabled={removeInstanceLicense.isPending}
             onClick={() => {
               toast.promise(removeInstanceLicense.executeOrThrow(), {
-                loading: <Trans i18nKey="loading" defaults="Loading..." />,
-                success: (
-                  <Trans i18nKey="licenseRemoved" defaults="License removed" />
-                ),
+                loading: t("loading", { defaultValue: "Loading..." }),
+                success: t("licenseRemoved", {
+                  defaultValue: "License removed",
+                }),
               });
             }}
           >

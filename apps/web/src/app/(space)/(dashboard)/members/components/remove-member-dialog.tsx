@@ -297,7 +297,7 @@ export function RemoveMemberDialog({
                     content: { delete: true },
                   }),
                   {
-                    loading: <Trans i18nKey="loading" defaults="Loading..." />,
+                    loading: t("loading", { defaultValue: "Loading..." }),
                     success: removedMessage,
                   },
                 );

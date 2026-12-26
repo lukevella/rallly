@@ -15,7 +15,7 @@ import { toast } from "@rallly/ui/sonner";
 import { isNavigationError } from "next-safe-action";
 
 import { deletePollAction } from "@/features/poll/actions";
-import { Trans } from "@/i18n/client";
+import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
 export function DeletePollDialog({
@@ -30,6 +30,7 @@ export function DeletePollDialog({
   redirectTo?: "/polls";
   onDeleted?: () => void;
 }) {
+  const { t } = useTranslation();
   // Settled at the call site, not in a hook callback: refreshing a list can
   // unmount this dialog before a hook callback would run.
   const deletePoll = useSafeAction(deletePollAction);
@@ -68,10 +69,8 @@ export function DeletePollDialog({
                   throw error;
                 });
               toast.promise(deleted, {
-                loading: <Trans i18nKey="loading" defaults="Loading..." />,
-                success: (
-                  <Trans i18nKey="pollDeleted" defaults="Poll deleted" />
-                ),
+                loading: t("loading", { defaultValue: "Loading..." }),
+                success: t("pollDeleted", { defaultValue: "Poll deleted" }),
               });
             }}
           >

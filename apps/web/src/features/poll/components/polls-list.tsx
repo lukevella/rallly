@@ -188,10 +188,8 @@ function PollRowActions({
             <DropdownMenuItem
               onClick={() => {
                 toast.promise(closePoll.executeOrThrow({ pollId: id }), {
-                  loading: <Trans i18nKey="loading" defaults="Loading..." />,
-                  success: (
-                    <Trans i18nKey="pollClosed" defaults="Poll closed" />
-                  ),
+                  loading: t("loading", { defaultValue: "Loading..." }),
+                  success: t("pollClosed", { defaultValue: "Poll closed" }),
                 });
               }}
             >
@@ -203,7 +201,7 @@ function PollRowActions({
             <DropdownMenuItem
               onClick={() => {
                 const toastId = toast.loading(
-                  <Trans i18nKey="loading" defaults="Loading..." />,
+                  t("loading", { defaultValue: "Loading..." }),
                 );
                 // Settled from the promise, not hook callbacks: the action
                 // refreshes the list, which can unmount this row before
@@ -218,7 +216,7 @@ function PollRowActions({
                       return;
                     }
                     toast.success(
-                      <Trans i18nKey="pollReopened" defaults="Poll reopened" />,
+                      t("pollReopened", { defaultValue: "Poll reopened" }),
                       { id: toastId },
                     );
                   })
