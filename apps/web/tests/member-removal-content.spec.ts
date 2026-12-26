@@ -132,6 +132,7 @@ async function createEvent({
       invites: {
         create: attendees.map((attendee) => ({
           uid: randomUUID(),
+          token: randomUUID(),
           inviteeName: attendee.name,
           inviteeEmail: attendee.email,
           status: "accepted",
