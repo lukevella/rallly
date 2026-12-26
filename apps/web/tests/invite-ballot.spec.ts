@@ -242,6 +242,39 @@ test.describe("invite ballot", () => {
     await context.close();
   });
 
+  test("a saved answer can be corrected once every time has passed", async ({
+    browser,
+  }) => {
+    const id = "ballot-spec-all-past-edit";
+    await seedPoll({ id, withPastOption: true });
+    await prisma.option.deleteMany({
+      where: { pollId: id, id: { not: `${id}-o3` } },
+    });
+    const participant = await prisma.participant.findUniqueOrThrow({
+      where: { id: `${id}-other` },
+    });
+
+    const { context, page } = await freshPage(browser);
+    await page.goto(`/invite/${id}?token=${participant.token}`);
+    await expect(responseBar(page)).toContainText("Other Person");
+
+    await page.getByRole("button", { name: /^Past/ }).click();
+    await expect(options(page)).toHaveCount(1);
+    await answer(options(page).first(), "Yes");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(changesSaved(page)).toBeVisible();
+
+    await expect
+      .poll(() =>
+        prisma.vote.findFirst({
+          where: { participantId: participant.id, optionId: `${id}-o3` },
+          select: { type: true },
+        }),
+      )
+      .toEqual({ type: "yes" });
+    await context.close();
+  });
+
   test("discarding changes restores the saved answers and counts", async ({
     browser,
   }) => {
