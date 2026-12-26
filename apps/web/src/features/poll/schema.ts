@@ -208,8 +208,9 @@ export const bookPollSchema = z.object({
   ]),
   // Missing from a page loaded before the option existed, which reads as off.
   showGuestList: z.boolean().optional(),
-  // The poll owner's calendar to add the event to: null for none, and left
-  // out for their default one.
+  // The poll owner's calendar to add the event to: null for none, and
+  // OWNER_DEFAULT_CALENDAR for their default one. Left out, the default is
+  // used if there is one.
   calendarId: z.string().nullable().optional(),
 });
 

@@ -38,7 +38,7 @@ export async function getCalendarDestination({
   }
   const calendar = calendarId
     ? await prisma.providerCalendar.findUnique({
-        where: { id: calendarId },
+        where: { id: calendarId, calendarConnection: { userId } },
         select: destinationSelect,
       })
     : (
@@ -88,10 +88,12 @@ export async function getCalendarEntryForCreate(scheduledEventId: string) {
       providerCalendarId: true,
       status: true,
       timeZone: true,
+      user: { select: { banned: true } },
       scheduledEvent: {
         select: {
           id: true,
           userId: true,
+          status: true,
           title: true,
           description: true,
           location: true,
@@ -109,6 +111,7 @@ export async function getCalendarEntryForCreate(scheduledEventId: string) {
           space: {
             select: {
               tier: true,
+              selfManagedParticipantEmails: true,
               showBranding: true,
               hideAttribution: true,
               primaryColor: true,

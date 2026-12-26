@@ -38,28 +38,24 @@ export async function register() {
       const { startQueuedEmailScheduler } = await import("@/emails/queue");
       startQueuedEmailScheduler();
 
-      const { isCalendarEventsEnabled } = await import(
-        "@/features/calendars/constants"
+      // Also with calendar events turned off, to settle the ones there are.
+      const { startScheduler } = await import("@/lib/scheduler");
+      const { runEffect } = await import("@/lib/effect/run");
+      const { Effect } = await import("effect");
+      const { syncCalendarEntries } = await import(
+        "@/features/calendars/entry/mutations"
       );
-      if (isCalendarEventsEnabled) {
-        const { startScheduler } = await import("@/lib/scheduler");
-        const { runEffect } = await import("@/lib/effect/run");
-        const { Effect } = await import("effect");
-        const { syncCalendarEntries } = await import(
-          "@/features/calendars/entry/mutations"
-        );
-        const { CalendarEvents } = await import(
-          "@/features/calendars/entry/service"
-        );
-        startScheduler({
-          name: "calendar-entries",
-          run: async () => {
-            await runEffect(
-              syncCalendarEntries().pipe(Effect.provide(CalendarEvents.layer)),
-            );
-          },
-        });
-      }
+      const { CalendarEvents } = await import(
+        "@/features/calendars/entry/service"
+      );
+      startScheduler({
+        name: "calendar-entries",
+        run: async () => {
+          await runEffect(
+            syncCalendarEntries().pipe(Effect.provide(CalendarEvents.layer)),
+          );
+        },
+      });
     }
   }
 

@@ -5,6 +5,7 @@ import { createLogger } from "@rallly/logger";
 import { shortUrl } from "@rallly/utils/absolute-url";
 import { Cause, Clock, Effect } from "effect";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
+import { sendsParticipantEmails } from "@/emails/participants";
 import type { CalendarRequestFailure } from "@/features/calendars/types";
 import { parseConferencing } from "@/features/conferencing/data";
 import { getConferencingUri } from "@/features/conferencing/utils";
@@ -27,7 +28,11 @@ import {
   getCalendarEntryForEmail,
   listDueCalendarEntries,
 } from "./data";
-import { CalendarEvents, CalendarRequestError } from "./service";
+import {
+  AllowCalendarEventCreation,
+  CalendarEvents,
+  CalendarRequestError,
+} from "./service";
 import {
   buildCalendarEventInput,
   getNextRemovalAttemptAt,
@@ -120,8 +125,17 @@ export const createCalendarEntry = Effect.fn(
   // Any request without an answer may have created the event, whatever a
   // later one is told.
   let mayExist = isRepeat;
+  // As when Rallly's own queued invites go out: both can have changed since
+  // the booking.
+  const guests =
+    entry.user.banned || !sendsParticipantEmails(event.space)
+      ? []
+      : event.invites;
 
   const outcome = yield* Effect.gen(function* () {
+    if (event.status === "canceled" || !(yield* AllowCalendarEventCreation)) {
+      return yield* new CalendarRequestError({ reason: "refused" });
+    }
     const branding = yield* Effect.promise(() => getSpaceBranding(event.space));
     const location = parseLocation(event.location, { scheduledEventId });
     const conferencing = parseConferencing(event.conferencing, {
@@ -137,7 +151,7 @@ export const createCalendarEntry = Effect.fn(
         poll && !branding.hideAttribution
           ? shortUrl(`/invite/${poll.id}`)
           : undefined,
-      guests: event.invites.map((invite) => ({
+      guests: guests.map((invite) => ({
         name: invite.inviteeName,
         email: invite.inviteeEmail,
       })),
@@ -287,19 +301,36 @@ export const requestCalendarEntryRemoval = Effect.fn(
   notifyGuests: boolean;
 }) {
   const now = new Date(yield* Clock.currentTimeMillis);
+  const removal = {
+    status: "removing",
+    notifyGuests,
+    attempts: 0,
+    claimedAt: null,
+  } as const;
+  // The request that creates a pending event may still be in flight, so a
+  // removal now could find nothing. A create that finishes removes the event
+  // itself; this one is for a create that is cut off.
   yield* txQuery((tx) =>
     tx.calendarEntry.updateMany({
       where: {
         scheduledEventId: { in: scheduledEventIds },
-        status: { in: ["pending", "created"] },
+        status: "pending",
       },
       data: {
-        status: "removing",
-        notifyGuests,
-        attempts: 0,
-        nextAttemptAt: now,
-        claimedAt: null,
+        ...removal,
+        nextAttemptAt: new Date(
+          now.getTime() + CALENDAR_ENTRY_CLAIM_TIMEOUT_MS,
+        ),
       },
+    }),
+  );
+  yield* txQuery((tx) =>
+    tx.calendarEntry.updateMany({
+      where: {
+        scheduledEventId: { in: scheduledEventIds },
+        status: "created",
+      },
+      data: { ...removal, nextAttemptAt: now },
     }),
   );
 });
@@ -341,8 +372,20 @@ export const removeCalendarEntry = Effect.fn(
     return "none";
   }
   const entry = yield* query((db) =>
-    db.calendarEntry.findUniqueOrThrow({ where: { scheduledEventId } }),
+    db.calendarEntry.findUniqueOrThrow({
+      where: { scheduledEventId },
+      include: {
+        scheduledEvent: {
+          select: {
+            space: { select: { selfManagedParticipantEmails: true } },
+          },
+        },
+      },
+    }),
   );
+  // The space may have taken over its participant emails since.
+  const notifyGuests =
+    entry.notifyGuests && sendsParticipantEmails(entry.scheduledEvent.space);
   // Holds only while this claim does: a create that finished late starts the
   // removal over, and its outcome is then the one that counts.
   const claim = { id: entry.id, status: "removing", claimedAt: now } as const;
@@ -357,7 +400,7 @@ export const removeCalendarEntry = Effect.fn(
         calendarId: entry.providerCalendarId,
       },
       eventId: entry.providerEventId,
-      notifyGuests: entry.notifyGuests,
+      notifyGuests,
     })
     .pipe(
       Effect.as(null),
@@ -398,7 +441,7 @@ export const removeCalendarEntry = Effect.fn(
       const { count } = yield* txQuery((tx) =>
         tx.calendarEntry.updateMany({
           where: claim,
-          data: { status: "remove_failed", claimedAt: null },
+          data: { status: "remove_failed", claimedAt: null, notifyGuests },
         }),
       );
       if (count > 0 && askHost) {

@@ -12,6 +12,7 @@ import { sendsParticipantEmails } from "@/emails/participants";
 import { scheduleQueuedEmailDelivery } from "@/emails/queue";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { resolveSpaceTier } from "@/features/billing/utils";
+import { OWNER_DEFAULT_CALENDAR } from "@/features/calendars/constants";
 import { getCalendarDestination } from "@/features/calendars/entry/data";
 import {
   createCalendarEntryAfterBooking,
@@ -439,13 +440,22 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       pollId: poll.id,
     });
 
-    const mayUseCalendar =
-      calendarId === undefined || (calendarId !== null && userId === host.id);
-    const calendarDestination = mayUseCalendar
-      ? yield* fromPrisma(() =>
-          getCalendarDestination({ userId: host.id, calendarId }),
-        )
-      : null;
+    // Only the owner may name one of their calendars.
+    const namedCalendarId =
+      calendarId && calendarId !== OWNER_DEFAULT_CALENDAR
+        ? calendarId
+        : undefined;
+    const availableDestination =
+      namedCalendarId && userId !== host.id
+        ? null
+        : yield* fromPrisma(() =>
+            getCalendarDestination({
+              userId: host.id,
+              calendarId: namedCalendarId,
+            }),
+          );
+    const calendarDestination =
+      calendarId === null ? null : availableDestination;
     // Disconnected since the page loaded, say. The booking goes ahead and
     // Rallly sends the invites, as when the provider refuses the event.
     const isCalendarUnavailable =
@@ -579,10 +589,12 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
               display_time_zone: string | null;
               floating: boolean;
               space_id: string | null;
+              user_id: string | null;
             }[]
           >`
         SELECT status, deleted, hide_participants, hide_scores,
-          results_visibility, time_zone, display_time_zone, floating, space_id
+          results_visibility, time_zone, display_time_zone, floating, space_id,
+          user_id
         FROM polls WHERE id = ${poll.id} FOR UPDATE
       `,
         );
@@ -597,7 +609,10 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
         if (
           locked.time_zone !== poll.timeZone ||
           locked.display_time_zone !== poll.displayTimeZone ||
-          locked.floating !== poll.floating
+          locked.floating !== poll.floating ||
+          // Handed to another member since: the meeting and the calendar are
+          // the previous owner's.
+          locked.user_id !== host.id
         ) {
           return yield* new ScheduleRefused({ reason: "optionNotFound" });
         }
@@ -878,7 +893,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
           guest_list_shown: guestListAvailable && !scheduledEvent.hideAttendees,
           calendar_event: isCalendarUnavailable
             ? "failed"
-            : calendarId === null
+            : calendarId === null && availableDestination
               ? "not_added"
               : (calendarEntry?.status ?? "not_connected"),
           ...summarizeNotifySelection({

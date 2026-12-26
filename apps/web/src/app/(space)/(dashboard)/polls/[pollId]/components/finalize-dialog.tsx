@@ -28,6 +28,7 @@ import React from "react";
 import { primePayWall, usePayWallStore } from "@/features/billing/client";
 import { PayWallDialog } from "@/features/billing/components/pay-wall-dialog";
 import { CalendarSelect } from "@/features/calendars/components/calendar-select";
+import { OWNER_DEFAULT_CALENDAR } from "@/features/calendars/constants";
 import { bookPollAction } from "@/features/poll/actions";
 import { useParticipants, usePoll } from "@/features/poll/client";
 import type { NotifyMode } from "@/features/poll/components/finalize-poll-dialog";
@@ -45,10 +46,6 @@ import {
 } from "@/features/poll/utils";
 import { Trans, useTranslation } from "@/i18n/client";
 import { isActionFailedError, useSafeAction } from "@/lib/safe-action/client";
-
-// Stands for the owner's default calendar where someone else finalizes, who
-// doesn't get to see which one it is.
-const OWNER_DEFAULT = "owner-default";
 
 /**
  * Finalizes the poll on a date already picked: a summary of what the event
@@ -134,7 +131,7 @@ function FinalizeContent({
     calendar.isOwner
       ? calendar.defaultCalendarId
       : calendar.hasDefault
-        ? OWNER_DEFAULT
+        ? OWNER_DEFAULT_CALENDAR
         : null,
   );
   const googleSendsInvites =
@@ -185,7 +182,7 @@ function FinalizeContent({
     optionId: string;
     notify: typeof notifyRequest.notify;
     showGuestList: boolean;
-    calendarId: string | null | undefined;
+    calendarId: string | null;
   }) => {
     try {
       const data = await finalize.executeOrThrow(input);
@@ -342,10 +339,7 @@ function FinalizeContent({
               optionId: option.id,
               notify: notifyRequest.notify,
               showGuestList: canShowGuestList && showGuestList,
-              calendarId:
-                !canPickCalendar || calendarId === OWNER_DEFAULT
-                  ? undefined
-                  : calendarId,
+              calendarId,
             });
           }}
         >
@@ -388,7 +382,7 @@ function CalendarField({
     );
   }
   const items = {
-    [OWNER_DEFAULT]: (
+    [OWNER_DEFAULT_CALENDAR]: (
       <Trans
         i18nKey="finalizeCalendarOwner"
         defaults="Poll owner's Google Calendar"
@@ -401,14 +395,18 @@ function CalendarField({
       items={items}
       value={value ?? "none"}
       onValueChange={(next) =>
-        onValueChange(next === OWNER_DEFAULT ? OWNER_DEFAULT : null)
+        onValueChange(
+          next === OWNER_DEFAULT_CALENDAR ? OWNER_DEFAULT_CALENDAR : null,
+        )
       }
     >
       <SelectTrigger className="w-full" aria-label={label}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={OWNER_DEFAULT}>{items[OWNER_DEFAULT]}</SelectItem>
+        <SelectItem value={OWNER_DEFAULT_CALENDAR}>
+          {items[OWNER_DEFAULT_CALENDAR]}
+        </SelectItem>
         <SelectItem value="none">{items.none}</SelectItem>
       </SelectContent>
     </Select>

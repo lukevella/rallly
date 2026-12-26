@@ -10,6 +10,7 @@ import {
   syncCalendarEntries,
 } from "@/features/calendars/entry/mutations";
 import {
+  AllowCalendarEventCreation,
   CalendarEvents,
   CalendarRequestError,
 } from "@/features/calendars/entry/service";
@@ -92,9 +93,11 @@ type Calendar = ReturnType<typeof calendarThat>;
 function run<A, E>(
   effect: Effect.Effect<A, E, Database | CalendarEvents>,
   calendar: Calendar = calendarThat(),
+  { allowCreation = true } = {},
 ) {
   return Effect.runPromise(
     effect.pipe(
+      Effect.provideService(AllowCalendarEventCreation, allowCreation),
       Effect.provide(
         Layer.mergeAll(
           Database.layer(() => prisma),
@@ -387,6 +390,101 @@ test("an event canceled while Google creates it does not stay in the calendar", 
   expect(calendar.removed).toHaveLength(1);
   expect(await getEntry(scheduledEventId)).toMatchObject({ status: "removed" });
   expect(await queuedSubjects(scheduledEventId)).toEqual([]);
+});
+
+test("canceling an event whose create was cut off still removes it", async () => {
+  const { scheduledEventId } = await bookEvent();
+  await cancel(scheduledEventId);
+  const calendar = calendarThat();
+
+  // The create may still be in flight, so nothing found now proves nothing.
+  expect(await run(removeCalendarEntry({ scheduledEventId }), calendar)).toBe(
+    "none",
+  );
+  expect(calendar.removed).toHaveLength(0);
+  const { nextAttemptAt } = await getEntry(scheduledEventId);
+  expect(nextAttemptAt?.getTime()).toBeGreaterThan(Date.now());
+
+  await prisma.calendarEntry.update({
+    where: { scheduledEventId },
+    data: { nextAttemptAt: new Date(0) },
+  });
+  expect(await run(removeCalendarEntry({ scheduledEventId }), calendar)).toBe(
+    "removed",
+  );
+});
+
+test("a space that took over its emails has Google tell nobody", async () => {
+  const pending = await bookEvent();
+  const booked = await bookEvent();
+  await run(createCalendarEntry(booked));
+  await cancel(booked.scheduledEventId);
+  await prisma.space.update({
+    where: { id: spaceId },
+    data: { selfManagedParticipantEmails: true },
+  });
+  try {
+    const calendar = calendarThat();
+    expect(await run(createCalendarEntry(pending), calendar)).toEqual({
+      status: "created",
+      guestCount: 0,
+    });
+    expect(calendar.created[0].guests).toEqual([]);
+
+    await run(removeCalendarEntry(booked), calendar);
+    expect(calendar.removed).toEqual([
+      expect.objectContaining({ notifyGuests: false }),
+    ]);
+  } finally {
+    await prisma.space.update({
+      where: { id: spaceId },
+      data: { selfManagedParticipantEmails: false },
+    });
+  }
+});
+
+test("a host banned since the booking invites nobody through Google", async () => {
+  const { scheduledEventId } = await bookEvent();
+  await prisma.user.update({ where: { id: userId }, data: { banned: true } });
+  try {
+    const calendar = calendarThat();
+    await run(createCalendarEntry({ scheduledEventId }), calendar);
+    expect(calendar.created[0].guests).toEqual([]);
+  } finally {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { banned: false },
+    });
+  }
+});
+
+test("with calendar events turned off, Rallly sends the invites that were waiting", async () => {
+  const { scheduledEventId, guestUids } = await bookEvent();
+  await prisma.calendarEntry.update({
+    where: { scheduledEventId },
+    data: { claimedAt: new Date(0) },
+  });
+  const calendar = calendarThat();
+  await run(syncCalendarEntries(), calendar, { allowCreation: false });
+
+  expect(calendar.created).toHaveLength(0);
+  // The run that was cut off may have created it.
+  expect(await getEntry(scheduledEventId)).toMatchObject({
+    status: "removing",
+    notifyGuests: false,
+  });
+  expect(await queuedSubjects(scheduledEventId)).toHaveLength(guestUids.length);
+});
+
+test("an event already canceled is not created", async () => {
+  const { scheduledEventId } = await bookEvent();
+  await prisma.scheduledEvent.update({
+    where: { id: scheduledEventId },
+    data: { status: "canceled" },
+  });
+  const calendar = calendarThat();
+  await run(createCalendarEntry({ scheduledEventId }), calendar);
+  expect(calendar.created).toHaveLength(0);
 });
 
 test("the scheduled run finishes a booking whose server stopped", async () => {
