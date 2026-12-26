@@ -519,6 +519,7 @@ test.describe("House-keeping API", () => {
         invites: {
           create: {
             uid: "orphaned-guest-invite-uid",
+            token: "orphaned-guest-invite-token",
             inviteeName: "Guest Invitee",
             inviteeEmail: guestInvitee.email,
             inviteeId: guestInvitee.id,
