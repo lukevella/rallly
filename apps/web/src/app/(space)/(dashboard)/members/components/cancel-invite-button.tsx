@@ -13,7 +13,7 @@ import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import { toast } from "@rallly/ui/sonner";
 import { cancelInviteAction } from "@/features/space/member/actions";
-import { Trans } from "@/i18n/client";
+import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
 export function CancelInviteButton({
@@ -25,6 +25,7 @@ export function CancelInviteButton({
   inviteEmail: string;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation();
   const cancelInviteDialog = useDialog();
   const cancelInvite = useSafeAction(cancelInviteAction);
 
@@ -62,13 +63,10 @@ export function CancelInviteButton({
               disabled={cancelInvite.isPending}
               onClick={() => {
                 toast.promise(cancelInvite.executeOrThrow({ inviteId }), {
-                  loading: <Trans i18nKey="loading" defaults="Loading..." />,
-                  success: (
-                    <Trans
-                      i18nKey="inviteCanceledSuccess"
-                      defaults="Invite canceled successfully"
-                    />
-                  ),
+                  loading: t("loading", { defaultValue: "Loading..." }),
+                  success: t("inviteCanceledSuccess", {
+                    defaultValue: "Invite canceled successfully",
+                  }),
                 });
               }}
             >

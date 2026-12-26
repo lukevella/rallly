@@ -1,9 +1,13 @@
 import { useDialog } from "@rallly/ui/dialog";
 import { Toaster } from "@rallly/ui/sonner";
-import { act } from "@testing-library/react";
+import { act, render as renderBare } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { createInstance } from "i18next";
+import { initReactI18next } from "react-i18next";
+import { afterEach, expect, it, vi } from "vitest";
 import { reopenPollAction } from "@/features/poll/actions";
+import { I18nProvider } from "@/i18n/client";
+import { getOptions } from "@/i18n/settings";
 import { render, screen, waitFor } from "@/test/test-utils";
 import { ReopenScheduledPollDialog } from "./reopen-scheduled-poll-dialog";
 
@@ -15,6 +19,10 @@ vi.stubGlobal("matchMedia", () => ({
   addEventListener: () => {},
   removeEventListener: () => {},
 }));
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 function Page() {
   const dialog = useDialog();
@@ -77,5 +85,56 @@ it("closes it and reports the change when the poll was changed", async () => {
 
   expect(
     await screen.findByText(/This poll was changed since you opened it/),
+  ).toBeInTheDocument();
+});
+
+// The root layout mounts the toaster outside the translation providers, where
+// react-i18next falls back to whichever instance was created last.
+it.each([
+  "development",
+  "production",
+])("translates its toasts when the global instance lacks the app namespace (%s)", async (env) => {
+  vi.stubEnv("NODE_ENV", env);
+  let settle: (result: object) => void = () => {};
+  vi.mocked(reopenPollAction).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        settle = resolve as typeof settle;
+      }),
+  );
+  const resources = {
+    de: {
+      app: {
+        reopenPoll: "Umfrage wieder öffnen",
+        loading: "Wird geladen...",
+        pollReopened: "Umfrage wieder geöffnet",
+      },
+      invite: {},
+    },
+  };
+  renderBare(
+    <>
+      <Toaster />
+      <I18nProvider locale="de" resources={resources}>
+        <Page />
+      </I18nProvider>
+    </>,
+  );
+  createInstance()
+    .use(initReactI18next)
+    .init({
+      ...getOptions("de", "invite"),
+      resources: { de: { invite: {} } },
+    });
+
+  await userEvent.click(screen.getByRole("button", { name: "Open" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Umfrage wieder öffnen" }),
+  );
+  expect(await screen.findByText("Wird geladen...")).toBeInTheDocument();
+
+  await act(async () => settle({ data: { ok: true } }));
+  expect(
+    await screen.findByText("Umfrage wieder geöffnet"),
   ).toBeInTheDocument();
 });

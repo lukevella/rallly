@@ -14,7 +14,7 @@ import {
 import { Button } from "@rallly/ui/button";
 import { toast } from "@rallly/ui/sonner";
 import { deleteEventTypeAction } from "@/features/event-types/actions";
-import { Trans } from "@/i18n/client";
+import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
 export function DeleteEventTypeDialog({
@@ -26,6 +26,7 @@ export function DeleteEventTypeDialog({
   eventTypeId: string;
   eventTypeName: string;
 }) {
+  const { t } = useTranslation();
   const softDelete = useSafeAction(deleteEventTypeAction);
 
   const handleDelete = () => {
@@ -34,10 +35,8 @@ export function DeleteEventTypeDialog({
         posthog?.capture("event_type_deletion:confirm");
       }),
       {
-        loading: <Trans i18nKey="loading" defaults="Loading..." />,
-        success: (
-          <Trans i18nKey="eventTypeDeleted" defaults="Event type deleted" />
-        ),
+        loading: t("loading", { defaultValue: "Loading..." }),
+        success: t("eventTypeDeleted", { defaultValue: "Event type deleted" }),
       },
     );
   };

@@ -136,7 +136,7 @@ export const DeleteParticipantModal = ({
                   onDelete?.();
                 });
               toast.promise(deleted, {
-                loading: <Trans i18nKey="loading" defaults="Loading..." />,
+                loading: t("loading", { defaultValue: "Loading..." }),
                 success: t("responseDeleted", {
                   defaultValue: "Response deleted",
                 }),

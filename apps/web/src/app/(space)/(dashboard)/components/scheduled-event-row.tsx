@@ -64,16 +64,14 @@ export function ScheduledEventRowActions({
 
   const handleCancelEvent = () => {
     toast.promise(cancelEvent.executeOrThrow({ eventId, notifyParticipants }), {
-      loading: <Trans i18nKey="loading" defaults="Loading..." />,
+      loading: t("loading", { defaultValue: "Loading..." }),
       success: (data) =>
-        data?.calendarRemoval === "failed" ? (
-          <Trans
-            i18nKey="eventCanceledCalendarFailed"
-            defaults="Event canceled, but it couldn't be removed from Google Calendar. The host needs to delete it there."
-          />
-        ) : (
-          <Trans i18nKey="eventCanceled" defaults="Event canceled" />
-        ),
+        data?.calendarRemoval === "failed"
+          ? t("eventCanceledCalendarFailed", {
+              defaultValue:
+                "Event canceled, but it couldn't be removed from Google Calendar. The host needs to delete it there.",
+            })
+          : t("eventCanceled", { defaultValue: "Event canceled" }),
     });
   };
 

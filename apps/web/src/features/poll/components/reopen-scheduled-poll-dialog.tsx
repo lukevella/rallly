@@ -36,7 +36,7 @@ export function ReopenScheduledPollDialog({
   // server rendered page, whose new status unmounts this dialog, and
   // useAction's callbacks do not run after an unmount.
   const handleReopen = async () => {
-    const id = toast.loading(<Trans i18nKey="loading" defaults="Loading..." />);
+    const id = toast.loading(t("loading", { defaultValue: "Loading..." }));
     const res = await reopenPoll
       .executeOrThrow({ pollId, eventId, notifyParticipants })
       // useSafeAction reports the error
@@ -63,7 +63,7 @@ export function ReopenScheduledPollDialog({
       );
       return;
     }
-    toast.success(<Trans i18nKey="pollReopened" defaults="Poll reopened" />, {
+    toast.success(t("pollReopened", { defaultValue: "Poll reopened" }), {
       id,
     });
   };
