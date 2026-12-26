@@ -23,7 +23,7 @@ export async function GuestPollDescription({
       i18n={i18n}
       ns="app"
       i18nKey="loginToManagePollDescription"
-      defaults="Log in or create an account to manage <poll/>. All polls you created as a guest in this browser will be added to your current space."
+      defaults="Log in or create an account to manage <poll/>. Polls from your current guest session will be added to your current space."
       components={{ poll: <PollTitle title={title} /> }}
     />
   ) : (
@@ -32,7 +32,7 @@ export async function GuestPollDescription({
       i18n={i18n}
       ns="app"
       i18nKey="loginToManagePollDescriptionNoSignUp"
-      defaults="Log in to manage <poll/>. All polls you created as a guest in this browser will be added to your current space."
+      defaults="Log in to manage <poll/>. Polls from your current guest session will be added to your current space."
       components={{ poll: <PollTitle title={title} /> }}
     />
   );
