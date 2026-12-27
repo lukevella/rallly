@@ -114,6 +114,7 @@
   "calendarHelp": "Vous ne pouvez pas créer un sondage sans aucune option. Ajoutez au moins une option pour continuer.",
   "calendarMissingPermission": "Google Agenda n’est pas connecté",
   "calendarMissingPermissionDescription": "Certaines autorisations de l’agenda n’ont pas été sélectionnées. Reconnectez-le et sélectionnez-les toutes lorsque Google vous demandera ce que vous souhaitez autoriser.",
+  "calendarNeedsEventAccess": "Rallly ne peut pas créer d'événements avec ce compte. Reconnectez-le pour ajouter à votre agenda les sondages que vous finalisez.",
   "calendarNeedsReconnect": "Il manque à ce compte des autorisations dont Rallly a besoin. Reconnectez-le pour vérifier les conflits.",
   "calendars": "Calendriers",
   "calendarsDescription": "Gérez vos connexions de calendrier",

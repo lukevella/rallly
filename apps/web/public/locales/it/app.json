@@ -114,6 +114,7 @@
   "calendarHelp": "Non puoi creare un sondaggio senza nessuna opzione. Aggiungi almeno un opzione per continuare.",
   "calendarMissingPermission": "Calendario Google non connesso",
   "calendarMissingPermissionDescription": "Non sono state selezionate alcune autorizzazioni del calendario. Riconnettilo e selezionale tutte quando Google ti chiede cosa consentire.",
+  "calendarNeedsEventAccess": "Rallly non può creare eventi in questo account. Riconnettilo per aggiungere al tuo calendario i sondaggi che concludi.",
   "calendarNeedsReconnect": "A questo account mancano alcune autorizzazioni necessarie a Rallly. Riconnettilo per verificare eventuali conflitti.",
   "calendars": "Calendari",
   "calendarsDescription": "Gestisci le tue connessioni al calendario",

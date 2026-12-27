@@ -114,6 +114,7 @@
   "calendarHelp": "沒有任何選項就無法建立投票。請至少新增一個選項後再繼續。",
   "calendarMissingPermission": "Google 日曆尚未連線",
   "calendarMissingPermissionDescription": "未選取部分日曆權限。請重新連線，並在 Google 詢問要允許哪些權限時全部選取。",
+  "calendarNeedsEventAccess": "Rallly 無法在此帳戶中建立活動。請重新連線，將您確定時間的投票新增至日曆。",
   "calendarNeedsReconnect": "此帳戶缺少 Rallly 所需的權限。請重新連線，以檢查是否有衝突。",
   "calendars": "日曆",
   "calendarsDescription": "管理日曆連線",

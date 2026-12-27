@@ -114,6 +114,7 @@
   "calendarHelp": "Hlasování nelze vytvořit bez možností. Chcete-li pokračovat, přidejte alespoň jednu možnost.",
   "calendarMissingPermission": "Kalendář Google nebyl připojen",
   "calendarMissingPermissionDescription": "Některá oprávnění kalendáře nebyla vybrána. Připojte ho znovu a až se Google zeptá, co má povolit, vyberte všechna oprávnění.",
+  "calendarNeedsEventAccess": "Rallly v tomto účtu nemůže vytvářet události. Připojte účet znovu, aby bylo možné přidávat dokončené ankety do vašeho kalendáře.",
   "calendarNeedsReconnect": "Tomuto účtu chybí oprávnění, která Rallly potřebuje. Připojte ho znovu, aby bylo možné zkontrolovat kolize.",
   "calendars": "Kalendáře",
   "calendarsDescription": "Správa propojení kalendářů",

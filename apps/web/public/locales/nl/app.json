@@ -114,6 +114,7 @@
   "calendarHelp": "Je kunt geen poll aanmaken zonder opties. Voeg tenminste één optie toe om door te gaan.",
   "calendarMissingPermission": "Google Agenda is niet verbonden",
   "calendarMissingPermissionDescription": "Sommige agendarechten zijn niet geselecteerd. Maak opnieuw verbinding en selecteer alle rechten wanneer Google vraagt wat het mag toestaan.",
+  "calendarNeedsEventAccess": "Rallly kan geen evenementen aanmaken in dit account. Maak opnieuw verbinding om de polls die je afrondt aan je agenda toe te voegen.",
   "calendarNeedsReconnect": "Dit account mist rechten die Rallly nodig heeft. Maak opnieuw verbinding om te controleren op conflicten.",
   "calendars": "Agenda's",
   "calendarsDescription": "Beheer je agenda-koppelingen",

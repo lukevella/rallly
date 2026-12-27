@@ -114,6 +114,7 @@
   "calendarHelp": "Nem hozhatsz létre szavazást lehetőségek nélkül. Legalább egy lehetőséget adj meg a folytatáshoz.",
   "calendarMissingPermission": "A Google Naptár nincs összekapcsolva",
   "calendarMissingPermissionDescription": "Néhány naptárengedély nincs kiválasztva. Kapcsold össze újra, és amikor a Google megkérdezi, mit engedélyezel, válaszd ki mindet.",
+  "calendarNeedsEventAccess": "A Rallly nem tud eseményeket létrehozni ebben a fiókban. Csatlakoztasd újra, hogy a véglegesített szavazásokat hozzáadhassa a naptáradhoz.",
   "calendarNeedsReconnect": "Ebből a fiókból hiányoznak a Rallly által szükséges engedélyek. Az ütközések ellenőrzéséhez kapcsold össze újra.",
   "calendars": "Naptárak",
   "calendarsDescription": "Kezeld a naptár kapcsolataid",
