@@ -12,16 +12,6 @@ const appBaseUrl = process.env.NEXT_PUBLIC_APP_BASE_URL;
 // Where invite pages are fetched from when this site serves them itself.
 const shareOriginUrl = process.env.SHARE_ORIGIN_URL;
 
-// The invite pages, and the web app paths they request on their own origin.
-const sharePaths = [
-  "/invite/:path*",
-  "/api/better-auth/:path*",
-  "/api/event/:path*",
-  "/api/asset-load",
-  // Sentry's tunnelRoute in the web app's next.config.ts
-  "/z1tk88rw",
-];
-
 function createAppUrl(subpath: string) {
   const url = new URL(subpath, appBaseUrl);
   return url.href;
@@ -81,13 +71,18 @@ const nextConfig: NextConfig = {
   async rewrites() {
     if (!shareOriginUrl) return [];
     const { origin } = new URL(shareOriginUrl);
+    const toShareOrigin = (source: string) => ({
+      source,
+      destination: `${origin}${source}`,
+    });
     return {
-      // Ahead of this app's own routes, so none of them can claim a path.
-      beforeFiles: sharePaths.map((source) => ({
-        source,
-        destination: `${origin}${source}`,
-      })),
-      afterFiles: [],
+      beforeFiles: [
+        toShareOrigin("/invite/:path*"),
+        // Sentry's tunnelRoute in the web app's next.config.ts
+        toShareOrigin("/z1tk88rw"),
+      ],
+      // After this app's own API routes, so those keep working.
+      afterFiles: [toShareOrigin("/api/:path*")],
       fallback: [],
     };
   },
