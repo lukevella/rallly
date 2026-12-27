@@ -49,11 +49,9 @@ The app runs its own maintenance tasks while it is running. You do not need to s
 | --- | --- |
 | Close polls once all their dates have passed | Hourly |
 | Delete guest accounts that are no longer used and own no data | Hourly |
-| Delete guest polls 30 days after their final date, once there has been no activity for 30 days | Daily |
 | Permanently remove polls that were deleted more than 7 days ago | Daily |
-| Remove user accounts whose scheduled deletion date has passed | Daily |
 
-Polls that belong to a space are never deleted for inactivity on a self-hosted instance. The tasks do not run while `MAINTENANCE_MODE` is enabled.
+Polls are never deleted for inactivity on a self-hosted instance. The tasks do not run while `MAINTENANCE_MODE` is enabled.
 
 ## Backup and restore
 
