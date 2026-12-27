@@ -14,7 +14,7 @@ import {
 import { Skeleton } from "@rallly/ui/skeleton";
 import { toast } from "@rallly/ui/sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
-import { publicUrl } from "@rallly/utils/absolute-url";
+import { shareUrl } from "@rallly/utils/absolute-url";
 import {
   createColumnHelper,
   getCoreRowModel,
@@ -160,7 +160,7 @@ function PollRowActions({
           )}
           <DropdownMenuItem
             onClick={() => {
-              copy(publicUrl(`/invite/${id}`));
+              copy(shareUrl(`/invite/${id}`));
               toast.success(t("linkCopied", { defaultValue: "Link copied" }));
             }}
           >

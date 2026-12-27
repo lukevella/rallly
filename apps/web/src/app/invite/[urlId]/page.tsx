@@ -1,4 +1,4 @@
-import { absoluteUrl, publicUrl } from "@rallly/utils/absolute-url";
+import { absoluteUrl, shareUrl } from "@rallly/utils/absolute-url";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -314,7 +314,7 @@ export async function generateMetadata(props: {
 
   return {
     title,
-    metadataBase: new URL(publicUrl()),
+    metadataBase: new URL(shareUrl()),
     alternates: { canonical: `/invite/${id}` },
     openGraph: {
       title,

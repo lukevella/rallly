@@ -1,5 +1,5 @@
 import { prisma } from "@rallly/database";
-import { publicUrl } from "@rallly/utils/absolute-url";
+import { shareUrl } from "@rallly/utils/absolute-url";
 import { TRPCError } from "@trpc/server";
 import * as z from "zod";
 import { getInstancePolicy } from "@/features/instance-policy/data";
@@ -93,7 +93,7 @@ export const polls = router({
           message: "Poll not found",
         });
       }
-      const inviteLink = publicUrl(`/invite/${res.id}`);
+      const inviteLink = shareUrl(`/invite/${res.id}`);
 
       const canManage = ctx.user
         ? await canUserManagePoll(ctx.user, res)

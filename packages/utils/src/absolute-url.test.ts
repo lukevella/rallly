@@ -1,4 +1,4 @@
-import { absoluteUrl, appUrl, publicUrl } from "./absolute-url";
+import { absoluteUrl, appUrl, shareUrl } from "./absolute-url";
 
 describe("absoluteUrl", () => {
   describe("when NEXT_PUBLIC_BASE_URL is set", () => {
@@ -76,8 +76,8 @@ describe("public pages", () => {
   });
 
   describe("when they share the app's origin", () => {
-    it("should build public URLs on the app's origin", () => {
-      expect(publicUrl("/invite/abc")).toBe(
+    it("should build share URLs on the app's origin", () => {
+      expect(shareUrl("/invite/abc")).toBe(
         "https://app.example.com/invite/abc",
       );
     });
@@ -91,15 +91,15 @@ describe("public pages", () => {
 
   describe("when they have their own origin", () => {
     beforeAll(() => {
-      process.env.NEXT_PUBLIC_PUBLIC_BASE_URL = "https://example.com";
+      process.env.NEXT_PUBLIC_SHARE_BASE_URL = "https://example.com";
     });
 
     afterAll(() => {
-      delete process.env.NEXT_PUBLIC_PUBLIC_BASE_URL;
+      delete process.env.NEXT_PUBLIC_SHARE_BASE_URL;
     });
 
-    it("should build public URLs on that origin", () => {
-      expect(publicUrl("/invite/abc")).toBe("https://example.com/invite/abc");
+    it("should build share URLs on that origin", () => {
+      expect(shareUrl("/invite/abc")).toBe("https://example.com/invite/abc");
     });
 
     it("should point links to the app at the app's origin", () => {

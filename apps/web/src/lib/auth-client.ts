@@ -1,5 +1,5 @@
 import { posthog } from "@rallly/posthog/client";
-import { absoluteUrl, publicUrl } from "@rallly/utils/absolute-url";
+import { absoluteUrl, shareUrl } from "@rallly/utils/absolute-url";
 import {
   anonymousClient,
   emailOTPClient,
@@ -14,11 +14,11 @@ import { clearBrowserQueryCache } from "@/lib/query-client";
 // Public pages may be served from their own origin, which forwards the auth
 // API. A call to the app's origin from there would be blocked by CORS.
 function getAuthBaseUrl() {
-  const isPublicOrigin =
+  const isShareOrigin =
     typeof window !== "undefined" &&
-    window.location.origin === new URL(publicUrl()).origin;
+    window.location.origin === new URL(shareUrl()).origin;
 
-  return isPublicOrigin
+  return isShareOrigin
     ? new URL("/api/better-auth", window.location.origin).href
     : absoluteUrl("/api/better-auth");
 }

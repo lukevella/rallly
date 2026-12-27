@@ -47,8 +47,8 @@ export function absoluteUrl(
  * Builds a URL on the origin that serves public pages such as poll invites.
  * Falls back to the app's own origin when there is only one.
  */
-export function publicUrl(subpath = "") {
-  const baseUrl = process.env.NEXT_PUBLIC_PUBLIC_BASE_URL ?? absoluteUrl();
+export function shareUrl(subpath = "") {
+  const baseUrl = process.env.NEXT_PUBLIC_SHARE_BASE_URL ?? absoluteUrl();
   return joinPath(baseUrl, subpath);
 }
 
@@ -58,5 +58,5 @@ export function publicUrl(subpath = "") {
  * whatever host it is opened on.
  */
 export function appUrl(path: string) {
-  return process.env.NEXT_PUBLIC_PUBLIC_BASE_URL ? absoluteUrl(path) : path;
+  return process.env.NEXT_PUBLIC_SHARE_BASE_URL ? absoluteUrl(path) : path;
 }
