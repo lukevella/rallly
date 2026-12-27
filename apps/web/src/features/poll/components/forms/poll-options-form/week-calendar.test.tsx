@@ -1,5 +1,13 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { render, screen } from "@/test/test-utils";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { act, fireEvent, render, screen } from "@/test/test-utils";
 import type { DateTimePickerProps } from "./types";
 import WeekCalendar from "./week-calendar";
 
@@ -79,5 +87,81 @@ describe("WeekCalendar past times", () => {
   it("can go back to an existing past option", () => {
     render(<WeekCalendar {...props} options={[past]} date={new Date()} />);
     expect(previous()).toHaveProperty("disabled", false);
+  });
+});
+
+describe("WeekCalendar clock", () => {
+  const originalTimeZone = process.env.TZ;
+
+  // 10:00 on December 16 in Los Angeles, 03:00 on December 17 in Tokyo.
+  beforeEach(() => {
+    process.env.TZ = "UTC";
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(new Date("2026-12-16T18:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    if (originalTimeZone === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = originalTimeZone;
+    }
+  });
+
+  const column = (day: string) => {
+    const element = document.querySelector<HTMLElement>(
+      `[data-slot="event-calendar-day-column"][data-ec-day="${Date.parse(day)}"]`,
+    );
+    if (!element) {
+      throw new Error(`No column for ${day}`);
+    }
+    // One pixel per minute.
+    element.getBoundingClientRect = () => new DOMRect(0, 0, 100, 24 * 60);
+    return element;
+  };
+  const clickHour = (day: string, hour: number) =>
+    fireEvent.click(column(day), { clientX: 50, clientY: hour * 60 });
+  const shadedHours = (day: string) =>
+    column(day)
+      .querySelector<HTMLElement>(".cursor-not-allowed")
+      ?.style.height.match(/\* ([\d.]+)/)?.[1];
+
+  it.each([
+    ["America/Los_Angeles", "2026-12-16", 9, 12, "10"],
+    ["Asia/Tokyo", "2026-12-17", 2, 4, "3"],
+  ])("starts available times at the current time in %s", (timeZone, day, pastHour, futureHour, shaded) => {
+    const onChange = vi.fn();
+    render(<WeekCalendar {...props} timeZone={timeZone} onChange={onChange} />);
+    expect(shadedHours(day)).toBe(shaded);
+    clickHour(day, pastHour);
+    expect(onChange).not.toHaveBeenCalled();
+    clickHour(day, futureHour);
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it("draws the now line at the edge of the past times", () => {
+    render(<WeekCalendar {...props} timeZone="America/Los_Angeles" />);
+    const line = document.querySelector<HTMLElement>(
+      '[data-slot="event-calendar-now-indicator"]',
+    );
+    expect(line?.style.top).toMatch(/\* 10\)/);
+  });
+
+  it("refuses a time that passed after the calendar rendered", () => {
+    const onChange = vi.fn();
+    render(<WeekCalendar {...props} onChange={onChange} />);
+    vi.setSystemTime(new Date("2026-12-16T20:00:00Z"));
+    clickHour("2026-12-16", 19);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("extends the shading as time passes", () => {
+    render(<WeekCalendar {...props} />);
+    expect(shadedHours("2026-12-16")).toBe("18");
+    act(() => {
+      vi.advanceTimersByTime(60 * 60 * 1000);
+    });
+    expect(shadedHours("2026-12-16")).toBe("19");
   });
 });

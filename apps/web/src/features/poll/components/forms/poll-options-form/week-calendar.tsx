@@ -15,6 +15,7 @@ import {
   EventCalendarDayView,
   EventCalendarWeekView,
   useEventCalendarNavigation,
+  useNow,
 } from "@rallly/ui/event-calendar";
 import React from "react";
 import { createBreakpoint } from "react-use";
@@ -120,12 +121,15 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
   const viewerTimeZone = timeZone ?? getBrowserTimeZone();
   const { formatDateTime, formatDateTimeRange } = useDateTime();
 
-  // The grid runs on floating time; today, the now line and the shared
-  // navigation date come from the viewer's own clock.
+  // The grid runs on floating time in the poll's time zone, so today, the now
+  // line and past times follow that zone's clock. A floating poll has no zone
+  // and uses the viewer's. The shared navigation date is always the viewer's.
+  const clockTimeZone = pollTimeZone ?? viewerTimeZone;
   const getNow = React.useCallback(
-    () => instantToFloating(new Date(), viewerTimeZone),
-    [viewerTimeZone],
+    () => instantToFloating(new Date(), clockTimeZone),
+    [clockTimeZone],
   );
+  const nowFloating = useNow(getNow);
   const floatingDate = React.useMemo(
     () => (date ? instantToFloating(date, viewerTimeZone) : undefined),
     [date, viewerTimeZone],
@@ -137,9 +141,8 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
   // forward would silently shift on save, so it can't be picked. The skipped
   // hour is drawn as a disabled band that takes the pointer itself.
   // Past times, those above the grid's now line, can't be picked either.
-  const nowFloating = getNow();
   const isAvailable = (option: TimeOption) =>
-    floatingToDate(option.start) >= nowFloating &&
+    floatingToDate(option.start) >= getNow() &&
     (!pollTimeZone || startExistsIn(option, pollTimeZone));
   const isAvailableSlot = (start: Date, end: Date) =>
     isAvailable(slotToTimeOption(start, end));

@@ -536,8 +536,10 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
 
     if (kind === "create") {
       const draft = { ...proposal, view: instance.getState().view };
-      if (settings.canSelectSlot && !settings.canSelectSlot(draft)) return;
-      internals.setSlotDraft(draft);
+      // A refused range drops the draft, or release would select the last
+      // accepted range instead of the one under the pointer.
+      const allowed = settings.canSelectSlot?.(draft) ?? true;
+      internals.setSlotDraft(allowed ? draft : null);
       return;
     }
     const update: EventCalendarProposedUpdate<TData> = {

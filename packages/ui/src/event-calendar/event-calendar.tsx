@@ -1719,6 +1719,7 @@ export { EventCalendarContent } from "./event-calendar-content";
 export {
   EventCalendarDayView,
   EventCalendarWeekView,
+  useNow,
 } from "./event-calendar-time-grid";
 export {
   ALL_VIEWS,
