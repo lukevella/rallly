@@ -937,7 +937,6 @@
   "pollsDeleted": "{count, plural, one {Удалён # опрос} few {Удалено # опроса} many {Удалено # опросов} other {Удалено # опросов}}",
   "pollsDeleteSpaceChanged": "Вы перешли в другое пространство. Ничего не удалено.",
   "pollsDeleteTooMany": "Можно отметить или снять отметку не более чем у {max, number} опросов одновременно. Вместо этого выполните поиск и выберите все результаты.",
-  "pollSettingsAdvanced": "Расширенные",
   "pollsFilter": "Фильтр",
   "pollsFilterCreatedBy": "Создано",
   "pollsFilterStatus": "Статус",

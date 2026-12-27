@@ -937,7 +937,6 @@
   "pollsDeleted": "{count, plural, one {1 förfrågan borttagen} other {# förfrågningar borttagna}}",
   "pollsDeleteSpaceChanged": "Du bytte till ett annat område. Inget togs bort.",
   "pollsDeleteTooMany": "Du kan markera eller avmarkera högst {max, number} förfrågningar åt gången. Använd en sökning och välj alla i stället.",
-  "pollSettingsAdvanced": "Avancerat",
   "pollsFilter": "Filtrera",
   "pollsFilterCreatedBy": "Skapad av",
   "pollsFilterStatus": "Status",

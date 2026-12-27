@@ -937,7 +937,6 @@
   "pollsDeleted": "{count, plural, one {1 poll verwijderd} other {# polls verwijderd}}",
   "pollsDeleteSpaceChanged": "Je bent overgeschakeld naar een andere ruimte. Er is niets verwijderd.",
   "pollsDeleteTooMany": "Je kunt maximaal {max, number} polls tegelijk aan- of uitvinken. Gebruik in plaats daarvan een zoekopdracht met Alles selecteren.",
-  "pollSettingsAdvanced": "Geavanceerd",
   "pollsFilter": "Filteren",
   "pollsFilterCreatedBy": "Aangemaakt door",
   "pollsFilterStatus": "Status",

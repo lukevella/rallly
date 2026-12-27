@@ -937,7 +937,6 @@
   "pollsDeleted": "{count, plural, one {1 kysely poistettu} other {# kyselyä poistettu}}",
   "pollsDeleteSpaceChanged": "Vaihdoit toiseen tilaan. Mitään ei poistettu.",
   "pollsDeleteTooMany": "Voit valita tai poistaa valinnan enintään {max, number} kyselystä kerrallaan. Käytä sen sijaan hakua ja valitse kaikki.",
-  "pollSettingsAdvanced": "Lisäasetukset",
   "pollsFilter": "Suodata",
   "pollsFilterCreatedBy": "Luonut",
   "pollsFilterStatus": "Tila",
