@@ -383,18 +383,18 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
       const col = findColumn(surface, startX);
       if (!col) return null;
       if (createAnchorMin === null) {
-        createAnchorMin = snapMinutes(
-          pointerMinutes(surface, col, startY),
-          snap,
-        );
+        // The pressed snap cell, floored like a click: the slot starts in
+        // the cell under the pointer, as the click and its hover preview do.
+        createAnchorMin =
+          Math.floor(pointerMinutes(surface, col, startY) / snap) * snap;
       }
-      const anchorMin = createAnchorMin;
+      const anchorLo = createAnchorMin;
+      const anchorHi = anchorLo + snap;
       const curMin = snapMinutes(pointerMinutes(surface, col, e.clientY), snap);
-      const lo = Math.max(col.boundsStartMin, Math.min(anchorMin, curMin));
-      const hi = Math.min(
-        col.boundsEndMin,
-        Math.max(anchorMin, curMin, lo + snap),
-      );
+      // The pressed cell always stays inside the range, whichever way the
+      // drag goes.
+      const lo = Math.max(col.boundsStartMin, Math.min(anchorLo, curMin));
+      const hi = Math.min(col.boundsEndMin, Math.max(anchorHi, curMin));
       const dayStart = zonedStartOfDay(col.day, timeZone);
       return {
         start: addMinutes(dayStart, lo),
@@ -536,8 +536,10 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
 
     if (kind === "create") {
       const draft = { ...proposal, view: instance.getState().view };
-      if (settings.canSelectSlot && !settings.canSelectSlot(draft)) return;
-      internals.setSlotDraft(draft);
+      // A refused range drops the draft, or release would select the last
+      // accepted range instead of the one under the pointer.
+      const allowed = settings.canSelectSlot?.(draft) ?? true;
+      internals.setSlotDraft(allowed ? draft : null);
       return;
     }
     const update: EventCalendarProposedUpdate<TData> = {
@@ -729,7 +731,8 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
     if (kind === "create") {
       const draft = state.slotDraft;
       internals.setSlotDraft(null);
-      if (draft) {
+      // The range may have become unavailable since the last move.
+      if (draft && (settings.canSelectSlot?.(draft) ?? true)) {
         api.select({
           slot: { start: draft.start, end: draft.end, allDay: draft.allDay },
         });

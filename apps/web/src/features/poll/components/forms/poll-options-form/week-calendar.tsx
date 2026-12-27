@@ -15,6 +15,7 @@ import {
   EventCalendarDayView,
   EventCalendarWeekView,
   useEventCalendarNavigation,
+  useNow,
 } from "@rallly/ui/event-calendar";
 import React from "react";
 import { createBreakpoint } from "react-use";
@@ -34,6 +35,7 @@ import {
   instantToFloating,
   isDuplicate,
   optionsToEvents,
+  pastEndIn,
   skippedMinuteRanges,
   slotToTimeOption,
   startExistsIn,
@@ -48,14 +50,63 @@ const WeekViewNoAllDay = () => <EventCalendarWeekView showAllDay={false} />;
 const DayViewNoAllDay = () => <EventCalendarDayView showAllDay={false} />;
 const VIEW_COMPONENTS = { week: WeekViewNoAllDay, day: DayViewNoAllDay };
 
-function CalendarToolbar() {
-  const { title, next, prev, today } = useEventCalendarNavigation();
+const getInstant = () => new Date();
+
+// The date picker works in local dates; the grid in floating UTC ones.
+const floatingToLocalDay = (date: Date) =>
+  new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+
+function CalendarToolbar({
+  now,
+  earliestOption,
+  onNavigate,
+}: {
+  now: Date;
+  earliestOption?: Date;
+  /** Shows the week holding this floating date. */
+  onNavigate: (date: Date) => void;
+}) {
+  const { title, next, prev, today, isToday, activeRange } =
+    useEventCalendarNavigation();
+  const { formatDateTime, formatDateTimeRange } = useDateTime();
+  const { start } = activeRange;
+  // An edited poll can hold past options, which must stay reachable.
+  const earliest =
+    earliestOption && earliestOption < now ? earliestOption : now;
+  const lastDay = new Date(activeRange.end.getTime() - 1);
+  const getLabel = () => {
+    // The day view on phones names its one day.
+    if (start.getUTCDate() === lastDay.getUTCDate()) {
+      return title;
+    }
+    // Short months keep the label close to one width. A week across two
+    // months names both, without the year.
+    return start.getUTCMonth() === lastDay.getUTCMonth()
+      ? formatDateTime(start, "monthYearShort", {
+          timeZone: FLOATING_TIME_ZONE,
+        })
+      : formatDateTimeRange(start, lastDay, "monthShort", {
+          timeZone: FLOATING_TIME_ZONE,
+        });
+  };
   return (
     <DateNavigationToolbar
-      label={title}
+      label={getLabel()}
+      date={floatingToLocalDay(start)}
+      today={floatingToLocalDay(now)}
+      minDate={floatingToLocalDay(earliest)}
+      onSelectDate={(day) =>
+        onNavigate(
+          new Date(
+            Date.UTC(day.getFullYear(), day.getMonth(), day.getDate(), 12),
+          ),
+        )
+      }
       onPrevious={prev}
       onNext={next}
       onToday={today}
+      showToday={!isToday}
+      canGoBack={earliest < start}
     />
   );
 }
@@ -74,12 +125,16 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
   const viewerTimeZone = timeZone ?? getBrowserTimeZone();
   const { formatDateTime, formatDateTimeRange } = useDateTime();
 
-  // The grid runs on floating time; today, the now line and the shared
-  // navigation date come from the viewer's own clock.
+  // The grid runs on floating time in the poll's time zone, so today, the now
+  // line and past times follow that zone's clock. A floating poll has no zone
+  // and uses the viewer's. The shared navigation date is always the viewer's.
+  const clockTimeZone = pollTimeZone ?? viewerTimeZone;
   const getNow = React.useCallback(
-    () => instantToFloating(new Date(), viewerTimeZone),
-    [viewerTimeZone],
+    () => instantToFloating(new Date(), clockTimeZone),
+    [clockTimeZone],
   );
+  const now = useNow(getInstant);
+  const nowFloating = instantToFloating(now, clockTimeZone);
   const floatingDate = React.useMemo(
     () => (date ? instantToFloating(date, viewerTimeZone) : undefined),
     [date, viewerTimeZone],
@@ -90,15 +145,39 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
   // A slot starting in the hour the poll's clocks skip when they spring
   // forward would silently shift on save, so it can't be picked. The skipped
   // hour is drawn as a disabled band that takes the pointer itself.
-  const isAvailable = (option: TimeOption) =>
+  const startExists = (option: TimeOption) =>
     !pollTimeZone || startExistsIn(option, pollTimeZone);
+  // Past times can't be picked either. The shading ends at the same time.
+  const getPastEnd = (instant: Date) =>
+    pollTimeZone
+      ? pastEndIn(instant, pollTimeZone)
+      : instantToFloating(instant, viewerTimeZone);
+  const pastEnd = getPastEnd(now);
+  const isPast = (option: TimeOption) =>
+    floatingToDate(option.start) < getPastEnd(new Date());
+  const isAvailable = (option: TimeOption) =>
+    startExists(option) && !isPast(option);
   const isAvailableSlot = (start: Date, end: Date) =>
     isAvailable(slotToTimeOption(start, end));
+
+  // Resizing the end of an option that has started leaves its start alone.
+  const canUpdate = ({
+    occurrence,
+    start,
+    end,
+  }: EventCalendarProposedUpdate) =>
+    occurrence?.start.getTime() === start.getTime()
+      ? startExists(slotToTimeOption(start, end))
+      : isAvailableSlot(start, end);
 
   const apiRef = React.useRef<EventCalendarApi | null>(null);
   const hasScrolledRef = React.useRef(false);
 
   const events = React.useMemo(() => optionsToEvents(options), [options]);
+  const earliestOption = events.reduce<Date | undefined>(
+    (earliest, { start }) => (!earliest || start < earliest ? start : earliest),
+    undefined,
+  );
 
   const defaultView = useDevice() === "mobile" ? "day" : "week";
 
@@ -213,7 +292,7 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
   const handleEventUpdate = (
     update: EventCalendarProposedUpdate,
   ): EventCalendarUpdateResult => {
-    if (!update.occurrence) {
+    if (!update.occurrence || !canUpdate(update)) {
       return false;
     }
     const oldOption = slotToTimeOption(
@@ -221,9 +300,6 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
       update.occurrence.end,
     );
     const newOption = slotToTimeOption(update.start, update.end);
-    if (!isAvailable(newOption)) {
-      return false;
-    }
 
     const duplicatesAnother = options.some(
       (option) =>
@@ -271,7 +347,7 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
         canSelectSlot={(slot) =>
           slot.allDay || isAvailableSlot(slot.start, slot.end)
         }
-        canDropEvent={(update) => isAvailableSlot(update.start, update.end)}
+        canDropEvent={canUpdate}
         weekStartsOn={weekStart as 0 | 1 | 2 | 3 | 4 | 5 | 6}
         slotDuration={15}
         snapDuration={30}
@@ -283,8 +359,22 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
           // matching the default's top-edge suppression.
           hour === 0 && minute === 0 ? null : formatTime(time)
         }
-        renderDayColumnBackground={({ day, boundsStartMin }) =>
-          pollTimeZone
+        renderDayColumnBackground={({ day, boundsStartMin, boundsEndMin }) => {
+          const pastEndMin = Math.min(
+            boundsEndMin,
+            (pastEnd.getTime() - day.getTime()) / 60_000,
+          );
+          const past =
+            pastEndMin > boundsStartMin ? (
+              <div
+                aria-hidden
+                className="pointer-events-auto absolute inset-x-0 top-0 cursor-not-allowed bg-muted/70 dark:bg-black/25"
+                style={{
+                  height: `calc(var(--ec-hour-height) * ${(pastEndMin - boundsStartMin) / 60})`,
+                }}
+              />
+            ) : null;
+          const skipped = pollTimeZone
             ? skippedMinuteRanges(
                 dateToFloating(day).slice(0, 10),
                 pollTimeZone,
@@ -308,8 +398,25 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
                   />
                 </div>
               ))
-            : null
-        }
+            : null;
+          return (
+            <>
+              {past}
+              {skipped}
+            </>
+          );
+        }}
+        slotHoverPreview={{
+          durationMinutes: duration || 60,
+          render: ({ start, end }) =>
+            isAvailableSlot(start, end) ? (
+              <div className="h-full overflow-hidden rounded-md border border-primary/50 border-dashed bg-primary/5 px-1.5 py-0.5 text-primary text-xs">
+                {formatDateTimeRange(start, end, "time", {
+                  timeZone: FLOATING_TIME_ZONE,
+                })}
+              </div>
+            ) : null,
+        }}
         onSelectSlot={handleSelectSlot}
         onSlotClick={handleSlotClick}
         onEventClick={handleEventClick}
@@ -334,7 +441,11 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
           );
         }}
       >
-        <CalendarToolbar />
+        <CalendarToolbar
+          now={nowFloating}
+          earliestOption={earliestOption}
+          onNavigate={handleNavigate}
+        />
         <EventCalendarContent components={VIEW_COMPONENTS} />
       </EventCalendar>
     </div>

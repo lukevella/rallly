@@ -9,6 +9,7 @@ import {
   instantToFloating,
   isDuplicate,
   optionsToEvents,
+  pastEndIn,
   skippedMinuteRanges,
   slotToTimeOption,
   startExistsIn,
@@ -158,6 +159,35 @@ describe("durationMinutes / cap", () => {
   });
   it("cap is 24h", () => {
     expect(DURATION_CAP_MINUTES).toBe(1440);
+  });
+});
+
+describe("pastEndIn", () => {
+  const pastEnd = (instant: string, timeZone: string) =>
+    pastEndIn(new Date(instant), timeZone).toISOString().slice(0, 19);
+
+  it("is the current time on the zone's clock", () => {
+    expect(pastEnd("2026-12-16T18:20:30.500Z", "Asia/Tokyo")).toBe(
+      "2026-12-17T03:20:30",
+    );
+  });
+
+  it("is the current time when a repeated hour first occurs", () => {
+    expect(pastEnd("2026-11-01T05:15:00Z", "America/New_York")).toBe(
+      "2026-11-01T01:15:00",
+    );
+  });
+
+  it("is the end of a repeated hour when it occurs again", () => {
+    expect(pastEnd("2026-11-01T06:00:00Z", "America/New_York")).toBe(
+      "2026-11-01T02:00:00",
+    );
+    expect(pastEnd("2026-11-01T06:15:30Z", "America/New_York")).toBe(
+      "2026-11-01T02:00:00",
+    );
+    expect(pastEnd("2026-11-01T07:00:00Z", "America/New_York")).toBe(
+      "2026-11-01T02:00:00",
+    );
   });
 });
 
