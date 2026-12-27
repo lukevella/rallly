@@ -128,8 +128,10 @@ function PollRowActions({
   const deletePollDialog = useDialog();
   const duplicateDialog = useDialog();
   // The actions refresh the server rendered list and status counts.
-  const closePoll = useSafeAction(closePollAction);
-  const reopenPoll = useSafeAction(reopenPollAction);
+  const closePoll = useSafeAction(closePollAction, { invalidates: ["search"] });
+  const reopenPoll = useSafeAction(reopenPollAction, {
+    invalidates: ["search"],
+  });
   return (
     <div className="relative z-10 flex items-center gap-x-1">
       <DropdownMenu>

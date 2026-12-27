@@ -105,7 +105,9 @@ function ImportContactsForm({
   // Only the file chosen last may set the review: an earlier, larger one can
   // finish reading after it.
   const latestRead = React.useRef(0);
-  const importContacts = useSafeAction(importContactsAction);
+  const importContacts = useSafeAction(importContactsAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
 
   const readFile = async (file: File) => {
     const read = ++latestRead.current;

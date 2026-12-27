@@ -62,7 +62,9 @@ export function ContactsBulkDelete({
     countChanged?: boolean;
   } | null>(null);
 
-  const deleteContacts = useSafeAction(deleteContactsAction);
+  const deleteContacts = useSafeAction(deleteContactsAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
 
   // Handled at the call site, not in hook callbacks: the deleted rows can
   // take this bar with them before the hook's callbacks run.

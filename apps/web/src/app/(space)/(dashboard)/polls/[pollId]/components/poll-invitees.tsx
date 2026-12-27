@@ -32,8 +32,8 @@ const AWAITING_LIMIT = 4;
 /**
  * Email invites, once someone is invited: how many have
  * responded beside who we're still waiting for. The full list lives in the
- * invitees sheet. Reads the invite list every write refetches, seeded
- * from the server, so sending or removing an invite shows here without a
+ * invitees sheet. Reads the invite list that sending or removing an
+ * invite refetches, seeded from the server, so both show here without a
  * reload.
  */
 export function PollInvitees({

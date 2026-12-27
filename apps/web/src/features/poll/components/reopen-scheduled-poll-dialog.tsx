@@ -30,7 +30,9 @@ export function ReopenScheduledPollDialog({
 }: AlertDialogProps & { pollId: string; eventId: string | null }) {
   const { t } = useTranslation();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
-  const reopenPoll = useSafeAction(reopenPollAction);
+  const reopenPoll = useSafeAction(reopenPollAction, {
+    invalidates: ["search"],
+  });
 
   // Handled at the call site, not in hook callbacks: the action refreshes the
   // server rendered page, whose new status unmounts this dialog, and

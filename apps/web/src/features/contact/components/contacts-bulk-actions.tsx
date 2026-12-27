@@ -56,8 +56,12 @@ export function ContactsBulkActions({
       ? groups.find(({ id }) => id === groupIds[0])
       : undefined;
   const newGroupDialog = useDialog();
-  const addToGroup = useSafeAction(addContactsToGroupAction);
-  const removeFromGroup = useSafeAction(removeContactsFromGroupAction);
+  const addToGroup = useSafeAction(addContactsToGroupAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
+  const removeFromGroup = useSafeAction(removeContactsFromGroupAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
   const isPending = addToGroup.isPending || removeFromGroup.isPending;
   const otherGroups = groups.filter(({ id }) => id !== group?.id);
 

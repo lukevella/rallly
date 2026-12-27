@@ -1,6 +1,5 @@
 "use client";
 import {
-  MutationCache,
   QueryCache,
   QueryClient,
   QueryClientProvider,
@@ -75,20 +74,12 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
         },
       },
       queryCache: new QueryCache({ onError: handleError }),
-      mutationCache: new MutationCache({
-        onError: handleError,
-        onSuccess: () => {
-          // Blanket invalidation after every write, so a client query never
-          // shows stale data
-          void client.invalidateQueries();
-        },
-      }),
     });
     return client;
   });
   // Sign-out refreshes the router but keeps this provider mounted, so
   // signOut() clears the cache through this registration; server actions
-  // refetch the queries through it too (useSafeAction).
+  // refetch the queries they name through it too (useSafeAction).
   React.useEffect(() => registerBrowserQueryClient(queryClient), [queryClient]);
   return (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>

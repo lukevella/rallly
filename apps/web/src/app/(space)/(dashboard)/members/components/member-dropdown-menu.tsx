@@ -37,7 +37,9 @@ export function MemberDropdownMenu({
 }) {
   const removeMemberDialog = useDialog();
   const { t } = useTranslation();
-  const changeMemberRole = useSafeAction(changeMemberRoleAction);
+  const changeMemberRole = useSafeAction(changeMemberRoleAction, {
+    invalidates: ["search"],
+  });
 
   const handleRoleChange = async (newRole: MemberRole) => {
     try {

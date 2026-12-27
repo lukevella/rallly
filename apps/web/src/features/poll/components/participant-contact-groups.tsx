@@ -36,9 +36,12 @@ export function ParticipantContactGroupsSubmenu({
   onNewGroup: () => void;
 }) {
   const { t } = useTranslation();
-  const addToGroup = useSafeAction(addParticipantToContactGroupAction);
+  const addToGroup = useSafeAction(addParticipantToContactGroupAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
   const removeFromGroup = useSafeAction(
     removeParticipantFromContactGroupAction,
+    { invalidates: ["polls.invites.suggestions"] },
   );
   const groupIds = contactGroups?.groupIdsByParticipant[participantId];
 
@@ -81,7 +84,9 @@ export function NewParticipantContactGroupDialog({
   ...dialogProps
 }: DialogProps & { participantId: string }) {
   const { t } = useTranslation();
-  const createGroup = useSafeAction(createParticipantContactGroupAction);
+  const createGroup = useSafeAction(createParticipantContactGroupAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
 
   return (
     <Dialog {...dialogProps}>

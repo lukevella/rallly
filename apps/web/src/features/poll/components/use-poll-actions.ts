@@ -152,7 +152,9 @@ export const usePollWriteErrorToast = () => {
 export const useUpdatePollMutation = () => {
   const router = useRouter();
   const showPollWriteError = usePollWriteErrorToast();
-  const { executeOrThrow, isPending } = useSafeAction(updatePollAction);
+  const { executeOrThrow, isPending } = useSafeAction(updatePollAction, {
+    invalidates: ["search"],
+  });
   // Handled here rather than in a hook callback so it runs before the
   // caller's own handling of the result.
   const updatePoll = React.useCallback(

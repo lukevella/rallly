@@ -149,7 +149,9 @@ function EventDateText({
 
 function ReopenButton({ pollId }: { pollId: string }) {
   // The action refreshes the server rendered page, so the new status shows.
-  const reopenPoll = useSafeAction(reopenPollAction);
+  const reopenPoll = useSafeAction(reopenPollAction, {
+    invalidates: ["search"],
+  });
 
   const handleReopen = async () => {
     const res = await reopenPoll

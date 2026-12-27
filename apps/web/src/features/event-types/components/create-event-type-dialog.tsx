@@ -30,7 +30,9 @@ import { useSafeAction } from "@/lib/safe-action/client";
 
 export function CreateEventTypeDialog({ open, onOpenChange }: DialogProps) {
   const { t } = useTranslation();
-  const createEventType = useSafeAction(createEventTypeAction);
+  const createEventType = useSafeAction(createEventTypeAction, {
+    invalidates: ["eventTypes"],
+  });
   const [showMaxAttendees, setShowMaxAttendees] = React.useState(false);
   const [showDescription, setShowDescription] = React.useState(false);
 

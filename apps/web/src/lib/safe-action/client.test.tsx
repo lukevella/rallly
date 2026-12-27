@@ -126,11 +126,32 @@ test("stays quiet for a redirect", async () => {
   expect(toastError).not.toHaveBeenCalled();
 });
 
-test("refetches the tRPC queries after a success", async () => {
+test("refetches the named queries when the action redirects", async () => {
+  const redirect = Object.assign(new Error("NEXT_REDIRECT"), {
+    digest: "NEXT_REDIRECT;replace;/polls;307;",
+  });
+  const action: Action = () => Promise.reject(redirect);
+  const { result } = renderHook(() =>
+    useSafeAction(action, { invalidates: ["search"] }),
+  );
+  await act(() => result.current.executeAsync().catch(() => {}));
+  expect(invalidateBrowserQueries).toHaveBeenCalledExactlyOnceWith(["search"]);
+});
+
+test("refetches no query by default", async () => {
   const { result } = renderAction(async () => ({ data: "ok" }));
+  await act(() => result.current.executeAsync());
+  expect(invalidateBrowserQueries).toHaveBeenCalledExactlyOnceWith([]);
+});
+
+test("refetches the named queries after a success", async () => {
+  const action: Action = async () => ({ data: "ok" });
+  const { result } = renderHook(() =>
+    useSafeAction(action, { invalidates: ["search"] }),
+  );
   await act(async () => {
     await expect(result.current.executeOrThrow()).resolves.toBe("ok");
   });
-  expect(invalidateBrowserQueries).toHaveBeenCalledOnce();
+  expect(invalidateBrowserQueries).toHaveBeenCalledExactlyOnceWith(["search"]);
   expect(toastError).not.toHaveBeenCalled();
 });

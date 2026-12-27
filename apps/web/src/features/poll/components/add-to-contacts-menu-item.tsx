@@ -26,7 +26,9 @@ export function AddToContactsMenuItem({
   const isContactsEnabled = canUseContacts(space);
   // The menu unmounts this item as it closes, so the result is handled at
   // the call site: a hook callback would no longer run.
-  const addToContacts = useSafeAction(addParticipantToContactsAction);
+  const addToContacts = useSafeAction(addParticipantToContactsAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
 
   const addParticipantToContacts = () => {
     addToContacts.executeOrThrow({ participantId }).then(
