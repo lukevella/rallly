@@ -177,6 +177,13 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // Invite links can carry an edit token or invite code in the query. On
+      // the share origin the browser would hand the full URL to the marketing
+      // pages as the referrer.
+      {
+        source: "/invite/:path*",
+        headers: [{ key: "Referrer-Policy", value: "strict-origin" }],
+      },
       // Browser-cache the manifest and root icons; without this they default to
       // `max-age=0, must-revalidate` and are revalidated on every page load.
       {

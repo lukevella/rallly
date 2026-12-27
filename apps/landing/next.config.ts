@@ -9,6 +9,19 @@ const withBundleAnalyzer = createBundleAnalyzer({
 
 const appBaseUrl = process.env.NEXT_PUBLIC_APP_BASE_URL;
 
+// Where invite pages are fetched from when this site serves them itself.
+const shareOriginUrl = process.env.SHARE_ORIGIN_URL;
+
+// The invite pages, and the web app paths they request on their own origin.
+const sharePaths = [
+  "/invite/:path*",
+  "/api/better-auth/:path*",
+  "/api/event/:path*",
+  "/api/asset-load",
+  // Sentry's tunnelRoute in the web app's next.config.ts
+  "/z1tk88rw",
+];
+
 function createAppUrl(subpath: string) {
   const url = new URL(subpath, appBaseUrl);
   return url.href;
@@ -65,6 +78,19 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  async rewrites() {
+    if (!shareOriginUrl) return [];
+    const { origin } = new URL(shareOriginUrl);
+    return {
+      // Ahead of this app's own routes, so none of them can claim a path.
+      beforeFiles: sharePaths.map((source) => ({
+        source,
+        destination: `${origin}${source}`,
+      })),
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   async redirects() {
     return [
       // RFC 9116 legacy location
@@ -89,11 +115,17 @@ const nextConfig: NextConfig = {
         destination: createAppUrl("/p/:path*"),
         permanent: true,
       },
-      {
-        source: "/invite/:path*",
-        destination: createAppUrl("/invite/:path*"),
-        permanent: true,
-      },
+      // Redirects run before rewrites, so this one has to go for invite pages
+      // to be served here.
+      ...(shareOriginUrl
+        ? []
+        : [
+            {
+              source: "/invite/:path*",
+              destination: createAppUrl("/invite/:path*"),
+              permanent: true,
+            },
+          ]),
       {
         source: "/e/:path*",
         destination: createAppUrl("/e/:path*"),
