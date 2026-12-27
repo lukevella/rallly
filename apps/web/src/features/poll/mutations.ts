@@ -585,12 +585,17 @@ export const adoptOrphanedPolls = Effect.fn("poll.adoptOrphanedPolls")(
  * polls are kept for at least 30 days after their final date, and activity
  * extends that.
  * Only marks polls as deleted if they belong to spaces without an active
- * subscription or if they don't have a space associated with them. Without
- * billing every space has the paid retention whatever its stored tier says
- * (see `resolveSpaceTier`), so only polls without a space are deleted.
+ * subscription or if they don't have a space associated with them.
+ *
+ * Does nothing without billing: every space then has the paid retention
+ * whatever its stored tier says (see `resolveSpaceTier`).
  */
 export const deleteInactivePolls = Effect.fn("poll.deleteInactivePolls")(
   function* () {
+    if (!isBillingEnabled) {
+      return 0;
+    }
+
     const now = yield* nowDate;
     // Define the 30-day threshold once
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
@@ -609,9 +614,13 @@ export const deleteInactivePolls = Effect.fn("poll.deleteInactivePolls")(
           // We don't delete polls that belong to a space with an active subscription
           OR: [
             { spaceId: null },
-            ...(isBillingEnabled
-              ? [{ space: { tier: { not: "pro" as const } } }]
-              : []),
+            {
+              space: {
+                tier: {
+                  not: "pro",
+                },
+              },
+            },
           ],
           // Poll is inactive: not edited, and no participant activity (new or
           // updated responses) or new comments in the last 30 days

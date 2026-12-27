@@ -90,7 +90,7 @@ const daysAgo = (days: number) =>
 type DeleteWhere = {
   deleted: boolean;
   options: { none: { startTime: { gt: Date } } };
-  OR: [{ spaceId: null }, { space: { tier: { not: string } } }?];
+  OR: [{ spaceId: null }, { space: { tier: { not: string } } }];
   updatedAt: { lt: Date };
   participants: { none: { updatedAt: { gte: Date } } };
   comments: { none: { createdAt: { gte: Date } } };
@@ -119,10 +119,7 @@ function wouldDelete(
   if (poll.optionStartTimes.some((t) => t > where.options.none.startTime.gt)) {
     return false;
   }
-  if (
-    poll.spaceTier !== null &&
-    (!where.OR[1] || poll.spaceTier === where.OR[1].space.tier.not)
-  ) {
+  if (poll.spaceTier === where.OR[1].space.tier.not) {
     return false;
   }
   if (!(poll.updatedAt < where.updatedAt.lt)) {
@@ -207,13 +204,11 @@ describe("deleteInactivePolls", () => {
     ).toBe(false);
   });
 
-  it("deletes only polls without a space when billing is disabled", async () => {
+  it("deletes nothing when billing is disabled", async () => {
     billing.enabled = false;
     try {
-      const where = await capturedWhere();
-      const poll = { optionStartTimes: [daysAgo(45)], updatedAt: daysAgo(60) };
-      expect(wouldDelete(where, { ...poll, spaceTier: "hobby" })).toBe(false);
-      expect(wouldDelete(where, { ...poll, spaceTier: null })).toBe(true);
+      expect(await run(deleteInactivePolls())).toBe(0);
+      expect(mockUpdateMany).not.toHaveBeenCalled();
     } finally {
       billing.enabled = true;
     }
