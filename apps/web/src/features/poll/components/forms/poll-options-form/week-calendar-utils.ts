@@ -30,6 +30,28 @@ export const floatingToInstant = (date: Date, timeZone: string) =>
   wallTimeToInstant(dateToFloating(date), timeZone);
 
 /**
+ * The floating time where the past ends on a clock in `timeZone`. This is the
+ * current time, except when an hour repeats: its times save as their first
+ * occurrence, so the second time round the whole hour has passed.
+ */
+export function pastEndIn(now: Date, timeZone: string) {
+  const current = instantToFloating(now, timeZone);
+  // Floating times have no milliseconds.
+  const nowSeconds = Math.floor(now.getTime() / 1000) * 1000;
+  const hasPassed = (date: Date) =>
+    floatingToInstant(date, timeZone).getTime() < nowSeconds;
+  if (!hasPassed(current)) {
+    return current;
+  }
+  const end = new Date(current);
+  end.setUTCSeconds(0);
+  while (hasPassed(end)) {
+    end.setUTCMinutes(end.getUTCMinutes() + 1);
+  }
+  return end;
+}
+
+/**
  * Whether the slot starts at a time clocks in `timeZone` actually read. Only
  * the start matters: a slot may run across the hour the clocks skip.
  */

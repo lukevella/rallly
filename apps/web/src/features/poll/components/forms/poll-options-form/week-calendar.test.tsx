@@ -178,6 +178,7 @@ describe("WeekCalendar clock", () => {
         onChange={onChange}
       />,
     );
+    expect(shadedHours("2026-11-01")).toBe("2");
     clickHour("2026-11-01", 1.5);
     expect(onChange).not.toHaveBeenCalled();
     clickHour("2026-11-01", 2);

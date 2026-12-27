@@ -35,6 +35,7 @@ import {
   instantToFloating,
   isDuplicate,
   optionsToEvents,
+  pastEndIn,
   skippedMinuteRanges,
   slotToTimeOption,
   startExistsIn,
@@ -48,6 +49,8 @@ const useDevice = createBreakpoint({ desktop: 720, mobile: 360 });
 const WeekViewNoAllDay = () => <EventCalendarWeekView showAllDay={false} />;
 const DayViewNoAllDay = () => <EventCalendarDayView showAllDay={false} />;
 const VIEW_COMPONENTS = { week: WeekViewNoAllDay, day: DayViewNoAllDay };
+
+const getInstant = () => new Date();
 
 // The date picker works in local dates; the grid in floating UTC ones.
 const floatingToLocalDay = (date: Date) =>
@@ -130,7 +133,8 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
     () => instantToFloating(new Date(), clockTimeZone),
     [clockTimeZone],
   );
-  const nowFloating = useNow(getNow);
+  const now = useNow(getInstant);
+  const nowFloating = instantToFloating(now, clockTimeZone);
   const floatingDate = React.useMemo(
     () => (date ? instantToFloating(date, viewerTimeZone) : undefined),
     [date, viewerTimeZone],
@@ -143,14 +147,14 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
   // hour is drawn as a disabled band that takes the pointer itself.
   const startExists = (option: TimeOption) =>
     !pollTimeZone || startExistsIn(option, pollTimeZone);
-  // Past times can't be picked either. With a zone they're compared as
-  // instants, because an hour the clocks repeat saves as its first occurrence.
-  const isPast = (option: TimeOption) => {
-    const start = floatingToDate(option.start);
-    return pollTimeZone
-      ? floatingToInstant(start, pollTimeZone) < new Date()
-      : start < getNow();
-  };
+  // Past times can't be picked either. The shading ends at the same time.
+  const getPastEnd = (instant: Date) =>
+    pollTimeZone
+      ? pastEndIn(instant, pollTimeZone)
+      : instantToFloating(instant, viewerTimeZone);
+  const pastEnd = getPastEnd(now);
+  const isPast = (option: TimeOption) =>
+    floatingToDate(option.start) < getPastEnd(new Date());
   const isAvailable = (option: TimeOption) =>
     startExists(option) && !isPast(option);
   const isAvailableSlot = (start: Date, end: Date) =>
@@ -358,7 +362,7 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
         renderDayColumnBackground={({ day, boundsStartMin, boundsEndMin }) => {
           const pastEndMin = Math.min(
             boundsEndMin,
-            (nowFloating.getTime() - day.getTime()) / 60_000,
+            (pastEnd.getTime() - day.getTime()) / 60_000,
           );
           const past =
             pastEndMin > boundsStartMin ? (
