@@ -260,7 +260,9 @@ export const env = createEnv({
      * Base URL for public pages (poll invites, event pages) when they live on
      * a different domain from the app. That domain must proxy or redirect
      * them to this instance. Read at build time. Defaults to
-     * `NEXT_PUBLIC_BASE_URL`.
+     * `NEXT_PUBLIC_BASE_URL`, which must be set explicitly alongside it.
+     * Set `NEXT_PUBLIC_COOKIE_DOMAIN` to a domain covering both, or guests
+     * lose access to their responses when they move between the two.
      */
     NEXT_PUBLIC_SHARE_BASE_URL: z.url().optional(),
     /**
