@@ -9,8 +9,11 @@ export type DatePreset =
   | "dateLong"
   | "dateFull"
   | "weekday"
+  | "weekdayShort"
   | "weekdayMonthDay"
   | "monthYear"
+  | "monthYearShort"
+  | "monthShort"
   | "monthDay"
   | "monthDayShort"
   | "weekdayDay"
@@ -139,10 +142,16 @@ function presetOptions(
       };
     case "weekday":
       return { weekday: "long" };
+    case "weekdayShort":
+      return { weekday: "short" };
     case "weekdayMonthDay":
       return { weekday: "long", month: "long", day: "numeric" };
     case "monthYear":
       return { month: "long", year: "numeric" };
+    case "monthYearShort":
+      return { month: "short", year: "numeric" };
+    case "monthShort":
+      return { month: "short" };
     case "weekdayMonthDayShort":
       return { weekday: "short", month: "short", day: "numeric" };
     case "year":

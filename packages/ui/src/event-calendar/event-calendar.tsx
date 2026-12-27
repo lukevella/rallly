@@ -1353,6 +1353,15 @@ interface EventCalendarViewConfig<TData = unknown> {
     boundsEndMin: number;
     totalMinutes: number;
   }) => ReactNode;
+  /**
+   * Time-grid hover preview of the slot a click would create, for a mouse
+   * over an empty spot. It starts where `onSlotClick` would and lasts
+   * `durationMinutes`.
+   */
+  slotHoverPreview?: {
+    durationMinutes: number;
+    render: (props: { start: Date; end: Date }) => ReactNode;
+  };
   renderDayHeader?: (props: {
     day: Date;
     view: CalendarView;
@@ -1514,6 +1523,7 @@ const VIEW_CONFIG_KEYS: Array<keyof EventCalendarViewConfig> = [
   "renderDragPreview",
   "renderMonthCell",
   "renderDayColumnBackground",
+  "slotHoverPreview",
   "renderDayHeader",
   "renderTimeGutterSlot",
   "renderAllDaySection",

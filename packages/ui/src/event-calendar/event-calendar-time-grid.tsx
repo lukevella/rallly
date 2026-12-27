@@ -980,6 +980,9 @@ function EventCalendarDayColumn({
     },
   );
 
+  const [hoverMin, setHoverMin] = useState<number | null>(null);
+  const hoverPreview = viewConfig.slotHoverPreview;
+
   const slotFromPointer = (e: React.MouseEvent): { date: Date; end: Date } => {
     const rect = e.currentTarget.getBoundingClientRect();
     const pxPerMinute = rect.height / boundsMinutes;
@@ -1031,6 +1034,19 @@ function EventCalendarDayColumn({
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) gestures.beginCreate(e, day, false);
       }}
+      onPointerMove={
+        hoverPreview
+          ? (e) => {
+              if (e.pointerType !== "mouse" || e.target !== e.currentTarget) {
+                setHoverMin(null);
+                return;
+              }
+              const { date } = slotFromPointer(e);
+              setHoverMin(differenceInMinutes(date, dayStart));
+            }
+          : undefined
+      }
+      onPointerLeave={hoverPreview ? () => setHoverMin(null) : undefined}
       onClick={(e) => {
         if (
           e.target !== e.currentTarget ||
@@ -1042,6 +1058,33 @@ function EventCalendarDayColumn({
         settings.onSlotClick?.({ ...slot, allDay: false, view }, e);
       }}
     >
+      {hoverPreview &&
+      hoverMin !== null &&
+      !dragGhost &&
+      !draftWindow &&
+      // Once a click commits the slot under the pointer, the slot replaces
+      // the preview in the same frame.
+      !segments.timed.some(
+        (segment) =>
+          hoverMin >= (segment.startMin ?? 0) &&
+          hoverMin < (segment.endMin ?? 0),
+      ) ? (
+        <div
+          data-slot="event-calendar-hover-preview"
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 z-20 px-0.5"
+          style={minuteBlockStyle(
+            hoverMin,
+            Math.min(hoverMin + hoverPreview.durationMinutes, boundsEndMin),
+            boundsStartMin,
+          )}
+        >
+          {hoverPreview.render({
+            start: addMinutes(dayStart, hoverMin),
+            end: addMinutes(dayStart, hoverMin + hoverPreview.durationMinutes),
+          })}
+        </div>
+      ) : null}
       {viewConfig.renderDayColumnBackground && (
         <div className="pointer-events-none absolute inset-0">
           {viewConfig.renderDayColumnBackground({
