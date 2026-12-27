@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { Database } from "@/lib/effect/db";
@@ -7,6 +7,7 @@ import { Database } from "@/lib/effect/db";
 // environment on import. Stub the env with nothing set.
 vi.mock("@/env", () => ({ env: {} }));
 
+import { CalendarEvents } from "@/features/calendars/entry/service";
 import {
   closePoll,
   createPoll,
@@ -23,12 +24,14 @@ const {
   mockCreate,
   mockActivityCreateMany,
   mockEventUpdateMany,
+  mockEntryUpdateMany,
   prisma,
 } = vi.hoisted(() => {
   const mockUpdateMany = vi.fn();
   const mockFindFirst = vi.fn();
   const mockFindUnique = vi.fn();
   const mockEventUpdateMany = vi.fn();
+  const mockEntryUpdateMany = vi.fn();
   const mockUpdate = vi.fn();
   const mockCreate = vi.fn();
   const mockActivityCreateMany = vi.fn().mockResolvedValue({ count: 1 });
@@ -41,6 +44,7 @@ const {
       create: mockCreate,
     },
     scheduledEvent: { updateMany: mockEventUpdateMany },
+    calendarEntry: { updateMany: mockEntryUpdateMany },
     pollActivity: {
       createMany: mockActivityCreateMany,
     },
@@ -54,6 +58,7 @@ const {
     mockCreate,
     mockActivityCreateMany,
     mockEventUpdateMany,
+    mockEntryUpdateMany,
     prisma: {
       ...client,
       $transaction: (fn: (tx: typeof client) => unknown) => fn(client),
@@ -311,6 +316,14 @@ describe("closePoll", () => {
 });
 
 describe("reopenPoll", () => {
+  // The event has no calendar entry, so nothing reaches a calendar.
+  const noCalendar = Layer.succeed(
+    CalendarEvents,
+    CalendarEvents.of({
+      create: () => Effect.die("not used"),
+      remove: () => Effect.die("not used"),
+    }),
+  );
   const reopen = (eventId?: string | null) =>
     run(
       reopenPoll({
@@ -318,7 +331,7 @@ describe("reopenPoll", () => {
         eventId,
         user: { id: "u1", name: "Ada", email: "ada@example.com" },
         notifyParticipants: false,
-      }),
+      }).pipe(Effect.provide(noCalendar)),
     );
   // No owner, so the open poll limit does not apply.
   const poll = (status: string, scheduledEventId: string | null) => ({
@@ -333,6 +346,7 @@ describe("reopenPoll", () => {
     vi.clearAllMocks();
     mockUpdateMany.mockResolvedValue({ count: 1 });
     mockEventUpdateMany.mockResolvedValue({ count: 1 });
+    mockEntryUpdateMany.mockResolvedValue({ count: 0 });
   });
 
   it("cancels the event the member confirmed", async () => {

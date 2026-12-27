@@ -34,6 +34,10 @@
     {
       "path": "/api/house-keeping/send-queued-emails",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/house-keeping/sync-calendar-entries",
+      "schedule": "* * * * *"
     }
   ]
 }

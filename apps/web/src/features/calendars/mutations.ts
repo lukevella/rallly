@@ -238,6 +238,62 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
   Effect.catchTag("CalendarProviderError", (error) => Effect.die(error.cause)),
 );
 
+/**
+ * Makes the account's primary calendar the default for a user who has none,
+ * so events are created as soon as an account is connected. A choice the user
+ * made is kept.
+ */
+export const setInitialDefaultCalendar = Effect.fn(
+  "calendars.setInitialDefaultCalendar",
+)(function* ({
+  userId,
+  connectionId,
+}: {
+  userId: string;
+  connectionId: string;
+}) {
+  const calendars = yield* query((db) =>
+    db.providerCalendar.findMany({
+      where: {
+        calendarConnectionId: connectionId,
+        calendarConnection: { userId },
+        isPrimary: true,
+        isDeleted: false,
+      },
+      select: { id: true, isWritable: true, providerData: true },
+    }),
+  );
+  const calendar = calendars.find(isOwnedCalendar);
+  if (!calendar) {
+    return;
+  }
+  yield* transaction(
+    Effect.gen(function* () {
+      // Locked and read again as in setDefaultCalendar, so a sync that finds
+      // the calendar gone can't clear the default before it is set.
+      yield* txQuery(
+        (tx) =>
+          tx.$queryRaw`SELECT id FROM provider_calendars WHERE id = ${calendar.id} FOR UPDATE`,
+      );
+      const current = yield* txQuery((tx) =>
+        tx.providerCalendar.findFirst({
+          where: { id: calendar.id, isDeleted: false },
+          select: { isWritable: true, providerData: true },
+        }),
+      );
+      if (!current || !isOwnedCalendar(current)) {
+        return;
+      }
+      yield* txQuery((tx) =>
+        tx.user.updateMany({
+          where: { id: userId, defaultDestinationCalendarId: null },
+          data: { defaultDestinationCalendarId: calendar.id },
+        }),
+      );
+    }),
+  );
+});
+
 export const setCalendarSelection = Effect.fn("calendars.setCalendarSelection")(
   function* (params: {
     userId: string;

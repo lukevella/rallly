@@ -90,6 +90,11 @@ vi.mock("@/features/email-budget/service", async () => {
   return { EmailBudgetStore: { layer: Layer.empty } };
 });
 
+vi.mock("@/features/calendars/entry/service", async () => {
+  const { Layer } = await import("effect");
+  return { CalendarEvents: { layer: Layer.empty } };
+});
+
 vi.mock("@/features/poll/schedule/mutations", async () => {
   const { Effect } = await import("effect");
   return {

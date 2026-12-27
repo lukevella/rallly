@@ -114,6 +114,7 @@
   "calendarHelp": "You can't create a poll without any options. Add at least one option to continue.",
   "calendarMissingPermission": "Google Calendar wasn't connected",
   "calendarMissingPermissionDescription": "Some calendar permissions weren't selected. Connect again and select all of them when Google asks what to allow.",
+  "calendarNeedsEventAccess": "Rallly can't create events in this account. Reconnect it to add the polls you finalize to your calendar.",
   "calendarNeedsReconnect": "This account is missing permissions that Rallly needs. Reconnect it to check it for conflicts.",
   "calendars": "Calendars",
   "calendarsDescription": "Manage your calendar connections",
