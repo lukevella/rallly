@@ -123,7 +123,9 @@ const nextConfig: NextConfig = {
             {
               source: "/invite/:path*",
               destination: createAppUrl("/invite/:path*"),
-              permanent: true,
+              // Browsers cache permanent redirects, and would keep leaving
+              // this site after it starts serving invite pages.
+              permanent: false,
             },
           ]),
       {
