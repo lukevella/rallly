@@ -24,6 +24,7 @@ import {
 } from "@rallly/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@rallly/ui/popover";
 import { SuccessCheck, SuccessCheckIcon } from "@rallly/ui/success-check";
+import { appUrl } from "@rallly/utils/absolute-url";
 import {
   CalendarCheckIcon,
   CalendarDaysIcon,
@@ -1727,7 +1728,7 @@ export function AccessibleBallot({
                       />
                     </p>
                     <Link
-                      href="/new"
+                      href={appUrl("/new")}
                       className={buttonVariants({ variant: "link" })}
                       onClick={() => {
                         posthog?.capture(

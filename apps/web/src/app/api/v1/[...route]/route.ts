@@ -1,4 +1,4 @@
-import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
+import { absoluteUrl, shareUrl } from "@rallly/utils/absolute-url";
 import { Effect, Layer } from "effect";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -195,7 +195,7 @@ function toPollResponseBody(poll: {
         toOptionResponse(poll.kind, option),
       ),
       adminUrl: absoluteUrl(`/polls/${poll.id}`),
-      inviteUrl: shortUrl(`/invite/${poll.id}`),
+      inviteUrl: shareUrl(`/invite/${poll.id}`),
     },
   };
 }
@@ -1123,7 +1123,7 @@ const toParticipantResponse = ({
   name: participant.name,
   email: participant.email,
   createdAt: participant.createdAt.toISOString(),
-  editUrl: shortUrl(getPollInvitePath({ pollId, token: participant.token })),
+  editUrl: shareUrl(getPollInvitePath({ pollId, token: participant.token })),
   availability: toAvailabilitySpans({ kind, votes: participant.votes }),
 });
 
@@ -1491,7 +1491,7 @@ app.get(
           pollId: data.pollId,
           email: invite.email,
           name: invite.name,
-          inviteUrl: shortUrl(
+          inviteUrl: shareUrl(
             getPollInvitePath({ pollId: data.pollId, token: invite.token }),
           ),
           createdAt: invite.createdAt.toISOString(),

@@ -13,6 +13,17 @@ const withBundleAnalyzer = createBundleAnalyzer({
   enabled: process.env.ANALYZE === "true",
 });
 
+// The browser cannot read the Vercel URLs that absoluteUrl() falls back to, so
+// links from a public page to the app would stay on the public origin.
+if (
+  process.env.NEXT_PUBLIC_SHARE_BASE_URL &&
+  !process.env.NEXT_PUBLIC_BASE_URL
+) {
+  throw new Error(
+    "NEXT_PUBLIC_SHARE_BASE_URL requires NEXT_PUBLIC_BASE_URL to be set.",
+  );
+}
+
 const nextConfig: NextConfig = {
   allowedDevOrigins: [process.env.DEV_DOMAIN ?? "web.rallly.localhost"],
   experimental: {
@@ -20,6 +31,15 @@ const nextConfig: NextConfig = {
     staleTimes: {
       dynamic: 60,
     },
+    // Public pages on their own origin are proxied here, so their actions
+    // arrive with an Origin that does not match the host.
+    serverActions: process.env.NEXT_PUBLIC_SHARE_BASE_URL
+      ? {
+          allowedOrigins: [
+            new URL(process.env.NEXT_PUBLIC_SHARE_BASE_URL).host,
+          ],
+        }
+      : undefined,
   },
   output:
     process.env.NEXT_PUBLIC_SELF_HOSTED === "true" ? "standalone" : undefined,

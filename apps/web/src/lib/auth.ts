@@ -4,7 +4,7 @@ import { sendChangeEmailEmail } from "@rallly/emails/templates/change-email";
 import { sendRegisterEmail } from "@rallly/emails/templates/register";
 import { sendResetPasswordEmail } from "@rallly/emails/templates/reset-password";
 import { createLogger } from "@rallly/logger";
-import { absoluteUrl } from "@rallly/utils/absolute-url";
+import { absoluteUrl, shareUrl } from "@rallly/utils/absolute-url";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
@@ -824,7 +824,7 @@ export const authLib = betterAuth({
         }
       : undefined,
   },
-  trustedOrigins: [absoluteUrl()],
+  trustedOrigins: [absoluteUrl(), new URL(shareUrl()).origin],
   baseURL,
 });
 

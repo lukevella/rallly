@@ -1,4 +1,4 @@
-import { absoluteUrl } from "./absolute-url";
+import { absoluteUrl, appUrl, shareUrl } from "./absolute-url";
 
 describe("absoluteUrl", () => {
   describe("when NEXT_PUBLIC_BASE_URL is set", () => {
@@ -62,6 +62,50 @@ describe("absoluteUrl", () => {
           );
         });
       });
+    });
+  });
+});
+
+describe("public pages", () => {
+  beforeAll(() => {
+    process.env.NEXT_PUBLIC_BASE_URL = "https://app.example.com";
+  });
+
+  afterAll(() => {
+    delete process.env.NEXT_PUBLIC_BASE_URL;
+  });
+
+  describe("when they share the app's origin", () => {
+    it("should build share URLs on the app's origin", () => {
+      expect(shareUrl("/invite/abc")).toBe(
+        "https://app.example.com/invite/abc",
+      );
+    });
+
+    it("should keep links to the app relative", () => {
+      expect(appUrl("/login?redirectTo=%2Finvite%2Fabc")).toBe(
+        "/login?redirectTo=%2Finvite%2Fabc",
+      );
+    });
+  });
+
+  describe("when they have their own origin", () => {
+    beforeAll(() => {
+      process.env.NEXT_PUBLIC_SHARE_BASE_URL = "https://example.com";
+    });
+
+    afterAll(() => {
+      delete process.env.NEXT_PUBLIC_SHARE_BASE_URL;
+    });
+
+    it("should build share URLs on that origin", () => {
+      expect(shareUrl("/invite/abc")).toBe("https://example.com/invite/abc");
+    });
+
+    it("should point links to the app at the app's origin", () => {
+      expect(appUrl("/login?redirectTo=%2Finvite%2Fabc")).toBe(
+        "https://app.example.com/login?redirectTo=%2Finvite%2Fabc",
+      );
     });
   });
 });

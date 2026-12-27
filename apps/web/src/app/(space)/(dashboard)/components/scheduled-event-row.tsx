@@ -23,7 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
-import { shortUrl } from "@rallly/utils/absolute-url";
+import { shareUrl } from "@rallly/utils/absolute-url";
 import { CalendarPlusIcon, MoreHorizontalIcon } from "lucide-react";
 import React from "react";
 import { CopyLinkButton } from "@/components/copy-link-button";
@@ -70,7 +70,7 @@ export function ScheduledEventRowActions({
     <div className="relative z-10 flex items-center gap-x-1">
       {isEventsEnabled && (
         <CopyLinkButton
-          href={shortUrl(`/e/${eventId}`)}
+          href={shareUrl(`/e/${eventId}`)}
           className="size-8 rounded-control-sm"
         />
       )}

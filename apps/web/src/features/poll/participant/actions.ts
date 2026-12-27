@@ -4,7 +4,7 @@ import { sendNewParticipantEmail } from "@rallly/emails/templates/new-participan
 import { sendNewParticipantConfirmationEmail } from "@rallly/emails/templates/new-participant-confirmation";
 import { sendResponseEditLinksEmail } from "@rallly/emails/templates/response-edit-links";
 import { createLogger } from "@rallly/logger";
-import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
+import { absoluteUrl, shareUrl } from "@rallly/utils/absolute-url";
 import { Effect } from "effect";
 import { refresh } from "next/cache";
 import { after } from "next/server";
@@ -310,7 +310,7 @@ export const addParticipantAction = anyUserActionClient
             : await getInstanceBranding(),
           props: {
             title: poll.title,
-            editSubmissionUrl: shortUrl(
+            editSubmissionUrl: shareUrl(
               getPollInvitePath({ pollId: poll.id, token: editToken }),
             ),
           },
@@ -533,7 +533,7 @@ async function sendResponseEditLinks({
       title: poll.title,
       responses: poll.participants.map((participant) => ({
         name: participant.name,
-        editUrl: shortUrl(
+        editUrl: shareUrl(
           getPollInvitePath({ pollId: poll.id, token: participant.token }),
         ),
       })),

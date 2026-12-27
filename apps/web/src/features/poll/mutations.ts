@@ -4,7 +4,7 @@ import { Prisma } from "@rallly/database";
 import { sendNewPollEmail } from "@rallly/emails/templates/new-poll";
 import type { WideEvent } from "@rallly/logger";
 import { createLogger } from "@rallly/logger";
-import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
+import { absoluteUrl, shareUrl } from "@rallly/utils/absolute-url";
 import { nanoid } from "@rallly/utils/nanoid";
 import { Cause, Clock, Data, Effect } from "effect";
 import { revalidatePath } from "next/cache";
@@ -1924,7 +1924,7 @@ export const sendPollCreatedEmail = Effect.fn("poll.sendPollCreatedEmail")(
           title,
           name: creator.name,
           adminLink: absoluteUrl(`/polls/${pollId}`),
-          participantLink: shortUrl(`/invite/${pollId}`),
+          participantLink: shareUrl(`/invite/${pollId}`),
         },
       }),
     );

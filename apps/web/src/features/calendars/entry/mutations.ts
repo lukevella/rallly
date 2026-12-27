@@ -2,7 +2,7 @@ import "server-only";
 
 import { sendCalendarEventNotRemovedEmail } from "@rallly/emails/templates/calendar-event-not-removed";
 import { createLogger } from "@rallly/logger";
-import { shortUrl } from "@rallly/utils/absolute-url";
+import { shareUrl } from "@rallly/utils/absolute-url";
 import { Cause, Clock, Effect } from "effect";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
 import { sendsParticipantEmails } from "@/emails/participants";
@@ -156,7 +156,7 @@ export const createCalendarEntry = Effect.fn(
         : undefined,
       pollUrl:
         poll && !branding.hideAttribution
-          ? shortUrl(`/invite/${poll.id}`)
+          ? shareUrl(`/invite/${poll.id}`)
           : undefined,
       guests: guests.map((invite) => ({
         name: invite.inviteeName,

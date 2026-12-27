@@ -130,7 +130,7 @@ vi.mock("@rallly/database", () => ({ prisma }));
 
 vi.mock("@rallly/utils/absolute-url", () => ({
   absoluteUrl: (path = "") => `https://example.com${path}`,
-  shortUrl: (path: string) => `https://example.com${path}`,
+  shareUrl: (path: string) => `https://example.com${path}`,
 }));
 
 vi.mock("@rallly/utils/nanoid", () => ({
