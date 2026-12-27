@@ -82,5 +82,9 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|static|poll|.*\\.).*)"],
+  // Invite pages and the Sentry tunnel belong to the web app; see the rewrites
+  // in next.config.ts.
+  matcher: [
+    "/((?!api|_next/static|_next/image|static|poll|invite/|z1tk88rw|.*\\.).*)",
+  ],
 };
