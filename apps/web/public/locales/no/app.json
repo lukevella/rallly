@@ -937,7 +937,6 @@
   "pollsDeleted": "{count, plural, one {1 avstemning slettet} other {# avstemninger slettet}}",
   "pollsDeleteSpaceChanged": "Du byttet til et annet område. Ingenting ble slettet.",
   "pollsDeleteTooMany": "Du kan merke eller oppheve merkingen av opptil {max, number} avstemninger om gangen. Bruk et søk med «velg alle» i stedet.",
-  "pollSettingsAdvanced": "Avansert",
   "pollsFilter": "Filtrer",
   "pollsFilterCreatedBy": "Opprettet av",
   "pollsFilterStatus": "Status",

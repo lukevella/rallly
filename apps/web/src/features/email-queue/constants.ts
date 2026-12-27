@@ -3,6 +3,7 @@ export const QUEUED_EMAIL_KINDS = [
   "review_request",
   "subscription_feedback",
   "api_poll_quota_warning",
+  "calendar_event_not_removed",
 ] as const;
 
 /**

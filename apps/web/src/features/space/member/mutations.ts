@@ -8,6 +8,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { getInstanceBranding } from "@/emails/branding";
 import type { PollActivityWrite } from "@/features/activity/mutations";
 import { recordPollActivities } from "@/features/activity/mutations";
+import { requestCalendarEntryRemoval } from "@/features/calendars/entry/mutations";
 import { scheduledEventTag } from "@/features/scheduled-event/constants";
 import { sendScheduledEventCanceledEmails } from "@/features/scheduled-event/mutations";
 import { activeScheduledEventWhere } from "@/features/scheduled-event/utils";
@@ -451,6 +452,11 @@ const deleteSpaceContent = Effect.fnUntraced(function* ({
       data: { status: "canceled", sequence: { increment: 1 } },
     }),
   );
+  // Removed from the host's calendar by the scheduled run.
+  yield* requestCalendarEntryRemoval({
+    scheduledEventIds: canceledEventIds,
+    notifyGuests: true,
+  });
   yield* txQuery((tx) =>
     tx.scheduledEvent.updateMany({
       where: { id: { in: content.eventIds }, spaceId, deletedAt: null },

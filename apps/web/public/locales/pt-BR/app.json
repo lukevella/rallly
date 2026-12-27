@@ -937,7 +937,6 @@
   "pollsDeleted": "{count, plural, one {# enquete excluída} other {# enquetes excluídas}}",
   "pollsDeleteSpaceChanged": "Você mudou para outro espaço. Nada foi excluído.",
   "pollsDeleteTooMany": "Você pode marcar ou desmarcar até {max, number} enquetes por vez. Em vez disso, use uma busca com a opção de selecionar todos.",
-  "pollSettingsAdvanced": "Avançado",
   "pollsFilter": "Filtrar",
   "pollsFilterCreatedBy": "Criado por",
   "pollsFilterStatus": "Status",

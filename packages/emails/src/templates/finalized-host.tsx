@@ -32,6 +32,9 @@ type FinalizeHostEmailProps = {
   /** Participants Rallly emailed a calendar invite. Zero when the host chose
    * not to notify, the space sends its own, or the email budget ran out. */
   invitedCount: number;
+  /** Whether the event is in the host's Google Calendar, where Google sends
+   * the invites. Left out when the host has none connected. */
+  googleCalendar?: "created" | "failed";
 };
 
 async function FinalizeHostEmail({
@@ -42,6 +45,7 @@ async function FinalizeHostEmail({
   location,
   conferencing,
   invitedCount,
+  googleCalendar,
   locale = "en",
   chrome,
 }: FinalizeHostEmailProps) {
@@ -49,11 +53,18 @@ async function FinalizeHostEmail({
   const heading = t("finalizeHost_heading", {
     defaultValue: "Final date booked!",
   });
-  const invitesSummary = t("finalizeHost_invitesSent", {
-    defaultValue:
-      "{count, plural, =0 {We haven't sent calendar invites to participants.} one {We've sent a calendar invite to 1 participant.} other {We've sent calendar invites to # participants.}}",
-    count: invitedCount,
-  });
+  const invitesSummary =
+    googleCalendar === "created"
+      ? t("finalizeHost_googleCalendarCreated", {
+          defaultValue:
+            "{count, plural, =0 {The event is in your Google Calendar. No invites were sent to participants.} one {The event is in your Google Calendar. Google has sent an invite to 1 participant.} other {The event is in your Google Calendar. Google has sent invites to # participants.}}",
+          count: invitedCount,
+        })
+      : t("finalizeHost_invitesSent", {
+          defaultValue:
+            "{count, plural, =0 {We haven't sent calendar invites to participants.} one {We've sent a calendar invite to 1 participant.} other {We've sent calendar invites to # participants.}}",
+          count: invitedCount,
+        });
   return (
     <Html>
       <Head />
@@ -88,6 +99,14 @@ async function FinalizeHostEmail({
             baseUrl={chrome.baseUrl}
             locale={locale}
           />
+          {googleCalendar === "failed" ? (
+            <Text>
+              {t("finalizeHost_googleCalendarFailed", {
+                defaultValue:
+                  "We couldn't add this event to your Google Calendar. Use the attached file to add it yourself.",
+              })}
+            </Text>
+          ) : null}
           <Text>{invitesSummary}</Text>
           <Button href={pollUrl} color={chrome.primaryColor}>
             {t("finalizeHost_button", { defaultValue: "View Event" })}

@@ -1,7 +1,12 @@
 import "server-only";
 
 import { prisma } from "@rallly/database";
-import { isOwnedCalendar, needsReconnect } from "./utils";
+import { isCalendarEventsEnabled } from "./constants";
+import {
+  canCreateCalendarEvents,
+  isOwnedCalendar,
+  needsReconnect,
+} from "./utils";
 
 export const getCalendars = async (userId: string) => {
   const connections = await prisma.calendarConnection.findMany({
@@ -46,6 +51,14 @@ export const getCalendars = async (userId: string) => {
         provider: connection.provider,
         credential,
       }),
+      // Conflict checks work, but the user left out creating events.
+      needsEventAccess:
+        isCalendarEventsEnabled &&
+        connection.provider === "google" &&
+        !canCreateCalendarEvents({
+          provider: connection.provider,
+          scopes: credential.scopes,
+        }),
     }),
   );
 };

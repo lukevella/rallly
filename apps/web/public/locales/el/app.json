@@ -937,7 +937,6 @@
   "pollsDeleted": "{count, plural, one {Διαγράφηκε 1 ψηφοφορία} other {Διαγράφηκαν # ψηφοφορίες}}",
   "pollsDeleteSpaceChanged": "Μεταβήκατε σε άλλον χώρο. Δεν διαγράφηκε τίποτα.",
   "pollsDeleteTooMany": "Μπορείτε να επιλέξετε ή να αποεπιλέξετε έως {max, number} ψηφοφορίες κάθε φορά. Χρησιμοποιήστε αναζήτηση και στη συνέχεια την επιλογή όλων.",
-  "pollSettingsAdvanced": "Για προχωρημένους",
   "pollsFilter": "Φίλτρο",
   "pollsFilterCreatedBy": "Δημιουργήθηκε από",
   "pollsFilterStatus": "Κατάσταση",

@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { env } from "@/env";
 import { sendApiPollQuotaWarning } from "@/features/api-keys/quota/warning/mutations";
 import { sendSubscriptionFeedbackEmail } from "@/features/billing/webhook/mutations";
+import { sendCalendarEventNotRemoved } from "@/features/calendars/entry/mutations";
 import {
   QUEUED_EMAIL_BATCH_SIZE,
   QUEUED_EMAIL_IMMEDIATE_BATCH_SIZE,
@@ -18,6 +19,7 @@ import {
 import { sendReviewRequest } from "@/features/review-request/mutations";
 import { sendScheduledEventInviteEmail } from "@/features/scheduled-event/mutations";
 import { runEffect } from "@/lib/effect/run";
+import { startScheduler } from "@/lib/scheduler";
 
 const logger = createLogger("email-queue");
 
@@ -34,6 +36,7 @@ const queuedEmailLayer = Layer.mergeAll(
       review_request: sendReviewRequest,
       subscription_feedback: sendSubscriptionFeedbackEmail,
       api_poll_quota_warning: sendApiPollQuotaWarning,
+      calendar_event_not_removed: sendCalendarEventNotRemoved,
     }),
   ),
   SendRateLimiter.layer,
@@ -72,35 +75,14 @@ export function scheduleQueuedEmailDelivery({ batchId }: { batchId: string }) {
   });
 }
 
-const SCHEDULER_INTERVAL_MS = 60_000;
-
-const schedulerState = globalThis as typeof globalThis & {
-  queuedEmailScheduler?: ReturnType<typeof setInterval>;
-};
-
-/**
- * Runs the queue every minute inside this server process, the same run the
- * house-keeping cron triggers on Vercel. For long-lived servers only: `next
- * dev` and the self-hosted image. A tick that finds the previous run still
- * going is skipped, and the timer is kept on `globalThis` so a dev reload
- * cannot start a second one. Several processes can each run one; claims do
- * not overlap.
- */
+/** Runs the queue every minute where no cron does. */
 export function startQueuedEmailScheduler() {
-  if (
-    env.EMAIL_QUEUE_SCHEDULER_ENABLED === "false" ||
-    schedulerState.queuedEmailScheduler
-  ) {
+  if (env.EMAIL_QUEUE_SCHEDULER_ENABLED === "false") {
     return;
   }
-
-  let running = false;
-  const timer = setInterval(async () => {
-    if (running) {
-      return;
-    }
-    running = true;
-    try {
+  startScheduler({
+    name: "email-queue",
+    run: async () => {
       const summary = await runQueuedEmailDelivery({});
       if (
         summary.attempted > 0 ||
@@ -109,12 +91,6 @@ export function startQueuedEmailScheduler() {
       ) {
         logger.info(summary, "Sent queued emails");
       }
-    } catch (error) {
-      logger.error({ error }, "Scheduled queued email delivery failed");
-    } finally {
-      running = false;
-    }
-  }, SCHEDULER_INTERVAL_MS);
-  timer.unref();
-  schedulerState.queuedEmailScheduler = timer;
+    },
+  });
 }
