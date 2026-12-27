@@ -114,6 +114,7 @@
   "calendarHelp": "您的投票中必须包含至少一个选项",
   "calendarMissingPermission": "Google 日历未连接",
   "calendarMissingPermissionDescription": "未选择部分日历权限。请重新连接，并在 Google 询问允许哪些权限时全部选中。",
+  "calendarNeedsEventAccess": "Rallly 无法在此账户中创建活动。请重新连接账户，以便将您完成的投票添加到日历。",
   "calendarNeedsReconnect": "此账户缺少 Rallly 所需的权限。请重新连接，以检查日程是否冲突。",
   "calendars": "日历",
   "calendarsDescription": "管理您的日历连接",

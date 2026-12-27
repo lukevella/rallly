@@ -114,6 +114,7 @@
   "calendarHelp": "Nie możesz utworzyć ankiety bez żadnej opcji. Dodaj co najmniej jedną opcję, aby kontynuować.",
   "calendarMissingPermission": "Kalendarz Google nie został połączony",
   "calendarMissingPermissionDescription": "Nie wybrano niektórych uprawnień do kalendarza. Połącz ponownie i wybierz wszystkie uprawnienia, gdy Google zapyta, na co zezwolić.",
+  "calendarNeedsEventAccess": "Rallly nie może tworzyć wydarzeń na tym koncie. Połącz je ponownie, aby dodawać do kalendarza zatwierdzone ankiety.",
   "calendarNeedsReconnect": "Na tym koncie brakuje uprawnień wymaganych przez Rallly. Połącz je ponownie, aby sprawdzić konflikty.",
   "calendars": "Kalendarze",
   "calendarsDescription": "Zarządzaj połączeniami z kalendarzami",

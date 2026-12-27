@@ -114,6 +114,7 @@
   "calendarHelp": "Du kan ikke opprette en avstemning uten alternativer. Legg til minst ett alternativ for å fortsette.",
   "calendarMissingPermission": "Google Kalender ble ikke koblet til",
   "calendarMissingPermissionDescription": "Noen kalenderrettigheter ble ikke valgt. Koble til på nytt, og velg alle når Google spør hva som skal tillates.",
+  "calendarNeedsEventAccess": "Rallly kan ikke opprette arrangementer i denne kontoen. Koble den til på nytt for å legge til avstemningene du fullfører, i kalenderen din.",
   "calendarNeedsReconnect": "Denne kontoen mangler rettigheter som Rallly trenger. Koble den til på nytt for å sjekke om det finnes konflikter.",
   "calendars": "Kalendere",
   "calendarsDescription": "Administrer kalendertilkoblingene dine",

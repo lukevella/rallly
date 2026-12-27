@@ -114,6 +114,7 @@
   "calendarHelp": "Du kannst keine Umfrage ohne Optionen erstellen. Füge mindestens eine Option hinzu, um fortzufahren.",
   "calendarMissingPermission": "Google Kalender wurde nicht verbunden",
   "calendarMissingPermissionDescription": "Einige Kalenderberechtigungen wurden nicht ausgewählt. Verbinde Google Kalender erneut und wähle alle Berechtigungen aus, wenn Google fragt, was erlaubt werden soll.",
+  "calendarNeedsEventAccess": "Rallly kann in diesem Konto keine Veranstaltungen erstellen. Verbinde es erneut, um abgeschlossene Umfragen zu deinem Kalender hinzuzufügen.",
   "calendarNeedsReconnect": "Für dieses Konto fehlen Berechtigungen, die Rallly benötigt. Verbinde es erneut, um es auf Konflikte zu prüfen.",
   "calendars": "Kalender",
   "calendarsDescription": "Verbundene Kalender verwalten",

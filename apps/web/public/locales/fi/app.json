@@ -114,6 +114,7 @@
   "calendarHelp": "Et voi luoda kyselyä ilman vaihtoehtoja. Lisää vähintään yksi vaihtoehto jatkaaksesi.",
   "calendarMissingPermission": "Google-kalenteria ei yhdistetty",
   "calendarMissingPermissionDescription": "Joitakin kalenterin käyttöoikeuksia ei valittu. Yhdistä uudelleen ja valitse kaikki käyttöoikeudet, kun Google kysyy, mitä sallitaan.",
+  "calendarNeedsEventAccess": "Rallly ei voi luoda tapahtumia tällä tilillä. Yhdistä tili uudelleen, jotta voit lisätä sulkemasi kyselyt kalenteriisi.",
   "calendarNeedsReconnect": "Tältä tililtä puuttuu Ralllyn tarvitsemia käyttöoikeuksia. Yhdistä se uudelleen, jotta kalenterista voidaan tarkistaa ristiriidat.",
   "calendars": "Kalenterit",
   "calendarsDescription": "Hallinnoi kalenteriyhteyksiäsi",
