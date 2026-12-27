@@ -1,15 +1,5 @@
 "use client";
 import { passwordManagerIgnoreProps } from "@rallly/ui";
-import {
-  AlertDialog,
-  AlertDialogClose,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@rallly/ui/alert-dialog";
 import { Button } from "@rallly/ui/button";
 import {
   Dialog,
@@ -25,105 +15,20 @@ import {
 } from "@rallly/ui/dialog";
 import { Form, FormField, FormItem, FormMessage } from "@rallly/ui/form";
 import { Input } from "@rallly/ui/input";
-import { toast } from "@rallly/ui/sonner";
 import { useForm } from "react-hook-form";
-import { ACCOUNT_DELETION_GRACE_DAYS } from "@/features/user/account-deletion/constants";
 import { useAuthedUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { signOut } from "@/lib/auth-client";
-import { isSelfHosted } from "@/lib/constants";
 import { useSafeAction } from "@/lib/safe-action/client";
-import { deleteAccountAction, scheduleAccountDeletionAction } from "../actions";
+import { deleteAccountAction } from "../actions";
 
-export function DeleteAccountDialog(props: {
+// Deletion is immediate and cannot be undone, so the email confirmation step
+// guards against a mistake.
+export function DeleteAccountDialog({
+  trigger,
+  summary,
+}: {
   /** Rendered as the dialog trigger; the caller styles it and wires aria labels. */
-  trigger: React.ReactElement;
-  summary?: React.ReactNode;
-}) {
-  if (isSelfHosted) {
-    return <InstantDeleteAccountDialog {...props} />;
-  }
-
-  return <ScheduleAccountDeletionDialog {...props} />;
-}
-
-function ScheduleAccountDeletionDialog({
-  trigger,
-  summary,
-}: {
-  trigger: React.ReactElement;
-  summary?: React.ReactNode;
-}) {
-  const { t } = useTranslation();
-  const dialog = useDialog();
-  const scheduleAccountDeletion = useSafeAction(scheduleAccountDeletionAction);
-
-  const handleSchedule = () => {
-    toast.promise(scheduleAccountDeletion.executeOrThrow(), {
-      loading: t("loading", { defaultValue: "Loading..." }),
-      success: t("accountDeletionScheduled", {
-        defaultValue: "Your account is scheduled for deletion",
-      }),
-    });
-  };
-
-  return (
-    <AlertDialog {...dialog.dialogProps}>
-      <AlertDialogTrigger render={trigger} />
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>
-            <Trans
-              i18nKey="deleteAccountDialogTitle"
-              defaults="Delete account"
-            />
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            <Trans
-              i18nKey="deleteAccountDialogScheduleDescription"
-              defaults="Your account will be scheduled for deletion."
-            />
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <div className="space-y-3 text-sm">
-          <p>
-            <Trans
-              i18nKey="deleteAccountDialogDataWarning"
-              defaults="All data associated with your account will be permanently deleted."
-            />
-          </p>
-          {summary}
-          <p>
-            <Trans
-              i18nKey="deleteAccountRecoveryWindow"
-              defaults="You can cancel the deletion within {count, plural, one {# day} other {# days}}. After that, your account and data will be permanently deleted."
-              values={{ count: ACCOUNT_DELETION_GRACE_DAYS }}
-            />
-          </p>
-        </div>
-        <AlertDialogFooter>
-          <AlertDialogClose render={<Button />}>
-            <Trans i18nKey="cancel" defaults="Cancel" />
-          </AlertDialogClose>
-          <AlertDialogClose
-            render={<Button variant="destructive" />}
-            disabled={scheduleAccountDeletion.isPending}
-            onClick={handleSchedule}
-          >
-            <Trans i18nKey="deleteAccount" defaults="Delete account" />
-          </AlertDialogClose>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
-
-// Self-hosted instances delete immediately — no reaper, no recovery window —
-// so the email confirmation step guards against an irreversible mistake.
-function InstantDeleteAccountDialog({
-  trigger,
-  summary,
-}: {
   trigger: React.ReactElement;
   summary?: React.ReactNode;
 }) {

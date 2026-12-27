@@ -28,7 +28,7 @@ export default async function DataProcessingAgreement() {
     <Section>
       <LegalPageLayout
         title="Data processing agreement"
-        lastUpdated="2026-11-23"
+        lastUpdated="2026-12-27"
       >
         <p>
           This Data Processing Agreement (&quot;DPA&quot;) forms part of the{" "}
@@ -287,11 +287,10 @@ export default async function DataProcessingAgreement() {
         </p>
         <p>
           9.2 Deleting a poll through the Service deletes the associated
-          Customer Data. Account deletion starts a 7 day recovery window, after
-          which the data is permanently erased. On written request at the end of
-          the provision of the Service, we will delete all remaining Customer
-          Data and confirm deletion in writing, unless applicable law requires
-          us to retain it.
+          Customer Data. Deleting an account permanently erases its data
+          immediately. On written request at the end of the provision of the
+          Service, we will delete all remaining Customer Data and confirm
+          deletion in writing, unless applicable law requires us to retain it.
         </p>
         <p>
           9.3 Residual copies of deleted Customer Data in encrypted backups

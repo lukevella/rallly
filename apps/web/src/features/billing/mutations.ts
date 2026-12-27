@@ -424,69 +424,41 @@ const findActiveSubscriptionIds = Effect.fnUntraced(function* (userId: string) {
   );
 });
 
-// Scheduling an account deletion must guarantee no further charges without
-// destroying anything: cancel_at_period_end stops the renewal while keeping
-// the paid-for time, and is reversible if the deletion is cancelled.
-// Database state syncs via the customer.subscription.updated webhook.
-const setUserSubscriptionRenewals = Effect.fnUntraced(function* ({
-  userId,
-  cancelAtPeriodEnd,
-}: {
-  userId: string;
-  cancelAtPeriodEnd: boolean;
-}) {
-  if (!isBillingEnabled) {
-    return 0;
-  }
-
-  const subscriptions = yield* findActiveSubscriptionIds(userId);
-
-  if (subscriptions.length === 0) {
-    return 0;
-  }
-
-  const stripe = yield* StripeClient;
-
-  for (const subscription of subscriptions) {
-    yield* stripe
-      .request((client) =>
-        client.subscriptions.update(subscription.id, {
-          cancel_at_period_end: cancelAtPeriodEnd,
-        }),
-      )
-      .pipe(
-        Effect.asVoid,
-        // Already gone in Stripe: nothing left to do.
-        Effect.catchIf(
-          (error) => isStripeResourceMissingError(error.cause),
-          () => Effect.void,
-        ),
-      );
-  }
-
-  return subscriptions.length;
-});
-
-export const stopUserSubscriptionRenewals = Effect.fn(
-  "billing.stopUserSubscriptionRenewals",
-)(
-  function* ({ userId }: { userId: string }) {
-    return yield* setUserSubscriptionRenewals({
-      userId,
-      cancelAtPeriodEnd: true,
-    });
-  },
-  Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
-);
-
+// Restores the renewals that scheduling an account deletion used to stop, for
+// accounts scheduled before deletion became immediate. Database state syncs
+// via the customer.subscription.updated webhook.
 export const resumeUserSubscriptionRenewals = Effect.fn(
   "billing.resumeUserSubscriptionRenewals",
 )(
   function* ({ userId }: { userId: string }) {
-    return yield* setUserSubscriptionRenewals({
-      userId,
-      cancelAtPeriodEnd: false,
-    });
+    if (!isBillingEnabled) {
+      return;
+    }
+
+    const subscriptions = yield* findActiveSubscriptionIds(userId);
+
+    if (subscriptions.length === 0) {
+      return;
+    }
+
+    const stripe = yield* StripeClient;
+
+    for (const subscription of subscriptions) {
+      yield* stripe
+        .request((client) =>
+          client.subscriptions.update(subscription.id, {
+            cancel_at_period_end: false,
+          }),
+        )
+        .pipe(
+          Effect.asVoid,
+          // Already gone in Stripe: nothing left to do.
+          Effect.catchIf(
+            (error) => isStripeResourceMissingError(error.cause),
+            () => Effect.void,
+          ),
+        );
+    }
   },
   Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
 );
