@@ -1,5 +1,6 @@
 import { buttonVariants } from "@rallly/ui";
 import { Alert, AlertDescription, AlertTitle } from "@rallly/ui/alert";
+import { appUrl } from "@rallly/utils/absolute-url";
 import { ShieldAlertIcon, TrashIcon } from "lucide-react";
 import { Trans } from "react-i18next/TransWithoutContext";
 import {
@@ -79,7 +80,7 @@ export async function PollUnavailable({
           />
         </EmptyStateDescription>
         <EmptyStateFooter>
-          <Link href="/" className={buttonVariants()}>
+          <Link href={appUrl("/")} className={buttonVariants()}>
             <Trans
               t={t}
               i18n={i18n}

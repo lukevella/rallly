@@ -20,6 +20,15 @@ const nextConfig: NextConfig = {
     staleTimes: {
       dynamic: 60,
     },
+    // Public pages on their own origin are proxied here, so their actions
+    // arrive with an Origin that does not match the host.
+    serverActions: process.env.NEXT_PUBLIC_PUBLIC_BASE_URL
+      ? {
+          allowedOrigins: [
+            new URL(process.env.NEXT_PUBLIC_PUBLIC_BASE_URL).host,
+          ],
+        }
+      : undefined,
   },
   output:
     process.env.NEXT_PUBLIC_SELF_HOSTED === "true" ? "standalone" : undefined,

@@ -4,7 +4,7 @@ import type { ScheduledEventInviteStatus } from "@rallly/database";
 import { Prisma } from "@rallly/database";
 import { sendEventCanceledEmail } from "@rallly/emails/templates/event-canceled";
 import { sendFinalizeParticipantEmail } from "@rallly/emails/templates/finalized-participant";
-import { shortUrl } from "@rallly/utils/absolute-url";
+import { publicUrl } from "@rallly/utils/absolute-url";
 import { generateAccessToken, nanoid } from "@rallly/utils/nanoid";
 import { Clock, Effect } from "effect";
 import type { ParticipationStatus } from "ics";
@@ -284,7 +284,7 @@ export const sendScheduledEventInviteEmail = Effect.fn(
           content: icsContent,
         },
         props: {
-          pollUrl: shortUrl(`/invite/${poll.id}`),
+          pollUrl: publicUrl(`/invite/${poll.id}`),
           title: event.title,
           hostName: host.name,
           location: locationText,

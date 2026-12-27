@@ -1,6 +1,6 @@
 import "server-only";
 
-import { shortUrl } from "@rallly/utils/absolute-url";
+import { publicUrl } from "@rallly/utils/absolute-url";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { listPollActivity } from "@/features/activity/data";
@@ -148,7 +148,7 @@ const resolveAdminPoll = cache(async (pollId: string) => {
       participants: participants.map(({ token, ...participant }) => ({
         ...participant,
         hidden: false,
-        editUrl: shortUrl(getPollInvitePath({ pollId, token })),
+        editUrl: publicUrl(getPollInvitePath({ pollId, token })),
       })),
       comments,
       user,

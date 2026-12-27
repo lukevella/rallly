@@ -3,7 +3,7 @@ import "server-only";
 import { Prisma } from "@rallly/database";
 import { sendPollInviteEmail } from "@rallly/emails/templates/poll-invite";
 import { createLogger } from "@rallly/logger";
-import { shortUrl } from "@rallly/utils/absolute-url";
+import { publicUrl } from "@rallly/utils/absolute-url";
 import { generateAccessToken } from "@rallly/utils/nanoid";
 import { Cause, Clock, Data, Effect, Schedule } from "effect";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
@@ -289,7 +289,7 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
     }
 
     const token = generateAccessToken();
-    const inviteUrl = shortUrl(getPollInvitePath({ pollId, token }));
+    const inviteUrl = publicUrl(getPollInvitePath({ pollId, token }));
 
     const period = startOfUtcMonth(new Date(yield* Clock.currentTimeMillis));
     // Charged to the poll's space, whoever in it sends. A space that

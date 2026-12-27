@@ -1,4 +1,4 @@
-import { shortUrl } from "@rallly/utils/absolute-url";
+import { publicUrl } from "@rallly/utils/absolute-url";
 import { FREE_EMAIL_INVITES } from "@/features/poll/invite/constants";
 import { instantToWallTime } from "@/lib/datetime/wall-time";
 import type {
@@ -70,7 +70,7 @@ export function toPollInviteListItem({
     email: invite.email,
     name: invite.name ?? invite.participant?.name ?? null,
     status: derivePollInviteStatus(invite),
-    inviteUrl: shortUrl(getPollInvitePath({ pollId, token: invite.token })),
+    inviteUrl: publicUrl(getPollInvitePath({ pollId, token: invite.token })),
     sentAt: invite.createdAt,
     response: invite.participant
       ? {

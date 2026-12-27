@@ -4,6 +4,7 @@ import { posthog } from "@rallly/posthog/client";
 import { buttonVariants } from "@rallly/ui";
 import { Button } from "@rallly/ui/button";
 import { toast } from "@rallly/ui/sonner";
+import { appUrl } from "@rallly/utils/absolute-url";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { ManageAccessBar } from "@/components/invite-frame/manage-access-bar";
@@ -44,7 +45,7 @@ function ClaimButton({ pollId }: { pollId: string }) {
       // poll index must not keep the old answer.
       invalidateBrowserQueries();
       setNavigating(true);
-      router.push(`/polls/${pollId}`);
+      router.push(appUrl(`/polls/${pollId}`));
     });
 
   return (
@@ -97,14 +98,14 @@ export function AdminBar({
       ) : (
         <Link
           className={buttonVariants()}
-          href={
+          href={appUrl(
             mode === "member"
               ? `/polls/${pollId}`
               : buildSafeRedirectUrl({
                   destination: "/login",
                   returnUrl: `/polls/${pollId}`,
-                })
-          }
+                }),
+          )}
           onClick={() =>
             posthog?.capture("poll_vote:admin_bar_manage_click", {
               poll_id: pollId,

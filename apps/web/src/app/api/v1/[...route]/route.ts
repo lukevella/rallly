@@ -1,4 +1,4 @@
-import { absoluteUrl, shortUrl } from "@rallly/utils/absolute-url";
+import { absoluteUrl, publicUrl } from "@rallly/utils/absolute-url";
 import { Effect } from "effect";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -194,7 +194,7 @@ function toPollResponseBody(poll: {
         toOptionResponse(poll.kind, option),
       ),
       adminUrl: absoluteUrl(`/polls/${poll.id}`),
-      inviteUrl: shortUrl(`/invite/${poll.id}`),
+      inviteUrl: publicUrl(`/invite/${poll.id}`),
     },
   };
 }
@@ -1122,7 +1122,7 @@ const toParticipantResponse = ({
   name: participant.name,
   email: participant.email,
   createdAt: participant.createdAt.toISOString(),
-  editUrl: shortUrl(getPollInvitePath({ pollId, token: participant.token })),
+  editUrl: publicUrl(getPollInvitePath({ pollId, token: participant.token })),
   availability: toAvailabilitySpans({ kind, votes: participant.votes }),
 });
 
@@ -1490,7 +1490,7 @@ app.get(
           pollId: data.pollId,
           email: invite.email,
           name: invite.name,
-          inviteUrl: shortUrl(
+          inviteUrl: publicUrl(
             getPollInvitePath({ pollId: data.pollId, token: invite.token }),
           ),
           createdAt: invite.createdAt.toISOString(),

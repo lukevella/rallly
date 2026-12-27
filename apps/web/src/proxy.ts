@@ -1,3 +1,4 @@
+import { appUrl } from "@rallly/utils/absolute-url";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { API_DOCS_URL } from "@/features/api-keys/constants";
@@ -43,7 +44,7 @@ async function handleMaintenance(req: NextRequest) {
     return null;
   }
 
-  return NextResponse.redirect(new URL(MAINTENANCE_PATH, nextUrl));
+  return NextResponse.redirect(new URL(appUrl(MAINTENANCE_PATH), nextUrl));
 }
 
 // Email link scanners (Safe Links and similar) send HEAD to every link in an

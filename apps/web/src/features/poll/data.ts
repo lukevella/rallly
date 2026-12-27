@@ -2,7 +2,7 @@ import "server-only";
 
 import type { PollStatus, Prisma, VoteType } from "@rallly/database";
 import { prisma } from "@rallly/database";
-import { shortUrl } from "@rallly/utils/absolute-url";
+import { publicUrl } from "@rallly/utils/absolute-url";
 import {
   parseConferencing,
   parsePollConferencing,
@@ -936,7 +936,7 @@ export async function getPollWithAvailability({
             : null,
         }
       : null,
-    inviteLink: shortUrl(`/invite/${poll.id}`),
+    inviteLink: publicUrl(`/invite/${poll.id}`),
   };
 
   return { availability, details, guestClaim };

@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@rallly/ui/dialog";
-import { shortUrl } from "@rallly/utils/absolute-url";
+import { publicUrl } from "@rallly/utils/absolute-url";
 import { ExternalLinkIcon } from "lucide-react";
 import type React from "react";
 import { Link } from "@/components/link";
@@ -37,7 +37,7 @@ export function PollCreatedDialog({
   /** The settings just chosen on the form, as the poll's page lists them. */
   details: React.ComponentProps<typeof PollDetails>;
 }) {
-  const inviteLink = shortUrl(`/invite/${pollId}`);
+  const inviteLink = publicUrl(`/invite/${pollId}`);
 
   return (
     <Dialog open dismissible={false}>
