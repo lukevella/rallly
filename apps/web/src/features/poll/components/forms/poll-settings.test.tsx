@@ -76,21 +76,27 @@ describe("PollSettingsForm require email setting on a free space", () => {
     expect(billing.showPayWall).not.toHaveBeenCalled();
   });
 
-  it("labels the advanced section as Pro instead of each setting", () => {
+  it("marks the locked settings as Pro", async () => {
+    const user = userEvent.setup();
     render(<TestForm />);
-    const advanced = screen.getByRole("group", { name: /advanced/i });
     expect(
-      within(advanced).getByRole("img", { name: "Unlock with Rallly Pro" }),
+      screen.getByRole("switch", {
+        name: "Hide participant list Unlock with Rallly Pro",
+      }),
     ).toBeInTheDocument();
+
+    const trigger = screen.getByRole("combobox", { name: "Show results" });
     expect(
-      screen.getAllByRole("img", { name: "Unlock with Rallly Pro" }),
-    ).toHaveLength(1);
+      within(trigger).queryByRole("img", { name: "Unlock with Rallly Pro" }),
+    ).not.toBeInTheDocument();
+    await user.click(trigger);
     expect(
-      within(advanced).getByRole("switch", { name: /hide participant list/i }),
-    ).toBeInTheDocument();
-    expect(
-      within(advanced).getByRole("combobox", { name: /show results/i }),
-    ).toBeInTheDocument();
+      (await screen.findAllByRole("option")).map((option) =>
+        Boolean(
+          within(option).queryByRole("img", { name: "Unlock with Rallly Pro" }),
+        ),
+      ),
+    ).toEqual([false, true, true]);
   });
 
   it("keeps hide participant list behind the pay wall", async () => {
@@ -111,8 +117,8 @@ describe("PollSettingsForm show results setting", () => {
   });
 
   it.each([
-    "After they respond",
-    "Never",
+    /^After they respond/,
+    /^Never/,
   ])("keeps %s behind the pay wall on a free space", async (name) => {
     billing.isFree = true;
     billing.showPayWall.mockClear();
