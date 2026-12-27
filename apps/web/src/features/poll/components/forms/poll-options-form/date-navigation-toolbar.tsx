@@ -53,43 +53,13 @@ const DateNavigationToolbar: React.FunctionComponent<
 
   return (
     <div className="flex w-full shrink-0 flex-wrap items-center gap-2 px-4 py-3">
-      {/* Always shown, so the controls after it never move; disabled while
-          today is in view. */}
-      <Button type="button" disabled={!showToday} onClick={onToday}>
-        {t("today", { defaultValue: "Today" })}
-      </Button>
-      <div className="flex items-center">
-        <Button
-          size="icon"
-          type="button"
-          className="rounded-r-none"
-          disabled={!canGoBack}
-          onClick={onPrevious}
-        >
-          <ChevronLeftIcon className="size-4" />
-          <span className="sr-only">
-            {t("previousWeek", { defaultValue: "Previous week" })}
-          </span>
-        </Button>
-        <Button
-          size="icon"
-          type="button"
-          className="-ml-px rounded-l-none"
-          onClick={onNext}
-        >
-          <ChevronRightIcon className="size-4" />
-          <span className="sr-only">
-            {t("nextWeek", { defaultValue: "Next week" })}
-          </span>
-        </Button>
-      </div>
       <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
         <PopoverTrigger
           render={
             <Button
               type="button"
               variant="ghost"
-              className="gap-1.5 whitespace-nowrap px-2 font-medium text-base"
+              className="-ml-2 gap-1.5 whitespace-nowrap px-2 font-medium text-base"
             />
           }
         >
@@ -124,6 +94,37 @@ const DateNavigationToolbar: React.FunctionComponent<
           />
         </PopoverContent>
       </Popover>
+      <div className="ml-auto flex items-center gap-2">
+        {/* Always shown, disabled while today is in view. */}
+        <Button type="button" disabled={!showToday} onClick={onToday}>
+          {t("today", { defaultValue: "Today" })}
+        </Button>
+        <div className="flex items-center">
+          <Button
+            size="icon"
+            type="button"
+            className="rounded-r-none"
+            disabled={!canGoBack}
+            onClick={onPrevious}
+          >
+            <ChevronLeftIcon className="size-4" />
+            <span className="sr-only">
+              {t("previousWeek", { defaultValue: "Previous week" })}
+            </span>
+          </Button>
+          <Button
+            size="icon"
+            type="button"
+            className="-ml-px rounded-l-none"
+            onClick={onNext}
+          >
+            <ChevronRightIcon className="size-4" />
+            <span className="sr-only">
+              {t("nextWeek", { defaultValue: "Next week" })}
+            </span>
+          </Button>
+        </div>
+      </div>
     </div>
   );
 };
