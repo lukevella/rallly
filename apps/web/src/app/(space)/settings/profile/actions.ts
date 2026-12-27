@@ -1,16 +1,25 @@
 "use server";
 
 import { subject } from "@casl/ability";
+import { sendDeleteAccountCodeEmail } from "@rallly/emails/templates/delete-account-code";
 import { Effect } from "effect";
 import { refresh } from "next/cache";
+import { after } from "next/server";
+import { getInstanceBranding } from "@/emails/branding";
 import {
   cancelUserSubscriptions,
   deleteStripeCustomer,
   resumeUserSubscriptionRenewals,
 } from "@/features/billing/mutations";
 import { StripeClient } from "@/features/billing/service";
-import { cancelAccountDeletion } from "@/features/user/account-deletion/mutations";
+import {
+  cancelAccountDeletion,
+  consumeAccountDeletionCode,
+  issueAccountDeletionCode,
+} from "@/features/user/account-deletion/mutations";
+import { accountDeletionCodeSchema } from "@/features/user/account-deletion/schema";
 import { hardDeleteUser } from "@/features/user/mutations";
+import { getLocale } from "@/i18n/server/get-locale";
 import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { deletePostHogPerson, track, trackSystemEvent } from "@/lib/posthog";
@@ -19,18 +28,67 @@ import {
   createRateLimitMiddleware,
 } from "@/lib/safe-action/server";
 
-// Irreversible, so the external stores go first: if one fails, the account is
-// still there and the user can retry. Every step is safe to repeat. PostHog
-// comes before Stripe because it costs the user nothing if a later step fails.
-export const deleteAccountAction = authActionClient
-  .metadata({ actionName: "delete_account" })
-  .use(createRateLimitMiddleware({ requests: 3, duration: "1 h", by: "user" }))
+export const sendAccountDeletionCodeAction = authActionClient
+  .metadata({ actionName: "send_account_deletion_code" })
+  .use(createRateLimitMiddleware({ requests: 5, duration: "1 h", by: "user" }))
   .action(async ({ ctx }) => {
     if (ctx.ability.cannot("delete", subject("User", ctx.user))) {
       throw new AppError({
         code: "FORBIDDEN",
         message: "You are not authorized to delete this account",
       });
+    }
+
+    const { email } = ctx.user;
+    const code = await runEffect(
+      issueAccountDeletionCode({ userId: ctx.user.id, email }),
+    );
+    const locale = ctx.user.locale ?? (await getLocale());
+    const branding = await getInstanceBranding();
+
+    after(() =>
+      sendDeleteAccountCodeEmail({
+        to: email,
+        locale,
+        branding,
+        props: { code },
+      }),
+    );
+  });
+
+// The code proves the user can read the account's inbox: an open session
+// alone must not be enough to erase the account.
+//
+// Irreversible, so the external stores go first: if one fails, the account is
+// still there and the user can retry. Every step is safe to repeat. PostHog
+// comes before Stripe because it costs the user nothing if a later step fails.
+export const deleteAccountAction = authActionClient
+  .metadata({ actionName: "delete_account" })
+  .use(createRateLimitMiddleware({ requests: 15, duration: "1 h", by: "user" }))
+  .inputSchema(accountDeletionCodeSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    if (ctx.ability.cannot("delete", subject("User", ctx.user))) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "You are not authorized to delete this account",
+      });
+    }
+
+    const confirmation = await runEffect(
+      consumeAccountDeletionCode({
+        userId: ctx.user.id,
+        email: ctx.user.email,
+        code: parsedInput.code,
+      }).pipe(
+        Effect.as({ ok: true as const }),
+        Effect.catchTags({
+          AccountDeletionCodeError: ({ reason }) =>
+            Effect.succeed({ ok: false as const, reason }),
+        }),
+      ),
+    );
+    if (!confirmation.ok) {
+      return confirmation;
     }
 
     await deletePostHogPerson({ distinctId: ctx.user.id });
@@ -54,6 +112,8 @@ export const deleteAccountAction = authActionClient
 
     // Personless by design — the person this event is about was just erased.
     trackSystemEvent({ event: "account_deletion_complete" });
+
+    return confirmation;
   });
 
 // Nothing schedules a deletion any more. This and the pending notice stay for

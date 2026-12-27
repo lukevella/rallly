@@ -3,20 +3,10 @@ import "server-only";
 import type { Prisma } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
 import { isOwnAvatarKey } from "@/features/user/utils";
-import { authLib } from "@/lib/auth";
 import { SESSION_TTL_SECONDS } from "@/lib/auth-config";
-import { fromPrisma, query } from "@/lib/effect/db";
+import { fromAuthAdapter } from "@/lib/effect/auth-adapter";
+import { query } from "@/lib/effect/db";
 import { deleteStoredAsset } from "@/lib/storage/asset-upload";
-
-type InternalAdapter = Awaited<typeof authLib.$context>["internalAdapter"];
-
-// Better-Auth's internal adapter writes through the same Prisma client, and
-// for sessions through secondary storage. A rejection is a store failure like
-// any Prisma call, so it fails with `DatabaseError` and `runEffect` rethrows
-// the adapter's own error.
-function fromAuthAdapter<A>(run: (adapter: InternalAdapter) => Promise<A>) {
-  return fromPrisma(async () => run((await authLib.$context).internalAdapter));
-}
 
 /** Deleting an object from storage rejected; `cause` is the S3 error. */
 class AvatarDeleteError extends Data.TaggedError("AvatarDeleteError")<{
