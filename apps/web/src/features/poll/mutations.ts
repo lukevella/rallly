@@ -11,6 +11,7 @@ import { revalidatePath } from "next/cache";
 import { getInstanceBranding } from "@/emails/branding";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { getPollChanges } from "@/features/activity/utils";
+import { isBillingEnabled } from "@/features/billing/constants";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import {
   removeCalendarEntryAfterCancel,
@@ -584,7 +585,9 @@ export const adoptOrphanedPolls = Effect.fn("poll.adoptOrphanedPolls")(
  * polls are kept for at least 30 days after their final date, and activity
  * extends that.
  * Only marks polls as deleted if they belong to spaces without an active
- * subscription or if they don't have a space associated with them.
+ * subscription or if they don't have a space associated with them. Without
+ * billing every space has the paid retention whatever its stored tier says
+ * (see `resolveSpaceTier`), so only polls without a space are deleted.
  */
 export const deleteInactivePolls = Effect.fn("poll.deleteInactivePolls")(
   function* () {
@@ -606,13 +609,9 @@ export const deleteInactivePolls = Effect.fn("poll.deleteInactivePolls")(
           // We don't delete polls that belong to a space with an active subscription
           OR: [
             { spaceId: null },
-            {
-              space: {
-                tier: {
-                  not: "pro",
-                },
-              },
-            },
+            ...(isBillingEnabled
+              ? [{ space: { tier: { not: "pro" as const } } }]
+              : []),
           ],
           // Poll is inactive: not edited, and no participant activity (new or
           // updated responses) or new comments in the last 30 days

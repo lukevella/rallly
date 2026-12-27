@@ -7,6 +7,15 @@ import { Database } from "@/lib/effect/db";
 // environment on import. Stub the env with nothing set.
 vi.mock("@/env", () => ({ env: {} }));
 
+const billing = vi.hoisted(() => ({ enabled: true }));
+
+vi.mock("@/features/billing/constants", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  get isBillingEnabled() {
+    return billing.enabled;
+  },
+}));
+
 import { CalendarEvents } from "@/features/calendars/entry/service";
 import {
   closePoll,
@@ -81,7 +90,7 @@ const daysAgo = (days: number) =>
 type DeleteWhere = {
   deleted: boolean;
   options: { none: { startTime: { gt: Date } } };
-  OR: [{ spaceId: null }, { space: { tier: { not: string } } }];
+  OR: [{ spaceId: null }, { space: { tier: { not: string } } }?];
   updatedAt: { lt: Date };
   participants: { none: { updatedAt: { gte: Date } } };
   comments: { none: { createdAt: { gte: Date } } };
@@ -110,7 +119,10 @@ function wouldDelete(
   if (poll.optionStartTimes.some((t) => t > where.options.none.startTime.gt)) {
     return false;
   }
-  if (poll.spaceTier === where.OR[1].space.tier.not) {
+  if (
+    poll.spaceTier !== null &&
+    (!where.OR[1] || poll.spaceTier === where.OR[1].space.tier.not)
+  ) {
     return false;
   }
   if (!(poll.updatedAt < where.updatedAt.lt)) {
@@ -193,6 +205,18 @@ describe("deleteInactivePolls", () => {
         updatedAt: daysAgo(60),
       }),
     ).toBe(false);
+  });
+
+  it("deletes only polls without a space when billing is disabled", async () => {
+    billing.enabled = false;
+    try {
+      const where = await capturedWhere();
+      const poll = { optionStartTimes: [daysAgo(45)], updatedAt: daysAgo(60) };
+      expect(wouldDelete(where, { ...poll, spaceTier: "hobby" })).toBe(false);
+      expect(wouldDelete(where, { ...poll, spaceTier: null })).toBe(true);
+    } finally {
+      billing.enabled = true;
+    }
   });
 
   it("marks matching polls as deleted with a deletion timestamp", async () => {

@@ -28,34 +28,15 @@ export async function register() {
       );
     }
 
-    // On Vercel the house-keeping cron runs these; everywhere else
-    // (dev, the self-hosted image) a long-lived server runs it itself. Never
+    // On Vercel crons trigger the house-keeping tasks; everywhere else (dev,
+    // the self-hosted image) a long-lived server runs them itself. Never
     // during a build, which must not touch the database.
     if (
       !process.env.VERCEL &&
       process.env.NEXT_PHASE !== "phase-production-build"
     ) {
-      const { startQueuedEmailScheduler } = await import("@/emails/queue");
-      startQueuedEmailScheduler();
-
-      // Also with calendar events turned off, to settle the ones there are.
-      const { startScheduler } = await import("@/lib/scheduler");
-      const { runEffect } = await import("@/lib/effect/run");
-      const { Effect } = await import("effect");
-      const { syncCalendarEntries } = await import(
-        "@/features/calendars/entry/mutations"
-      );
-      const { CalendarEvents } = await import(
-        "@/features/calendars/entry/service"
-      );
-      startScheduler({
-        name: "calendar-entries",
-        run: async () => {
-          await runEffect(
-            syncCalendarEntries().pipe(Effect.provide(CalendarEvents.layer)),
-          );
-        },
-      });
+      const { startHouseKeeping } = await import("@/house-keeping/scheduler");
+      startHouseKeeping();
     }
   }
 
