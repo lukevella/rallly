@@ -937,7 +937,6 @@
   "pollsDeleted": "{count, plural, one {1 szavazás törölve} other {# szavazás törölve}}",
   "pollsDeleteSpaceChanged": "Másik munkatérre váltottál. Nem töröltünk semmit.",
   "pollsDeleteTooMany": "Egyszerre legfeljebb {max, number} szavazást jelölhetsz be vagy vehetsz ki. Ehelyett használj keresést az összes kijelöléséhez.",
-  "pollSettingsAdvanced": "Speciális",
   "pollsFilter": "Szűrés",
   "pollsFilterCreatedBy": "Létrehozta",
   "pollsFilterStatus": "Állapot",

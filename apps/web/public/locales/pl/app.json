@@ -937,7 +937,6 @@
   "pollsDeleted": "{count, plural, one {Usunięto 1 ankietę} few {Usunięto # ankiety} many {Usunięto # ankiet} other {Usunięto # ankiety}}",
   "pollsDeleteSpaceChanged": "Przełączono na inną przestrzeń. Niczego nie usunięto.",
   "pollsDeleteTooMany": "Możesz zaznaczyć lub odznaczyć naraz maksymalnie {max, number} ankiet. Zamiast tego użyj wyszukiwania i opcji zaznaczenia wszystkich.",
-  "pollSettingsAdvanced": "Zaawansowane",
   "pollsFilter": "Filtruj",
   "pollsFilterCreatedBy": "Utworzona przez",
   "pollsFilterStatus": "Status",

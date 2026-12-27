@@ -937,7 +937,6 @@
   "pollsDeleted": "{count, plural, one {已删除 1 个投票} other {已删除 # 个投票}}",
   "pollsDeleteSpaceChanged": "您已切换到其他空间。没有删除任何内容。",
   "pollsDeleteTooMany": "您一次最多可以勾选或取消勾选 {max, number} 个投票。请改用搜索后全选。",
-  "pollSettingsAdvanced": "高级",
   "pollsFilter": "筛选",
   "pollsFilterCreatedBy": "创建者",
   "pollsFilterStatus": "状态",

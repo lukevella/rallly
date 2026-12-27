@@ -937,7 +937,6 @@
   "pollsDeleted": "{count, plural, one {1 sondagem eliminada} other {# sondagens eliminadas}}",
   "pollsDeleteSpaceChanged": "Mudou para outro espaço. Nada foi eliminado.",
   "pollsDeleteTooMany": "Pode selecionar ou desselecionar até {max, number} sondagens de cada vez. Em alternativa, utilize uma pesquisa com a opção de selecionar todos.",
-  "pollSettingsAdvanced": "Avançadas",
   "pollsFilter": "Filtrar",
   "pollsFilterCreatedBy": "Criado por",
   "pollsFilterStatus": "Estado",

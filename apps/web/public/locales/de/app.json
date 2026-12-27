@@ -937,7 +937,6 @@
   "pollsDeleted": "{count, plural, one {1 Umfrage gelöscht} other {# Umfragen gelöscht}}",
   "pollsDeleteSpaceChanged": "Du bist zu einer anderen Gruppe gewechselt. Es wurde nichts gelöscht.",
   "pollsDeleteTooMany": "Du kannst jeweils bis zu {max, number} Umfragen an- oder abwählen. Verwende stattdessen eine Suche mit „Alle auswählen“.",
-  "pollSettingsAdvanced": "Erweitert",
   "pollsFilter": "Filtern",
   "pollsFilterCreatedBy": "Erstellt von",
   "pollsFilterStatus": "Status",
