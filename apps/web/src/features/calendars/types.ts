@@ -28,7 +28,6 @@ export type CalendarEventInput = {
   allDay: boolean;
   timeZone: string | null;
   guests: { name: string; email: string }[];
-  showGuestList: boolean;
 };
 
 /**
@@ -54,11 +53,4 @@ export type CalendarInfo = {
   isWritable: boolean;
   // biome-ignore lint/suspicious/noExplicitAny: any is used to store the raw data from the provider
   _rawData: any;
-};
-
-/** A connected account and the calendars in it that can be picked. */
-export type CalendarAccount = {
-  id: string;
-  email: string;
-  calendars: { id: string; name: string }[];
 };

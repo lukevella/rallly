@@ -202,7 +202,6 @@ test("Google invites only the guests the host chose, and Rallly emails nobody", 
     "ada",
     "grace",
   ]);
-  expect(calendar.created[0].showGuestList).toBe(false);
   expect(await getEntry(scheduledEventId)).toMatchObject({
     status: "created",
     url,

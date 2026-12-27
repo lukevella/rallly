@@ -3,10 +3,7 @@ import "server-only";
 import { shortUrl } from "@rallly/utils/absolute-url";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
-import { sendsParticipantEmails } from "@/emails/participants";
 import { listPollActivity } from "@/features/activity/data";
-import { getCalendarDestination } from "@/features/calendars/entry/data";
-import { loadEventCalendars } from "@/features/calendars/loaders";
 import { loadConferencingOptions } from "@/features/conferencing/loaders";
 import {
   listContactGroupIdsByEmail,
@@ -18,7 +15,6 @@ import {
   canUserManagePoll,
   getLastOpenPollActivityAt,
   getPoll,
-  getPollSpaceEmailSettings,
   getPollStatusCounts,
   getPolls,
   getPollWithAvailability,
@@ -29,7 +25,6 @@ import {
 import { getPollInvitePath } from "@/features/poll/invite/utils";
 import type { ParticipantContactGroups } from "@/features/poll/participant/types";
 import type { PollStatus } from "@/features/poll/schema";
-import type { PollCalendar } from "@/features/poll/types";
 import {
   loadActiveSpace,
   loadActiveSpaceContentScope,
@@ -297,33 +292,6 @@ export const loadPollConferencingOptions = cache(async (pollId: string) => {
   const host = owner && !owner.isGuest ? owner : null;
   return loadConferencingOptions({ userId: host?.id ?? null });
 });
-
-/** What finalizing can do in the poll owner's Google Calendar. */
-export const loadPollCalendar = cache(
-  async (pollId: string): Promise<PollCalendar> => {
-    const { poll, user } = await loadManagedPoll(pollId);
-    const isOwner = poll.userId === user.id;
-    const canFinalize = poll.status !== "scheduled";
-    const [space, destination, { accounts, defaultCalendarId }] =
-      await Promise.all([
-        getPollSpaceEmailSettings({ pollId }),
-        canFinalize && poll.userId
-          ? getCalendarDestination({ userId: poll.userId })
-          : null,
-        // Only the owner sees the names of their calendars.
-        canFinalize && isOwner
-          ? loadEventCalendars()
-          : { accounts: [], defaultCalendarId: null },
-      ]);
-    return {
-      isOwner,
-      hasDefault: destination !== null,
-      accounts,
-      defaultCalendarId,
-      sendsInvites: sendsParticipantEmails(space),
-    };
-  },
-);
 
 export const loadPollActivity = cache(
   async (pollId: string, limit?: number) => {

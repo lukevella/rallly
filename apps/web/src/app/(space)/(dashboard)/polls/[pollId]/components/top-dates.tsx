@@ -11,7 +11,6 @@ import {
   OptionDateTile,
   optionZone,
 } from "@/features/poll/components/option-date";
-import type { PollCalendar } from "@/features/poll/types";
 import {
   bestOptionIds,
   pollEventProperties,
@@ -41,13 +40,11 @@ export function TopDates({
   options,
   participants,
   floating,
-  calendar,
 }: {
   options: Option[];
   participants: Participant[];
   /** The poll's times float: shown as entered, not converted. */
   floating: boolean;
-  calendar: PollCalendar;
 }) {
   const poll = usePoll();
   const finalizeDialog = useDialog();
@@ -76,7 +73,6 @@ export function TopDates({
       key={pickedOptionId}
       {...finalizeDialog.dialogProps}
       optionId={pickedOptionId}
-      calendar={calendar}
     />
   ) : null;
 

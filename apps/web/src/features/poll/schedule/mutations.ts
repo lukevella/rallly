@@ -12,7 +12,6 @@ import { sendsParticipantEmails } from "@/emails/participants";
 import { scheduleQueuedEmailDelivery } from "@/emails/queue";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { resolveSpaceTier } from "@/features/billing/utils";
-import { OWNER_DEFAULT_CALENDAR } from "@/features/calendars/constants";
 import { getCalendarDestination } from "@/features/calendars/entry/data";
 import {
   createCalendarEntryAfterBooking,
@@ -271,12 +270,6 @@ export type SchedulePollResult =
       /** Selected participants the email budget did not allow. */
       skippedNotifications: number;
       participantCount: number;
-      /**
-       * Whether the event was created in the owner's calendar. When it
-       * failed, Rallly emailed the invites itself. Null when the owner has no
-       * calendar to create it in, or it was not to be added to one.
-       */
-      calendarEvent: "created" | "failed" | null;
     }
   | {
       ok: false;
@@ -308,8 +301,6 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     optionId,
     userId,
     notify,
-    showGuestList = false,
-    calendarId,
     notifyOrganizer = true,
     spaceId: scopeSpaceId,
     source,
@@ -318,13 +309,6 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     optionId: string;
     userId: string;
     notify: ScheduleNotify;
-    /** Lets the guests see each other. A poll that hides its participants wins. */
-    showGuestList?: boolean;
-    /**
-     * The owner's calendar to add the event to, null for none. Their default
-     * when left out. Only the owner may name one.
-     */
-    calendarId?: string | null;
     /** Whether the organizer gets the "Date booked" email. API callers may opt out. */
     notifyOrganizer?: boolean;
     /** Restricts the poll to a space, for callers whose proof is the space (API keys). */
@@ -440,26 +424,9 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       pollId: poll.id,
     });
 
-    // Only the owner may name one of their calendars.
-    const namedCalendarId =
-      calendarId && calendarId !== OWNER_DEFAULT_CALENDAR
-        ? calendarId
-        : undefined;
-    const availableDestination =
-      namedCalendarId && userId !== host.id
-        ? null
-        : yield* fromPrisma(() =>
-            getCalendarDestination({
-              userId: host.id,
-              calendarId: namedCalendarId,
-            }),
-          );
-    const calendarDestination =
-      calendarId === null ? null : availableDestination;
-    // Disconnected since the page loaded, say. The booking goes ahead and
-    // Rallly sends the invites, as when the provider refuses the event.
-    const isCalendarUnavailable =
-      typeof calendarId === "string" && !calendarDestination;
+    const calendarDestination = yield* fromPrisma(() =>
+      getCalendarDestination({ userId: host.id }),
+    );
 
     // A floating time is read as the host's wall clock: the meeting and the
     // host's calendar copy must name the same instant, so both are anchored
@@ -694,12 +661,6 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
 
         const guestInviteUids = selectedInviteUids.slice(0, budget.allowed);
         const guestInviteUidSet = new Set(guestInviteUids);
-        const canShowGuestList =
-          !locked.hide_participants &&
-          getResultsVisibility({
-            hideScores: locked.hide_scores,
-            resultsVisibility: locked.results_visibility,
-          }) !== "never";
 
         const event = yield* txQuery((tx) =>
           tx.scheduledEvent.create({
@@ -719,7 +680,12 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
               spaceId,
               allDay: eventTimes.allDay,
               status: "confirmed",
-              hideAttendees: !(showGuestList && canShowGuestList),
+              hideAttendees:
+                locked.hide_participants ||
+                getResultsVisibility({
+                  hideScores: locked.hide_scores,
+                  resultsVisibility: locked.results_visibility,
+                }) === "never",
               invites: {
                 createMany: {
                   data: invites.map((invite) => ({
@@ -784,7 +750,6 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
           options,
           notifyParticipantIds,
           budget,
-          guestListAvailable: canShowGuestList && guestInviteUids.length >= 2,
         };
       }),
       // Past Prisma's 5 second default: room for both capped lock waits,
@@ -807,10 +772,9 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       options,
       notifyParticipantIds,
       budget,
-      guestListAvailable,
     } = committed;
 
-    // Waited for, so the member who books learns what happened.
+    // Waited for, so the host's email can say what happened.
     const calendarEntry = calendarDestination
       ? yield* createCalendarEntryAfterBooking({
           scheduledEventId: scheduledEvent.id,
@@ -889,13 +853,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
           ),
           participant_count: participants.length,
           notify_budget_skipped_count: budget.skipped,
-          guest_list_available: guestListAvailable,
-          guest_list_shown: guestListAvailable && !scheduledEvent.hideAttendees,
-          calendar_event: isCalendarUnavailable
-            ? "failed"
-            : calendarId === null && availableDestination
-              ? "not_added"
-              : (calendarEntry?.status ?? "not_connected"),
+          calendar_event: calendarEntry?.status ?? "not_connected",
           ...summarizeNotifySelection({
             participants,
             optionId,
@@ -939,11 +897,6 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       notifyParticipantIds,
       skippedNotifications: budget.skipped,
       participantCount: participants.length,
-      calendarEvent: isCalendarUnavailable
-        ? "failed"
-        : calendarEntry && calendarEntry.status !== "none"
-          ? calendarEntry.status
-          : null,
     };
   },
   // A rejected provider call is not an outcome the caller renders: rethrown

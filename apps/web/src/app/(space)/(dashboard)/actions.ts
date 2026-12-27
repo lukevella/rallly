@@ -46,7 +46,7 @@ export const cancelScheduledEventAction = authActionClient
       });
     }
 
-    const { calendarRemoval } = await runEffect(
+    await runEffect(
       cancelScheduledEvent({
         eventId: event.id,
         organizer: event.organizer,
@@ -56,6 +56,4 @@ export const cancelScheduledEventAction = authActionClient
 
     // The events list is server rendered.
     refresh();
-
-    return { calendarRemoval };
   });

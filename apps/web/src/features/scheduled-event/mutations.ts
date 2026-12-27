@@ -355,20 +355,16 @@ export const cancelScheduledEvent = Effect.fn(
   );
 
   if (!canceled) {
-    return { calendarRemoval: "none" as const };
+    return;
   }
 
   updateTag(scheduledEventTag(eventId));
 
-  const calendarRemoval = yield* removeCalendarEntryAfterCancel({
-    scheduledEventId: eventId,
-  });
+  yield* removeCalendarEntryAfterCancel({ scheduledEventId: eventId });
 
   if (notifyParticipants) {
     yield* sendScheduledEventCanceledEmails({ eventId, organizer });
   }
-
-  return { calendarRemoval };
 });
 
 /**

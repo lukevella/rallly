@@ -2,7 +2,6 @@ import {
   GOOGLE_CALENDAR_EVENTS_SCOPE,
   GOOGLE_CALENDAR_SCOPES,
 } from "./constants";
-import type { CalendarAccount } from "./types";
 
 // Google lets the user leave single permissions unticked and still completes
 // the sign in, and a credential shared with Google Meet can be replaced by a
@@ -47,34 +46,6 @@ export function isOwnedCalendar({
     providerData !== null &&
     "accessRole" in providerData &&
     providerData.accessRole === "owner"
-  );
-}
-
-/** Events can only be created in calendars the user owns. */
-export function getOwnedCalendarAccounts(
-  connections: {
-    id: string;
-    email: string;
-    providerCalendars: { id: string; name: string; isOwned: boolean }[];
-  }[],
-): CalendarAccount[] {
-  return connections
-    .map(({ id, email, providerCalendars }) => ({
-      id,
-      email,
-      calendars: providerCalendars
-        .filter((calendar) => calendar.isOwned)
-        .map(({ id, name }) => ({ id, name })),
-    }))
-    .filter((account) => account.calendars.length > 0);
-}
-
-export function hasCalendar(
-  accounts: CalendarAccount[],
-  calendarId: string | null,
-) {
-  return accounts.some((account) =>
-    account.calendars.some((calendar) => calendar.id === calendarId),
   );
 }
 

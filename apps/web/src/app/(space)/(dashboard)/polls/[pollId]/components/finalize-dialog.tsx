@@ -14,21 +14,12 @@ import {
   DialogTitle,
   useDialog,
 } from "@rallly/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@rallly/ui/select";
 import { toast } from "@rallly/ui/sonner";
 import { SuccessCheck, SuccessCheckIcon } from "@rallly/ui/success-check";
 import { AlertTriangleIcon } from "lucide-react";
 import React from "react";
 import { primePayWall, usePayWallStore } from "@/features/billing/client";
 import { PayWallDialog } from "@/features/billing/components/pay-wall-dialog";
-import { CalendarSelect } from "@/features/calendars/components/calendar-select";
-import { OWNER_DEFAULT_CALENDAR } from "@/features/calendars/constants";
 import { bookPollAction } from "@/features/poll/actions";
 import { useParticipants, usePoll } from "@/features/poll/client";
 import type { NotifyMode } from "@/features/poll/components/finalize-poll-dialog";
@@ -38,24 +29,21 @@ import {
   SummaryStep,
   useNotifyRequest,
 } from "@/features/poll/components/finalize-poll-dialog";
-import { GuestListField } from "@/features/poll/components/guest-list-field";
-import type { PollCalendar } from "@/features/poll/types";
 import {
   pollEventProperties,
   rankOptionsByPopularity,
 } from "@/features/poll/utils";
-import { Trans, useTranslation } from "@/i18n/client";
+import { Trans } from "@/i18n/client";
 import { isActionFailedError, useSafeAction } from "@/lib/safe-action/client";
 
 /**
  * Finalizes the poll on a date already picked: a summary of what the event
- * carries, then the calendar to add it to and who to invite.
+ * carries, then who to notify.
  */
 export function FinalizeDialog({
   optionId,
-  calendar,
   ...props
-}: DialogProps & { optionId: string; calendar: PollCalendar }) {
+}: DialogProps & { optionId: string }) {
   const poll = usePoll();
   const [done, setDone] = React.useState(false);
   const onOpenChange = (open: boolean) => {
@@ -81,7 +69,6 @@ export function FinalizeDialog({
       <DialogContent className="w-auto sm:max-w-none">
         <FinalizeContent
           optionId={optionId}
-          calendar={calendar}
           done={done}
           onDone={() => setDone(true)}
           onClose={() => onOpenChange(false)}
@@ -94,18 +81,15 @@ export function FinalizeDialog({
 // Mounted fresh with each open, so the notify choice starts from everyone.
 function FinalizeContent({
   optionId,
-  calendar,
   done,
   onDone,
   onClose,
 }: {
   optionId: string;
-  calendar: PollCalendar;
   done: boolean;
   onDone: () => void;
   onClose: () => void;
 }) {
-  const { t } = useTranslation();
   const poll = usePoll();
   const { participants } = useParticipants();
   // The pay wall nests inside the dialog so it stacks above it.
@@ -124,47 +108,7 @@ function FinalizeContent({
     mode: notifyMode,
     selectedIds: notifyIds,
   });
-  const canPickCalendar = calendar.isOwner
-    ? calendar.accounts.length > 0
-    : calendar.hasDefault;
-  const [calendarId, setCalendarId] = React.useState(
-    calendar.isOwner
-      ? calendar.defaultCalendarId
-      : calendar.hasDefault
-        ? OWNER_DEFAULT_CALENDAR
-        : null,
-  );
-  const googleSendsInvites =
-    calendarId !== null && calendar.sendsInvites && notifyRequest.count > 0;
-  const [showGuestList, setShowGuestList] = React.useState(false);
-  // One guest has no one else to see, and a poll that hides its participants
-  // never shows them to each other here either.
-  const canShowGuestList =
-    googleSendsInvites &&
-    notifyRequest.count >= 2 &&
-    !poll.hideParticipants &&
-    poll.resultsVisibility !== "never";
   const [skippedNotifications, setSkippedNotifications] = React.useState(0);
-
-  // Plain strings: the toaster sits outside the translation providers.
-  const showCalendarError = () =>
-    toast.warning(
-      calendar.isOwner
-        ? t("calendarEventFailed", {
-            defaultValue: "The event couldn't be added to your Google Calendar",
-          })
-        : t("calendarEventFailedOwner", {
-            defaultValue:
-              "The event couldn't be added to the poll owner's Google Calendar",
-          }),
-      {
-        description: googleSendsInvites
-          ? t("calendarEventFailedInvites", {
-              defaultValue: "Rallly will email the invites instead.",
-            })
-          : undefined,
-      },
-    );
 
   const showFinalizeError = () =>
     toast.error(
@@ -181,8 +125,6 @@ function FinalizeContent({
     pollId: string;
     optionId: string;
     notify: typeof notifyRequest.notify;
-    showGuestList: boolean;
-    calendarId: string | null;
   }) => {
     try {
       const data = await finalize.executeOrThrow(input);
@@ -191,9 +133,6 @@ function FinalizeContent({
         return;
       }
       setSkippedNotifications(data.skippedNotifications);
-      if (data.calendarEvent === "failed") {
-        showCalendarError();
-      }
       onDone();
     } catch (error) {
       const code = isActionFailedError(error) ? error.serverError : undefined;
@@ -268,25 +207,13 @@ function FinalizeContent({
         <h3 className="font-medium text-sm">
           <Trans i18nKey="finalizeEventDetails" defaults="Event details" />
         </h3>
-        <div className="grid gap-4 rounded-xl border border-card-border bg-card p-4">
+        <div className="rounded-xl border border-card-border bg-card p-4">
           <SummaryStep option={option} showPendingLink />
         </div>
       </div>
-      {canPickCalendar ? (
-        <div className="flex flex-col gap-3">
-          <h3 className="font-medium text-sm">
-            <Trans i18nKey="finalizeAddToCalendar" defaults="Add to calendar" />
-          </h3>
-          <CalendarField
-            calendar={calendar}
-            value={calendarId}
-            onValueChange={setCalendarId}
-          />
-        </div>
-      ) : null}
       <div className="flex flex-col gap-3">
         <h3 className="font-medium text-sm">
-          <Trans i18nKey="finalizeInvites" defaults="Invites" />
+          <Trans i18nKey="notifyParticipants" defaults="Notify participants" />
         </h3>
         {participants.length > 0 ? (
           <NotifyField
@@ -300,25 +227,11 @@ function FinalizeContent({
         ) : (
           <p className="rounded-xl border border-card-border p-4 text-muted-foreground text-sm">
             <Trans
-              i18nKey="finalizeNoOneToInvite"
-              defaults="No one has responded, so there's no one to invite."
+              i18nKey="finalizeDialogNoParticipants"
+              defaults="No one has responded, so there's no one to notify."
             />
           </p>
         )}
-        {googleSendsInvites ? (
-          <p className="text-muted-foreground text-sm">
-            <Trans
-              i18nKey="finalizeGoogleSendsInvites"
-              defaults="Google Calendar sends the invites."
-            />
-          </p>
-        ) : null}
-        {canShowGuestList ? (
-          <GuestListField
-            checked={showGuestList}
-            onCheckedChange={setShowGuestList}
-          />
-        ) : null}
       </div>
       <PayWallDialog
         pricing={payWallPricing}
@@ -338,77 +251,16 @@ function FinalizeContent({
               pollId: poll.id,
               optionId: option.id,
               notify: notifyRequest.notify,
-              showGuestList: canShowGuestList && showGuestList,
-              calendarId,
             });
           }}
         >
           <Trans
-            i18nKey="finalizeAndInvite"
-            defaults="{count, plural, =0 {Finalize} one {Finalize and invite # participant} other {Finalize and invite # participants}}"
+            i18nKey="finalizeAndNotify"
+            defaults="{count, plural, =0 {Finalize} one {Finalize and notify # participant} other {Finalize and notify # participants}}"
             values={{ count: notifyRequest.count }}
           />
         </Button>
       </DialogFooter>
     </div>
-  );
-}
-
-/** The calendar the event is added to, null for none. */
-function CalendarField({
-  calendar,
-  value,
-  onValueChange,
-}: {
-  calendar: PollCalendar;
-  value: string | null;
-  onValueChange: (value: string | null) => void;
-}) {
-  const { t } = useTranslation();
-  const label = t("finalizeAddToCalendar", { defaultValue: "Add to calendar" });
-  const noneLabel = (
-    <Trans i18nKey="finalizeCalendarNone" defaults="Don't add to a calendar" />
-  );
-  if (calendar.isOwner) {
-    return (
-      <CalendarSelect
-        className="w-full"
-        aria-label={label}
-        accounts={calendar.accounts}
-        value={value}
-        onValueChange={onValueChange}
-        noneLabel={noneLabel}
-      />
-    );
-  }
-  const items = {
-    [OWNER_DEFAULT_CALENDAR]: (
-      <Trans
-        i18nKey="finalizeCalendarOwner"
-        defaults="Poll owner's Google Calendar"
-      />
-    ),
-    none: noneLabel,
-  };
-  return (
-    <Select
-      items={items}
-      value={value ?? "none"}
-      onValueChange={(next) =>
-        onValueChange(
-          next === OWNER_DEFAULT_CALENDAR ? OWNER_DEFAULT_CALENDAR : null,
-        )
-      }
-    >
-      <SelectTrigger className="w-full" aria-label={label}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={OWNER_DEFAULT_CALENDAR}>
-          {items[OWNER_DEFAULT_CALENDAR]}
-        </SelectItem>
-        <SelectItem value="none">{items.none}</SelectItem>
-      </SelectContent>
-    </Select>
   );
 }

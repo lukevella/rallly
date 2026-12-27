@@ -21,7 +21,6 @@ const event = {
   allDay: false,
   timeZone: "Europe/London",
   guests: [],
-  showGuestList: false,
 };
 
 // Google's client keeps the first fetch it finds, so every test shares one.

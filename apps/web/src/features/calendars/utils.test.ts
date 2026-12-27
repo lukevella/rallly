@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   canCreateEventsIn,
   canReadGoogleCalendars,
-  getOwnedCalendarAccounts,
-  hasCalendar,
   isOwnedCalendar,
   needsReconnect,
 } from "./utils";
@@ -132,39 +130,5 @@ describe("canCreateEventsIn", () => {
         }),
       ).toBe(false);
     }
-  });
-});
-
-describe("getOwnedCalendarAccounts", () => {
-  const accounts = getOwnedCalendarAccounts([
-    {
-      id: "work",
-      email: "work@example.com",
-      providerCalendars: [
-        { id: "mine", name: "Work", isOwned: true },
-        { id: "shared", name: "Team", isOwned: false },
-      ],
-    },
-    {
-      id: "other",
-      email: "other@example.com",
-      providerCalendars: [{ id: "holidays", name: "Holidays", isOwned: false }],
-    },
-  ]);
-
-  it("leaves out shared calendars, and accounts with nothing else", () => {
-    expect(accounts).toEqual([
-      {
-        id: "work",
-        email: "work@example.com",
-        calendars: [{ id: "mine", name: "Work" }],
-      },
-    ]);
-  });
-
-  it("says whether a calendar can be picked", () => {
-    expect(hasCalendar(accounts, "mine")).toBe(true);
-    expect(hasCalendar(accounts, "shared")).toBe(false);
-    expect(hasCalendar(accounts, null)).toBe(false);
   });
 });

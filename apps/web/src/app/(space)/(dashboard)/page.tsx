@@ -93,9 +93,7 @@ export default async function Page(props: {
       }))}
       list={
         <EventsList
-          events={result.events.map((event) =>
-            toEventRow(event, { viewerId: user.id }),
-          )}
+          events={result.events.map(toEventRow)}
           emptyState={<EventsEmptyState status={status} />}
         />
       }

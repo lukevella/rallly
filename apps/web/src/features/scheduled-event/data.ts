@@ -1,10 +1,6 @@
 import "server-only";
 
-import type {
-  CalendarEntryStatus,
-  Prisma,
-  ScheduledEventStatus,
-} from "@rallly/database";
+import type { Prisma, ScheduledEventStatus } from "@rallly/database";
 import { prisma } from "@rallly/database";
 import { parseConferencing } from "@/features/conferencing/data";
 import type { Conferencing } from "@/features/conferencing/schema";
@@ -272,7 +268,6 @@ const eventSelectFields = {
       image: true,
     },
   },
-  calendarEntry: { select: { userId: true, status: true, url: true } },
   invites: {
     select: {
       id: true,
@@ -304,11 +299,6 @@ type RawEventData = {
     name: string;
     image: string | null;
   };
-  calendarEntry: {
-    userId: string;
-    status: CalendarEntryStatus;
-    url: string | null;
-  } | null;
   invites: Array<{
     id: string;
     inviteeName: string;
@@ -321,13 +311,8 @@ type RawEventData = {
 // Common event transformation function
 function transformEvent(event: RawEventData) {
   const dto = createScheduledEventDTO(event);
-  const { calendarEntry } = event;
   return {
     ...dto,
-    googleCalendar:
-      calendarEntry?.status === "created" && calendarEntry.url
-        ? { userId: calendarEntry.userId, url: calendarEntry.url }
-        : null,
     createdBy: {
       id: event.user.id,
       name: event.user.name,
