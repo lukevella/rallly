@@ -41,6 +41,18 @@ By default the stack tracks the `lukevella/rallly:4` tag, so `update` will bring
   Do not edit `docker-compose.yml` or other stack files. `./rallly.sh update` expects these files unchanged and will overwrite local edits. Only `.env` is safe to modify.
 </Warning>
 
+## Automatic clean-up
+
+The app runs its own maintenance tasks while it is running. You do not need to set up a cron job. Each task first runs about a minute after the app starts, then repeats on its schedule:
+
+| Task | Schedule |
+| --- | --- |
+| Close polls once all their dates have passed | Hourly |
+| Delete guest accounts that are no longer used and own no data | Hourly |
+| Permanently remove polls that were deleted more than 7 days ago | Daily |
+
+Polls are never deleted for inactivity on a self-hosted instance. The tasks do not run while `MAINTENANCE_MODE` is enabled.
+
 ## Backup and restore
 
 ### Backup

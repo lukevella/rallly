@@ -50,8 +50,7 @@ export const featureFlagConfig: FeatureFlagConfig = {
   // The API launches cloud first; self-hosted gets it once the release
   // channel carries the API host and its docs.
   api: !isSelfHosted,
-  // Webhooks ride on the API capability: the dispatcher cron runs on the
-  // cloud deployment and the docs live with the API reference.
+  // Webhooks ride on the API capability: the docs live with the API reference.
   webhooks: !isSelfHosted,
   // Cloud deploys continuously and is never behind a release; the check
   // exists for operators who pull images.

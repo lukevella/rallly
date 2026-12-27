@@ -3,7 +3,6 @@ import "server-only";
 import { createLogger } from "@rallly/logger";
 import { Effect, Layer } from "effect";
 import { after } from "next/server";
-import { env } from "@/env";
 import { sendApiPollQuotaWarning } from "@/features/api-keys/quota/warning/mutations";
 import { sendSubscriptionFeedbackEmail } from "@/features/billing/webhook/mutations";
 import { sendCalendarEventNotRemoved } from "@/features/calendars/entry/mutations";
@@ -19,7 +18,6 @@ import {
 import { sendReviewRequest } from "@/features/review-request/mutations";
 import { sendScheduledEventInviteEmail } from "@/features/scheduled-event/mutations";
 import { runEffect } from "@/lib/effect/run";
-import { startScheduler } from "@/lib/scheduler";
 
 const logger = createLogger("email-queue");
 
@@ -72,25 +70,5 @@ export function scheduleQueuedEmailDelivery({ batchId }: { batchId: string }) {
     } catch (error) {
       logger.error({ batchId, error }, "Queued email delivery failed");
     }
-  });
-}
-
-/** Runs the queue every minute where no cron does. */
-export function startQueuedEmailScheduler() {
-  if (env.EMAIL_QUEUE_SCHEDULER_ENABLED === "false") {
-    return;
-  }
-  startScheduler({
-    name: "email-queue",
-    run: async () => {
-      const summary = await runQueuedEmailDelivery({});
-      if (
-        summary.attempted > 0 ||
-        summary.abandoned > 0 ||
-        summary.purged > 0
-      ) {
-        logger.info(summary, "Sent queued emails");
-      }
-    },
   });
 }

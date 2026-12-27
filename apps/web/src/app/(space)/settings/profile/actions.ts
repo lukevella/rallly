@@ -97,9 +97,8 @@ export const scheduleAccountDeletionAction = authActionClient
     refresh();
   });
 
-// Self-hosted instances have no scheduler running the remove-deleted-users
-// reaper, so scheduling a deletion would promise a date that never comes.
-// Deletion happens immediately instead; there is no recovery window.
+// Self-hosted instances delete the account immediately; there is no recovery
+// window.
 export const deleteAccountAction = authActionClient
   .metadata({ actionName: "delete_account" })
   .use(createRateLimitMiddleware({ requests: 3, duration: "1 h", by: "user" }))

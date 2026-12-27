@@ -7,6 +7,15 @@ import { Database } from "@/lib/effect/db";
 // environment on import. Stub the env with nothing set.
 vi.mock("@/env", () => ({ env: {} }));
 
+const billing = vi.hoisted(() => ({ enabled: true }));
+
+vi.mock("@/features/billing/constants", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  get isBillingEnabled() {
+    return billing.enabled;
+  },
+}));
+
 import { CalendarEvents } from "@/features/calendars/entry/service";
 import {
   closePoll,
@@ -193,6 +202,16 @@ describe("deleteInactivePolls", () => {
         updatedAt: daysAgo(60),
       }),
     ).toBe(false);
+  });
+
+  it("deletes nothing when billing is disabled", async () => {
+    billing.enabled = false;
+    try {
+      expect(await run(deleteInactivePolls())).toBe(0);
+      expect(mockUpdateMany).not.toHaveBeenCalled();
+    } finally {
+      billing.enabled = true;
+    }
   });
 
   it("marks matching polls as deleted with a deletion timestamp", async () => {

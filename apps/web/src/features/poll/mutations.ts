@@ -11,6 +11,7 @@ import { revalidatePath } from "next/cache";
 import { getInstanceBranding } from "@/emails/branding";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { getPollChanges } from "@/features/activity/utils";
+import { isBillingEnabled } from "@/features/billing/constants";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import {
   removeCalendarEntryAfterCancel,
@@ -585,9 +586,16 @@ export const adoptOrphanedPolls = Effect.fn("poll.adoptOrphanedPolls")(
  * extends that.
  * Only marks polls as deleted if they belong to spaces without an active
  * subscription or if they don't have a space associated with them.
+ *
+ * Does nothing without billing: every space then has the paid retention
+ * whatever its stored tier says (see `resolveSpaceTier`).
  */
 export const deleteInactivePolls = Effect.fn("poll.deleteInactivePolls")(
   function* () {
+    if (!isBillingEnabled) {
+      return 0;
+    }
+
     const now = yield* nowDate;
     // Define the 30-day threshold once
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
