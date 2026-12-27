@@ -43,11 +43,9 @@ test.describe.serial(() => {
       page,
     }) => {
       await page.goto("/login");
-      await page.getByText("Welcome").waitFor();
+      await page.getByRole("heading", { name: "Welcome" }).waitFor();
 
-      await page
-        .getByPlaceholder("jessie.smith@example.com")
-        .fill(testUserEmail);
+      await page.getByRole("textbox", { name: "Email" }).fill(testUserEmail);
 
       await page.getByRole("button", { name: "Continue with email" }).click();
 
@@ -65,9 +63,7 @@ test.describe.serial(() => {
     test("shows error for invalid verification code", async ({ page }) => {
       await page.goto("/login");
 
-      await page
-        .getByPlaceholder("jessie.smith@example.com")
-        .fill(testUserEmail);
+      await page.getByRole("textbox", { name: "Email" }).fill(testUserEmail);
 
       await page.getByRole("button", { name: "Continue with email" }).click();
 
@@ -85,9 +81,7 @@ test.describe.serial(() => {
     test("can login with verification code", async ({ page }) => {
       await page.goto("/login");
 
-      await page
-        .getByPlaceholder("jessie.smith@example.com")
-        .fill(testUserEmail);
+      await page.getByRole("textbox", { name: "Email" }).fill(testUserEmail);
 
       await page.getByRole("button", { name: "Continue with email" }).click();
 
@@ -105,7 +99,7 @@ test.describe.serial(() => {
       const testDifferentCaseEmail = "Test@example.com"; // different case than the test user email
 
       await page
-        .getByPlaceholder("jessie.smith@example.com")
+        .getByRole("textbox", { name: "Email" })
         .fill(testDifferentCaseEmail);
 
       await page.getByRole("button", { name: "Continue with email" }).click();
@@ -127,9 +121,7 @@ test.describe.serial(() => {
         await page.getByRole("heading", { name: "Forgot password" }).waitFor();
 
         // Fill in email
-        await page
-          .getByPlaceholder("jessie.smith@example.com")
-          .fill(testUserEmail);
+        await page.getByRole("textbox", { name: "Email" }).fill(testUserEmail);
 
         // Submit form
         await page.getByRole("button", { name: "Send reset link" }).click();
@@ -152,7 +144,7 @@ test.describe.serial(() => {
 
         // Fill in non-existent email
         await page
-          .getByPlaceholder("jessie.smith@example.com")
+          .getByRole("textbox", { name: "Email" })
           .fill("nonexistent@example.com");
 
         // Submit form
@@ -183,9 +175,7 @@ test.describe.serial(() => {
         // Request a password reset. The account was created without a
         // password, so this doubles as the way to set one up.
         await page.goto("/forgot-password");
-        await page
-          .getByPlaceholder("jessie.smith@example.com")
-          .fill(testUserEmail);
+        await page.getByRole("textbox", { name: "Email" }).fill(testUserEmail);
         await page.getByRole("button", { name: "Send reset link" }).click();
 
         // Get the reset token from email
@@ -214,12 +204,10 @@ test.describe.serial(() => {
         await page.goto("/login");
 
         // Wait for login page to load
-        await page.getByText("Welcome").waitFor();
+        await page.getByRole("heading", { name: "Welcome" }).waitFor();
 
         // Enter email to trigger password field rendering
-        await page
-          .getByPlaceholder("jessie.smith@example.com")
-          .fill(testUserEmail);
+        await page.getByRole("textbox", { name: "Email" }).fill(testUserEmail);
         await page.getByRole("button", { name: "Continue with email" }).click();
 
         // Password field should now be visible since the reset gave the user
@@ -267,9 +255,7 @@ test.describe.serial(() => {
       test("can login with new password after reset", async ({ page }) => {
         // First, reset the password
         await page.goto("/forgot-password");
-        await page
-          .getByPlaceholder("jessie.smith@example.com")
-          .fill(testUserEmail);
+        await page.getByRole("textbox", { name: "Email" }).fill(testUserEmail);
         await page.getByRole("button", { name: "Send reset link" }).click();
 
         // Get the reset token
@@ -283,9 +269,7 @@ test.describe.serial(() => {
 
         // Now try to login with the new password
         await page.goto("/login");
-        await page
-          .getByPlaceholder("jessie.smith@example.com")
-          .fill(testUserEmail);
+        await page.getByRole("textbox", { name: "Email" }).fill(testUserEmail);
         await page.getByRole("button", { name: "Continue with email" }).click();
 
         await page.getByLabel("Password").fill(finalPassword);
@@ -298,9 +282,7 @@ test.describe.serial(() => {
       test("displays back to login link on reset page", async ({ page }) => {
         // Request a password reset to get a valid token
         await page.goto("/forgot-password");
-        await page
-          .getByPlaceholder("jessie.smith@example.com")
-          .fill(testUserEmail);
+        await page.getByRole("textbox", { name: "Email" }).fill(testUserEmail);
         await page.getByRole("button", { name: "Send reset link" }).click();
 
         const resetLink = await getPasswordResetLink(testUserEmail);
@@ -318,9 +300,7 @@ test.describe.serial(() => {
       test("prevents redirects to external sites", async ({ page }) => {
         // Request a password reset
         await page.goto("/forgot-password");
-        await page
-          .getByPlaceholder("jessie.smith@example.com")
-          .fill(testUserEmail);
+        await page.getByRole("textbox", { name: "Email" }).fill(testUserEmail);
         await page.getByRole("button", { name: "Send reset link" }).click();
 
         const resetLink = await getPasswordResetLink(testUserEmail);

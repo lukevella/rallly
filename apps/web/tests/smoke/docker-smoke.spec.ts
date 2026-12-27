@@ -16,12 +16,12 @@ test("unauthenticated visitor gets a working, hydrated login page", async ({
   // spec guards.
   await page.goto("/login");
 
-  await expect(page.getByText("Welcome")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Welcome" })).toBeVisible();
 
   // Filling the form proves client JS booted and hydrated — a crashed
   // bundle leaves the error boundary in place of the form.
   await page
-    .getByPlaceholder("jessie.smith@example.com")
+    .getByRole("textbox", { name: "Email" })
     .fill("smoke-test@example.com");
   await expect(
     page.getByRole("button", { name: "Continue with email" }),

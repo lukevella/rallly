@@ -12,7 +12,7 @@ export class LoginPage {
 
   async login({ email, password }: { email: string; password?: string }) {
     // Fill in email
-    await this.page.getByPlaceholder("jessie.smith@example.com").fill(email);
+    await this.page.getByRole("textbox", { name: "Email" }).fill(email);
 
     await this.page
       .getByRole("button", { name: "Continue with email" })
