@@ -28,6 +28,32 @@ import { deleteAccountAction, sendAccountDeletionCodeAction } from "../actions";
 
 const RESEND_COOLDOWN_SECONDS = 30;
 
+/** Resolves to true once the email is on its way; reports a failure itself. */
+function useSendCode() {
+  const { t } = useTranslation();
+  const sendCode = useSafeAction(sendAccountDeletionCodeAction);
+
+  return {
+    isPending: sendCode.isPending,
+    send: async () => {
+      try {
+        const { ok } = await sendCode.executeOrThrow();
+        if (!ok) {
+          toast.error(
+            t("sendCodeError", {
+              defaultValue: "We couldn't send the code. Please try again.",
+            }),
+          );
+        }
+        return ok;
+      } catch {
+        // useSafeAction reports the error.
+        return false;
+      }
+    },
+  };
+}
+
 function ReviewDeletionStep({
   summary,
   onCodeSent,
@@ -36,7 +62,7 @@ function ReviewDeletionStep({
   onCodeSent: () => void;
 }) {
   const user = useAuthedUser();
-  const sendCode = useSafeAction(sendAccountDeletionCodeAction);
+  const sendCode = useSendCode();
 
   return (
     <>
@@ -75,14 +101,12 @@ function ReviewDeletionStep({
         <Button
           variant="primary"
           loading={sendCode.isPending}
+          // `loading` only blocks the pointer, not a repeated Enter key.
+          disabled={sendCode.isPending}
           onClick={async () => {
-            try {
-              await sendCode.executeOrThrow();
-            } catch {
-              // useSafeAction reports the error.
-              return;
+            if (await sendCode.send()) {
+              onCodeSent();
             }
-            onCodeSent();
           }}
         >
           <Trans i18nKey="deleteAccountSendCode" defaults="Send code" />
@@ -97,7 +121,7 @@ function ConfirmDeletionStep({ onBack }: { onBack: () => void }) {
   const { t } = useTranslation();
   const codeId = React.useId();
   const resendCooldown = useCooldown(RESEND_COOLDOWN_SECONDS);
-  const sendCode = useSafeAction(sendAccountDeletionCodeAction);
+  const sendCode = useSendCode();
   const deleteAccount = useSafeAction(deleteAccountAction);
   const form = useForm({
     defaultValues: { code: "" },
@@ -110,16 +134,13 @@ function ConfirmDeletionStep({ onBack }: { onBack: () => void }) {
   });
 
   const resend = async () => {
-    try {
-      await sendCode.executeOrThrow();
-    } catch {
-      // useSafeAction reports the error.
+    if (!(await sendCode.send())) {
       return;
     }
-    form.clearErrors("code");
+    form.reset();
     resendCooldown.restart();
     toast.success(
-      t("resendCodeSuccess", { defaultValue: "We've sent the code again" }),
+      t("newCodeSent", { defaultValue: "We've sent you a new code" }),
     );
   };
 
@@ -252,6 +273,7 @@ function ConfirmDeletionStep({ onBack }: { onBack: () => void }) {
           type="submit"
           variant="destructive"
           loading={deleteAccount.isPending}
+          disabled={deleteAccount.isPending || sendCode.isPending}
         >
           <Trans i18nKey="deleteAccount" defaults="Delete account" />
         </Button>

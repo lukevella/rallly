@@ -31,40 +31,26 @@ function getCodeIdentifier({
 }
 
 /**
- * Returns the code to email. A code that still works is reused, so the user
- * can enter the one from any email they received; its wrong attempts still
- * count.
+ * Returns the code to email. Every call issues a new code and ends the
+ * previous one: reusing a code means rewriting its record, which can bring
+ * back one that was consumed in the meantime.
  */
 export const issueAccountDeletionCode = Effect.fn(
   "accountDeletion.issueAccountDeletionCode",
 )(function* ({ userId, email }: { userId: string; email: string }) {
   const identifier = getCodeIdentifier({ userId, email });
   const now = yield* Clock.currentTimeMillis;
-  const expiresAt = new Date(now + ACCOUNT_DELETION_CODE_TTL_MS);
 
-  const existing = yield* fromAuthAdapter((adapter) =>
-    adapter.findVerificationValue(identifier),
+  yield* fromAuthAdapter((adapter) =>
+    adapter.deleteVerificationByIdentifier(identifier),
   );
-
-  if (existing && existing.expiresAt.getTime() > now) {
-    yield* fromAuthAdapter((adapter) =>
-      adapter.updateVerificationByIdentifier(identifier, { expiresAt }),
-    );
-    return parseStoredCode(existing.value).code;
-  }
-
-  if (existing) {
-    yield* fromAuthAdapter((adapter) =>
-      adapter.deleteVerificationByIdentifier(identifier),
-    );
-  }
 
   const code = randomInt(1_000_000).toString().padStart(6, "0");
   yield* fromAuthAdapter((adapter) =>
     adapter.createVerificationValue({
       identifier,
       value: `${code}:0`,
-      expiresAt,
+      expiresAt: new Date(now + ACCOUNT_DELETION_CODE_TTL_MS),
     }),
   );
   return code;

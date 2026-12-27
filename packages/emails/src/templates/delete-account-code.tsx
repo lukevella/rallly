@@ -119,7 +119,7 @@ export async function sendDeleteAccountCodeEmail({
   ...rest
 }: SendArgs<DeleteAccountCodeEmailProps>) {
   const { t } = await createEmailI18n(locale);
-  await sendRenderedEmail({
+  return sendRenderedEmail({
     to,
     subject: t("deleteAccountCode_subject", {
       defaultValue: "Confirm account deletion",

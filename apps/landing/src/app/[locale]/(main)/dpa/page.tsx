@@ -288,9 +288,12 @@ export default async function DataProcessingAgreement() {
         <p>
           9.2 Deleting a poll through the Service deletes the associated
           Customer Data. Deleting an account permanently erases its data
-          immediately. On written request at the end of the provision of the
-          Service, we will delete all remaining Customer Data and confirm
-          deletion in writing, unless applicable law requires us to retain it.
+          immediately, except responses given to polls that belong to other
+          accounts, and polls that other members created in its spaces. Those
+          are deleted with the poll. On written request at the end of the
+          provision of the Service, we will delete all remaining Customer Data
+          and confirm deletion in writing, unless applicable law requires us to
+          retain it.
         </p>
         <p>
           9.3 Residual copies of deleted Customer Data in encrypted backups

@@ -9,21 +9,11 @@ const store = new Map<string, StoredValue>();
 // Better-Auth's verification store, in memory. Creating a second record for
 // an identifier fails, as the unique column does.
 const adapter = {
-  findVerificationValue: async (id: string) => store.get(id) ?? null,
   createVerificationValue: async (data: StoredValue) => {
     if (store.has(data.identifier)) {
       throw new Error("Unique constraint failed");
     }
     store.set(data.identifier, data);
-  },
-  updateVerificationByIdentifier: async (
-    id: string,
-    data: Partial<StoredValue>,
-  ) => {
-    const existing = store.get(id);
-    if (existing) {
-      store.set(id, { ...existing, ...data });
-    }
   },
   deleteVerificationByIdentifier: async (id: string) => {
     store.delete(id);
@@ -82,25 +72,30 @@ describe("account deletion code", () => {
     expect(await consume(code)).toBe("ok");
   });
 
-  it("invalidates the code on the third wrong attempt, resends included", async () => {
+  it("invalidates the code on the third wrong attempt", async () => {
     const code = await issue();
     expect(await consume(wrong(code))).toBe("invalid");
-    expect(await issue()).toBe(code);
     expect(await consume(wrong(code))).toBe("invalid");
     expect(await consume(wrong(code))).toBe("tooManyAttempts");
     expect(await consume(code)).toBe("expired");
   });
 
-  it("rejects an expired code and issues a working one after it", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    await issue();
-    vi.setSystemTime(Date.now() + ACCOUNT_DELETION_CODE_TTL_MS);
-    const next = await issue();
+  it("replaces the previous code when a new one is issued", async () => {
+    const previous = await issue();
+    let next = await issue();
+    // Two random codes can be equal.
+    while (next === previous) {
+      next = await issue();
+    }
+    expect(await consume(previous)).toBe("invalid");
     expect(await consume(next)).toBe("ok");
+  });
 
-    const stale = await issue();
+  it("rejects an expired code", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const code = await issue();
     vi.setSystemTime(Date.now() + ACCOUNT_DELETION_CODE_TTL_MS);
-    expect(await consume(stale)).toBe("expired");
+    expect(await consume(code)).toBe("expired");
   });
 
   it("does not accept a code sent to another address or account", async () => {

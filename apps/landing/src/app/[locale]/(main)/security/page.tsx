@@ -326,12 +326,14 @@ export default async function Security(props: {
           Data is retained while your account is active. You can delete polls
           and your account at any time. Deleting your account permanently erases
           your data immediately, and remaining backup copies expire on our
-          database provider&apos;s retention schedule. On the free plan, a poll
-          is deleted automatically once all its dates are more than 30 days in
-          the past and there has been no activity on it for 30 days, then
-          permanently erased 7 days later. Polls in a Pro space are kept. On
-          request, we delete an organization&apos;s data and confirm deletion in
-          writing.
+          database provider&apos;s retention schedule. Responses you gave to
+          other people&apos;s polls, including the name and email address you
+          entered, stay part of those polls until the poll is deleted. On the
+          free plan, a poll is deleted automatically once all its dates are more
+          than 30 days in the past and there has been no activity on it for 30
+          days, then permanently erased 7 days later. Polls in a Pro space are
+          kept. On request, we delete an organization&apos;s data and confirm
+          deletion in writing.
         </FaqItem>
         <FaqItem question="Do you hold SOC 2 or ISO 27001 certification?">
           Not currently. Our infrastructure providers are SOC 2 Type 2 and/or

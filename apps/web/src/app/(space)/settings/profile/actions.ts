@@ -4,7 +4,6 @@ import { subject } from "@casl/ability";
 import { sendDeleteAccountCodeEmail } from "@rallly/emails/templates/delete-account-code";
 import { Effect } from "effect";
 import { refresh } from "next/cache";
-import { after } from "next/server";
 import { getInstanceBranding } from "@/emails/branding";
 import {
   cancelUserSubscriptions,
@@ -46,14 +45,16 @@ export const sendAccountDeletionCodeAction = authActionClient
     const locale = ctx.user.locale ?? (await getLocale());
     const branding = await getInstanceBranding();
 
-    after(() =>
-      sendDeleteAccountCodeEmail({
-        to: email,
-        locale,
-        branding,
-        props: { code },
-      }),
-    );
+    // Awaited, unlike other emails: the user cannot continue without the
+    // code, so the dialog must know when it was not sent.
+    const sent = await sendDeleteAccountCodeEmail({
+      to: email,
+      locale,
+      branding,
+      props: { code },
+    });
+
+    return { ok: sent };
   });
 
 // The code proves the user can read the account's inbox: an open session
