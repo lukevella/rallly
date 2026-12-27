@@ -937,7 +937,6 @@
   "pollsDeleted": "{count, plural, one {1 poll deleted} other {# polls deleted}}",
   "pollsDeleteSpaceChanged": "You switched to another space. Nothing was deleted.",
   "pollsDeleteTooMany": "You can tick or untick up to {max, number} polls at a time. Use a search with select all instead.",
-  "pollSettingsAdvanced": "Advanced",
   "pollsFilter": "Filter",
   "pollsFilterCreatedBy": "Created by",
   "pollsFilterStatus": "Status",

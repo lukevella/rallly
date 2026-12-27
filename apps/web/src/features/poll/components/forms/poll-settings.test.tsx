@@ -76,10 +76,9 @@ describe("PollSettingsForm require email setting on a free space", () => {
     expect(billing.showPayWall).not.toHaveBeenCalled();
   });
 
-  it("marks the locked settings as Pro instead of the section", async () => {
+  it("marks the locked settings as Pro", async () => {
     const user = userEvent.setup();
     render(<TestForm />);
-    expect(screen.getByRole("group", { name: "Advanced" })).toBeInTheDocument();
     expect(
       screen.getByRole("switch", {
         name: "Hide participant list Unlock with Rallly Pro",

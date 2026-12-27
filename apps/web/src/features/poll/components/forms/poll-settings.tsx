@@ -8,8 +8,6 @@ import {
   FieldDescription,
   FieldGroup,
   FieldLabel,
-  FieldLegend,
-  FieldSet,
 } from "@rallly/ui/field";
 import { FormField } from "@rallly/ui/form";
 import {
@@ -105,7 +103,7 @@ export const PollSettingsForm = ({
           <Trans i18nKey="settings" />
         </CardTitle>
       </div>
-      <CardContent className="flex flex-col gap-6">
+      <CardContent>
         <FieldGroup variant="divided">
           {timeZoneSetting}
           <FormField
@@ -266,132 +264,118 @@ export const PollSettingsForm = ({
               );
             }}
           />
-        </FieldGroup>
-        {/* The divider sits on a wrapper because a legend cuts into its own
-          fieldset's border. */}
-        <div className="border-t pt-4">
-          <FieldSet className="gap-0">
-            <FieldLegend variant="label" className="mb-4">
-              <Trans i18nKey="pollSettingsAdvanced" defaults="Advanced" />
-            </FieldLegend>
-            <FieldGroup variant="divided">
-              <FormField
-                control={form.control}
-                name="resultsVisibility"
-                render={({ field }) => (
-                  <Field
-                    orientation="responsive"
-                    className="@md/field-group:gap-2 gap-4"
+          <FormField
+            control={form.control}
+            name="resultsVisibility"
+            render={({ field }) => (
+              <Field
+                orientation="responsive"
+                className="@md/field-group:gap-2 gap-4"
+              >
+                <SettingIcon>
+                  <BarChart2Icon />
+                </SettingIcon>
+                <FieldContent>
+                  <FieldLabel htmlFor="results-visibility">
+                    <Trans i18nKey="showResultsTitle" defaults="Show results" />
+                  </FieldLabel>
+                  <FieldDescription>
+                    <Trans
+                      i18nKey="showResultsDescription"
+                      defaults="Choose when participants can see the vote count for each option."
+                    />
+                  </FieldDescription>
+                </FieldContent>
+                <div>
+                  <Select
+                    items={resultsVisibilityLabels}
+                    value={field.value}
+                    onValueChange={(value) => {
+                      if (!value) {
+                        return;
+                      }
+                      if (value !== "always" && isFree) {
+                        showPayWall({
+                          from: "poll-settings",
+                          setting: "resultsVisibility",
+                        });
+                        return;
+                      }
+                      field.onChange(value);
+                      posthog?.capture(
+                        "poll_settings:results_visibility_change",
+                        { results_visibility: value },
+                      );
+                    }}
                   >
-                    <SettingIcon>
-                      <BarChart2Icon />
-                    </SettingIcon>
-                    <FieldContent>
-                      <FieldLabel htmlFor="results-visibility">
-                        <Trans
-                          i18nKey="showResultsTitle"
-                          defaults="Show results"
-                        />
-                      </FieldLabel>
-                      <FieldDescription>
-                        <Trans
-                          i18nKey="showResultsDescription"
-                          defaults="Choose when participants can see the vote count for each option."
-                        />
-                      </FieldDescription>
-                    </FieldContent>
-                    <div>
-                      <Select
-                        items={resultsVisibilityLabels}
-                        value={field.value}
-                        onValueChange={(value) => {
-                          if (!value) {
-                            return;
-                          }
-                          if (value !== "always" && isFree) {
-                            showPayWall({
-                              from: "poll-settings",
-                              setting: "resultsVisibility",
-                            });
-                            return;
-                          }
-                          field.onChange(value);
-                          posthog?.capture(
-                            "poll_settings:results_visibility_change",
-                            { results_visibility: value },
-                          );
-                        }}
-                      >
-                        <SelectTrigger id="results-visibility">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="always">
-                            {resultsVisibilityLabels.always}
-                          </SelectItem>
-                          <SelectItem value="afterResponse">
-                            <span className="flex items-center gap-2">
-                              {resultsVisibilityLabels.afterResponse}
-                              {isFree ? <ProBadge /> : null}
-                            </span>
-                          </SelectItem>
-                          <SelectItem value="never">
-                            <span className="flex items-center gap-2">
-                              {resultsVisibilityLabels.never}
-                              {isFree ? <ProBadge /> : null}
-                            </span>
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </Field>
-                )}
-              />
-              {resultsNeverShown ? null : (
-                <FormField
-                  control={form.control}
-                  name="hideParticipants"
-                  render={({ field }) => (
-                    <Field orientation="horizontal">
-                      <SettingIcon>
-                        <VenetianMaskIcon />
-                      </SettingIcon>
-                      <FieldContent>
-                        <FieldLabel htmlFor="hide-participants">
-                          <Trans
-                            i18nKey="hideParticipantsTitle"
-                            defaults="Hide participant list"
-                          />
+                    <SelectTrigger id="results-visibility">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="always">
+                        {resultsVisibilityLabels.always}
+                      </SelectItem>
+                      <SelectItem value="afterResponse">
+                        <span className="flex items-center gap-2">
+                          {resultsVisibilityLabels.afterResponse}
                           {isFree ? <ProBadge /> : null}
-                        </FieldLabel>
-                        <FieldDescription>
-                          <Trans
-                            i18nKey="hideParticipantsDescription"
-                            defaults="Participants can't see who else is taking part."
-                          />
-                        </FieldDescription>
-                      </FieldContent>
-                      <Switch
-                        id="hide-participants"
-                        checked={!!field.value}
-                        onCheckedChange={(checked) => {
-                          if (checked && isFree) {
-                            showPayWall({
-                              from: "poll-settings",
-                              setting: "hideParticipants",
-                            });
-                          } else {
-                            field.onChange(checked);
-                          }
-                        }}
+                        </span>
+                      </SelectItem>
+                      <SelectItem value="never">
+                        <span className="flex items-center gap-2">
+                          {resultsVisibilityLabels.never}
+                          {isFree ? <ProBadge /> : null}
+                        </span>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </Field>
+            )}
+          />
+          {resultsNeverShown ? null : (
+            <FormField
+              control={form.control}
+              name="hideParticipants"
+              render={({ field }) => (
+                <Field orientation="horizontal">
+                  <SettingIcon>
+                    <VenetianMaskIcon />
+                  </SettingIcon>
+                  <FieldContent>
+                    <FieldLabel htmlFor="hide-participants">
+                      <Trans
+                        i18nKey="hideParticipantsTitle"
+                        defaults="Hide participant list"
                       />
-                    </Field>
-                  )}
-                />
+                      {isFree ? <ProBadge /> : null}
+                    </FieldLabel>
+                    <FieldDescription>
+                      <Trans
+                        i18nKey="hideParticipantsDescription"
+                        defaults="Participants can't see who else is taking part."
+                      />
+                    </FieldDescription>
+                  </FieldContent>
+                  <Switch
+                    id="hide-participants"
+                    checked={!!field.value}
+                    onCheckedChange={(checked) => {
+                      if (checked && isFree) {
+                        showPayWall({
+                          from: "poll-settings",
+                          setting: "hideParticipants",
+                        });
+                      } else {
+                        field.onChange(checked);
+                      }
+                    }}
+                  />
+                </Field>
               )}
-            </FieldGroup>
-          </FieldSet>
-        </div>
+            />
+          )}
+        </FieldGroup>
       </CardContent>
       {children}
     </Card>
