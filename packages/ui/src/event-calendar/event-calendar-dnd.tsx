@@ -731,7 +731,8 @@ function beginGesture<TData>(config: BeginGestureConfig<TData>) {
     if (kind === "create") {
       const draft = state.slotDraft;
       internals.setSlotDraft(null);
-      if (draft) {
+      // The range may have become unavailable since the last move.
+      if (draft && (settings.canSelectSlot?.(draft) ?? true)) {
         api.select({
           slot: { start: draft.start, end: draft.end, allDay: draft.allDay },
         });

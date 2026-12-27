@@ -20,7 +20,10 @@ beforeAll(() => {
 
 const hour = (h: number) => h * 60;
 
-const renderDay = () => {
+const renderDay = (
+  canSelectSlot: (slot: { start: Date }) => boolean = ({ start }) =>
+    start >= new Date("2026-11-04T10:00:00Z"),
+) => {
   const onSelectSlot = vi.fn();
   const { container } = render(
     <EventCalendar
@@ -29,7 +32,7 @@ const renderDay = () => {
       defaultView="day"
       views={["day"]}
       timeZone="UTC"
-      canSelectSlot={({ start }) => start >= new Date("2026-11-04T10:00:00Z")}
+      canSelectSlot={canSelectSlot}
       onSelectSlot={onSelectSlot}
     >
       <EventCalendarContent components={{ day: EventCalendarDayView }} />
@@ -72,5 +75,18 @@ describe("slot selection", () => {
     expect(onSelectSlot.mock.calls[0][0].start).toEqual(
       new Date("2026-11-04T11:00:00Z"),
     );
+    expect(onSelectSlot.mock.calls[0][0].end).toEqual(
+      new Date("2026-11-04T12:15:00Z"),
+    );
+  });
+
+  it("selects nothing when the range is refused by the time of release", () => {
+    let allowed = true;
+    const { column, onSelectSlot } = renderDay(() => allowed);
+    press(column, hour(12));
+    dragTo(hour(11));
+    allowed = false;
+    release(hour(11));
+    expect(onSelectSlot).not.toHaveBeenCalled();
   });
 });

@@ -49,6 +49,10 @@ const WeekViewNoAllDay = () => <EventCalendarWeekView showAllDay={false} />;
 const DayViewNoAllDay = () => <EventCalendarDayView showAllDay={false} />;
 const VIEW_COMPONENTS = { week: WeekViewNoAllDay, day: DayViewNoAllDay };
 
+// The date picker works in local dates; the grid in floating UTC ones.
+const floatingToLocalDay = (date: Date) =>
+  new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+
 function CalendarToolbar({
   now,
   earliestOption,
@@ -63,6 +67,9 @@ function CalendarToolbar({
     useEventCalendarNavigation();
   const { formatDateTime, formatDateTimeRange } = useDateTime();
   const { start } = activeRange;
+  // An edited poll can hold past options, which must stay reachable.
+  const earliest =
+    earliestOption && earliestOption < now ? earliestOption : now;
   const lastDay = new Date(activeRange.end.getTime() - 1);
   const getLabel = () => {
     // The day view on phones names its one day.
@@ -82,14 +89,9 @@ function CalendarToolbar({
   return (
     <DateNavigationToolbar
       label={getLabel()}
-      // The picker works in local dates; the grid in floating UTC ones.
-      date={
-        new Date(
-          start.getUTCFullYear(),
-          start.getUTCMonth(),
-          start.getUTCDate(),
-        )
-      }
+      date={floatingToLocalDay(start)}
+      today={floatingToLocalDay(now)}
+      minDate={floatingToLocalDay(earliest)}
       onSelectDate={(day) =>
         onNavigate(
           new Date(
@@ -101,8 +103,7 @@ function CalendarToolbar({
       onNext={next}
       onToday={today}
       showToday={!isToday}
-      // An edited poll can hold past options, which must stay reachable.
-      canGoBack={start > now || (!!earliestOption && earliestOption < start)}
+      canGoBack={earliest < start}
     />
   );
 }
@@ -140,12 +141,30 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
   // A slot starting in the hour the poll's clocks skip when they spring
   // forward would silently shift on save, so it can't be picked. The skipped
   // hour is drawn as a disabled band that takes the pointer itself.
-  // Past times, those above the grid's now line, can't be picked either.
+  const startExists = (option: TimeOption) =>
+    !pollTimeZone || startExistsIn(option, pollTimeZone);
+  // Past times can't be picked either. With a zone they're compared as
+  // instants, because an hour the clocks repeat saves as its first occurrence.
+  const isPast = (option: TimeOption) => {
+    const start = floatingToDate(option.start);
+    return pollTimeZone
+      ? floatingToInstant(start, pollTimeZone) < new Date()
+      : start < getNow();
+  };
   const isAvailable = (option: TimeOption) =>
-    floatingToDate(option.start) >= getNow() &&
-    (!pollTimeZone || startExistsIn(option, pollTimeZone));
+    startExists(option) && !isPast(option);
   const isAvailableSlot = (start: Date, end: Date) =>
     isAvailable(slotToTimeOption(start, end));
+
+  // Resizing the end of an option that has started leaves its start alone.
+  const canUpdate = ({
+    occurrence,
+    start,
+    end,
+  }: EventCalendarProposedUpdate) =>
+    occurrence?.start.getTime() === start.getTime()
+      ? startExists(slotToTimeOption(start, end))
+      : isAvailableSlot(start, end);
 
   const apiRef = React.useRef<EventCalendarApi | null>(null);
   const hasScrolledRef = React.useRef(false);
@@ -269,7 +288,7 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
   const handleEventUpdate = (
     update: EventCalendarProposedUpdate,
   ): EventCalendarUpdateResult => {
-    if (!update.occurrence) {
+    if (!update.occurrence || !canUpdate(update)) {
       return false;
     }
     const oldOption = slotToTimeOption(
@@ -277,9 +296,6 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
       update.occurrence.end,
     );
     const newOption = slotToTimeOption(update.start, update.end);
-    if (!isAvailable(newOption)) {
-      return false;
-    }
 
     const duplicatesAnother = options.some(
       (option) =>
@@ -327,7 +343,7 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
         canSelectSlot={(slot) =>
           slot.allDay || isAvailableSlot(slot.start, slot.end)
         }
-        canDropEvent={(update) => isAvailableSlot(update.start, update.end)}
+        canDropEvent={canUpdate}
         weekStartsOn={weekStart as 0 | 1 | 2 | 3 | 4 | 5 | 6}
         slotDuration={15}
         snapDuration={30}

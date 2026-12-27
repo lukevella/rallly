@@ -18,6 +18,10 @@ export interface DateNavigationToolbarProps {
   label: string;
   /** The day the view is showing, as a local date, for the date picker. */
   date: Date;
+  /** Today, as a local date, for the date picker. */
+  today: Date;
+  /** The first day the date picker offers, as a local date. */
+  minDate: Date;
   /** Shows the view holding this local date. */
   onSelectDate: (date: Date) => void;
   onPrevious: () => void;
@@ -29,16 +33,13 @@ export interface DateNavigationToolbarProps {
   canGoBack?: boolean;
 }
 
-const startOfToday = () => {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-};
-
 const DateNavigationToolbar: React.FunctionComponent<
   DateNavigationToolbarProps
 > = ({
   label,
   date,
+  today,
+  minDate,
   onSelectDate,
   onPrevious,
   onToday,
@@ -72,7 +73,8 @@ const DateNavigationToolbar: React.FunctionComponent<
             selected={date}
             defaultMonth={date}
             weekStartsOn={weekStart as 0 | 1 | 2 | 3 | 4 | 5 | 6}
-            disabled={{ before: startOfToday() }}
+            today={today}
+            disabled={{ before: minDate }}
             formatters={{
               // The picker's dates are local midnights, so they're read in
               // the device's zone.

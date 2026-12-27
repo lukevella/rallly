@@ -7,7 +7,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { act, fireEvent, render, screen } from "@/test/test-utils";
+import { act, fireEvent, render, screen, within } from "@/test/test-utils";
 import type { DateTimePickerProps } from "./types";
 import WeekCalendar from "./week-calendar";
 
@@ -20,16 +20,16 @@ const props: DateTimePickerProps = {
   duration: 60,
 } as unknown as DateTimePickerProps;
 
-describe("WeekCalendar toolbar title", () => {
-  beforeAll(() => {
-    Element.prototype.scrollTo = () => {};
-    globalThis.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    };
-  });
+beforeAll(() => {
+  Element.prototype.scrollTo = () => {};
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+});
 
+describe("WeekCalendar toolbar title", () => {
   it("shows the month of the visible week", () => {
     render(<WeekCalendar {...props} />);
     expect(screen.getByRole("button", { name: "Dec 2026" })).toBeDefined();
@@ -163,5 +163,106 @@ describe("WeekCalendar clock", () => {
       vi.advanceTimersByTime(60 * 60 * 1000);
     });
     expect(shadedHours("2026-12-16")).toBe("19");
+  });
+
+  it("refuses a repeated time whose first occurrence has passed", () => {
+    // New York reads 01:15 for the second time. 01:30 saves as its first
+    // occurrence, 45 minutes ago.
+    vi.setSystemTime(new Date("2026-11-01T06:15:00Z"));
+    const onChange = vi.fn();
+    render(
+      <WeekCalendar
+        {...props}
+        date={new Date("2026-11-01T12:00:00Z")}
+        timeZone="America/New_York"
+        onChange={onChange}
+      />,
+    );
+    clickHour("2026-11-01", 1.5);
+    expect(onChange).not.toHaveBeenCalled();
+    clickHour("2026-11-01", 2);
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  const openPicker = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Dec 2026" }));
+  const pickerDay = (name: RegExp) =>
+    within(screen.getByRole("dialog")).getByRole("button", { name });
+
+  it("starts the date picker at the poll's today", () => {
+    // Still December 19 in Los Angeles.
+    vi.setSystemTime(new Date("2026-12-20T01:00:00Z"));
+    render(<WeekCalendar {...props} timeZone="America/Los_Angeles" />);
+    openPicker();
+    expect(pickerDay(/December 18th/)).toHaveProperty("disabled", true);
+    expect(pickerDay(/December 19th/)).toHaveProperty("disabled", false);
+  });
+
+  it("lets the date picker reach an existing past option", () => {
+    render(
+      <WeekCalendar
+        {...props}
+        options={[
+          {
+            type: "timeSlot",
+            start: "2026-12-08T10:00:00",
+            end: "2026-12-08T11:00:00",
+          },
+        ]}
+      />,
+    );
+    openPicker();
+    expect(pickerDay(/December 7th/)).toHaveProperty("disabled", true);
+    expect(pickerDay(/December 8th/)).toHaveProperty("disabled", false);
+  });
+
+  describe("resizing an option that has started", () => {
+    const resize = (edge: "start" | "end", from: number, to: number) => {
+      const onChange = vi.fn();
+      render(
+        <WeekCalendar
+          {...props}
+          options={[
+            {
+              type: "timeSlot",
+              start: "2026-12-16T16:00:00",
+              end: "2026-12-16T19:00:00",
+            },
+          ]}
+          onChange={onChange}
+        />,
+      );
+      const handle = column("2026-12-16").querySelector(
+        `[data-slot="event-calendar-resize-handle"][data-edge="${edge}"]`,
+      );
+      if (!handle) {
+        throw new Error(`No ${edge} handle`);
+      }
+      // jsdom has no PointerEvent, so fireEvent.pointer* would drop the
+      // coordinates.
+      const pointer = (type: string, hour: number) =>
+        new MouseEvent(type, {
+          bubbles: true,
+          clientX: 50,
+          clientY: hour * 60,
+        });
+      fireEvent(handle, pointer("pointerdown", from));
+      fireEvent(window, pointer("pointermove", to));
+      fireEvent(window, pointer("pointerup", to));
+      return onChange;
+    };
+
+    it("moves the end", () => {
+      expect(resize("end", 19, 20)).toHaveBeenCalledWith([
+        expect.objectContaining({
+          start: "2026-12-16T16:00:00",
+          end: "2026-12-16T20:00:00",
+        }),
+      ]);
+    });
+
+    it("refuses another past start", () => {
+      expect(resize("start", 16, 17)).not.toHaveBeenCalled();
+    });
   });
 });
