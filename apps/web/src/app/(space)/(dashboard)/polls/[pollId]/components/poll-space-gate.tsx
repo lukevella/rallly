@@ -21,9 +21,7 @@ export function PollSpaceGate({
   /** Shown while the change is in flight: the tab's skeleton. */
   children: React.ReactNode;
 }) {
-  const switchSpace = useSafeAction(setActiveSpaceAction, {
-    invalidates: ["eventTypes"],
-  });
+  const switchSpace = useSafeAction(setActiveSpaceAction);
   const adoptPolls = useSafeAction(adoptOrphanedPollsAction, {
     invalidates: ["search", "polls.invites.suggestions"],
   });

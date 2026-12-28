@@ -36,9 +36,7 @@ export function SpacesList({ spaces, currentUserId }: SpacesListProps) {
   const leaveSpaceDialog = useDialog();
   const [selectedSpace, setSelectedSpace] = useState<SpaceDTO | null>(null);
 
-  const leaveSpace = useSafeAction(leaveSpaceAction, {
-    invalidates: ["eventTypes"],
-  });
+  const leaveSpace = useSafeAction(leaveSpaceAction);
 
   // Rejects when the action fails, so the dialog keeps what was typed.
   const leave = async (spaceId: string) => {

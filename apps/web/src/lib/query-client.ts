@@ -24,7 +24,6 @@ export function clearBrowserQueryCache() {
 // The client queries a write can name, as tRPC paths. A router path covers
 // every query under it. Add an entry when a component starts to use a new one.
 export type ClientQuery =
-  | "eventTypes"
   | "polls.invites"
   | "polls.invites.suggestions"
   | "search";

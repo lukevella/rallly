@@ -243,7 +243,7 @@ export function RemoveMemberDialog({
   const [recipientId, setRecipientId] = React.useState(defaultRecipientId);
 
   const removeMember = useSafeAction(removeMemberAction, {
-    invalidates: ["search", "eventTypes", "polls.invites.suggestions"],
+    invalidates: ["search", "polls.invites.suggestions"],
   });
   const removedMessage = t("removeMemberSuccess", {
     defaultValue: "Member removed successfully",

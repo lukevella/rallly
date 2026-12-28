@@ -1,6 +1,7 @@
 "use server";
 
 import { Effect } from "effect";
+import { refresh } from "next/cache";
 import * as z from "zod";
 import { isEventTypesEnabled } from "@/features/event-types/constants";
 import {
@@ -62,6 +63,8 @@ export const createEventTypeAction = authActionClient
         input: parsedInput,
       }),
     );
+
+    refresh();
   });
 
 export const updateEventTypeAction = authActionClient
@@ -75,6 +78,8 @@ export const updateEventTypeAction = authActionClient
         Effect.catchTag("EventTypeNotFoundError", notFound),
       ),
     );
+
+    refresh();
   });
 
 export const deleteEventTypeAction = authActionClient
@@ -89,4 +94,6 @@ export const deleteEventTypeAction = authActionClient
         id: parsedInput.id,
       }).pipe(Effect.catchTag("EventTypeNotFoundError", notFound)),
     );
+
+    refresh();
   });
