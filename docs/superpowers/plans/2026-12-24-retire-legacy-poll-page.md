@@ -187,7 +187,7 @@ The legacy page still works in this task, so each spec must pass before and afte
 - [ ] **Step 1: Delete and trim** the files above.
 - [ ] **Step 2: Remove `biome.json` allowlist entries** that name a deleted file.
 - [ ] **Step 3: Run `pnpm i18n:scan`.** If it leaves keys with no use, leave them and say so in the final report.
-- [ ] **Step 4: Run all checks.** `pnpm check && pnpm lint && pnpm type-check && pnpm check:structure && pnpm check:classes && pnpm check:locales && pnpm test:unit`. Expected: every command exits 0.
+- [ ] **Step 4: Run all checks.** `pnpm check && pnpm type-check && pnpm check:structure && pnpm check:classes && pnpm check:locales && pnpm test:unit`. Expected: every command exits 0.
 - [ ] **Step 5: Search for leftovers.** `grep -rniE "legacy (admin|poll) page|from=admin" apps/web/src apps/web/tests` from the repository root. Expected: no output.
 - [ ] **Step 6: Run the full Playwright suite.** Expected: PASS.
 - [ ] **Step 7: Check in a browser.** At 1280px and 375px, open the poll created dialog, the invite bar, the login page and the edit page. Save screenshots for the pull request.

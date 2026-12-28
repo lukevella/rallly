@@ -16,8 +16,7 @@
  *   utility prefix (`gap-${n}`), which catches helpers whose result reaches a
  *   class position in another file.
  *
- * No rule in Biome or @shadcn/lint covers this: `require-static-classes` only
- * reads design system components, and reports complete imported constants.
+ * No rule in Biome covers this.
  */
 import fs from "node:fs";
 import path from "node:path";
