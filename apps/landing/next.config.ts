@@ -9,6 +9,9 @@ const withBundleAnalyzer = createBundleAnalyzer({
 
 const appBaseUrl = process.env.NEXT_PUBLIC_APP_BASE_URL;
 
+// Where invite pages are fetched from when this site serves them itself.
+const shareOriginUrl = process.env.SHARE_ORIGIN_URL;
+
 function createAppUrl(subpath: string) {
   const url = new URL(subpath, appBaseUrl);
   return url.href;
@@ -65,6 +68,24 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  async rewrites() {
+    if (!shareOriginUrl) return [];
+    const { origin } = new URL(shareOriginUrl);
+    const toShareOrigin = (source: string) => ({
+      source,
+      destination: `${origin}${source}`,
+    });
+    return {
+      beforeFiles: [
+        toShareOrigin("/invite/:path*"),
+        // Sentry's tunnelRoute in the web app's next.config.ts
+        toShareOrigin("/z1tk88rw"),
+      ],
+      // After this app's own API routes, so those keep working.
+      afterFiles: [toShareOrigin("/api/:path*")],
+      fallback: [],
+    };
+  },
   async redirects() {
     return [
       // RFC 9116 legacy location
@@ -91,8 +112,15 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/invite/:path*",
+        // Redirects run before rewrites, so invite pages are only served here
+        // to browsers with this cookie while we test in production.
+        missing: shareOriginUrl
+          ? [{ type: "cookie", key: "serve-invites", value: "1" }]
+          : undefined,
         destination: createAppUrl("/invite/:path*"),
-        permanent: true,
+        // Browsers cache permanent redirects, and would keep leaving this
+        // site after it starts serving invite pages.
+        permanent: false,
       },
       {
         source: "/e/:path*",
