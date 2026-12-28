@@ -20,13 +20,13 @@
     "@rallly/utils": "workspace:*",
     "@react-email/components": "^1.0.12",
     "@react-email/render": "^2.0.9",
-    "i18next": "^26.3.4",
+    "i18next": "^26.7.2",
     "i18next-icu": "^2.4.3",
     "i18next-resources-to-backend": "^1.2.1",
     "nodemailer": "^10.2.0",
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "react-i18next": "^17.0.8"
+    "react-i18next": "^17.1.13"
   },
   "devDependencies": {
     "@rallly/tailwind-config": "workspace:*",

@@ -231,7 +231,7 @@ importers:
         version: 7.8.0
       '@prisma/client':
         specifier: ^7.8.0
-        version: 7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(typescript@6.0.3)
+        version: 7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(typescript@7.1.2)
       '@rallly/billing':
         specifier: workspace:*
         version: link:../../packages/billing
@@ -255,7 +255,7 @@ importers:
         version: link:../../packages/utils
       '@svgr/webpack':
         specifier: ^8.1.0
-        version: 8.1.0(supports-color@8.1.1)(typescript@6.0.3)
+        version: 8.1.0(supports-color@8.1.1)(typescript@7.1.2)
       '@vercel/analytics':
         specifier: ^1.5.0
         version: 1.6.1(next@16.5.3(patch_hash=94ac8d07fcf1fdea852381cc4bb28ae38e3d6e1cd789f39abc77a32f2c6fc416)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(react@19.2.6)
@@ -269,8 +269,8 @@ importers:
         specifier: ^4.0.3
         version: 4.0.3
       i18next:
-        specifier: ^26.3.4
-        version: 26.3.4(typescript@6.0.3)
+        specifier: ^26.7.2
+        version: 26.7.2(typescript@7.1.2)
       i18next-icu:
         specifier: ^2.4.3
         version: 2.4.3(intl-messageformat@10.7.18)
@@ -311,8 +311,8 @@ importers:
         specifier: 19.2.6
         version: 19.2.6(react@19.2.6)
       react-i18next:
-        specifier: ^17.0.8
-        version: 17.0.8(i18next@26.3.4(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+        specifier: ^17.1.13
+        version: 17.1.13(i18next@26.7.2(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
       react-use:
         specifier: ^17.6.0
         version: 17.6.0(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -346,7 +346,7 @@ importers:
         version: 7.0.3
       i18next-cli:
         specifier: ^1.58.1
-        version: 1.58.1(@swc/helpers@0.5.24)(@types/node@24.10.11)(i18next@26.3.4(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(typescript@6.0.3)
+        version: 1.58.1(@swc/helpers@0.5.24)(@types/node@24.10.11)(i18next@26.7.2(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(typescript@7.1.2)
       vitest:
         specifier: ^4.1.11
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.10.11)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.3.5(@types/node@24.10.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.1))
@@ -513,8 +513,8 @@ importers:
         specifier: ^0.2.1
         version: 0.2.3(hono@4.13.26)
       i18next:
-        specifier: ^26.3.4
-        version: 26.3.4(typescript@7.1.2)
+        specifier: ^26.7.2
+        version: 26.7.2(typescript@7.1.2)
       i18next-icu:
         specifier: ^2.4.3
         version: 2.4.3(intl-messageformat@10.7.18)
@@ -573,8 +573,8 @@ importers:
         specifier: ^3.0.0
         version: 3.0.0(react-hook-form@7.71.1(react@19.2.6))(react@19.2.6)
       react-i18next:
-        specifier: ^17.0.8
-        version: 17.0.8(i18next@26.3.4(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
+        specifier: ^17.1.13
+        version: 17.1.13(i18next@26.7.2(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
       react-image-crop:
         specifier: ^11.0.10
         version: 11.0.10(react@19.2.6)
@@ -659,7 +659,7 @@ importers:
         version: 17.2.4
       i18next-cli:
         specifier: ^1.58.1
-        version: 1.58.1(@swc/helpers@0.5.24)(@types/node@24.10.11)(i18next@26.3.4(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(typescript@7.1.2)
+        version: 1.58.1(@swc/helpers@0.5.24)(@types/node@24.10.11)(i18next@26.7.2(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(typescript@7.1.2)
       jsdom:
         specifier: ^26.1.0
         version: 26.1.0(supports-color@8.1.1)
@@ -741,8 +741,8 @@ importers:
         specifier: ^2.0.9
         version: 2.0.9(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       i18next:
-        specifier: ^26.3.4
-        version: 26.3.4(typescript@6.0.3)
+        specifier: ^26.7.2
+        version: 26.7.2(typescript@7.1.2)
       i18next-icu:
         specifier: ^2.4.3
         version: 2.4.3(intl-messageformat@10.7.18)
@@ -759,8 +759,8 @@ importers:
         specifier: 19.2.6
         version: 19.2.6(react@19.2.6)
       react-i18next:
-        specifier: ^17.0.8
-        version: 17.0.8(i18next@26.3.4(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+        specifier: ^17.1.13
+        version: 17.1.13(i18next@26.7.2(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
     devDependencies:
       '@rallly/tailwind-config':
         specifier: workspace:*
@@ -782,7 +782,7 @@ importers:
         version: 5.1.3(supports-color@8.1.1)(vite@7.3.7(@types/node@24.19.2)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.1))
       i18next-cli:
         specifier: ^1.58.1
-        version: 1.58.1(@swc/helpers@0.5.24)(@types/node@24.19.2)(i18next@26.3.4(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(typescript@6.0.3)
+        version: 1.58.1(@swc/helpers@0.5.24)(@types/node@24.19.2)(i18next@26.7.2(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(typescript@7.1.2)
       jsdom:
         specifier: ^26.1.0
         version: 26.1.0(supports-color@8.1.1)
@@ -1858,10 +1858,6 @@ packages:
 
   '@babel/runtime@7.29.10':
     resolution: {integrity: sha512-NpugTzbKgGrNe45Ui32cN8vCFFMxVtP/9rtfwv0nP5FRDAjvYBxJcLVpYA9mr1jxP6cnIT7x9LUzuDTbWYYNRA==}
-    engines: {node: '>=6.9.0'}
-
-  '@babel/runtime@7.29.7':
-    resolution: {integrity: sha512-Nq8OhGWiZIZGV6hLHoyAKLLcJihP/xFeBMGJoUrxTX2psI8dCifzLhZISFb+VWS3wFMRDmCGw5R+dOySCqPLhw==}
     engines: {node: '>=6.9.0'}
 
   '@babel/template@7.28.6':
@@ -6317,8 +6313,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@typescript/vfs@1.6.2':
-    resolution: {integrity: sha512-hoBwJwcbKHmvd2QVebiytN1aELvpk9B74B4L1mFm/XT1Q/VOYAWl2vQ9AWRFtQq8zmz6enTpfTV8WRc4ATjW/g==}
+  '@typescript/vfs@1.6.6':
+    resolution: {integrity: sha512-gXw0+tpchiQUjTcbnNIPnyLFIhbwJ7M1VaxLQ1vXhjQxtTBK3sdDLY1ih0jxCu1I5K3V0dDxq8CkVZtIMspC3A==}
     peerDependencies:
       typescript: '*'
 
@@ -8409,8 +8405,8 @@ packages:
   html-escaper@2.0.2:
     resolution: {integrity: sha512-H2iMtd0I4Mt5eYiapRdIDjp+XzelXQ0tFE4JS7YFwFevXXMmOp9myNrUvCg0D6ws8iqkRPBfKHgbwig1SmlLfg==}
 
-  html-parse-stringify@3.0.1:
-    resolution: {integrity: sha512-KknJ50kTInJ7qIScF3jeaFRpMpE8/lfiTdzf/twXyPBLAGrLRTmkz3AdTnKeh40X8k9L2fdYwEp/42WGXIRGcg==}
+  html-parse-stringify@4.0.1:
+    resolution: {integrity: sha512-0zHsZJrK7S3K2aucXWL6ycoYJ/iNtIcFHC/nYQgFklPtrv5LpJctIiSCroWZWeuoXvuyFdzp6KzjJQ+OT5MfFw==}
 
   html-to-text@9.0.5:
     resolution: {integrity: sha512-qY60FjREgVZL03vJU6IfMV4GDjGBIoOyvuFdpBDIX9yTlDw0TjxVBQp+P8NvpdIXNJvfWBTNul7fsAQJq2FNpg==}
@@ -8490,10 +8486,10 @@ packages:
   i18next-resources-to-backend@1.2.1:
     resolution: {integrity: sha512-okHbVA+HZ7n1/76MsfhPqDou0fptl2dAlhRDu2ideXloRRduzHsqDOznJBef+R3DFZnbvWoBW+KxJ7fnFjd6Yw==}
 
-  i18next@26.3.4:
-    resolution: {integrity: sha512-pa7m0d7pBDqGHZxljT+WPFeyFgQ7P7SciPPo1tTqYuO0z4sqADYhwnBESmmGp/wEof1inwdls/k8ZgTg8rxFHA==}
+  i18next@26.7.2:
+    resolution: {integrity: sha512-RsOY3BeaCDdkk52NeJSFAXELQ2rQXBO/tOub6L8ue2ICPfR/FRDWDOfEDg4xMPd1SqO5goVYQ6i72qWEUB/PPw==}
     peerDependencies:
-      typescript: ^5 || ^6
+      typescript: ^5 || ^6 || ^7
     peerDependenciesMeta:
       typescript:
         optional: true
@@ -10498,14 +10494,14 @@ packages:
     peerDependencies:
       react: ^16.8.0 || ^17 || ^18 || ^19
 
-  react-i18next@17.0.8:
-    resolution: {integrity: sha512-0ooKbGLU8JXhe1zwpQUWIeXSgLPOfwJmgheWRIUpcoA0CpyabpGhayjdG+/eA5esC1AQ8h2jWpXjJfzQzeDOCw==}
+  react-i18next@17.1.13:
+    resolution: {integrity: sha512-ZxhOSlyKSKPtbUNPLwYMmE3w3bhoc0jaZJZ6bc7wGOT6cLbrbs//6m01HxCLtFdSjHvFpwFwoPhxxzIlHSs9cw==}
     peerDependencies:
       i18next: '>= 26.2.0'
       react: '>= 16.8.0'
       react-dom: '*'
       react-native: '*'
-      typescript: ^5 || ^6
+      typescript: ^5 || ^6 || ^7
     peerDependenciesMeta:
       react-dom:
         optional: true
@@ -11552,13 +11548,13 @@ packages:
     resolution: {integrity: sha512-3GJYwig8ygEI89oaOZdduJX8/aw6O9eRPYHoIt6T3FZl9hkKjiyIspufJoVgqXihPoJu8M5CSV0DlZvzfohBCw==}
     hasBin: true
 
-  twoslash-protocol@0.3.6:
-    resolution: {integrity: sha512-FHGsJ9Q+EsNr5bEbgG3hnbkvEBdW5STgPU824AHUjB4kw0Dn4p8tABT7Ncg1Ie6V0+mDg3Qpy41VafZXcQhWMA==}
+  twoslash-protocol@0.3.10:
+    resolution: {integrity: sha512-kf6RxFndjNn/c6nTsvlb2S/1u9I1CbNaMBdGitxuxuH0eiMxbKXjfr+OTxV5RYtXHfsd3btz03jD7HjqSYarew==}
 
-  twoslash@0.3.6:
-    resolution: {integrity: sha512-VuI5OKl+MaUO9UIW3rXKoPgHI3X40ZgB/j12VY6h98Ae1mCBihjPvhOPeJWlxCYcmSbmeZt5ZKkK0dsVtp+6pA==}
+  twoslash@0.3.10:
+    resolution: {integrity: sha512-I+aVlvFe9WmiJnO19OIJ//1siPGUaepNZ896J6MfyradFU+BEiKTrdAt3R76w9kMb6M6FYqfGY88toegz/mtog==}
     peerDependencies:
-      typescript: ^5.5.0
+      typescript: ^5.5.0 || ^6.0.0 || ^7.0.0
 
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
@@ -11606,11 +11602,6 @@ packages:
 
   typed-query-selector@2.12.2:
     resolution: {integrity: sha512-EOPFbyIub4ngnEdqi2yOcNeDLaX/0jcE1JoAXQDDMIthap7FoN795lc/SHfIq2d416VufXpM8z/lD+WRm2gfOQ==}
-
-  typescript@6.0.3:
-    resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
-    engines: {node: '>=14.17'}
-    hasBin: true
 
   typescript@7.1.2:
     resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
@@ -11945,10 +11936,6 @@ packages:
         optional: true
       jsdom:
         optional: true
-
-  void-elements@3.1.0:
-    resolution: {integrity: sha512-Dhxzh5HZuiHQhbvTW9AMetFfBHDMYpo23Uo9btPXgdYP+3T5S+p+jgNy7spra+veYhBP2dCSgxR/i2Y02h5/6w==}
-    engines: {node: '>=0.10.0'}
 
   w3c-keyname@2.2.8:
     resolution: {integrity: sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ==}
@@ -13292,8 +13279,6 @@ snapshots:
   '@babel/runtime@7.28.6': {}
 
   '@babel/runtime@7.29.10': {}
-
-  '@babel/runtime@7.29.7': {}
 
   '@babel/template@7.28.6':
     dependencies:
@@ -14837,7 +14822,7 @@ snapshots:
       remark-math: 6.0.0(supports-color@8.1.1)
       remark-smartypants: 3.0.2
       shiki: 3.23.0
-      twoslash: 0.3.6(supports-color@8.1.1)(typescript@7.1.2)
+      twoslash: 0.3.10(supports-color@8.1.1)(typescript@7.1.2)
       unified: 11.0.5
       unist-util-visit: 5.0.0
     transitivePeerDependencies:
@@ -15331,13 +15316,6 @@ snapshots:
 
   '@prisma/client-runtime-utils@7.8.0': {}
 
-  '@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(typescript@6.0.3)':
-    dependencies:
-      '@prisma/client-runtime-utils': 7.8.0
-    optionalDependencies:
-      prisma: 7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
-      typescript: 6.0.3
-
   '@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(typescript@7.1.2)':
     dependencies:
       '@prisma/client-runtime-utils': 7.8.0
@@ -15357,29 +15335,6 @@ snapshots:
   '@prisma/debug@7.2.0': {}
 
   '@prisma/debug@7.8.0': {}
-
-  '@prisma/dev@0.24.3(typescript@6.0.3)':
-    dependencies:
-      '@electric-sql/pglite': 0.4.1
-      '@electric-sql/pglite-socket': 0.1.1(@electric-sql/pglite@0.4.1)
-      '@electric-sql/pglite-tools': 0.3.1(@electric-sql/pglite@0.4.1)
-      '@hono/node-server': 1.19.11(hono@4.13.26)
-      '@prisma/get-platform': 7.2.0
-      '@prisma/query-plan-executor': 7.2.0
-      '@prisma/streams-local': 0.1.2
-      foreground-child: 3.3.1
-      get-port-please: 3.2.0
-      hono: 4.13.26
-      http-status-codes: 2.3.0
-      pathe: 2.0.3
-      proper-lockfile: 4.1.2
-      remeda: 2.33.4
-      std-env: 3.10.0
-      valibot: 1.2.0(typescript@6.0.3)
-      zeptomatch: 2.1.0
-    transitivePeerDependencies:
-      - typescript
-    optional: true
 
   '@prisma/dev@0.24.3(typescript@7.1.2)':
     dependencies:
@@ -16230,7 +16185,7 @@ snapshots:
     dependencies:
       '@shikijs/core': 3.23.0
       '@shikijs/types': 3.23.0
-      twoslash: 0.3.6(supports-color@8.1.1)(typescript@7.1.2)
+      twoslash: 0.3.10(supports-color@8.1.1)(typescript@7.1.2)
       typescript: 7.1.2
     transitivePeerDependencies:
       - supports-color
@@ -16525,17 +16480,6 @@ snapshots:
       '@svgr/babel-plugin-transform-react-native-svg': 8.1.0(@babel/core@7.29.7(supports-color@8.1.1))
       '@svgr/babel-plugin-transform-svg-component': 8.0.0(@babel/core@7.29.7(supports-color@8.1.1))
 
-  '@svgr/core@8.1.0(supports-color@8.1.1)(typescript@6.0.3)':
-    dependencies:
-      '@babel/core': 7.29.7(supports-color@8.1.1)
-      '@svgr/babel-preset': 8.1.0(@babel/core@7.29.7(supports-color@8.1.1))
-      camelcase: 6.3.0
-      cosmiconfig: 8.3.6(typescript@6.0.3)
-      snake-case: 3.0.4
-    transitivePeerDependencies:
-      - supports-color
-      - typescript
-
   '@svgr/core@8.1.0(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       '@babel/core': 7.29.7(supports-color@8.1.1)
@@ -16552,16 +16496,6 @@ snapshots:
       '@babel/types': 7.29.0
       entities: 4.5.0
 
-  '@svgr/plugin-jsx@8.1.0(@svgr/core@8.1.0(supports-color@8.1.1)(typescript@6.0.3))(supports-color@8.1.1)':
-    dependencies:
-      '@babel/core': 7.29.7(supports-color@8.1.1)
-      '@svgr/babel-preset': 8.1.0(@babel/core@7.29.7(supports-color@8.1.1))
-      '@svgr/core': 8.1.0(supports-color@8.1.1)(typescript@6.0.3)
-      '@svgr/hast-util-to-babel-ast': 8.0.0
-      svg-parser: 2.0.4
-    transitivePeerDependencies:
-      - supports-color
-
   '@svgr/plugin-jsx@8.1.0(@svgr/core@8.1.0(supports-color@8.1.1)(typescript@7.1.2))(supports-color@8.1.1)':
     dependencies:
       '@babel/core': 7.29.7(supports-color@8.1.1)
@@ -16572,15 +16506,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@svgr/plugin-svgo@8.1.0(@svgr/core@8.1.0(supports-color@8.1.1)(typescript@6.0.3))(typescript@6.0.3)':
-    dependencies:
-      '@svgr/core': 8.1.0(supports-color@8.1.1)(typescript@6.0.3)
-      cosmiconfig: 8.3.6(typescript@6.0.3)
-      deepmerge: 4.3.1
-      svgo: 3.3.5
-    transitivePeerDependencies:
-      - typescript
-
   '@svgr/plugin-svgo@8.1.0(@svgr/core@8.1.0(supports-color@8.1.1)(typescript@7.1.2))(typescript@7.1.2)':
     dependencies:
       '@svgr/core': 8.1.0(supports-color@8.1.1)(typescript@7.1.2)
@@ -16588,20 +16513,6 @@ snapshots:
       deepmerge: 4.3.1
       svgo: 3.3.5
     transitivePeerDependencies:
-      - typescript
-
-  '@svgr/webpack@8.1.0(supports-color@8.1.1)(typescript@6.0.3)':
-    dependencies:
-      '@babel/core': 7.29.7(supports-color@8.1.1)
-      '@babel/plugin-transform-react-constant-elements': 7.27.1(@babel/core@7.29.7(supports-color@8.1.1))
-      '@babel/preset-env': 7.29.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
-      '@babel/preset-react': 7.28.5(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
-      '@babel/preset-typescript': 7.28.5(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
-      '@svgr/core': 8.1.0(supports-color@8.1.1)(typescript@6.0.3)
-      '@svgr/plugin-jsx': 8.1.0(@svgr/core@8.1.0(supports-color@8.1.1)(typescript@6.0.3))(supports-color@8.1.1)
-      '@svgr/plugin-svgo': 8.1.0(@svgr/core@8.1.0(supports-color@8.1.1)(typescript@6.0.3))(typescript@6.0.3)
-    transitivePeerDependencies:
-      - supports-color
       - typescript
 
   '@svgr/webpack@8.1.0(supports-color@8.1.1)(typescript@7.1.2)':
@@ -17336,7 +17247,7 @@ snapshots:
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
-  '@typescript/vfs@1.6.2(supports-color@8.1.1)(typescript@7.1.2)':
+  '@typescript/vfs@1.6.6(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
       typescript: 7.1.2
@@ -18323,15 +18234,6 @@ snapshots:
     dependencies:
       object-assign: 4.1.1
       vary: 1.1.2
-
-  cosmiconfig@8.3.6(typescript@6.0.3):
-    dependencies:
-      import-fresh: 3.3.1
-      js-yaml: 4.3.2
-      parse-json: 5.2.0
-      path-type: 4.0.0
-    optionalDependencies:
-      typescript: 6.0.3
 
   cosmiconfig@8.3.6(typescript@7.1.2):
     dependencies:
@@ -19871,9 +19773,7 @@ snapshots:
 
   html-escaper@2.0.2: {}
 
-  html-parse-stringify@3.0.1:
-    dependencies:
-      void-elements: 3.1.0
+  html-parse-stringify@4.0.1: {}
 
   html-to-text@9.0.5:
     dependencies:
@@ -19955,7 +19855,7 @@ snapshots:
 
   hyphenate-style-name@1.1.0: {}
 
-  i18next-cli@1.58.1(@swc/helpers@0.5.24)(@types/node@24.10.11)(i18next@26.3.4(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(typescript@6.0.3):
+  i18next-cli@1.58.1(@swc/helpers@0.5.24)(@types/node@24.10.11)(i18next@26.7.2(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(typescript@7.1.2):
     dependencies:
       '@croct/json5-parser': 0.2.2
       '@swc/core': 1.15.40(@swc/helpers@0.5.24)
@@ -19971,7 +19871,7 @@ snapshots:
       minimatch: 10.2.6
       ora: 9.4.0
       react: 19.2.6
-      react-i18next: 17.0.8(i18next@26.3.4(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      react-i18next: 17.1.13(i18next@26.7.2(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
       yaml: 2.9.1
     transitivePeerDependencies:
       - '@swc/helpers'
@@ -19981,33 +19881,7 @@ snapshots:
       - react-native
       - typescript
 
-  i18next-cli@1.58.1(@swc/helpers@0.5.24)(@types/node@24.10.11)(i18next@26.3.4(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(typescript@7.1.2):
-    dependencies:
-      '@croct/json5-parser': 0.2.2
-      '@swc/core': 1.15.40(@swc/helpers@0.5.24)
-      chokidar: 5.0.0
-      commander: 14.0.3
-      execa: 9.6.1
-      glob: 13.0.7
-      i18next-resources-for-ts: 2.1.0(@swc/helpers@0.5.24)
-      inquirer: 13.4.3(@types/node@24.10.11)
-      jiti: 2.6.1
-      jsonc-parser: 3.3.1
-      magic-string: 0.30.21
-      minimatch: 10.2.6
-      ora: 9.4.0
-      react: 19.2.6
-      react-i18next: 17.0.8(i18next@26.3.4(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
-      yaml: 2.9.1
-    transitivePeerDependencies:
-      - '@swc/helpers'
-      - '@types/node'
-      - i18next
-      - react-dom
-      - react-native
-      - typescript
-
-  i18next-cli@1.58.1(@swc/helpers@0.5.24)(@types/node@24.19.2)(i18next@26.3.4(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(typescript@6.0.3):
+  i18next-cli@1.58.1(@swc/helpers@0.5.24)(@types/node@24.19.2)(i18next@26.7.2(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(typescript@7.1.2):
     dependencies:
       '@croct/json5-parser': 0.2.2
       '@swc/core': 1.15.40(@swc/helpers@0.5.24)
@@ -20023,7 +19897,7 @@ snapshots:
       minimatch: 10.2.6
       ora: 9.4.0
       react: 19.2.6
-      react-i18next: 17.0.8(i18next@26.3.4(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      react-i18next: 17.1.13(i18next@26.7.2(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
       yaml: 2.9.1
     transitivePeerDependencies:
       - '@swc/helpers'
@@ -20050,11 +19924,7 @@ snapshots:
     dependencies:
       '@babel/runtime': 7.28.6
 
-  i18next@26.3.4(typescript@6.0.3):
-    optionalDependencies:
-      typescript: 6.0.3
-
-  i18next@26.3.4(typescript@7.1.2):
+  i18next@26.7.2(typescript@7.1.2):
     optionalDependencies:
       typescript: 7.1.2
 
@@ -22170,24 +22040,6 @@ snapshots:
       clsx: 2.1.1
       react: 19.2.6
 
-  prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3):
-    dependencies:
-      '@prisma/config': 7.8.0
-      '@prisma/dev': 0.24.3(typescript@6.0.3)
-      '@prisma/engines': 7.8.0
-      '@prisma/studio-core': 0.27.3(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
-      mysql2: 3.15.3
-      postgres: 3.4.7
-    optionalDependencies:
-      typescript: 6.0.3
-    transitivePeerDependencies:
-      - '@types/react'
-      - '@types/react-dom'
-      - magicast
-      - react
-      - react-dom
-    optional: true
-
   prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2):
     dependencies:
       '@prisma/config': 7.8.0
@@ -22493,24 +22345,13 @@ snapshots:
     dependencies:
       react: 19.2.6
 
-  react-i18next@17.0.8(i18next@26.3.4(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3):
+  react-i18next@17.1.13(i18next@26.7.2(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2):
     dependencies:
-      '@babel/runtime': 7.29.7
-      html-parse-stringify: 3.0.1
-      i18next: 26.3.4(typescript@6.0.3)
+      '@babel/runtime': 7.29.10
+      html-parse-stringify: 4.0.1
+      i18next: 26.7.2(typescript@7.1.2)
       react: 19.2.6
-      use-sync-external-store: 1.6.0(react@19.2.6)
-    optionalDependencies:
-      react-dom: 19.2.6(react@19.2.6)
-      typescript: 6.0.3
-
-  react-i18next@17.0.8(i18next@26.3.4(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2):
-    dependencies:
-      '@babel/runtime': 7.29.7
-      html-parse-stringify: 3.0.1
-      i18next: 26.3.4(typescript@7.1.2)
-      react: 19.2.6
-      use-sync-external-store: 1.6.0(react@19.2.6)
+      use-sync-external-store: 1.7.0(react@19.2.6)
     optionalDependencies:
       react-dom: 19.2.6(react@19.2.6)
       typescript: 7.1.2
@@ -23942,12 +23783,12 @@ snapshots:
       '@turbo/windows-64': 2.11.10
       '@turbo/windows-arm64': 2.11.10
 
-  twoslash-protocol@0.3.6: {}
+  twoslash-protocol@0.3.10: {}
 
-  twoslash@0.3.6(supports-color@8.1.1)(typescript@7.1.2):
+  twoslash@0.3.10(supports-color@8.1.1)(typescript@7.1.2):
     dependencies:
-      '@typescript/vfs': 1.6.2(supports-color@8.1.1)(typescript@7.1.2)
-      twoslash-protocol: 0.3.6
+      '@typescript/vfs': 1.6.6(supports-color@8.1.1)(typescript@7.1.2)
+      twoslash-protocol: 0.3.10
       typescript: 7.1.2
     transitivePeerDependencies:
       - supports-color
@@ -24007,9 +23848,6 @@ snapshots:
       reflect.getprototypeof: 1.0.10
 
   typed-query-selector@2.12.2:
-    optional: true
-
-  typescript@6.0.3:
     optional: true
 
   typescript@7.1.2:
@@ -24210,6 +24048,10 @@ snapshots:
     dependencies:
       react: 19.2.3
 
+  use-sync-external-store@1.7.0(react@19.2.6):
+    dependencies:
+      react: 19.2.6
+
   util-deprecate@1.0.2: {}
 
   utility-types@3.11.0: {}
@@ -24217,11 +24059,6 @@ snapshots:
   utils-merge@1.0.1: {}
 
   uuid@11.1.1: {}
-
-  valibot@1.2.0(typescript@6.0.3):
-    optionalDependencies:
-      typescript: 6.0.3
-    optional: true
 
   valibot@1.2.0(typescript@7.1.2):
     optionalDependencies:
@@ -24434,8 +24271,6 @@ snapshots:
       jsdom: 26.1.0(supports-color@8.1.1)
     transitivePeerDependencies:
       - msw
-
-  void-elements@3.1.0: {}
 
   w3c-keyname@2.2.8: {}
 

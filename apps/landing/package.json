@@ -28,7 +28,7 @@
     "cobe": "2.0.1",
     "dayjs": "^1.11.13",
     "gray-matter": "^4.0.3",
-    "i18next": "^26.3.4",
+    "i18next": "^26.7.2",
     "i18next-icu": "^2.4.3",
     "i18next-resources-to-backend": "^1.2.1",
     "intl-messageformat": "^10.7.15",
@@ -42,7 +42,7 @@
     "pg": "^8.17.1",
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "react-i18next": "^17.0.8",
+    "react-i18next": "^17.1.13",
     "react-use": "^17.6.0",
     "tailwindcss": "^4.1.18"
   },
