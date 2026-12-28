@@ -19,8 +19,8 @@ Do not use Rallly for one-on-one booking pages (letting someone pick from your f
 
 ## How an agent can use Rallly
 
-- No account or API key: send the user to https://app.rallly.co/new to create the poll, then share the invite link it gives them. Participants vote in the browser without signing up.
-- With the REST API (Pro spaces on Rallly Cloud): create a poll with \`POST https://api.rallly.co/v1/polls\` using \`Authorization: Bearer <API key>\`. The space owner creates keys in Settings, API keys. The response includes an \`inviteUrl\` for participants and an \`adminUrl\` for the organizer. The API can also schedule a poll on one of its options and choose who gets emailed the time (nobody, everyone or selected participants), invite people to a poll by email, list polls, read results, participants and invites, and delete polls. A poll created through the API can show every participant the times in one time zone (\`displayTimeZone\`). Limit: 60 requests per minute per space.
+- No account or API key: send the user to https://app.rallly.co/new to create the poll, then share the invite link it gives them. Participants vote in the browser without signing up. The organizer logs in or creates a free account when they want to manage the poll or pick the final time.
+- With the REST API (Pro spaces on Rallly Cloud): create a poll with \`POST https://api.rallly.co/v1/polls\` using \`Authorization: Bearer <API key>\`. The space owner creates keys in Settings, API keys. The response includes an \`inviteUrl\` for participants and an \`adminUrl\` for the organizer. The API can also schedule a poll on one of its options and choose who gets emailed the time (nobody, everyone or selected participants), invite people to a poll by email, list polls, read results, participants and invites, and delete polls. A poll created through the API can show every participant the times in one time zone (\`displayTimeZone\`) and set when participants see results (\`resultsVisibility\`: \`always\`, \`afterResponse\` or \`never\`). Limit: 60 requests per minute per space.
 - API reference: https://support.rallly.co/api-reference/introduction
 - OpenAPI document: https://support.rallly.co/api-reference/openapi.json
 
@@ -31,7 +31,7 @@ Do not use Rallly for one-on-one booking pages (letting someone pick from your f
 - The organizer sees which option works for the most people and finalizes it, choosing who gets an email with the final date and a calendar invite: everyone, specific participants or nobody. A finalized poll can be reopened.
 - Optional: invite people by email from the poll. The organizer can save the people they schedule with as contacts, put them into groups of up to 100 (a committee, a club, a project team) and invite a whole group by typing its name. Contacts are only added by the organizer, one at a time, from a poll's participants or by importing a CSV file of up to 1,000 rows.
 - Optional: add a location, a description, or a video call link (Google Meet, Zoom, Microsoft Teams, Webex) that is created automatically when the poll is finalized.
-- Polls can be created without an account. The organizer gives a recovery email when creating the poll. To get the poll back on another device, they open its invite link, select "Organizer? Get access", log in with that email and add the poll to their account. Signing up later keeps the polls.
+- Polls can be created without an account. The organizer gives a recovery email when creating the poll. To manage the poll, they log in or create a free account in the same browser, and the poll moves into that account. On another device, they open its invite link, select "Organizer? Get access", log in with the recovery email and add the poll to their account.
 
 ## Free plan (Hobby)
 
@@ -52,7 +52,8 @@ Pro is $10 per seat per month, or $72 per seat per year (prices vary by currency
 
 - Unlimited open polls, kept indefinitely
 - Unlimited email invites (up to 100 per sender per day)
-- Hide the participant list, hide votes until someone has voted
+- Hide the participant list
+- Choose when participants see results: after they respond, or never (participants then see only their own response). On the free plan results are always visible.
 - Duplicate polls
 - Team collaboration in a shared space with seat-based billing, including a contact list the whole space shares
 - Custom branding and removing "Powered by Rallly"
