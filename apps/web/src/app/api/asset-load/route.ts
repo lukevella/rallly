@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { assetLoadReportSchema } from "@/lib/asset-load-report";
+import { getClientIp } from "@/lib/client-ip";
 import { trackSystemEvent, withPostHog } from "@/lib/posthog";
 import { createRatelimit } from "@/lib/rate-limit";
 
@@ -32,11 +33,11 @@ async function readBoundedText(req: NextRequest, limit: number) {
 // Receives the report posted by the inline script in lib/asset-load-report.ts.
 // sendBeacon posts a string as text/plain, so the body is parsed by hand.
 export const POST = withPostHog(async (req: NextRequest) => {
-  if (ratelimit) {
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const ip = getClientIp(req.headers);
+  if (ratelimit && ip) {
     // A rate limiter outage must not hide the reports, so it fails open.
     const result = await ratelimit
-      .limit(`api:asset-load:${ip || "unknown"}`)
+      .limit(`api:asset-load:${ip}`)
       .catch(() => null);
     if (result && !result.success) return new Response(null, { status: 429 });
   }
