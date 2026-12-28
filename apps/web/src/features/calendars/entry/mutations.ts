@@ -122,6 +122,7 @@ export const createCalendarEntry = Effect.fn(
   const { scheduledEvent: event } = entry;
   const poll = event.polls[0];
   const calendarEvents = yield* CalendarEvents;
+  const allowsCreation = yield* AllowCalendarEventCreation;
   // Any request without an answer may have created the event, whatever a
   // later one is told.
   let mayExist = isRepeat;
@@ -139,7 +140,7 @@ export const createCalendarEntry = Effect.fn(
     if (
       event.status === "canceled" ||
       hasNewOwner ||
-      !(yield* AllowCalendarEventCreation)
+      !allowsCreation(entry.userId)
     ) {
       return yield* new CalendarRequestError({ reason: "refused" });
     }

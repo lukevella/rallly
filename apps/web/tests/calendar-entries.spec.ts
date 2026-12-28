@@ -104,7 +104,7 @@ function run<A, E>(
 ) {
   return Effect.runPromise(
     effect.pipe(
-      Effect.provideService(AllowCalendarEventCreation, allowCreation),
+      Effect.provideService(AllowCalendarEventCreation, () => allowCreation),
       Effect.provide(
         Layer.mergeAll(
           Database.layer(() => prisma),

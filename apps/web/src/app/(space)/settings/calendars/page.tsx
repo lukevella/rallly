@@ -19,19 +19,28 @@ import {
 } from "@/components/settings-layout";
 import { Spinner } from "@/components/spinner";
 import {
+  loadCalendarAccess,
   loadCalendarConnections,
   loadDefaultCalendarId,
 } from "@/features/calendars/loaders";
 import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
-import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { CalendarConnectionFlash } from "./components/calendar-connection-flash";
 import { CalendarConnectionList } from "./components/calendar-connection-list";
 import { ConnectCalendarDropdown } from "./components/connect-calendar-dropdown";
 import { DefaultCalendarSelect } from "./components/default-calendar-select";
 
 export default function CalendarsPage() {
-  if (!isFeatureEnabled("calendars")) {
+  return (
+    <Suspense fallback={<Spinner />}>
+      <CalendarSettings />
+    </Suspense>
+  );
+}
+
+async function CalendarSettings() {
+  const access = await loadCalendarAccess();
+  if (!access.calendars) {
     notFound();
   }
 
@@ -53,7 +62,7 @@ export default function CalendarsPage() {
         </SettingsPageAction>
       </SettingsPageHeader>
       <SettingsPageContent>
-        {isFeatureEnabled("calendarEvents") ? (
+        {access.calendarEvents ? (
           <>
             <PageSection variant="card">
               <PageSectionHeader>

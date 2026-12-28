@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@rallly/database";
-import { isCalendarEventsEnabled } from "@/features/calendars/constants";
+import { getCalendarAccess } from "@/features/calendars/data";
 import { canCreateEventsIn } from "../utils";
 import { CALENDAR_ENTRY_CLAIM_TIMEOUT_MS } from "./constants";
 
@@ -26,7 +26,7 @@ const destinationSelect = {
  * none, or Rallly may not create events in it.
  */
 export async function getCalendarDestination({ userId }: { userId: string }) {
-  if (!isCalendarEventsEnabled) {
+  if (!getCalendarAccess(userId).calendarEvents) {
     return null;
   }
   const user = await prisma.user.findUnique({

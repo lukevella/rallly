@@ -2,7 +2,12 @@ import "server-only";
 
 import { cache } from "react";
 import { loadUser } from "@/features/user/loaders";
-import { getCalendars, getDefaultCalendar } from "./data";
+import { getCalendarAccess, getCalendars, getDefaultCalendar } from "./data";
+
+export const loadCalendarAccess = cache(async () => {
+  const user = await loadUser();
+  return getCalendarAccess(user.id);
+});
 
 export const loadCalendarConnections = cache(async () => {
   const user = await loadUser();

@@ -3,6 +3,14 @@ export const isCalendarsEnabled = process.env.CALENDARS_ENABLED === "true";
 export const isCalendarEventsEnabled =
   isCalendarsEnabled && process.env.CALENDAR_EVENTS_ENABLED === "true";
 
+// Internal accounts that get every calendar feature before it opens to
+// everyone, to test it in production. Never customers. Delete it, and
+// `getCalendarAccess` with it, once creating events is on for everyone.
+export const calendarsTestUserIds = (process.env.CALENDARS_TEST_USER_IDS ?? "")
+  .split(",")
+  .map((id) => id.trim())
+  .filter(Boolean);
+
 // Both are non-sensitive, so connecting needs no Google verification. Neither
 // gives access to event details.
 export const GOOGLE_CALENDAR_SCOPES = [

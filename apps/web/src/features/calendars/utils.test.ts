@@ -4,6 +4,7 @@ import {
   canReadGoogleCalendars,
   isOwnedCalendar,
   needsReconnect,
+  resolveCalendarAccess,
 } from "./utils";
 
 const calendarList =
@@ -130,5 +131,39 @@ describe("canCreateEventsIn", () => {
         }),
       ).toBe(false);
     }
+  });
+});
+
+describe("resolveCalendarAccess", () => {
+  const off = {
+    testUserIds: ["tester"],
+    isCalendarsEnabled: false,
+    isCalendarEventsEnabled: false,
+  };
+
+  it("gives a test user every feature while both are off", () => {
+    expect(resolveCalendarAccess({ ...off, userId: "tester" })).toEqual({
+      calendars: true,
+      calendarEvents: true,
+    });
+  });
+
+  it("gives nobody else a feature that is off", () => {
+    for (const userId of ["someone", "", undefined]) {
+      expect(resolveCalendarAccess({ ...off, userId })).toEqual({
+        calendars: false,
+        calendarEvents: false,
+      });
+    }
+  });
+
+  it("keeps creating events off for others once conflicts are open", () => {
+    const conflictsOpen = { ...off, isCalendarsEnabled: true };
+    expect(
+      resolveCalendarAccess({ ...conflictsOpen, userId: "someone" }),
+    ).toEqual({ calendars: true, calendarEvents: false });
+    expect(
+      resolveCalendarAccess({ ...conflictsOpen, userId: "tester" }),
+    ).toEqual({ calendars: true, calendarEvents: true });
   });
 });
