@@ -48,7 +48,9 @@ export function PollAdminMenu() {
   const reopenScheduledDialog = useDialog();
   // These pages are server rendered; the action refreshes them, so a
   // status change shows.
-  const reopenPoll = useSafeAction(reopenPollAction);
+  const reopenPoll = useSafeAction(reopenPollAction, {
+    invalidates: ["search"],
+  });
 
   const handleReopen = async () => {
     const res = await reopenPoll

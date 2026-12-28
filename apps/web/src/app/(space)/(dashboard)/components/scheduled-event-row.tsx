@@ -57,7 +57,9 @@ export function ScheduledEventRowActions({
   const dialog = useDialog();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   // The action refreshes the server rendered events list.
-  const cancelEvent = useSafeAction(cancelScheduledEventAction);
+  const cancelEvent = useSafeAction(cancelScheduledEventAction, {
+    invalidates: ["search"],
+  });
 
   const handleCancelEvent = () => {
     toast.promise(cancelEvent.executeOrThrow({ eventId, notifyParticipants }), {

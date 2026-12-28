@@ -24,7 +24,9 @@ export function DuplicateDialog({
   pollTitle,
   ...props
 }: DialogProps & { pollId: string; pollTitle: string }) {
-  const duplicate = useSafeAction(duplicatePollAction);
+  const duplicate = useSafeAction(duplicatePollAction, {
+    invalidates: ["search"],
+  });
   const router = useRouter();
   return (
     <Dialog {...props}>

@@ -71,7 +71,9 @@ export function InviteeRowMenu({
   // useSafeAction refetches the list after success, which is what drops the
   // row, so the result is handled at the call site: a hook callback would
   // not run once the row unmounts.
-  const revoke = useSafeAction(revokePollInviteAction);
+  const revoke = useSafeAction(revokePollInviteAction, {
+    invalidates: ["polls.invites"],
+  });
 
   const revokeInvite = () => {
     revoke.executeOrThrow({ pollId: poll.id, inviteId }).then(

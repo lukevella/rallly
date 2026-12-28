@@ -22,7 +22,7 @@ export function ClosePollDialog({
 }: AlertDialogProps & { pollId: string }) {
   const { t } = useTranslation();
   // The action refreshes the server rendered page, so the new status shows.
-  const closePoll = useSafeAction(closePollAction);
+  const closePoll = useSafeAction(closePollAction, { invalidates: ["search"] });
 
   const handleClose = () => {
     toast.promise(closePoll.executeOrThrow({ pollId }), {

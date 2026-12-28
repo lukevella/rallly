@@ -33,7 +33,11 @@ export function DeletePollDialog({
   const { t } = useTranslation();
   // Settled at the call site, not in a hook callback: refreshing a list can
   // unmount this dialog before a hook callback would run.
-  const deletePoll = useSafeAction(deletePollAction);
+  // Not the poll's own queries: this dialog also opens on the page of the poll
+  // it deletes, where refetching them would fail with NOT_FOUND.
+  const deletePoll = useSafeAction(deletePollAction, {
+    invalidates: ["search"],
+  });
 
   return (
     <AlertDialog {...props}>

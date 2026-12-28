@@ -49,7 +49,9 @@ function LeaveSpaceDialog({
     },
   });
 
-  const leaveSpace = useSafeAction(leaveActiveSpaceAction);
+  const leaveSpace = useSafeAction(leaveActiveSpaceAction, {
+    invalidates: ["eventTypes"],
+  });
 
   const router = useRouter();
   const { t } = useTranslation();

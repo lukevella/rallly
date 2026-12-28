@@ -11,7 +11,6 @@ import { ManageAccessBar } from "@/components/invite-frame/manage-access-bar";
 import { Link } from "@/components/link";
 import { claimGuestPollAction } from "@/features/poll/actions";
 import { Trans, useTranslation } from "@/i18n/client";
-import { invalidateBrowserQueries } from "@/lib/query-client";
 import { buildSafeRedirectUrl } from "@/lib/utils/redirect";
 
 function ClaimButton({ pollId }: { pollId: string }) {
@@ -41,9 +40,6 @@ function ClaimButton({ pollId }: { pollId: string }) {
         showClaimFailed();
         return;
       }
-      // The poll moved into a space; cached lists such as the command menu's
-      // poll index must not keep the old answer.
-      invalidateBrowserQueries();
       setNavigating(true);
       router.push(appUrl(`/polls/${pollId}`));
     });

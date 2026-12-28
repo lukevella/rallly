@@ -145,7 +145,9 @@ function InviteByEmailForm({
 }) {
   const { t } = useTranslation();
   const router = useRouter();
-  const sendInvites = useSafeAction(sendPollInvitesAction);
+  const sendInvites = useSafeAction(sendPollInvitesAction, {
+    invalidates: ["polls.invites"],
+  });
   const fieldRowRef = React.useRef<HTMLDivElement>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [draft, setDraft] = React.useState("");

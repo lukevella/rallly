@@ -50,7 +50,9 @@ function DeleteSpaceDialog({
   const router = useRouter();
   const { t } = useTranslation();
 
-  const deleteSpace = useSafeAction(deleteSpaceAction);
+  const deleteSpace = useSafeAction(deleteSpaceAction, {
+    invalidates: ["eventTypes"],
+  });
 
   return (
     <Form {...form}>

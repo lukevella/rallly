@@ -223,7 +223,7 @@ export const CreatePoll = ({
     onDataRestored: handleDataRestored,
   });
 
-  const makePoll = useSafeAction(createPollAction);
+  const makePoll = useSafeAction(createPollAction, { invalidates: ["search"] });
   const showPollWriteError = usePollWriteErrorToast();
 
   // Explain the limit before the organizer fills in a form they can't submit.

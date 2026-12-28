@@ -47,7 +47,9 @@ export function SpaceDropdown({
   const pathname = usePathname();
   const [pendingSpaceId, setPendingSpaceId] = React.useState<string>();
 
-  const setActiveSpace = useSafeAction(setActiveSpaceAction);
+  const setActiveSpace = useSafeAction(setActiveSpaceAction, {
+    invalidates: ["eventTypes"],
+  });
   const newSpaceDialog = useDialog();
 
   const pendingSpace = spaces.find((space) => space.id === pendingSpaceId);

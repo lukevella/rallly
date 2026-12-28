@@ -51,8 +51,12 @@ export function ContactActions({
   const newGroupDialog = useDialog();
   const deleteDialog = useDialog();
   const viewedGroupIds = useSearchParams().getAll("group");
-  const addToGroup = useSafeAction(addContactsToGroupAction);
-  const removeFromGroup = useSafeAction(removeContactsFromGroupAction);
+  const addToGroup = useSafeAction(addContactsToGroupAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
+  const removeFromGroup = useSafeAction(removeContactsFromGroupAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
 
   const toggleGroup = async ({
     groupId,
@@ -84,7 +88,9 @@ export function ContactActions({
     return result;
   };
 
-  const deleteContact = useSafeAction(deleteContactAction);
+  const deleteContact = useSafeAction(deleteContactAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
 
   const handleDelete = () => {
     toast.promise(

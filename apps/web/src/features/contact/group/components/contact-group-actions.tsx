@@ -35,7 +35,9 @@ export function ContactGroupActions({
   const { t } = useTranslation();
   const renameDialog = useDialog();
   const deleteDialog = useDialog();
-  const deleteGroup = useSafeAction(deleteContactGroupAction);
+  const deleteGroup = useSafeAction(deleteContactGroupAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
 
   // Settled at the call site, not in a hook callback: deleting the group can
   // unmount this component before a hook callback would run.

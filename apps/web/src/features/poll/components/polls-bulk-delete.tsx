@@ -62,7 +62,9 @@ export function PollsBulkDelete({
     countChanged?: boolean;
   } | null>(null);
 
-  const deletePolls = useSafeAction(deletePollsAction);
+  const deletePolls = useSafeAction(deletePollsAction, {
+    invalidates: ["search", "polls.invites.suggestions"],
+  });
 
   const handleDelete = async (input: DeletePollsInput) => {
     let result: Awaited<ReturnType<typeof deletePolls.executeOrThrow>>;

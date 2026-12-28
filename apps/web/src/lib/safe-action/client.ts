@@ -4,6 +4,7 @@ import type { SingleInputActionFn } from "next-safe-action/hooks";
 import { useAction } from "next-safe-action/hooks";
 import React from "react";
 import { useErrorToast } from "@/lib/errors/error-toast";
+import type { ClientQuery } from "@/lib/query-client";
 import { invalidateBrowserQueries } from "@/lib/query-client";
 
 // next-safe-action does not export its schema type; this is the bound of
@@ -60,9 +61,12 @@ export function isActionFailedError(
  *   handles the second.
  *
  * Reporting happens when the request settles, so the toast shows even when
- * the component unmounted meanwhile (a dialog that closed). After a
- * successful action the tRPC queries of the space routes, if mounted, are
- * refetched, since the action may have changed what they show.
+ * the component unmounted meanwhile (a dialog that closed).
+ * `invalidates` names the client queries that show data the action writes.
+ * They are refetched after it succeeds, also when it ends in a redirect.
+ * Nothing else is: server rendered data updates through `refresh()` in the
+ * action. Leave out queries for a resource the action removes, since they
+ * would fail with NOT_FOUND. The list is read once, on mount.
  *
  * The rule for call sites: react to an action in the event handler that
  * starts it, after `await executeOrThrow(...)` (or `executeAsync`). The hook
@@ -88,8 +92,15 @@ export function useSafeAction<
   Schema extends ActionSchema,
   ShapedErrors,
   Data,
->(action: SingleInputActionFn<ServerError, Schema, ShapedErrors, Data>) {
+>(
+  action: SingleInputActionFn<ServerError, Schema, ShapedErrors, Data>,
+  { invalidates = [] }: { invalidates?: readonly ClientQuery[] } = {},
+) {
   const { showErrorToast, showNetworkErrorToast } = useErrorToast();
+
+  // Kept from the first render, so an inline array does not give `execute` a
+  // new identity on every render.
+  const [queries] = React.useState(invalidates);
 
   const reportedAction = React.useCallback<typeof action>(
     async (input) => {
@@ -97,7 +108,9 @@ export function useSafeAction<
       try {
         result = await action(input);
       } catch (error) {
-        if (!isNavigationError(error)) {
+        if (isNavigationError(error)) {
+          invalidateBrowserQueries(queries);
+        } else {
           showNetworkErrorToast();
         }
         throw error;
@@ -109,11 +122,11 @@ export function useSafeAction<
             : undefined,
         );
       } else if (result?.validationErrors === undefined) {
-        invalidateBrowserQueries();
+        invalidateBrowserQueries(queries);
       }
       return result;
     },
-    [action, showErrorToast, showNetworkErrorToast],
+    [action, queries, showErrorToast, showNetworkErrorToast],
   );
 
   const handle = useAction(reportedAction);

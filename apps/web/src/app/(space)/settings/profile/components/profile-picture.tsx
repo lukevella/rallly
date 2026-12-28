@@ -23,8 +23,12 @@ function ProfilePictureUpload({
   name: string;
 }) {
   const getAvatarUploadUrl = useSafeAction(getAvatarUploadUrlAction);
-  const updateUserAvatar = useSafeAction(updateUserAvatarAction);
-  const removeUserAvatar = useSafeAction(removeUserAvatarAction);
+  const updateUserAvatar = useSafeAction(updateUserAvatarAction, {
+    invalidates: ["search", "eventTypes"],
+  });
+  const removeUserAvatar = useSafeAction(removeUserAvatarAction, {
+    invalidates: ["search", "eventTypes"],
+  });
 
   return (
     <ImageUpload>

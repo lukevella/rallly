@@ -498,7 +498,9 @@ export function CommandMenuProvider({
   spaces: SwitchableSpace[];
   children: React.ReactNode;
 }) {
-  const setActiveSpace = useSafeAction(setActiveSpaceAction);
+  const setActiveSpace = useSafeAction(setActiveSpaceAction, {
+    invalidates: ["eventTypes"],
+  });
   const { trigger, dismiss, dialogProps } = useDialog();
   // useDialog only refocuses a trigger it holds a ref to, and the menu has
   // several (button, shortcut), so remember whatever had focus on open.

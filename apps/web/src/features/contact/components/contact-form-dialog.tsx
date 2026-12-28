@@ -87,8 +87,12 @@ function ContactForm({
   onDone: () => void;
 }) {
   const { t } = useTranslation();
-  const createContact = useSafeAction(createContactAction);
-  const updateContact = useSafeAction(updateContactAction);
+  const createContact = useSafeAction(createContactAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
+  const updateContact = useSafeAction(updateContactAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
   const isPending = createContact.isPending || updateContact.isPending;
 
   const id = React.useId();

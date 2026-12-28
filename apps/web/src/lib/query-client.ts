@@ -5,7 +5,7 @@ import type { QueryClient } from "@tanstack/react-query";
 // it: sign-out drops its cache, because cached responses carry data the
 // next person at this browser must not see (host-only notes, un-hidden
 // participants, response edit links), and a server action refreshes the
-// tRPC queries it may have changed.
+// tRPC queries it names.
 let browserQueryClient: QueryClient | undefined;
 
 export function registerBrowserQueryClient(client: QueryClient) {
@@ -21,9 +21,23 @@ export function clearBrowserQueryCache() {
   browserQueryClient?.clear();
 }
 
-// For callers that change data outside React Query, such as a server action
-// run with `useAction`. Marks every cached query stale so the next read
-// refetches it (the command menu's poll index, for example).
-export function invalidateBrowserQueries() {
-  void browserQueryClient?.invalidateQueries();
+// The client queries a write can name, as tRPC paths. A router path covers
+// every query under it. Add an entry when a component starts to use a new one.
+export type ClientQuery =
+  | "eventTypes"
+  | "polls.invites"
+  | "polls.invites.suggestions"
+  | "search";
+
+/**
+ * Marks the named queries stale and refetches those on screen. Never name a
+ * query for a resource the write removed: its refetch fails with NOT_FOUND.
+ */
+export function invalidateBrowserQueries(queries: readonly ClientQuery[]) {
+  for (const query of queries) {
+    // tRPC keeps the path, split, as the first element of its query keys
+    void browserQueryClient?.invalidateQueries({
+      queryKey: [query.split(".")],
+    });
+  }
 }

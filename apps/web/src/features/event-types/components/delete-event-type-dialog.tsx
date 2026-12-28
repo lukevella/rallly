@@ -27,7 +27,9 @@ export function DeleteEventTypeDialog({
   eventTypeName: string;
 }) {
   const { t } = useTranslation();
-  const softDelete = useSafeAction(deleteEventTypeAction);
+  const softDelete = useSafeAction(deleteEventTypeAction, {
+    invalidates: ["eventTypes"],
+  });
 
   const handleDelete = () => {
     toast.promise(

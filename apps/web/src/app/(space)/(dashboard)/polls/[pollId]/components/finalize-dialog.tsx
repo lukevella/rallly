@@ -115,7 +115,7 @@ function FinalizeContent({
       <Trans i18nKey="finalizePollError" defaults="Failed to finalize poll" />,
     );
 
-  const finalize = useSafeAction(bookPollAction);
+  const finalize = useSafeAction(bookPollAction, { invalidates: ["search"] });
 
   // Handled at the call site, not in hook callbacks: the action refreshes the
   // page behind the dialog, which picks up the scheduled status. A refusal

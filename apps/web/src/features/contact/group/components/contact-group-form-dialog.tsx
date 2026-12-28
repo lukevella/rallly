@@ -79,8 +79,12 @@ function ContactGroupForm({
   onDone,
 }: GroupFormProps & { onDone: () => void }) {
   const { t } = useTranslation();
-  const createGroup = useSafeAction(createContactGroupAction);
-  const renameGroup = useSafeAction(renameContactGroupAction);
+  const createGroup = useSafeAction(createContactGroupAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
+  const renameGroup = useSafeAction(renameContactGroupAction, {
+    invalidates: ["polls.invites.suggestions"],
+  });
 
   const rename = async (groupId: string, name: string) => {
     const result = await renameGroup.executeOrThrow({
