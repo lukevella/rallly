@@ -18,6 +18,9 @@ export type EmailBranding = {
 export type EmailChrome = EmailBranding & {
   baseUrl: string;
   domain: string;
+  /** Where participants go. Same as `baseUrl` when there is only one origin. */
+  shareUrl: string;
+  shareDomain: string;
   supportEmail: string;
 };
 
