@@ -175,6 +175,12 @@ Always use gitmoji prefixes in commit messages. Follow the gitmoji convention (h
   - Product feature names: "Event Types", "Quick Create", "Control Panel"
   - Sample/placeholder data standing in for user content: "Jessie Smith", "My Team"
 - **Headings and dialog titles are not exempt.** Title Case has no single agreed rule (Chicago, AP and APA disagree), so it cannot be applied consistently; it degrades screen reader pronunciation and removes word-shape cues used by readers with dyslexia and low vision; and the same string often serves as both a button label and a dialog title, so a position-based rule would force two strings for one concept.
+- **Descriptions are optional, and the default is none.** Add one only when it tells the user something the title and the controls do not: a consequence, a limit, a requirement, or the meaning of an unfamiliar term. If removing it loses nothing, remove it. Do not add one because the component has a slot for it or the neighbouring sections have one. The same goes for list rows: a "Google Calendar" row does not need "Gmail and Google Workspace accounts".
+- **Describe the purpose, not the current behavior.** Copy for a feature, page, section or upsell must stay true when the feature gains a capability. Do not list what the feature does today or walk through its mechanics; name what it is for, in one short phrase.
+  - "Calendars": "Manage your calendar connections". Not "Add the polls you finalize to your calendar and check it for conflicts"
+  - "Webhooks": "Send events to your own server". Not "Send events to your own server with signed, retried deliveries"
+  - Test: would shipping the next obvious improvement make this sentence wrong or incomplete? If so, it is too literal.
+- **Be literal where the user acts on the detail.** Destructive confirmations, permissions, errors, limits, billing, and settings whose effect is not clear from the label say exactly what happens. Example: "Participants won't be able to add or change their responses. You can reopen the poll at any time." State the problem and the way out, without listing every feature it affects.
 - **Changing `defaults` alone is not enough.** `pnpm i18n:scan` will not overwrite an existing key's value — the UI keeps rendering the old copy. Run `pnpm --filter @rallly/web i18n:sync` (`--sync-primary`; there is no root script) to push changed English values through. Never run `--sync-all`; it clears other locales' translations.
 
 ### Password Managers
