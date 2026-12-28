@@ -148,11 +148,14 @@ async function CalendarSections() {
           .map(({ id, email, providerCalendars }) => ({
             id,
             email,
-            calendars: providerCalendars.map(({ id, name, isSelected }) => ({
-              id,
-              name,
-              isSelected,
-            })),
+            calendars: providerCalendars.map(
+              ({ id, name, color, isSelected }) => ({
+                id,
+                name,
+                color,
+                isSelected,
+              }),
+            ),
           }))
           .filter((account) => account.calendars.length > 0)}
       />
@@ -172,7 +175,7 @@ async function DefaultCalendar() {
       email,
       calendars: providerCalendars
         .filter((calendar) => calendar.isOwned)
-        .map(({ id, name }) => ({ id, name })),
+        .map(({ id, name, color }) => ({ id, name, color })),
     }))
     .filter((account) => account.calendars.length > 0);
   const isSavedCalendarOffered = accounts.some((account) =>

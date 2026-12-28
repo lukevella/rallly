@@ -8,6 +8,7 @@ import {
 } from "./constants";
 import {
   canCreateCalendarEvents,
+  getCalendarColor,
   isOwnedCalendar,
   needsReconnect,
   resolveCalendarAccess,
@@ -68,6 +69,7 @@ export const getCalendars = async ({
       providerCalendars: providerCalendars.map(
         ({ isWritable, providerData, ...calendar }) => ({
           ...calendar,
+          color: getCalendarColor(providerData),
           isOwned: isOwnedCalendar({ isWritable, providerData }),
         }),
       ),

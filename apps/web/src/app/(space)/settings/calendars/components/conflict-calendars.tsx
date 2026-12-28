@@ -20,6 +20,7 @@ import {
 } from "@/components/page-layout";
 import { StackedList, StackedListItem } from "@/components/stacked-list";
 import { setCalendarSelectionAction } from "@/features/calendars/actions";
+import { CalendarColorDot } from "@/features/calendars/components/calendar-color-dot";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
@@ -30,7 +31,12 @@ export function ConflictCalendars({
   accounts: {
     id: string;
     email: string;
-    calendars: { id: string; name: string; isSelected: boolean }[];
+    calendars: {
+      id: string;
+      name: string;
+      color: string | null;
+      isSelected: boolean;
+    }[];
   }[];
 }) {
   const { t } = useTranslation();
@@ -117,6 +123,7 @@ export function ConflictCalendars({
                     checked={selectedIds.includes(calendar.id)}
                     onCheckedChange={(checked) => select(calendar.id, checked)}
                   >
+                    <CalendarColorDot color={calendar.color} />
                     <span className="truncate">{calendar.name}</span>
                   </DropdownMenuCheckboxItem>
                 ))}
@@ -133,6 +140,7 @@ export function ConflictCalendars({
                 key={calendar.id}
                 className="gap-x-4 py-2 first:pt-0 last:pb-0"
               >
+                <CalendarColorDot color={calendar.color} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm">{calendar.name}</p>
                   {/* A main calendar is named after its account. */}
