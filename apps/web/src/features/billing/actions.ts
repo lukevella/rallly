@@ -34,6 +34,7 @@ import type {
 import {
   billingChangeSchema,
   cancellationReasonSchema,
+  confirmedBillingChangeSchema,
 } from "@/features/billing/schema";
 import { getStripe, StripeClient } from "@/features/billing/service";
 import {
@@ -560,7 +561,11 @@ export const previewBillingChangeAction = authActionClient
 
     return runStripeMutation(
       previewBillingChange({ subscription, change, prices }).pipe(
-        Effect.map((preview) => ({ ok: true as const, ...preview })),
+        Effect.map((preview) => ({
+          ok: true as const,
+          subscriptionId: subscription.id,
+          ...preview,
+        })),
         Effect.catchTag("BillingChangeRejected", ({ reason }) =>
           Effect.succeed({ ok: false as const, reason }),
         ),
@@ -570,12 +575,17 @@ export const previewBillingChangeAction = authActionClient
 
 export const applyBillingChangeAction = authActionClient
   .metadata({ actionName: "apply_billing_change" })
-  .inputSchema(billingChangeSchema)
-  .action(async ({ ctx, parsedInput: change }) => {
+  .inputSchema(confirmedBillingChangeSchema)
+  .action(async ({ ctx, parsedInput: { subscriptionId, change } }) => {
     const { space, subscription, prices } = await requireBillingChange(
       ctx.user,
       change,
     );
+
+    if (subscription.id !== subscriptionId) {
+      refresh();
+      return { ok: false as const, reason: "conflict" as const };
+    }
 
     if (change.type === "api_tier") {
       track(ctx.user, {

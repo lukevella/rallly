@@ -163,6 +163,8 @@ describe("billing changes", () => {
     apiPollRetainedTier: null as ApiPollTier | null,
     apiPollRetainedUntil: null as Date | null,
     periodEnd,
+    status: "active" as const,
+    cancelAtPeriodEnd: false,
   };
   const withAddon = (name: ApiPollTier) => ({
     ...subscription,
@@ -187,13 +189,15 @@ describe("billing changes", () => {
     card = "ok",
     claimed = false,
     overlaps = 0,
+    percentOff,
     fetchedStatus = "active",
   }: {
     start?: typeof subscription;
-    card?: "ok" | "declined" | "refused" | "timeout" | "answer_lost";
+    card?: "ok" | "declined" | "refused" | "answer_lost";
     claimed?: boolean;
     /** How often a webhook has saved the row since the request started. */
     overlaps?: number;
+    percentOff?: number;
     /** Stripe's status when the subscription is fetched again. */
     fetchedStatus?: string;
   } = {}) {
@@ -248,9 +252,6 @@ describe("billing changes", () => {
         if (charges && card === "refused") {
           throw Object.assign(new Error("refused"), { statusCode: 400 });
         }
-        if (charges && card === "timeout") {
-          throw new Error("timeout");
-        }
         const pending = charges && card === "declined";
         if (!pending) {
           for (const { id, deleted, ...change } of params.items) {
@@ -267,6 +268,9 @@ describe("billing changes", () => {
               ];
             }
           }
+        }
+        if (charges && card === "answer_lost") {
+          throw new Error("answer lost");
         }
         return {
           id: "sub_1",
@@ -292,6 +296,8 @@ describe("billing changes", () => {
         const total = amounts[params.subscription_items[0]?.price ?? ""] ?? 700;
         return {
           total,
+          subtotal: total,
+          discount: percentOff ? { coupon: { percent_off: percentOff } } : null,
           amount_due: Math.max(0, total - 500),
           starting_balance: -500,
           currency: "usd",
@@ -345,6 +351,7 @@ describe("billing changes", () => {
                   call({
                     subscriptions: { update, retrieve },
                     invoices: { retrieveUpcoming },
+                    prices: { retrieve: async () => ({ product: "prod_api" }) },
                     // biome-ignore lint/suspicious/noExplicitAny: partial fake client
                   } as any),
                 ),
@@ -355,6 +362,7 @@ describe("billing changes", () => {
     );
     return {
       log,
+      update,
       rows,
       wheres,
       locks,
@@ -459,74 +467,72 @@ describe("billing changes", () => {
     expect(log[1]).toBe("stripe:delete:none");
   });
 
-  it("upgrades from the retained tier so its price is not charged twice", async () => {
-    const { apply, log, addon } = setup({ start: afterDowngrade });
+  it.each([
+    { percentOff: undefined, line: -2000 },
+    // Stripe takes the discount off the line again, which leaves -2000
+    { percentOff: 50, line: -4000 },
+  ])("credits the retained tier on the upgrade invoice with $percentOff% off", async ({
+    percentOff,
+    line,
+  }) => {
+    const { apply, update, addon } = setup({
+      start: afterDowngrade,
+      percentOff,
+    });
 
     expect(await apply(toTier("large"))).toEqual({ ok: true });
-    expect(log).toEqual([
-      "stripe:medium_m:none",
-      "stripe:large_m:always_invoice",
-      "db",
-    ]);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls[0]?.[1]).toMatchObject({
+      items: [{ id: "si_api", price: "large_m" }],
+      add_invoice_items: [
+        { price_data: { product: "prod_api", unit_amount: line } },
+      ],
+    });
     expect(addon()).toBe("large_m");
   });
 
-  it.each([
-    "declined",
-    "refused",
-  ] as const)("moves back to the lower price when an upgrade from a retained tier is %s", async (card) => {
-    const { apply, rows, addon } = setup({ start: afterDowngrade, card });
+  it("adds no credit to an upgrade with nothing retained", async () => {
+    const { apply, update } = setup({ start: withAddon("small") });
 
-    const result = apply(toTier("large"));
-    if (card === "declined") {
-      // Moving back voids the invoice, so there is no link to offer
-      expect(await result).toEqual({
-        ok: false,
-        reason: "payment_failed",
-        paymentUrl: null,
-      });
-    } else {
-      await expect(result).rejects.toThrow("refused");
-    }
-    expect(addon()).toBe("small_m");
-    expect(rows).toEqual([]);
+    await apply(toTier("large"));
+    expect(update.mock.calls[0]?.[1]).not.toHaveProperty("add_invoice_items");
   });
 
-  it("removes the add-on again when re-adding it above a retained tier is declined", async () => {
-    const { apply, addon } = setup({
-      start: {
-        ...subscription,
-        apiPollRetainedTier: "medium",
-        apiPollRetainedUntil: periodEnd,
-      },
+  it("offers the invoice link when an upgrade from a retained tier is declined", async () => {
+    const { apply, update, rows, addon } = setup({
+      start: afterDowngrade,
       card: "declined",
     });
 
-    expect(await apply(toTier("large"))).toMatchObject({ ok: false });
-    expect(addon()).toBeNull();
-  });
-
-  it("moves back when the upgrade timed out and Stripe never made it", async () => {
-    const { apply, addon, rows, locks } = setup({
-      start: afterDowngrade,
-      card: "timeout",
+    expect(await apply(toTier("large"))).toEqual({
+      ok: false,
+      reason: "payment_failed",
+      paymentUrl: "https://pay.test",
     });
-
-    await expect(apply(toTier("large"))).rejects.toThrow("timeout");
+    expect(update).toHaveBeenCalledTimes(1);
     expect(addon()).toBe("small_m");
     expect(rows).toEqual([]);
+  });
+
+  it("lets the next change start after Stripe refused one", async () => {
+    const { apply, locks } = setup({ start: afterDowngrade, card: "refused" });
+
+    await expect(apply(toTier("large"))).rejects.toThrow("refused");
     expect(locks).toEqual([expect.any(Date), null]);
   });
 
-  it("keeps a paid upgrade whose answer was lost", async () => {
-    const { apply, addon, rows } = setup({
+  it("keeps the claim and undoes nothing when Stripe's answer is lost", async () => {
+    const { apply, update, addon, rows, locks } = setup({
       start: afterDowngrade,
       card: "answer_lost",
     });
 
-    expect(await apply(toTier("large"))).toEqual({ ok: true });
+    await expect(apply(toTier("large"))).rejects.toThrow("answer lost");
+    // Paid for, so it must stay; the webhook saves it
     expect(addon()).toBe("large_m");
-    expect(rows).toEqual([expect.objectContaining({ apiAddonTier: "large" })]);
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(rows).toEqual([]);
+    expect(locks).toEqual([expect.any(Date)]);
   });
 
   it("refuses to start when the subscription changed or is being changed", async () => {
