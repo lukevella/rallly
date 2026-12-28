@@ -25,7 +25,7 @@ export function PollSpaceGate({
     invalidates: ["eventTypes"],
   });
   const adoptPolls = useSafeAction(adoptOrphanedPollsAction, {
-    invalidates: ["search"],
+    invalidates: ["search", "polls.invites.suggestions"],
   });
   const { execute: switchTo } = switchSpace;
   const { execute: adopt } = adoptPolls;
