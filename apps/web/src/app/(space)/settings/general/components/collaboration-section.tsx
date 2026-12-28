@@ -38,7 +38,7 @@ export function CollaborationSection({
   const isFree = useIsFree();
 
   const updateShared = useSafeAction(updateSpaceSharedAction, {
-    invalidates: ["search", "eventTypes", "polls.invites.suggestions"],
+    invalidates: ["search", "polls.invites.suggestions"],
   });
 
   // Optimistic value shown until the post-action router refresh delivers

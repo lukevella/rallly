@@ -1,24 +1,63 @@
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import {
+  SettingsPage,
+  SettingsPageAction,
+  SettingsPageContent,
+  SettingsPageDescription,
+  SettingsPageHeader,
+  SettingsPageTitle,
+} from "@/components/settings-layout";
+import { Spinner } from "@/components/spinner";
+import { CreateEventTypeButton } from "@/features/event-types/components/create-event-type-button";
+import {
+  EventTypesEmptyState,
+  EventTypesList,
+} from "@/features/event-types/components/event-types-list";
+import { loadEventTypes } from "@/features/event-types/loaders";
+import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
-import { createPrivateSSRHelper } from "@/trpc/server/create-ssr-helper";
-import { EventTypesSettingsPage } from "./event-types-settings-page";
 
-export default async function Page() {
+export default function EventTypesPage() {
   if (!isFeatureEnabled("eventTypes")) {
     notFound();
   }
 
-  const helpers = await createPrivateSSRHelper();
-  await helpers.eventTypes.list.prefetch();
-
   return (
-    <HydrationBoundary state={dehydrate(helpers.queryClient)}>
-      <EventTypesSettingsPage />
-    </HydrationBoundary>
+    <SettingsPage>
+      <SettingsPageHeader>
+        <SettingsPageTitle>
+          <Trans i18nKey="eventTypes" defaults="Event Types" />
+        </SettingsPageTitle>
+        <SettingsPageDescription>
+          <Trans
+            i18nKey="eventTypesDescription"
+            defaults="Reusable event configurations."
+          />
+        </SettingsPageDescription>
+        <SettingsPageAction>
+          <CreateEventTypeButton />
+        </SettingsPageAction>
+      </SettingsPageHeader>
+      <SettingsPageContent>
+        <Suspense fallback={<Spinner />}>
+          <EventTypes />
+        </Suspense>
+      </SettingsPageContent>
+    </SettingsPage>
   );
+}
+
+async function EventTypes() {
+  const eventTypes = await loadEventTypes();
+
+  if (eventTypes.length === 0) {
+    return <EventTypesEmptyState />;
+  }
+
+  return <EventTypesList eventTypes={eventTypes} />;
 }
 
 export async function generateMetadata(): Promise<Metadata> {

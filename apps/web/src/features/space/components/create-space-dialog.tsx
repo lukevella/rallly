@@ -36,9 +36,7 @@ export function CreateSpaceDialog(props: DialogProps) {
     },
   });
 
-  const createSpace = useSafeAction(createSpaceAction, {
-    invalidates: ["eventTypes"],
-  });
+  const createSpace = useSafeAction(createSpaceAction);
 
   return (
     <Dialog {...props}>

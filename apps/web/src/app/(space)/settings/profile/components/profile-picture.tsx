@@ -24,10 +24,10 @@ function ProfilePictureUpload({
 }) {
   const getAvatarUploadUrl = useSafeAction(getAvatarUploadUrlAction);
   const updateUserAvatar = useSafeAction(updateUserAvatarAction, {
-    invalidates: ["search", "eventTypes"],
+    invalidates: ["search"],
   });
   const removeUserAvatar = useSafeAction(removeUserAvatarAction, {
-    invalidates: ["search", "eventTypes"],
+    invalidates: ["search"],
   });
 
   return (

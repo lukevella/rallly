@@ -62,9 +62,7 @@ function EditEventTypeForm({
   onSaved: () => void;
 }) {
   const { t } = useTranslation();
-  const updateEventType = useSafeAction(updateEventTypeAction, {
-    invalidates: ["eventTypes"],
-  });
+  const updateEventType = useSafeAction(updateEventTypeAction);
 
   const [showMaxAttendees, setShowMaxAttendees] = React.useState(
     eventType.capacity !== null,

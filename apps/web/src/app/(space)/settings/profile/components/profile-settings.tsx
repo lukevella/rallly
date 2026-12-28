@@ -31,7 +31,7 @@ export const ProfileSettings = ({
   image?: string;
 }) => {
   const updateUserName = useSafeAction(updateUserNameAction, {
-    invalidates: ["search", "eventTypes"],
+    invalidates: ["search"],
   });
   const form = useForm({
     defaultValues: {

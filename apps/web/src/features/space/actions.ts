@@ -187,11 +187,13 @@ export const setActiveSpaceAction = authActionClient
       },
     });
 
+    // Before the redirect, which throws: pages of the previous space must not
+    // stay in the browser's router cache.
+    refresh();
+
     if (parsedInput.redirectTo) {
       redirect(parsedInput.redirectTo);
     }
-
-    refresh();
   });
 
 export const createSpaceAction = authActionClient

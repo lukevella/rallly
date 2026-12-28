@@ -61,7 +61,6 @@ beforeEach(async () => {
 
 test("matches the query keys tRPC generates", () => {
   const keys: Record<ClientQuery, readonly unknown[]> = {
-    eventTypes: getQueryKey(trpc.eventTypes),
     "polls.invites": getQueryKey(trpc.polls.invites),
     "polls.invites.suggestions": getQueryKey(trpc.polls.invites.suggestions),
     search: getQueryKey(trpc.search),
