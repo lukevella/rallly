@@ -63,7 +63,8 @@ import { getValueByPath } from "@/lib/utils/get-value-by-path";
 
 const kv = redis;
 
-const baseURL = absoluteUrl("/api/better-auth");
+const basePath = "/api/better-auth";
+const baseURL = absoluteUrl(basePath);
 
 const logger = createLogger("auth");
 
@@ -826,6 +827,10 @@ export const authLib = betterAuth({
   },
   trustedOrigins: [absoluteUrl(), new URL(shareUrl()).origin],
   baseURL,
+  // Most of Better Auth reads the path from `baseURL`, but the captcha plugin
+  // reads only `basePath`. Without it no endpoint matches and the captcha is
+  // silently skipped.
+  basePath,
 });
 
 export type Auth = typeof authLib;
