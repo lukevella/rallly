@@ -2,11 +2,16 @@ import "server-only";
 
 import { cache } from "react";
 import { loadUser } from "@/features/user/loaders";
-import { getCalendars, getDefaultCalendar } from "./data";
+import { getCalendarAccess, getCalendars, getDefaultCalendar } from "./data";
+
+export const loadCalendarAccess = cache(async () => {
+  const user = await loadUser();
+  return getCalendarAccess(user.email);
+});
 
 export const loadCalendarConnections = cache(async () => {
   const user = await loadUser();
-  return getCalendars(user.id);
+  return getCalendars({ userId: user.id, email: user.email });
 });
 
 export const loadDefaultCalendarId = cache(async () => {

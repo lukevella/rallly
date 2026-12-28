@@ -3,8 +3,8 @@ import { env } from "@/env";
 import {
   GOOGLE_CALENDAR_EVENTS_SCOPE,
   GOOGLE_CALENDAR_SCOPES,
-  isCalendarEventsEnabled,
 } from "@/features/calendars/constants";
+import { getCalendarAccess } from "@/features/calendars/data";
 import {
   createCalendarConnection,
   setInitialDefaultCalendar,
@@ -88,6 +88,11 @@ const { handler } = OAuthIntegration<Integration>({
   getIntegration: async ({ integrationId, callbackUrl }) => {
     switch (integrationId) {
       case "google-calendar": {
+        const session = await getSession();
+        const access = getCalendarAccess(session?.user?.email);
+        if (!access.calendars) {
+          return null;
+        }
         if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
           return null;
         }
@@ -98,7 +103,7 @@ const { handler } = OAuthIntegration<Integration>({
           scopes: [
             ...GOOGLE_CALENDAR_SCOPES,
             // Can be left unticked: the calendars then only check for conflicts.
-            ...(isCalendarEventsEnabled ? [GOOGLE_CALENDAR_EVENTS_SCOPE] : []),
+            ...(access.calendarEvents ? [GOOGLE_CALENDAR_EVENTS_SCOPE] : []),
             "https://www.googleapis.com/auth/userinfo.email",
             "https://www.googleapis.com/auth/userinfo.profile",
           ],
@@ -145,7 +150,7 @@ const { handler } = OAuthIntegration<Integration>({
                   ),
                 );
 
-                if (isCalendarEventsEnabled) {
+                if (access.calendarEvents) {
                   yield* setInitialDefaultCalendar({
                     userId,
                     connectionId: connection.id,

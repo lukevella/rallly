@@ -4,6 +4,7 @@ import {
   canReadGoogleCalendars,
   isOwnedCalendar,
   needsReconnect,
+  resolveCalendarAccess,
 } from "./utils";
 
 const calendarList =
@@ -130,5 +131,47 @@ describe("canCreateEventsIn", () => {
         }),
       ).toBe(false);
     }
+  });
+});
+
+describe("resolveCalendarAccess", () => {
+  const off = {
+    testUserEmails: ["tester@example.com"],
+    isCalendarsEnabled: false,
+    isCalendarEventsEnabled: false,
+  };
+
+  it("gives a test user every feature while both are off", () => {
+    expect(
+      resolveCalendarAccess({ ...off, email: "tester@example.com" }),
+    ).toEqual({
+      calendars: true,
+      calendarEvents: true,
+    });
+  });
+
+  it("gives nobody else a feature that is off", () => {
+    for (const email of ["someone@example.com", "", undefined]) {
+      expect(resolveCalendarAccess({ ...off, email })).toEqual({
+        calendars: false,
+        calendarEvents: false,
+      });
+    }
+  });
+
+  it("keeps creating events off for others once conflicts are open", () => {
+    const conflictsOpen = { ...off, isCalendarsEnabled: true };
+    expect(
+      resolveCalendarAccess({ ...conflictsOpen, email: "someone@example.com" }),
+    ).toEqual({ calendars: true, calendarEvents: false });
+    expect(
+      resolveCalendarAccess({ ...conflictsOpen, email: "tester@example.com" }),
+    ).toEqual({ calendars: true, calendarEvents: true });
+  });
+
+  it("ignores the case of the email", () => {
+    expect(
+      resolveCalendarAccess({ ...off, email: "Tester@Example.com" }).calendars,
+    ).toBe(true);
   });
 });

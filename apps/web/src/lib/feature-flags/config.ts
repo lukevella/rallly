@@ -33,6 +33,8 @@ export const featureFlagConfig: FeatureFlagConfig = {
   // on first sign-in, and the create hook in lib/auth.ts enforces this flag
   // on every path that mints an account, social callbacks included.
   registration: isRegistrationEnabled,
+  // On for everyone. A test user can have both calendar features before that:
+  // see `getCalendarAccess` in features/calendars/data.ts.
   calendars: isCalendarsEnabled,
   // Creating events needs a sensitive Google scope, so it stays off until
   // Google has verified the app. Reading busy times does not wait for that.

@@ -1,14 +1,35 @@
 import "server-only";
 
 import { prisma } from "@rallly/database";
-import { isCalendarEventsEnabled } from "./constants";
+import {
+  calendarsTestUserEmails,
+  isCalendarEventsEnabled,
+  isCalendarsEnabled,
+} from "./constants";
 import {
   canCreateCalendarEvents,
   isOwnedCalendar,
   needsReconnect,
+  resolveCalendarAccess,
 } from "./utils";
 
-export const getCalendars = async (userId: string) => {
+/** The calendar features a user has. Check this, not the instance's flags. */
+export function getCalendarAccess(email: string | undefined) {
+  return resolveCalendarAccess({
+    email,
+    testUserEmails: calendarsTestUserEmails,
+    isCalendarsEnabled,
+    isCalendarEventsEnabled,
+  });
+}
+
+export const getCalendars = async ({
+  userId,
+  email,
+}: {
+  userId: string;
+  email: string;
+}) => {
   const connections = await prisma.calendarConnection.findMany({
     where: {
       userId,
@@ -38,6 +59,8 @@ export const getCalendars = async (userId: string) => {
     },
   });
 
+  const { calendarEvents } = getCalendarAccess(email);
+
   return connections.map(
     ({ credential, providerCalendars, ...connection }) => ({
       ...connection,
@@ -53,7 +76,7 @@ export const getCalendars = async (userId: string) => {
       }),
       // Conflict checks work, but the user left out creating events.
       needsEventAccess:
-        isCalendarEventsEnabled &&
+        calendarEvents &&
         connection.provider === "google" &&
         !canCreateCalendarEvents({
           provider: connection.provider,

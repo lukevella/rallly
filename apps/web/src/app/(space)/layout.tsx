@@ -4,6 +4,7 @@ import { SessionRefresher } from "@/components/session-refresher";
 import { TierProvider } from "@/features/billing/client";
 import { PayWall } from "@/features/billing/components/pay-wall";
 import { loadPayWallPricing } from "@/features/billing/loaders";
+import { loadCalendarAccess } from "@/features/calendars/loaders";
 import { OpenPollLimitDialog } from "@/features/poll/limit/components/open-poll-limit-dialog";
 import { SpaceProvider } from "@/features/space/client";
 import { loadActiveSpace } from "@/features/space/loaders";
@@ -12,6 +13,8 @@ import { TimeZoneMismatchDialog } from "@/features/user/components/timezone-mism
 import { getLocale } from "@/i18n/server/get-locale";
 import { getSession } from "@/lib/auth";
 import { DateTimeProvider } from "@/lib/datetime/client";
+import { FeatureFlagsProvider } from "@/lib/feature-flags/client";
+import { featureFlagConfig } from "@/lib/feature-flags/config";
 import { QueryProvider } from "@/lib/query-provider";
 import { TRPCProvider } from "@/trpc/client/provider";
 
@@ -19,12 +22,14 @@ import { TRPCProvider } from "@/trpc/client/provider";
 // flush before the session store responds; without it, every hard load of
 // a space route streams nothing until loadActiveSpace resolves.
 async function SpaceGate({ children }: { children: React.ReactNode }) {
-  const [locale, session, space, payWallPricing] = await Promise.all([
-    getLocale(),
-    getSession(),
-    loadActiveSpace(),
-    loadPayWallPricing(),
-  ]);
+  const [locale, session, space, payWallPricing, calendarAccess] =
+    await Promise.all([
+      getLocale(),
+      getSession(),
+      loadActiveSpace(),
+      loadPayWallPricing(),
+      loadCalendarAccess(),
+    ]);
 
   const user = session?.user;
 
@@ -41,7 +46,12 @@ async function SpaceGate({ children }: { children: React.ReactNode }) {
         >
           <TierProvider tier={space.tier}>
             <SpaceProvider space={space}>
-              {children}
+              {/* Calendars can be on for this user and not for everyone. */}
+              <FeatureFlagsProvider
+                value={{ ...featureFlagConfig, ...calendarAccess }}
+              >
+                {children}
+              </FeatureFlagsProvider>
               <PayWall pricing={payWallPricing} />
               <OpenPollLimitDialog />
             </SpaceProvider>
