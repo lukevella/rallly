@@ -153,7 +153,7 @@ Customise the look of your instance. These settings can also be changed from the
 </ParamField>
 
 <ParamField path="RATE_LIMIT_ENABLED" default="true">
-  Limits how often one visitor can perform actions such as signing in or submitting responses. Counts are kept in memory and reset when the container restarts. Rallly reads the visitor's address from the `X-Real-IP` header, then from `X-Forwarded-For`, so if you run your own reverse proxy, make sure it sets one of them. The bundled proxy sets `X-Real-IP`. When Rallly can't determine a visitor's address, it doesn't apply limits keyed by address. Set to `false` to turn the limits off.
+  Limits how often one visitor can perform actions such as signing in or submitting responses. Counts are kept in memory and reset when the container restarts. Rallly reads the visitor's address from the `X-Real-IP` header, then from `X-Forwarded-For`, so if you run your own reverse proxy, make sure it sets one of them. Your proxy must also overwrite or remove any `X-Real-IP` header sent by the visitor, even if it passes the address in `X-Forwarded-For`. Otherwise visitors can fake their address and avoid the limits. The bundled proxy overwrites `X-Real-IP`. When Rallly can't determine a visitor's address, it doesn't apply limits keyed by address. Set to `false` to turn the limits off.
 </ParamField>
 
 <ParamField path="TRUSTED_PROXIES">
