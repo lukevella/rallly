@@ -140,7 +140,7 @@ export const createCalendarEntry = Effect.fn(
     if (
       event.status === "canceled" ||
       hasNewOwner ||
-      !allowsCreation(entry.userId)
+      !allowsCreation(entry.user.email)
     ) {
       return yield* new CalendarRequestError({ reason: "refused" });
     }

@@ -26,14 +26,17 @@ const destinationSelect = {
  * none, or Rallly may not create events in it.
  */
 export async function getCalendarDestination({ userId }: { userId: string }) {
-  if (!getCalendarAccess(userId).calendarEvents) {
-    return null;
-  }
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { defaultDestinationCalendar: { select: destinationSelect } },
+    select: {
+      email: true,
+      defaultDestinationCalendar: { select: destinationSelect },
+    },
   });
-  const calendar = user?.defaultDestinationCalendar;
+  if (!user || !getCalendarAccess(user.email).calendarEvents) {
+    return null;
+  }
+  const calendar = user.defaultDestinationCalendar;
   if (!calendar || !canCreateEventsIn({ calendar, userId })) {
     return null;
   }
@@ -75,7 +78,7 @@ export async function getCalendarEntryForCreate(scheduledEventId: string) {
       providerCalendarId: true,
       status: true,
       timeZone: true,
-      user: { select: { banned: true } },
+      user: { select: { banned: true, email: true } },
       scheduledEvent: {
         select: {
           id: true,

@@ -6,12 +6,12 @@ import { getCalendarAccess, getCalendars, getDefaultCalendar } from "./data";
 
 export const loadCalendarAccess = cache(async () => {
   const user = await loadUser();
-  return getCalendarAccess(user.id);
+  return getCalendarAccess(user.email);
 });
 
 export const loadCalendarConnections = cache(async () => {
   const user = await loadUser();
-  return getCalendars(user.id);
+  return getCalendars({ userId: user.id, email: user.email });
 });
 
 export const loadDefaultCalendarId = cache(async () => {

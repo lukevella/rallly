@@ -25,13 +25,14 @@ export class CalendarRequestError extends Data.TaggedError(
 )<{ reason: CalendarRequestFailure }> {}
 
 /**
- * Whether events may still be created for a host. Turned off, an event that was waiting
- * for its create gets Rallly's invites instead; removals go on.
+ * Whether events may still be created for the host with this email. Turned
+ * off, an event that was waiting for its create gets Rallly's invites instead;
+ * removals go on.
  */
 export const AllowCalendarEventCreation = Context.Reference<
-  (userId: string) => boolean
+  (email: string) => boolean
 >("rallly/calendars/AllowCalendarEventCreation", {
-  defaultValue: () => (userId) => getCalendarAccess(userId).calendarEvents,
+  defaultValue: () => (email) => getCalendarAccess(email).calendarEvents,
 });
 
 type CalendarTarget = {

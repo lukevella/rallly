@@ -2,7 +2,7 @@ import "server-only";
 
 import { prisma } from "@rallly/database";
 import {
-  calendarsTestUserIds,
+  calendarsTestUserEmails,
   isCalendarEventsEnabled,
   isCalendarsEnabled,
 } from "./constants";
@@ -14,16 +14,22 @@ import {
 } from "./utils";
 
 /** The calendar features a user has. Check this, not the instance's flags. */
-export function getCalendarAccess(userId: string | undefined) {
+export function getCalendarAccess(email: string | undefined) {
   return resolveCalendarAccess({
-    userId,
-    testUserIds: calendarsTestUserIds,
+    email,
+    testUserEmails: calendarsTestUserEmails,
     isCalendarsEnabled,
     isCalendarEventsEnabled,
   });
 }
 
-export const getCalendars = async (userId: string) => {
+export const getCalendars = async ({
+  userId,
+  email,
+}: {
+  userId: string;
+  email: string;
+}) => {
   const connections = await prisma.calendarConnection.findMany({
     where: {
       userId,
@@ -53,7 +59,7 @@ export const getCalendars = async (userId: string) => {
     },
   });
 
-  const { calendarEvents } = getCalendarAccess(userId);
+  const { calendarEvents } = getCalendarAccess(email);
 
   return connections.map(
     ({ credential, providerCalendars, ...connection }) => ({

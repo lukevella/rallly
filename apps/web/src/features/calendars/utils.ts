@@ -8,17 +8,18 @@ import {
  * of them for a test user. Without a user, only what is on for everyone.
  */
 export function resolveCalendarAccess({
-  userId,
-  testUserIds,
+  email,
+  testUserEmails,
   isCalendarsEnabled,
   isCalendarEventsEnabled,
 }: {
-  userId: string | undefined;
-  testUserIds: string[];
+  email: string | undefined;
+  testUserEmails: string[];
   isCalendarsEnabled: boolean;
   isCalendarEventsEnabled: boolean;
 }) {
-  const isTestUser = userId !== undefined && testUserIds.includes(userId);
+  const isTestUser =
+    email !== undefined && testUserEmails.includes(email.toLowerCase());
   return {
     calendars: isCalendarsEnabled || isTestUser,
     calendarEvents: isCalendarEventsEnabled || isTestUser,

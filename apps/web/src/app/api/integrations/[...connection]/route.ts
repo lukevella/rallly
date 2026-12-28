@@ -89,7 +89,7 @@ const { handler } = OAuthIntegration<Integration>({
     switch (integrationId) {
       case "google-calendar": {
         const session = await getSession();
-        const access = getCalendarAccess(session?.user?.id);
+        const access = getCalendarAccess(session?.user?.email);
         if (!access.calendars) {
           return null;
         }

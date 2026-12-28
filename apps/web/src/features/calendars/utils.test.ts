@@ -136,21 +136,23 @@ describe("canCreateEventsIn", () => {
 
 describe("resolveCalendarAccess", () => {
   const off = {
-    testUserIds: ["tester"],
+    testUserEmails: ["tester@example.com"],
     isCalendarsEnabled: false,
     isCalendarEventsEnabled: false,
   };
 
   it("gives a test user every feature while both are off", () => {
-    expect(resolveCalendarAccess({ ...off, userId: "tester" })).toEqual({
+    expect(
+      resolveCalendarAccess({ ...off, email: "tester@example.com" }),
+    ).toEqual({
       calendars: true,
       calendarEvents: true,
     });
   });
 
   it("gives nobody else a feature that is off", () => {
-    for (const userId of ["someone", "", undefined]) {
-      expect(resolveCalendarAccess({ ...off, userId })).toEqual({
+    for (const email of ["someone@example.com", "", undefined]) {
+      expect(resolveCalendarAccess({ ...off, email })).toEqual({
         calendars: false,
         calendarEvents: false,
       });
@@ -160,10 +162,16 @@ describe("resolveCalendarAccess", () => {
   it("keeps creating events off for others once conflicts are open", () => {
     const conflictsOpen = { ...off, isCalendarsEnabled: true };
     expect(
-      resolveCalendarAccess({ ...conflictsOpen, userId: "someone" }),
+      resolveCalendarAccess({ ...conflictsOpen, email: "someone@example.com" }),
     ).toEqual({ calendars: true, calendarEvents: false });
     expect(
-      resolveCalendarAccess({ ...conflictsOpen, userId: "tester" }),
+      resolveCalendarAccess({ ...conflictsOpen, email: "tester@example.com" }),
     ).toEqual({ calendars: true, calendarEvents: true });
+  });
+
+  it("ignores the case of the email", () => {
+    expect(
+      resolveCalendarAccess({ ...off, email: "Tester@Example.com" }).calendars,
+    ).toBe(true);
   });
 });
