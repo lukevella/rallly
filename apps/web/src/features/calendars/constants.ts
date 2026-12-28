@@ -5,8 +5,10 @@ export const isCalendarEventsEnabled =
 
 // Internal accounts that get every calendar feature before it opens to
 // everyone, to test it in production. Never customers. List only addresses that
-// already have an account: whoever signs up with one gets access. Delete it, and
-// `getCalendarAccess` with it, once creating events is on for everyone.
+// already have an account: whoever signs up with one gets access. Disconnect an
+// account's calendars before removing it, as the settings page goes with it.
+// Delete the list, and `getCalendarAccess` with it, once creating events is on
+// for everyone.
 export const calendarsTestUserEmails = (
   process.env.CALENDARS_TEST_USER_EMAILS ?? ""
 )
