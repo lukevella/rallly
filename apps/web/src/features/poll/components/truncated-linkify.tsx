@@ -1,8 +1,9 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import Linkify from "linkify-react";
 import type * as React from "react";
-import { Link } from "@/components/link";
 
+// A plain <a>, not <Link>: the href is written by users, and the router must
+// never prefetch or handle it.
 export const truncateLink = (href: string, text: string, key: number) => {
   const textWithoutProtocol = text.replace(/^https?:\/\//i, "");
   const beginningOfPath = textWithoutProtocol.indexOf("/");
@@ -13,7 +14,7 @@ export const truncateLink = (href: string, text: string, key: number) => {
 
   if (finalText.length === textWithoutProtocol.length) {
     return (
-      <Link
+      <a
         className="text-link"
         key={key}
         target="_blank"
@@ -21,7 +22,7 @@ export const truncateLink = (href: string, text: string, key: number) => {
         rel="nofollow noreferrer noopener"
       >
         {finalText}
-      </Link>
+      </a>
     );
   } else {
     finalText += "…";
@@ -29,14 +30,14 @@ export const truncateLink = (href: string, text: string, key: number) => {
       <Tooltip>
         <TooltipTrigger
           render={
-            <Link
+            <a
               className="text-link"
               target="_blank"
               href={href}
               rel="nofollow noreferrer noopener"
             >
               {finalText}
-            </Link>
+            </a>
           }
         />
         <TooltipContent className="max-w-md break-all text-xs">
