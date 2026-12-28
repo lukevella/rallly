@@ -27,6 +27,10 @@ import { Turnstile } from "@/components/turnstile";
 import { Trans, useTranslation } from "@/i18n/client";
 import { authClient } from "@/lib/auth-client";
 import { useFeatureFlag } from "@/lib/feature-flags/client";
+import {
+  isCaptchaRejection,
+  reportCaptchaBlocked,
+} from "@/lib/turnstile-report";
 
 const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -44,6 +48,7 @@ export function RsvpVerifyEmail({
   const { t, i18n } = useTranslation();
   const dialog = useDialog();
   const turnstileRef = React.useRef<TurnstileInstance>(null);
+  const hasReportedBlock = React.useRef(false);
   const [otpSent, setOtpSent] = React.useState(false);
   const form = useForm({
     defaultValues: { otp: "" },
@@ -64,6 +69,9 @@ export function RsvpVerifyEmail({
     });
 
     if (res.error) {
+      if (isTurnstileEnabled && isCaptchaRejection(res.error.code)) {
+        reportCaptchaBlocked({ form: "rsvp", reason: "rejected" });
+      }
       form.setError("otp", {
         message: t("rsvpVerifySendError", {
           defaultValue: "We couldn't send a code. Please try again.",
@@ -149,6 +157,7 @@ export function RsvpVerifyEmail({
         onClick={() => {
           form.reset();
           setOtpSent(false);
+          hasReportedBlock.current = false;
           dialog.trigger();
           // With Turnstile configured, the send waits for the widget in the
           // dialog to produce a token.
@@ -180,6 +189,14 @@ export function RsvpVerifyEmail({
               language={i18n.language}
               onSuccess={(token) => {
                 void sendOtp(token);
+              }}
+              onError={() => {
+                // There is no submit to fail here: the code is sent once the
+                // widget passes, so an error leaves the guest waiting for it.
+                if (!hasReportedBlock.current) {
+                  hasReportedBlock.current = true;
+                  reportCaptchaBlocked({ form: "rsvp", reason: "no_token" });
+                }
               }}
             />
           ) : null}

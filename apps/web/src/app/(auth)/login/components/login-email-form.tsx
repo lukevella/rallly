@@ -24,6 +24,10 @@ import { Trans, useTranslation } from "@/i18n/client";
 import { authClient } from "@/lib/auth-client";
 import { useFeatureFlag } from "@/lib/feature-flags/client";
 import { useSafeAction } from "@/lib/safe-action/client";
+import {
+  isCaptchaRejection,
+  reportCaptchaBlocked,
+} from "@/lib/turnstile-report";
 import { validateRedirectUrl } from "@/lib/utils/redirect";
 
 const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -154,6 +158,10 @@ export function LoginWithEmailForm({
       try {
         captchaToken = await turnstileRef.current?.getResponsePromise(120_000);
       } catch {
+        // The ref is empty when the visitor left the page during the wait.
+        if (turnstileRef.current) {
+          reportCaptchaBlocked({ form: "login", reason: "no_token" });
+        }
         form.setError("root", {
           message: t("captchaFailed", {
             defaultValue: "Verification failed. Please try again.",
@@ -182,6 +190,9 @@ export function LoginWithEmailForm({
       });
 
       if (res.error) {
+        if (isTurnstileEnabled && isCaptchaRejection(res.error.code)) {
+          reportCaptchaBlocked({ form: "login", reason: "rejected" });
+        }
         switch (res.error.code) {
           case "MISSING_RESPONSE":
           case "VERIFICATION_FAILED":

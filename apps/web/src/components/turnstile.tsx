@@ -2,8 +2,13 @@
 
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import { Turnstile as TurnstileWidget } from "@marsidev/react-turnstile";
-import * as Sentry from "@sentry/nextjs";
 import React from "react";
+import {
+  clearTurnstileError,
+  recordTurnstileError,
+  reportTurnstileError,
+  shouldReportTurnstileError,
+} from "@/lib/turnstile-report";
 
 /**
  * Cloudflare Turnstile in interaction-only mode. Solves invisibly in the
@@ -18,14 +23,18 @@ export function Turnstile({
   siteKey,
   language,
   onSuccess,
+  onError,
 }: {
   ref?: React.Ref<TurnstileInstance>;
   siteKey: string;
   language: string;
   onSuccess?: (token: string) => void;
+  onError?: () => void;
 }) {
   const [isInteractive, setIsInteractive] = React.useState(false);
   const reportedCodes = React.useRef(new Set<string>());
+
+  React.useEffect(() => clearTurnstileError, []);
 
   return (
     <TurnstileWidget
@@ -34,20 +43,23 @@ export function Turnstile({
       style={isInteractive ? undefined : { display: "none" }}
       onBeforeInteractive={() => setIsInteractive(true)}
       onAfterInteractive={() => setIsInteractive(false)}
-      onSuccess={onSuccess}
+      onSuccess={(token) => {
+        clearTurnstileError();
+        onSuccess?.(token);
+      }}
       onError={(code) => {
-        // Without this a failed challenge is silent: the widget retries or
-        // stalls and the form never gets a token. The widget retries for as
-        // long as the tab stays open, so each code is reported once.
-        if (reportedCodes.current.has(code)) {
+        recordTurnstileError(code);
+        onError?.();
+        // The widget retries for as long as the tab stays open, so each code
+        // is reported once.
+        if (
+          reportedCodes.current.has(code) ||
+          !shouldReportTurnstileError(code, window.location.hostname)
+        ) {
           return;
         }
         reportedCodes.current.add(code);
-        Sentry.captureMessage("Turnstile challenge failed", {
-          level: "warning",
-          tags: { turnstile_error_code: code },
-          fingerprint: ["turnstile-challenge-failed", code],
-        });
+        reportTurnstileError(code);
       }}
       options={{
         language,

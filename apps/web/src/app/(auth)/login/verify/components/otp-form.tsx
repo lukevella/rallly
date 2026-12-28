@@ -18,6 +18,10 @@ import { Turnstile } from "@/components/turnstile";
 import { Trans, useTranslation } from "@/i18n/client";
 import { authClient } from "@/lib/auth-client";
 import { useFeatureFlag } from "@/lib/feature-flags/client";
+import {
+  isCaptchaRejection,
+  reportCaptchaBlocked,
+} from "@/lib/turnstile-report";
 import { useCooldown } from "@/lib/use-cooldown";
 import { validateRedirectUrl } from "@/lib/utils/redirect";
 
@@ -135,6 +139,10 @@ export function OTPForm({
           captchaToken =
             await turnstileRef.current?.getResponsePromise(120_000);
         } catch {
+          // The ref is empty when the visitor left the page during the wait.
+          if (turnstileRef.current) {
+            reportCaptchaBlocked({ form: "resend_code", reason: "no_token" });
+          }
           toast.error(
             t("captchaFailed", {
               defaultValue: "Verification failed. Please try again.",
@@ -155,6 +163,9 @@ export function OTPForm({
       });
 
       if (res.error) {
+        if (isTurnstileEnabled && isCaptchaRejection(res.error.code)) {
+          reportCaptchaBlocked({ form: "resend_code", reason: "rejected" });
+        }
         toast.error(
           t("resendCodeError", {
             defaultValue: "We couldn't send a new code. Please try again.",
