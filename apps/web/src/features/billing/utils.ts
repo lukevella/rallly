@@ -32,6 +32,20 @@ export function isStripeResourceMissingError(error: unknown) {
 }
 
 /**
+ * Stripe answered and refused the request, so it changed nothing. False for a
+ * timeout, a dropped connection or a 5xx, where it may have.
+ */
+export function isStripeRequestRejected(error: unknown) {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+  const { statusCode } = error as { statusCode?: unknown };
+  return (
+    typeof statusCode === "number" && statusCode >= 400 && statusCode < 500
+  );
+}
+
+/**
  * Stripe rejects a checkout currency that conflicts with what the customer
  * already has open in another one as an invalid request with no code and no
  * param. An invalid request that names either is about something else, such
@@ -185,7 +199,29 @@ type ApiPollAddonPrices = Record<
   { monthly: ProPrice; yearly: ProPrice }
 >;
 
-type BillingChangeError = { error: "currency_unsupported" | "no_change" };
+export type BillingChangePrices = {
+  pro: PricingLike;
+  apiPollAddon: ApiPollAddonPrices;
+};
+
+/** The parts of a stored subscription that decide what a change costs. */
+export type ChangeableSubscription = {
+  currency: string;
+  interval: BillingInterval;
+  quantity: number;
+  priceId: string;
+  subscriptionItemId: string;
+  apiAddonItemId: string | null;
+  apiAddonPriceId: string | null;
+  apiAddonTier: ApiPollTier | null;
+  apiPollRetainedTier: ApiPollTier | null;
+  apiPollRetainedUntil: Date | null;
+  periodEnd: Date;
+};
+
+export type BillingChangeError = {
+  error: "currency_unsupported" | "no_change";
+};
 
 /**
  * The stored tier, falling back to the price id for a row written before the
@@ -211,6 +247,108 @@ function findApiPollTier({
   );
 }
 
+/** The tier of the add-on item, or null when there is no add-on. */
+export function getCurrentApiPollTier({
+  subscription,
+  prices,
+}: {
+  subscription: ChangeableSubscription;
+  prices: ApiPollAddonPrices;
+}) {
+  return subscription.apiAddonItemId
+    ? findApiPollTier({
+        tier: subscription.apiAddonTier,
+        priceId: subscription.apiAddonPriceId,
+        prices,
+      })
+    : null;
+}
+
+/**
+ * A retained tier was paid for up to the period end it was set at. Once the
+ * period moves (renewal, or a switch to yearly) it covers none of it.
+ */
+function getPaidRetainedUntil(subscription: ChangeableSubscription) {
+  return subscription.apiPollRetainedUntil &&
+    subscription.apiPollRetainedUntil >= subscription.periodEnd
+    ? subscription.apiPollRetainedUntil
+    : null;
+}
+
+/**
+ * The retained tier an upgrade must start from, or null when it starts from
+ * the current one. Stripe prorates from the item's current price, which after
+ * a downgrade is lower than what was paid for this period, so upgrading from
+ * it would charge the gap a second time.
+ */
+export function getUpgradeBaseTier({
+  subscription,
+  change,
+  prices,
+  now,
+}: {
+  subscription: ChangeableSubscription;
+  change: BillingChange;
+  prices: ApiPollAddonPrices;
+  now: Date;
+}): ApiPollTier | null {
+  const { apiPollRetainedTier: retainedTier } = subscription;
+  if (change.type !== "api_tier" || !retainedTier) {
+    return null;
+  }
+  const currentTier = getCurrentApiPollTier({ subscription, prices });
+  const retainedUntil = getPaidRetainedUntil(subscription);
+  const kind = classifyApiPollTierChange({
+    currentTier,
+    retainedTier,
+    retainedUntil,
+    targetTier: change.tier,
+    now,
+  });
+  const isPaidFor = retainedUntil !== null && retainedUntil > now;
+  return kind === "upgrade" &&
+    isPaidFor &&
+    tierLimit(retainedTier) > tierLimit(currentTier)
+    ? retainedTier
+    : null;
+}
+
+/**
+ * The retained columns a downgrade or removal writes: the higher of the tier
+ * being left and one still retained from an earlier downgrade, until the
+ * period already paid for ends. Null for any other change.
+ */
+export function getRetainedApiPollTier({
+  subscription,
+  change,
+  prices,
+  now,
+}: {
+  subscription: ChangeableSubscription;
+  change: BillingChange;
+  prices: ApiPollAddonPrices;
+  now: Date;
+}) {
+  if (change.type !== "api_tier") {
+    return null;
+  }
+  const currentTier = getCurrentApiPollTier({ subscription, prices });
+  if (tierLimit(change.tier) >= tierLimit(currentTier)) {
+    return null;
+  }
+  const retainedUntil = getPaidRetainedUntil(subscription);
+  const keepsEarlier =
+    retainedUntil !== null &&
+    retainedUntil > now &&
+    tierLimit(subscription.apiPollRetainedTier) > tierLimit(currentTier);
+  return {
+    apiPollRetainedTier: keepsEarlier
+      ? subscription.apiPollRetainedTier
+      : currentTier,
+    apiPollRetainedUntil: subscription.periodEnd,
+  };
+}
+
 function hasCurrency(price: ProPrice, currency: string) {
   return price.amounts[currency] !== undefined;
 }
@@ -225,21 +363,9 @@ export function buildSubscriptionUpdate({
   prices,
   now,
 }: {
-  subscription: {
-    currency: string;
-    interval: BillingInterval;
-    quantity: number;
-    priceId: string;
-    subscriptionItemId: string;
-    apiAddonItemId: string | null;
-    apiAddonPriceId: string | null;
-    apiAddonTier: ApiPollTier | null;
-    apiPollRetainedTier: ApiPollTier | null;
-    apiPollRetainedUntil: Date | null;
-    periodEnd: Date;
-  };
+  subscription: ChangeableSubscription;
   change: BillingChange;
-  prices: { pro: PricingLike; apiPollAddon: ApiPollAddonPrices };
+  prices: BillingChangePrices;
   now: Date;
 }): Stripe.SubscriptionUpdateParams | BillingChangeError {
   switch (change.type) {
@@ -305,24 +431,14 @@ export function buildSubscriptionUpdate({
       };
     }
     case "api_tier": {
-      const currentTier = subscription.apiAddonItemId
-        ? findApiPollTier({
-            tier: subscription.apiAddonTier,
-            priceId: subscription.apiAddonPriceId,
-            prices: prices.apiPollAddon,
-          })
-        : null;
-      // A retained tier was paid for up to the period end it was set at. Once
-      // the period moves (renewal, or a switch to yearly) it covers none of it.
-      const retainedUntil =
-        subscription.apiPollRetainedUntil &&
-        subscription.apiPollRetainedUntil >= subscription.periodEnd
-          ? subscription.apiPollRetainedUntil
-          : null;
+      const currentTier = getCurrentApiPollTier({
+        subscription,
+        prices: prices.apiPollAddon,
+      });
       const kind = classifyApiPollTierChange({
         currentTier,
         retainedTier: subscription.apiPollRetainedTier,
-        retainedUntil,
+        retainedUntil: getPaidRetainedUntil(subscription),
         targetTier: change.tier,
         now,
       });

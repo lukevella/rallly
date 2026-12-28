@@ -11,6 +11,7 @@ import { getInstanceBranding } from "@/emails/branding";
 import { env } from "@/env";
 import { subscriptionFeedbackEmailDelayMs } from "@/features/billing/constants";
 import { getSubscriptionFeedbackRecipient } from "@/features/billing/data";
+import { lockSpaceSubscriptions } from "@/features/billing/mutations";
 import {
   cancellationReasonSchema,
   customerMetadataSchema,
@@ -113,26 +114,9 @@ const getSubscriptionOwner = Effect.fnUntraced(function* (
 });
 
 /**
- * Makes subscription events for one space run one at a time. Must be the
- * first query of the transaction, so everything after it sees what the
- * previous event committed. Returns false when the space was deleted after
- * the caller's existence check (account deletion cancels the subscription in
- * Stripe and then cascades the space, racing this webhook).
- */
-const lockSpace = Effect.fnUntraced(function* (spaceId: string) {
-  // NO KEY, so rows that reference the space can still be inserted meanwhile
-  const spaces = yield* txQuery(
-    (tx) => tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM spaces WHERE id = ${spaceId} FOR NO KEY UPDATE
-    `,
-  );
-  return spaces.length > 0;
-});
-
-/**
  * Recomputes a space's tier from its subscriptions so the tier reflects whether
  * *any* subscription is active, rather than the state of a single webhook event.
- * Must run after `lockSpace`, and after the triggering subscription's `active`
+ * Must run after `lockSpaceSubscriptions`, and after the triggering subscription's `active`
  * flag has been written in the same transaction.
  */
 const syncSpaceTier = Effect.fnUntraced(function* (spaceId: string) {
@@ -273,7 +257,7 @@ const syncSubscription = Effect.fnUntraced(function* (event: Stripe.Event) {
 
     const result = yield* transaction(
       Effect.gen(function* () {
-        if (!(yield* lockSpace(spaceId))) {
+        if (!(yield* lockSpaceSubscriptions(spaceId))) {
           return "spaceDeleted" as const;
         }
 
@@ -589,7 +573,7 @@ const onCustomerSubscriptionDeleted = Effect.fnUntraced(function* (
 
   const tier = yield* transaction(
     Effect.gen(function* () {
-      if (!(yield* lockSpace(spaceId))) {
+      if (!(yield* lockSpaceSubscriptions(spaceId))) {
         return null;
       }
 

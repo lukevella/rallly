@@ -8,11 +8,17 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import * as z from "zod";
 import { CANCELLATION_COMMENT_MAX_LENGTH } from "@/features/billing/constants";
-import { getProPrices, getSpaceSubscription } from "@/features/billing/data";
 import {
+  getApiPollAddonPrices,
+  getProPrices,
+  getSpaceSubscription,
+} from "@/features/billing/data";
+import {
+  applyBillingChange,
   createAccountPortalSession,
   createPaymentMethodUpdateSession,
   createStripeSubscriptionUpdateConfirmation,
+  previewBillingChange,
   resumeSubscriptionRenewal,
   scheduleSubscriptionCancellation,
 } from "@/features/billing/mutations";
@@ -20,13 +26,18 @@ import { getNonprofitDiscountGrantedAt } from "@/features/billing/nonprofit/data
 import { ensureNonprofitCoupon } from "@/features/billing/nonprofit/mutations";
 import { buildCheckoutDiscountParams } from "@/features/billing/nonprofit/utils";
 import type {
+  BillingChange,
   CustomerMetadata,
   SubscriptionCheckoutMetadata,
   SubscriptionMetadata,
 } from "@/features/billing/schema";
-import { cancellationReasonSchema } from "@/features/billing/schema";
+import {
+  billingChangeSchema,
+  cancellationReasonSchema,
+} from "@/features/billing/schema";
 import { getStripe, StripeClient } from "@/features/billing/service";
 import {
+  canChangeApiPollTier,
   canChangeBillingInterval,
   isEarlySupporter,
   isStripeCurrencyConflictError,
@@ -40,6 +51,7 @@ import { defineAbilityForMember } from "@/features/space/member/ability";
 import type { Database, DatabaseError } from "@/lib/effect/db";
 import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
+import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
 import { validateRedirectUrl } from "@/lib/utils/redirect";
@@ -317,6 +329,38 @@ export const switchToYearlyAction = authActionClient
     );
   });
 
+async function requireSeatCount({
+  spaceId,
+  quantity,
+  seatDelta,
+}: {
+  spaceId: string;
+  quantity: number;
+  seatDelta: number;
+}) {
+  const newSeatCount = quantity + seatDelta;
+
+  // The dialog never submits these, but the action is callable directly.
+  if (newSeatCount < 1) {
+    throw new AppError({
+      code: "FORBIDDEN",
+      message: "Seat count must be at least 1",
+    });
+  }
+
+  if (seatDelta < 0) {
+    const currentSeatUsage = await getSpaceSeatCount(spaceId);
+    if (newSeatCount < currentSeatUsage) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: `Cannot reduce seats below current usage of ${currentSeatUsage}`,
+      });
+    }
+  }
+
+  return newSeatCount;
+}
+
 export const updateSeatsAction = authActionClient
   .metadata({ actionName: "update_seats" })
   .inputSchema(z.object({ seatDelta: z.int() }))
@@ -324,25 +368,11 @@ export const updateSeatsAction = authActionClient
     const { subscription, customerId, space } =
       await requireManagedSubscription(ctx.user);
 
-    const newSeatCount = subscription.quantity + parsedInput.seatDelta;
-
-    // The dialog never submits these, but the action is callable directly.
-    if (newSeatCount < 1) {
-      throw new AppError({
-        code: "FORBIDDEN",
-        message: "Seat count must be at least 1",
-      });
-    }
-
-    if (parsedInput.seatDelta < 0) {
-      const currentSeatUsage = await getSpaceSeatCount(space.id);
-      if (newSeatCount < currentSeatUsage) {
-        throw new AppError({
-          code: "FORBIDDEN",
-          message: `Cannot reduce seats below current usage of ${currentSeatUsage}`,
-        });
-      }
-    }
+    const newSeatCount = await requireSeatCount({
+      spaceId: space.id,
+      quantity: subscription.quantity,
+      seatDelta: parsedInput.seatDelta,
+    });
 
     const pricing = await getProPrices();
     const priceSet = resolvePriceSet({
@@ -462,4 +492,115 @@ export const openPaymentMethodUpdateAction = authActionClient
     redirect(
       await runStripeMutation(createPaymentMethodUpdateSession({ customerId })),
     );
+  });
+
+/**
+ * The subscription and prices for a change made in the app rather than in the
+ * Stripe portal. Both the preview and the change itself start here, because
+ * each is callable directly.
+ */
+async function requireBillingChange(
+  user: Parameters<typeof requireManagedSubscription>[0],
+  change: BillingChange,
+) {
+  const { space, subscription } = await requireManagedSubscription(user);
+
+  if (change.type === "api_tier") {
+    // Hiding the tier picker is not enough: nothing may be sold before launch.
+    if (!isFeatureEnabled("apiPollQuota")) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "The API add-on is not available",
+      });
+    }
+    if (!canChangeApiPollTier(subscription)) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "This subscription cannot change its API add-on",
+      });
+    }
+  } else if (!subscription.apiAddonItemId) {
+    throw new AppError({
+      code: "FORBIDDEN",
+      message: "Without the API add-on this change goes through the portal",
+    });
+  }
+
+  if (change.type === "interval" && !canChangeBillingInterval(subscription)) {
+    throw new AppError({
+      code: "FORBIDDEN",
+      message: "This subscription cannot switch to yearly billing",
+    });
+  }
+
+  if (change.type === "seats") {
+    await requireSeatCount({
+      spaceId: space.id,
+      quantity: subscription.quantity,
+      seatDelta: change.seatDelta,
+    });
+  }
+
+  const [pro, apiPollAddon] = await Promise.all([
+    getProPrices(),
+    getApiPollAddonPrices(),
+  ]);
+
+  return { space, subscription, prices: { pro, apiPollAddon } };
+}
+
+export const previewBillingChangeAction = authActionClient
+  .metadata({ actionName: "preview_billing_change" })
+  .inputSchema(billingChangeSchema)
+  .action(async ({ ctx, parsedInput: change }) => {
+    const { subscription, prices } = await requireBillingChange(
+      ctx.user,
+      change,
+    );
+
+    return runStripeMutation(
+      previewBillingChange({ subscription, change, prices }).pipe(
+        Effect.map((preview) => ({ ok: true as const, ...preview })),
+        Effect.catchTag("BillingChangeRejected", ({ reason }) =>
+          Effect.succeed({ ok: false as const, reason }),
+        ),
+      ),
+    );
+  });
+
+export const applyBillingChangeAction = authActionClient
+  .metadata({ actionName: "apply_billing_change" })
+  .inputSchema(billingChangeSchema)
+  .action(async ({ ctx, parsedInput: change }) => {
+    const { space, subscription, prices } = await requireBillingChange(
+      ctx.user,
+      change,
+    );
+
+    if (change.type === "api_tier") {
+      track(ctx.user, {
+        event: "api_poll_quota:tier_change_submit",
+        properties: { from: subscription.apiAddonTier, to: change.tier },
+        groups: { space: space.id },
+      });
+    }
+
+    const result = await runStripeMutation(
+      applyBillingChange({
+        spaceId: space.id,
+        subscription,
+        change,
+        prices,
+      }).pipe(
+        Effect.catchTag("BillingChangeRejected", ({ reason }) =>
+          Effect.succeed({ ok: false as const, reason }),
+        ),
+      ),
+    );
+
+    if (result.ok) {
+      refresh();
+    }
+
+    return result;
   });

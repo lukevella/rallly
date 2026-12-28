@@ -7,19 +7,36 @@ import {
   portalConfigPriceKey,
 } from "@rallly/billing/lib/portal";
 import { absoluteUrl } from "@rallly/utils/absolute-url";
-import { Deferred, Effect, Exit } from "effect";
+import { Clock, Data, Deferred, Effect, Exit } from "effect";
 import { isBillingEnabled } from "@/features/billing/constants";
 import type {
+  BillingChange,
   BillingReturnFlow,
   CancellationReason,
 } from "@/features/billing/schema";
 import type { StripeRequestError } from "@/features/billing/service";
 import { StripeClient } from "@/features/billing/service";
+import type {
+  BillingChangeError,
+  BillingChangePrices,
+  ChangeableSubscription,
+} from "@/features/billing/utils";
 import {
+  buildSubscriptionUpdate,
+  getCurrentApiPollTier,
+  getRetainedApiPollTier,
+  getUpgradeBaseTier,
   groupPortalPricesByProduct,
+  isStripeRequestRejected,
   isStripeResourceMissingError,
 } from "@/features/billing/utils";
-import { query } from "@/lib/effect/db";
+import {
+  getApiPollAddonColumns,
+  isSubscriptionActive,
+  toDate,
+  toSubscriptionRow,
+} from "@/features/billing/webhook/utils";
+import { query, transaction, txQuery } from "@/lib/effect/db";
 
 // Every exported mutation ends with a `StripeRequestError` catch that turns
 // any Stripe failure it does not branch on into a defect carrying the Stripe
@@ -515,6 +532,297 @@ export const deleteStripeCustomer = Effect.fn("billing.deleteStripeCustomer")(
           () => Effect.void,
         ),
       );
+  },
+  Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
+);
+
+/**
+ * Makes writes to one space's subscriptions run one at a time. Must be the
+ * first query of the transaction, so everything after it sees what the
+ * previous write committed. Returns false when the space was deleted after
+ * the caller's existence check (account deletion cancels the subscription in
+ * Stripe and then cascades the space, racing the webhook).
+ */
+export const lockSpaceSubscriptions = Effect.fn(
+  "billing.lockSpaceSubscriptions",
+)(function* (spaceId: string) {
+  // NO KEY, so rows that reference the space can still be inserted meanwhile
+  const spaces = yield* txQuery(
+    (tx) => tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM spaces WHERE id = ${spaceId} FOR NO KEY UPDATE
+    `,
+  );
+  return spaces.length > 0;
+});
+
+/** The change does nothing, or has no price in the subscription's currency. */
+export class BillingChangeRejected extends Data.TaggedError(
+  "BillingChangeRejected",
+)<{ reason: BillingChangeError["error"] }> {}
+
+type BillingChangeInput = {
+  subscription: ChangeableSubscription & { id: string };
+  change: BillingChange;
+  prices: BillingChangePrices;
+};
+
+const requireSubscriptionUpdate = Effect.fnUntraced(function* (
+  input: Parameters<typeof buildSubscriptionUpdate>[0],
+) {
+  const update = buildSubscriptionUpdate(input);
+  if ("error" in update) {
+    return yield* new BillingChangeRejected({ reason: update.error });
+  }
+  return update;
+});
+
+/** What confirming a billing change charges now, in minor units. */
+export const previewBillingChange = Effect.fn("billing.previewBillingChange")(
+  function* ({ subscription, change, prices }: BillingChangeInput) {
+    const stripe = yield* StripeClient;
+    const now = new Date(yield* Clock.currentTimeMillis);
+    const update = yield* requireSubscriptionUpdate({
+      subscription,
+      change,
+      prices,
+      now,
+    });
+
+    if (update.proration_behavior === "none") {
+      return { amountDue: 0, currency: subscription.currency };
+    }
+
+    const previewInvoice = (items: Stripe.SubscriptionUpdateParams.Item[]) =>
+      stripe.request((client) =>
+        client.invoices.retrieveUpcoming({
+          subscription: subscription.id,
+          subscription_items: items,
+          subscription_proration_behavior: "always_invoice",
+          // The same instant for both invoices below, so they subtract cleanly
+          subscription_proration_date: Math.floor(now.getTime() / 1000),
+        }),
+      );
+
+    const baseTier = getUpgradeBaseTier({
+      subscription,
+      change,
+      prices: prices.apiPollAddon,
+      now,
+    });
+
+    if (!baseTier) {
+      const invoice = yield* previewInvoice(update.items ?? []);
+      return { amountDue: invoice.amount_due, currency: invoice.currency };
+    }
+
+    // Applying moves the item to the retained tier for free and upgrades from
+    // there. A preview cannot chain the two, so take off what the first step
+    // would have cost. Totals exclude the customer's balance, which the
+    // charge uses once.
+    const base = yield* requireSubscriptionUpdate({
+      subscription,
+      change: { type: "api_tier", tier: baseTier },
+      prices,
+      now,
+    });
+    const [target, alreadyPaid] = yield* Effect.all(
+      [previewInvoice(update.items ?? []), previewInvoice(base.items ?? [])],
+      { concurrency: "unbounded" },
+    );
+    return {
+      amountDue: Math.max(
+        0,
+        target.total - alreadyPaid.total + target.starting_balance,
+      ),
+      currency: target.currency,
+    };
+  },
+  Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
+);
+
+const updateStripeSubscription = Effect.fnUntraced(function* (
+  subscriptionId: string,
+  update: Stripe.SubscriptionUpdateParams,
+) {
+  const stripe = yield* StripeClient;
+  return yield* stripe.request((client) =>
+    client.subscriptions.update(subscriptionId, {
+      ...update,
+      expand: ["latest_invoice", "items.data.price.currency_options"],
+    }),
+  );
+});
+
+/**
+ * Upgrades from a tier retained after a downgrade: moves the item back to
+ * that tier for free, then upgrades from it. A declined upgrade is moved back
+ * down, or the next renewal would charge the retained tier's price. That also
+ * voids the unpaid invoice, so there is no link to pay it.
+ */
+const upgradeFromRetainedTier = Effect.fnUntraced(function* ({
+  subscription,
+  change,
+  prices,
+  now,
+  baseTier,
+}: BillingChangeInput & {
+  now: Date;
+  baseTier: NonNullable<ReturnType<typeof getUpgradeBaseTier>>;
+}) {
+  const base = yield* requireSubscriptionUpdate({
+    subscription,
+    change: { type: "api_tier", tier: baseTier },
+    prices,
+    now,
+  });
+  const moved = {
+    ...subscription,
+    ...getApiPollAddonColumns(
+      yield* updateStripeSubscription(subscription.id, base),
+    ),
+  };
+
+  const moveBack = Effect.gen(function* () {
+    const revert = yield* requireSubscriptionUpdate({
+      subscription: moved,
+      change: {
+        type: "api_tier",
+        tier: getCurrentApiPollTier({
+          subscription,
+          prices: prices.apiPollAddon,
+        }),
+      },
+      prices,
+      now,
+    });
+    yield* updateStripeSubscription(subscription.id, revert);
+  });
+
+  const upgrade = yield* requireSubscriptionUpdate({
+    subscription: moved,
+    change,
+    prices,
+    now,
+  });
+  const updated = yield* updateStripeSubscription(
+    subscription.id,
+    upgrade,
+  ).pipe(
+    // Only when Stripe refused it. After a timeout the upgrade may have been
+    // paid for, and moving back would take it away.
+    Effect.tapError((error) =>
+      isStripeRequestRejected(error.cause) ? moveBack : Effect.void,
+    ),
+  );
+  if (updated.pending_update) {
+    yield* moveBack;
+  }
+  return updated;
+});
+
+/**
+ * Applies a billing change in Stripe and writes the result to the row, so the
+ * new limit holds without waiting for the webhook. When the payment does not
+ * go through, Stripe keeps the subscription as it was and `paymentUrl` is
+ * where the owner can pay the invoice, which then applies the change.
+ */
+export const applyBillingChange = Effect.fn("billing.applyBillingChange")(
+  function* ({
+    spaceId,
+    subscription,
+    change,
+    prices,
+  }: BillingChangeInput & { spaceId: string }) {
+    const now = new Date(yield* Clock.currentTimeMillis);
+    const update = yield* requireSubscriptionUpdate({
+      subscription,
+      change,
+      prices,
+      now,
+    });
+
+    // Written before Stripe hears of the downgrade, so neither the webhook nor
+    // a crash in between can drop a limit that is already paid for. If Stripe
+    // then refuses, the row retains the tier the space still has.
+    const retained = getRetainedApiPollTier({
+      subscription,
+      change,
+      prices: prices.apiPollAddon,
+      now,
+    });
+    if (retained) {
+      yield* query((db) =>
+        db.subscription.update({
+          where: { id: subscription.id },
+          data: retained,
+        }),
+      );
+    }
+
+    const baseTier = getUpgradeBaseTier({
+      subscription,
+      change,
+      prices: prices.apiPollAddon,
+      now,
+    });
+    const updated = baseTier
+      ? yield* upgradeFromRetainedTier({
+          subscription,
+          change,
+          prices,
+          now,
+          baseTier,
+        })
+      : yield* updateStripeSubscription(subscription.id, update);
+
+    if (updated.pending_update) {
+      const invoice = updated.latest_invoice;
+      return {
+        ok: false as const,
+        reason: "payment_failed" as const,
+        paymentUrl:
+          !baseTier && invoice && typeof invoice !== "string"
+            ? (invoice.hosted_invoice_url ?? null)
+            : null,
+      };
+    }
+
+    const syncedAt = new Date(yield* Clock.currentTimeMillis);
+    yield* transaction(
+      Effect.gen(function* () {
+        if (!(yield* lockSpaceSubscriptions(spaceId))) {
+          return;
+        }
+        yield* txQuery((tx) =>
+          tx.subscription.updateMany({
+            where: {
+              id: subscription.id,
+              // A webhook that fetched after this answer has newer data
+              OR: [{ syncedAt: null }, { syncedAt: { lt: syncedAt } }],
+            },
+            data: {
+              ...toSubscriptionRow(updated),
+              status: updated.status,
+              active: isSubscriptionActive(updated),
+              periodStart: toDate(updated.current_period_start),
+              periodEnd: toDate(updated.current_period_end),
+              syncedAt,
+            },
+          }),
+        );
+        if (change.type === "interval") {
+          // The new period starts now, so nothing retained is paid for in it
+          yield* txQuery((tx) =>
+            tx.subscription.updateMany({
+              where: { id: subscription.id },
+              data: { apiPollRetainedTier: null, apiPollRetainedUntil: null },
+            }),
+          );
+        }
+      }),
+    );
+
+    return { ok: true as const };
   },
   Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
 );

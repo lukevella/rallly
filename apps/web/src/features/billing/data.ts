@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getProPricing } from "@rallly/billing";
+import { getApiPollAddonPricing, getProPricing } from "@rallly/billing";
 import { parseApiPollTier } from "@rallly/billing/pricing";
 import { prisma } from "@rallly/database";
 import { unstable_cache } from "next/cache";
@@ -59,6 +59,16 @@ export async function getSpaceSubscription(spaceId: string) {
 export const getProPrices = unstable_cache(
   async () => getProPricing({ stripe: getStripe() }),
   ["pro-prices-v2"],
+  { revalidate: 60 * 60 },
+);
+
+/**
+ * Throws while the add-on prices do not exist in Stripe, so read it only when
+ * `apiPollQuota` is on or the subscription already has the add-on.
+ */
+export const getApiPollAddonPrices = unstable_cache(
+  async () => getApiPollAddonPricing({ stripe: getStripe() }),
+  ["api-poll-addon-prices-v1"],
   { revalidate: 60 * 60 },
 );
 
