@@ -87,9 +87,8 @@ const transferGuestContent = Effect.fn("auth.transferGuestContent")(function* (
       )
     : 0;
 
-  // `batch`, not `transaction`: the interactive form's 5s
-  // timeout rolled back merges whose commit landed late, and the guest was
-  // then deleted with everything still on it.
+  // A merge that takes longer than Prisma's 5s timeout rolls back, and the
+  // guest must then not be deleted with everything still on it.
   yield* batch((db) => [
     ...(authenticatedUser?.email
       ? [
