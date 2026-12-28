@@ -53,7 +53,7 @@ Pro is $10 per seat per month, or $72 per seat per year (prices vary by currency
 - Unlimited open polls, kept indefinitely
 - Unlimited email invites (up to 100 per sender per day)
 - Hide the participant list
-- Choose when participants see results: after they respond, or never (participants then see only their own response). On the free plan results are always visible.
+- Choose when participants see results: after they respond, or never (participants then see only their own response). New polls on the free plan always show results.
 - Duplicate polls
 - Team collaboration in a shared space with seat-based billing, including a contact list the whole space shares
 - Custom branding and removing "Powered by Rallly"
