@@ -182,7 +182,7 @@ importers:
         version: 1.64.1
       '@shadcn/lint':
         specifier: ^0.1.0
-        version: 0.1.0(eslint@10.10.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
+        version: 0.1.0(eslint@10.10.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       dotenv-cli:
         specifier: ^8.0.0
         version: 8.0.0
@@ -203,13 +203,13 @@ importers:
         version: 3.8.1
       prisma:
         specifier: ^7.8.0
-        version: 7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+        version: 7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
       turbo:
         specifier: ^2.11.10
         version: 2.11.10
       typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
+        specifier: ^7.1.2
+        version: 7.1.2
       vitest:
         specifier: ^4.1.11
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.1))
@@ -218,7 +218,7 @@ importers:
     dependencies:
       mint:
         specifier: ^4.2.1095
-        version: 4.2.1095(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/node@24.19.2)(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@6.0.3)
+        version: 4.2.1095(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/node@24.19.2)(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@7.1.2)
     devDependencies:
       '@rallly/tsconfig':
         specifier: workspace:*
@@ -367,7 +367,7 @@ importers:
         version: 6.8.0
       '@casl/prisma':
         specifier: ^1.6.0
-        version: 1.6.1(@casl/ability@6.8.0)(@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(typescript@6.0.3))
+        version: 1.6.1(@casl/ability@6.8.0)(@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(typescript@7.1.2))
       '@casl/react':
         specifier: ^5.0.0
         version: 5.0.1(@casl/ability@6.8.0)(react@19.2.6)
@@ -403,7 +403,7 @@ importers:
         version: 7.8.0
       '@prisma/client':
         specifier: ^7.8.0
-        version: 7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(typescript@6.0.3)
+        version: 7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(typescript@7.1.2)
       '@rallly/billing':
         specifier: workspace:*
         version: link:../../packages/billing
@@ -436,10 +436,10 @@ importers:
         version: 11.8.0(@babel/core@7.29.7(supports-color@8.1.1))(next@16.5.3(patch_hash=94ac8d07fcf1fdea852381cc4bb28ae38e3d6e1cd789f39abc77a32f2c6fc416)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(react@19.2.6)(vite@7.3.7(@types/node@24.10.11)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.1))(webpack@5.105.0(@swc/core@1.15.40(@swc/helpers@0.5.24))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.30.2)(postcss@8.5.31))
       '@svgr/webpack':
         specifier: ^8.1.0
-        version: 8.1.0(supports-color@8.1.1)(typescript@6.0.3)
+        version: 8.1.0(supports-color@8.1.1)(typescript@7.1.2)
       '@t3-oss/env-nextjs':
         specifier: ^0.13.10
-        version: 0.13.10(arktype@2.1.27)(typescript@6.0.3)(valibot@1.2.0(typescript@6.0.3))(zod@4.6.6)
+        version: 0.13.10(arktype@2.1.27)(typescript@7.1.2)(valibot@1.2.0(typescript@7.1.2))(zod@4.6.6)
       '@tailwindcss/postcss':
         specifier: ^4.1.18
         version: 4.1.18
@@ -454,16 +454,16 @@ importers:
         version: 8.21.3(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@trpc/client':
         specifier: ^11.8.0
-        version: 11.9.0(@trpc/server@11.9.0(typescript@6.0.3))(typescript@6.0.3)
+        version: 11.9.0(@trpc/server@11.9.0(typescript@7.1.2))(typescript@7.1.2)
       '@trpc/next':
         specifier: ^11.8.0
-        version: 11.9.0(@tanstack/react-query@5.90.20(react@19.2.6))(@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@6.0.3))(typescript@6.0.3))(@trpc/react-query@11.9.0(@tanstack/react-query@5.90.20(react@19.2.6))(@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@6.0.3))(typescript@6.0.3))(@trpc/server@11.9.0(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(@trpc/server@11.9.0(typescript@6.0.3))(next@16.5.3(patch_hash=94ac8d07fcf1fdea852381cc4bb28ae38e3d6e1cd789f39abc77a32f2c6fc416)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+        version: 11.9.0(@tanstack/react-query@5.90.20(react@19.2.6))(@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@7.1.2))(typescript@7.1.2))(@trpc/react-query@11.9.0(@tanstack/react-query@5.90.20(react@19.2.6))(@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@7.1.2))(typescript@7.1.2))(@trpc/server@11.9.0(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(@trpc/server@11.9.0(typescript@7.1.2))(next@16.5.3(patch_hash=94ac8d07fcf1fdea852381cc4bb28ae38e3d6e1cd789f39abc77a32f2c6fc416)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
       '@trpc/react-query':
         specifier: ^11.8.0
-        version: 11.9.0(@tanstack/react-query@5.90.20(react@19.2.6))(@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@6.0.3))(typescript@6.0.3))(@trpc/server@11.9.0(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+        version: 11.9.0(@tanstack/react-query@5.90.20(react@19.2.6))(@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@7.1.2))(typescript@7.1.2))(@trpc/server@11.9.0(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
       '@trpc/server':
         specifier: ^11.8.0
-        version: 11.9.0(typescript@6.0.3)
+        version: 11.9.0(typescript@7.1.2)
       '@ui-sdk/core':
         specifier: 0.1.0-beta.26
         version: 0.1.0-beta.26
@@ -481,7 +481,7 @@ importers:
         version: 6.0.307(zod@4.6.6)
       better-auth:
         specifier: 1.7.16
-        version: 1.7.16(@opentelemetry/api@1.9.1)(@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(typescript@6.0.3))(mysql2@3.15.3)(next@16.5.3(patch_hash=94ac8d07fcf1fdea852381cc4bb28ae38e3d6e1cd789f39abc77a32f2c6fc416)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(pg@8.18.0)(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.10.11)(jsdom@26.1.0(supports-color@8.1.1))(vite@7.3.7(@types/node@24.10.11)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.1)))
+        version: 1.7.16(@opentelemetry/api@1.9.1)(@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(typescript@7.1.2))(mysql2@3.15.3)(next@16.5.3(patch_hash=94ac8d07fcf1fdea852381cc4bb28ae38e3d6e1cd789f39abc77a32f2c6fc416)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(pg@8.18.0)(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.10.11)(jsdom@26.1.0(supports-color@8.1.1))(vite@7.3.7(@types/node@24.10.11)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.1)))
       calendar-link:
         specifier: ^2.6.0
         version: 2.11.0
@@ -508,13 +508,13 @@ importers:
         version: 4.13.26
       hono-openapi:
         specifier: 1.2.0
-        version: 1.2.0(@hono/standard-validator@0.2.2(@standard-schema/spec@1.1.0)(hono@4.13.26))(@standard-community/standard-json@0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@6.0.3))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6))(@standard-community/standard-openapi@0.2.9(@standard-community/standard-json@0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@6.0.3))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6))(@standard-schema/spec@1.1.0)(arktype@2.1.27)(effect@4.2.1)(openapi-types@12.1.3)(valibot@1.2.0(typescript@6.0.3))(zod@4.6.6))(@types/json-schema@7.0.15)(hono@4.13.26)(openapi-types@12.1.3)
+        version: 1.2.0(@hono/standard-validator@0.2.2(@standard-schema/spec@1.1.0)(hono@4.13.26))(@standard-community/standard-json@0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6))(@standard-community/standard-openapi@0.2.9(@standard-community/standard-json@0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6))(@standard-schema/spec@1.1.0)(arktype@2.1.27)(effect@4.2.1)(openapi-types@12.1.3)(valibot@1.2.0(typescript@7.1.2))(zod@4.6.6))(@types/json-schema@7.0.15)(hono@4.13.26)(openapi-types@12.1.3)
       hono-rate-limiter:
         specifier: ^0.2.1
         version: 0.2.3(hono@4.13.26)
       i18next:
         specifier: ^26.3.4
-        version: 26.3.4(typescript@6.0.3)
+        version: 26.3.4(typescript@7.1.2)
       i18next-icu:
         specifier: ^2.4.3
         version: 2.4.3(intl-messageformat@10.7.18)
@@ -574,7 +574,7 @@ importers:
         version: 3.0.0(react-hook-form@7.71.1(react@19.2.6))(react@19.2.6)
       react-i18next:
         specifier: ^17.0.8
-        version: 17.0.8(i18next@26.3.4(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+        version: 17.0.8(i18next@26.3.4(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
       react-image-crop:
         specifier: ^11.0.10
         version: 11.0.10(react@19.2.6)
@@ -659,7 +659,7 @@ importers:
         version: 17.2.4
       i18next-cli:
         specifier: ^1.58.1
-        version: 1.58.1(@swc/helpers@0.5.24)(@types/node@24.10.11)(i18next@26.3.4(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(typescript@6.0.3)
+        version: 1.58.1(@swc/helpers@0.5.24)(@types/node@24.10.11)(i18next@26.3.4(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(typescript@7.1.2)
       jsdom:
         specifier: ^26.1.0
         version: 26.1.0(supports-color@8.1.1)
@@ -696,7 +696,7 @@ importers:
         version: 7.8.0
       '@prisma/client':
         specifier: ^7.8.0
-        version: 7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(typescript@6.0.3)
+        version: 7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(typescript@7.1.2)
       '@vercel/functions':
         specifier: ^3.3.6
         version: 3.4.1(@aws-sdk/credential-provider-web-identity@3.972.82)
@@ -715,7 +715,7 @@ importers:
         version: 8.16.0
       prisma:
         specifier: ^7.8.0
-        version: 7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+        version: 7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
       tsx:
         specifier: ^4.6.2
         version: 4.21.0
@@ -949,8 +949,8 @@ importers:
         specifier: ^24.1.0
         version: 24.19.2
       typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
+        specifier: ^7.1.2
+        version: 7.1.2
       vitest:
         specifier: ^4.1.11
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.1))
@@ -6190,6 +6190,132 @@ packages:
   '@typescript-eslint/visitor-keys@8.70.0':
     resolution: {integrity: sha512-BoC8PiO4Hkdo0TVJh9Ntxr5MxPDI7/oFsrygN5ADelFSeXG/qgNuucIGA+L5Z6JpPTE/uRfcTWtscjbUaufepQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
+  '@typescript/typescript-aix-ppc64@7.1.2':
+    resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [ppc64]
+    os: [aix]
+
+  '@typescript/typescript-android-arm64@7.1.2':
+    resolution: {integrity: sha512-n2PyVOnlJtU4vqVxi2U3DknIcKjuGwGgXBiOjo3UOmF2isK3a14iZGTeNBjUZSGcmaU2t8OBuEXOtq3oPv5Iqw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [android]
+
+  '@typescript/typescript-darwin-arm64@7.1.2':
+    resolution: {integrity: sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@typescript/typescript-darwin-x64@7.1.2':
+    resolution: {integrity: sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@typescript/typescript-freebsd-arm64@7.1.2':
+    resolution: {integrity: sha512-HwXqnoIqGZw5Tqkg6rErOfs2LSsvQDJ1+QwoPVVVlS5UI9mUIc0/h+yAO6guvSn4gg9RqfcvxP2kcIIV4CxGGw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [freebsd]
+
+  '@typescript/typescript-freebsd-x64@7.1.2':
+    resolution: {integrity: sha512-rrb0b6dPAgqvLCu6/dz7+urwmnikpWlbo7f75GjZTL1yZzM0KTiDH3o+2uKorWW0U2+EoUHnzDxMKKWOFXB/0A==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [freebsd]
+
+  '@typescript/typescript-linux-arm64@7.1.2':
+    resolution: {integrity: sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [linux]
+
+  '@typescript/typescript-linux-arm@7.1.2':
+    resolution: {integrity: sha512-FyanH4+/SarhqHEKDgTEObfKxoIWAlyMCwU37gAoZY9S3Fz6IOttqXQzL4QWac2hGZglbLw8RWyNiDcU9gGO0Q==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm]
+    os: [linux]
+
+  '@typescript/typescript-linux-loong64@7.1.2':
+    resolution: {integrity: sha512-0KSGwfqibTsLMvWZ7Y7jqZNeGYLpi8ckcbW9Ucm9/nuyIrbo305TcQcpDw0Cr+Mq5+LNnCLyYBjAsqtOb9q13w==}
+    engines: {node: '>=16.20.0'}
+    cpu: [loong64]
+    os: [linux]
+
+  '@typescript/typescript-linux-mips64el@7.1.2':
+    resolution: {integrity: sha512-XOOBsphHfdsTli6N7YE7NjkEVimdEABnlM1uebgI7nkmPJfJNjWcx9+y90UnKL/vY6w84XriVtClZySTb4VUTQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [mips64el]
+    os: [linux]
+
+  '@typescript/typescript-linux-ppc64@7.1.2':
+    resolution: {integrity: sha512-39qp4v0NxL4XMmTpFks6IMSgsDmJnXKXCF7X/QQav3saRdETDIqd2CVN+z3zr/h9xywlwSt3/d+Wf7lmcn3Yow==}
+    engines: {node: '>=16.20.0'}
+    cpu: [ppc64]
+    os: [linux]
+
+  '@typescript/typescript-linux-riscv64@7.1.2':
+    resolution: {integrity: sha512-DLoZiLLG20x0PijSJ6dNzxrrzyTNRSzxg5tJQitP1kUp7noNuaZgVR2LGBnv0/wZQzvTNJZZ1JY5Accsu5GLXQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [riscv64]
+    os: [linux]
+
+  '@typescript/typescript-linux-s390x@7.1.2':
+    resolution: {integrity: sha512-QM2qw0r6ipAknjGP+MAudLz8A6AWOy+Omy0MI7sFGRfP4XqcHOStZLS4IQa24wyfB6IilEo0jBnEcBpmIcRwyQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [s390x]
+    os: [linux]
+
+  '@typescript/typescript-linux-x64@7.1.2':
+    resolution: {integrity: sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [linux]
+
+  '@typescript/typescript-netbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-SIdelBM3Ez7gnKRKX7E+G3amRZxOfFOXNBG1+ctQ2o1WwXu1xv9vFUJZMNtEphmAA+X/kn1qMICra3Ere6xnBw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [netbsd]
+
+  '@typescript/typescript-netbsd-x64@7.1.2':
+    resolution: {integrity: sha512-2ARc0RcV2C4ZMk5IGY2F7CwxQG109haDqKhW/ipjcqwcpirBA6Hsco80Fd1BEmEsEZZxRCNRsOTYDmry4hmvjg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [netbsd]
+
+  '@typescript/typescript-openbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-7jGJg4ONS55EDZ1XM9NjAh8KMzs12d8Z5D9fNmXZCENUV9w9DsbTi6+tuJkZz+duv/2qwG4DN/uAjl/Hjld/mw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [openbsd]
+
+  '@typescript/typescript-openbsd-x64@7.1.2':
+    resolution: {integrity: sha512-9eVxgWWbFYKitj1QdWooGuGtkRi9/G0voRkavzDSofnCeKk66fGTRnpl77JoeQvrQURQu2NdbE6W+1giO6Mpnw==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [openbsd]
+
+  '@typescript/typescript-sunos-x64@7.1.2':
+    resolution: {integrity: sha512-o38jupUDH8Q+JE1i8CKZU4Qo54LTmpwXec0zajQ9L/hxSR/C/9NRYWa1oTM5KOBIAiPKThx5zCWNs0UNEfIeLg==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [sunos]
+
+  '@typescript/typescript-win32-arm64@7.1.2':
+    resolution: {integrity: sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA==}
+    engines: {node: '>=16.20.0'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@typescript/typescript-win32-x64@7.1.2':
+    resolution: {integrity: sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ==}
+    engines: {node: '>=16.20.0'}
+    cpu: [x64]
+    os: [win32]
 
   '@typescript/vfs@1.6.2':
     resolution: {integrity: sha512-hoBwJwcbKHmvd2QVebiytN1aELvpk9B74B4L1mFm/XT1Q/VOYAWl2vQ9AWRFtQq8zmz6enTpfTV8WRc4ATjW/g==}
@@ -11486,6 +11612,11 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
+  typescript@7.1.2:
+    resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
+    engines: {node: '>=16.20.0'}
+    hasBin: true
+
   uint8array-extras@1.5.0:
     resolution: {integrity: sha512-rvKSBiC5zqCCiDZ9kAOszZcDvdAHwwIKJG33Ykj43OKcWsnmcBRL09YTU4nOeHZ8Y2a7l1MgTd08SBe9A8Qj6A==}
     engines: {node: '>=18'}
@@ -13294,13 +13425,13 @@ snapshots:
       '@better-auth/core': 1.7.16(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.6))(jose@6.2.12)(kysely@0.29.5)(nanostores@1.5.3)
       '@better-auth/utils': 0.5.1
 
-  '@better-auth/prisma-adapter@1.7.16(@better-auth/core@1.7.16(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.6))(jose@6.2.12)(kysely@0.29.5)(nanostores@1.5.3))(@better-auth/utils@0.5.1)(@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(typescript@6.0.3))(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))':
+  '@better-auth/prisma-adapter@1.7.16(@better-auth/core@1.7.16(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.6))(jose@6.2.12)(kysely@0.29.5)(nanostores@1.5.3))(@better-auth/utils@0.5.1)(@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(typescript@7.1.2))(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))':
     dependencies:
       '@better-auth/core': 1.7.16(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.6))(jose@6.2.12)(kysely@0.29.5)(nanostores@1.5.3)
       '@better-auth/utils': 0.5.1
     optionalDependencies:
-      '@prisma/client': 7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(typescript@6.0.3)
-      prisma: 7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@prisma/client': 7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(typescript@7.1.2)
+      prisma: 7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
 
   '@better-auth/telemetry@1.7.16(@better-auth/core@1.7.16(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.6))(jose@6.2.12)(kysely@0.29.5)(nanostores@1.5.3))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)':
     dependencies:
@@ -13373,10 +13504,10 @@ snapshots:
     dependencies:
       '@ucast/mongo2js': 1.4.1
 
-  '@casl/prisma@1.6.1(@casl/ability@6.8.0)(@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(typescript@6.0.3))':
+  '@casl/prisma@1.6.1(@casl/ability@6.8.0)(@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(typescript@7.1.2))':
     dependencies:
       '@casl/ability': 6.8.0
-      '@prisma/client': 7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(typescript@6.0.3)
+      '@prisma/client': 7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(typescript@7.1.2)
       '@ucast/core': 1.10.2
       '@ucast/js': 3.1.0
 
@@ -14544,16 +14675,16 @@ snapshots:
       '@types/react': 19.2.13
       react: 19.2.6
 
-  '@mintlify/cli@4.0.1698(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/node@24.19.2)(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@6.0.3)':
+  '@mintlify/cli@4.0.1698(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/node@24.19.2)(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       '@inquirer/prompts': 7.9.0(@types/node@24.19.2)
-      '@mintlify/common': 1.0.1287(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
-      '@mintlify/link-rot': 3.0.1511(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
+      '@mintlify/common': 1.0.1287(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
+      '@mintlify/link-rot': 3.0.1511(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
       '@mintlify/models': 0.0.376(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
-      '@mintlify/og': 0.0.85(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@6.0.3)
-      '@mintlify/prebuild': 1.0.1452(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
-      '@mintlify/previewing': 4.0.1530(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@6.0.3)
-      '@mintlify/validation': 0.1.937(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
+      '@mintlify/og': 0.0.85(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@7.1.2)
+      '@mintlify/prebuild': 1.0.1452(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
+      '@mintlify/previewing': 4.0.1530(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@7.1.2)
+      '@mintlify/validation': 0.1.937(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
       adm-zip: 0.6.0
       chalk: 5.2.0
       color: 4.2.3
@@ -14596,13 +14727,13 @@ snapshots:
       - typescript
       - utf-8-validate
 
-  '@mintlify/common@1.0.1287(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)':
+  '@mintlify/common@1.0.1287(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       '@asyncapi/parser': 3.4.0
-      '@mintlify/mdx': 4.0.9(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
+      '@mintlify/mdx': 4.0.9(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
       '@mintlify/models': 0.0.376(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       '@mintlify/openapi-parser': 0.0.9
-      '@mintlify/validation': 0.1.937(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
+      '@mintlify/validation': 0.1.937(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
       '@sindresorhus/slugify': 2.2.0
       '@types/mdast': 4.0.4
       acorn: 8.11.2
@@ -14647,7 +14778,7 @@ snapshots:
       unist-util-remove-position: 5.0.0
       unist-util-visit: 5.0.0
       unist-util-visit-parents: 6.0.1
-      valibot: 1.5.0(typescript@6.0.3)
+      valibot: 1.5.0(typescript@7.1.2)
       vfile: 6.0.3
       xss: 1.0.15
     transitivePeerDependencies:
@@ -14661,14 +14792,14 @@ snapshots:
       - ts-node
       - typescript
 
-  '@mintlify/link-rot@3.0.1511(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)':
+  '@mintlify/link-rot@3.0.1511(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
-      '@mintlify/common': 1.0.1287(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
+      '@mintlify/common': 1.0.1287(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
       '@mintlify/models': 0.0.376(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
-      '@mintlify/prebuild': 1.0.1452(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
-      '@mintlify/previewing': 4.0.1530(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@6.0.3)
-      '@mintlify/scraping': 4.0.1160(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
-      '@mintlify/validation': 0.1.937(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
+      '@mintlify/prebuild': 1.0.1452(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
+      '@mintlify/previewing': 4.0.1530(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@7.1.2)
+      '@mintlify/scraping': 4.0.1160(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
+      '@mintlify/validation': 0.1.937(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
       fs-extra: 11.1.0
       remark-smartypants: 3.0.2
       unist-util-visit: 4.1.2
@@ -14687,11 +14818,11 @@ snapshots:
       - typescript
       - utf-8-validate
 
-  '@mintlify/mdx@4.0.9(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)':
+  '@mintlify/mdx@4.0.9(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3)
       '@shikijs/transformers': 3.23.0
-      '@shikijs/twoslash': 3.23.0(supports-color@8.1.1)(typescript@6.0.3)
+      '@shikijs/twoslash': 3.23.0(supports-color@8.1.1)(typescript@7.1.2)
       arktype: 2.1.27
       hast-util-to-string: 3.0.1
       mdast-util-from-markdown: 2.0.2(supports-color@8.1.1)
@@ -14706,7 +14837,7 @@ snapshots:
       remark-math: 6.0.0(supports-color@8.1.1)
       remark-smartypants: 3.0.2
       shiki: 3.23.0
-      twoslash: 0.3.6(supports-color@8.1.1)(typescript@6.0.3)
+      twoslash: 0.3.6(supports-color@8.1.1)(typescript@7.1.2)
       unified: 11.0.5
       unist-util-visit: 5.0.0
     transitivePeerDependencies:
@@ -14722,10 +14853,10 @@ snapshots:
       - debug
       - supports-color
 
-  '@mintlify/og@0.0.85(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@6.0.3)':
+  '@mintlify/og@0.0.85(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
-      '@mintlify/common': 1.0.1287(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
-      '@mintlify/validation': 0.1.937(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
+      '@mintlify/common': 1.0.1287(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
+      '@mintlify/validation': 0.1.937(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
       '@resvg/resvg-wasm': 2.6.2
       '@shuding/opentype.js': 1.4.0-beta.0
       image-size: 2.0.2
@@ -14758,11 +14889,11 @@ snapshots:
       semver: 7.7.4
     optional: true
 
-  '@mintlify/prebuild@1.0.1452(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)':
+  '@mintlify/prebuild@1.0.1452(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
-      '@mintlify/common': 1.0.1287(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
-      '@mintlify/scraping': 4.0.1160(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
-      '@mintlify/validation': 0.1.937(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
+      '@mintlify/common': 1.0.1287(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
+      '@mintlify/scraping': 4.0.1160(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
+      '@mintlify/validation': 0.1.937(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
       chalk: 5.3.0
       favicons: 7.2.0
       fflate: 0.8.2
@@ -14784,11 +14915,11 @@ snapshots:
       - ts-node
       - typescript
 
-  '@mintlify/previewing@4.0.1530(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@6.0.3)':
+  '@mintlify/previewing@4.0.1530(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
-      '@mintlify/common': 1.0.1287(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
-      '@mintlify/prebuild': 1.0.1452(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
-      '@mintlify/validation': 0.1.937(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
+      '@mintlify/common': 1.0.1287(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
+      '@mintlify/prebuild': 1.0.1452(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
+      '@mintlify/validation': 0.1.937(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
       adm-zip: 0.6.0
       better-opn: 3.0.2
       chalk: 5.2.0
@@ -14820,9 +14951,9 @@ snapshots:
       - typescript
       - utf-8-validate
 
-  '@mintlify/scraping@4.0.1160(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)':
+  '@mintlify/scraping@4.0.1160(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
-      '@mintlify/common': 1.0.1287(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
+      '@mintlify/common': 1.0.1287(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
       fast-xml-parser: 5.7.3
       fs-extra: 11.1.1
       graphql: 16.11.0
@@ -14840,7 +14971,7 @@ snapshots:
       yargs: 17.7.1
       zod: 3.24.0
     optionalDependencies:
-      puppeteer: 24.3.1(supports-color@8.1.1)(typescript@6.0.3)
+      puppeteer: 24.3.1(supports-color@8.1.1)(typescript@7.1.2)
     transitivePeerDependencies:
       - '@base-ui/react'
       - '@types/react'
@@ -14852,9 +14983,9 @@ snapshots:
       - ts-node
       - typescript
 
-  '@mintlify/validation@0.1.937(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)':
+  '@mintlify/validation@0.1.937(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
-      '@mintlify/mdx': 4.0.9(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
+      '@mintlify/mdx': 4.0.9(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.3))(react@19.2.3)(supports-color@8.1.1)(typescript@7.1.2)
       '@mintlify/models': 0.0.376(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
       fractional-indexing: 3.2.0
       js-yaml: 4.3.1
@@ -15207,6 +15338,13 @@ snapshots:
       prisma: 7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
       typescript: 6.0.3
 
+  '@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(typescript@7.1.2)':
+    dependencies:
+      '@prisma/client-runtime-utils': 7.8.0
+    optionalDependencies:
+      prisma: 7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
+      typescript: 7.1.2
+
   '@prisma/config@7.8.0':
     dependencies:
       c12: 3.3.4
@@ -15238,6 +15376,29 @@ snapshots:
       remeda: 2.33.4
       std-env: 3.10.0
       valibot: 1.2.0(typescript@6.0.3)
+      zeptomatch: 2.1.0
+    transitivePeerDependencies:
+      - typescript
+    optional: true
+
+  '@prisma/dev@0.24.3(typescript@7.1.2)':
+    dependencies:
+      '@electric-sql/pglite': 0.4.1
+      '@electric-sql/pglite-socket': 0.1.1(@electric-sql/pglite@0.4.1)
+      '@electric-sql/pglite-tools': 0.3.1(@electric-sql/pglite@0.4.1)
+      '@hono/node-server': 1.19.11(hono@4.13.26)
+      '@prisma/get-platform': 7.2.0
+      '@prisma/query-plan-executor': 7.2.0
+      '@prisma/streams-local': 0.1.2
+      foreground-child: 3.3.1
+      get-port-please: 3.2.0
+      hono: 4.13.26
+      http-status-codes: 2.3.0
+      pathe: 2.0.3
+      proper-lockfile: 4.1.2
+      remeda: 2.33.4
+      std-env: 3.10.0
+      valibot: 1.2.0(typescript@7.1.2)
       zeptomatch: 2.1.0
     transitivePeerDependencies:
       - typescript
@@ -15294,7 +15455,7 @@ snapshots:
       extract-zip: 2.0.1(supports-color@8.1.1)
       progress: 2.0.3
       proxy-agent: 6.5.0(supports-color@8.1.1)
-      semver: 7.8.5
+      semver: 7.8.6
       tar-fs: 3.1.1
       yargs: 17.7.2
     transitivePeerDependencies:
@@ -15989,10 +16150,10 @@ snapshots:
       '@sentry/core': 11.8.0
       '@sentry/server-utils': 11.8.0
 
-  '@shadcn/lint@0.1.0(eslint@10.10.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)':
+  '@shadcn/lint@0.1.0(eslint@10.10.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       '@eslint/core': 0.17.0
-      '@typescript-eslint/parser': 8.70.0(eslint@10.10.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
+      '@typescript-eslint/parser': 8.70.0(eslint@10.10.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)
       cn: 0.2.6
     optionalDependencies:
       eslint: 10.10.0(jiti@2.7.0)(supports-color@8.1.1)
@@ -16065,12 +16226,12 @@ snapshots:
       '@shikijs/core': 3.23.0
       '@shikijs/types': 3.23.0
 
-  '@shikijs/twoslash@3.23.0(supports-color@8.1.1)(typescript@6.0.3)':
+  '@shikijs/twoslash@3.23.0(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       '@shikijs/core': 3.23.0
       '@shikijs/types': 3.23.0
-      twoslash: 0.3.6(supports-color@8.1.1)(typescript@6.0.3)
-      typescript: 6.0.3
+      twoslash: 0.3.6(supports-color@8.1.1)(typescript@7.1.2)
+      typescript: 7.1.2
     transitivePeerDependencies:
       - supports-color
 
@@ -16150,7 +16311,7 @@ snapshots:
 
   '@socket.io/component-emitter@3.1.2': {}
 
-  '@standard-community/standard-json@0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@6.0.3))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6)':
+  '@standard-community/standard-json@0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6)':
     dependencies:
       '@standard-schema/spec': 1.1.0
       '@types/json-schema': 7.0.15
@@ -16158,19 +16319,19 @@ snapshots:
     optionalDependencies:
       arktype: 2.1.27
       effect: 4.2.1
-      valibot: 1.2.0(typescript@6.0.3)
+      valibot: 1.2.0(typescript@7.1.2)
       zod: 4.6.6
       zod-to-json-schema: 3.25.2(zod@4.6.6)
 
-  '@standard-community/standard-openapi@0.2.9(@standard-community/standard-json@0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@6.0.3))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6))(@standard-schema/spec@1.1.0)(arktype@2.1.27)(effect@4.2.1)(openapi-types@12.1.3)(valibot@1.2.0(typescript@6.0.3))(zod@4.6.6)':
+  '@standard-community/standard-openapi@0.2.9(@standard-community/standard-json@0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6))(@standard-schema/spec@1.1.0)(arktype@2.1.27)(effect@4.2.1)(openapi-types@12.1.3)(valibot@1.2.0(typescript@7.1.2))(zod@4.6.6)':
     dependencies:
-      '@standard-community/standard-json': 0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@6.0.3))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6)
+      '@standard-community/standard-json': 0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6)
       '@standard-schema/spec': 1.1.0
       openapi-types: 12.1.3
     optionalDependencies:
       arktype: 2.1.27
       effect: 4.2.1
-      valibot: 1.2.0(typescript@6.0.3)
+      valibot: 1.2.0(typescript@7.1.2)
       zod: 4.6.6
 
   '@standard-schema/spec@1.1.0': {}
@@ -16375,6 +16536,17 @@ snapshots:
       - supports-color
       - typescript
 
+  '@svgr/core@8.1.0(supports-color@8.1.1)(typescript@7.1.2)':
+    dependencies:
+      '@babel/core': 7.29.7(supports-color@8.1.1)
+      '@svgr/babel-preset': 8.1.0(@babel/core@7.29.7(supports-color@8.1.1))
+      camelcase: 6.3.0
+      cosmiconfig: 8.3.6(typescript@7.1.2)
+      snake-case: 3.0.4
+    transitivePeerDependencies:
+      - supports-color
+      - typescript
+
   '@svgr/hast-util-to-babel-ast@8.0.0':
     dependencies:
       '@babel/types': 7.29.0
@@ -16390,10 +16562,29 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@svgr/plugin-jsx@8.1.0(@svgr/core@8.1.0(supports-color@8.1.1)(typescript@7.1.2))(supports-color@8.1.1)':
+    dependencies:
+      '@babel/core': 7.29.7(supports-color@8.1.1)
+      '@svgr/babel-preset': 8.1.0(@babel/core@7.29.7(supports-color@8.1.1))
+      '@svgr/core': 8.1.0(supports-color@8.1.1)(typescript@7.1.2)
+      '@svgr/hast-util-to-babel-ast': 8.0.0
+      svg-parser: 2.0.4
+    transitivePeerDependencies:
+      - supports-color
+
   '@svgr/plugin-svgo@8.1.0(@svgr/core@8.1.0(supports-color@8.1.1)(typescript@6.0.3))(typescript@6.0.3)':
     dependencies:
       '@svgr/core': 8.1.0(supports-color@8.1.1)(typescript@6.0.3)
       cosmiconfig: 8.3.6(typescript@6.0.3)
+      deepmerge: 4.3.1
+      svgo: 3.3.5
+    transitivePeerDependencies:
+      - typescript
+
+  '@svgr/plugin-svgo@8.1.0(@svgr/core@8.1.0(supports-color@8.1.1)(typescript@7.1.2))(typescript@7.1.2)':
+    dependencies:
+      '@svgr/core': 8.1.0(supports-color@8.1.1)(typescript@7.1.2)
+      cosmiconfig: 8.3.6(typescript@7.1.2)
       deepmerge: 4.3.1
       svgo: 3.3.5
     transitivePeerDependencies:
@@ -16409,6 +16600,20 @@ snapshots:
       '@svgr/core': 8.1.0(supports-color@8.1.1)(typescript@6.0.3)
       '@svgr/plugin-jsx': 8.1.0(@svgr/core@8.1.0(supports-color@8.1.1)(typescript@6.0.3))(supports-color@8.1.1)
       '@svgr/plugin-svgo': 8.1.0(@svgr/core@8.1.0(supports-color@8.1.1)(typescript@6.0.3))(typescript@6.0.3)
+    transitivePeerDependencies:
+      - supports-color
+      - typescript
+
+  '@svgr/webpack@8.1.0(supports-color@8.1.1)(typescript@7.1.2)':
+    dependencies:
+      '@babel/core': 7.29.7(supports-color@8.1.1)
+      '@babel/plugin-transform-react-constant-elements': 7.27.1(@babel/core@7.29.7(supports-color@8.1.1))
+      '@babel/preset-env': 7.29.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
+      '@babel/preset-react': 7.28.5(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
+      '@babel/preset-typescript': 7.28.5(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
+      '@svgr/core': 8.1.0(supports-color@8.1.1)(typescript@7.1.2)
+      '@svgr/plugin-jsx': 8.1.0(@svgr/core@8.1.0(supports-color@8.1.1)(typescript@7.1.2))(supports-color@8.1.1)
+      '@svgr/plugin-svgo': 8.1.0(@svgr/core@8.1.0(supports-color@8.1.1)(typescript@7.1.2))(typescript@7.1.2)
     transitivePeerDependencies:
       - supports-color
       - typescript
@@ -16480,20 +16685,20 @@ snapshots:
     dependencies:
       defer-to-connect: 2.0.1
 
-  '@t3-oss/env-core@0.13.10(arktype@2.1.27)(typescript@6.0.3)(valibot@1.2.0(typescript@6.0.3))(zod@4.6.6)':
+  '@t3-oss/env-core@0.13.10(arktype@2.1.27)(typescript@7.1.2)(valibot@1.2.0(typescript@7.1.2))(zod@4.6.6)':
     optionalDependencies:
       arktype: 2.1.27
-      typescript: 6.0.3
-      valibot: 1.2.0(typescript@6.0.3)
+      typescript: 7.1.2
+      valibot: 1.2.0(typescript@7.1.2)
       zod: 4.6.6
 
-  '@t3-oss/env-nextjs@0.13.10(arktype@2.1.27)(typescript@6.0.3)(valibot@1.2.0(typescript@6.0.3))(zod@4.6.6)':
+  '@t3-oss/env-nextjs@0.13.10(arktype@2.1.27)(typescript@7.1.2)(valibot@1.2.0(typescript@7.1.2))(zod@4.6.6)':
     dependencies:
-      '@t3-oss/env-core': 0.13.10(arktype@2.1.27)(typescript@6.0.3)(valibot@1.2.0(typescript@6.0.3))(zod@4.6.6)
+      '@t3-oss/env-core': 0.13.10(arktype@2.1.27)(typescript@7.1.2)(valibot@1.2.0(typescript@7.1.2))(zod@4.6.6)
     optionalDependencies:
       arktype: 2.1.27
-      typescript: 6.0.3
-      valibot: 1.2.0(typescript@6.0.3)
+      typescript: 7.1.2
+      valibot: 1.2.0(typescript@7.1.2)
       zod: 4.6.6
 
   '@tailwindcss/node@4.1.18':
@@ -16818,35 +17023,35 @@ snapshots:
   '@tootallnate/quickjs-emscripten@0.23.0':
     optional: true
 
-  '@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@6.0.3))(typescript@6.0.3)':
+  '@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@7.1.2))(typescript@7.1.2)':
     dependencies:
-      '@trpc/server': 11.9.0(typescript@6.0.3)
-      typescript: 6.0.3
+      '@trpc/server': 11.9.0(typescript@7.1.2)
+      typescript: 7.1.2
 
-  '@trpc/next@11.9.0(@tanstack/react-query@5.90.20(react@19.2.6))(@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@6.0.3))(typescript@6.0.3))(@trpc/react-query@11.9.0(@tanstack/react-query@5.90.20(react@19.2.6))(@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@6.0.3))(typescript@6.0.3))(@trpc/server@11.9.0(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(@trpc/server@11.9.0(typescript@6.0.3))(next@16.5.3(patch_hash=94ac8d07fcf1fdea852381cc4bb28ae38e3d6e1cd789f39abc77a32f2c6fc416)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
+  '@trpc/next@11.9.0(@tanstack/react-query@5.90.20(react@19.2.6))(@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@7.1.2))(typescript@7.1.2))(@trpc/react-query@11.9.0(@tanstack/react-query@5.90.20(react@19.2.6))(@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@7.1.2))(typescript@7.1.2))(@trpc/server@11.9.0(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(@trpc/server@11.9.0(typescript@7.1.2))(next@16.5.3(patch_hash=94ac8d07fcf1fdea852381cc4bb28ae38e3d6e1cd789f39abc77a32f2c6fc416)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)':
     dependencies:
-      '@trpc/client': 11.9.0(@trpc/server@11.9.0(typescript@6.0.3))(typescript@6.0.3)
-      '@trpc/server': 11.9.0(typescript@6.0.3)
+      '@trpc/client': 11.9.0(@trpc/server@11.9.0(typescript@7.1.2))(typescript@7.1.2)
+      '@trpc/server': 11.9.0(typescript@7.1.2)
       next: 16.5.3(patch_hash=94ac8d07fcf1fdea852381cc4bb28ae38e3d6e1cd789f39abc77a32f2c6fc416)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
-      typescript: 6.0.3
+      typescript: 7.1.2
     optionalDependencies:
       '@tanstack/react-query': 5.90.20(react@19.2.6)
-      '@trpc/react-query': 11.9.0(@tanstack/react-query@5.90.20(react@19.2.6))(@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@6.0.3))(typescript@6.0.3))(@trpc/server@11.9.0(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      '@trpc/react-query': 11.9.0(@tanstack/react-query@5.90.20(react@19.2.6))(@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@7.1.2))(typescript@7.1.2))(@trpc/server@11.9.0(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
 
-  '@trpc/react-query@11.9.0(@tanstack/react-query@5.90.20(react@19.2.6))(@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@6.0.3))(typescript@6.0.3))(@trpc/server@11.9.0(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)':
+  '@trpc/react-query@11.9.0(@tanstack/react-query@5.90.20(react@19.2.6))(@trpc/client@11.9.0(@trpc/server@11.9.0(typescript@7.1.2))(typescript@7.1.2))(@trpc/server@11.9.0(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)':
     dependencies:
       '@tanstack/react-query': 5.90.20(react@19.2.6)
-      '@trpc/client': 11.9.0(@trpc/server@11.9.0(typescript@6.0.3))(typescript@6.0.3)
-      '@trpc/server': 11.9.0(typescript@6.0.3)
+      '@trpc/client': 11.9.0(@trpc/server@11.9.0(typescript@7.1.2))(typescript@7.1.2)
+      '@trpc/server': 11.9.0(typescript@7.1.2)
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
-      typescript: 6.0.3
+      typescript: 7.1.2
 
-  '@trpc/server@11.9.0(typescript@6.0.3)':
+  '@trpc/server@11.9.0(typescript@7.1.2)':
     dependencies:
-      typescript: 6.0.3
+      typescript: 7.1.2
 
   '@tsconfig/next@2.0.5': {}
 
@@ -17016,24 +17221,24 @@ snapshots:
 
   '@types/zxcvbn@4.4.5': {}
 
-  '@typescript-eslint/parser@8.70.0(eslint@10.10.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)':
+  '@typescript-eslint/parser@8.70.0(eslint@10.10.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       '@typescript-eslint/scope-manager': 8.70.0
       '@typescript-eslint/types': 8.70.0
-      '@typescript-eslint/typescript-estree': 8.70.0(supports-color@8.1.1)(typescript@6.0.3)
+      '@typescript-eslint/typescript-estree': 8.70.0(supports-color@8.1.1)(typescript@7.1.2)
       '@typescript-eslint/visitor-keys': 8.70.0
       debug: 4.4.3(supports-color@8.1.1)
       eslint: 10.10.0(jiti@2.7.0)(supports-color@8.1.1)
-      typescript: 6.0.3
+      typescript: 7.1.2
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/project-service@8.70.0(supports-color@8.1.1)(typescript@6.0.3)':
+  '@typescript-eslint/project-service@8.70.0(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
-      '@typescript-eslint/tsconfig-utils': 8.70.0(typescript@6.0.3)
+      '@typescript-eslint/tsconfig-utils': 8.70.0(typescript@7.1.2)
       '@typescript-eslint/types': 8.70.0
       debug: 4.4.3(supports-color@8.1.1)
-      typescript: 6.0.3
+      typescript: 7.1.2
     transitivePeerDependencies:
       - supports-color
 
@@ -17042,24 +17247,24 @@ snapshots:
       '@typescript-eslint/types': 8.70.0
       '@typescript-eslint/visitor-keys': 8.70.0
 
-  '@typescript-eslint/tsconfig-utils@8.70.0(typescript@6.0.3)':
+  '@typescript-eslint/tsconfig-utils@8.70.0(typescript@7.1.2)':
     dependencies:
-      typescript: 6.0.3
+      typescript: 7.1.2
 
   '@typescript-eslint/types@8.70.0': {}
 
-  '@typescript-eslint/typescript-estree@8.70.0(supports-color@8.1.1)(typescript@6.0.3)':
+  '@typescript-eslint/typescript-estree@8.70.0(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
-      '@typescript-eslint/project-service': 8.70.0(supports-color@8.1.1)(typescript@6.0.3)
-      '@typescript-eslint/tsconfig-utils': 8.70.0(typescript@6.0.3)
+      '@typescript-eslint/project-service': 8.70.0(supports-color@8.1.1)(typescript@7.1.2)
+      '@typescript-eslint/tsconfig-utils': 8.70.0(typescript@7.1.2)
       '@typescript-eslint/types': 8.70.0
       '@typescript-eslint/visitor-keys': 8.70.0
       debug: 4.4.3(supports-color@8.1.1)
       minimatch: 10.2.6
       semver: 7.8.5
       tinyglobby: 0.2.17
-      ts-api-utils: 2.5.0(typescript@6.0.3)
-      typescript: 6.0.3
+      ts-api-utils: 2.5.0(typescript@7.1.2)
+      typescript: 7.1.2
     transitivePeerDependencies:
       - supports-color
 
@@ -17068,10 +17273,73 @@ snapshots:
       '@typescript-eslint/types': 8.70.0
       eslint-visitor-keys: 5.0.1
 
-  '@typescript/vfs@1.6.2(supports-color@8.1.1)(typescript@6.0.3)':
+  '@typescript/typescript-aix-ppc64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-android-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-darwin-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-darwin-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-freebsd-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-freebsd-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-arm@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-loong64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-mips64el@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-ppc64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-riscv64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-s390x@7.1.2':
+    optional: true
+
+  '@typescript/typescript-linux-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-netbsd-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-netbsd-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-openbsd-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-openbsd-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-sunos-x64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-win32-arm64@7.1.2':
+    optional: true
+
+  '@typescript/typescript-win32-x64@7.1.2':
+    optional: true
+
+  '@typescript/vfs@1.6.2(supports-color@8.1.1)(typescript@7.1.2)':
     dependencies:
       debug: 4.4.3(supports-color@8.1.1)
-      typescript: 6.0.3
+      typescript: 7.1.2
     transitivePeerDependencies:
       - supports-color
 
@@ -17620,14 +17888,14 @@ snapshots:
   basic-ftp@5.3.1:
     optional: true
 
-  better-auth@1.7.16(@opentelemetry/api@1.9.1)(@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(typescript@6.0.3))(mysql2@3.15.3)(next@16.5.3(patch_hash=94ac8d07fcf1fdea852381cc4bb28ae38e3d6e1cd789f39abc77a32f2c6fc416)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(pg@8.18.0)(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.10.11)(jsdom@26.1.0(supports-color@8.1.1))(vite@7.3.7(@types/node@24.10.11)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.1))):
+  better-auth@1.7.16(@opentelemetry/api@1.9.1)(@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(typescript@7.1.2))(mysql2@3.15.3)(next@16.5.3(patch_hash=94ac8d07fcf1fdea852381cc4bb28ae38e3d6e1cd789f39abc77a32f2c6fc416)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6))(pg@8.18.0)(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.10.11)(jsdom@26.1.0(supports-color@8.1.1))(vite@7.3.7(@types/node@24.10.11)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.1))):
     dependencies:
       '@better-auth/core': 1.7.16(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.6))(jose@6.2.12)(kysely@0.29.5)(nanostores@1.5.3)
       '@better-auth/drizzle-adapter': 1.7.16(@better-auth/core@1.7.16(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.6))(jose@6.2.12)(kysely@0.29.5)(nanostores@1.5.3))(@better-auth/utils@0.5.1)
       '@better-auth/kysely-adapter': 1.7.16(@better-auth/core@1.7.16(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.6))(jose@6.2.12)(kysely@0.29.5)(nanostores@1.5.3))(@better-auth/utils@0.5.1)(kysely@0.29.5)
       '@better-auth/memory-adapter': 1.7.16(@better-auth/core@1.7.16(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.6))(jose@6.2.12)(kysely@0.29.5)(nanostores@1.5.3))(@better-auth/utils@0.5.1)
       '@better-auth/mongo-adapter': 1.7.16(@better-auth/core@1.7.16(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.6))(jose@6.2.12)(kysely@0.29.5)(nanostores@1.5.3))(@better-auth/utils@0.5.1)
-      '@better-auth/prisma-adapter': 1.7.16(@better-auth/core@1.7.16(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.6))(jose@6.2.12)(kysely@0.29.5)(nanostores@1.5.3))(@better-auth/utils@0.5.1)(@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(typescript@6.0.3))(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))
+      '@better-auth/prisma-adapter': 1.7.16(@better-auth/core@1.7.16(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.6))(jose@6.2.12)(kysely@0.29.5)(nanostores@1.5.3))(@better-auth/utils@0.5.1)(@prisma/client@7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(typescript@7.1.2))(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))
       '@better-auth/telemetry': 1.7.16(@better-auth/core@1.7.16(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.6))(jose@6.2.12)(kysely@0.29.5)(nanostores@1.5.3))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)
       '@better-auth/utils': 0.5.1
       '@better-fetch/fetch': 1.3.3
@@ -17640,11 +17908,11 @@ snapshots:
       nanostores: 1.5.3
       zod: 4.6.6
     optionalDependencies:
-      '@prisma/client': 7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3))(typescript@6.0.3)
+      '@prisma/client': 7.8.0(prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2))(typescript@7.1.2)
       mysql2: 3.15.3
       next: 16.5.3(patch_hash=94ac8d07fcf1fdea852381cc4bb28ae38e3d6e1cd789f39abc77a32f2c6fc416)(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.64.1)(@types/node@24.10.11)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       pg: 8.18.0
-      prisma: 7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@6.0.3)
+      prisma: 7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
       vitest: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.10.11)(jsdom@26.1.0(supports-color@8.1.1))(vite@7.3.7(@types/node@24.10.11)(jiti@2.7.0)(lightningcss@1.30.2)(terser@5.51.4)(tsx@4.21.0)(yaml@2.9.1))
@@ -18065,14 +18333,23 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
-  cosmiconfig@9.0.0(typescript@6.0.3):
+  cosmiconfig@8.3.6(typescript@7.1.2):
+    dependencies:
+      import-fresh: 3.3.1
+      js-yaml: 4.3.2
+      parse-json: 5.2.0
+      path-type: 4.0.0
+    optionalDependencies:
+      typescript: 7.1.2
+
+  cosmiconfig@9.0.0(typescript@7.1.2):
     dependencies:
       env-paths: 2.2.1
       import-fresh: 3.3.1
       js-yaml: 4.3.2
       parse-json: 5.2.0
     optionalDependencies:
-      typescript: 6.0.3
+      typescript: 7.1.2
     optional: true
 
   cross-env@7.0.3:
@@ -19568,10 +19845,10 @@ snapshots:
 
   hex-rgb@4.3.0: {}
 
-  hono-openapi@1.2.0(@hono/standard-validator@0.2.2(@standard-schema/spec@1.1.0)(hono@4.13.26))(@standard-community/standard-json@0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@6.0.3))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6))(@standard-community/standard-openapi@0.2.9(@standard-community/standard-json@0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@6.0.3))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6))(@standard-schema/spec@1.1.0)(arktype@2.1.27)(effect@4.2.1)(openapi-types@12.1.3)(valibot@1.2.0(typescript@6.0.3))(zod@4.6.6))(@types/json-schema@7.0.15)(hono@4.13.26)(openapi-types@12.1.3):
+  hono-openapi@1.2.0(@hono/standard-validator@0.2.2(@standard-schema/spec@1.1.0)(hono@4.13.26))(@standard-community/standard-json@0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6))(@standard-community/standard-openapi@0.2.9(@standard-community/standard-json@0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6))(@standard-schema/spec@1.1.0)(arktype@2.1.27)(effect@4.2.1)(openapi-types@12.1.3)(valibot@1.2.0(typescript@7.1.2))(zod@4.6.6))(@types/json-schema@7.0.15)(hono@4.13.26)(openapi-types@12.1.3):
     dependencies:
-      '@standard-community/standard-json': 0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@6.0.3))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6)
-      '@standard-community/standard-openapi': 0.2.9(@standard-community/standard-json@0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@6.0.3))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6))(@standard-schema/spec@1.1.0)(arktype@2.1.27)(effect@4.2.1)(openapi-types@12.1.3)(valibot@1.2.0(typescript@6.0.3))(zod@4.6.6)
+      '@standard-community/standard-json': 0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6)
+      '@standard-community/standard-openapi': 0.2.9(@standard-community/standard-json@0.3.5(@standard-schema/spec@1.1.0)(@types/json-schema@7.0.15)(arktype@2.1.27)(effect@4.2.1)(quansync@0.2.11)(valibot@1.2.0(typescript@7.1.2))(zod-to-json-schema@3.25.2(zod@4.6.6))(zod@4.6.6))(@standard-schema/spec@1.1.0)(arktype@2.1.27)(effect@4.2.1)(openapi-types@12.1.3)(valibot@1.2.0(typescript@7.1.2))(zod@4.6.6)
       '@types/json-schema': 7.0.15
       openapi-types: 12.1.3
     optionalDependencies:
@@ -19704,6 +19981,32 @@ snapshots:
       - react-native
       - typescript
 
+  i18next-cli@1.58.1(@swc/helpers@0.5.24)(@types/node@24.10.11)(i18next@26.3.4(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(typescript@7.1.2):
+    dependencies:
+      '@croct/json5-parser': 0.2.2
+      '@swc/core': 1.15.40(@swc/helpers@0.5.24)
+      chokidar: 5.0.0
+      commander: 14.0.3
+      execa: 9.6.1
+      glob: 13.0.7
+      i18next-resources-for-ts: 2.1.0(@swc/helpers@0.5.24)
+      inquirer: 13.4.3(@types/node@24.10.11)
+      jiti: 2.6.1
+      jsonc-parser: 3.3.1
+      magic-string: 0.30.21
+      minimatch: 10.2.6
+      ora: 9.4.0
+      react: 19.2.6
+      react-i18next: 17.0.8(i18next@26.3.4(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2)
+      yaml: 2.9.1
+    transitivePeerDependencies:
+      - '@swc/helpers'
+      - '@types/node'
+      - i18next
+      - react-dom
+      - react-native
+      - typescript
+
   i18next-cli@1.58.1(@swc/helpers@0.5.24)(@types/node@24.19.2)(i18next@26.3.4(typescript@6.0.3))(react-dom@19.2.6(react@19.2.6))(typescript@6.0.3):
     dependencies:
       '@croct/json5-parser': 0.2.2
@@ -19750,6 +20053,10 @@ snapshots:
   i18next@26.3.4(typescript@6.0.3):
     optionalDependencies:
       typescript: 6.0.3
+
+  i18next@26.3.4(typescript@7.1.2):
+    optionalDependencies:
+      typescript: 7.1.2
 
   ico-endec@0.1.6: {}
 
@@ -21031,9 +21338,9 @@ snapshots:
     dependencies:
       minipass: 7.1.3
 
-  mint@4.2.1095(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/node@24.19.2)(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@6.0.3):
+  mint@4.2.1095(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/node@24.19.2)(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@7.1.2):
     dependencies:
-      '@mintlify/cli': 4.0.1698(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/node@24.19.2)(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@6.0.3)
+      '@mintlify/cli': 4.0.1698(@base-ui/react@1.9.0(@date-fns/tz@1.5.0)(@types/react@19.2.13)(date-fns@4.4.0)(react-dom@19.2.6(react@19.2.3))(react@19.2.3))(@types/node@24.19.2)(@types/react@19.2.13)(debug@4.4.3(supports-color@8.1.1))(puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.2.6(react@19.2.3))(supports-color@8.1.1)(typescript@7.1.2)
     transitivePeerDependencies:
       - '@base-ui/react'
       - '@types/node'
@@ -21879,6 +22186,24 @@ snapshots:
       - magicast
       - react
       - react-dom
+    optional: true
+
+  prisma@7.8.0(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2):
+    dependencies:
+      '@prisma/config': 7.8.0
+      '@prisma/dev': 0.24.3(typescript@7.1.2)
+      '@prisma/engines': 7.8.0
+      '@prisma/studio-core': 0.27.3(@types/react-dom@19.2.3(@types/react@19.2.13))(@types/react@19.2.13)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+      mysql2: 3.15.3
+      postgres: 3.4.7
+    optionalDependencies:
+      typescript: 7.1.2
+    transitivePeerDependencies:
+      - '@types/react'
+      - '@types/react-dom'
+      - magicast
+      - react
+      - react-dom
 
   prismjs@1.30.0: {}
 
@@ -22036,11 +22361,11 @@ snapshots:
       - utf-8-validate
     optional: true
 
-  puppeteer@24.3.1(supports-color@8.1.1)(typescript@6.0.3):
+  puppeteer@24.3.1(supports-color@8.1.1)(typescript@7.1.2):
     dependencies:
       '@puppeteer/browsers': 2.7.1(supports-color@8.1.1)
       chromium-bidi: 2.1.2(devtools-protocol@0.0.1402036)
-      cosmiconfig: 9.0.0(typescript@6.0.3)
+      cosmiconfig: 9.0.0(typescript@7.1.2)
       devtools-protocol: 0.0.1402036
       puppeteer-core: 24.3.1(supports-color@8.1.1)
       typed-query-selector: 2.12.2
@@ -22178,6 +22503,17 @@ snapshots:
     optionalDependencies:
       react-dom: 19.2.6(react@19.2.6)
       typescript: 6.0.3
+
+  react-i18next@17.0.8(i18next@26.3.4(typescript@7.1.2))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@7.1.2):
+    dependencies:
+      '@babel/runtime': 7.29.7
+      html-parse-stringify: 3.0.1
+      i18next: 26.3.4(typescript@7.1.2)
+      react: 19.2.6
+      use-sync-external-store: 1.6.0(react@19.2.6)
+    optionalDependencies:
+      react-dom: 19.2.6(react@19.2.6)
+      typescript: 7.1.2
 
   react-image-crop@11.0.10(react@19.2.6):
     dependencies:
@@ -23567,9 +23903,9 @@ snapshots:
 
   trough@2.2.0: {}
 
-  ts-api-utils@2.5.0(typescript@6.0.3):
+  ts-api-utils@2.5.0(typescript@7.1.2):
     dependencies:
-      typescript: 6.0.3
+      typescript: 7.1.2
 
   ts-easing@0.2.0: {}
 
@@ -23608,11 +23944,11 @@ snapshots:
 
   twoslash-protocol@0.3.6: {}
 
-  twoslash@0.3.6(supports-color@8.1.1)(typescript@6.0.3):
+  twoslash@0.3.6(supports-color@8.1.1)(typescript@7.1.2):
     dependencies:
-      '@typescript/vfs': 1.6.2(supports-color@8.1.1)(typescript@6.0.3)
+      '@typescript/vfs': 1.6.2(supports-color@8.1.1)(typescript@7.1.2)
       twoslash-protocol: 0.3.6
-      typescript: 6.0.3
+      typescript: 7.1.2
     transitivePeerDependencies:
       - supports-color
 
@@ -23673,7 +24009,32 @@ snapshots:
   typed-query-selector@2.12.2:
     optional: true
 
-  typescript@6.0.3: {}
+  typescript@6.0.3:
+    optional: true
+
+  typescript@7.1.2:
+    optionalDependencies:
+      '@typescript/typescript-aix-ppc64': 7.1.2
+      '@typescript/typescript-android-arm64': 7.1.2
+      '@typescript/typescript-darwin-arm64': 7.1.2
+      '@typescript/typescript-darwin-x64': 7.1.2
+      '@typescript/typescript-freebsd-arm64': 7.1.2
+      '@typescript/typescript-freebsd-x64': 7.1.2
+      '@typescript/typescript-linux-arm': 7.1.2
+      '@typescript/typescript-linux-arm64': 7.1.2
+      '@typescript/typescript-linux-loong64': 7.1.2
+      '@typescript/typescript-linux-mips64el': 7.1.2
+      '@typescript/typescript-linux-ppc64': 7.1.2
+      '@typescript/typescript-linux-riscv64': 7.1.2
+      '@typescript/typescript-linux-s390x': 7.1.2
+      '@typescript/typescript-linux-x64': 7.1.2
+      '@typescript/typescript-netbsd-arm64': 7.1.2
+      '@typescript/typescript-netbsd-x64': 7.1.2
+      '@typescript/typescript-openbsd-arm64': 7.1.2
+      '@typescript/typescript-openbsd-x64': 7.1.2
+      '@typescript/typescript-sunos-x64': 7.1.2
+      '@typescript/typescript-win32-arm64': 7.1.2
+      '@typescript/typescript-win32-x64': 7.1.2
 
   uint8array-extras@1.5.0: {}
 
@@ -23860,10 +24221,15 @@ snapshots:
   valibot@1.2.0(typescript@6.0.3):
     optionalDependencies:
       typescript: 6.0.3
+    optional: true
 
-  valibot@1.5.0(typescript@6.0.3):
+  valibot@1.2.0(typescript@7.1.2):
     optionalDependencies:
-      typescript: 6.0.3
+      typescript: 7.1.2
+
+  valibot@1.5.0(typescript@7.1.2):
+    optionalDependencies:
+      typescript: 7.1.2
 
   vary@1.1.2: {}
 

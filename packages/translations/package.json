@@ -22,7 +22,7 @@
   "devDependencies": {
     "@rallly/tsconfig": "workspace:*",
     "@types/node": "^24.1.0",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.11"
   }
 }
