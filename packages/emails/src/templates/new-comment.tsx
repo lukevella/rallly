@@ -103,9 +103,8 @@ async function NewCommentEmail({
               t={t}
               i18n={i18n}
               ns="emails"
-              i18nKey="common_viewOn"
-              defaults="View on {domain}"
-              values={{ domain: chrome.domain }}
+              i18nKey="common_viewPoll"
+              defaults="View poll"
             />
           </Button>
           <Hr style={{ margin: "16px 0" }} />

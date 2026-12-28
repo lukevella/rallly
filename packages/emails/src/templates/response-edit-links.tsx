@@ -75,9 +75,8 @@ async function ResponseEditLinksEmail({
                 t={t}
                 i18n={i18n}
                 ns="emails"
-                i18nKey="responseEditLinks_button"
-                defaults="Review response on {domain}"
-                values={{ domain: chrome.domain }}
+                i18nKey="common_reviewResponse"
+                defaults="Review response"
               />
             </Button>
           ) : (
@@ -106,8 +105,8 @@ async function ResponseEditLinksEmail({
               defaults="You are receiving this email because someone asked for the edit link to a response on <domain />. If this wasn't you, please ignore this email."
               components={{
                 domain: (
-                  <Link color={chrome.primaryColor} href={chrome.baseUrl}>
-                    {chrome.domain}
+                  <Link color={chrome.primaryColor} href={chrome.shareUrl}>
+                    {chrome.shareDomain}
                   </Link>
                 ),
               }}

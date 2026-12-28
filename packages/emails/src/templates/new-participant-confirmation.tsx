@@ -82,9 +82,8 @@ async function NewParticipantConfirmationEmail({
               t={t}
               i18n={i18n}
               ns="emails"
-              i18nKey="newParticipantConfirmation_button"
-              defaults="Review response on {domain}"
-              values={{ domain: chrome.domain }}
+              i18nKey="common_reviewResponse"
+              defaults="Review response"
             />
           </Button>
           <Hr style={{ margin: "16px 0" }} />
@@ -97,8 +96,8 @@ async function NewParticipantConfirmationEmail({
               defaults="You are receiving this email because a response was submitted on <domain />. If this wasn't you, please ignore this email."
               components={{
                 domain: (
-                  <Link color={chrome.primaryColor} href={chrome.baseUrl}>
-                    {chrome.domain}
+                  <Link color={chrome.primaryColor} href={chrome.shareUrl}>
+                    {chrome.shareDomain}
                   </Link>
                 ),
               }}
