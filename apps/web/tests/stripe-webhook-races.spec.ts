@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import type { Stripe } from "@rallly/billing";
 import { prisma } from "@rallly/database";
 import { Effect, Layer } from "effect";
+import { getSpaceSubscription } from "@/features/billing/data";
+import { applyBillingChange } from "@/features/billing/mutations";
 import { StripeClient } from "@/features/billing/service";
 import { handleStripeWebhookEvent } from "@/features/billing/webhook/mutations";
 import { Database } from "@/lib/effect/db";
@@ -278,4 +280,131 @@ test("a space stays pro when one subscription ends as another starts", async () 
   expect(space.subscriptions.filter((row) => row.active)).toHaveLength(1);
   expect(space).toMatchObject({ tier: "pro", showBranding: true });
   expect(space.memberInvites).toHaveLength(1);
+});
+
+test.describe("changes made in the app", () => {
+  const price = (id: string) => ({
+    id,
+    amount: 1,
+    currency: "usd",
+    amounts: { usd: 1 },
+  });
+  const pair = (id: string) => ({
+    monthly: price(`${id}_m`),
+    yearly: price(`${id}_y`),
+  });
+  const prices = {
+    pro: { ...pair("pro"), earlySupporter: undefined },
+    apiPollAddon: {
+      small: pair("small"),
+      medium: pair("medium"),
+      large: pair("large"),
+      xlarge: pair("xlarge"),
+    },
+  };
+
+  async function readSubscription() {
+    const subscription = await getSpaceSubscription(spaceId);
+    if (!subscription) throw new Error("No subscription");
+    return subscription;
+  }
+
+  function addSeat({
+    subscription,
+    answer,
+    current,
+  }: {
+    subscription: Awaited<ReturnType<typeof readSubscription>>;
+    answer: () => Promise<Stripe.Subscription>;
+    current?: Stripe.Subscription;
+  }) {
+    const stripe = {
+      subscriptions: { update: answer, retrieve: async () => current },
+    } as unknown as Stripe;
+    return Effect.runPromise(
+      applyBillingChange({
+        spaceId,
+        subscription,
+        change: { type: "seats", seatDelta: 1 },
+        prices,
+      }).pipe(
+        Effect.catchTag("BillingChangeRejected", ({ reason }) =>
+          Effect.succeed({ ok: false as const, reason }),
+        ),
+        Effect.provide(
+          Layer.succeed(
+            StripeClient,
+            StripeClient.of({
+              request: (call) =>
+                Effect.promise(() => Promise.resolve(call(stripe))),
+            }),
+          ),
+        ),
+        Effect.provide(Database.layer(() => prisma)),
+      ),
+    );
+  }
+
+  test("only one of two changes made at once reaches Stripe", async () => {
+    const id = "sub_app_race";
+    await handle("created", id, async () => stripeSubscription({ id }));
+    const subscription = await readSubscription();
+    const updating = Promise.withResolvers<void>();
+    const answer = Promise.withResolvers<Stripe.Subscription>();
+    let updates = 0;
+    const first = addSeat({
+      subscription,
+      answer: () => {
+        updates++;
+        updating.resolve();
+        return answer.promise;
+      },
+    });
+    await updating.promise;
+    const second = async () => {
+      updates++;
+      return stripeSubscription({ id, seats: 2 });
+    };
+
+    // While the first is still in Stripe
+    expect(await addSeat({ subscription, answer: second })).toEqual({
+      ok: false,
+      reason: "conflict",
+    });
+    answer.resolve(stripeSubscription({ id, seats: 2 }));
+    expect(await first).toEqual({ ok: true });
+
+    // After it, from the state the first replaced
+    expect(await addSeat({ subscription, answer: second })).toEqual({
+      ok: false,
+      reason: "conflict",
+    });
+    expect(updates).toBe(1);
+
+    // From the state it left, the next change can start
+    const next = await readSubscription();
+    expect(next.quantity).toBe(2);
+    const { changeLockedUntil } = await prisma.subscription.findUniqueOrThrow({
+      where: { id },
+    });
+    expect(changeLockedUntil).toBeNull();
+  });
+
+  test("a slow answer does not reactivate a cancelled subscription", async () => {
+    const id = "sub_app_cancelled";
+    await handle("created", id, async () => stripeSubscription({ id }));
+    const subscription = await readSubscription();
+    const cancelled = stripeSubscription({ id, status: "canceled" });
+
+    await addSeat({
+      subscription,
+      current: cancelled,
+      answer: async () => {
+        await handle("deleted", id, async () => cancelled);
+        return stripeSubscription({ id, seats: 2 });
+      },
+    });
+
+    expect((await readSubscription()).active).toBe(false);
+  });
 });

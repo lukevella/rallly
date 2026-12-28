@@ -185,9 +185,17 @@ describe("billing changes", () => {
   function setup({
     start = subscription,
     card = "ok",
+    claimed = false,
+    overlaps = 0,
+    fetchedStatus = "active",
   }: {
     start?: typeof subscription;
-    card?: "ok" | "declined" | "refused" | "timeout";
+    card?: "ok" | "declined" | "refused" | "timeout" | "answer_lost";
+    claimed?: boolean;
+    /** How often a webhook has saved the row since the request started. */
+    overlaps?: number;
+    /** Stripe's status when the subscription is fetched again. */
+    fetchedStatus?: string;
   } = {}) {
     const log: string[] = [];
     let items = [
@@ -212,6 +220,18 @@ describe("billing changes", () => {
           name === "pro" ? {} : { addon: "api", api_poll_tier: name as string },
       };
     };
+    const snapshot = (status: string) => ({
+      id: "sub_1",
+      status,
+      currency: "usd",
+      current_period_start: Math.floor(Date.now() / 1000),
+      current_period_end: periodEnd.getTime() / 1000,
+      cancel_at_period_end: false,
+      items: {
+        data: items.map((item) => ({ ...item, price: toPrice(item.price) })),
+      },
+    });
+    const retrieve = vi.fn(async () => snapshot(fetchedStatus));
     const update = vi.fn(
       async (
         _id: string,
@@ -279,7 +299,25 @@ describe("billing changes", () => {
       },
     );
     const rows: Record<string, unknown>[] = [];
-    const write = async ({ data }: { data: Record<string, unknown> }) => {
+    const locks: unknown[] = [];
+    const wheres: Record<string, unknown>[] = [];
+    let remainingOverlaps = overlaps;
+    const write = async ({
+      where,
+      data,
+    }: {
+      where: Record<string, unknown>;
+      data: Record<string, unknown>;
+    }) => {
+      if ("changeLockedUntil" in data) {
+        locks.push(data.changeLockedUntil);
+        return { count: claimed ? 0 : 1 };
+      }
+      if ("syncedAt" in data && remainingOverlaps > 0) {
+        remainingOverlaps--;
+        return { count: 0 };
+      }
+      wheres.push(where);
       log.push("db");
       rows.push(data);
       return { count: 1 };
@@ -305,7 +343,7 @@ describe("billing changes", () => {
               try: () =>
                 Promise.resolve(
                   call({
-                    subscriptions: { update },
+                    subscriptions: { update, retrieve },
                     invoices: { retrieveUpcoming },
                     // biome-ignore lint/suspicious/noExplicitAny: partial fake client
                   } as any),
@@ -318,6 +356,9 @@ describe("billing changes", () => {
     return {
       log,
       rows,
+      wheres,
+      locks,
+      retrieve,
       retrieveUpcoming,
       addon: () => items.find((item) => item.id !== "si_seat")?.price ?? null,
       apply: (change: BillingChange) =>
@@ -465,24 +506,75 @@ describe("billing changes", () => {
     expect(addon()).toBeNull();
   });
 
-  it("does not undo an upgrade whose outcome is unknown", async () => {
-    const { apply, log } = setup({ start: afterDowngrade, card: "timeout" });
+  it("moves back when the upgrade timed out and Stripe never made it", async () => {
+    const { apply, addon, rows, locks } = setup({
+      start: afterDowngrade,
+      card: "timeout",
+    });
 
     await expect(apply(toTier("large"))).rejects.toThrow("timeout");
-    expect(log).toEqual([
-      "stripe:medium_m:none",
-      "stripe:large_m:always_invoice",
+    expect(addon()).toBe("small_m");
+    expect(rows).toEqual([]);
+    expect(locks).toEqual([expect.any(Date), null]);
+  });
+
+  it("keeps a paid upgrade whose answer was lost", async () => {
+    const { apply, addon, rows } = setup({
+      start: afterDowngrade,
+      card: "answer_lost",
+    });
+
+    expect(await apply(toTier("large"))).toEqual({ ok: true });
+    expect(addon()).toBe("large_m");
+    expect(rows).toEqual([expect.objectContaining({ apiAddonTier: "large" })]);
+  });
+
+  it("refuses to start when the subscription changed or is being changed", async () => {
+    const { apply, log, rows } = setup({
+      start: withAddon("medium"),
+      claimed: true,
+    });
+
+    await expect(apply(toTier("small"))).rejects.toMatchObject({
+      _tag: "BillingChangeRejected",
+      reason: "conflict",
+    });
+    expect(log).toEqual([]);
+    expect(rows).toEqual([]);
+  });
+
+  it("fetches again when a webhook saved the row meanwhile, so a cancellation stays", async () => {
+    const { apply, rows, retrieve } = setup({
+      overlaps: 1,
+      fetchedStatus: "canceled",
+    });
+
+    await apply(toTier("small"));
+    expect(retrieve).toHaveBeenCalledTimes(1);
+    expect(rows).toEqual([
+      expect.objectContaining({ status: "canceled", active: false }),
     ]);
   });
 
-  it("clears the retained tier on a switch to yearly", async () => {
-    const { apply, rows } = setup({ start: afterDowngrade });
+  it("leaves the row to the webhooks when they keep overlapping", async () => {
+    const { apply, rows, retrieve } = setup({ overlaps: 10 });
+
+    expect(await apply(toTier("small"))).toEqual({ ok: true });
+    expect(retrieve).toHaveBeenCalledTimes(3);
+    expect(rows).toEqual([]);
+  });
+
+  it("clears only what the monthly period retained on a switch to yearly", async () => {
+    const { apply, rows, wheres } = setup({ start: afterDowngrade });
 
     expect(await apply({ type: "interval" })).toEqual({ ok: true });
     expect(rows).toEqual([
-      expect.objectContaining({ interval: "year", apiAddonTier: "small" }),
       { apiPollRetainedTier: null, apiPollRetainedUntil: null },
+      expect.objectContaining({ interval: "year", apiAddonTier: "small" }),
     ]);
+    expect(wheres[0]).toMatchObject({
+      apiPollRetainedUntil: { lte: periodEnd },
+    });
   });
 
   it("leaves the retained tier alone on a seat change", async () => {

@@ -598,7 +598,8 @@ export const applyBillingChangeAction = authActionClient
       ),
     );
 
-    if (result.ok) {
+    // On a conflict the page shows a subscription that has since changed
+    if (result.ok || result.reason === "conflict") {
       refresh();
     }
 

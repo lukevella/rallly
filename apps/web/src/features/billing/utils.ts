@@ -33,7 +33,8 @@ export function isStripeResourceMissingError(error: unknown) {
 
 /**
  * Stripe answered and refused the request, so it changed nothing. False for a
- * timeout, a dropped connection or a 5xx, where it may have.
+ * timeout, a dropped connection or a 5xx, where it may have, and for a 409,
+ * where an earlier attempt at the same request may still be running.
  */
 export function isStripeRequestRejected(error: unknown) {
   if (typeof error !== "object" || error === null) {
@@ -41,7 +42,10 @@ export function isStripeRequestRejected(error: unknown) {
   }
   const { statusCode } = error as { statusCode?: unknown };
   return (
-    typeof statusCode === "number" && statusCode >= 400 && statusCode < 500
+    typeof statusCode === "number" &&
+    statusCode >= 400 &&
+    statusCode < 500 &&
+    statusCode !== 409
   );
 }
 

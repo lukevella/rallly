@@ -11,7 +11,10 @@ import { getInstanceBranding } from "@/emails/branding";
 import { env } from "@/env";
 import { subscriptionFeedbackEmailDelayMs } from "@/features/billing/constants";
 import { getSubscriptionFeedbackRecipient } from "@/features/billing/data";
-import { lockSpaceSubscriptions } from "@/features/billing/mutations";
+import {
+  fetchStripeSubscription,
+  lockSpaceSubscriptions,
+} from "@/features/billing/mutations";
 import {
   cancellationReasonSchema,
   customerMetadataSchema,
@@ -68,25 +71,6 @@ function licenseDelivery<A>(request: () => Promise<A>) {
     catch: (cause) => new LicenseDeliveryError({ cause }),
   });
 }
-
-/**
- * The subscription as Stripe has it now, with when the fetch started and was
- * answered. Stripe read it somewhere in between, so of two fetches only ones
- * that do not overlap have a known order.
- */
-const getExpandedSubscription = Effect.fnUntraced(function* (
-  subscriptionId: string,
-) {
-  const stripe = yield* StripeClient;
-  const startedAt = new Date(yield* Clock.currentTimeMillis);
-  const subscription = yield* stripe.request((client) =>
-    client.subscriptions.retrieve(subscriptionId, {
-      expand: ["items.data.price.currency_options"],
-    }),
-  );
-  const answeredAt = new Date(yield* Clock.currentTimeMillis);
-  return { subscription, startedAt, answeredAt };
-});
 
 /**
  * The user and space a subscription event is for, or null when the space
@@ -242,7 +226,7 @@ const syncSubscription = Effect.fnUntraced(function* (event: Stripe.Event) {
 
   for (let fetches = 0; fetches < MAX_SUBSCRIPTION_FETCHES; fetches++) {
     const { subscription, startedAt, answeredAt } =
-      yield* getExpandedSubscription(subscriptionId);
+      yield* fetchStripeSubscription(subscriptionId);
     const row = toSubscriptionRow(subscription);
     reportUnreadableApiPollAddon(subscription);
 
@@ -529,7 +513,7 @@ const onCustomerSubscriptionDeleted = Effect.fnUntraced(function* (
   event: Stripe.Event,
 ) {
   const stripe = yield* StripeClient;
-  const { subscription, answeredAt } = yield* getExpandedSubscription(
+  const { subscription, answeredAt } = yield* fetchStripeSubscription(
     (event.data.object as Stripe.Subscription).id,
   );
 
