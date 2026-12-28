@@ -1,9 +1,9 @@
 diff --git a/dist/build/templates/app-page-runtime.js b/dist/build/templates/app-page-runtime.js
-index 393c9ef1e93e87628f25ba89c765804283a88214..27eb3d54e84854f05de3ffe607cb963376c66c37 100644
+index e3dc38b3b9429e027d4c82afd2ae3f0cbe03b036..ae221f4f439d5a85201d87acecadd63eb6f277da 100644
 --- a/dist/build/templates/app-page-runtime.js
 +++ b/dist/build/templates/app-page-runtime.js
-@@ -1258,14 +1258,11 @@ function createAppPageEntrypoint({ tree, page, pathname, require: __next_app_req
-                     const bootstrapScript = (0, _turbopackbootstrapscript.createTurbopackBootstrapScriptStreamForPage)(buildManifest, srcPage, (0, _getscriptnoncefromheader.getScriptNonceFromHeaders)(req.headers));
+@@ -1336,14 +1336,11 @@ function createAppPageEntrypoint({ tree, page, pathname, require: __next_app_req
+                     const bootstrapScript = (0, _turbopackbootstrapscript.createTurbopackBootstrapStreamForPage)(buildManifest, srcPage, (0, _getscriptnoncefromheader.getScriptNonceFromHeaders)(req.headers), nextConfig.experimental.externalBrowserRuntime === true);
                      if (bootstrapScript) result.push(bootstrapScript);
                  };
 -                // Set the build ID header for RSC navigation requests when deploymentId is configured. This
@@ -21,13 +21,13 @@ index 393c9ef1e93e87628f25ba89c765804283a88214..27eb3d54e84854f05de3ffe607cb9633
 +                if (deploymentId && (isPossibleServerAction ? !res.getHeader('x-action-redirect') : isRSCRequest)) {
                      res.setHeader(_constants1.NEXT_NAV_DEPLOYMENT_ID_HEADER, deploymentId);
                  }
-                 if (isSSG && // We don't want to send a cache header for requests that contain dynamic
+                 if (isSSG && // If we served a static response, we should set the cache headers
 diff --git a/dist/esm/build/templates/app-page-runtime.js b/dist/esm/build/templates/app-page-runtime.js
-index b28d926ad23b76fcf34963f3862ad9b76e42235f..6df17d608d4204a5452078f903d761cfe03b4a4e 100644
+index dec5b380964cbe01cdbe77342cbcdcbc1c71b5bc..5dff63ab518bebf9f20aa5eb52f4bbdc6bf6beb8 100644
 --- a/dist/esm/build/templates/app-page-runtime.js
 +++ b/dist/esm/build/templates/app-page-runtime.js
-@@ -1281,14 +1281,11 @@ export function createAppPageEntrypoint({ tree, page, pathname, require: __next_
-                     const bootstrapScript = createTurbopackBootstrapScriptStreamForPage(buildManifest, srcPage, getScriptNonceFromHeaders(req.headers));
+@@ -1363,14 +1363,11 @@ export function createAppPageEntrypoint({ tree, page, pathname, require: __next_
+                     const bootstrapScript = createTurbopackBootstrapStreamForPage(buildManifest, srcPage, getScriptNonceFromHeaders(req.headers), nextConfig.experimental.externalBrowserRuntime === true);
                      if (bootstrapScript) result.push(bootstrapScript);
                  };
 -                // Set the build ID header for RSC navigation requests when deploymentId is configured. This
@@ -45,4 +45,4 @@ index b28d926ad23b76fcf34963f3862ad9b76e42235f..6df17d608d4204a5452078f903d761cf
 +                if (deploymentId && (isPossibleServerAction ? !res.getHeader('x-action-redirect') : isRSCRequest)) {
                      res.setHeader(NEXT_NAV_DEPLOYMENT_ID_HEADER, deploymentId);
                  }
-                 if (isSSG && // We don't want to send a cache header for requests that contain dynamic
+                 if (isSSG && // If we served a static response, we should set the cache headers

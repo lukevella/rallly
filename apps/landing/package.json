@@ -36,7 +36,7 @@
     "lucide-react": "^0.479.0",
     "motion": "^12.43.0",
     "nanoid": "^5.1.16",
-    "next": "16.4.6",
+    "next": "16.5.3",
     "next-mdx-remote": "^6.0.0",
     "next-seo": "^6.1.0",
     "pg": "^8.17.1",
@@ -47,7 +47,7 @@
     "tailwindcss": "^4.1.18"
   },
   "devDependencies": {
-    "@next/bundle-analyzer": "16.4.6",
+    "@next/bundle-analyzer": "16.5.3",
     "@rallly/tsconfig": "workspace:*",
     "@types/color-hash": "^1.0.2",
     "@types/js-cookie": "^3.0.1",
