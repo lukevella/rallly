@@ -28,7 +28,6 @@
     "test:unit": "turbo test:unit",
     "check": "biome check .",
     "check:fix": "biome check . --write",
-    "lint": "oxlint",
     "check:locales": "pnpm --filter @rallly/translations check",
     "check:structure": "node scripts/check-feature-structure.mjs && node scripts/check-feature-cycles.mjs",
     "check:classes": "node --test scripts/check-class-names.test.mjs && node scripts/check-class-names.mjs",
@@ -47,16 +46,14 @@
   "devDependencies": {
     "@biomejs/biome": "^2.3.11",
     "@playwright/test": "^1.64.1",
-    "@shadcn/lint": "^0.1.0",
     "dotenv-cli": "^8.0.0",
     "husky": "^9.1.7",
     "lint-staged": "^16.2.7",
-    "oxlint": "^1.83.0",
     "portless": "^0.15.6",
     "prettier": "^3.5.3",
     "prisma": "^7.8.0",
     "turbo": "^2.11.10",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.11"
   },
   "lint-staged": {

@@ -22,7 +22,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { API } from "typescript/sync";
 
 const FEATURES_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -71,6 +72,8 @@ const PROMISE_MUTATION_ALLOWLIST = {
   },
 };
 
+const api = new API();
+
 const offenders = [];
 const loaderNameOffenders = [];
 const mutationOffenders = [];
@@ -111,7 +114,7 @@ function checkLoaderExports(absolutePath, relativePath) {
 function hasModifier(node, kind) {
   return (
     ts.canHaveModifiers(node) &&
-    (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === kind)
+    (node.getModifiers() ?? []).some((modifier) => modifier.kind === kind)
   );
 }
 
@@ -160,7 +163,7 @@ function effectFnSpanName(initializer) {
   if (
     isPropertyAccess(call.expression, "Effect", "fn") &&
     spanName &&
-    ts.isStringLiteralLike(spanName)
+    ts.isStringLiteralLikeNode(spanName)
   ) {
     return spanName.text;
   }
@@ -187,12 +190,8 @@ function isTaggedErrorClass(node) {
  * the check refuses because the exported names cannot be read from them.
  */
 function mutationValueExports(absolutePath, source) {
-  const sourceFile = ts.createSourceFile(
-    absolutePath,
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-  );
+  using parsed = api.createSourceFile(absolutePath, source);
+  const { sourceFile } = parsed;
   const exports = [];
   const unsupported = new Set();
 

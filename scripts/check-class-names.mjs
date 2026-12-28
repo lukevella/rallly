@@ -16,13 +16,13 @@
  *   utility prefix (`gap-${n}`), which catches helpers whose result reaches a
  *   class position in another file.
  *
- * No rule in Biome or @shadcn/lint covers this: `require-static-classes` only
- * reads design system components, and reports complete imported constants.
+ * No rule in Biome covers this.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import * as ts from "typescript/ast";
+import { API } from "typescript/sync";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCAN_ROOTS = ["apps", "packages"];
@@ -85,12 +85,14 @@ const UTILITY_PREFIX_PATTERN = new RegExp(
   ].join("|")})-\\[?$`,
 );
 
+const api = new API();
+
 const unwrap = (node) =>
   ts.isParenthesizedExpression(node) ||
   ts.isAsExpression(node) ||
   ts.isSatisfiesExpression(node) ||
   ts.isNonNullExpression(node) ||
-  ts.isTypeAssertionExpression(node)
+  ts.isTypeAssertion(node)
     ? unwrap(node.expression)
     : node;
 
@@ -112,7 +114,7 @@ function getParts(node) {
   if (isPlus(node)) {
     return [node.left, node.right].flatMap((operand) => {
       const inner = unwrap(operand);
-      if (ts.isStringLiteralLike(inner)) {
+      if (ts.isStringLiteralLikeNode(inner)) {
         return inner.text === "" ? [] : [inner.text];
       }
       return getParts(inner) ?? [inner];
@@ -122,7 +124,7 @@ function getParts(node) {
 }
 
 const nameOf = (node) =>
-  node && (ts.isIdentifier(node) || ts.isStringLiteralLike(node))
+  node && (ts.isIdentifier(node) || ts.isStringLiteralLikeNode(node))
     ? node.text
     : undefined;
 
@@ -143,9 +145,9 @@ function getReturnedExpressions(fn) {
     if (ts.isReturnStatement(node) && node.expression) {
       returned.push(node.expression);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
-  ts.forEachChild(fn.body, visit);
+  fn.body.forEachChild(visit);
   return returned;
 }
 
@@ -192,13 +194,12 @@ function isOtherValue(node) {
 }
 
 export function findPartialClassNames(source, fileName) {
-  const sourceFile = ts.createSourceFile(
-    fileName,
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    /\.[cm]?ts$/.test(fileName) ? ts.ScriptKind.TS : ts.ScriptKind.TSX,
-  );
+  using parsed = api.createSourceFile(fileName, source, {
+    scriptKind: /\.[cm]?ts$/.test(fileName)
+      ? ts.ScriptKind.TS
+      : ts.ScriptKind.TSX,
+  });
+  const { sourceFile } = parsed;
   const findings = new Map();
   /** Visited nodes, by whether objects were read as class objects. */
   const visited = { true: new Set(), false: new Set() };
@@ -215,7 +216,7 @@ export function findPartialClassNames(source, fileName) {
     if (
       isFunction ||
       ts.isVariableDeclaration(node) ||
-      ts.isParameter(node) ||
+      ts.isParameterDeclaration(node) ||
       ts.isBindingElement(node)
     ) {
       const name = nameOf(node.name);
@@ -229,7 +230,7 @@ export function findPartialClassNames(source, fileName) {
         scopes.set(scope, names.set(name, declared));
       }
     }
-    ts.forEachChild(node, collectDeclarations);
+    node.forEachChild(collectDeclarations);
   };
   collectDeclarations(sourceFile);
 
@@ -243,7 +244,7 @@ export function findPartialClassNames(source, fileName) {
 
   /** A default is only a fallback: the caller may pass another type. */
   const isDefault = ({ parent }) =>
-    ts.isParameter(parent) || ts.isBindingElement(parent);
+    ts.isParameterDeclaration(parent) || ts.isBindingElement(parent);
 
   const arrayResults = new Map();
   const isArray = (expression) => {
@@ -302,7 +303,7 @@ export function findPartialClassNames(source, fileName) {
     if (ts.isConditionalExpression(node)) {
       return canBeEmpty(node.whenTrue) || canBeEmpty(node.whenFalse);
     }
-    if (ts.isStringLiteralLike(node)) return node.text === "";
+    if (ts.isStringLiteralLikeNode(node)) return node.text === "";
     return getParts(node)?.every(canBeEmpty) ?? false;
   };
 
@@ -320,7 +321,7 @@ export function findPartialClassNames(source, fileName) {
         isSeparated(node.whenTrue, side) && isSeparated(node.whenFalse, side)
       );
     }
-    if (ts.isStringLiteralLike(node)) return isSeparated(node.text, side);
+    if (ts.isStringLiteralLikeNode(node)) return isSeparated(node.text, side);
     const parts = getParts(node);
     if (!parts) return false;
     // An empty part exposes the one behind it.
@@ -374,7 +375,7 @@ export function findPartialClassNames(source, fileName) {
       const separator = node.arguments[0] && unwrap(node.arguments[0]);
       if (
         !separator ||
-        (ts.isStringLiteralLike(separator) && !/\s/.test(separator.text))
+        (ts.isStringLiteralLikeNode(separator) && !/\s/.test(separator.text))
       ) {
         report(node);
         return;
@@ -407,7 +408,7 @@ export function findPartialClassNames(source, fileName) {
             ? unwrap(property.name.expression)
             : property.name;
           const isUnknown =
-            key !== property.name && !ts.isStringLiteralLike(key);
+            key !== property.name && !ts.isStringLiteralLikeNode(key);
           if (isUnknown || key.text === name) {
             checkClassValue(property.initializer);
           }
@@ -464,7 +465,8 @@ export function findPartialClassNames(source, fileName) {
       checkMember(node.expression, node.name.text);
     } else if (ts.isElementAccessExpression(node)) {
       const key = unwrap(node.argumentExpression);
-      if (ts.isStringLiteralLike(key)) checkMember(node.expression, key.text);
+      if (ts.isStringLiteralLikeNode(key))
+        checkMember(node.expression, key.text);
       // Any value of the table, whatever the result is used for.
       else checkClassValue(node.expression);
     } else if (ts.isCallExpression(node)) {
@@ -526,7 +528,7 @@ export function findPartialClassNames(source, fileName) {
     ) {
       report(node);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(sourceFile);
 

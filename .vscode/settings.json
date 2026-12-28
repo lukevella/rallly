@@ -9,7 +9,6 @@
   "[typescriptreact]": {
     "editor.defaultFormatter": "biomejs.biome"
   },
-  "typescript.tsdk": "node_modules/typescript/lib",
   "typescript.preferences.importModuleSpecifier": "non-relative",
   "vitest.filesWatcherInclude": "**/*.test.ts",
   "editor.formatOnSave": true,
