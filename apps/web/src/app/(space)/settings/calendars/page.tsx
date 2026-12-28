@@ -80,27 +80,6 @@ async function CalendarSections() {
   if (connections.length === 0) {
     return (
       <PageSection variant="card">
-        <PageSectionHeader>
-          <PageSectionTitle>
-            <Trans
-              i18nKey="connectYourCalendar"
-              defaults="Connect your calendar"
-            />
-          </PageSectionTitle>
-          <PageSectionDescription>
-            {access.calendarEvents ? (
-              <Trans
-                i18nKey="connectYourCalendarEventsDescription"
-                defaults="Add the polls you finalize to your calendar and check it for conflicts"
-              />
-            ) : (
-              <Trans
-                i18nKey="connectYourCalendarDescription"
-                defaults="Check your calendar for conflicts"
-              />
-            )}
-          </PageSectionDescription>
-        </PageSectionHeader>
         <PageSectionContent>
           <CalendarProviderList />
         </PageSectionContent>

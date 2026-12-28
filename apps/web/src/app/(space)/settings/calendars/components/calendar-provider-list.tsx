@@ -14,17 +14,9 @@ export function CalendarProviderList() {
         <span className="shrink-0">
           <CalendarProviderIcon provider="google" size={32} />
         </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold text-sm">
-            <Trans i18nKey="connectGoogleCalendar" defaults="Google Calendar" />
-          </p>
-          <p className="text-pretty text-muted-foreground text-sm">
-            <Trans
-              i18nKey="googleCalendarAccounts"
-              defaults="Gmail and Google Workspace accounts"
-            />
-          </p>
-        </div>
+        <p className="min-w-0 flex-1 font-semibold text-sm">
+          <Trans i18nKey="connectGoogleCalendar" defaults="Google Calendar" />
+        </p>
         <Button onClick={() => connectToCalendar("google-calendar")}>
           <Trans i18nKey="connect" defaults="Connect" />
         </Button>
