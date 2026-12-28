@@ -110,18 +110,18 @@ const nextConfig: NextConfig = {
         destination: createAppUrl("/p/:path*"),
         permanent: true,
       },
-      {
-        source: "/invite/:path*",
-        // Redirects run before rewrites, so invite pages are only served here
-        // to browsers with this cookie while we test in production.
-        missing: shareOriginUrl
-          ? [{ type: "cookie", key: "serve-invites", value: "1" }]
-          : undefined,
-        destination: createAppUrl("/invite/:path*"),
-        // Browsers cache permanent redirects, and would keep leaving this
-        // site after it starts serving invite pages.
-        permanent: false,
-      },
+      // Redirects run before rewrites, so this would stop them being served here.
+      ...(shareOriginUrl
+        ? []
+        : [
+            {
+              source: "/invite/:path*",
+              destination: createAppUrl("/invite/:path*"),
+              // Browsers cache permanent redirects, and would keep leaving this
+              // site after it starts serving invite pages.
+              permanent: false,
+            },
+          ]),
       {
         source: "/e/:path*",
         destination: createAppUrl("/e/:path*"),
