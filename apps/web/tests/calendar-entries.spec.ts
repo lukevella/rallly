@@ -101,7 +101,9 @@ type Calendar = ReturnType<typeof calendarThat>;
 function run<A, E>(
   effect: Effect.Effect<A, E, Database | CalendarEvents>,
   calendar: Calendar = calendarThat(),
-  { allowCreation = (_email: string) => true } = {},
+  {
+    allowCreation = () => true,
+  }: { allowCreation?: (email: string) => boolean } = {},
 ) {
   return Effect.runPromise(
     effect.pipe(
