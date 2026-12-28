@@ -288,9 +288,12 @@ export default async function DataProcessingAgreement() {
         <p>
           9.2 Deleting a poll through the Service deletes the associated
           Customer Data. Deleting an account permanently erases its data
-          immediately, except responses given to polls that belong to other
-          accounts, and polls that other members created in its spaces. Those
-          are deleted with the poll. On written request at the end of the
+          immediately, except polls that other members created in its spaces and
+          records that belong to other accounts. Those records are responses to
+          their polls and the related activity history, invitations to their
+          polls and events, and their contacts, and can include a name and email
+          address. They are kept until their owner deletes them or the
+          owner&apos;s account is deleted. On written request at the end of the
           provision of the Service, we will delete all remaining Customer Data
           and confirm deletion in writing, unless applicable law requires us to
           retain it.

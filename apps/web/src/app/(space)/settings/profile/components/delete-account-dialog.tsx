@@ -264,7 +264,7 @@ function ConfirmDeletionStep({ onBack }: { onBack: () => void }) {
       <DialogFooter>
         <Button
           type="button"
-          disabled={deleteAccount.isPending}
+          disabled={deleteAccount.isPending || sendCode.isPending}
           onClick={onBack}
         >
           <Trans i18nKey="back" defaults="Back" />
