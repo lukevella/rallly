@@ -2,7 +2,6 @@ import { Alert, AlertDescription } from "@rallly/ui/alert";
 import { Skeleton } from "@rallly/ui/skeleton";
 import { BarChart2Icon, CalendarIcon, InfoIcon } from "lucide-react";
 import { getUserUpcomingEventCount } from "@/features/scheduled-event/data";
-import { ACCOUNT_DELETION_GRACE_DAYS } from "@/features/user/account-deletion/constants";
 import { getAccountDeletionSummary } from "@/features/user/account-deletion/data";
 import { loadUser } from "@/features/user/loaders";
 import { Trans } from "@/i18n/client";
@@ -61,9 +60,8 @@ export async function AccountDeletionSummary() {
           <AlertDescription>
             <p>
               <Trans
-                i18nKey="deleteAccountSubscriptionNotice"
-                defaults="Your Pro subscription will stop renewing now. It will end when your current billing period ends or when your account is deleted in {count, plural, one {# day} other {# days}}, whichever comes first. If you cancel the deletion before then, your subscription will continue as normal."
-                values={{ count: ACCOUNT_DELETION_GRACE_DAYS }}
+                i18nKey="deleteAccountSubscriptionEndsNotice"
+                defaults="Your Pro subscription will end immediately. The time left in your billing period will not be refunded."
               />
             </p>
           </AlertDescription>

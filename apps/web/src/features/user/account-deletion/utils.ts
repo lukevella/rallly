@@ -9,3 +9,9 @@ export function getScheduledDeletionDate(deletedAt: Date) {
 export function getAccountDeletionCutoff(now: Date = new Date()) {
   return new Date(now.getTime() - GRACE_PERIOD_MS);
 }
+
+/** Codes are stored as `<code>:<wrong attempts>`. */
+export function parseStoredCode(value: string) {
+  const [code, wrongAttempts] = value.split(":");
+  return { code, wrongAttempts: Number(wrongAttempts) };
+}
