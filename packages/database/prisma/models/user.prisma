@@ -103,6 +103,8 @@ model User {
   // Supports the orphaned-anonymous-guest cleanup: filters anonymous users by
   // last-seen time before checking they own no resources.
   @@index([isAnonymous, lastSeenAt])
+  // Deleting a provider calendar looks up the users who have it as default.
+  @@index([defaultDestinationCalendarId])
   @@map("users")
 }
 

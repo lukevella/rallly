@@ -209,8 +209,8 @@ export function transaction<A, E, R>(
 /**
  * Runs queries that do not depend on each other's results in one transaction
  * and returns their results in order: Prisma's array form of `$transaction`.
- * Unlike `transaction` it has no timeout to roll back a slow run, so use it
- * for bulk writes. Inside `transaction` the queries join the open one.
+ * Prisma applies the same 5 second default timeout as to `transaction`, and a
+ * slower run rolls back. Inside `transaction` the queries join the open one.
  */
 export function batch<const Q extends BatchQueries>(
   queries: (client: Prisma.TransactionClient) => Q,
