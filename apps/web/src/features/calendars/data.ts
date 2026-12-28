@@ -8,6 +8,7 @@ import {
 } from "./constants";
 import {
   canCreateCalendarEvents,
+  getCalendarColor,
   isOwnedCalendar,
   needsReconnect,
   resolveCalendarAccess,
@@ -34,6 +35,7 @@ export const getCalendars = async ({
     where: {
       userId,
     },
+    orderBy: { createdAt: "asc" },
     select: {
       id: true,
       displayName: true,
@@ -67,6 +69,7 @@ export const getCalendars = async ({
       providerCalendars: providerCalendars.map(
         ({ isWritable, providerData, ...calendar }) => ({
           ...calendar,
+          color: getCalendarColor(providerData),
           isOwned: isOwnedCalendar({ isWritable, providerData }),
         }),
       ),

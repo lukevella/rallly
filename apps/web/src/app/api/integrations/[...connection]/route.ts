@@ -36,7 +36,6 @@ import type { OAuthClient } from "@/lib/oauth/types";
 
 type Integration =
   | "google-calendar"
-  | "outlook-calendar"
   | "google-meet"
   | "microsoft-teams"
   | "webex"

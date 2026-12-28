@@ -72,6 +72,17 @@ export function isOwnedCalendar({
   );
 }
 
+/** The color the user knows the calendar by, from the row Google returned. */
+export function getCalendarColor(providerData: unknown) {
+  return typeof providerData === "object" &&
+    providerData !== null &&
+    "backgroundColor" in providerData &&
+    typeof providerData.backgroundColor === "string" &&
+    /^#[0-9a-f]{6}$/i.test(providerData.backgroundColor)
+    ? providerData.backgroundColor
+    : null;
+}
+
 /** Whether Rallly may create a user's event in a calendar, which must be theirs. */
 export function canCreateEventsIn({
   calendar,

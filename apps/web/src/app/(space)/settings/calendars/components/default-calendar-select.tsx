@@ -12,6 +12,7 @@ import {
 import { toast } from "@rallly/ui/sonner";
 import React from "react";
 import { setDefaultCalendarAction } from "@/features/calendars/actions";
+import { CalendarColorDot } from "@/features/calendars/components/calendar-color-dot";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
@@ -25,7 +26,7 @@ export function DefaultCalendarSelect({
   accounts: {
     id: string;
     email: string;
-    calendars: { id: string; name: string }[];
+    calendars: { id: string; name: string; color: string | null }[];
   }[];
 }) {
   const { t } = useTranslation();
@@ -68,7 +69,10 @@ export function DefaultCalendarSelect({
         ),
         ...Object.fromEntries(
           accounts.flatMap((account) =>
-            account.calendars.map((calendar) => [calendar.id, calendar.name]),
+            account.calendars.map((calendar) => [
+              calendar.id,
+              <CalendarLabel key={calendar.id} calendar={calendar} />,
+            ]),
           ),
         ),
       }}
@@ -80,10 +84,13 @@ export function DefaultCalendarSelect({
       }}
       disabled={setDefaultCalendar.isPending}
     >
-      <SelectTrigger>
+      <SelectTrigger
+        aria-label={t("defaultCalendar", { defaultValue: "Default calendar" })}
+        className="w-full sm:w-auto sm:min-w-48 sm:max-w-64"
+      >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent align="end">
         <SelectItem value={NONE_VALUE}>
           <Trans
             i18nKey="defaultCalendarNone"
@@ -95,12 +102,25 @@ export function DefaultCalendarSelect({
             <SelectLabel>{account.email}</SelectLabel>
             {account.calendars.map((calendar) => (
               <SelectItem key={calendar.id} value={calendar.id}>
-                {calendar.name}
+                <CalendarLabel calendar={calendar} />
               </SelectItem>
             ))}
           </SelectGroup>
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+function CalendarLabel({
+  calendar,
+}: {
+  calendar: { name: string; color: string | null };
+}) {
+  return (
+    <span className="flex min-w-0 items-center gap-x-2.5">
+      <CalendarColorDot color={calendar.color} />
+      <span className="truncate">{calendar.name}</span>
+    </span>
   );
 }

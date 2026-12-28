@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canCreateEventsIn,
   canReadGoogleCalendars,
+  getCalendarColor,
   isOwnedCalendar,
   needsReconnect,
   resolveCalendarAccess,
@@ -53,6 +54,18 @@ describe("needsReconnect", () => {
     expect(
       needsReconnect({ provider: "microsoft", credential: { scopes: [] } }),
     ).toBe(false);
+  });
+});
+
+describe("getCalendarColor", () => {
+  it("reads the color Google returned", () => {
+    expect(getCalendarColor({ backgroundColor: "#9fe1e7" })).toBe("#9fe1e7");
+  });
+
+  it("is null when there is no usable color", () => {
+    expect(getCalendarColor(null)).toBeNull();
+    expect(getCalendarColor({ accessRole: "owner" })).toBeNull();
+    expect(getCalendarColor({ backgroundColor: "url(x)" })).toBeNull();
   });
 });
 
