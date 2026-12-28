@@ -34,6 +34,7 @@ export const getCalendars = async ({
     where: {
       userId,
     },
+    orderBy: { createdAt: "asc" },
     select: {
       id: true,
       displayName: true,

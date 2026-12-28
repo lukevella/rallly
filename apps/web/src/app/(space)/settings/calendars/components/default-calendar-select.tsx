@@ -80,10 +80,13 @@ export function DefaultCalendarSelect({
       }}
       disabled={setDefaultCalendar.isPending}
     >
-      <SelectTrigger>
+      <SelectTrigger
+        aria-label={t("defaultCalendar", { defaultValue: "Default calendar" })}
+        className="w-full sm:w-auto sm:min-w-48 sm:max-w-64"
+      >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent align="end">
         <SelectItem value={NONE_VALUE}>
           <Trans
             i18nKey="defaultCalendarNone"
