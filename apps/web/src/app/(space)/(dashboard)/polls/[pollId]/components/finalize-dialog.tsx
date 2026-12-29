@@ -26,7 +26,11 @@ import { useBusyTimes } from "@/features/calendars/client";
 import { BusyTimesProblemAlert } from "@/features/calendars/components/busy-times-problem-alert";
 import { CalendarSelect } from "@/features/calendars/components/calendar-select";
 import { bookPollAction } from "@/features/poll/actions";
-import { useParticipants, usePoll } from "@/features/poll/client";
+import {
+  useParticipants,
+  usePoll,
+  usePollTimeZone,
+} from "@/features/poll/client";
 import type { NotifyMode } from "@/features/poll/components/finalize-poll-dialog";
 import {
   NotifyField,
@@ -38,11 +42,12 @@ import { GuestListField } from "@/features/poll/components/guest-list-field";
 import { getOptionPeriod } from "@/features/poll/schedule/utils";
 import type { PollCalendar } from "@/features/poll/types";
 import {
+  getEventTimeZone,
   pollEventProperties,
   rankOptionsByPopularity,
 } from "@/features/poll/utils";
+import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
-import { useDateTimeConfig } from "@/lib/datetime/client";
 import { isActionFailedError, useSafeAction } from "@/lib/safe-action/client";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 
@@ -90,19 +95,29 @@ export function FinalizeDialog({
   );
 }
 
-/** Warns about a conflict in the user's calendars. It never blocks. */
+/**
+ * Warns the poll's owner about a conflict in their calendars. It never blocks.
+ */
 function ConflictAlert({
   option,
 }: {
   option: { startTime: Date; duration: number };
 }) {
   const poll = usePoll();
-  const { timeZone } = useDateTimeConfig();
+  const { user } = useUser();
+  const { viewerTimeZone } = usePollTimeZone();
+  // The zones finalizing uses. The dialog's own date time config has the zone
+  // the poll is shown in, which is UTC when its times float.
+  const ownerTimeZone =
+    user?.timeZone ?? viewerTimeZone ?? getBrowserTimeZone();
   const period = getOptionPeriod({
     startTime: option.startTime,
     duration: option.duration,
-    timeZone: poll.timeZone,
-    viewerTimeZone: timeZone ?? getBrowserTimeZone(),
+    timeZone:
+      option.duration > 0
+        ? getEventTimeZone({ ...poll, ownerTimeZone })
+        : poll.timeZone,
+    viewerTimeZone: ownerTimeZone,
   });
   const { busyTimes, problem } = useBusyTimes(period);
 

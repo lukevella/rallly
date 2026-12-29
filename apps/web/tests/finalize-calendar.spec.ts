@@ -89,12 +89,15 @@ async function openDialog({
   userId,
   spaceId,
   hideParticipants = false,
+  floating = false,
   email = HOST_EMAIL,
 }: {
   page: Page;
   userId: string;
   spaceId: string;
   hideParticipants?: boolean;
+  /** Stores the time as a wall time without a zone. */
+  floating?: boolean;
   /** Who finalizes. */
   email?: string;
 }) {
@@ -106,7 +109,8 @@ async function openDialog({
       kind: "time",
       userId,
       spaceId,
-      timeZone: "Europe/London",
+      timeZone: floating ? null : "Europe/London",
+      floating,
       hideParticipants,
       options: {
         create: {
@@ -422,6 +426,23 @@ test("the host is warned of a conflict and can still finalize", async ({
   await expect(dialog.getByText(CONFLICT)).toBeVisible();
   await dialog.getByRole("button", { name: /^Finalize/ }).click();
   await expect(dialog.getByText("Date scheduled")).toBeVisible();
+});
+
+test("a floating time is checked on the owner's clock", async ({ page }) => {
+  const host = await createHost();
+  await prisma.user.update({
+    where: { id: host.userId },
+    data: { timeZone: "Asia/Tokyo" },
+  });
+  await connectCalendars(host.userId);
+  // The poll's hour as clocks in Tokyo, 9 hours ahead of UTC, read it.
+  const start = fromNow({ days: 10, hours: -9, startOfHour: true });
+  await stubBusyTimes(page, () => [
+    { start, end: new Date(start.getTime() + 60 * 60 * 1000) },
+  ]);
+  const { dialog } = await openDialog({ page, ...host, floating: true });
+
+  await expect(dialog.getByText(CONFLICT)).toBeVisible();
 });
 
 test("a busy time that ends when the event starts is no conflict", async ({
