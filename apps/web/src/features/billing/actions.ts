@@ -40,6 +40,7 @@ import { getStripe, StripeClient } from "@/features/billing/service";
 import {
   canChangeApiPollTier,
   canChangeBillingInterval,
+  getBillingRevision,
   isEarlySupporter,
   isStripeCurrencyConflictError,
   resolvePriceSet,
@@ -496,16 +497,17 @@ export const openPaymentMethodUpdateAction = authActionClient
   });
 
 /**
- * The subscription and prices for a change made in the app rather than in the
- * Stripe portal. Both the preview and the change itself start here, because
- * each is callable directly.
+ * Checks that a change can be made in the app rather than in the Stripe portal
+ * and returns its prices. Both the preview and the change itself go through
+ * here, because each is callable directly.
  */
 async function requireBillingChange(
-  user: Parameters<typeof requireManagedSubscription>[0],
+  {
+    space,
+    subscription,
+  }: Awaited<ReturnType<typeof requireManagedSubscription>>,
   change: BillingChange,
 ) {
-  const { space, subscription } = await requireManagedSubscription(user);
-
   if (change.type === "api_tier") {
     // Hiding the tier picker is not enough: nothing may be sold before launch.
     if (!isFeatureEnabled("apiPollQuota")) {
@@ -547,23 +549,22 @@ async function requireBillingChange(
     getApiPollAddonPrices(),
   ]);
 
-  return { space, subscription, prices: { pro, apiPollAddon } };
+  return { pro, apiPollAddon };
 }
 
 export const previewBillingChangeAction = authActionClient
   .metadata({ actionName: "preview_billing_change" })
   .inputSchema(billingChangeSchema)
   .action(async ({ ctx, parsedInput: change }) => {
-    const { subscription, prices } = await requireBillingChange(
-      ctx.user,
-      change,
-    );
+    const managed = await requireManagedSubscription(ctx.user);
+    const { subscription } = managed;
+    const prices = await requireBillingChange(managed, change);
 
     return runStripeMutation(
       previewBillingChange({ subscription, change, prices }).pipe(
         Effect.map((preview) => ({
           ok: true as const,
-          subscriptionId: subscription.id,
+          revision: getBillingRevision(subscription),
           ...preview,
         })),
         Effect.catchTag("BillingChangeRejected", ({ reason }) =>
@@ -576,16 +577,18 @@ export const previewBillingChangeAction = authActionClient
 export const applyBillingChangeAction = authActionClient
   .metadata({ actionName: "apply_billing_change" })
   .inputSchema(confirmedBillingChangeSchema)
-  .action(async ({ ctx, parsedInput: { subscriptionId, change } }) => {
-    const { space, subscription, prices } = await requireBillingChange(
-      ctx.user,
-      change,
-    );
+  .action(async ({ ctx, parsedInput: { revision, change } }) => {
+    const managed = await requireManagedSubscription(ctx.user);
+    const { space, subscription } = managed;
 
-    if (subscription.id !== subscriptionId) {
+    // Before the change is checked, which would refuse it for a reason that
+    // is about a subscription the owner never saw.
+    if (getBillingRevision(subscription) !== revision) {
       refresh();
       return { ok: false as const, reason: "conflict" as const };
     }
+
+    const prices = await requireBillingChange(managed, change);
 
     if (change.type === "api_tier") {
       track(ctx.user, {

@@ -223,6 +223,36 @@ export type ChangeableSubscription = {
   periodEnd: Date;
 };
 
+/** The columns that say what a subscription is and what is paid for. */
+export function toBillingSnapshot(
+  subscription: ChangeableSubscription & {
+    id: string;
+    status: SubscriptionStatus;
+    cancelAtPeriodEnd: boolean;
+  },
+) {
+  return {
+    id: subscription.id,
+    status: subscription.status,
+    cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+    quantity: subscription.quantity,
+    interval: subscription.interval,
+    priceId: subscription.priceId,
+    periodEnd: subscription.periodEnd,
+    apiAddonItemId: subscription.apiAddonItemId,
+    apiAddonPriceId: subscription.apiAddonPriceId,
+    apiPollRetainedTier: subscription.apiPollRetainedTier,
+    apiPollRetainedUntil: subscription.apiPollRetainedUntil,
+  };
+}
+
+/** Differs whenever the same change could cost or do something else. */
+export function getBillingRevision(
+  subscription: Parameters<typeof toBillingSnapshot>[0],
+) {
+  return JSON.stringify(Object.values(toBillingSnapshot(subscription)));
+}
+
 export type BillingChangeError = {
   error: "currency_unsupported" | "no_change";
 };

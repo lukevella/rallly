@@ -191,6 +191,8 @@ describe("billing changes", () => {
     overlaps = 0,
     percentOff,
     fetchedStatus = "active",
+    stripeTier,
+    saveFails = false,
   }: {
     start?: typeof subscription;
     card?: "ok" | "declined" | "refused" | "answer_lost";
@@ -198,8 +200,12 @@ describe("billing changes", () => {
     /** How often a webhook has saved the row since the request started. */
     overlaps?: number;
     percentOff?: number;
-    /** Stripe's status when the subscription is fetched again. */
+    /** Stripe's status when the subscription is fetched after the change. */
     fetchedStatus?: string;
+    /** The add-on Stripe has, when the row is behind it. */
+    stripeTier?: ApiPollTier;
+    /** The first save of Stripe's answer fails. */
+    saveFails?: boolean;
   } = {}) {
     const log: string[] = [];
     let items = [
@@ -208,7 +214,9 @@ describe("billing changes", () => {
         ? [
             {
               id: start.apiAddonItemId,
-              price: start.apiAddonPriceId as string,
+              price: stripeTier
+                ? `${stripeTier}_m`
+                : (start.apiAddonPriceId as string),
               quantity: 1,
             },
           ]
@@ -235,7 +243,9 @@ describe("billing changes", () => {
         data: items.map((item) => ({ ...item, price: toPrice(item.price) })),
       },
     });
-    const retrieve = vi.fn(async () => snapshot(fetchedStatus));
+    const retrieve = vi
+      .fn(async () => snapshot(fetchedStatus))
+      .mockImplementationOnce(async () => snapshot("active"));
     const update = vi.fn(
       async (
         _id: string,
@@ -308,6 +318,7 @@ describe("billing changes", () => {
     const locks: unknown[] = [];
     const wheres: Record<string, unknown>[] = [];
     let remainingOverlaps = overlaps;
+    let saveFailing = saveFails;
     const write = async ({
       where,
       data,
@@ -318,6 +329,10 @@ describe("billing changes", () => {
       if ("changeLockedUntil" in data) {
         locks.push(data.changeLockedUntil);
         return { count: claimed ? 0 : 1 };
+      }
+      if ("syncedAt" in data && saveFailing) {
+        saveFailing = false;
+        throw new Error("save failed");
       }
       if ("syncedAt" in data && remainingOverlaps > 0) {
         remainingOverlaps--;
@@ -535,6 +550,39 @@ describe("billing changes", () => {
     expect(locks).toEqual([expect.any(Date)]);
   });
 
+  it("updates a row that is behind Stripe instead of changing from it", async () => {
+    const { apply, update, rows, locks } = setup({
+      start: withAddon("small"),
+      stripeTier: "large",
+    });
+
+    // From the row this is an upgrade; from what is paid for, a downgrade
+    await expect(apply(toTier("medium"))).rejects.toMatchObject({
+      _tag: "BillingChangeRejected",
+      reason: "conflict",
+    });
+    expect(update).not.toHaveBeenCalled();
+    expect(rows).toEqual([expect.objectContaining({ apiAddonTier: "large" })]);
+    expect(locks).toEqual([expect.any(Date), null]);
+  });
+
+  it("recovers the row on the next change when saving a paid one failed", async () => {
+    const { apply, update, addon, rows } = setup({
+      start: withAddon("small"),
+      saveFails: true,
+    });
+
+    await expect(apply(toTier("large"))).rejects.toThrow();
+    expect(rows).toEqual([]);
+
+    await expect(apply(toTier(null))).rejects.toMatchObject({
+      reason: "conflict",
+    });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(addon()).toBe("large_m");
+    expect(rows).toEqual([expect.objectContaining({ apiAddonTier: "large" })]);
+  });
+
   it("refuses to start when the subscription changed or is being changed", async () => {
     const { apply, log, rows } = setup({
       start: withAddon("medium"),
@@ -556,7 +604,7 @@ describe("billing changes", () => {
     });
 
     await apply(toTier("small"));
-    expect(retrieve).toHaveBeenCalledTimes(1);
+    expect(retrieve).toHaveBeenCalledTimes(2);
     expect(rows).toEqual([
       expect.objectContaining({ status: "canceled", active: false }),
     ]);
@@ -566,7 +614,7 @@ describe("billing changes", () => {
     const { apply, rows, retrieve } = setup({ overlaps: 10 });
 
     expect(await apply(toTier("small"))).toEqual({ ok: true });
-    expect(retrieve).toHaveBeenCalledTimes(3);
+    expect(retrieve).toHaveBeenCalledTimes(4);
     expect(rows).toEqual([]);
   });
 

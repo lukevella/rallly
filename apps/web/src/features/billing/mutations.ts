@@ -24,11 +24,13 @@ import type {
 } from "@/features/billing/utils";
 import {
   buildSubscriptionUpdate,
+  getBillingRevision,
   getRetainedApiPollTier,
   getUpgradeBaseTier,
   groupPortalPricesByProduct,
   isStripeRequestRejected,
   isStripeResourceMissingError,
+  toBillingSnapshot,
 } from "@/features/billing/utils";
 import {
   isSubscriptionActive,
@@ -554,6 +556,8 @@ export const lockSpaceSubscriptions = Effect.fn(
   return spaces.length > 0;
 });
 
+const STRIPE_TIMEOUT_MS = 20_000;
+
 /**
  * The subscription as Stripe has it now, with when the fetch started and was
  * answered. Stripe read it somewhere in between, so of two fetches only ones
@@ -565,9 +569,11 @@ export const fetchStripeSubscription = Effect.fn(
   const stripe = yield* StripeClient;
   const startedAt = new Date(yield* Clock.currentTimeMillis);
   const subscription = yield* stripe.request((client) =>
-    client.subscriptions.retrieve(subscriptionId, {
-      expand: ["items.data.price.currency_options"],
-    }),
+    client.subscriptions.retrieve(
+      subscriptionId,
+      { expand: ["items.data.price.currency_options"] },
+      { timeout: STRIPE_TIMEOUT_MS },
+    ),
   );
   const answeredAt = new Date(yield* Clock.currentTimeMillis);
   return { subscription, startedAt, answeredAt };
@@ -600,8 +606,6 @@ const requireSubscriptionUpdate = Effect.fnUntraced(function* (
   }
   return update;
 });
-
-const STRIPE_TIMEOUT_MS = 20_000;
 
 /**
  * What an update that invoices at once charges, and the credit it needs.
@@ -783,8 +787,9 @@ const CHANGE_LOCK_MS = 5 * 60_000;
  * caller's checks and the amount the owner confirmed are still right.
  * A database transaction cannot do this: Stripe is called in between.
  *
- * When Stripe's answer never came the claim is left to expire, which gives
- * the webhook time to save what Stripe did before anything builds on the row.
+ * When Stripe's answer never came the claim is left to expire, because Stripe
+ * may still make the change. After any other failure the next change can start:
+ * it compares the row with Stripe first (see `requireRowMatchesStripe`).
  */
 function withChangeLock<A, E, R>(
   subscription: BillingChangeInput["subscription"],
@@ -796,18 +801,8 @@ function withChangeLock<A, E, R>(
     const { count } = yield* query((db) =>
       db.subscription.updateMany({
         where: {
-          id: subscription.id,
+          ...toBillingSnapshot(subscription),
           active: true,
-          status: subscription.status,
-          cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
-          quantity: subscription.quantity,
-          interval: subscription.interval,
-          priceId: subscription.priceId,
-          periodEnd: subscription.periodEnd,
-          apiAddonItemId: subscription.apiAddonItemId,
-          apiAddonPriceId: subscription.apiAddonPriceId,
-          apiPollRetainedTier: subscription.apiPollRetainedTier,
-          apiPollRetainedUntil: subscription.apiPollRetainedUntil,
           OR: [
             { changeLockedUntil: null },
             { changeLockedUntil: { lt: new Date(now) } },
@@ -839,22 +834,33 @@ function withChangeLock<A, E, R>(
   );
 }
 
+/** What Stripe decides about a row; the retained tier is ours. */
+function toStripeColumns(subscription: Stripe.Subscription) {
+  return {
+    ...toSubscriptionRow(subscription),
+    status: subscription.status,
+    active: isSubscriptionActive(subscription),
+    cancelAtPeriodEnd: subscription.cancel_at_period_end,
+    periodStart: toDate(subscription.current_period_start),
+    periodEnd: toDate(subscription.current_period_end),
+  };
+}
+
 const MAX_SAVE_ATTEMPTS = 4;
 
 /**
- * Writes Stripe's answer to the row. When a webhook saved the subscription
+ * Writes Stripe's answer to the row. `endedPeriod` is the end of the period a
+ * switch to yearly cut short. When a webhook saved the subscription
  * after the request started, either could be the newer, so it is fetched
  * again. If that keeps happening the webhooks are left to save it.
  */
-const saveBillingChange = Effect.fnUntraced(function* ({
+const saveStripeSubscription = Effect.fnUntraced(function* ({
   spaceId,
-  previousPeriodEnd,
-  change,
+  endedPeriod,
   ...answer
 }: {
   spaceId: string;
-  previousPeriodEnd: Date;
-  change: BillingChange;
+  endedPeriod?: Date;
   subscription: Stripe.Subscription;
   startedAt: Date;
   answeredAt: Date;
@@ -867,14 +873,14 @@ const saveBillingChange = Effect.fnUntraced(function* ({
         if (!(yield* lockSpaceSubscriptions(spaceId))) {
           return true;
         }
-        if (change.type === "interval") {
+        if (endedPeriod) {
           // The new period starts now, so a tier retained in the old one is
           // no longer paid for. One retained since then is.
           yield* txQuery((tx) =>
             tx.subscription.updateMany({
               where: {
                 id: subscription.id,
-                apiPollRetainedUntil: { lte: previousPeriodEnd },
+                apiPollRetainedUntil: { lte: endedPeriod },
               },
               data: { apiPollRetainedTier: null, apiPollRetainedUntil: null },
             }),
@@ -887,11 +893,7 @@ const saveBillingChange = Effect.fnUntraced(function* ({
               OR: [{ syncedAt: null }, { syncedAt: { lt: startedAt } }],
             },
             data: {
-              ...toSubscriptionRow(subscription),
-              status: subscription.status,
-              active: isSubscriptionActive(subscription),
-              periodStart: toDate(subscription.current_period_start),
-              periodEnd: toDate(subscription.current_period_end),
+              ...toStripeColumns(subscription),
               syncedAt: answeredAt,
             },
           }),
@@ -903,6 +905,24 @@ const saveBillingChange = Effect.fnUntraced(function* ({
       return;
     }
     latest = yield* fetchStripeSubscription(subscription.id);
+  }
+});
+
+/**
+ * Refuses a change to a row that is behind Stripe, after bringing it up to
+ * date. A paid change whose answer or save was lost leaves such a row until
+ * its webhook arrives, and a change worked out from it could undo what was
+ * paid for without retaining it.
+ */
+const requireRowMatchesStripe = Effect.fnUntraced(function* ({
+  spaceId,
+  subscription,
+}: Pick<BillingChangeInput, "subscription"> & { spaceId: string }) {
+  const latest = yield* fetchStripeSubscription(subscription.id);
+  const current = { ...subscription, ...toStripeColumns(latest.subscription) };
+  if (getBillingRevision(current) !== getBillingRevision(subscription)) {
+    yield* saveStripeSubscription({ spaceId, ...latest });
+    return yield* new BillingChangeRejected({ reason: "conflict" });
   }
 });
 
@@ -919,6 +939,8 @@ const changeSubscription = Effect.fnUntraced(function* ({
     prices,
     now,
   });
+
+  yield* requireRowMatchesStripe({ spaceId, subscription });
 
   // Written before Stripe hears of the downgrade, so neither the webhook nor
   // a crash in between can drop a limit that is already paid for. If Stripe
@@ -954,6 +976,7 @@ const changeSubscription = Effect.fnUntraced(function* ({
         now,
       })
     : { credit: null };
+  const startedAt = new Date(yield* Clock.currentTimeMillis);
   const updated = yield* updateStripeSubscription(subscription.id, {
     ...update,
     ...credit,
@@ -971,12 +994,12 @@ const changeSubscription = Effect.fnUntraced(function* ({
     };
   }
 
-  yield* saveBillingChange({
+  yield* saveStripeSubscription({
     spaceId,
-    previousPeriodEnd: subscription.periodEnd,
-    change,
+    endedPeriod:
+      change.type === "interval" ? subscription.periodEnd : undefined,
     subscription: updated,
-    startedAt: now,
+    startedAt,
     answeredAt: new Date(yield* Clock.currentTimeMillis),
   });
 

@@ -318,8 +318,22 @@ test.describe("changes made in the app", () => {
     answer: () => Promise<Stripe.Subscription>;
     current?: Stripe.Subscription;
   }) {
+    // Stripe has what the row says until the change is made
+    let latest: Stripe.Subscription | undefined = {
+      ...stripeSubscription({
+        id: subscription.id,
+        seats: subscription.quantity,
+      }),
+      current_period_end: subscription.periodEnd.getTime() / 1000,
+    };
     const stripe = {
-      subscriptions: { update: answer, retrieve: async () => current },
+      subscriptions: {
+        update: () => {
+          latest = current;
+          return answer();
+        },
+        retrieve: async () => latest,
+      },
     } as unknown as Stripe;
     return Effect.runPromise(
       applyBillingChange({

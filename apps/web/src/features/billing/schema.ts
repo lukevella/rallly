@@ -77,10 +77,11 @@ export const billingChangeSchema = z.discriminatedUnion("type", [
 export type BillingChange = z.infer<typeof billingChangeSchema>;
 
 /**
- * A change with the subscription its preview was for. The active space can
- * change in another tab between the preview and the confirmation.
+ * A change with the revision its preview was for (see `getBillingRevision`).
+ * The active space or its subscription can change in another tab between the
+ * preview and the confirmation.
  */
 export const confirmedBillingChangeSchema = z.object({
-  subscriptionId: z.string(),
+  revision: z.string(),
   change: billingChangeSchema,
 });
