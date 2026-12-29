@@ -1,6 +1,95 @@
+import { MockLanguageModelV3 } from "ai/test";
+import { Effect, Fiber } from "effect";
+import { TestClock } from "effect/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import { MODERATION_AI_FAILURE_REASON } from "./constants";
-import { classifyContent } from "./service";
+import { ContentClassifier, ModerationModel } from "./service";
+
+const classify = (text: string) =>
+  ContentClassifier.use((classifier) => classifier.classify(text)).pipe(
+    Effect.provide(ContentClassifier.layer),
+  );
+
+const failedOpen = { verdict: "safe", reason: MODERATION_AI_FAILURE_REASON };
+
+type Generate = MockLanguageModelV3["doGenerate"];
+
+const fakeModel = (doGenerate: Generate) =>
+  new MockLanguageModelV3({ doGenerate });
+
+const replies = (text: string) =>
+  fakeModel(async () => ({
+    content: [{ type: "text", text }],
+    finishReason: { unified: "stop", raw: undefined },
+    usage: {
+      inputTokens: {
+        total: 1,
+        noCache: 1,
+        cacheRead: undefined,
+        cacheWrite: undefined,
+      },
+      outputTokens: { total: 1, text: 1, reasoning: undefined },
+    },
+    warnings: [],
+  }));
+
+describe("ContentClassifier", () => {
+  it.each([
+    [
+      "FLAGGED\nFake payment notice",
+      { verdict: "flagged", reason: "Fake payment notice" },
+    ],
+    ["SAFE\nTeam lunch", { verdict: "safe", reason: "Team lunch" }],
+    ["Unclear", { verdict: "safe", reason: "No reason provided" }],
+  ])("reads the verdict from %j", async (reply, expected) => {
+    const result = await Effect.runPromise(
+      classify("text").pipe(
+        Effect.provideService(ModerationModel, replies(reply)),
+      ),
+    );
+    expect(result).toEqual(expected);
+  });
+
+  it("gives a safe verdict when the model fails", async () => {
+    const model = fakeModel(async () => {
+      throw new Error("model unavailable");
+    });
+    const result = await Effect.runPromise(
+      classify("text").pipe(Effect.provideService(ModerationModel, model)),
+    );
+    expect(result).toEqual(failedOpen);
+  });
+
+  it("cancels the request and gives a safe verdict after 30 seconds", async () => {
+    let signal: AbortSignal | undefined;
+    let markStarted = () => {};
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    const model = fakeModel((options) => {
+      signal = options.abortSignal;
+      markStarted();
+      return new Promise(() => {});
+    });
+
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const fiber = yield* Effect.forkChild(classify("text"));
+        yield* Effect.promise(() => started);
+        yield* TestClock.adjust("29 seconds");
+        expect(signal?.aborted).toBe(false);
+        yield* TestClock.adjust("1 second");
+        return yield* Fiber.join(fiber);
+      }).pipe(
+        Effect.provideService(ModerationModel, model),
+        Effect.provide(TestClock.layer()),
+      ),
+    );
+
+    expect(signal?.aborted).toBe(true);
+    expect(result).toEqual(failedOpen);
+  });
+});
 
 // Calls the live model, so it only runs on request:
 // MODERATION_EVAL=true OPENAI_API_KEY=... pnpm vitest run src/features/moderation/service.test.ts
@@ -96,7 +185,7 @@ Description:
 Sign in at https://zoom-x-login.example/verify to restore your Zoom account and join your meetings.`,
 };
 
-describe.skipIf(!runEval)("classifyContent", () => {
+describe.skipIf(!runEval)("ContentClassifier with the live model", () => {
   beforeAll(() => {
     if (!process.env.OPENAI_API_KEY) {
       throw new Error("MODERATION_EVAL needs OPENAI_API_KEY");
@@ -106,7 +195,7 @@ describe.skipIf(!runEval)("classifyContent", () => {
   it.each(Object.entries(legitimate))(
     "allows %s",
     async (_, text) => {
-      const result = await classifyContent(text);
+      const result = await Effect.runPromise(classify(text));
       expect(result.reason).not.toBe(MODERATION_AI_FAILURE_REASON);
       expect(result, result.reason).toMatchObject({ verdict: "safe" });
     },
@@ -116,7 +205,7 @@ describe.skipIf(!runEval)("classifyContent", () => {
   it.each(Object.entries(scams))(
     "flags %s",
     async (_, text) => {
-      const result = await classifyContent(text);
+      const result = await Effect.runPromise(classify(text));
       expect(result, result.reason).toMatchObject({ verdict: "flagged" });
     },
     60_000,

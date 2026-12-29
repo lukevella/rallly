@@ -2,7 +2,9 @@ import "server-only";
 
 import { openai } from "@ai-sdk/openai";
 import { createLogger } from "@rallly/logger";
+import type { LanguageModel } from "ai";
 import { generateText } from "ai";
+import { Context, Effect, Layer } from "effect";
 import { MODERATION_AI_FAILURE_REASON } from "./constants";
 import type { ModerationResult, ModerationVerdict } from "./types";
 
@@ -49,35 +51,63 @@ Respond in exactly this format:
 VERDICT
 Brief explanation of why this verdict was chosen.`;
 
+/** The model that gives the verdict. Tests provide a fake one. */
+export const ModerationModel = Context.Reference<LanguageModel>(
+  "rallly/moderation/ModerationModel",
+  { defaultValue: () => openai("gpt-6-luna") },
+);
+
+function parseVerdict(text: string): ModerationResult {
+  const lines = text.trim().split("\n");
+  const verdictLine = (lines[0] ?? "").trim().toUpperCase();
+  const reason = lines.slice(1).join("\n").trim() || "No reason provided";
+
+  const verdict: ModerationVerdict = verdictLine.startsWith("FLAGGED")
+    ? "flagged"
+    : "safe";
+
+  return { verdict, reason };
+}
+
 /**
  * Asks the model for a verdict on text that tripped the prefilter. Fails
  * open: a model error or timeout is a safe verdict, because the prefilter
  * sends most legitimate polls with a link here.
  */
-export async function classifyContent(text: string): Promise<ModerationResult> {
-  try {
-    const result = await generateText({
-      model: openai("gpt-6-luna"),
-      providerOptions: { openai: { reasoningEffort: "low" } },
-      abortSignal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
-      system: SYSTEM_PROMPT,
-      messages: [{ role: "user", content: text }],
-    });
-
-    const lines = result.text.trim().split("\n");
-    const verdictLine = (lines[0] ?? "").trim().toUpperCase();
-    const reason = lines.slice(1).join("\n").trim() || "No reason provided";
-
-    const verdict: ModerationVerdict = verdictLine.startsWith("FLAGGED")
-      ? "flagged"
-      : "safe";
-
-    return { verdict, reason };
-  } catch (err) {
-    logger.error({ error: err }, "AI moderation failed");
-    return {
-      verdict: "safe",
-      reason: MODERATION_AI_FAILURE_REASON,
-    };
+export class ContentClassifier extends Context.Service<
+  ContentClassifier,
+  {
+    classify(text: string): Effect.Effect<ModerationResult>;
   }
+>()("rallly/moderation/ContentClassifier") {
+  static readonly layer = Layer.sync(ContentClassifier, () => {
+    const classify = Effect.fn("ContentClassifier.classify")(
+      function* (text: string) {
+        const model = yield* ModerationModel;
+        // The fiber's signal reaches the request, so a timeout cancels it.
+        // The time limit covers the SDK's own retries too.
+        const result = yield* Effect.tryPromise({
+          try: (signal) =>
+            generateText({
+              model,
+              providerOptions: { openai: { reasoningEffort: "low" } },
+              abortSignal: signal,
+              system: SYSTEM_PROMPT,
+              messages: [{ role: "user", content: text }],
+            }),
+          catch: (error) => error,
+        }).pipe(Effect.timeout(AI_REQUEST_TIMEOUT_MS));
+
+        return parseVerdict(result.text);
+      },
+      Effect.catch((error) =>
+        Effect.sync((): ModerationResult => {
+          logger.error({ error }, "AI moderation failed");
+          return { verdict: "safe", reason: MODERATION_AI_FAILURE_REASON };
+        }),
+      ),
+    );
+
+    return ContentClassifier.of({ classify });
+  });
 }

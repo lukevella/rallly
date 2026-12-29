@@ -23,6 +23,7 @@ import type { PollConferencing } from "@/features/conferencing/schema";
 import { moderatedLinkText } from "@/features/conferencing/utils";
 import { EmailBudgetStore } from "@/features/email-budget/service";
 import { moderateContent } from "@/features/moderation/mutations";
+import { ContentClassifier } from "@/features/moderation/service";
 import { MAX_POLL_OPTIONS } from "@/features/poll/constants";
 import {
   getPollParticipant,
@@ -642,7 +643,7 @@ app.post(
               ? `${conferencing.label} ${moderatedLinkText(conferencing.uri)}`
               : "",
         },
-      }),
+      }).pipe(Effect.provide(ContentClassifier.layer)),
     );
 
     if (moderation.verdict === "flagged") {
