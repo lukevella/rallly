@@ -67,6 +67,7 @@
             "group": "Integrations",
             "pages": [
               "integrations/introduction",
+              "integrations/google-calendar",
               {
                 "group": "Video calls",
                 "icon": "video",
