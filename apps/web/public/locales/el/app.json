@@ -1316,6 +1316,7 @@
   "webhookTestEventRespondedWith": "Το endpoint απάντησε {status}",
   "webhookTestEventSending": "Αποστολή δοκιμαστικού συμβάντος",
   "webhookUrl": "URL",
+  "weekCalendarBusy": "Απασχολημένος",
   "weekCalendarClocksGoForward": "Τα ρολόγια πάνε μπροστά",
   "weekCalendarClocksGoForwardHelp": "Τα ρολόγια στη ζώνη ώρας {timeZone} παραλείπουν αυτή την ώρα όταν πάνε μπροστά",
   "weekView": "Προβολή εβδομάδας",

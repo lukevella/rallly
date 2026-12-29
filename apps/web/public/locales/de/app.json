@@ -1316,6 +1316,7 @@
   "webhookTestEventRespondedWith": "Endpoint antwortete {status}",
   "webhookTestEventSending": "Sende Testereignis",
   "webhookUrl": "URL",
+  "weekCalendarBusy": "Belegt",
   "weekCalendarClocksGoForward": "Die Uhren werden vorgestellt",
   "weekCalendarClocksGoForwardHelp": "Uhren in {timeZone} überspringen diese Uhrzeit bei der Umstellung auf die Sommerzeit",
   "weekView": "Wochenansicht",

@@ -1316,6 +1316,7 @@
   "webhookTestEventRespondedWith": "Конечная точка ответила: {status}",
   "webhookTestEventSending": "Отправка тестового события",
   "webhookUrl": "URL",
+  "weekCalendarBusy": "Занят",
   "weekCalendarClocksGoForward": "Перевод часов вперёд",
   "weekCalendarClocksGoForwardHelp": "Часы в часовом поясе {timeZone} пропускают это время при переходе вперёд",
   "weekView": "Неделя",

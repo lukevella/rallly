@@ -1316,6 +1316,7 @@
   "webhookTestEventRespondedWith": "Endpoint odpověděl {status}",
   "webhookTestEventSending": "Odesílání testovací události",
   "webhookUrl": "URL",
+  "weekCalendarBusy": "Zaneprázdněn",
   "weekCalendarClocksGoForward": "Hodiny se posunou dopředu",
   "weekCalendarClocksGoForwardHelp": "Hodiny v pásmu {timeZone} tento čas při posunu dopředu přeskočí",
   "weekView": "Týdenní pohled",

@@ -1316,6 +1316,7 @@
   "webhookTestEventRespondedWith": "Eindpunt reageerde {status}",
   "webhookTestEventSending": "Testevenement verzenden",
   "webhookUrl": "Webadres",
+  "weekCalendarBusy": "Bezet",
   "weekCalendarClocksGoForward": "De klok gaat vooruit",
   "weekCalendarClocksGoForwardHelp": "Klokken in {timeZone} slaan dit tijdstip over wanneer ze vooruitgaan",
   "weekView": "Weekweergave",

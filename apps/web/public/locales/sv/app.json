@@ -1316,6 +1316,7 @@
   "webhookTestEventRespondedWith": "Slutpunkten svarade {status}",
   "webhookTestEventSending": "Skickar testevenemang",
   "webhookUrl": "URL",
+  "weekCalendarBusy": "Upptagen",
   "weekCalendarClocksGoForward": "Klockorna ställs fram",
   "weekCalendarClocksGoForwardHelp": "Klockorna i {timeZone} hoppar över den här tiden när de ställs fram",
   "weekView": "Veckovy",

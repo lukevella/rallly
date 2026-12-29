@@ -1316,6 +1316,7 @@
   "webhookTestEventRespondedWith": "Punkt końcowy odpowiedział: {status}",
   "webhookTestEventSending": "Wysyłanie wydarzenia testowego",
   "webhookUrl": "URL",
+  "weekCalendarBusy": "Zajęty",
   "weekCalendarClocksGoForward": "Zegary przesuwają się do przodu",
   "weekCalendarClocksGoForwardHelp": "Zegary w strefie {timeZone} pomijają tę godzinę podczas przesuwania do przodu",
   "weekView": "Widok tygodniowy",

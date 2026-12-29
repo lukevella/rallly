@@ -1316,6 +1316,7 @@
   "webhookTestEventRespondedWith": "Päätepiste vastasi {status}",
   "webhookTestEventSending": "Lähetetään testitapahtumaa",
   "webhookUrl": "URL",
+  "weekCalendarBusy": "Varattu",
   "weekCalendarClocksGoForward": "Kellot siirtyvät eteenpäin",
   "weekCalendarClocksGoForwardHelp": "Aikavyöhykkeen {timeZone} kellot ohittavat tämän ajan siirtyessään eteenpäin",
   "weekView": "Viikkonäkymä",

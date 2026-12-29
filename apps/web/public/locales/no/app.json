@@ -1316,6 +1316,7 @@
   "webhookTestEventRespondedWith": "Endepunktet svarte {status}",
   "webhookTestEventSending": "Sender testarrangement",
   "webhookUrl": "URL",
+  "weekCalendarBusy": "Opptatt",
   "weekCalendarClocksGoForward": "Klokken stilles fram",
   "weekCalendarClocksGoForwardHelp": "Klokkene i {timeZone} hopper over dette tidspunktet når de stilles fram",
   "weekView": "Ukesvisning",

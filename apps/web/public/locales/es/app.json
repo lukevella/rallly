@@ -1316,6 +1316,7 @@
   "webhookTestEventRespondedWith": "El endpoint ha respondido {status}",
   "webhookTestEventSending": "Enviando evento de prueba",
   "webhookUrl": "URL",
+  "weekCalendarBusy": "Ocupado",
   "weekCalendarClocksGoForward": "Los relojes se adelantan",
   "weekCalendarClocksGoForwardHelp": "Los relojes de {timeZone} omiten esta hora al adelantarse",
   "weekView": "Vista semanal",

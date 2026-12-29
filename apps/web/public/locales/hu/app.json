@@ -1316,6 +1316,7 @@
   "webhookTestEventRespondedWith": "Végpont válaszolt: {status}",
   "webhookTestEventSending": "Teszt esemény küldése",
   "webhookUrl": "URL",
+  "weekCalendarBusy": "Foglalt",
   "weekCalendarClocksGoForward": "Az órák előreállnak",
   "weekCalendarClocksGoForwardHelp": "A(z) {timeZone} időzónában az órák előreállításakor ez az időpont kimarad",
   "weekView": "Heti nézet",

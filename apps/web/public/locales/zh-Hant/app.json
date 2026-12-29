@@ -1316,6 +1316,7 @@
   "webhookTestEventRespondedWith": "端點回應 {status}",
   "webhookTestEventSending": "正在傳送測試活動",
   "webhookUrl": "URL",
+  "weekCalendarBusy": "忙碌",
   "weekCalendarClocksGoForward": "時鐘向前調整",
   "weekCalendarClocksGoForwardHelp": "{timeZone} 的時鐘向前調整時會跳過這段時間",
   "weekView": "週檢視",
