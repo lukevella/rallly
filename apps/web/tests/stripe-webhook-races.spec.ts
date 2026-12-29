@@ -342,6 +342,7 @@ test.describe("changes made in the app", () => {
         change: { type: "seats", seatDelta: 1 },
         prices,
         prorationDate: Math.floor(Date.now() / 1000),
+        priceIds: [],
       }).pipe(
         Effect.catchTag("BillingChangeRejected", ({ reason }) =>
           Effect.succeed({ ok: false as const, reason }),

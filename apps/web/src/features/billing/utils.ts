@@ -385,6 +385,26 @@ export function getUpgradeBaseTier({
 }
 
 /**
+ * The catalog prices that decide what an update charges: those it moves items
+ * to, and the one an upgrade from a retained tier is credited from.
+ */
+export function getUpdatePriceIds({
+  update,
+  ...input
+}: Parameters<typeof getUpgradeBaseTier>[0] & {
+  update: Stripe.SubscriptionUpdateParams;
+}) {
+  const priceIds = (update.items ?? []).flatMap((item) => item.price ?? []);
+  const baseTier = getUpgradeBaseTier(input);
+  const basePrice =
+    baseTier &&
+    input.prices?.[baseTier][
+      input.subscription.interval === "year" ? "yearly" : "monthly"
+    ];
+  return basePrice ? [...priceIds, basePrice.id] : priceIds;
+}
+
+/**
  * The retained columns a downgrade or removal writes: the higher of the tier
  * being left and one still retained from an earlier downgrade, until the
  * period already paid for ends. Null for any other change.

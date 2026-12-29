@@ -36,6 +36,7 @@ type Preview = {
   amountDue: number;
   currency: string;
   prorationDate: number;
+  priceIds: string[];
   pendingPayment: { paymentUrl: string | null } | null;
   endingApiPollLimit: number | null;
 };
@@ -162,16 +163,23 @@ function BillingChangeConfirmation({
   // dialog a new revision, which must not start another preview.
   const isSubmitted = React.useRef(false);
   const isPaymentFailed = React.useRef(false);
+  const seenRevision = React.useRef(revision);
 
   // Callers pass a new object on every render
   const changeKey = JSON.stringify(change);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new attempt loads the preview again
   React.useEffect(() => {
+    const isNewRevision = revision !== seenRevision.current;
+    seenRevision.current = revision;
     if (isPaymentFailed.current) {
-      // The invoice was paid, or the subscription changed another way. The
-      // page shows the result, and this dialog would say nothing changed.
-      onClose();
+      // A page refresh alone also runs this effect, because it replaces the
+      // translations and with them `loadPreview`. A new revision means the
+      // invoice was paid, or the subscription changed another way. The page
+      // shows the result, and this dialog would say nothing changed.
+      if (isNewRevision) {
+        onClose();
+      }
       return;
     }
     if (isSubmitted.current) {
@@ -220,6 +228,7 @@ function BillingChangeConfirmation({
         revision: preview.revision,
         change: preview.change,
         prorationDate: preview.prorationDate,
+        priceIds: preview.priceIds,
       });
     } catch {
       // useSafeAction reports the error. Stripe may have made the change, so

@@ -88,8 +88,10 @@ export const revisedBillingChangeSchema = z.object({
 
 /**
  * A previewed change. `prorationDate` is the instant the preview was priced
- * at, in Unix seconds, so that Stripe charges the amount the owner saw.
+ * at, in Unix seconds, and `priceIds` are the prices it used, so that Stripe
+ * charges the amount the owner saw.
  */
 export const confirmedBillingChangeSchema = revisedBillingChangeSchema.extend({
   prorationDate: z.number().int(),
+  priceIds: z.array(z.string()),
 });

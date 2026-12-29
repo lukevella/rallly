@@ -15,6 +15,7 @@ import {
 import type { BillingChange } from "./schema";
 import { StripeClient, StripeRequestError } from "./service";
 import type { BillingChangePrices } from "./utils";
+import { buildSubscriptionUpdate, getUpdatePriceIds } from "./utils";
 
 function stripeFailing(cause: unknown) {
   return Layer.succeed(
@@ -395,6 +396,20 @@ describe("billing changes", () => {
         }),
       ),
     );
+    const previewedPriceIds = (change: BillingChange) => {
+      const input = { subscription: start, change, now: new Date() };
+      const update = buildSubscriptionUpdate({
+        ...input,
+        prices: changePrices,
+      });
+      return "error" in update
+        ? []
+        : getUpdatePriceIds({
+            ...input,
+            prices: changePrices.apiPollAddon,
+            update,
+          });
+    };
     return {
       log,
       update,
@@ -407,6 +422,7 @@ describe("billing changes", () => {
       apply: (
         change: BillingChange,
         prorationDate = Math.floor(Date.now() / 1000),
+        priceIds = previewedPriceIds(change),
       ) =>
         Effect.runPromise(
           applyBillingChange({
@@ -415,6 +431,7 @@ describe("billing changes", () => {
             change,
             prices: changePrices,
             prorationDate,
+            priceIds,
           }).pipe(Effect.provide(layer)),
         ),
       preview: (change: BillingChange) =>
@@ -683,6 +700,7 @@ describe("billing changes", () => {
       amountDue: 5500,
       currency: "usd",
       prorationDate: expect.any(Number),
+      priceIds: ["large_m"],
       pendingPayment: null,
       endingApiPollLimit: null,
     });
@@ -783,6 +801,24 @@ describe("billing changes", () => {
     ).rejects.toMatchObject({ _tag: "BillingPreviewExpired" });
     expect(log).toEqual([]);
     expect(locks).toEqual([]);
+  });
+
+  it.each([
+    { name: "the new price", priceIds: ["large_old", "medium_m"] },
+    { name: "the credited price", priceIds: ["large_m", "medium_old"] },
+  ])("refuses a preview from before $name was replaced", async ({
+    priceIds,
+  }) => {
+    const { apply, preview, log, locks } = setup({ start: afterDowngrade });
+
+    expect(await preview(toTier("large"))).toMatchObject({
+      priceIds: ["large_m", "medium_m"],
+    });
+    await expect(
+      apply(toTier("large"), undefined, priceIds),
+    ).rejects.toMatchObject({ _tag: "BillingPreviewExpired" });
+    expect(log).toEqual([]);
+    expect(locks).toEqual([expect.any(Date), null]);
   });
 
   it("changes seats and interval without the add-on or its prices", async () => {

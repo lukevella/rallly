@@ -611,7 +611,7 @@ export const applyBillingChangeAction = authActionClient
   .metadata({ actionName: "apply_billing_change" })
   .inputSchema(confirmedBillingChangeSchema)
   .action(async ({ ctx, parsedInput }) => {
-    const { revision, change, prorationDate } = parsedInput;
+    const { revision, change, prorationDate, priceIds } = parsedInput;
     const managed = await requireManagedSubscription(ctx.user);
     const { space, subscription } = managed;
 
@@ -644,6 +644,7 @@ export const applyBillingChangeAction = authActionClient
         change,
         prices,
         prorationDate,
+        priceIds,
       }).pipe(
         Effect.catchTag("BillingChangeRejected", ({ reason }) =>
           Effect.succeed({ ok: false as const, reason }),

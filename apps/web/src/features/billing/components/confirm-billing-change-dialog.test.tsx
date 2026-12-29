@@ -7,14 +7,20 @@ const { preview, apply, success } = vi.hoisted(() => ({
   apply: vi.fn(),
   success: vi.fn(),
 }));
+const translations = vi.hoisted(() => ({ areReplaced: false }));
 
 vi.mock("@/features/billing/actions", () => ({
   previewBillingChangeAction: preview,
   applyBillingChangeAction: apply,
 }));
-// Each action is its own `executeOrThrow`, stable across renders like the hook
+// Each action is its own `executeOrThrow`, stable across renders like the hook,
+// until a page refresh replaces the translations its error toast uses
 vi.mock("@/lib/safe-action/client", () => ({
-  useSafeAction: (action: unknown) => ({ executeOrThrow: action }),
+  useSafeAction: (action: (input: unknown) => unknown) => ({
+    executeOrThrow: translations.areReplaced
+      ? (input: unknown) => action(input)
+      : action,
+  }),
 }));
 vi.mock("@/lib/datetime/client", () => ({
   useDateTimeConfig: () => ({ locale: "en" }),
@@ -30,6 +36,7 @@ const quote = (overrides: object = {}) => ({
   amountDue: 1234,
   currency: "usd",
   prorationDate: 1000,
+  priceIds: ["pro_y"],
   pendingPayment: null,
   endingApiPollLimit: null,
   ...overrides,
@@ -62,6 +69,7 @@ const pay = () => screen.findByRole("button", { name: "Confirm and pay" });
 describe("ConfirmBillingChangeDialog", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    translations.areReplaced = false;
   });
 
   it("applies the previewed revision and closes", async () => {
@@ -78,6 +86,7 @@ describe("ConfirmBillingChangeDialog", () => {
       revision: "r1",
       change: { type: "seats", seatDelta: 2 },
       prorationDate: 1000,
+      priceIds: ["pro_y"],
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
@@ -118,6 +127,7 @@ describe("ConfirmBillingChangeDialog", () => {
         revision: "r2",
         change: { type: "seats", seatDelta: 1 },
         prorationDate: 1000,
+        priceIds: ["pro_y"],
       }),
     );
   });
@@ -162,7 +172,14 @@ describe("ConfirmBillingChangeDialog", () => {
     const { rerender } = render(dialog());
     fireEvent.click(await pay());
     await screen.findByRole("link", { name: "Complete payment" });
+
+    // Back in the tab without having paid
+    translations.areReplaced = true;
+    rerender(dialog());
     expect(onOpenChange).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("link", { name: "Complete payment" }),
+    ).toBeInTheDocument();
 
     rerender(dialog({ revision: "r2", seatDelta: 0 }));
 

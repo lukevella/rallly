@@ -27,6 +27,7 @@ import {
   getBillingRevision,
   getEndingApiPollLimit,
   getRetainedApiPollTier,
+  getUpdatePriceIds,
   getUpgradeBaseTier,
   groupPortalPricesByProduct,
   isStripeRequestRejected,
@@ -607,7 +608,10 @@ export class BillingChangeRejected extends Data.TaggedError(
   "BillingChangeRejected",
 )<{ reason: BillingChangeError["error"] | "conflict" }> {}
 
-/** The amount the owner confirmed was worked out too long ago to charge. */
+/**
+ * The amount the owner confirmed was worked out too long ago to charge, or
+ * from prices that have been replaced since.
+ */
 export class BillingPreviewExpired extends Data.TaggedError(
   "BillingPreviewExpired",
 ) {}
@@ -808,6 +812,13 @@ export const previewBillingChange = Effect.fn("billing.previewBillingChange")(
       amountDue,
       currency,
       prorationDate,
+      priceIds: getUpdatePriceIds({
+        subscription,
+        change,
+        prices: prices.apiPollAddon,
+        update,
+        now,
+      }),
       pendingPayment,
       endingApiPollLimit: getEndingApiPollLimit({
         subscription,
@@ -1013,6 +1024,8 @@ type ConfirmedBillingChangeInput = BillingChangeInput & {
   spaceId: string;
   /** From the preview, in Unix seconds. */
   prorationDate: number;
+  /** From the preview, see `getUpdatePriceIds`. */
+  priceIds: string[];
 };
 
 const changeSubscription = Effect.fnUntraced(function* ({
@@ -1021,6 +1034,7 @@ const changeSubscription = Effect.fnUntraced(function* ({
   change,
   prices,
   prorationDate,
+  priceIds,
 }: ConfirmedBillingChangeInput) {
   const now = new Date(yield* Clock.currentTimeMillis);
   const update = yield* requireSubscriptionUpdate({
@@ -1029,6 +1043,17 @@ const changeSubscription = Effect.fnUntraced(function* ({
     prices,
     now,
   });
+
+  const currentPriceIds = getUpdatePriceIds({
+    subscription,
+    change,
+    prices: prices.apiPollAddon,
+    update,
+    now,
+  });
+  if (currentPriceIds.join() !== priceIds.join()) {
+    return yield* new BillingPreviewExpired();
+  }
 
   yield* requireRowMatchesStripe({ spaceId, subscription });
 
