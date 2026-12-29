@@ -5,7 +5,6 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { sendsParticipantEmails } from "@/emails/participants";
 import { listPollActivity } from "@/features/activity/data";
-import { isGoogleCalendarConfigured } from "@/features/calendars/constants";
 import { getCalendarDestination } from "@/features/calendars/entry/data";
 import {
   loadCalendarAccess,
@@ -324,11 +323,7 @@ export const loadPollCalendar = cache(
       isOwner,
       hasDefault: destination !== null,
       accounts,
-      canConnect:
-        canPick &&
-        access.calendarEvents &&
-        isGoogleCalendarConfigured &&
-        accounts.length === 0,
+      canConnect: canPick && access.calendarEvents && accounts.length === 0,
       defaultCalendarId,
       sendsInvites: sendsParticipantEmails(settings),
     };

@@ -18,9 +18,9 @@ import { toast } from "@rallly/ui/sonner";
 import { SuccessCheck, SuccessCheckIcon } from "@rallly/ui/success-check";
 import { AlertTriangleIcon } from "lucide-react";
 import React from "react";
+import { Link } from "@/components/link";
 import { primePayWall, usePayWallStore } from "@/features/billing/client";
 import { PayWallDialog } from "@/features/billing/components/pay-wall-dialog";
-import { connectToCalendar } from "@/features/calendars/client";
 import { CalendarSelect } from "@/features/calendars/components/calendar-select";
 import { bookPollAction } from "@/features/poll/actions";
 import { useParticipants, usePoll } from "@/features/poll/client";
@@ -216,7 +216,7 @@ function FinalizeContent({
             <AlertDescription>
               <Trans
                 i18nKey="finalizeCalendarPending"
-                defaults="This event isn't in your Google Calendar yet. We'll keep trying to add it, and any invitations go out after that."
+                defaults="We couldn't confirm that this event is in your Google Calendar. We'll keep checking."
               />
             </AlertDescription>
           </Alert>
@@ -297,12 +297,16 @@ function FinalizeContent({
                 defaults="<a>Connect a calendar</a> to add this event automatically"
                 components={{
                   a: (
-                    <button
-                      type="button"
-                      className="underline hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
-                      // Leaving now would hide what came of the booking.
-                      disabled={finalize.isPending}
-                      onClick={() => {
+                    <Link
+                      href="/settings/calendars"
+                      className="underline hover:text-foreground"
+                      aria-disabled={finalize.isPending}
+                      onClick={(event) => {
+                        // Leaving now would hide what came of the booking.
+                        if (finalize.isPending) {
+                          event.preventDefault();
+                          return;
+                        }
                         posthog?.capture(
                           "poll_finalize:connect_calendar_click",
                           pollEventProperties({
@@ -310,7 +314,6 @@ function FinalizeContent({
                             spaceId: poll.spaceId,
                           }),
                         );
-                        connectToCalendar("google-calendar");
                       }}
                     />
                   ),

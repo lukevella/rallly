@@ -210,7 +210,7 @@ export const bookPollSchema = z.object({
   showGuestList: z.boolean().optional(),
   // The poll owner's calendar to add the event to, null for none. Left out,
   // their default is used if there is one.
-  calendarId: z.string().nullable().optional(),
+  calendarId: z.string().min(1).nullable().optional(),
 });
 
 export const duplicatePollSchema = z.object({

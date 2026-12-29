@@ -1,6 +1,5 @@
 import { cookies } from "next/headers";
 import { Trans } from "react-i18next/TransWithoutContext";
-import { CalendarConnectionFlash } from "@/features/calendars/components/calendar-connection-flash";
 import { InvitePagePreview } from "@/features/poll/components/invite-page-preview";
 import { PollDetails } from "@/features/poll/components/poll-details";
 import {
@@ -79,7 +78,6 @@ export default async function Page({
 
   return (
     <PollAdminProvider data={data}>
-      <CalendarConnectionFlash />
       {/* The actions sit close to the card they act on. */}
       <div className="flex flex-col gap-4">
         <PollQuickActions

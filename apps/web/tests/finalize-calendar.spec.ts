@@ -6,8 +6,6 @@ import {
   GOOGLE_CALENDAR_EVENTS_SCOPE,
   GOOGLE_CALENDAR_SCOPES,
 } from "@/features/calendars/constants";
-import { flashCookieName } from "@/lib/flash/constants";
-import { OAUTH_FLASH_KEY } from "@/lib/oauth/constants";
 import {
   createUserInDb,
   fromNow,
@@ -256,7 +254,7 @@ test("a host without a connected calendar is offered to connect one", async ({
   page,
 }) => {
   const host = await createHost();
-  const { pollId, dialog } = await openDialog({ page, ...host });
+  const { dialog } = await openDialog({ page, ...host });
   await expect(
     dialog.getByRole("combobox", { name: "Add to calendar" }),
   ).toContainText("Don't add to a calendar");
@@ -264,26 +262,11 @@ test("a host without a connected calendar is offered to connect one", async ({
     0,
   );
 
-  // Google itself is never reached.
-  await page.route("**/api/integrations/auth/**", (route) =>
-    route.fulfill({ body: "Google" }),
-  );
-  await dialog.getByRole("button", { name: "Connect a calendar" }).click();
-  await page.waitForURL("**/api/integrations/auth/google-calendar?**");
-  expect(new URL(page.url()).searchParams.get("redirect")).toBe(
-    `/polls/${pollId}/results`,
-  );
-
-  // What the callback leaves for the page it returns to.
-  await page.context().addCookies([
-    {
-      name: flashCookieName(OAUTH_FLASH_KEY),
-      value: "connected:google-calendar",
-      url: new URL("/", page.url()).href,
-    },
-  ]);
-  await page.goto(`/polls/${pollId}/results`);
-  await expect(page.getByText("Calendar connected")).toBeVisible();
+  await dialog.getByRole("link", { name: "Connect a calendar" }).click();
+  await page.waitForURL("**/settings/calendars");
+  await expect(
+    page.getByRole("heading", { name: "Calendars", exact: true }),
+  ).toBeVisible();
 });
 
 test("the calendar shown as none stays none when one is connected meanwhile", async ({
@@ -308,10 +291,11 @@ test("the calendar shown as none stays none when one is connected meanwhile", as
     await route.continue();
   });
   await dialog.getByRole("button", { name: /^Finalize/ }).click();
-  // Leaving for Google now would hide the result.
-  await expect(
-    dialog.getByRole("button", { name: "Connect a calendar" }),
-  ).toBeDisabled();
+  // Leaving now would hide the result. Forced, as Playwright waits for a
+  // disabled link to become enabled.
+  const connect = dialog.getByRole("link", { name: "Connect a calendar" });
+  await expect(connect).toBeDisabled();
+  await connect.click({ force: true });
   release();
 
   await expect(dialog.getByText("Date scheduled")).toBeVisible();
@@ -362,7 +346,7 @@ test("another member cannot keep the event out of the owner's default calendar",
   });
 });
 
-test("the host is told when the event is not in the calendar yet", async ({
+test("the host is told when the calendar event is not confirmed", async ({
   page,
 }) => {
   const host = await createHost();
@@ -385,6 +369,8 @@ test("the host is told when the event is not in the calendar yet", async ({
   await dialog.getByRole("button", { name: /^Finalize/ }).click();
 
   await expect(
-    dialog.getByText("This event isn't in your Google Calendar yet."),
+    dialog.getByText(
+      "We couldn't confirm that this event is in your Google Calendar.",
+    ),
   ).toBeVisible();
 });
