@@ -119,16 +119,15 @@ const request = Effect.fnUntraced(function* <A>({
     return yield* new CalendarRequestError({ reason: "access_revoked" });
   }
 
+  // Two steps, because a timeout does not stop a promise that has started: a
+  // slow token refresh would go on to create an event nobody waits for.
   return yield* Effect.tryPromise({
-    try: async () =>
-      run(
-        await createCalendarService({
-          provider,
-          credentials: credential.secret,
-        }),
-      ),
+    try: () => createCalendarService({ provider, credential }),
     catch: fail,
   }).pipe(
+    Effect.flatMap((service) =>
+      Effect.tryPromise({ try: () => run(service), catch: fail }),
+    ),
     Effect.timeoutOrElse({
       duration: CALENDAR_REQUEST_TIMEOUT_MS,
       orElse: () => Effect.fail(fail(new Error("Calendar request timed out"))),

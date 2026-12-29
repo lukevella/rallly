@@ -6,6 +6,7 @@ import { env } from "@/env";
 import { loadCredential } from "@/features/credentials/data";
 import { updateOAuthCredentialTokens } from "@/features/credentials/mutations";
 import type { OAuthCredentials } from "@/features/credentials/schema";
+import { isAccessTokenFresh } from "@/features/credentials/utils";
 import { runEffect } from "@/lib/effect/run";
 import { OAuth2RequestError } from "@/lib/oauth/errors";
 import { MicrosoftOAuthClient } from "@/lib/oauth/providers/microsoft";
@@ -198,14 +199,6 @@ export async function createConferencingMeeting({
 }
 
 type StoredCredential = NonNullable<Awaited<ReturnType<typeof loadCredential>>>;
-
-// Checked a minute early so a token that expires mid-request is not used.
-function isAccessTokenFresh(credential: StoredCredential) {
-  const expiresAt = credential.secret.expiresAt
-    ? new Date(credential.secret.expiresAt)
-    : credential.expiresAt;
-  return Boolean(expiresAt && expiresAt.getTime() - 60_000 > Date.now());
-}
 
 async function refreshZoomTokenIfExpired({
   credential,
