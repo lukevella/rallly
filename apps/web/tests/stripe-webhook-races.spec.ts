@@ -421,4 +421,34 @@ test.describe("changes made in the app", () => {
 
     expect((await readSubscription()).active).toBe(false);
   });
+
+  test("a yearly switch saved by the webhook ends the monthly retained tier", async () => {
+    const id = "sub_app_yearly";
+    const monthly = stripeSubscription({ id });
+    await handle("created", id, async () => monthly);
+    const retainedUntil = new Date(monthly.current_period_end * 1000);
+    await prisma.subscription.update({
+      where: { id },
+      data: {
+        apiPollRetainedTier: "medium",
+        apiPollRetainedUntil: retainedUntil,
+      },
+    });
+
+    // The invoice is unpaid, so the period has not moved
+    await handle("updated", id, async () => monthly);
+    expect(await readSubscription()).toMatchObject({
+      apiPollRetainedTier: "medium",
+      apiPollRetainedUntil: retainedUntil,
+    });
+
+    await handle("updated", id, async () => ({
+      ...monthly,
+      current_period_end: monthly.current_period_start + 365 * 86400,
+    }));
+    expect(await readSubscription()).toMatchObject({
+      apiPollRetainedTier: null,
+      apiPollRetainedUntil: null,
+    });
+  });
 });

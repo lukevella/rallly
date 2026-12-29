@@ -223,12 +223,14 @@ export type ChangeableSubscription = {
   periodEnd: Date;
 };
 
-/** The columns that say what a subscription is and what is paid for. */
+/** The columns that say what a subscription is, costs and has paid for. */
 export function toBillingSnapshot(
   subscription: ChangeableSubscription & {
     id: string;
     status: SubscriptionStatus;
     cancelAtPeriodEnd: boolean;
+    discountPercentOff: number | null;
+    discountAmountOff: number | null;
   },
 ) {
   return {
@@ -238,6 +240,8 @@ export function toBillingSnapshot(
     quantity: subscription.quantity,
     interval: subscription.interval,
     priceId: subscription.priceId,
+    discountPercentOff: subscription.discountPercentOff,
+    discountAmountOff: subscription.discountAmountOff,
     periodEnd: subscription.periodEnd,
     apiAddonItemId: subscription.apiAddonItemId,
     apiAddonPriceId: subscription.apiAddonPriceId,

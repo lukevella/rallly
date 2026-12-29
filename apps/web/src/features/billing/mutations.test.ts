@@ -165,6 +165,8 @@ describe("billing changes", () => {
     periodEnd,
     status: "active" as const,
     cancelAtPeriodEnd: false,
+    discountPercentOff: null as number | null,
+    discountAmountOff: null as number | null,
   };
   const withAddon = (name: ApiPollTier) => ({
     ...subscription,
@@ -316,7 +318,8 @@ describe("billing changes", () => {
     );
     const rows: Record<string, unknown>[] = [];
     const locks: unknown[] = [];
-    const wheres: Record<string, unknown>[] = [];
+    /** The period ends before which a retained tier was forgotten. */
+    const cleared: Date[] = [];
     let remainingOverlaps = overlaps;
     let saveFailing = saveFails;
     const write = async ({
@@ -338,7 +341,13 @@ describe("billing changes", () => {
         remainingOverlaps--;
         return { count: 0 };
       }
-      wheres.push(where);
+      const retainedUntil = where.apiPollRetainedUntil as
+        | { lt: Date }
+        | undefined;
+      if (retainedUntil) {
+        cleared.push(retainedUntil.lt);
+        return { count: 0 };
+      }
       log.push("db");
       rows.push(data);
       return { count: 1 };
@@ -379,7 +388,7 @@ describe("billing changes", () => {
       log,
       update,
       rows,
-      wheres,
+      cleared,
       locks,
       retrieve,
       retrieveUpcoming,
@@ -618,17 +627,26 @@ describe("billing changes", () => {
     expect(rows).toEqual([]);
   });
 
-  it("clears only what the monthly period retained on a switch to yearly", async () => {
-    const { apply, rows, wheres } = setup({ start: afterDowngrade });
+  it("forgets a tier retained before the period Stripe now has", async () => {
+    const { apply, cleared } = setup({ start: afterDowngrade });
 
     expect(await apply({ type: "interval" })).toEqual({ ok: true });
-    expect(rows).toEqual([
-      { apiPollRetainedTier: null, apiPollRetainedUntil: null },
-      expect.objectContaining({ interval: "year", apiAddonTier: "small" }),
-    ]);
-    expect(wheres[0]).toMatchObject({
-      apiPollRetainedUntil: { lte: periodEnd },
+    expect(cleared).toEqual([periodEnd]);
+  });
+
+  it("refuses a change when the discount ended since the preview", async () => {
+    const { apply, update, rows } = setup({
+      start: { ...withAddon("small"), discountPercentOff: 50 },
     });
+
+    await expect(apply(toTier("large"))).rejects.toMatchObject({
+      _tag: "BillingChangeRejected",
+      reason: "conflict",
+    });
+    expect(update).not.toHaveBeenCalled();
+    expect(rows).toEqual([
+      expect.objectContaining({ discountPercentOff: null }),
+    ]);
   });
 
   it("leaves the retained tier alone on a seat change", async () => {

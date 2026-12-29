@@ -556,6 +556,24 @@ export const lockSpaceSubscriptions = Effect.fn(
   return spaces.length > 0;
 });
 
+/**
+ * Forgets a retained tier once the subscription is in a later period than the
+ * one it was paid for in. Runs with every write of `periodEnd`, because a
+ * switch to yearly ends the monthly period early whoever saves it: the app, or
+ * the webhook after the owner pays the invoice. An unpaid switch does not move
+ * the period.
+ */
+export const clearEndedRetainedTier = Effect.fn(
+  "billing.clearEndedRetainedTier",
+)(function* (subscriptionId: string, periodEnd: Date) {
+  yield* txQuery((tx) =>
+    tx.subscription.updateMany({
+      where: { id: subscriptionId, apiPollRetainedUntil: { lt: periodEnd } },
+      data: { apiPollRetainedTier: null, apiPollRetainedUntil: null },
+    }),
+  );
+});
+
 const STRIPE_TIMEOUT_MS = 20_000;
 
 /**
@@ -592,6 +610,8 @@ type BillingChangeInput = {
     id: string;
     status: SubscriptionStatus;
     cancelAtPeriodEnd: boolean;
+    discountPercentOff: number | null;
+    discountAmountOff: number | null;
   };
   change: BillingChange;
   prices: BillingChangePrices;
@@ -849,18 +869,15 @@ function toStripeColumns(subscription: Stripe.Subscription) {
 const MAX_SAVE_ATTEMPTS = 4;
 
 /**
- * Writes Stripe's answer to the row. `endedPeriod` is the end of the period a
- * switch to yearly cut short. When a webhook saved the subscription
+ * Writes Stripe's answer to the row. When a webhook saved the subscription
  * after the request started, either could be the newer, so it is fetched
  * again. If that keeps happening the webhooks are left to save it.
  */
 const saveStripeSubscription = Effect.fnUntraced(function* ({
   spaceId,
-  endedPeriod,
   ...answer
 }: {
   spaceId: string;
-  endedPeriod?: Date;
   subscription: Stripe.Subscription;
   startedAt: Date;
   answeredAt: Date;
@@ -872,19 +889,6 @@ const saveStripeSubscription = Effect.fnUntraced(function* ({
       Effect.gen(function* () {
         if (!(yield* lockSpaceSubscriptions(spaceId))) {
           return true;
-        }
-        if (endedPeriod) {
-          // The new period starts now, so a tier retained in the old one is
-          // no longer paid for. One retained since then is.
-          yield* txQuery((tx) =>
-            tx.subscription.updateMany({
-              where: {
-                id: subscription.id,
-                apiPollRetainedUntil: { lte: endedPeriod },
-              },
-              data: { apiPollRetainedTier: null, apiPollRetainedUntil: null },
-            }),
-          );
         }
         const { count } = yield* txQuery((tx) =>
           tx.subscription.updateMany({
@@ -898,7 +902,14 @@ const saveStripeSubscription = Effect.fnUntraced(function* ({
             },
           }),
         );
-        return count > 0;
+        if (count === 0) {
+          return false;
+        }
+        yield* clearEndedRetainedTier(
+          subscription.id,
+          toDate(subscription.current_period_end),
+        );
+        return true;
       }),
     );
     if (settled || attempt === MAX_SAVE_ATTEMPTS) {
@@ -996,8 +1007,6 @@ const changeSubscription = Effect.fnUntraced(function* ({
 
   yield* saveStripeSubscription({
     spaceId,
-    endedPeriod:
-      change.type === "interval" ? subscription.periodEnd : undefined,
     subscription: updated,
     startedAt,
     answeredAt: new Date(yield* Clock.currentTimeMillis),

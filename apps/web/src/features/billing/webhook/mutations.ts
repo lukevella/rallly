@@ -12,6 +12,7 @@ import { env } from "@/env";
 import { subscriptionFeedbackEmailDelayMs } from "@/features/billing/constants";
 import { getSubscriptionFeedbackRecipient } from "@/features/billing/data";
 import {
+  clearEndedRetainedTier,
   fetchStripeSubscription,
   lockSpaceSubscriptions,
 } from "@/features/billing/mutations";
@@ -277,6 +278,7 @@ const syncSubscription = Effect.fnUntraced(function* (event: Stripe.Event) {
                 : changes,
           }),
         );
+        yield* clearEndedRetainedTier(subscription.id, created.periodEnd);
 
         if (activated) {
           yield* queueSubscriptionFeedbackEmail({
