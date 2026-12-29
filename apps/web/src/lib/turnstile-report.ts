@@ -11,8 +11,17 @@ const visitorErrorCode = /^(300|600)|^(110600|110620|200100)$/;
 
 const unauthorizedDomainCode = "110200";
 
+/** Our own code, not Cloudflare's: the widget's script could not be loaded. */
+export const scriptLoadErrorCode = "script_load_failed";
+
 /** The latest error of the mounted widget, cleared when a challenge passes. */
 let lastErrorCode: string | undefined;
+
+/**
+ * The error a widget reported before it produced a token. Keyed by token so a
+ * late rejection is not described by the error of a newer challenge.
+ */
+const errorCodeByToken = new Map<string, string>();
 
 export function shouldReportTurnstileError(code: string, hostname: string) {
   if (visitorErrorCode.test(code)) {
@@ -27,6 +36,13 @@ export function shouldReportTurnstileError(code: string, hostname: string) {
 
 export function recordTurnstileError(code: string) {
   lastErrorCode = code;
+}
+
+export function recordTurnstileSuccess(token: string) {
+  if (lastErrorCode) {
+    errorCodeByToken.set(token, lastErrorCode);
+  }
+  lastErrorCode = undefined;
 }
 
 export function clearTurnstileError() {
@@ -48,19 +64,26 @@ export function reportTurnstileError(code: string) {
  */
 export function reportCaptchaBlocked({
   form,
-  reason,
+  ...block
 }: {
   form: "login" | "resend_code" | "rsvp";
-  reason: "no_token" | "rejected";
-}) {
+} & (
+  | { reason: "no_token" }
+  | { reason: "rejected"; captchaToken: string | undefined }
+)) {
+  const { reason } = block;
+  const errorCode =
+    block.reason === "no_token"
+      ? lastErrorCode
+      : errorCodeByToken.get(block.captchaToken ?? "");
+
   Sentry.captureMessage("Captcha blocked a submission", {
     level: "warning",
     tags: {
       captcha_form: form,
       captcha_reason: reason,
-      // "none" when the widget reported nothing, for example because its
-      // script never loaded.
-      turnstile_error_code: lastErrorCode ?? "none",
+      // "none" when the widget reported no error during this attempt.
+      turnstile_error_code: errorCode ?? "none",
     },
     fingerprint: ["captcha-blocked", form, reason],
   });

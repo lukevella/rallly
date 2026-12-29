@@ -1,12 +1,17 @@
 "use client";
 
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
-import { Turnstile as TurnstileWidget } from "@marsidev/react-turnstile";
+import {
+  DEFAULT_SCRIPT_ID,
+  Turnstile as TurnstileWidget,
+} from "@marsidev/react-turnstile";
 import React from "react";
 import {
   clearTurnstileError,
   recordTurnstileError,
+  recordTurnstileSuccess,
   reportTurnstileError,
+  scriptLoadErrorCode,
   shouldReportTurnstileError,
 } from "@/lib/turnstile-report";
 
@@ -34,7 +39,35 @@ export function Turnstile({
   const [isInteractive, setIsInteractive] = React.useState(false);
   const reportedCodes = React.useRef(new Set<string>());
 
+  const onErrorRef = React.useRef(onError);
+
+  React.useEffect(() => {
+    onErrorRef.current = onError;
+  });
+
   React.useEffect(() => clearTurnstileError, []);
+
+  // The widget adds its script in its own effect, which runs before this one.
+  // Its `scriptOptions.onError` is not used because it removes the script's
+  // onload callback and only reaches the widget that added the script.
+  React.useEffect(() => {
+    const script = document.getElementById(DEFAULT_SCRIPT_ID);
+    let isMounted = true;
+
+    script?.addEventListener("error", () => {
+      // The widget never replaces an existing script tag, so a failed one
+      // would stop the next widget from loading.
+      script.remove();
+      if (isMounted) {
+        recordTurnstileError(scriptLoadErrorCode);
+        onErrorRef.current?.();
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   return (
     <TurnstileWidget
@@ -44,7 +77,7 @@ export function Turnstile({
       onBeforeInteractive={() => setIsInteractive(true)}
       onAfterInteractive={() => setIsInteractive(false)}
       onSuccess={(token) => {
-        clearTurnstileError();
+        recordTurnstileSuccess(token);
         onSuccess?.(token);
       }}
       onError={(code) => {

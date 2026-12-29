@@ -70,7 +70,11 @@ export function RsvpVerifyEmail({
 
     if (res.error) {
       if (isTurnstileEnabled && isCaptchaRejection(res.error.code)) {
-        reportCaptchaBlocked({ form: "rsvp", reason: "rejected" });
+        reportCaptchaBlocked({
+          form: "rsvp",
+          reason: "rejected",
+          captchaToken,
+        });
       }
       form.setError("otp", {
         message: t("rsvpVerifySendError", {

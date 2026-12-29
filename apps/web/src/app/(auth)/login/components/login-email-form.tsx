@@ -191,7 +191,11 @@ export function LoginWithEmailForm({
 
       if (res.error) {
         if (isTurnstileEnabled && isCaptchaRejection(res.error.code)) {
-          reportCaptchaBlocked({ form: "login", reason: "rejected" });
+          reportCaptchaBlocked({
+            form: "login",
+            reason: "rejected",
+            captchaToken,
+          });
         }
         switch (res.error.code) {
           case "MISSING_RESPONSE":

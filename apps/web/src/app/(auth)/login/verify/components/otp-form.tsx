@@ -164,7 +164,11 @@ export function OTPForm({
 
       if (res.error) {
         if (isTurnstileEnabled && isCaptchaRejection(res.error.code)) {
-          reportCaptchaBlocked({ form: "resend_code", reason: "rejected" });
+          reportCaptchaBlocked({
+            form: "resend_code",
+            reason: "rejected",
+            captchaToken,
+          });
         }
         toast.error(
           t("resendCodeError", {
