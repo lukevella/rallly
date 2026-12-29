@@ -119,7 +119,7 @@ function run<A, E>(
 }
 
 /** A booked event with two guests to invite and one participant left out. */
-async function bookEvent({ floating = false } = {}) {
+async function bookEvent({ floating = false, hideAttendees = true } = {}) {
   const scheduledEventId = nanoid();
   const invites = ["ada", "grace", "left-out"].map((name) => ({
     uid: nanoid(),
@@ -143,7 +143,7 @@ async function bookEvent({ floating = false } = {}) {
         ? new Date("2027-07-01T10:00:00Z")
         : fromNow({ days: 2, startOfHour: true }),
       timeZone: floating ? null : "Europe/London",
-      hideAttendees: true,
+      hideAttendees,
       invites: { createMany: { data: invites } },
     },
   });
@@ -216,6 +216,19 @@ test("Google invites only the guests the host chose, and Rallly emails nobody", 
     await run(createCalendarEntry({ scheduledEventId }), calendar),
   ).toEqual({ status: "none" });
   expect(calendar.created).toHaveLength(1);
+});
+
+test("the guests see each other only when the event shows them", async () => {
+  const calendar = calendarThat();
+  await run(createCalendarEntry(await bookEvent()), calendar);
+  await run(
+    createCalendarEntry(await bookEvent({ hideAttendees: false })),
+    calendar,
+  );
+  expect(calendar.created.map((event) => event.showGuestList)).toEqual([
+    false,
+    true,
+  ]);
 });
 
 test("Rallly sends the invites when access was revoked", async () => {

@@ -66,10 +66,14 @@ describe("toGoogleEvent", () => {
     allDay: false,
     timeZone: "Europe/Malta",
     guests: [{ name: "Ada", email: "ada@example.com" }],
+    showGuestList: false,
   };
 
-  it("hides the guests from each other", () => {
+  it("hides the guests from each other unless the host shows them", () => {
     expect(toGoogleEvent(event).guestsCanSeeOtherGuests).toBe(false);
+    expect(
+      toGoogleEvent({ ...event, showGuestList: true }).guestsCanSeeOtherGuests,
+    ).toBe(true);
   });
 
   it("does not reveal how a guest voted", () => {

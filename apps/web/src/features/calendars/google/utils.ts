@@ -100,6 +100,7 @@ export function toGoogleEvent({
   allDay,
   timeZone,
   guests,
+  showGuestList,
 }: CalendarEventInput): calendar_v3.Schema$Event {
   const toEventTime = (date: Date) =>
     allDay
@@ -114,6 +115,6 @@ export function toGoogleEvent({
     end: toEventTime(end),
     // No reply status: how someone voted is not theirs to find in an invite.
     attendees: guests.map(({ name, email }) => ({ displayName: name, email })),
-    guestsCanSeeOtherGuests: false,
+    guestsCanSeeOtherGuests: showGuestList,
   };
 }

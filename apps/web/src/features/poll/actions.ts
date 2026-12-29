@@ -455,7 +455,7 @@ export const bookPollAction = authActionClient
   .metadata({ actionName: "book_poll" })
   .inputSchema(bookPollSchema)
   .action(async ({ ctx, parsedInput }) => {
-    const { pollId, optionId, notify } = parsedInput;
+    const { pollId, optionId, notify, showGuestList, calendarId } = parsedInput;
 
     if (!(await getActiveSpaceForUser(ctx.user.id))) {
       throw new AppError({
@@ -477,6 +477,8 @@ export const bookPollAction = authActionClient
         optionId,
         userId: ctx.user.id,
         notify,
+        showGuestList,
+        calendarId,
         source: "app",
       }).pipe(
         Effect.provide(
@@ -519,6 +521,7 @@ export const bookPollAction = authActionClient
     return {
       ok: true as const,
       skippedNotifications: result.skippedNotifications,
+      calendarEvent: result.calendarEvent,
     };
   });
 

@@ -2,6 +2,7 @@ import {
   GOOGLE_CALENDAR_EVENTS_SCOPE,
   GOOGLE_CALENDAR_SCOPES,
 } from "./constants";
+import type { CalendarAccount } from "./types";
 
 /**
  * Which calendar features a user has: those that are on for everyone, or all
@@ -81,6 +82,39 @@ export function getCalendarColor(providerData: unknown) {
     /^#[0-9a-f]{6}$/i.test(providerData.backgroundColor)
     ? providerData.backgroundColor
     : null;
+}
+
+/** Events can only be created in calendars the user owns. */
+export function getOwnedCalendarAccounts(
+  connections: {
+    id: string;
+    email: string;
+    providerCalendars: {
+      id: string;
+      name: string;
+      color: string | null;
+      isOwned: boolean;
+    }[];
+  }[],
+): CalendarAccount[] {
+  return connections
+    .map(({ id, email, providerCalendars }) => ({
+      id,
+      email,
+      calendars: providerCalendars
+        .filter((calendar) => calendar.isOwned)
+        .map(({ id, name, color }) => ({ id, name, color })),
+    }))
+    .filter((account) => account.calendars.length > 0);
+}
+
+export function hasCalendar(
+  accounts: CalendarAccount[],
+  calendarId: string | null,
+) {
+  return accounts.some((account) =>
+    account.calendars.some((calendar) => calendar.id === calendarId),
+  );
 }
 
 /** Whether Rallly may create a user's event in a calendar, which must be theirs. */

@@ -42,6 +42,7 @@ export function buildCalendarEventInput({
     end: Date;
     allDay: boolean;
     timeZone: string | null;
+    hideAttendees: boolean;
   };
   locationText: string | undefined;
   conferencingUri: string | undefined;
@@ -83,5 +84,6 @@ export function buildCalendarEventInput({
           !organizerEmail ||
           normalizeEmail(email) !== normalizeEmail(organizerEmail),
       ),
+    showGuestList: !event.hideAttendees,
   };
 }
