@@ -1316,6 +1316,7 @@
   "webhookTestEventRespondedWith": "Endpoint responded {status}",
   "webhookTestEventSending": "Sending test event",
   "webhookUrl": "URL",
+  "weekCalendarBusy": "Busy",
   "weekCalendarClocksGoForward": "Clocks go forward",
   "weekCalendarClocksGoForwardHelp": "Clocks in {timeZone} skip this time when they go forward",
   "weekView": "Week view",

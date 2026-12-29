@@ -148,6 +148,32 @@ describe("WeekCalendar clock", () => {
     expect(line?.style.top).toMatch(/\* 10\)/);
   });
 
+  it("shades busy times on the poll's clock and still lets them be picked", () => {
+    const onChange = vi.fn();
+    render(
+      <WeekCalendar
+        {...props}
+        timeZone="America/Los_Angeles"
+        busyTimes={[
+          {
+            start: new Date("2026-12-17T18:00:00Z"),
+            end: new Date("2026-12-17T19:30:00Z"),
+          },
+        ]}
+        onChange={onChange}
+      />,
+    );
+    const busy = document.querySelectorAll<HTMLElement>(
+      '[data-slot="busy-time"]',
+    );
+    expect(busy).toHaveLength(1);
+    expect(column("2026-12-17").contains(busy[0])).toBe(true);
+    expect(busy[0].style.top).toMatch(/\* 10\)/);
+    expect(busy[0].style.height).toMatch(/\* 1\.5\)/);
+    clickHour("2026-12-17", 10);
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
   it("refuses a time that passed after the calendar rendered", () => {
     const onChange = vi.fn();
     render(<WeekCalendar {...props} onChange={onChange} />);

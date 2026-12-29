@@ -3,17 +3,27 @@ import "server-only";
 import type { calendar_v3 } from "@googleapis/calendar";
 import { calendar } from "@googleapis/calendar";
 import type {
+  BusyTimesResult,
   CalendarEventInput,
   CalendarInfo,
   CalendarService,
 } from "@/features/calendars/types";
 import type { GoogleAuthClient } from "@/features/credentials/google/service";
-import { getGoogleErrorStatus, toGoogleEvent } from "./utils";
+import {
+  getCalendarErrorReasons,
+  getGoogleErrorStatus,
+  toBusyTimes,
+  toGoogleEvent,
+} from "./utils";
 
 // A finalize request waits for these calls. Google's client would otherwise
 // wait without limit and repeat a failed request on its own.
 const EVENT_REQUEST_OPTIONS = { timeout: 5_000, retry: false };
 const LIST_REQUEST_OPTIONS = { timeout: 30_000 };
+const BUSY_REQUEST_OPTIONS = { timeout: 10_000, retry: false };
+
+// The most calendars Google answers for in one free/busy request.
+const BUSY_REQUEST_MAX_CALENDARS = 50;
 
 export class GoogleCalendarService implements CalendarService {
   private readonly client: calendar_v3.Calendar;
@@ -42,6 +52,45 @@ export class GoogleCalendarService implements CalendarService {
       isWritable: item.accessRole === "owner",
       _rawData: item,
     }));
+  }
+
+  async listBusyTimes({
+    calendarIds,
+    start,
+    end,
+  }: {
+    calendarIds: string[];
+    start: Date;
+    end: Date;
+  }): Promise<BusyTimesResult> {
+    const batches: string[][] = [];
+    for (let i = 0; i < calendarIds.length; i += BUSY_REQUEST_MAX_CALENDARS) {
+      batches.push(calendarIds.slice(i, i + BUSY_REQUEST_MAX_CALENDARS));
+    }
+    const results = await Promise.allSettled(
+      batches.map((ids) =>
+        this.client.freebusy.query(
+          {
+            requestBody: {
+              timeMin: start.toISOString(),
+              timeMax: end.toISOString(),
+              items: ids.map((id) => ({ id })),
+            },
+          },
+          BUSY_REQUEST_OPTIONS,
+        ),
+      ),
+    );
+    const answers = results.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value.data] : [],
+    );
+    return {
+      busyTimes: answers.flatMap(toBusyTimes),
+      requestErrors: results.flatMap((result) =>
+        result.status === "rejected" ? [result.reason] : [],
+      ),
+      calendarErrorReasons: answers.flatMap(getCalendarErrorReasons),
+    };
   }
 
   async createEvent({

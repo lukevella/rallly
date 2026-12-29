@@ -31,6 +31,12 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
+function createAuth() {
+  const client = new auth.OAuth2();
+  client.setCredentials({ access_token: "token" });
+  return client;
+}
+
 /** Google has the id already, and answers the lookup with this event. */
 function createWhenTaken(existing: unknown) {
   fetchMock.mockImplementation(async (_url, init) =>
@@ -38,9 +44,7 @@ function createWhenTaken(existing: unknown) {
       ? json(409, { error: { code: 409, errors: [{ reason: "duplicate" }] } })
       : json(200, existing),
   );
-  const client = new auth.OAuth2();
-  client.setCredentials({ access_token: "token" });
-  return new GoogleCalendarService({ auth: client }).createEvent({
+  return new GoogleCalendarService({ auth: createAuth() }).createEvent({
     calendarId: "primary",
     event,
   });
@@ -57,5 +61,44 @@ describe("createEvent when an earlier attempt took the id", () => {
     await expect(
       createWhenTaken({ status: "cancelled", htmlLink: "https://example.com" }),
     ).rejects.toMatchObject({ response: { status: 409 } });
+  });
+});
+
+describe("listBusyTimes", () => {
+  it("keeps the times of one request when another fails", async () => {
+    // More calendars than one request can ask for.
+    const calendarIds = Array.from({ length: 51 }, (_, i) => `calendar-${i}`);
+    fetchMock.mockImplementation(async (_url, init) =>
+      String(init?.body).includes('"calendar-0"')
+        ? json(200, {
+            calendars: {
+              "calendar-0": {
+                busy: [
+                  {
+                    start: "2026-07-01T09:00:00Z",
+                    end: "2026-07-01T10:00:00Z",
+                  },
+                ],
+              },
+              "calendar-1": { errors: [{ reason: "notFound" }] },
+            },
+          })
+        : json(503, {}),
+    );
+    await expect(
+      new GoogleCalendarService({ auth: createAuth() }).listBusyTimes({
+        calendarIds,
+        start: event.start,
+        end: event.end,
+      }),
+    ).resolves.toEqual({
+      busyTimes: [{ start: event.start, end: event.end }],
+      requestErrors: [
+        expect.objectContaining({
+          response: expect.objectContaining({ status: 503 }),
+        }),
+      ],
+      calendarErrorReasons: ["notFound"],
+    });
   });
 });

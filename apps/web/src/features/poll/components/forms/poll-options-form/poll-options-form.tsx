@@ -30,10 +30,10 @@ import { Trans, useTranslation } from "@/i18n/client";
 import { useHydrated } from "@/lib/datetime/use-hydrated";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import type { NewEventData } from "../types";
+import { BusyWeekCalendar } from "./busy-week-calendar";
 import MonthCalendar from "./month-calendar/month-calendar";
 import type { DateTimeOption } from "./types";
 import { hasMixedOptionTypes, isPickingAllDay } from "./utils";
-import WeekCalendar from "./week-calendar";
 
 function EntryTimeZone({
   floating,
@@ -153,7 +153,7 @@ const PollOptionsForm = ({
       {
         label: t("weekView", { defaultValue: "Week view" }),
         value: "week",
-        Component: WeekCalendar,
+        Component: BusyWeekCalendar,
       },
     ];
     return res;

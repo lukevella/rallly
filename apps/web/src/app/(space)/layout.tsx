@@ -62,8 +62,8 @@ async function SpaceGate({ children }: { children: React.ReactNode }) {
   );
 }
 
-// The space routes are the only ones that use tRPC, so React Query loads
-// here and not in the root layout. Server actions use useSafeAction.
+// Only these routes and the optional space ones use tRPC, so React Query loads
+// in their layouts and not in the root layout. Server actions use useSafeAction.
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <AppProviders>
