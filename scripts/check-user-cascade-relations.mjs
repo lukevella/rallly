@@ -56,10 +56,6 @@ const IGNORED_RELATIONS = new Map([
     "calendarEntries",
     "Where an event sits in the host's own calendar. It needs a connected calendar account, which guests cannot have (the purge already retains anyone with `calendarConnections`).",
   ],
-  [
-    "nonprofitApplications",
-    "Audit record of a space's automated nonprofit review (retired; the table keeps past decisions). Only a space owner can apply, and guests cannot own a space (the purge already retains anyone with `spaces`), so a guest never has one.",
-  ],
 ]);
 
 /**
