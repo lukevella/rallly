@@ -1,6 +1,7 @@
 "use client";
 
 import { useBusyTimes } from "@/features/calendars/client";
+import { BusyTimesProblemAlert } from "@/features/calendars/components/busy-times-problem-alert";
 import { useDateTimeConfig } from "@/lib/datetime/client";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import type { DateTimePickerProps } from "./types";
@@ -11,12 +12,21 @@ import { weekPeriod } from "./week-calendar-utils";
 export function BusyWeekCalendar(props: DateTimePickerProps) {
   const { weekStart, timeZone } = useDateTimeConfig();
   const viewerTimeZone = timeZone ?? getBrowserTimeZone();
-  const busyTimes = useBusyTimes(
+  const { busyTimes, problem } = useBusyTimes(
     weekPeriod(props.date ?? new Date(), {
       weekStart,
       viewerTimeZone,
       gridTimeZone: props.timeZone ?? viewerTimeZone,
     }),
   );
-  return <WeekCalendar {...props} busyTimes={busyTimes} />;
+  return (
+    <>
+      {problem ? (
+        <div className="border-b p-3">
+          <BusyTimesProblemAlert problem={problem} />
+        </div>
+      ) : null}
+      <WeekCalendar {...props} busyTimes={busyTimes} />
+    </>
+  );
 }

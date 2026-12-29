@@ -1,5 +1,15 @@
 import type { BusyTime } from "@/features/calendars/types";
 
+/** Whether any of the times overlaps the period. Touching it is not enough. */
+export function isBusyDuring(
+  busyTimes: BusyTime[],
+  period: { start: Date; end: Date },
+) {
+  return busyTimes.some(
+    ({ start, end }) => start < period.end && end > period.start,
+  );
+}
+
 /** Joins times that overlap or touch, so each busy period is listed once. */
 export function mergeBusyTimes(busyTimes: BusyTime[]): BusyTime[] {
   const merged: BusyTime[] = [];

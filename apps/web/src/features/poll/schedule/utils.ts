@@ -4,6 +4,7 @@ import {
   getCalendarDate,
   toISODate,
 } from "@/lib/datetime/utils";
+import { wallTimeToInstant } from "@/lib/datetime/wall-time";
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -44,6 +45,36 @@ export function getScheduledEventTimes({
     start,
     end: new Date(start.getTime() + DAY_MS),
     timeZone: null,
+  };
+}
+
+/**
+ * The instants an option starts and ends at for someone in `viewerTimeZone`.
+ * All-day dates and the times of a poll without a zone are floating, so they
+ * fall where the viewer's own clock puts them.
+ */
+export function getOptionPeriod({
+  viewerTimeZone,
+  ...option
+}: {
+  startTime: Date;
+  duration: number;
+  timeZone: string | null;
+  viewerTimeZone: string;
+}) {
+  const { allDay, start, end, timeZone } = getScheduledEventTimes(option);
+  if (timeZone) {
+    return { start, end };
+  }
+  const toInstant = (floating: Date) =>
+    wallTimeToInstant(floating.toISOString().slice(0, 19), viewerTimeZone);
+  const startInstant = toInstant(start);
+  return {
+    start: startInstant,
+    // A day can last 23 or 25 hours. A timed option keeps its duration.
+    end: allDay
+      ? toInstant(end)
+      : new Date(startInstant.getTime() + option.duration * MINUTE_MS),
   };
 }
 

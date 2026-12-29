@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import { nanoid } from "@rallly/utils/nanoid";
+import superjson from "superjson";
 import {
   GOOGLE_CALENDAR_EVENTS_SCOPE,
   GOOGLE_CALENDAR_SCOPES,
@@ -373,4 +374,114 @@ test("the host is told when the calendar event is not confirmed", async ({
       "We couldn't confirm that this event is in your Google Calendar.",
     ),
   ).toBeVisible();
+});
+
+/** Answers the dialog's request for busy times in place of Google. */
+async function stubBusyTimes(
+  page: Page,
+  getBusyTimes: (period: { start: Date; end: Date }) => {
+    start: Date;
+    end: Date;
+  }[],
+) {
+  await page.route("**/api/trpc/calendars.busyTimes**", async (route) => {
+    const input = JSON.parse(
+      new URL(route.request().url()).searchParams.get("input") ?? "",
+    );
+    const { start, end } = superjson.deserialize<{ start: Date; end: Date }>(
+      input[0],
+    );
+    await route.fulfill({
+      json: [
+        {
+          result: {
+            data: superjson.serialize({
+              busyTimes: getBusyTimes({ start, end }),
+              problem: null,
+            }),
+          },
+        },
+      ],
+    });
+  });
+}
+
+const CONFLICT = "Your calendar shows that you're busy at this time";
+
+test("the host is warned of a conflict and can still finalize", async ({
+  page,
+}) => {
+  const host = await createHost();
+  await connectCalendars(host.userId);
+  await stubBusyTimes(page, (period) => [period]);
+  const { dialog } = await openDialog({ page, ...host });
+
+  await expect(dialog.getByText(CONFLICT)).toBeVisible();
+  await dialog.getByRole("button", { name: /^Finalize/ }).click();
+  await expect(dialog.getByText("Date scheduled")).toBeVisible();
+});
+
+test("a busy time that ends when the event starts is no conflict", async ({
+  page,
+}) => {
+  const host = await createHost();
+  await connectCalendars(host.userId);
+  await stubBusyTimes(page, ({ start }) => [
+    { start: new Date(start.getTime() - 60 * 60 * 1000), end: start },
+  ]);
+  const answered = page.waitForResponse("**/api/trpc/calendars.busyTimes**");
+  const { dialog } = await openDialog({ page, ...host });
+
+  await answered;
+  await expect(dialog.getByRole("button", { name: /^Finalize/ })).toBeVisible();
+  await expect(dialog.getByText(CONFLICT)).toHaveCount(0);
+});
+
+test("the host is told when a calendar can't be checked", async ({ page }) => {
+  const host = await createHost();
+  const { connectionId } = await connectCalendars(host.userId);
+  await prisma.providerCalendar.updateMany({
+    where: { calendarConnectionId: connectionId },
+    data: { isSelected: true },
+  });
+  const { dialog } = await openDialog({ page, ...host });
+  await expect(
+    dialog.getByText("We couldn't check all of your calendars"),
+  ).toBeVisible();
+
+  // Google Meet can replace the shared credential with one that has no
+  // calendar permissions.
+  await prisma.credential.updateMany({
+    where: { userId: host.userId },
+    data: { scopes: [] },
+  });
+  await page.goto("/new");
+  await page.getByRole("tab", { name: "Week view" }).click();
+  await expect(
+    page.getByText("We can't access one of your calendar accounts"),
+  ).toBeVisible();
+});
+
+test("another member never sees the owner's conflicts", async ({ page }) => {
+  const host = await createHost();
+  await connectCalendars(host.userId);
+  await upgradeSpaceToPro({ ...host, seats: 2 });
+  await prisma.space.update({
+    where: { id: host.spaceId },
+    data: { shared: true },
+  });
+  const member = await createUserInDb({ email: MEMBER_EMAIL, name: "Member" });
+  await prisma.spaceMember.create({
+    data: { spaceId: host.spaceId, userId: member.id, role: "MEMBER" },
+  });
+  let requests = 0;
+  await stubBusyTimes(page, (period) => {
+    requests++;
+    return [period];
+  });
+  const { dialog } = await openDialog({ page, ...host, email: MEMBER_EMAIL });
+
+  await expect(dialog.getByRole("button", { name: /^Finalize/ })).toBeVisible();
+  await expect(dialog.getByText(CONFLICT)).toHaveCount(0);
+  expect(requests).toBe(0);
 });
