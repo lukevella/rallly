@@ -39,6 +39,14 @@ export type BusyTimesResult = {
   calendarErrorReasons: string[];
 };
 
+/**
+ * Why some of the user's calendars could not be checked:
+ *
+ * - `access_revoked`: only the user can fix it, by connecting again
+ * - `unavailable`: anything else, which may pass
+ */
+export type BusyTimesProblem = "access_revoked" | "unavailable";
+
 export type CalendarEventInput = {
   id: string;
   title: string;

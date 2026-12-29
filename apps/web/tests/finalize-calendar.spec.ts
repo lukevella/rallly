@@ -2,10 +2,12 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import { nanoid } from "@rallly/utils/nanoid";
+import superjson from "superjson";
 import {
   GOOGLE_CALENDAR_EVENTS_SCOPE,
   GOOGLE_CALENDAR_SCOPES,
 } from "@/features/calendars/constants";
+import type { BusyTimesProblem } from "@/features/calendars/types";
 import {
   createUserInDb,
   fromNow,
@@ -19,7 +21,7 @@ import {
  * fails; what is sent to Google is covered by the calendar entries spec.
  */
 
-// The account CALENDARS_TEST_USER_EMAILS names in .env.test.
+// The accounts CALENDARS_TEST_USER_EMAILS names in .env.test.
 const HOST_EMAIL = "finalize-calendar-host@rallly.co";
 const MEMBER_EMAIL = "finalize-calendar-member@example.com";
 const GUEST_LIST = "Show participant list";
@@ -87,12 +89,15 @@ async function openDialog({
   userId,
   spaceId,
   hideParticipants = false,
+  floating = false,
   email = HOST_EMAIL,
 }: {
   page: Page;
   userId: string;
   spaceId: string;
   hideParticipants?: boolean;
+  /** Stores the time as a wall time without a zone. */
+  floating?: boolean;
   /** Who finalizes. */
   email?: string;
 }) {
@@ -104,7 +109,8 @@ async function openDialog({
       kind: "time",
       userId,
       spaceId,
-      timeZone: "Europe/London",
+      timeZone: floating ? null : "Europe/London",
+      floating,
       hideParticipants,
       options: {
         create: {
@@ -373,4 +379,147 @@ test("the host is told when the calendar event is not confirmed", async ({
       "We couldn't confirm that this event is in your Google Calendar.",
     ),
   ).toBeVisible();
+});
+
+/** Answers the dialog's request for busy times in place of Google. */
+async function stubBusyTimes(
+  page: Page,
+  getBusyTimes: (period: { start: Date; end: Date }) => {
+    start: Date;
+    end: Date;
+  }[],
+  problem: BusyTimesProblem | null = null,
+) {
+  await page.route("**/api/trpc/calendars.busyTimes**", async (route) => {
+    const input = JSON.parse(
+      new URL(route.request().url()).searchParams.get("input") ?? "",
+    );
+    const { start, end } = superjson.deserialize<{ start: Date; end: Date }>(
+      input[0],
+    );
+    await route.fulfill({
+      json: [
+        {
+          result: {
+            data: superjson.serialize({
+              busyTimes: getBusyTimes({ start, end }),
+              problem,
+            }),
+          },
+        },
+      ],
+    });
+  });
+}
+
+const CONFLICT = "Your calendar shows that you're busy at this time";
+const UNAVAILABLE = "We couldn't check all of your calendars";
+
+test("the host is warned of a conflict and can still finalize", async ({
+  page,
+}) => {
+  const host = await createHost();
+  await connectCalendars(host.userId);
+  await stubBusyTimes(page, (period) => [period]);
+  const { dialog } = await openDialog({ page, ...host });
+
+  await expect(dialog.getByText(CONFLICT)).toBeVisible();
+  await dialog.getByRole("button", { name: /^Finalize/ }).click();
+  await expect(dialog.getByText("Date scheduled")).toBeVisible();
+});
+
+test("a floating time is checked on the owner's clock", async ({ page }) => {
+  const host = await createHost();
+  await prisma.user.update({
+    where: { id: host.userId },
+    data: { timeZone: "Asia/Tokyo" },
+  });
+  await connectCalendars(host.userId);
+  // The poll's hour as clocks in Tokyo, 9 hours ahead of UTC, read it.
+  const start = fromNow({ days: 10, hours: -9, startOfHour: true });
+  await stubBusyTimes(page, () => [
+    { start, end: new Date(start.getTime() + 60 * 60 * 1000) },
+  ]);
+  const { dialog } = await openDialog({ page, ...host, floating: true });
+
+  await expect(dialog.getByText(CONFLICT)).toBeVisible();
+});
+
+test("a busy time that ends when the event starts is no conflict", async ({
+  page,
+}) => {
+  const host = await createHost();
+  await connectCalendars(host.userId);
+  // The problem shows once the answer has rendered.
+  await stubBusyTimes(
+    page,
+    ({ start }) => [
+      { start: new Date(start.getTime() - 60 * 60 * 1000), end: start },
+    ],
+    "unavailable",
+  );
+  const { dialog } = await openDialog({ page, ...host });
+
+  await expect(dialog.getByText(UNAVAILABLE)).toBeVisible();
+  await expect(dialog.getByText(CONFLICT)).toHaveCount(0);
+});
+
+test("a conflict does not hide that another calendar can't be checked", async ({
+  page,
+}) => {
+  const host = await createHost();
+  await connectCalendars(host.userId);
+  await stubBusyTimes(page, (period) => [period], "unavailable");
+  const { dialog } = await openDialog({ page, ...host });
+
+  await expect(dialog.getByText(CONFLICT)).toBeVisible();
+  await expect(dialog.getByText(UNAVAILABLE)).toBeVisible();
+});
+
+test("the host is told when a calendar can't be checked", async ({ page }) => {
+  const host = await createHost();
+  const { connectionId } = await connectCalendars(host.userId);
+  await prisma.providerCalendar.updateMany({
+    where: { calendarConnectionId: connectionId },
+    data: { isSelected: true },
+  });
+  const { dialog } = await openDialog({ page, ...host });
+  await expect(dialog.getByText(UNAVAILABLE)).toBeVisible();
+
+  // Google Meet can replace the shared credential with one that has no
+  // calendar permissions.
+  await prisma.credential.updateMany({
+    where: { userId: host.userId },
+    data: { scopes: [] },
+  });
+  await page.goto("/new");
+  await page.getByRole("tab", { name: "Week view" }).click();
+  await expect(
+    page.getByText("We can't access one of your calendar accounts"),
+  ).toBeVisible();
+});
+
+test("another member never sees the owner's conflicts", async ({ page }) => {
+  const host = await createHost();
+  await connectCalendars(host.userId);
+  await upgradeSpaceToPro({ ...host, seats: 2 });
+  await prisma.space.update({
+    where: { id: host.spaceId },
+    data: { shared: true },
+  });
+  const member = await createUserInDb({ email: MEMBER_EMAIL, name: "Member" });
+  await prisma.spaceMember.create({
+    data: { spaceId: host.spaceId, userId: member.id, role: "MEMBER" },
+  });
+  let requests = 0;
+  await stubBusyTimes(page, (period) => {
+    requests++;
+    return [period];
+  });
+  const { dialog } = await openDialog({ page, ...host, email: MEMBER_EMAIL });
+
+  // Finalizing gives a request the dialog should not make time to arrive.
+  await dialog.getByRole("button", { name: /^Finalize/ }).click();
+  await expect(dialog.getByText("Date scheduled")).toBeVisible();
+  expect(requests).toBe(0);
 });

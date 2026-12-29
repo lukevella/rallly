@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getScheduledEventTimes, resolveNotifyParticipantIds } from "./utils";
+import {
+  getOptionPeriod,
+  getScheduledEventTimes,
+  resolveNotifyParticipantIds,
+} from "./utils";
 
 describe("getScheduledEventTimes", () => {
   it("keeps the poll's time zone on timed events", () => {
@@ -120,5 +124,77 @@ describe("resolveNotifyParticipantIds", () => {
         participants,
       }),
     ).toBeNull();
+  });
+});
+
+describe("getOptionPeriod", () => {
+  it("keeps the instants of a time in the poll's zone", () => {
+    expect(
+      getOptionPeriod({
+        startTime: new Date("2026-03-23T14:00:00Z"),
+        duration: 60,
+        timeZone: "America/Toronto",
+        viewerTimeZone: "Asia/Tokyo",
+      }),
+    ).toEqual({
+      start: new Date("2026-03-23T14:00:00Z"),
+      end: new Date("2026-03-23T15:00:00Z"),
+    });
+  });
+
+  it("reads a floating time on the viewer's clock", () => {
+    expect(
+      getOptionPeriod({
+        startTime: new Date("2026-03-23T14:00:00Z"),
+        duration: 60,
+        timeZone: null,
+        viewerTimeZone: "Asia/Tokyo",
+      }),
+    ).toEqual({
+      start: new Date("2026-03-23T05:00:00Z"),
+      end: new Date("2026-03-23T06:00:00Z"),
+    });
+  });
+
+  it.each([
+    {
+      change: "back",
+      startTime: "2026-10-25T01:30:00Z",
+      start: "2026-10-24T23:30:00Z",
+      end: "2026-10-25T02:30:00Z",
+    },
+    {
+      change: "forward",
+      startTime: "2026-03-29T01:30:00Z",
+      start: "2026-03-29T00:30:00Z",
+      end: "2026-03-29T01:30:00Z",
+    },
+  ])("ends a floating time where the clock reads its end when clocks go $change", ({
+    startTime,
+    start,
+    end,
+  }) => {
+    expect(
+      getOptionPeriod({
+        startTime: new Date(startTime),
+        duration: 120,
+        timeZone: null,
+        viewerTimeZone: "Europe/Berlin",
+      }),
+    ).toEqual({ start: new Date(start), end: new Date(end) });
+  });
+
+  it("covers the viewer's whole day, also when the clocks change", () => {
+    expect(
+      getOptionPeriod({
+        startTime: new Date("2026-03-29T00:00:00Z"),
+        duration: 0,
+        timeZone: null,
+        viewerTimeZone: "Europe/Berlin",
+      }),
+    ).toEqual({
+      start: new Date("2026-03-28T23:00:00Z"),
+      end: new Date("2026-03-29T22:00:00Z"),
+    });
   });
 });

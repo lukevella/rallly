@@ -1,5 +1,5 @@
 import type { CalendarEventInput } from "@/features/calendars/types";
-import { anchorFloatingTime } from "@/lib/utils/ics";
+import { anchorFloatingTime } from "@/lib/datetime/wall-time";
 import { CALENDAR_ENTRY_REMOVAL_DELAYS_MS } from "./constants";
 
 /**

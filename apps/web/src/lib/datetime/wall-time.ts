@@ -132,3 +132,41 @@ export function wallTimeExists(wallTime: string, timeZone: string) {
     wallTimeDiffInMinutes(wallTime, instantToWallTime(instant, timeZone)) === 0
   );
 }
+
+const toWallTime = (date: Date) => date.toISOString().slice(0, 19);
+
+// Calendar files carry minutes, so ordering is decided at that precision.
+const toMinute = (date: Date) => Math.floor(date.getTime() / 60_000);
+
+/**
+ * The instants a floating period, encoded as if it were UTC, falls on in
+ * `timeZone`. Undefined when the zone is unknown.
+ */
+export function anchorFloatingTime({
+  start,
+  end,
+  timeZone,
+}: {
+  start: Date;
+  end: Date;
+  timeZone: string;
+}) {
+  try {
+    const anchoredStart = wallTimeToInstant(toWallTime(start), timeZone);
+    const anchoredEnd = wallTimeToInstant(toWallTime(end), timeZone);
+    // A start in a skipped hour moves forward and can overtake the end;
+    // DTEND must stay after DTSTART, so keep the wall clock duration.
+    return {
+      start: anchoredStart,
+      end:
+        toMinute(anchoredEnd) > toMinute(anchoredStart)
+          ? anchoredEnd
+          : new Date(
+              anchoredStart.getTime() + (end.getTime() - start.getTime()),
+            ),
+    };
+  } catch {
+    // An unknown zone makes Intl throw; floating is the honest fallback.
+    return undefined;
+  }
+}

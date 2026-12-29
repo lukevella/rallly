@@ -21,9 +21,16 @@ import React from "react";
 import { Link } from "@/components/link";
 import { primePayWall, usePayWallStore } from "@/features/billing/client";
 import { PayWallDialog } from "@/features/billing/components/pay-wall-dialog";
+import { isBusyDuring } from "@/features/calendars/busy-times/utils";
+import { useBusyTimes } from "@/features/calendars/client";
+import { BusyTimesProblemAlert } from "@/features/calendars/components/busy-times-problem-alert";
 import { CalendarSelect } from "@/features/calendars/components/calendar-select";
 import { bookPollAction } from "@/features/poll/actions";
-import { useParticipants, usePoll } from "@/features/poll/client";
+import {
+  useParticipants,
+  usePoll,
+  usePollTimeZone,
+} from "@/features/poll/client";
 import type { NotifyMode } from "@/features/poll/components/finalize-poll-dialog";
 import {
   NotifyField,
@@ -32,13 +39,17 @@ import {
   useNotifyRequest,
 } from "@/features/poll/components/finalize-poll-dialog";
 import { GuestListField } from "@/features/poll/components/guest-list-field";
+import { getOptionPeriod } from "@/features/poll/schedule/utils";
 import type { PollCalendar } from "@/features/poll/types";
 import {
+  getEventTimeZone,
   pollEventProperties,
   rankOptionsByPopularity,
 } from "@/features/poll/utils";
+import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { isActionFailedError, useSafeAction } from "@/lib/safe-action/client";
+import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 
 /**
  * Finalizes the poll on a date already picked: a summary of what the event
@@ -81,6 +92,59 @@ export function FinalizeDialog({
         />
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Warns the poll's owner about a conflict in their calendars. It never blocks.
+ */
+function ConflictAlert({
+  option,
+}: {
+  option: { startTime: Date; duration: number };
+}) {
+  const poll = usePoll();
+  const { user } = useUser();
+  const { viewerTimeZone } = usePollTimeZone();
+  // The zones finalizing uses. The dialog's own date time config has the zone
+  // the poll is shown in, which is UTC when its times float.
+  const ownerTimeZone =
+    user?.timeZone ?? viewerTimeZone ?? getBrowserTimeZone();
+  const period = getOptionPeriod({
+    startTime: option.startTime,
+    duration: option.duration,
+    timeZone:
+      option.duration > 0
+        ? getEventTimeZone({ ...poll, ownerTimeZone })
+        : poll.timeZone,
+    viewerTimeZone: ownerTimeZone,
+  });
+  const { busyTimes, problem } = useBusyTimes(period);
+
+  return (
+    <>
+      {isBusyDuring(busyTimes, period) ? (
+        <Alert variant="warning">
+          <AlertTriangleIcon />
+          <AlertDescription>
+            {option.duration === 0 ? (
+              <Trans
+                ns="app"
+                i18nKey="finalizeConflictAllDay"
+                defaults="Your calendar shows that you're busy on this date"
+              />
+            ) : (
+              <Trans
+                ns="app"
+                i18nKey="finalizeConflict"
+                defaults="Your calendar shows that you're busy at this time"
+              />
+            )}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {problem ? <BusyTimesProblemAlert problem={problem} /> : null}
+    </>
   );
 }
 
@@ -269,6 +333,9 @@ function FinalizeContent({
         <div className="rounded-xl border border-card-border bg-card p-4">
           <SummaryStep option={option} showPendingLink />
         </div>
+        {/* The event is the owner's, whoever finalizes, and only they may see
+            when they are busy. */}
+        {calendar.isOwner ? <ConflictAlert option={option} /> : null}
       </div>
       {showCalendarSelect ? (
         <div className="flex flex-col gap-3">

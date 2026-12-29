@@ -48,10 +48,11 @@ import {
 import { formatEventDateTime } from "@/features/scheduled-event/utils";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
+import { anchorFloatingTime } from "@/lib/datetime/wall-time";
 import type { Database, DatabaseError } from "@/lib/effect/db";
 import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
 import { track } from "@/lib/posthog";
-import { anchorFloatingTime, createIcsEvent } from "@/lib/utils/ics";
+import { createIcsEvent } from "@/lib/utils/ics";
 
 type ConferencingFailureCode =
   | "CONFERENCING_NOT_CONNECTED"

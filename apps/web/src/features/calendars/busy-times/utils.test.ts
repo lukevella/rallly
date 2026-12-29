@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeBusyTimes } from "./utils";
+import { isBusyDuring, mergeBusyTimes } from "./utils";
 
 const at = (time: string) => new Date(`2026-07-01T${time}:00Z`);
 const busy = (start: string, end: string) => ({
@@ -28,5 +28,20 @@ describe("mergeBusyTimes", () => {
     expect(
       mergeBusyTimes([busy("13:00", "14:00"), busy("09:00", "10:00")]),
     ).toEqual([busy("09:00", "10:00"), busy("13:00", "14:00")]);
+  });
+});
+
+describe("isBusyDuring", () => {
+  const period = busy("10:00", "11:00");
+
+  it("finds a time that overlaps the period", () => {
+    expect(isBusyDuring([busy("10:30", "12:00")], period)).toBe(true);
+    expect(isBusyDuring([busy("09:00", "12:00")], period)).toBe(true);
+  });
+
+  it("ignores times that only touch the period", () => {
+    expect(
+      isBusyDuring([busy("09:00", "10:00"), busy("11:00", "12:00")], period),
+    ).toBe(false);
   });
 });
