@@ -6,6 +6,7 @@ import { getSpaceSubscription } from "@/features/billing/data";
 import { applyBillingChange } from "@/features/billing/mutations";
 import { StripeClient } from "@/features/billing/service";
 import { handleStripeWebhookEvent } from "@/features/billing/webhook/mutations";
+import { LicenseManager } from "@/features/licensing/service";
 import { Database } from "@/lib/effect/db";
 import { createUserInDb } from "./test-utils";
 
@@ -94,6 +95,8 @@ function handle(
           }),
         ),
       ),
+      // Subscription events never reach it.
+      Effect.provide(LicenseManager.layer),
       Effect.provide(Database.layer(() => prisma)),
     ),
   );

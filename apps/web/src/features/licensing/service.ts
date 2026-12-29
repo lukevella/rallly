@@ -1,6 +1,8 @@
 import "server-only";
 
 import { createLogger } from "@rallly/logger";
+import { Context, Data, Effect, Layer } from "effect";
+import type * as z from "zod";
 import { env } from "@/env";
 import type {
   CreateLicenseInput,
@@ -10,11 +12,49 @@ import {
   createLicenseResponseSchema,
   validateLicenseKeyResponseSchema,
 } from "@/features/licensing/schema";
-import { AppError } from "@/lib/errors/app-error";
 
 const logger = createLogger("licensing/manager");
 
 const REQUEST_TIMEOUT_MS = 30_000;
+
+/**
+ * Where the licensing API is and the token that creates licenses. Self-hosted
+ * instances have no token. Tests provide a value instead of mutating the
+ * environment.
+ */
+export const LicenseApiConfig = Context.Reference<{
+  apiUrl: string;
+  authToken?: string;
+}>("rallly/licensing/LicenseApiConfig", {
+  defaultValue: () => ({
+    apiUrl:
+      env.LICENSE_API_URL ?? "https://licensing.rallly.co/api/licensing/v1",
+    authToken: env.LICENSE_API_AUTH_TOKEN,
+  }),
+});
+
+/**
+ * The request never got an answer. `message` tells the operator of a
+ * self-hosted instance which part to look at; `cause` is the fetch error.
+ */
+export class LicenseApiUnreachableError extends Data.TaggedError(
+  "LicenseApiUnreachableError",
+)<{
+  reason: "timeout" | "tls" | "network";
+  code: string;
+  message: string;
+  cause: unknown;
+}> {}
+
+/** The API answered with an error status; `cause` is the response body. */
+export class LicenseApiResponseError extends Data.TaggedError(
+  "LicenseApiResponseError",
+)<{ message: string; cause: unknown }> {}
+
+/** No license was created; `cause` is the original error. */
+export class LicenseCreationError extends Data.TaggedError(
+  "LicenseCreationError",
+)<{ cause: unknown }> {}
 
 /**
  * TLS failures reach us as `TypeError: fetch failed` with the real reason on
@@ -63,94 +103,133 @@ function describeFetchFailure(error: unknown) {
   return null;
 }
 
-export class LicenseManager {
-  apiUrl: string;
-  authToken?: string;
-
-  constructor({
-    apiUrl = "https://licensing.rallly.co/api/licensing/v1",
-    authToken,
-  }: {
-    apiUrl?: string;
-    authToken?: string;
-  }) {
-    this.apiUrl = apiUrl;
-    this.authToken = authToken;
-  }
-  async createLicense(input: CreateLicenseInput) {
-    if (!this.authToken) {
-      throw new Error("Licensing API auth token is not configured.");
-    }
-
-    const res = await fetch(`${this.apiUrl}/licenses`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${this.authToken}`,
-      },
-      body: JSON.stringify(input),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-
-    if (!res.ok) {
-      throw new Error("Failed to create license.");
-    }
-    return createLicenseResponseSchema.parse(await res.json());
-  }
-  async validateLicenseKey(input: ValidateLicenseInputKeySchema) {
-    let res: Response;
-    try {
-      res = await fetch(`${this.apiUrl}/licenses/actions/validate-key`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(input),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
-    } catch (error) {
-      // A thrown fetch never reaches the !res.ok branch below, so without this
-      // the request failed with nothing logged at all and the operator saw a
-      // bare "internal server error".
-      const failure = describeFetchFailure(error);
-
-      if (!failure) {
-        throw error;
-      }
-
-      logger.error(
-        { reason: failure.reason, code: failure.code, apiUrl: this.apiUrl },
-        failure.message,
-      );
-
-      throw new AppError({
-        code: "INTERNAL_SERVER_ERROR",
-        cause: error,
-        message: failure.message,
-      });
-    }
-
-    if (!res.ok) {
-      const text = await res.text();
-      let data: unknown = text;
-      try {
-        data = JSON.parse(text);
-      } catch {
-        // Non-JSON error response (e.g. HTML from a proxy) — keep raw text
-      }
-      logger.error({ data }, "License validation failed");
-      throw new AppError({
-        code: "INTERNAL_SERVER_ERROR",
-        cause: data,
-        message: "Failed to validate license",
-      });
-    }
-
-    return validateLicenseKeyResponseSchema.parse(await res.json());
-  }
+/**
+ * The signal keeps its own `TimeoutError` instead of using `Effect.timeout`, so
+ * the limit also covers reading the body and callers see the fetch error.
+ */
+function postJson({
+  url,
+  headers,
+  body,
+  signal,
+}: {
+  url: string;
+  headers?: Record<string, string>;
+  body: unknown;
+  signal: AbortSignal;
+}) {
+  return fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify(body),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
+  });
 }
 
-export const licenseManager = new LicenseManager({
-  apiUrl: env.LICENSE_API_URL,
-  authToken: env.LICENSE_API_AUTH_TOKEN,
-});
+/** Creates licenses and validates license keys through the licensing API. */
+export class LicenseManager extends Context.Service<
+  LicenseManager,
+  {
+    createLicense(
+      input: CreateLicenseInput,
+    ): Effect.Effect<
+      z.infer<typeof createLicenseResponseSchema>,
+      LicenseCreationError
+    >;
+    /**
+     * A fault that is neither the connection nor an error status (a malformed
+     * API URL, a response that does not parse) is a defect carrying the
+     * original error.
+     */
+    validateLicenseKey(
+      input: ValidateLicenseInputKeySchema,
+    ): Effect.Effect<
+      z.infer<typeof validateLicenseKeyResponseSchema>,
+      LicenseApiUnreachableError | LicenseApiResponseError
+    >;
+  }
+>()("rallly/licensing/LicenseManager") {
+  static readonly layer = Layer.succeed(
+    LicenseManager,
+    LicenseManager.of({
+      createLicense: Effect.fn("LicenseManager.createLicense")(
+        function* (input) {
+          const { apiUrl, authToken } = yield* LicenseApiConfig;
+
+          return yield* Effect.tryPromise({
+            try: async (signal) => {
+              // Checked per call: self-hosted instances build this layer too.
+              if (!authToken) {
+                throw new Error("Licensing API auth token is not configured.");
+              }
+
+              const res = await postJson({
+                url: `${apiUrl}/licenses`,
+                headers: { Authorization: `Bearer ${authToken}` },
+                body: input,
+                signal,
+              });
+
+              if (!res.ok) {
+                throw new Error("Failed to create license.");
+              }
+              return createLicenseResponseSchema.parse(await res.json());
+            },
+            catch: (cause) => new LicenseCreationError({ cause }),
+          });
+        },
+      ),
+
+      validateLicenseKey: Effect.fn("LicenseManager.validateLicenseKey")(
+        function* (input) {
+          const { apiUrl } = yield* LicenseApiConfig;
+
+          const res = yield* Effect.tryPromise({
+            try: (signal) =>
+              postJson({
+                url: `${apiUrl}/licenses/actions/validate-key`,
+                body: input,
+                signal,
+              }),
+            catch: (error) => error,
+          }).pipe(
+            Effect.catch((error) => {
+              const failure = describeFetchFailure(error);
+
+              if (!failure) {
+                return Effect.die(error);
+              }
+
+              logger.error(
+                { reason: failure.reason, code: failure.code, apiUrl },
+                failure.message,
+              );
+              return Effect.fail(
+                new LicenseApiUnreachableError({ ...failure, cause: error }),
+              );
+            }),
+          );
+
+          if (!res.ok) {
+            const text = yield* Effect.promise(() => res.text());
+            let data: unknown = text;
+            try {
+              data = JSON.parse(text);
+            } catch {
+              // Non-JSON error response (e.g. HTML from a proxy) — keep raw text
+            }
+            logger.error({ data }, "License validation failed");
+            return yield* new LicenseApiResponseError({
+              message: "Failed to validate license",
+              cause: data,
+            });
+          }
+
+          return yield* Effect.promise(async () =>
+            validateLicenseKeyResponseSchema.parse(await res.json()),
+          );
+        },
+      ),
+    }),
+  );
+}

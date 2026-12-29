@@ -1,10 +1,11 @@
 import type { Stripe } from "@rallly/billing";
 import * as Sentry from "@sentry/nextjs";
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getStripe, StripeClient } from "@/features/billing/service";
 import { handleStripeWebhookEvent } from "@/features/billing/webhook/mutations";
+import { LicenseManager } from "@/features/licensing/service";
 import { isSelfHosted } from "@/lib/constants";
 import { runEffect } from "@/lib/effect/run";
 import { withPostHog } from "@/lib/posthog";
@@ -44,7 +45,9 @@ const handler = async (request: NextRequest) => {
   try {
     const result = await runEffect(
       handleStripeWebhookEvent(event).pipe(
-        Effect.provide(StripeClient.layer),
+        Effect.provide(
+          Layer.mergeAll(StripeClient.layer, LicenseManager.layer),
+        ),
         // An event the handler cannot process takes the same path as any
         // other failure: a non-2xx so Stripe retries it.
         Effect.catchTag("StripeWebhookEventError", (error) =>
