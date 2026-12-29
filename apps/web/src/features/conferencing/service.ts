@@ -2,15 +2,16 @@ import "server-only";
 
 import { meet as googleMeet } from "@googleapis/meet";
 import { createLogger } from "@rallly/logger";
-import { Effect } from "effect";
+import { Context, Data, Effect, Layer } from "effect";
 import { env } from "@/env";
+import type { CredentialsInfo } from "@/features/credentials/data";
 import { loadCredential } from "@/features/credentials/data";
 import type { GoogleAuthClient } from "@/features/credentials/google/service";
 import { GoogleAuth } from "@/features/credentials/google/service";
 import { updateOAuthCredentialTokens } from "@/features/credentials/mutations";
-import type { OAuthCredentials } from "@/features/credentials/schema";
 import { isAccessTokenFresh } from "@/features/credentials/utils";
-import { runEffect } from "@/lib/effect/run";
+import type { Database, DatabaseError } from "@/lib/effect/db";
+import { fromPrisma } from "@/lib/effect/db";
 import { OAuth2RequestError } from "@/lib/oauth/errors";
 import { MicrosoftOAuthClient } from "@/lib/oauth/providers/microsoft";
 import { WebexOAuthClient } from "@/lib/oauth/providers/webex";
@@ -56,16 +57,221 @@ export function parseGoogleError(error: unknown) {
   };
 }
 
-export type CreateConferencingMeetingResult =
-  | { ok: true; conferencing: Conferencing }
-  | {
-      ok: false;
-      reason:
-        | "not_connected"
-        | "missing_permission"
-        | "cannot_host"
-        | "provider_error";
-    };
+type MeetingDetails = {
+  title: string;
+  start: Date;
+  end: Date;
+  timeZone?: string | null;
+};
+
+/** No meeting was created. What the provider answered is already logged. */
+export class ConferencingMeetingError extends Data.TaggedError(
+  "ConferencingMeetingError",
+)<{
+  provider: ConferencingProvider;
+  reason:
+    | "not_connected"
+    | "missing_permission"
+    | "cannot_host"
+    | "provider_error";
+}> {}
+
+export type TeamsHostCheckResult =
+  | { ok: true }
+  | { ok: false; reason: "refused" | "inconclusive" };
+
+/** Creates meetings in a user's own account at a conferencing provider. */
+export class ConferencingMeetings extends Context.Service<
+  ConferencingMeetings,
+  {
+    /**
+     * Mints a meeting link for a scheduled time. The organizer's own account
+     * hosts the meeting, so the link inherits their provider settings.
+     */
+    create(
+      params: {
+        userId: string;
+        provider: ConferencingProvider;
+      } & MeetingDetails,
+    ): Effect.Effect<
+      Conferencing,
+      ConferencingMeetingError | DatabaseError,
+      Database
+    >;
+    /**
+     * Proves at connect time that the account can host meetings, by creating
+     * one and deleting it again, so a missing Teams license surfaces while the
+     * user is looking at the connection rather than when they finalize a poll.
+     * Graph meetings are never written to a calendar, so the user sees
+     * nothing. Only a refusal blocks the connection; an outage, a timeout or a
+     * throttle must not.
+     */
+    checkTeamsHost(params: {
+      accessToken: string;
+    }): Effect.Effect<TeamsHostCheckResult>;
+    /**
+     * Best effort: the tokens are already deleted locally, and a grant Zoom
+     * still holds is one the user can remove from their own Zoom app list.
+     */
+    revokeZoomToken(params: {
+      credential: CredentialsInfo;
+    }): Effect.Effect<void>;
+  }
+>()("rallly/conferencing/ConferencingMeetings") {
+  static readonly layerNoDeps = Layer.effect(
+    ConferencingMeetings,
+    Effect.gen(function* () {
+      const googleAuth = yield* GoogleAuth;
+      return ConferencingMeetings.of({
+        create: Effect.fn("ConferencingMeetings.create")(function* ({
+          userId,
+          provider,
+          ...details
+        }) {
+          const connection = yield* fromPrisma(() =>
+            getConferencingConnectionForProvider({ userId, provider }),
+          );
+          const credential = connection
+            ? yield* fromPrisma(() => loadCredential(connection.credentialId))
+            : null;
+
+          if (!connection || !credential) {
+            return yield* new ConferencingMeetingError({
+              provider,
+              reason: "not_connected",
+            });
+          }
+
+          // Connections made before the permission was checked at connect time.
+          if (provider === "meet" && !canCreateMeetSpaces(credential.scopes)) {
+            logger.warn(
+              { userId, provider, connectionId: connection.id },
+              "Google account is connected without the Meet permission",
+            );
+            return yield* new ConferencingMeetingError({
+              provider,
+              reason: "missing_permission",
+            });
+          }
+
+          return yield* requestMeeting({
+            googleAuth,
+            provider,
+            credential,
+            details,
+          }).pipe(
+            Effect.mapError(
+              ({ cause }) =>
+                new ConferencingMeetingError({
+                  provider,
+                  reason: logMeetingFailure(cause, {
+                    userId,
+                    provider,
+                    connectionId: connection.id,
+                  }),
+                }),
+            ),
+          );
+        }),
+        checkTeamsHost,
+        revokeZoomToken,
+      });
+    }),
+  );
+
+  static readonly layer = ConferencingMeetings.layerNoDeps.pipe(
+    Layer.provide(GoogleAuth.layer),
+  );
+}
+
+/** A step towards a meeting failed; `cause` is the error as it was thrown. */
+class ProviderRequestError extends Data.TaggedError("ProviderRequestError")<{
+  cause: unknown;
+}> {}
+
+/**
+ * Lifts one provider call. The signal aborts when the Effect is interrupted,
+ * so a caller's timeout cancels the request.
+ */
+const callProvider = <A>(call: (signal: AbortSignal) => Promise<A>) =>
+  Effect.tryPromise({
+    try: call,
+    catch: (cause) => new ProviderRequestError({ cause }),
+  });
+
+// The sign-in and the create are separate Effects, because a timeout does not
+// stop a promise that has started: a slow token refresh would go on to create
+// a meeting nobody waits for.
+const requestMeeting = Effect.fnUntraced(function* ({
+  googleAuth,
+  provider,
+  credential,
+  details,
+}: {
+  googleAuth: GoogleAuth["Service"];
+  provider: ConferencingProvider;
+  credential: CredentialsInfo;
+  details: MeetingDetails;
+}) {
+  if (provider === "meet") {
+    const auth = yield* googleAuth
+      .signIn(credential)
+      .pipe(
+        Effect.mapError(({ cause }) => new ProviderRequestError({ cause })),
+      );
+    return yield* callProvider((signal) => createMeetSpace({ auth, signal }));
+  }
+
+  const accessToken = yield* refreshTokenIfExpired({ provider, credential });
+  const createMeeting = meetingRequests[provider];
+  return yield* callProvider((signal) =>
+    createMeeting({ ...details, accessToken, signal }),
+  );
+});
+
+/** Logs why no meeting was created and says what the caller can tell. */
+function logMeetingFailure(
+  error: unknown,
+  context: {
+    userId: string;
+    provider: ConferencingProvider;
+    connectionId: string;
+  },
+): ConferencingMeetingError["reason"] {
+  const googleError =
+    context.provider === "meet" ? parseGoogleError(error) : null;
+  // The grant is gone (expired after inactivity, password change, revoked
+  // by the user or their admin); only reconnecting brings it back. Google's
+  // own client refreshes the Meet token and throws its own error.
+  if (
+    (error instanceof OAuth2RequestError && error.code === "invalid_grant") ||
+    googleError?.code === "invalid_grant"
+  ) {
+    logger.warn(context, "Conferencing grant is no longer valid");
+    return "not_connected";
+  }
+  if (error instanceof TeamsMeetingRefusedError) {
+    logger.warn(
+      { err: error, ...context },
+      "Microsoft account cannot host Teams meetings",
+    );
+    return "cannot_host";
+  }
+  // `err` is the key pino's default serializer expands; `error` logs as {}.
+  // Sentry's scrubber can blank the whole of `err`, so Google's answer is
+  // also logged in fields of its own.
+  logger.error(
+    {
+      err: error,
+      ...context,
+      providerStatus: googleError?.status,
+      providerCode: googleError?.code,
+      providerReason: googleError?.reason,
+    },
+    "Failed to create conferencing meeting",
+  );
+  return "provider_error";
+}
 
 // Microsoft refused the request itself, which reconnecting does not fix: the
 // account has no Teams license, never opened Teams, or a policy blocks it.
@@ -81,265 +287,103 @@ class TeamsMeetingRefusedError extends Error {
 const TEAMS_ONLINE_MEETINGS_URL =
   "https://graph.microsoft.com/v1.0/me/onlineMeetings";
 
-// Mints a meeting link for a scheduled time. The organizer's own account
-// hosts the meeting, so the link inherits their provider settings.
-export async function createConferencingMeeting({
-  userId,
+type MeetingRequest = MeetingDetails & {
+  accessToken: string;
+  signal: AbortSignal;
+};
+
+function createOAuthClient(
+  provider: Exclude<ConferencingProvider, "meet">,
+  credential: CredentialsInfo,
+) {
+  switch (provider) {
+    case "zoom":
+      if (!env.ZOOM_CLIENT_ID || !env.ZOOM_CLIENT_SECRET) {
+        throw new Error("Zoom is not configured");
+      }
+      return new ZoomOAuthClient({
+        clientId: env.ZOOM_CLIENT_ID,
+        clientSecret: env.ZOOM_CLIENT_SECRET,
+        scopes: credential.scopes,
+      });
+    case "teams":
+      if (!env.MICROSOFT_CLIENT_ID || !env.MICROSOFT_CLIENT_SECRET) {
+        throw new Error("Microsoft is not configured");
+      }
+      return new MicrosoftOAuthClient({
+        tenant: getMicrosoftTeamsAuthority(env.MICROSOFT_TENANT_ID),
+        clientId: env.MICROSOFT_CLIENT_ID,
+        clientSecret: env.MICROSOFT_CLIENT_SECRET,
+        scopes: MICROSOFT_TEAMS_SCOPES,
+      });
+    case "webex":
+      if (!env.WEBEX_CLIENT_ID || !env.WEBEX_CLIENT_SECRET) {
+        throw new Error("Webex is not configured");
+      }
+      return new WebexOAuthClient({
+        clientId: env.WEBEX_CLIENT_ID,
+        clientSecret: env.WEBEX_CLIENT_SECRET,
+        scopes: WEBEX_SCOPES,
+      });
+  }
+}
+
+/**
+ * Zoom and Microsoft return a new refresh token on every refresh, and Zoom's
+ * old one is dead at once. The new pair is saved before anything else can
+ * fail, and an interruption can't fall between the refresh and the save.
+ */
+const refreshTokenIfExpired = Effect.fnUntraced(function* ({
   provider,
-  title,
-  start,
-  end,
-  timeZone,
-}: {
-  userId: string;
-  provider: ConferencingProvider;
-  title: string;
-  start: Date;
-  end: Date;
-  timeZone?: string | null;
-}): Promise<CreateConferencingMeetingResult> {
-  const connection = await getConferencingConnectionForProvider({
-    userId,
-    provider,
-  });
-
-  if (!connection) {
-    return { ok: false, reason: "not_connected" };
-  }
-
-  const credential = await loadCredential(connection.credentialId);
-
-  if (!credential) {
-    return { ok: false, reason: "not_connected" };
-  }
-
-  try {
-    switch (provider) {
-      case "zoom": {
-        const secret = await refreshZoomTokenIfExpired({ credential });
-        const conferencing = await createZoomMeeting({
-          accessToken: secret.accessToken,
-          title,
-          start,
-          end,
-          timeZone,
-        });
-        return { ok: true, conferencing };
-      }
-      case "meet": {
-        // Connections made before the permission was checked at connect time.
-        if (!canCreateMeetSpaces(credential.scopes)) {
-          logger.warn(
-            { userId, provider, connectionId: connection.id },
-            "Google account is connected without the Meet permission",
-          );
-          return { ok: false, reason: "missing_permission" };
-        }
-        const conferencing = await createMeetSpace(
-          await signInToGoogle(credential),
-        );
-        return { ok: true, conferencing };
-      }
-      case "teams": {
-        const secret = await refreshMicrosoftTokenIfExpired({ credential });
-        const conferencing = await createTeamsMeeting({
-          accessToken: secret.accessToken,
-          title,
-          start,
-          end,
-        });
-        return { ok: true, conferencing };
-      }
-      case "webex": {
-        const secret = await refreshWebexTokenIfExpired({ credential });
-        const conferencing = await createWebexMeeting({
-          accessToken: secret.accessToken,
-          title,
-          start,
-          end,
-          timeZone,
-        });
-        return { ok: true, conferencing };
-      }
-    }
-  } catch (error) {
-    const googleError = provider === "meet" ? parseGoogleError(error) : null;
-    // The grant is gone (expired after inactivity, password change, revoked
-    // by the user or their admin); only reconnecting brings it back. Google's
-    // own client refreshes the Meet token and throws its own error.
-    if (
-      (error instanceof OAuth2RequestError && error.code === "invalid_grant") ||
-      googleError?.code === "invalid_grant"
-    ) {
-      logger.warn(
-        { userId, provider, connectionId: connection.id },
-        "Conferencing grant is no longer valid",
-      );
-      return { ok: false, reason: "not_connected" };
-    }
-    if (error instanceof TeamsMeetingRefusedError) {
-      logger.warn(
-        { err: error, userId, provider, connectionId: connection.id },
-        "Microsoft account cannot host Teams meetings",
-      );
-      return { ok: false, reason: "cannot_host" };
-    }
-    // `err` is the key pino's default serializer expands; `error` logs as {}.
-    // Sentry's scrubber can blank the whole of `err`, so Google's answer is
-    // also logged in fields of its own.
-    logger.error(
-      {
-        err: error,
-        userId,
-        provider,
-        connectionId: connection.id,
-        providerStatus: googleError?.status,
-        providerCode: googleError?.code,
-        providerReason: googleError?.reason,
-      },
-      "Failed to create conferencing meeting",
-    );
-    return { ok: false, reason: "provider_error" };
-  }
-}
-
-type StoredCredential = NonNullable<Awaited<ReturnType<typeof loadCredential>>>;
-
-async function refreshZoomTokenIfExpired({
   credential,
 }: {
-  credential: StoredCredential;
-}): Promise<OAuthCredentials> {
-  if (isAccessTokenFresh(credential) || !credential.secret.refreshToken) {
-    return credential.secret;
-  }
-
-  if (!env.ZOOM_CLIENT_ID || !env.ZOOM_CLIENT_SECRET) {
-    throw new Error("Zoom is not configured");
-  }
-
-  const client = new ZoomOAuthClient({
-    clientId: env.ZOOM_CLIENT_ID,
-    clientSecret: env.ZOOM_CLIENT_SECRET,
-    scopes: credential.scopes,
-  });
-
-  const tokens = await client.refreshAccessToken(
-    credential.secret.refreshToken,
-  );
-
-  // Zoom rotates the refresh token on every refresh; the old one is dead,
-  // so the new pair is persisted before anything else can fail.
-  await runEffect(updateOAuthCredentialTokens({ id: credential.id, tokens }));
-
-  return {
-    accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-    expiresAt: tokens.expiresAt?.toISOString(),
-    scopes: tokens.scopes,
-  };
-}
-
-async function refreshMicrosoftTokenIfExpired({
-  credential,
-}: {
-  credential: StoredCredential;
-}): Promise<OAuthCredentials> {
-  if (isAccessTokenFresh(credential) || !credential.secret.refreshToken) {
-    return credential.secret;
-  }
-
-  if (!env.MICROSOFT_CLIENT_ID || !env.MICROSOFT_CLIENT_SECRET) {
-    throw new Error("Microsoft is not configured");
-  }
-
-  const client = new MicrosoftOAuthClient({
-    tenant: getMicrosoftTeamsAuthority(env.MICROSOFT_TENANT_ID),
-    clientId: env.MICROSOFT_CLIENT_ID,
-    clientSecret: env.MICROSOFT_CLIENT_SECRET,
-    scopes: MICROSOFT_TEAMS_SCOPES,
-  });
-
-  const tokens = await client.refreshAccessToken(
-    credential.secret.refreshToken,
-  );
-
-  // Every refresh returns a new refresh token; persist it before the meeting
-  // call so a failure there does not leave the stored one behind.
-  await runEffect(updateOAuthCredentialTokens({ id: credential.id, tokens }));
-
-  return {
-    accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-    expiresAt: tokens.expiresAt?.toISOString(),
-    scopes: tokens.scopes,
-  };
-}
-
-async function refreshWebexTokenIfExpired({
-  credential,
-}: {
-  credential: StoredCredential;
-}): Promise<OAuthCredentials> {
-  if (isAccessTokenFresh(credential) || !credential.secret.refreshToken) {
-    return credential.secret;
-  }
-
-  if (!env.WEBEX_CLIENT_ID || !env.WEBEX_CLIENT_SECRET) {
-    throw new Error("Webex is not configured");
-  }
-
-  const client = new WebexOAuthClient({
-    clientId: env.WEBEX_CLIENT_ID,
-    clientSecret: env.WEBEX_CLIENT_SECRET,
-    scopes: WEBEX_SCOPES,
-  });
-
-  const tokens = await client.refreshAccessToken(
-    credential.secret.refreshToken,
-  );
-
-  await runEffect(updateOAuthCredentialTokens({ id: credential.id, tokens }));
-
-  return {
-    accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-    expiresAt: tokens.expiresAt?.toISOString(),
-    scopes: tokens.scopes,
-  };
-}
-
-// Best effort: the tokens are already deleted locally, and a grant Zoom still
-// holds is one the user can remove from their own Zoom app list.
-export async function revokeZoomToken({
-  credential,
-}: {
-  credential: StoredCredential;
+  provider: Exclude<ConferencingProvider, "meet">;
+  credential: CredentialsInfo;
 }) {
-  const { secret } = credential;
-  if (!env.ZOOM_CLIENT_ID || !env.ZOOM_CLIENT_SECRET) {
-    return;
+  const { accessToken, refreshToken } = credential.secret;
+  if (isAccessTokenFresh(credential) || !refreshToken) {
+    return accessToken;
   }
 
-  const client = new ZoomOAuthClient({
-    clientId: env.ZOOM_CLIENT_ID,
-    clientSecret: env.ZOOM_CLIENT_SECRET,
-    scopes: secret.scopes,
-  });
+  const tokens = yield* callProvider(async () =>
+    createOAuthClient(provider, credential).refreshAccessToken(refreshToken),
+  );
+  yield* updateOAuthCredentialTokens({ id: credential.id, tokens }).pipe(
+    Effect.mapError(({ cause }) => new ProviderRequestError({ cause })),
+  );
 
-  try {
+  return tokens.accessToken;
+}, Effect.uninterruptible);
+
+const revokeZoomToken = Effect.fn("ConferencingMeetings.revokeZoomToken")(
+  function* ({ credential }: { credential: CredentialsInfo }) {
+    const { secret } = credential;
+    if (!env.ZOOM_CLIENT_ID || !env.ZOOM_CLIENT_SECRET) {
+      return;
+    }
+
+    const client = new ZoomOAuthClient({
+      clientId: env.ZOOM_CLIENT_ID,
+      clientSecret: env.ZOOM_CLIENT_SECRET,
+      scopes: secret.scopes,
+    });
+
     // Zoom rejects an expired access token, and they only live an hour, so
     // one that is stale, close to expiry or of unknown age is exchanged in
-    // memory first, with the same margin refreshZoomTokenIfExpired uses.
-    const accessToken =
-      !isAccessTokenFresh(credential) && secret.refreshToken
-        ? (await client.refreshAccessToken(secret.refreshToken)).accessToken
-        : secret.accessToken;
-    await client.revokeToken(accessToken);
-  } catch (error) {
-    logger.warn({ err: error }, "Failed to revoke Zoom token");
-  }
-}
+    // memory first, with the same margin refreshTokenIfExpired uses.
+    const { refreshToken } = secret;
+    const { accessToken } =
+      !isAccessTokenFresh(credential) && refreshToken
+        ? yield* callProvider(() => client.refreshAccessToken(refreshToken))
+        : secret;
+    yield* callProvider(() => client.revokeToken(accessToken));
+  },
+  Effect.catchTag("ProviderRequestError", ({ cause }) =>
+    Effect.sync(() =>
+      logger.warn({ err: cause }, "Failed to revoke Zoom token"),
+    ),
+  ),
+);
 
 async function createZoomMeeting({
   accessToken,
@@ -347,19 +391,15 @@ async function createZoomMeeting({
   start,
   end,
   timeZone,
-}: {
-  accessToken: string;
-  title: string;
-  start: Date;
-  end: Date;
-  timeZone?: string | null;
-}): Promise<Conferencing> {
+  signal,
+}: MeetingRequest): Promise<Conferencing> {
   const durationMinutes = Math.max(
     1,
     Math.round((end.getTime() - start.getTime()) / 60_000),
   );
   const res = await fetch("https://api.zoom.us/v2/users/me/meetings", {
     method: "POST",
+    signal,
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
@@ -391,17 +431,12 @@ async function createWebexMeeting({
   start,
   end,
   timeZone,
-}: {
-  accessToken: string;
-  title: string;
-  start: Date;
-  end: Date;
-  timeZone?: string | null;
-}): Promise<Conferencing> {
+  signal,
+}: MeetingRequest): Promise<Conferencing> {
   const window = getWebexMeetingWindow({ start, end, now: new Date() });
   const res = await fetch("https://webexapis.com/v1/meetings", {
     method: "POST",
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
@@ -433,14 +468,11 @@ async function createTeamsMeeting({
   title,
   start,
   end,
-}: {
-  accessToken: string;
-  title: string;
-  start: Date;
-  end: Date;
-}): Promise<Conferencing> {
+  signal,
+}: MeetingRequest): Promise<Conferencing> {
   const res = await fetch(TEAMS_ONLINE_MEETINGS_URL, {
     method: "POST",
+    signal,
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
@@ -468,123 +500,135 @@ async function createTeamsMeeting({
   );
 }
 
-export type TeamsHostCheckResult =
-  | { ok: true }
-  | { ok: false; reason: "refused" | "inconclusive" };
+const meetingRequests = {
+  zoom: createZoomMeeting,
+  teams: createTeamsMeeting,
+  webex: createWebexMeeting,
+};
 
 // The check runs inside the OAuth callback, so a request Microsoft never
 // answers must not hold the connection open.
 const TEAMS_CHECK_CREATE_TIMEOUT_MS = 10_000;
 const TEAMS_CHECK_DELETE_TIMEOUT_MS = 5_000;
 
-// Proves at connect time that the account can host meetings, by creating one
-// and deleting it again, so a missing Teams license surfaces while the user
-// is looking at the connection rather than when they finalize a poll. Graph
-// meetings are never written to a calendar, so the user sees nothing. Only a
-// refusal blocks the connection; an outage, a timeout or a throttle must not.
-export async function checkTeamsCanHostMeetings({
-  accessToken,
-}: {
-  accessToken: string;
-}): Promise<TeamsHostCheckResult> {
-  const headers = {
-    Authorization: `Bearer ${accessToken}`,
-    "Content-Type": "application/json",
-  };
+const checkTeamsHost = Effect.fn("ConferencingMeetings.checkTeamsHost")(
+  function* ({ accessToken }: { accessToken: string }) {
+    const headers = {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    };
 
-  let meetingId: string;
-  try {
-    const start = new Date(Date.now() + 60 * 60_000);
-    const end = new Date(start.getTime() + 30 * 60_000);
-    const res = await fetch(TEAMS_ONLINE_MEETINGS_URL, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        subject: "Rallly connection check",
-        startDateTime: start.toISOString(),
-        endDateTime: end.toISOString(),
-      }),
-      signal: AbortSignal.timeout(TEAMS_CHECK_CREATE_TIMEOUT_MS),
-    });
-
-    if (!res.ok) {
-      // The status alone decides; the body is only read for the log, and a
-      // read that fails must not turn a refusal into an inconclusive check.
-      const refused = isTeamsMeetingRefusal(res.status);
-      const body = await res.text().catch(() => undefined);
-      logger.warn(
-        { status: res.status, body, refused },
-        "Teams connection check did not create a meeting",
-      );
-      return { ok: false, reason: refused ? "refused" : "inconclusive" };
+    const created = yield* callProvider((signal) =>
+      createTeamsCheckMeeting({ headers, signal }),
+    );
+    if (!created.ok) {
+      return created;
     }
 
-    meetingId = teamsMeetingProbeResponseSchema.parse(await res.json()).id;
-  } catch (error) {
-    logger.warn({ err: error }, "Teams connection check failed to run");
-    return { ok: false, reason: "inconclusive" };
+    // The account has proven it can host. Whether the test meeting could be
+    // removed is a separate matter and never changes that answer.
+    yield* deleteTeamsCheckMeeting({ meetingId: created.meetingId, headers });
+    return { ok: true as const };
+  },
+  Effect.catchTag("ProviderRequestError", ({ cause }) =>
+    Effect.sync((): TeamsHostCheckResult => {
+      logger.warn({ err: cause }, "Teams connection check failed to run");
+      return { ok: false, reason: "inconclusive" };
+    }),
+  ),
+);
+
+async function createTeamsCheckMeeting({
+  headers,
+  signal,
+}: {
+  headers: Record<string, string>;
+  signal: AbortSignal;
+}) {
+  const start = new Date(Date.now() + 60 * 60_000);
+  const end = new Date(start.getTime() + 30 * 60_000);
+  const res = await fetch(TEAMS_ONLINE_MEETINGS_URL, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      subject: "Rallly connection check",
+      startDateTime: start.toISOString(),
+      endDateTime: end.toISOString(),
+    }),
+    signal: AbortSignal.any([
+      signal,
+      AbortSignal.timeout(TEAMS_CHECK_CREATE_TIMEOUT_MS),
+    ]),
+  });
+
+  if (!res.ok) {
+    // The status alone decides; the body is only read for the log, and a
+    // read that fails must not turn a refusal into an inconclusive check.
+    const refused = isTeamsMeetingRefusal(res.status);
+    const body = await res.text().catch(() => undefined);
+    logger.warn(
+      { status: res.status, body, refused },
+      "Teams connection check did not create a meeting",
+    );
+    return {
+      ok: false as const,
+      reason: refused ? ("refused" as const) : ("inconclusive" as const),
+    };
   }
 
-  // The account has proven it can host. Whether the test meeting could be
-  // removed is a separate matter and never changes that answer.
-  await deleteTeamsCheckMeeting({ meetingId, headers });
-  return { ok: true };
+  const { id } = teamsMeetingProbeResponseSchema.parse(await res.json());
+  return { ok: true as const, meetingId: id };
 }
 
 // Tried twice, since a failure here is usually transient. A meeting that
 // stays behind is on no calendar and expires on Microsoft's side; its id is
 // logged so it can be removed by hand.
-async function deleteTeamsCheckMeeting({
+const deleteTeamsCheckMeeting = ({
   meetingId,
   headers,
 }: {
   meetingId: string;
   headers: Record<string, string>;
-}) {
-  let failure: unknown;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const res = await fetch(
-        `${TEAMS_ONLINE_MEETINGS_URL}/${encodeURIComponent(meetingId)}`,
-        {
-          method: "DELETE",
-          headers,
-          signal: AbortSignal.timeout(TEAMS_CHECK_DELETE_TIMEOUT_MS),
-        },
-      );
-      // Already gone is as good as deleted.
-      if (res.ok || res.status === 404) {
-        return;
-      }
-      failure = new Error(`Delete answered with status ${res.status}`);
-    } catch (error) {
-      failure = error;
+}) =>
+  callProvider(async (signal) => {
+    const res = await fetch(
+      `${TEAMS_ONLINE_MEETINGS_URL}/${encodeURIComponent(meetingId)}`,
+      {
+        method: "DELETE",
+        headers,
+        signal: AbortSignal.any([
+          signal,
+          AbortSignal.timeout(TEAMS_CHECK_DELETE_TIMEOUT_MS),
+        ]),
+      },
+    );
+    // Already gone is as good as deleted.
+    if (!res.ok && res.status !== 404) {
+      throw new Error(`Delete answered with status ${res.status}`);
     }
-  }
-  logger.warn(
-    { err: failure, meetingId },
-    "Teams connection check meeting was left behind",
-  );
-}
-
-/** Rejects with the error of Google's client, which the caller reads. */
-function signInToGoogle(credential: StoredCredential) {
-  return runEffect(
-    Effect.gen(function* () {
-      const googleAuth = yield* GoogleAuth;
-      return yield* googleAuth.signIn(credential);
-    }).pipe(
-      Effect.catchTag("GoogleAuthError", (error) => Effect.die(error.cause)),
-      Effect.provide(GoogleAuth.layer),
+  }).pipe(
+    Effect.retry({ times: 1 }),
+    Effect.catchTag("ProviderRequestError", ({ cause }) =>
+      Effect.sync(() =>
+        logger.warn(
+          { err: cause, meetingId },
+          "Teams connection check meeting was left behind",
+        ),
+      ),
     ),
   );
-}
 
-async function createMeetSpace(auth: GoogleAuthClient): Promise<Conferencing> {
+async function createMeetSpace({
+  auth,
+  signal,
+}: {
+  auth: GoogleAuthClient;
+  signal: AbortSignal;
+}): Promise<Conferencing> {
   const meet = googleMeet({ version: "v2", auth });
   const { data } = await meet.spaces.create(
     { requestBody: {} },
-    { timeout: 30_000 },
+    { timeout: 30_000, signal },
   );
 
   return meetSpaceToConferencing(meetSpaceResponseSchema.parse(data));

@@ -95,6 +95,11 @@ vi.mock("@/features/calendars/entry/service", async () => {
   return { CalendarEvents: { layer: Layer.empty } };
 });
 
+vi.mock("@/features/conferencing/service", async () => {
+  const { Layer } = await import("effect");
+  return { ConferencingMeetings: { layer: Layer.empty } };
+});
+
 vi.mock("@/features/poll/schedule/mutations", async () => {
   const { Effect } = await import("effect");
   return {

@@ -5,8 +5,9 @@ import { Effect } from "effect";
 import { after } from "next/server";
 import { loadCredential } from "@/features/credentials/data";
 import { batch, fromPrisma, query } from "@/lib/effect/db";
+import { runEffect } from "@/lib/effect/run";
 import type { UserInfo } from "@/lib/oauth/types";
-import { revokeZoomToken } from "./service";
+import { ConferencingMeetings } from "./service";
 
 const logger = createLogger("conferencing/mutations");
 
@@ -98,6 +99,8 @@ const removeConferencingConnection = Effect.fnUntraced(function* ({
   provider: string;
   credentialId: string;
 }) {
+  const meetings = yield* ConferencingMeetings;
+
   // Read before the delete, which takes the tokens needed to revoke the grant.
   // A credential that cannot be read must not block the disconnect.
   const credential =
@@ -130,7 +133,9 @@ const removeConferencingConnection = Effect.fnUntraced(function* ({
 
   if (count > 0 && credential) {
     // The disconnect is done once the rows are gone; Zoom need not answer first.
-    yield* Effect.sync(() => after(() => revokeZoomToken({ credential })));
+    yield* Effect.sync(() =>
+      after(() => runEffect(meetings.revokeZoomToken({ credential }))),
+    );
   }
 });
 

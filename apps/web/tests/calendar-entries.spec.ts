@@ -4,6 +4,7 @@ import { nanoid } from "@rallly/utils/nanoid";
 import { Effect, Layer } from "effect";
 import {
   createCalendarEntry,
+  createCalendarEntryAfterBooking,
   recordCalendarEntry,
   removeCalendarEntry,
   requestCalendarEntryRemoval,
@@ -103,14 +104,18 @@ function run<A, E>(
   calendar: Calendar = calendarThat(),
   {
     allowCreation = () => true,
-  }: { allowCreation?: (email: string) => boolean } = {},
+    client = prisma,
+  }: {
+    allowCreation?: (email: string) => boolean;
+    client?: typeof prisma;
+  } = {},
 ) {
   return Effect.runPromise(
     effect.pipe(
       Effect.provideService(AllowCalendarEventCreation, allowCreation),
       Effect.provide(
         Layer.mergeAll(
-          Database.layer(() => prisma),
+          Database.layer(() => client),
           calendar.layer,
         ),
       ),
@@ -119,7 +124,11 @@ function run<A, E>(
 }
 
 /** A booked event with two guests to invite and one participant left out. */
-async function bookEvent({ floating = false } = {}) {
+async function bookEvent({
+  floating = false,
+  hideAttendees = true,
+  showGuestList = false,
+} = {}) {
   const scheduledEventId = nanoid();
   const invites = ["ada", "grace", "left-out"].map((name) => ({
     uid: nanoid(),
@@ -143,7 +152,7 @@ async function bookEvent({ floating = false } = {}) {
         ? new Date("2027-07-01T10:00:00Z")
         : fromNow({ days: 2, startOfHour: true }),
       timeZone: floating ? null : "Europe/London",
-      hideAttendees: true,
+      hideAttendees,
       invites: { createMany: { data: invites } },
     },
   });
@@ -153,6 +162,7 @@ async function bookEvent({ floating = false } = {}) {
         scheduledEventId,
         userId,
         timeZone: "Europe/Malta",
+        showGuestList,
         destination: {
           provider: "google",
           providerAccountId: "account",
@@ -216,6 +226,28 @@ test("Google invites only the guests the host chose, and Rallly emails nobody", 
     await run(createCalendarEntry({ scheduledEventId }), calendar),
   ).toEqual({ status: "none" });
   expect(calendar.created).toHaveLength(1);
+});
+
+test("the guests see each other only when the host chose that", async () => {
+  const calendar = calendarThat();
+  await run(createCalendarEntry(await bookEvent()), calendar);
+  // An event booked before hosts were asked: its attendees were never hidden,
+  // but nobody agreed to share their emails.
+  await run(
+    createCalendarEntry(await bookEvent({ hideAttendees: false })),
+    calendar,
+  );
+  await run(
+    createCalendarEntry(
+      await bookEvent({ hideAttendees: false, showGuestList: true }),
+    ),
+    calendar,
+  );
+  expect(calendar.created.map((event) => event.showGuestList)).toEqual([
+    false,
+    false,
+    true,
+  ]);
 });
 
 test("Rallly sends the invites when access was revoked", async () => {
@@ -552,6 +584,29 @@ test("an event already canceled is not created", async () => {
   const calendar = calendarThat();
   await run(createCalendarEntry({ scheduledEventId }), calendar);
   expect(calendar.created).toHaveLength(0);
+});
+
+test("a booking whose calendar result was not saved is pending, and is finished later", async () => {
+  const { scheduledEventId } = await bookEvent();
+  const failing = prisma.$extends({
+    query: {
+      calendarEntry: {
+        updateMany: () => Promise.reject(new Error("Connection lost")),
+      },
+    },
+  }) as unknown as typeof prisma;
+
+  expect(
+    await run(
+      createCalendarEntryAfterBooking({ scheduledEventId }),
+      calendarThat(),
+      { client: failing },
+    ),
+  ).toEqual({ status: "pending" });
+  expect(await getEntry(scheduledEventId)).toMatchObject({ status: "pending" });
+
+  await run(createCalendarEntry({ scheduledEventId, isRepeat: true }));
+  expect(await getEntry(scheduledEventId)).toMatchObject({ status: "created" });
 });
 
 test("the scheduled run finishes a booking whose server stopped", async () => {

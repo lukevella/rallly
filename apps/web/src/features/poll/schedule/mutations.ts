@@ -21,10 +21,10 @@ import type { CalendarEvents } from "@/features/calendars/entry/service";
 import { parsePollConferencing } from "@/features/conferencing/data";
 import type {
   Conferencing,
-  ConferencingProvider,
   PollConferencing,
 } from "@/features/conferencing/schema";
-import { createConferencingMeeting } from "@/features/conferencing/service";
+import type { ConferencingMeetingError } from "@/features/conferencing/service";
+import { ConferencingMeetings } from "@/features/conferencing/service";
 import {
   conferencingProviderLabels,
   getConferencingUri,
@@ -66,13 +66,9 @@ const conferencingFailureCodes = {
   provider_error: "CONFERENCING_FAILED",
 } as const;
 
-async function mintConferencing({
-  userId,
+const mintConferencing = Effect.fnUntraced(function* ({
   conferencing,
-  title,
-  start,
-  end,
-  timeZone,
+  ...meeting
 }: {
   userId: string;
   conferencing: PollConferencing | null;
@@ -80,48 +76,26 @@ async function mintConferencing({
   start: Date;
   end: Date;
   timeZone: string | null | undefined;
-}): Promise<
-  | { ok: true; conferencing: Conferencing | null }
-  | {
-      ok: false;
-      provider: Exclude<ConferencingProvider, "custom">;
-      reason: keyof typeof conferencingFailureCodes;
-    }
-> {
+}) {
   if (!conferencing) {
-    return { ok: true, conferencing: null };
+    return null;
   }
 
   // A pasted link is already the stored shape; nothing to mint. A call named
   // without a link has nothing the event can carry.
   if (conferencing.provider === "custom") {
-    return {
-      ok: true,
-      conferencing: conferencing.uri
-        ? {
-            provider: "custom",
-            uri: conferencing.uri,
-            label: conferencing.label,
-          }
-        : null,
-    };
+    const { uri, label } = conferencing;
+    return uri
+      ? ({ provider: "custom", uri, label } satisfies Conferencing)
+      : null;
   }
 
-  const result = await createConferencingMeeting({
-    userId,
+  const meetings = yield* ConferencingMeetings;
+  return yield* meetings.create({
+    ...meeting,
     provider: conferencing.provider,
-    title,
-    start,
-    end,
-    timeZone,
   });
-
-  if (result.ok) {
-    return { ok: true, conferencing: result.conferencing };
-  }
-
-  return { ok: false, provider: conferencing.provider, reason: result.reason };
-}
+});
 
 const participantSelect = {
   id: true,
@@ -237,15 +211,6 @@ function buildInvites({
   };
 }
 
-/**
- * The conferencing provider call rejected rather than answering with a
- * refusal. Not an outcome the caller renders: it becomes a defect, so the
- * caller's error handler sees the provider's error as it was thrown.
- */
-class ConferencingRequestError extends Data.TaggedError(
-  "ConferencingRequestError",
-)<{ cause: unknown }> {}
-
 /** Fails the booking's transaction, so nothing it wrote is kept. */
 class ScheduleRefused extends Data.TaggedError("ScheduleRefused")<{
   reason:
@@ -270,6 +235,14 @@ export type SchedulePollResult =
       /** Selected participants the email budget did not allow. */
       skippedNotifications: number;
       participantCount: number;
+      /**
+       * Whether the event was created in the owner's calendar. When it
+       * failed, Rallly emailed the invites itself. While it is pending, a
+       * scheduled run tries again and the invites wait for it. Null when the
+       * owner has no calendar to create it in, or it was not to be added to
+       * one.
+       */
+      calendarEvent: "created" | "failed" | "pending" | null;
     }
   | {
       ok: false;
@@ -301,6 +274,8 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     optionId,
     userId,
     notify,
+    showGuestList = false,
+    calendarId,
     notifyOrganizer = true,
     spaceId: scopeSpaceId,
     source,
@@ -309,6 +284,13 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     optionId: string;
     userId: string;
     notify: ScheduleNotify;
+    /** Lets the guests see each other. A poll that hides its participants wins. */
+    showGuestList?: boolean;
+    /**
+     * The owner's calendar to add the event to, null for none. Their default
+     * when left out. Ignored unless the owner is the one booking.
+     */
+    calendarId?: string | null;
     /** Whether the organizer gets the "Date booked" email. API callers may opt out. */
     notifyOrganizer?: boolean;
     /** Restricts the poll to a space, for callers whose proof is the space (API keys). */
@@ -316,8 +298,8 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     source: "app" | "api";
   }): Effect.fn.Return<
     SchedulePollResult,
-    DatabaseError | ConferencingRequestError,
-    Database | EmailBudgetStore | CalendarEvents
+    DatabaseError | ConferencingMeetingError,
+    Database | EmailBudgetStore | CalendarEvents | ConferencingMeetings
   > {
     const poll = yield* query((db) =>
       db.poll.findFirst({
@@ -424,9 +406,21 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       pollId: poll.id,
     });
 
-    const calendarDestination = yield* fromPrisma(() =>
-      getCalendarDestination({ userId: host.id }),
+    // Only the owner chooses where the event goes. A booking by anyone else
+    // uses the owner's default, whatever it names.
+    const chosenCalendarId = userId === host.id ? calendarId : undefined;
+    const availableCalendar = yield* fromPrisma(() =>
+      getCalendarDestination({
+        userId: host.id,
+        calendarId: chosenCalendarId ?? undefined,
+      }),
     );
+    const calendarDestination =
+      chosenCalendarId === null ? null : availableCalendar;
+    // Disconnected since the page loaded, say. The booking goes ahead and
+    // Rallly sends the invites, as when the provider refuses the event.
+    const isCalendarUnavailable =
+      typeof chosenCalendarId === "string" && !calendarDestination;
 
     // A floating time is read as the host's wall clock: the meeting and the
     // host's calendar copy must name the same instant, so both are anchored
@@ -448,31 +442,14 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     // call leaves the poll open so the organizer can fix the connection and
     // try again, instead of an event going out without a link. The poll
     // owner's account hosts the meeting, whichever member books it.
-    const minted = yield* Effect.tryPromise({
-      try: () =>
-        mintConferencing({
-          userId: host.id,
-          conferencing: pollConferencing,
-          title: poll.title,
-          start: hostTimes.start,
-          end: hostTimes.end,
-          timeZone: hostTimes.timeZone,
-        }),
-      catch: (cause) => new ConferencingRequestError({ cause }),
+    const conferencing = yield* mintConferencing({
+      userId: host.id,
+      conferencing: pollConferencing,
+      title: poll.title,
+      start: hostTimes.start,
+      end: hostTimes.end,
+      timeZone: hostTimes.timeZone,
     });
-
-    if (!minted.ok) {
-      const label = conferencingProviderLabels[minted.provider];
-      const code = conferencingFailureCodes[minted.reason];
-      return {
-        ok: false,
-        reason: "conferencingFailed",
-        code,
-        message: `${label} meeting could not be created (${code})`,
-      };
-    }
-
-    const { conferencing } = minted;
 
     // The calendar entry carries the join link the same way the event API
     // does: as the location when there is no place, and in the description.
@@ -661,6 +638,13 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
 
         const guestInviteUids = selectedInviteUids.slice(0, budget.allowed);
         const guestInviteUidSet = new Set(guestInviteUids);
+        const canShowGuestList =
+          !locked.hide_participants &&
+          getResultsVisibility({
+            hideScores: locked.hide_scores,
+            resultsVisibility: locked.results_visibility,
+          }) !== "never";
+        const showsGuestList = showGuestList && canShowGuestList;
 
         const event = yield* txQuery((tx) =>
           tx.scheduledEvent.create({
@@ -680,12 +664,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
               spaceId,
               allDay: eventTimes.allDay,
               status: "confirmed",
-              hideAttendees:
-                locked.hide_participants ||
-                getResultsVisibility({
-                  hideScores: locked.hide_scores,
-                  resultsVisibility: locked.results_visibility,
-                }) === "never",
+              hideAttendees: !showsGuestList,
               invites: {
                 createMany: {
                   data: invites.map((invite) => ({
@@ -733,6 +712,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
             scheduledEventId: event.id,
             userId: host.id,
             timeZone: hostTimeZone,
+            showGuestList: showsGuestList,
             destination: calendarDestination,
           });
         } else {
@@ -750,6 +730,10 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
           options,
           notifyParticipantIds,
           budget,
+          guestListAvailable:
+            calendarDestination !== null &&
+            canShowGuestList &&
+            guestInviteUids.length >= 2,
         };
       }),
       // Past Prisma's 5 second default: room for both capped lock waits,
@@ -772,14 +756,21 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       options,
       notifyParticipantIds,
       budget,
+      guestListAvailable,
     } = committed;
 
-    // Waited for, so the host's email can say what happened.
+    // Waited for, so the dialog and the host's email can say what happened.
     const calendarEntry = calendarDestination
       ? yield* createCalendarEntryAfterBooking({
           scheduledEventId: scheduledEvent.id,
         })
       : null;
+
+    const calendarEvent = isCalendarUnavailable
+      ? "failed"
+      : calendarEntry && calendarEntry.status !== "none"
+        ? calendarEntry.status
+        : null;
 
     const attendees = participants.filter((p) =>
       p.votes.some((v) => v.optionId === optionId && v.type !== "no"),
@@ -825,8 +816,8 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
                 ? calendarEntry.guestCount
                 : budget.allowed,
             googleCalendar:
-              calendarEntry && calendarEntry.status !== "none"
-                ? calendarEntry.status
+              calendarEvent === "created" || calendarEvent === "failed"
+                ? calendarEvent
                 : undefined,
             date,
             time,
@@ -853,7 +844,13 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
           ),
           participant_count: participants.length,
           notify_budget_skipped_count: budget.skipped,
-          calendar_event: calendarEntry?.status ?? "not_connected",
+          guest_list_available: guestListAvailable,
+          guest_list_shown: guestListAvailable && !scheduledEvent.hideAttendees,
+          calendar_event: isCalendarUnavailable
+            ? "failed"
+            : availableCalendar && !calendarDestination
+              ? "not_added"
+              : (calendarEntry?.status ?? "not_connected"),
           ...summarizeNotifySelection({
             participants,
             optionId,
@@ -897,11 +894,18 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       notifyParticipantIds,
       skippedNotifications: budget.skipped,
       participantCount: participants.length,
+      calendarEvent,
     };
   },
-  // A rejected provider call is not an outcome the caller renders: rethrown
-  // as itself, as the Promise code threw it.
-  Effect.catchTag("ConferencingRequestError", (error) =>
-    Effect.die(error.cause),
+  Effect.catchTag("ConferencingMeetingError", ({ provider, reason }) =>
+    Effect.sync((): SchedulePollResult => {
+      const code = conferencingFailureCodes[reason];
+      return {
+        ok: false,
+        reason: "conferencingFailed",
+        code,
+        message: `${conferencingProviderLabels[provider]} meeting could not be created (${code})`,
+      };
+    }),
   ),
 );

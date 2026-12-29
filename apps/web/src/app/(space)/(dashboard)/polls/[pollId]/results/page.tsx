@@ -3,6 +3,7 @@ import { loadPollInvites } from "@/features/poll/invite/loaders";
 import {
   loadManagedPoll,
   loadOptionalParticipantContactGroups,
+  loadPollCalendar,
 } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { PollExport } from "../components/poll-export";
@@ -24,13 +25,15 @@ export default async function Page({
   params: Promise<{ pollId: string }>;
 }) {
   const { pollId } = await params;
-  const [data, space, invites, contactGroups, cookieStore] = await Promise.all([
-    loadManagedPoll(pollId),
-    loadActiveSpace(),
-    loadPollInvites(pollId),
-    loadOptionalParticipantContactGroups(pollId),
-    cookies(),
-  ]);
+  const [data, space, invites, contactGroups, calendar, cookieStore] =
+    await Promise.all([
+      loadManagedPoll(pollId),
+      loadActiveSpace(),
+      loadPollInvites(pollId),
+      loadOptionalParticipantContactGroups(pollId),
+      loadPollCalendar(pollId),
+      cookies(),
+    ]);
   const { poll } = data;
 
   // loadManagedPoll admits only effective members of the poll's space, or
@@ -69,6 +72,7 @@ export default async function Page({
         }))}
         contactGroups={contactGroups}
         floating={poll.floating}
+        calendar={calendar}
         canPick={poll.status !== "scheduled"}
         savedView={
           parseResultsView(cookieStore.get(RESULTS_VIEW_COOKIE)?.value) ??

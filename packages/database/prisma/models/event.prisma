@@ -87,6 +87,8 @@ model CalendarEntry {
   providerEventId    String              @map("provider_event_id")
   /// Anchors a floating time, fixed at booking so the event matches the meeting
   timeZone           String?             @map("time_zone")
+  /// The host chose to let the guests see each other's names and emails. Recorded here because an event's `hideAttendees` was off by default before hosts were asked, so it is not consent
+  showGuestList      Boolean             @default(false) @map("show_guest_list")
   /// Where the host opens it. Set once the provider confirmed the event
   url                String?
   status             CalendarEntryStatus @default(pending)

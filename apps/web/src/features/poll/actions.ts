@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { CalendarEvents } from "@/features/calendars/entry/service";
+import { ConferencingMeetings } from "@/features/conferencing/service";
 import { EmailBudgetStore } from "@/features/email-budget/service";
 import { ContentClassifier } from "@/features/moderation/service";
 import { hasPollAdminAccess } from "@/features/poll/data";
@@ -458,7 +459,7 @@ export const bookPollAction = authActionClient
   .metadata({ actionName: "book_poll" })
   .inputSchema(bookPollSchema)
   .action(async ({ ctx, parsedInput }) => {
-    const { pollId, optionId, notify } = parsedInput;
+    const { pollId, optionId, notify, showGuestList, calendarId } = parsedInput;
 
     if (!(await getActiveSpaceForUser(ctx.user.id))) {
       throw new AppError({
@@ -480,10 +481,16 @@ export const bookPollAction = authActionClient
         optionId,
         userId: ctx.user.id,
         notify,
+        showGuestList,
+        calendarId,
         source: "app",
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(EmailBudgetStore.layer, CalendarEvents.layer),
+          Layer.mergeAll(
+            EmailBudgetStore.layer,
+            CalendarEvents.layer,
+            ConferencingMeetings.layer,
+          ),
         ),
       ),
     );
@@ -522,6 +529,7 @@ export const bookPollAction = authActionClient
     return {
       ok: true as const,
       skippedNotifications: result.skippedNotifications,
+      calendarEvent: result.calendarEvent,
     };
   });
 

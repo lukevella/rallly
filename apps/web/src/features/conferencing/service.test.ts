@@ -1,7 +1,33 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkTeamsCanHostMeetings, parseGoogleError } from "./service";
+import { Effect, Layer } from "effect";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CredentialsInfo } from "@/features/credentials/data";
+import {
+  GoogleAuth,
+  GoogleAuthError,
+} from "@/features/credentials/google/service";
+import { Database } from "@/lib/effect/db";
+import type { ConferencingProvider } from "./schema";
+import { ConferencingMeetings, parseGoogleError } from "./service";
+import { GOOGLE_MEET_SCOPE } from "./utils";
 
-vi.mock("@/env", () => ({ env: {} }));
+vi.mock("@/env", () => ({
+  env: {
+    ZOOM_CLIENT_ID: "id",
+    ZOOM_CLIENT_SECRET: "secret",
+    SECRET_PASSWORD: "abcdef1234567890abcdef1234567890",
+  },
+}));
+
+const stored = vi.hoisted(() => ({
+  connection: vi.fn(),
+  credential: vi.fn(),
+}));
+vi.mock("./data", () => ({
+  getConferencingConnectionForProvider: stored.connection,
+}));
+vi.mock("@/features/credentials/data", () => ({
+  loadCredential: stored.credential,
+}));
 
 const meetingsUrl = "https://graph.microsoft.com/v1.0/me/onlineMeetings";
 
@@ -24,18 +50,238 @@ function stubFetch(...outcomes: Array<Response | { rejects: unknown }>) {
   return fetchStub;
 }
 
-describe("checkTeamsCanHostMeetings", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
+const signIn = vi.fn<GoogleAuth["Service"]["signIn"]>();
+const update = vi.fn<(args: unknown) => Promise<unknown>>();
+
+function run<A, E>(
+  use: (
+    meetings: ConferencingMeetings["Service"],
+  ) => Effect.Effect<A, E, Database>,
+) {
+  return Effect.runPromise(
+    ConferencingMeetings.use(use).pipe(
+      Effect.provide(
+        ConferencingMeetings.layerNoDeps.pipe(
+          Layer.provide(Layer.succeed(GoogleAuth, GoogleAuth.of({ signIn }))),
+        ),
+      ),
+      Effect.provide(
+        Database.layer(() => ({ credential: { update } }) as never),
+      ),
+    ),
+  );
+}
+
+const checkTeamsHost = () =>
+  run((meetings) => meetings.checkTeamsHost({ accessToken: "token" }));
+
+const createMeeting = (provider: ConferencingProvider) =>
+  run((meetings) =>
+    meetings
+      .create({
+        userId: "user",
+        provider,
+        title: "Standup",
+        start: new Date("2026-07-01T09:00:00Z"),
+        end: new Date("2026-07-01T09:30:00Z"),
+      })
+      .pipe(
+        Effect.catchTag("ConferencingMeetingError", ({ provider, reason }) =>
+          Effect.succeed({ failed: provider, reason }),
+        ),
+      ),
+  );
+
+function credential({
+  expiresAt,
+  scopes = [],
+}: {
+  expiresAt: Date;
+  scopes?: string[];
+}): CredentialsInfo {
+  return {
+    id: "credential",
+    type: "oauth",
+    provider: "zoom",
+    secret: { accessToken: "current", refreshToken: "refresh", scopes },
+    scopes,
+    expiresAt,
+    updatedAt: new Date(),
+  };
+}
+
+const fresh = () => new Date(Date.now() + 60 * 60_000);
+const expired = () => new Date(Date.now() - 60_000);
+
+beforeEach(() => {
+  stored.connection.mockReset().mockResolvedValue({
+    id: "connection",
+    credentialId: "credential",
+  });
+  stored.credential
+    .mockReset()
+    .mockResolvedValue(credential({ expiresAt: fresh() }));
+  update.mockReset().mockResolvedValue({});
+  signIn.mockReset();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const zoomMeeting = { id: 123, join_url: "https://zoom.us/j/123" };
+const newTokens = {
+  access_token: "new",
+  refresh_token: "rotated",
+  expires_in: 3600,
+};
+
+describe("create", () => {
+  it("creates a meeting with a token that is still fresh", async () => {
+    const fetchStub = stubFetch(respond(201, zoomMeeting));
+
+    expect(await createMeeting("zoom")).toMatchObject({ provider: "zoom" });
+    expect(fetchStub).toHaveBeenCalledTimes(1);
+    expect(fetchStub.mock.calls[0]?.[1]).toMatchObject({
+      headers: { Authorization: "Bearer current" },
+    });
+    expect(update).not.toHaveBeenCalled();
   });
 
+  it("saves refreshed tokens before it creates the meeting", async () => {
+    stored.credential.mockResolvedValue(credential({ expiresAt: expired() }));
+    const fetchStub = stubFetch(
+      respond(200, newTokens),
+      respond(201, zoomMeeting),
+    );
+    let requestsBeforeSave = 0;
+    update.mockImplementation(async () => {
+      requestsBeforeSave = fetchStub.mock.calls.length;
+    });
+
+    expect(await createMeeting("zoom")).toMatchObject({ provider: "zoom" });
+    expect(requestsBeforeSave).toBe(1);
+    expect(fetchStub.mock.calls[1]?.[1]).toMatchObject({
+      headers: { Authorization: "Bearer new" },
+    });
+  });
+
+  it("creates no meeting when the refreshed tokens can't be saved", async () => {
+    stored.credential.mockResolvedValue(credential({ expiresAt: expired() }));
+    const fetchStub = stubFetch(respond(200, newTokens));
+    update.mockRejectedValue(new Error("connection refused"));
+
+    expect(await createMeeting("zoom")).toEqual({
+      failed: "zoom",
+      reason: "provider_error",
+    });
+    expect(fetchStub).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves the tokens but creates no meeting once the caller timed out", async () => {
+    stored.credential.mockResolvedValue(credential({ expiresAt: expired() }));
+    const fetchStub = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return respond(200, newTokens);
+    });
+    vi.stubGlobal("fetch", fetchStub);
+
+    await run((meetings) =>
+      meetings
+        .create({
+          userId: "user",
+          provider: "zoom",
+          title: "Standup",
+          start: new Date(),
+          end: new Date(),
+        })
+        .pipe(Effect.timeoutOption("10 millis")),
+    );
+
+    expect(update).toHaveBeenCalledOnce();
+    expect(fetchStub).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for a new connection when there is none", async () => {
+    stored.connection.mockResolvedValue(null);
+    expect(await createMeeting("zoom")).toEqual({
+      failed: "zoom",
+      reason: "not_connected",
+    });
+  });
+
+  it("asks for a new connection when the grant is gone", async () => {
+    stored.credential.mockResolvedValue(credential({ expiresAt: expired() }));
+    stubFetch(respond(400, { error: "invalid_grant" }));
+    expect(await createMeeting("zoom")).toEqual({
+      failed: "zoom",
+      reason: "not_connected",
+    });
+  });
+
+  it("asks for a new connection when Google's grant is gone", async () => {
+    stored.credential.mockResolvedValue(
+      credential({ expiresAt: fresh(), scopes: [GOOGLE_MEET_SCOPE] }),
+    );
+    const cause = Object.assign(new Error("invalid_grant"), {
+      response: { status: 400, data: { error: "invalid_grant" } },
+    });
+    signIn.mockReturnValue(Effect.fail(new GoogleAuthError({ cause })));
+    expect(await createMeeting("meet")).toEqual({
+      failed: "meet",
+      reason: "not_connected",
+    });
+  });
+
+  it("does not sign in to Google without the Meet permission", async () => {
+    expect(await createMeeting("meet")).toEqual({
+      failed: "meet",
+      reason: "missing_permission",
+    });
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("tells a Teams refusal from an outage", async () => {
+    stubFetch(respond(403), respond(503));
+    expect(await createMeeting("teams")).toEqual({
+      failed: "teams",
+      reason: "cannot_host",
+    });
+    expect(await createMeeting("teams")).toEqual({
+      failed: "teams",
+      reason: "provider_error",
+    });
+  });
+});
+
+describe("revokeZoomToken", () => {
+  const revoke = (expiresAt: Date) =>
+    run((meetings) =>
+      meetings.revokeZoomToken({ credential: credential({ expiresAt }) }),
+    );
+
+  it("exchanges an expired token first and does not save the new one", async () => {
+    const fetchStub = stubFetch(respond(200, newTokens), respond(200, {}));
+    await revoke(expired());
+    expect(fetchStub).toHaveBeenCalledTimes(2);
+    expect(String(fetchStub.mock.calls[1]?.[1]?.body)).toContain("token=new");
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("does not fail when Zoom can't be reached", async () => {
+    stubFetch({ rejects: new Error("network") });
+    await expect(revoke(fresh())).resolves.toBeUndefined();
+  });
+});
+
+describe("checkTeamsHost", () => {
   it("creates a test meeting and deletes it again", async () => {
     const fetchStub = stubFetch(
       respond(201, { id: "meeting/1" }),
       respond(204),
     );
 
-    expect(await checkTeamsCanHostMeetings({ accessToken: "token" })).toEqual({
+    expect(await checkTeamsHost()).toEqual({
       ok: true,
     });
     expect(fetchStub).toHaveBeenCalledTimes(2);
@@ -50,7 +296,7 @@ describe("checkTeamsCanHostMeetings", () => {
       respond(400, { error: { code: "BadRequest" } }),
     );
 
-    expect(await checkTeamsCanHostMeetings({ accessToken: "token" })).toEqual({
+    expect(await checkTeamsHost()).toEqual({
       ok: false,
       reason: "refused",
     });
@@ -64,7 +310,7 @@ describe("checkTeamsCanHostMeetings", () => {
     );
     stubFetch(refusal);
 
-    expect(await checkTeamsCanHostMeetings({ accessToken: "token" })).toEqual({
+    expect(await checkTeamsHost()).toEqual({
       ok: false,
       reason: "refused",
     });
@@ -72,13 +318,13 @@ describe("checkTeamsCanHostMeetings", () => {
 
   it("is inconclusive when Microsoft is unavailable or throttling", async () => {
     stubFetch(respond(503));
-    expect(await checkTeamsCanHostMeetings({ accessToken: "token" })).toEqual({
+    expect(await checkTeamsHost()).toEqual({
       ok: false,
       reason: "inconclusive",
     });
 
     stubFetch(respond(429));
-    expect(await checkTeamsCanHostMeetings({ accessToken: "token" })).toEqual({
+    expect(await checkTeamsHost()).toEqual({
       ok: false,
       reason: "inconclusive",
     });
@@ -89,7 +335,7 @@ describe("checkTeamsCanHostMeetings", () => {
       rejects: new DOMException("The operation timed out.", "TimeoutError"),
     });
 
-    expect(await checkTeamsCanHostMeetings({ accessToken: "token" })).toEqual({
+    expect(await checkTeamsHost()).toEqual({
       ok: false,
       reason: "inconclusive",
     });
@@ -98,7 +344,7 @@ describe("checkTeamsCanHostMeetings", () => {
   it("bounds both requests with an abort signal", async () => {
     const fetchStub = stubFetch(respond(201, { id: "1" }), respond(204));
 
-    await checkTeamsCanHostMeetings({ accessToken: "token" });
+    await checkTeamsHost();
 
     expect(fetchStub.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
     expect(fetchStub.mock.calls[1]?.[1]?.signal).toBeInstanceOf(AbortSignal);
@@ -111,7 +357,7 @@ describe("checkTeamsCanHostMeetings", () => {
       respond(204),
     );
 
-    expect(await checkTeamsCanHostMeetings({ accessToken: "token" })).toEqual({
+    expect(await checkTeamsHost()).toEqual({
       ok: true,
     });
     expect(fetchStub).toHaveBeenCalledTimes(3);
@@ -124,7 +370,7 @@ describe("checkTeamsCanHostMeetings", () => {
       respond(500),
     );
 
-    expect(await checkTeamsCanHostMeetings({ accessToken: "token" })).toEqual({
+    expect(await checkTeamsHost()).toEqual({
       ok: true,
     });
     expect(fetchStub).toHaveBeenCalledTimes(3);

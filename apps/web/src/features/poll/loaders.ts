@@ -3,7 +3,13 @@ import "server-only";
 import { shareUrl } from "@rallly/utils/absolute-url";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { sendsParticipantEmails } from "@/emails/participants";
 import { listPollActivity } from "@/features/activity/data";
+import { getCalendarDestination } from "@/features/calendars/entry/data";
+import {
+  loadCalendarAccess,
+  loadEventCalendars,
+} from "@/features/calendars/loaders";
 import { loadConferencingOptions } from "@/features/conferencing/loaders";
 import {
   listContactGroupIdsByEmail,
@@ -25,6 +31,7 @@ import {
 import { getPollInvitePath } from "@/features/poll/invite/utils";
 import type { ParticipantContactGroups } from "@/features/poll/participant/types";
 import type { PollStatus } from "@/features/poll/schema";
+import type { PollCalendar } from "@/features/poll/types";
 import {
   loadActiveSpace,
   loadActiveSpaceContentScope,
@@ -292,6 +299,36 @@ export const loadPollConferencingOptions = cache(async (pollId: string) => {
   const host = owner && !owner.isGuest ? owner : null;
   return loadConferencingOptions({ userId: host?.id ?? null });
 });
+
+/** What finalizing can do in the poll owner's Google Calendar. */
+export const loadPollCalendar = cache(
+  async (pollId: string): Promise<PollCalendar> => {
+    const { poll, user } = await loadManagedPoll(pollId);
+    const isOwner = poll.userId === user.id;
+    const canFinalize = poll.status !== "scheduled";
+    const canPick = canFinalize && isOwner;
+    const [settings, destination, access, { accounts, defaultCalendarId }] =
+      await Promise.all([
+        loadPollWithAvailability(pollId),
+        canFinalize && poll.userId
+          ? getCalendarDestination({ userId: poll.userId })
+          : null,
+        loadCalendarAccess(),
+        // Only the owner sees the names of their calendars.
+        canPick
+          ? loadEventCalendars()
+          : { accounts: [], defaultCalendarId: null },
+      ]);
+    return {
+      isOwner,
+      hasDefault: destination !== null,
+      accounts,
+      canConnect: canPick && access.calendarEvents && accounts.length === 0,
+      defaultCalendarId,
+      sendsInvites: sendsParticipantEmails(settings),
+    };
+  },
+);
 
 export const loadPollActivity = cache(
   async (pollId: string, limit?: number) => {
