@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createLogger } from "@rallly/logger";
+import { Effect } from "effect";
 import { GoogleCalendarService } from "@/features/calendars/google/service";
 import type { CredentialsInfo } from "@/features/credentials/data";
 import { replaceOAuthCredentialTokens } from "@/features/credentials/mutations";
@@ -8,6 +9,9 @@ import { isAccessTokenFresh } from "@/features/credentials/utils";
 import { runEffect } from "@/lib/effect/run";
 
 const logger = createLogger("calendars/service");
+
+// The calendar request waits for the save, and has a time limit of its own.
+const TOKEN_SAVE_TIMEOUT_MS = 2_000;
 
 export const createCalendarService = async ({
   provider,
@@ -52,7 +56,12 @@ async function refreshGoogleTokenIfExpired(credential: CredentialsInfo) {
         id: credential.id,
         updatedAt: credential.updatedAt,
         tokens,
-      }),
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration: TOKEN_SAVE_TIMEOUT_MS,
+          orElse: () => Effect.die(new Error("Saving the token timed out")),
+        }),
+      ),
     );
   } catch (error) {
     // The new token works without being saved, so the request goes on.
