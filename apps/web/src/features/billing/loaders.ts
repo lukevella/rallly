@@ -13,6 +13,8 @@ import {
 import type { BillingInterval } from "@/features/billing/schema";
 import {
   canChangeBillingInterval,
+  changesBillingInApp,
+  getBillingRevision,
   isEarlySupporter,
   resolvePriceSet,
 } from "@/features/billing/utils";
@@ -141,6 +143,10 @@ export const loadSubscriptionOverview = cache(async () => {
                 : undefined,
           }
         : null,
+    // Null when seats and interval change in the Stripe portal instead.
+    inAppChanges: changesBillingInApp(subscription)
+      ? { revision: getBillingRevision(subscription) }
+      : null,
     // The deletion recovery window reaps the space regardless of renewal;
     // resuming there would fight the reaper, so cancelling the deletion is
     // the only way to restore renewals.

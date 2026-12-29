@@ -1,6 +1,6 @@
 import { Dialog } from "@rallly/ui/dialog";
-import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@/test/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@/test/test-utils";
 
 import { ProPlanCard } from "./pro-plan-card";
 
@@ -18,8 +18,25 @@ vi.mock("@/features/billing/actions", () => ({
   resumePlanAction: vi.fn(),
 }));
 
+const execute = vi.fn();
 vi.mock("@/lib/safe-action/client", () => ({
-  useSafeAction: () => ({ execute: vi.fn(), isPending: false }),
+  useSafeAction: () => ({ execute, isPending: false }),
+}));
+
+vi.mock("@/features/billing/components/confirm-billing-change-dialog", () => ({
+  ConfirmBillingChangeDialog: ({
+    open,
+    ...props
+  }: {
+    open?: boolean;
+    change: unknown;
+    revision: string;
+  }) =>
+    open ? (
+      <div data-testid="confirm">
+        {JSON.stringify([props.change, props.revision])}
+      </div>
+    ) : null,
 }));
 
 vi.mock("@/lib/datetime/client", () => ({
@@ -53,6 +70,7 @@ const baseProps = {
   earlySupporter: false,
   listPrice: null,
   switchToYearly: { monthlyAmount: 1000, yearlyAmount: 7200 },
+  inAppChanges: null,
   canResume: false,
 };
 
@@ -60,6 +78,28 @@ const baseProps = {
 // placeholders renders its raw template. Assertions target formatted numbers
 // rendered outside Trans, button names, and leading words.
 describe("ProPlanCard", () => {
+  beforeEach(() => {
+    execute.mockClear();
+  });
+
+  it("opens the portal to switch to yearly without the add-on", () => {
+    render(<ProPlanCard {...baseProps} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /switch to yearly/i }));
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("confirm")).not.toBeInTheDocument();
+  });
+
+  it("confirms the switch to yearly in the app with the add-on", () => {
+    render(<ProPlanCard {...baseProps} inAppChanges={{ revision: "r1" }} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /switch to yearly/i }));
+    expect(execute).not.toHaveBeenCalled();
+    expect(screen.getByTestId("confirm")).toHaveTextContent(
+      '[{"type":"interval"},"r1"]',
+    );
+  });
+
   it("shows the monthly total and the renewing actions", () => {
     render(<ProPlanCard {...baseProps} />);
 

@@ -151,6 +151,17 @@ export function canChangeBillingInterval(subscription: {
   );
 }
 
+/**
+ * Whether seat and interval changes go through our own preview and confirm
+ * dialog instead of the Stripe portal, which rejects a subscription with two
+ * items. The only place that decides between the two.
+ */
+export function changesBillingInApp(subscription: {
+  apiAddonItemId: string | null;
+}) {
+  return subscription.apiAddonItemId !== null;
+}
+
 export type ApiPollTierChange = "none" | "upgrade" | "restore" | "downgrade";
 
 const tierLimit = (tier: ApiPollTier | null) =>
@@ -205,8 +216,30 @@ type ApiPollAddonPrices = Record<
 
 export type BillingChangePrices = {
   pro: PricingLike;
-  apiPollAddon: ApiPollAddonPrices;
+  /** Null when the change does not need them (see `needsApiPollAddonPrices`). */
+  apiPollAddon: ApiPollAddonPrices | null;
 };
+
+/** Reading the add-on prices throws while they do not exist in Stripe. */
+export function needsApiPollAddonPrices({
+  subscription,
+  change,
+}: {
+  subscription: { apiAddonItemId: string | null };
+  change: BillingChange;
+}) {
+  return (
+    change.type === "api_tier" ||
+    (change.type === "interval" && subscription.apiAddonItemId !== null)
+  );
+}
+
+export function requireApiPollAddonPrices(prices: BillingChangePrices) {
+  if (!prices.apiPollAddon) {
+    throw new Error("This billing change needs the API add-on prices");
+  }
+  return prices.apiPollAddon;
+}
 
 /** The parts of a stored subscription that decide what a change costs. */
 export type ChangeableSubscription = {
@@ -272,14 +305,14 @@ function findApiPollTier({
 }: {
   tier: ApiPollTier | null;
   priceId: string | null;
-  prices: ApiPollAddonPrices;
+  prices: ApiPollAddonPrices | null;
 }) {
   return (
     tier ??
     API_POLL_TIERS.find(
       (candidate) =>
-        prices[candidate].monthly.id === priceId ||
-        prices[candidate].yearly.id === priceId,
+        prices?.[candidate].monthly.id === priceId ||
+        prices?.[candidate].yearly.id === priceId,
     ) ??
     null
   );
@@ -291,7 +324,7 @@ export function getCurrentApiPollTier({
   prices,
 }: {
   subscription: ChangeableSubscription;
-  prices: ApiPollAddonPrices;
+  prices: ApiPollAddonPrices | null;
 }) {
   return subscription.apiAddonItemId
     ? findApiPollTier({
@@ -327,7 +360,7 @@ export function getUpgradeBaseTier({
 }: {
   subscription: ChangeableSubscription;
   change: BillingChange;
-  prices: ApiPollAddonPrices;
+  prices: ApiPollAddonPrices | null;
   now: Date;
 }): ApiPollTier | null {
   const { apiPollRetainedTier: retainedTier } = subscription;
@@ -352,6 +385,26 @@ export function getUpgradeBaseTier({
 }
 
 /**
+ * The catalog prices that decide what an update charges: those it moves items
+ * to, and the one an upgrade from a retained tier is credited from.
+ */
+export function getUpdatePriceIds({
+  update,
+  ...input
+}: Parameters<typeof getUpgradeBaseTier>[0] & {
+  update: Stripe.SubscriptionUpdateParams;
+}) {
+  const priceIds = (update.items ?? []).flatMap((item) => item.price ?? []);
+  const baseTier = getUpgradeBaseTier(input);
+  const basePrice =
+    baseTier &&
+    input.prices?.[baseTier][
+      input.subscription.interval === "year" ? "yearly" : "monthly"
+    ];
+  return basePrice ? [...priceIds, basePrice.id] : priceIds;
+}
+
+/**
  * The retained columns a downgrade or removal writes: the higher of the tier
  * being left and one still retained from an earlier downgrade, until the
  * period already paid for ends. Null for any other change.
@@ -364,7 +417,7 @@ export function getRetainedApiPollTier({
 }: {
   subscription: ChangeableSubscription;
   change: BillingChange;
-  prices: ApiPollAddonPrices;
+  prices: ApiPollAddonPrices | null;
   now: Date;
 }) {
   if (change.type !== "api_tier") {
@@ -385,6 +438,40 @@ export function getRetainedApiPollTier({
       : currentTier,
     apiPollRetainedUntil: subscription.periodEnd,
   };
+}
+
+/**
+ * The higher limit from before a downgrade that a switch to yearly ends at
+ * once, because it starts a new period. Null when nothing is lost.
+ */
+export function getEndingApiPollLimit({
+  subscription,
+  change,
+  prices,
+  quotaOverride,
+  now,
+}: {
+  subscription: ChangeableSubscription;
+  change: BillingChange;
+  prices: ApiPollAddonPrices | null;
+  /** The space's own limit, which no billing change ends. */
+  quotaOverride: number | null;
+  now: Date;
+}) {
+  const { apiPollRetainedTier, apiPollRetainedUntil } = subscription;
+  if (
+    change.type !== "interval" ||
+    !apiPollRetainedUntil ||
+    apiPollRetainedUntil <= now
+  ) {
+    return null;
+  }
+  const retainedLimit = tierLimit(apiPollRetainedTier);
+  const remainingLimit = Math.max(
+    tierLimit(getCurrentApiPollTier({ subscription, prices })),
+    quotaOverride ?? 0,
+  );
+  return retainedLimit > remainingLimit ? retainedLimit : null;
 }
 
 function hasCurrency(price: ProPrice, currency: string) {
@@ -434,17 +521,18 @@ export function buildSubscriptionUpdate({
       }).yearly;
       let addonPrice: ProPrice | null = null;
       if (subscription.apiAddonItemId) {
+        const addonPrices = requireApiPollAddonPrices(prices);
         const tier = findApiPollTier({
           tier: subscription.apiAddonTier,
           priceId: subscription.apiAddonPriceId,
-          prices: prices.apiPollAddon,
+          prices: addonPrices,
         });
         if (!tier) {
           throw new Error(
             `API add-on price ${subscription.apiAddonPriceId} matches no tier`,
           );
         }
-        addonPrice = prices.apiPollAddon[tier].yearly;
+        addonPrice = addonPrices[tier].yearly;
       }
       if (
         !hasCurrency(seatPrice, subscription.currency) ||
@@ -469,9 +557,10 @@ export function buildSubscriptionUpdate({
       };
     }
     case "api_tier": {
+      const addonPrices = requireApiPollAddonPrices(prices);
       const currentTier = getCurrentApiPollTier({
         subscription,
-        prices: prices.apiPollAddon,
+        prices: addonPrices,
       });
       const kind = classifyApiPollTierChange({
         currentTier,
@@ -493,7 +582,7 @@ export function buildSubscriptionUpdate({
         };
       }
       const price =
-        prices.apiPollAddon[change.tier][
+        addonPrices[change.tier][
           subscription.interval === "year" ? "yearly" : "monthly"
         ];
       if (!hasCurrency(price, subscription.currency)) {

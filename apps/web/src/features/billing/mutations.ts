@@ -25,11 +25,14 @@ import type {
 import {
   buildSubscriptionUpdate,
   getBillingRevision,
+  getEndingApiPollLimit,
   getRetainedApiPollTier,
+  getUpdatePriceIds,
   getUpgradeBaseTier,
   groupPortalPricesByProduct,
   isStripeRequestRejected,
   isStripeResourceMissingError,
+  requireApiPollAddonPrices,
   toBillingSnapshot,
 } from "@/features/billing/utils";
 import {
@@ -605,6 +608,14 @@ export class BillingChangeRejected extends Data.TaggedError(
   "BillingChangeRejected",
 )<{ reason: BillingChangeError["error"] | "conflict" }> {}
 
+/**
+ * The amount the owner confirmed was worked out too long ago to charge, or
+ * from prices that have been replaced since.
+ */
+export class BillingPreviewExpired extends Data.TaggedError(
+  "BillingPreviewExpired",
+) {}
+
 type BillingChangeInput = {
   subscription: ChangeableSubscription & {
     id: string;
@@ -640,14 +651,15 @@ const quoteSubscriptionUpdate = Effect.fnUntraced(function* ({
   change,
   prices,
   update,
+  prorationDate,
   now,
 }: BillingChangeInput & {
   update: Stripe.SubscriptionUpdateParams;
+  /** The same for every invoice, so their amounts subtract exactly. */
+  prorationDate: number;
   now: Date;
 }) {
   const stripe = yield* StripeClient;
-  // The same instant for every invoice, so their amounts subtract exactly
-  const prorationDate = Math.floor(now.getTime() / 1000);
   const previewInvoice = (items: Stripe.SubscriptionUpdateParams.Item[]) =>
     stripe.request((client) =>
       client.invoices.retrieveUpcoming(
@@ -699,7 +711,7 @@ const quoteSubscriptionUpdate = Effect.fnUntraced(function* ({
 
   const basePrice = yield* stripe.request((client) =>
     client.prices.retrieve(
-      prices.apiPollAddon[baseTier][
+      requireApiPollAddonPrices(prices)[baseTier][
         subscription.interval === "year" ? "yearly" : "monthly"
       ].id,
       { timeout: STRIPE_TIMEOUT_MS },
@@ -709,7 +721,6 @@ const quoteSubscriptionUpdate = Effect.fnUntraced(function* ({
   // applies it to the credit line again, so the line is scaled up to match.
   const percentOff = target.discount?.coupon.percent_off ?? 0;
   const credit: Stripe.SubscriptionUpdateParams = {
-    proration_date: prorationDate,
     add_invoice_items: [
       {
         price_data: {
@@ -736,10 +747,45 @@ const quoteSubscriptionUpdate = Effect.fnUntraced(function* ({
   };
 });
 
-/** What confirming a billing change charges now, in minor units. */
+function getHostedInvoiceUrl(invoice: Stripe.Subscription["latest_invoice"]) {
+  return invoice && typeof invoice !== "string"
+    ? (invoice.hosted_invoice_url ?? null)
+    : null;
+}
+
+/**
+ * An earlier change that still waits for its payment. Stripe voids that
+ * invoice when the subscription changes again.
+ */
+const findPendingPayment = Effect.fnUntraced(function* (
+  subscriptionId: string,
+) {
+  const stripe = yield* StripeClient;
+  const subscription = yield* stripe.request((client) =>
+    client.subscriptions.retrieve(
+      subscriptionId,
+      { expand: ["latest_invoice"] },
+      { timeout: STRIPE_TIMEOUT_MS },
+    ),
+  );
+  return subscription.pending_update
+    ? { paymentUrl: getHostedInvoiceUrl(subscription.latest_invoice) }
+    : null;
+});
+
+/**
+ * What confirming a billing change charges now, in minor units, and what the
+ * owner loses by confirming it.
+ */
 export const previewBillingChange = Effect.fn("billing.previewBillingChange")(
-  function* ({ subscription, change, prices }: BillingChangeInput) {
+  function* ({
+    subscription,
+    change,
+    prices,
+    quotaOverride,
+  }: BillingChangeInput & { quotaOverride: number | null }) {
     const now = new Date(yield* Clock.currentTimeMillis);
+    const prorationDate = Math.floor(now.getTime() / 1000);
     const update = yield* requireSubscriptionUpdate({
       subscription,
       change,
@@ -747,18 +793,41 @@ export const previewBillingChange = Effect.fn("billing.previewBillingChange")(
       now,
     });
 
-    if (update.proration_behavior === "none") {
-      return { amountDue: 0, currency: subscription.currency };
-    }
-
-    const { amountDue, currency } = yield* quoteSubscriptionUpdate({
-      subscription,
-      change,
-      prices,
-      update,
-      now,
-    });
-    return { amountDue, currency };
+    const quote =
+      update.proration_behavior === "none"
+        ? Effect.succeed({ amountDue: 0, currency: subscription.currency })
+        : quoteSubscriptionUpdate({
+            subscription,
+            change,
+            prices,
+            update,
+            prorationDate,
+            now,
+          });
+    const [{ amountDue, currency }, pendingPayment] = yield* Effect.all(
+      [quote, findPendingPayment(subscription.id)],
+      { concurrency: "unbounded" },
+    );
+    return {
+      amountDue,
+      currency,
+      prorationDate,
+      priceIds: getUpdatePriceIds({
+        subscription,
+        change,
+        prices: prices.apiPollAddon,
+        update,
+        now,
+      }),
+      pendingPayment,
+      endingApiPollLimit: getEndingApiPollLimit({
+        subscription,
+        change,
+        prices: prices.apiPollAddon,
+        quotaOverride,
+        now,
+      }),
+    };
   },
   Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
 );
@@ -937,12 +1006,36 @@ const requireRowMatchesStripe = Effect.fnUntraced(function* ({
   }
 });
 
+// The date decides the amount and comes from the browser, so it may only be as
+// old as an open dialog, and no newer than the clocks of two servers differ.
+const PREVIEW_MAX_AGE_SECONDS = 60 * 60;
+const CLOCK_SKEW_SECONDS = 60;
+
+const requireRecentPreview = Effect.fnUntraced(function* (
+  prorationDate: number,
+) {
+  const age = (yield* Clock.currentTimeMillis) / 1000 - prorationDate;
+  if (age > PREVIEW_MAX_AGE_SECONDS || age < -CLOCK_SKEW_SECONDS) {
+    return yield* new BillingPreviewExpired();
+  }
+});
+
+type ConfirmedBillingChangeInput = BillingChangeInput & {
+  spaceId: string;
+  /** From the preview, in Unix seconds. */
+  prorationDate: number;
+  /** From the preview, see `getUpdatePriceIds`. */
+  priceIds: string[];
+};
+
 const changeSubscription = Effect.fnUntraced(function* ({
   spaceId,
   subscription,
   change,
   prices,
-}: BillingChangeInput & { spaceId: string }) {
+  prorationDate,
+  priceIds,
+}: ConfirmedBillingChangeInput) {
   const now = new Date(yield* Clock.currentTimeMillis);
   const update = yield* requireSubscriptionUpdate({
     subscription,
@@ -950,6 +1043,17 @@ const changeSubscription = Effect.fnUntraced(function* ({
     prices,
     now,
   });
+
+  const currentPriceIds = getUpdatePriceIds({
+    subscription,
+    change,
+    prices: prices.apiPollAddon,
+    update,
+    now,
+  });
+  if (currentPriceIds.join() !== priceIds.join()) {
+    return yield* new BillingPreviewExpired();
+  }
 
   yield* requireRowMatchesStripe({ spaceId, subscription });
 
@@ -984,24 +1088,24 @@ const changeSubscription = Effect.fnUntraced(function* ({
         change,
         prices,
         update,
+        prorationDate,
         now,
       })
     : { credit: null };
   const startedAt = new Date(yield* Clock.currentTimeMillis);
   const updated = yield* updateStripeSubscription(subscription.id, {
     ...update,
+    ...(update.proration_behavior === "none"
+      ? {}
+      : { proration_date: prorationDate }),
     ...credit,
   });
 
   if (updated.pending_update) {
-    const invoice = updated.latest_invoice;
     return {
       ok: false as const,
       reason: "payment_failed" as const,
-      paymentUrl:
-        invoice && typeof invoice !== "string"
-          ? (invoice.hosted_invoice_url ?? null)
-          : null,
+      paymentUrl: getHostedInvoiceUrl(updated.latest_invoice),
     };
   }
 
@@ -1022,7 +1126,8 @@ const changeSubscription = Effect.fnUntraced(function* ({
  * where the owner can pay the invoice, which then applies the change.
  */
 export const applyBillingChange = Effect.fn("billing.applyBillingChange")(
-  function* (input: BillingChangeInput & { spaceId: string }) {
+  function* (input: ConfirmedBillingChangeInput) {
+    yield* requireRecentPreview(input.prorationDate);
     return yield* withChangeLock(input.subscription, changeSubscription(input));
   },
   Effect.catchTags({

@@ -77,11 +77,21 @@ export const billingChangeSchema = z.discriminatedUnion("type", [
 export type BillingChange = z.infer<typeof billingChangeSchema>;
 
 /**
- * A change with the revision its preview was for (see `getBillingRevision`).
- * The active space or its subscription can change in another tab between the
- * preview and the confirmation.
+ * A change with the revision of the subscription it was worked out from (see
+ * `getBillingRevision`). The active space or its subscription can change in
+ * another tab after the page rendered, and again after the preview.
  */
-export const confirmedBillingChangeSchema = z.object({
+export const revisedBillingChangeSchema = z.object({
   revision: z.string(),
   change: billingChangeSchema,
+});
+
+/**
+ * A previewed change. `prorationDate` is the instant the preview was priced
+ * at, in Unix seconds, and `priceIds` are the prices it used, so that Stripe
+ * charges the amount the owner saw.
+ */
+export const confirmedBillingChangeSchema = revisedBillingChangeSchema.extend({
+  prorationDate: z.number().int(),
+  priceIds: z.array(z.string()),
 });
