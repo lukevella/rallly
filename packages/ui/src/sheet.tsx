@@ -68,7 +68,7 @@ function SheetOverlay({
   return (
     <SheetPrimitive.DialogBackdrop
       className={cn(
-        "data-ending-style:fade-out-0 data-open:fade-in-0 fixed inset-0 data-ending-style:animate-out data-open:animate-in",
+        "data-ending-style:fade-out-0 data-open:fade-in-0 fixed inset-0 z-50 data-ending-style:animate-out data-open:animate-in",
         className,
       )}
       {...props}
@@ -77,7 +77,8 @@ function SheetOverlay({
 }
 
 const sheetVariants = cva(
-  "fixed m-0 flex max-h-none flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 transition ease-in-out [--card:inherit] data-ending-style:animate-out data-open:animate-in data-ending-style:duration-200 data-open:duration-200",
+  // z-50 is for session replays; see dialogClassNames.
+  "fixed z-50 m-0 flex max-h-none flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 transition ease-in-out [--card:inherit] data-ending-style:animate-out data-open:animate-in data-ending-style:duration-200 data-open:duration-200",
   {
     variants: {
       side: {
