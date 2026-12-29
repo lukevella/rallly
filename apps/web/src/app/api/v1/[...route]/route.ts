@@ -20,6 +20,7 @@ import { CalendarEvents } from "@/features/calendars/entry/service";
 import { getAvailableConferencingProviders } from "@/features/conferencing/constants";
 import { getConnectedConferencingProviders } from "@/features/conferencing/data";
 import type { PollConferencing } from "@/features/conferencing/schema";
+import { ConferencingMeetings } from "@/features/conferencing/service";
 import { moderatedLinkText } from "@/features/conferencing/utils";
 import { EmailBudgetStore } from "@/features/email-budget/service";
 import { moderateContent } from "@/features/moderation/mutations";
@@ -1622,7 +1623,11 @@ app.post(
         source: "api",
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(EmailBudgetStore.layer, CalendarEvents.layer),
+          Layer.mergeAll(
+            EmailBudgetStore.layer,
+            CalendarEvents.layer,
+            ConferencingMeetings.layer,
+          ),
         ),
       ),
     );

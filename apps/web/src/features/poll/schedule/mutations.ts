@@ -21,10 +21,10 @@ import type { CalendarEvents } from "@/features/calendars/entry/service";
 import { parsePollConferencing } from "@/features/conferencing/data";
 import type {
   Conferencing,
-  ConferencingProvider,
   PollConferencing,
 } from "@/features/conferencing/schema";
-import { createConferencingMeeting } from "@/features/conferencing/service";
+import type { ConferencingMeetingError } from "@/features/conferencing/service";
+import { ConferencingMeetings } from "@/features/conferencing/service";
 import {
   conferencingProviderLabels,
   getConferencingUri,
@@ -66,13 +66,9 @@ const conferencingFailureCodes = {
   provider_error: "CONFERENCING_FAILED",
 } as const;
 
-async function mintConferencing({
-  userId,
+const mintConferencing = Effect.fnUntraced(function* ({
   conferencing,
-  title,
-  start,
-  end,
-  timeZone,
+  ...meeting
 }: {
   userId: string;
   conferencing: PollConferencing | null;
@@ -80,48 +76,26 @@ async function mintConferencing({
   start: Date;
   end: Date;
   timeZone: string | null | undefined;
-}): Promise<
-  | { ok: true; conferencing: Conferencing | null }
-  | {
-      ok: false;
-      provider: Exclude<ConferencingProvider, "custom">;
-      reason: keyof typeof conferencingFailureCodes;
-    }
-> {
+}) {
   if (!conferencing) {
-    return { ok: true, conferencing: null };
+    return null;
   }
 
   // A pasted link is already the stored shape; nothing to mint. A call named
   // without a link has nothing the event can carry.
   if (conferencing.provider === "custom") {
-    return {
-      ok: true,
-      conferencing: conferencing.uri
-        ? {
-            provider: "custom",
-            uri: conferencing.uri,
-            label: conferencing.label,
-          }
-        : null,
-    };
+    const { uri, label } = conferencing;
+    return uri
+      ? ({ provider: "custom", uri, label } satisfies Conferencing)
+      : null;
   }
 
-  const result = await createConferencingMeeting({
-    userId,
+  const meetings = yield* ConferencingMeetings;
+  return yield* meetings.create({
+    ...meeting,
     provider: conferencing.provider,
-    title,
-    start,
-    end,
-    timeZone,
   });
-
-  if (result.ok) {
-    return { ok: true, conferencing: result.conferencing };
-  }
-
-  return { ok: false, provider: conferencing.provider, reason: result.reason };
-}
+});
 
 const participantSelect = {
   id: true,
@@ -237,15 +211,6 @@ function buildInvites({
   };
 }
 
-/**
- * The conferencing provider call rejected rather than answering with a
- * refusal. Not an outcome the caller renders: it becomes a defect, so the
- * caller's error handler sees the provider's error as it was thrown.
- */
-class ConferencingRequestError extends Data.TaggedError(
-  "ConferencingRequestError",
-)<{ cause: unknown }> {}
-
 /** Fails the booking's transaction, so nothing it wrote is kept. */
 class ScheduleRefused extends Data.TaggedError("ScheduleRefused")<{
   reason:
@@ -316,8 +281,8 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     source: "app" | "api";
   }): Effect.fn.Return<
     SchedulePollResult,
-    DatabaseError | ConferencingRequestError,
-    Database | EmailBudgetStore | CalendarEvents
+    DatabaseError | ConferencingMeetingError,
+    Database | EmailBudgetStore | CalendarEvents | ConferencingMeetings
   > {
     const poll = yield* query((db) =>
       db.poll.findFirst({
@@ -448,31 +413,14 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     // call leaves the poll open so the organizer can fix the connection and
     // try again, instead of an event going out without a link. The poll
     // owner's account hosts the meeting, whichever member books it.
-    const minted = yield* Effect.tryPromise({
-      try: () =>
-        mintConferencing({
-          userId: host.id,
-          conferencing: pollConferencing,
-          title: poll.title,
-          start: hostTimes.start,
-          end: hostTimes.end,
-          timeZone: hostTimes.timeZone,
-        }),
-      catch: (cause) => new ConferencingRequestError({ cause }),
+    const conferencing = yield* mintConferencing({
+      userId: host.id,
+      conferencing: pollConferencing,
+      title: poll.title,
+      start: hostTimes.start,
+      end: hostTimes.end,
+      timeZone: hostTimes.timeZone,
     });
-
-    if (!minted.ok) {
-      const label = conferencingProviderLabels[minted.provider];
-      const code = conferencingFailureCodes[minted.reason];
-      return {
-        ok: false,
-        reason: "conferencingFailed",
-        code,
-        message: `${label} meeting could not be created (${code})`,
-      };
-    }
-
-    const { conferencing } = minted;
 
     // The calendar entry carries the join link the same way the event API
     // does: as the location when there is no place, and in the description.
@@ -899,9 +847,15 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       participantCount: participants.length,
     };
   },
-  // A rejected provider call is not an outcome the caller renders: rethrown
-  // as itself, as the Promise code threw it.
-  Effect.catchTag("ConferencingRequestError", (error) =>
-    Effect.die(error.cause),
+  Effect.catchTag("ConferencingMeetingError", ({ provider, reason }) =>
+    Effect.sync((): SchedulePollResult => {
+      const code = conferencingFailureCodes[reason];
+      return {
+        ok: false,
+        reason: "conferencingFailed",
+        code,
+        message: `${conferencingProviderLabels[provider]} meeting could not be created (${code})`,
+      };
+    }),
   ),
 );

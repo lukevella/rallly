@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { CalendarEvents } from "@/features/calendars/entry/service";
+import { ConferencingMeetings } from "@/features/conferencing/service";
 import { EmailBudgetStore } from "@/features/email-budget/service";
 import { ContentClassifier } from "@/features/moderation/service";
 import { hasPollAdminAccess } from "@/features/poll/data";
@@ -483,7 +484,11 @@ export const bookPollAction = authActionClient
         source: "app",
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(EmailBudgetStore.layer, CalendarEvents.layer),
+          Layer.mergeAll(
+            EmailBudgetStore.layer,
+            CalendarEvents.layer,
+            ConferencingMeetings.layer,
+          ),
         ),
       ),
     );

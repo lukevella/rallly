@@ -18,7 +18,7 @@ import {
   WEBEX_SCOPES,
 } from "@/features/conferencing/constants";
 import { createConferencingConnection } from "@/features/conferencing/mutations";
-import { checkTeamsCanHostMeetings } from "@/features/conferencing/service";
+import { ConferencingMeetings } from "@/features/conferencing/service";
 import {
   canCreateMeetSpaces,
   GOOGLE_MEET_SCOPE,
@@ -78,7 +78,7 @@ function conferencingOnConnect({
           userInfo,
           displayName,
         });
-      }),
+      }).pipe(Effect.provide(ConferencingMeetings.layer)),
     );
   };
 }
@@ -244,9 +244,13 @@ const { handler } = OAuthIntegration<Integration>({
           onConnect: async (params) => {
             // An account without a Teams license signs in fine and only
             // fails when a poll is finalized, so it is refused here instead.
-            const check = await checkTeamsCanHostMeetings({
-              accessToken: params.tokens.accessToken,
-            });
+            const check = await runEffect(
+              ConferencingMeetings.use((meetings) =>
+                meetings.checkTeamsHost({
+                  accessToken: params.tokens.accessToken,
+                }),
+              ).pipe(Effect.provide(ConferencingMeetings.layer)),
+            );
             if (!check.ok && check.reason === "refused") {
               throw new OAuthConnectionRefusedError("cannot_host_meetings");
             }
