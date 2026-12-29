@@ -49,8 +49,6 @@ model Space {
 
   apiKeys SpaceApiKey[]
 
-  nonprofitApplications NonprofitApplication[]
-
   webhooks SpaceWebhook[]
 
   usage SpaceUsage[]
