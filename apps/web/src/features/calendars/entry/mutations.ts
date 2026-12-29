@@ -53,6 +53,7 @@ export const recordCalendarEntry = Effect.fn(
   scheduledEventId,
   userId,
   timeZone,
+  showGuestList,
   destination,
 }: {
   scheduledEventId: string;
@@ -60,6 +61,8 @@ export const recordCalendarEntry = Effect.fn(
   userId: string;
   /** Where a floating time was anchored for the booking's meeting. */
   timeZone: string | null;
+  /** Whether the host chose to let the guests see each other. */
+  showGuestList: boolean;
   destination: {
     provider: string;
     providerAccountId: string;
@@ -73,6 +76,7 @@ export const recordCalendarEntry = Effect.fn(
         scheduledEventId,
         userId,
         timeZone,
+        showGuestList,
         provider: destination.provider,
         providerAccountId: destination.providerAccountId,
         providerCalendarId: destination.providerCalendarId,
@@ -165,6 +169,7 @@ export const createCalendarEntry = Effect.fn(
       })),
       organizerEmail: entry.organizerEmail,
       fallbackTimeZone: entry.timeZone ?? "UTC",
+      showGuestList: entry.showGuestList,
     });
     const { url } = yield* calendarEvents
       .create({
@@ -467,20 +472,20 @@ export const removeCalendarEntry = Effect.fn(
 
 /**
  * `createCalendarEntry` right after a booking commits. The booking stands
- * whatever happens here, so an unexpected failure is logged and the scheduled
- * run finishes the entry.
+ * whatever happens here, so an unexpected failure is logged and reported as
+ * pending: the scheduled run finishes the entry.
  */
 export const createCalendarEntryAfterBooking = Effect.fn(
   "calendars.entry.createCalendarEntryAfterBooking",
 )(function* ({ scheduledEventId }: { scheduledEventId: string }) {
   return yield* createCalendarEntry({ scheduledEventId }).pipe(
     Effect.catchCause((cause) =>
-      Effect.sync((): CreateCalendarEntryResult => {
+      Effect.sync(() => {
         logger.error(
           { err: Cause.squash(cause), scheduledEventId },
           "Failed to create a calendar entry after booking",
         );
-        return { status: "none" };
+        return { status: "pending" as const };
       }),
     ),
   );

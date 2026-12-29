@@ -41,6 +41,7 @@ describe("buildCalendarEventInput", () => {
     guests: [],
     organizerEmail: "host@example.com",
     fallbackTimeZone: "Europe/Malta",
+    showGuestList: false,
   };
 
   it("carries the location, the call link and the poll link", () => {

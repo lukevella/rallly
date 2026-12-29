@@ -21,6 +21,10 @@ import {
   loadCalendarConnections,
   loadDefaultCalendarId,
 } from "@/features/calendars/loaders";
+import {
+  getOwnedCalendarAccounts,
+  hasCalendar,
+} from "@/features/calendars/utils";
 import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
 import { CalendarConnectionFlash } from "./components/calendar-connection-flash";
@@ -148,22 +152,13 @@ async function DefaultCalendar() {
     loadDefaultCalendarId(),
   ]);
   // Events can only be created in calendars the user owns.
-  const accounts = connections
-    .map(({ id, email, providerCalendars }) => ({
-      id,
-      email,
-      calendars: providerCalendars
-        .filter((calendar) => calendar.isOwned)
-        .map(({ id, name, color }) => ({ id, name, color })),
-    }))
-    .filter((account) => account.calendars.length > 0);
-  const isSavedCalendarOffered = accounts.some((account) =>
-    account.calendars.some((calendar) => calendar.id === savedCalendarId),
-  );
+  const accounts = getOwnedCalendarAccounts(connections);
 
   return (
     <DefaultCalendarSelect
-      defaultCalendarId={isSavedCalendarOffered ? savedCalendarId : null}
+      defaultCalendarId={
+        hasCalendar(accounts, savedCalendarId) ? savedCalendarId : null
+      }
       accounts={accounts}
     />
   );

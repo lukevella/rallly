@@ -116,6 +116,10 @@ test.describe("poll admin page", () => {
     await expect(
       dialog.getByRole("heading", { name: "Notify participants" }),
     ).toBeVisible();
+    // This host doesn't have the calendars feature.
+    await expect(
+      dialog.getByRole("combobox", { name: "Add to calendar" }),
+    ).toHaveCount(0);
 
     // Emailing everyone is the default; the list shows only for specific
     // participants and starts empty. Carol has no email to send to.

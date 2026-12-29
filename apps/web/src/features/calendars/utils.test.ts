@@ -3,6 +3,8 @@ import {
   canCreateEventsIn,
   canReadGoogleCalendars,
   getCalendarColor,
+  getOwnedCalendarAccounts,
+  hasCalendar,
   isOwnedCalendar,
   needsReconnect,
   resolveCalendarAccess,
@@ -186,5 +188,41 @@ describe("resolveCalendarAccess", () => {
     expect(
       resolveCalendarAccess({ ...off, email: "Tester@Example.com" }).calendars,
     ).toBe(true);
+  });
+});
+
+describe("getOwnedCalendarAccounts", () => {
+  const accounts = getOwnedCalendarAccounts([
+    {
+      id: "work",
+      email: "work@example.com",
+      providerCalendars: [
+        { id: "mine", name: "Work", color: "#16a765", isOwned: true },
+        { id: "shared", name: "Team", color: null, isOwned: false },
+      ],
+    },
+    {
+      id: "other",
+      email: "other@example.com",
+      providerCalendars: [
+        { id: "holidays", name: "Holidays", color: null, isOwned: false },
+      ],
+    },
+  ]);
+
+  it("leaves out shared calendars, and accounts with nothing else", () => {
+    expect(accounts).toEqual([
+      {
+        id: "work",
+        email: "work@example.com",
+        calendars: [{ id: "mine", name: "Work", color: "#16a765" }],
+      },
+    ]);
+  });
+
+  it("says whether a calendar can be picked", () => {
+    expect(hasCalendar(accounts, "mine")).toBe(true);
+    expect(hasCalendar(accounts, "shared")).toBe(false);
+    expect(hasCalendar(accounts, null)).toBe(false);
   });
 });
