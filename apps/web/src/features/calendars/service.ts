@@ -1,75 +1,58 @@
 import "server-only";
 
-import { createLogger } from "@rallly/logger";
-import { Effect } from "effect";
+import { Context, Data, Effect, Layer } from "effect";
 import { GoogleCalendarService } from "@/features/calendars/google/service";
+import type { CalendarService } from "@/features/calendars/types";
 import type { CredentialsInfo } from "@/features/credentials/data";
-import { replaceOAuthCredentialTokens } from "@/features/credentials/mutations";
-import { isAccessTokenFresh } from "@/features/credentials/utils";
-import { runEffect } from "@/lib/effect/run";
+import { GoogleAuth } from "@/features/credentials/google/service";
+import type { Database } from "@/lib/effect/db";
 
-const logger = createLogger("calendars/service");
+/** A calendar provider call rejected; `cause` is the provider's error. */
+export class CalendarProviderError extends Data.TaggedError(
+  "CalendarProviderError",
+)<{ cause: unknown }> {}
 
-// The calendar request waits for the save, and has a time limit of its own.
-const TOKEN_SAVE_TIMEOUT_MS = 2_000;
-
-export const createCalendarService = async ({
-  provider,
-  credential,
-}: {
-  provider: string;
-  credential: CredentialsInfo;
-}) => {
-  switch (provider) {
-    case "google":
-      return new GoogleCalendarService({
-        credentials: await refreshGoogleTokenIfExpired(credential),
-      });
-    default:
-      throw new Error(`Unsupported provider: ${provider}`);
+/** Opens a user's calendar account at its provider. */
+export class CalendarProvider extends Context.Service<
+  CalendarProvider,
+  {
+    connect(params: {
+      provider: string;
+      credential: CredentialsInfo;
+    }): Effect.Effect<CalendarService, CalendarProviderError, Database>;
   }
-};
-
-/**
- * Google's client would refresh an expired token on its own, but only after
- * Google has refused a request with it, and the new token would be lost.
- */
-async function refreshGoogleTokenIfExpired(credential: CredentialsInfo) {
-  const { secret } = credential;
-  if (isAccessTokenFresh(credential) || !secret.refreshToken) {
-    return secret;
-  }
-
-  const { accessToken, expiresAt } =
-    await GoogleCalendarService.refreshAccessToken(secret.refreshToken);
-  const tokens = {
-    accessToken,
-    // Google keeps the same one across refreshes.
-    refreshToken: secret.refreshToken,
-    expiresAt,
-    scopes: credential.scopes,
-  };
-
-  try {
-    await runEffect(
-      replaceOAuthCredentialTokens({
-        id: credential.id,
-        updatedAt: credential.updatedAt,
-        tokens,
-      }).pipe(
-        Effect.timeoutOrElse({
-          duration: TOKEN_SAVE_TIMEOUT_MS,
-          orElse: () => Effect.die(new Error("Saving the token timed out")),
+>()("rallly/calendars/CalendarProvider") {
+  static readonly layerNoDeps = Layer.effect(
+    CalendarProvider,
+    Effect.gen(function* () {
+      const googleAuth = yield* GoogleAuth;
+      return CalendarProvider.of({
+        connect: Effect.fn("CalendarProvider.connect")(function* ({
+          provider,
+          credential,
+        }) {
+          switch (provider) {
+            case "google": {
+              const auth = yield* googleAuth
+                .signIn(credential)
+                .pipe(
+                  Effect.mapError(
+                    ({ cause }) => new CalendarProviderError({ cause }),
+                  ),
+                );
+              return new GoogleCalendarService({ auth });
+            }
+            default:
+              return yield* new CalendarProviderError({
+                cause: new Error(`Unsupported provider: ${provider}`),
+              });
+          }
         }),
-      ),
-    );
-  } catch (error) {
-    // The new token works without being saved, so the request goes on.
-    logger.error(
-      { err: error, credentialId: credential.id },
-      "Failed to save a refreshed Google token",
-    );
-  }
+      });
+    }),
+  );
 
-  return tokens;
+  static readonly layer = CalendarProvider.layerNoDeps.pipe(
+    Layer.provide(GoogleAuth.layer),
+  );
 }
