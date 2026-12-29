@@ -1,18 +1,22 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { DateTimeOption } from "./types";
 import {
+  busyTimesToFloating,
   DURATION_CAP_MINUTES,
+  dateToFloating,
   durationMinutes,
   eventId,
   floatingToDate,
   floatingToInstant,
   instantToFloating,
   isDuplicate,
+  minuteRangesOn,
   optionsToEvents,
   pastEndIn,
   skippedMinuteRanges,
   slotToTimeOption,
   startExistsIn,
+  weekPeriod,
 } from "./week-calendar-utils";
 
 const d = floatingToDate;
@@ -208,5 +212,77 @@ describe("skippedMinuteRanges", () => {
     expect(skippedMinuteRanges("2026-11-01", "America/Chicago")).toEqual([]);
     expect(skippedMinuteRanges("2027-03-15", "America/Chicago")).toEqual([]);
     expect(skippedMinuteRanges("2027-03-14", "Asia/Kathmandu")).toEqual([]);
+  });
+});
+
+describe("weekPeriod", () => {
+  it("covers the grid's week in the poll's time zone", () => {
+    // 20:00 on Saturday in Los Angeles is Sunday in UTC.
+    expect(
+      weekPeriod(new Date("2026-07-12T03:00:00Z"), {
+        weekStart: 0,
+        viewerTimeZone: "America/Los_Angeles",
+        gridTimeZone: "Asia/Tokyo",
+      }),
+    ).toEqual({
+      start: new Date("2026-07-04T15:00:00Z"),
+      end: new Date("2026-07-11T15:00:00Z"),
+    });
+  });
+
+  it("starts on the viewer's first day of the week", () => {
+    expect(
+      weekPeriod(new Date("2026-07-12T12:00:00Z"), {
+        weekStart: 1,
+        viewerTimeZone: "UTC",
+        gridTimeZone: "UTC",
+      }).start,
+    ).toEqual(new Date("2026-07-06T00:00:00Z"));
+  });
+});
+
+describe("busyTimesToFloating", () => {
+  const toFloating = (start: string, end: string) =>
+    busyTimesToFloating(
+      [{ start: new Date(start), end: new Date(end) }],
+      "America/New_York",
+    ).map((time) => [dateToFloating(time.start), dateToFloating(time.end)]);
+
+  it("reads the time on the grid's clock", () => {
+    expect(toFloating("2026-07-01T13:00:00Z", "2026-07-01T14:00:00Z")).toEqual([
+      ["2026-07-01T09:00:00", "2026-07-01T10:00:00"],
+    ]);
+  });
+
+  // Clocks in New York read 01:00 to 02:00 twice on November 1, 2026.
+  it("covers the first occurrence of an hour that repeats", () => {
+    // 01:30 the first time to 01:15 the second time.
+    expect(toFloating("2026-11-01T05:30:00Z", "2026-11-01T06:15:00Z")).toEqual([
+      ["2026-11-01T01:30:00", "2026-11-01T02:00:00"],
+    ]);
+  });
+
+  it("leaves out a time that is only in the second occurrence", () => {
+    expect(toFloating("2026-11-01T06:15:00Z", "2026-11-01T06:45:00Z")).toEqual(
+      [],
+    );
+  });
+});
+
+describe("minuteRangesOn", () => {
+  it("cuts a time that crosses midnight", () => {
+    const times = [
+      {
+        start: new Date("2026-07-01T23:00:00Z"),
+        end: new Date("2026-07-02T01:00:00Z"),
+      },
+    ];
+    expect(minuteRangesOn(new Date("2026-07-01T00:00:00Z"), times)).toEqual([
+      [1380, 1440],
+    ]);
+    expect(minuteRangesOn(new Date("2026-07-02T00:00:00Z"), times)).toEqual([
+      [0, 60],
+    ]);
+    expect(minuteRangesOn(new Date("2026-07-03T00:00:00Z"), times)).toEqual([]);
   });
 });

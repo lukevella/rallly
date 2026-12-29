@@ -1,6 +1,7 @@
 import type { calendar_v3 } from "@googleapis/calendar";
 import * as z from "zod";
 import type {
+  BusyTime,
   CalendarEventInput,
   CalendarRequestFailure,
 } from "@/features/calendars/types";
@@ -88,6 +89,17 @@ export function getGoogleRequestFailure(
     return "unreachable";
   }
   return "refused";
+}
+
+/** A calendar Google can't read has errors in place of times, and is left out. */
+export function toBusyTimes({
+  calendars,
+}: calendar_v3.Schema$FreeBusyResponse): BusyTime[] {
+  return Object.values(calendars ?? {}).flatMap(({ busy = [] }) =>
+    busy.flatMap(({ start, end }) =>
+      start && end ? [{ start: new Date(start), end: new Date(end) }] : [],
+    ),
+  );
 }
 
 export function toGoogleEvent({

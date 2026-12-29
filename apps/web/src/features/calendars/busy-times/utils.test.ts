@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { mergeBusyTimes } from "./utils";
+
+const at = (time: string) => new Date(`2026-07-01T${time}:00Z`);
+const busy = (start: string, end: string) => ({
+  start: at(start),
+  end: at(end),
+});
+
+describe("mergeBusyTimes", () => {
+  it("joins times that overlap or touch", () => {
+    expect(
+      mergeBusyTimes([
+        busy("10:30", "11:30"),
+        busy("09:00", "10:00"),
+        busy("10:00", "11:00"),
+      ]),
+    ).toEqual([busy("09:00", "11:30")]);
+  });
+
+  it("keeps the longer time when one holds another", () => {
+    expect(
+      mergeBusyTimes([busy("09:00", "12:00"), busy("10:00", "11:00")]),
+    ).toEqual([busy("09:00", "12:00")]);
+  });
+
+  it("keeps separate times apart", () => {
+    expect(
+      mergeBusyTimes([busy("13:00", "14:00"), busy("09:00", "10:00")]),
+    ).toEqual([busy("09:00", "10:00"), busy("13:00", "14:00")]);
+  });
+});

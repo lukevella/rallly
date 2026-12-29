@@ -19,6 +19,7 @@ import {
 } from "@rallly/ui/event-calendar";
 import React from "react";
 import { createBreakpoint } from "react-use";
+import type { BusyTime } from "@/features/calendars/types";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTime, useDateTimeConfig } from "@/lib/datetime/client";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
@@ -26,6 +27,7 @@ import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import DateNavigationToolbar from "./date-navigation-toolbar";
 import type { DateTimePickerProps, TimeOption } from "./types";
 import {
+  busyTimesToFloating,
   DURATION_CAP_MINUTES,
   dateToFloating,
   durationMinutes,
@@ -34,6 +36,7 @@ import {
   floatingToInstant,
   instantToFloating,
   isDuplicate,
+  minuteRangesOn,
   optionsToEvents,
   pastEndIn,
   skippedMinuteRanges,
@@ -111,7 +114,12 @@ function CalendarToolbar({
   );
 }
 
-const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
+const WeekCalendar: React.FunctionComponent<
+  DateTimePickerProps & {
+    /** Shaded on the grid. They can still be picked. */
+    busyTimes?: BusyTime[];
+  }
+> = ({
   options,
   onNavigate,
   date,
@@ -119,6 +127,7 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
   duration = 60,
   onChangeDuration,
   timeZone: pollTimeZone,
+  busyTimes,
 }) => {
   const { t } = useTranslation();
   const { weekStart, timeZone } = useDateTimeConfig();
@@ -177,6 +186,11 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
   const earliestOption = events.reduce<Date | undefined>(
     (earliest, { start }) => (!earliest || start < earliest ? start : earliest),
     undefined,
+  );
+
+  const floatingBusyTimes = React.useMemo(
+    () => busyTimesToFloating(busyTimes ?? [], clockTimeZone),
+    [busyTimes, clockTimeZone],
   );
 
   const defaultView = useDevice() === "mobile" ? "day" : "week";
@@ -399,8 +413,24 @@ const WeekCalendar: React.FunctionComponent<DateTimePickerProps> = ({
                 </div>
               ))
             : null;
+          const busy = minuteRangesOn(day, floatingBusyTimes).map(
+            ([start, end]) => (
+              <div
+                key={start}
+                data-slot="busy-time"
+                className="absolute inset-x-0 overflow-hidden border-gray-400 border-l-2 bg-gray-400/20 px-1.5 text-muted-foreground text-xs dark:border-gray-500 dark:bg-gray-400/15"
+                style={{
+                  top: `calc(var(--ec-hour-height) * ${(start - boundsStartMin) / 60})`,
+                  height: `calc(var(--ec-hour-height) * ${(end - start) / 60})`,
+                }}
+              >
+                <Trans i18nKey="weekCalendarBusy" defaults="Busy" />
+              </div>
+            ),
+          );
           return (
             <>
+              {busy}
               {past}
               {skipped}
             </>

@@ -29,8 +29,8 @@ function isAbortError(error: TRPCRequestError) {
 
 /**
  * The query client for tRPC, with its error toasts. Mounted with
- * `TRPCProvider` by the space routes, the only routes that use tRPC. Server
- * actions do not use it: they go through `useSafeAction`.
+ * `TRPCProvider` by the space routes and the poll forms, the only routes that
+ * use tRPC. Server actions do not use it: they go through `useSafeAction`.
  */
 export function QueryProvider({ children }: { children: React.ReactNode }) {
   const { showErrorToast, showNetworkErrorToast } = useErrorToast();

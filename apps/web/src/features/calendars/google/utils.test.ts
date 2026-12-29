@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   describeGoogleError,
   getGoogleRequestFailure,
+  toBusyTimes,
   toGoogleEvent,
 } from "./utils";
 
@@ -52,6 +53,28 @@ describe("describeGoogleError", () => {
   it("keeps an error that did not come from a request", () => {
     const error = new Error("Bad credential");
     expect(describeGoogleError(error)).toEqual({ err: error });
+  });
+});
+
+describe("toBusyTimes", () => {
+  it("lists the times of every calendar Google could read", () => {
+    expect(
+      toBusyTimes({
+        calendars: {
+          "ada@example.com": {
+            busy: [
+              { start: "2026-07-01T09:00:00Z", end: "2026-07-01T10:00:00Z" },
+            ],
+          },
+          "gone@example.com": { errors: [{ reason: "notFound" }] },
+        },
+      }),
+    ).toEqual([
+      {
+        start: new Date("2026-07-01T09:00:00Z"),
+        end: new Date("2026-07-01T10:00:00Z"),
+      },
+    ]);
   });
 });
 

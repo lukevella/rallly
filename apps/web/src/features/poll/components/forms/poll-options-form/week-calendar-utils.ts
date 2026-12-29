@@ -7,6 +7,8 @@ import {
 } from "@/lib/datetime/wall-time";
 import type { DateTimeOption, TimeOption } from "./types";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export const DURATION_CAP_MINUTES = 60 * 24;
 
 /**
@@ -49,6 +51,67 @@ export function pastEndIn(now: Date, timeZone: string) {
     end.setUTCMinutes(end.getUTCMinutes() + 1);
   }
   return end;
+}
+
+/**
+ * The instants the week holding `date` starts and ends at on a grid that runs
+ * on `gridTimeZone`. Which day `date` falls on is read in the viewer's zone, as
+ * the grid does.
+ */
+export function weekPeriod(
+  date: Date,
+  {
+    weekStart,
+    viewerTimeZone,
+    gridTimeZone,
+  }: { weekStart: number; viewerTimeZone: string; gridTimeZone: string },
+) {
+  const day = instantToFloating(date, viewerTimeZone);
+  day.setUTCHours(0, 0, 0, 0);
+  const daysIntoWeek = (day.getUTCDay() - weekStart + 7) % 7;
+  const start = new Date(day.getTime() - daysIntoWeek * DAY_MS);
+  return {
+    start: floatingToInstant(start, gridTimeZone),
+    end: floatingToInstant(
+      new Date(start.getTime() + 7 * DAY_MS),
+      gridTimeZone,
+    ),
+  };
+}
+
+/**
+ * Where busy times lie on a grid that runs on `timeZone`. In an hour that
+ * repeats, a grid time is its first occurrence, so both ends resolve the way
+ * the end of the past does.
+ */
+export function busyTimesToFloating(
+  busyTimes: { start: Date; end: Date }[],
+  timeZone: string,
+) {
+  return busyTimes
+    .map(({ start, end }) => ({
+      start: pastEndIn(start, timeZone),
+      end: pastEndIn(end, timeZone),
+    }))
+    .filter(({ start, end }) => start < end);
+}
+
+/** The part of each time that falls on `day`, in minutes from its midnight. */
+export function minuteRangesOn(
+  day: Date,
+  times: { start: Date; end: Date }[],
+): Array<[number, number]> {
+  const toMinutes = (time: Date) =>
+    Math.min(
+      Math.max((time.getTime() - day.getTime()) / 60_000, 0),
+      DURATION_CAP_MINUTES,
+    );
+  return times
+    .map(({ start, end }): [number, number] => [
+      toMinutes(start),
+      toMinutes(end),
+    ])
+    .filter(([start, end]) => start < end);
 }
 
 /**

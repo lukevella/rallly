@@ -5,6 +5,7 @@ import { TierProvider } from "@/features/billing/client";
 import { PayWall } from "@/features/billing/components/pay-wall";
 import { loadPayWallPricing } from "@/features/billing/loaders";
 import { resolveSpaceTier } from "@/features/billing/utils";
+import { loadOptionalCalendarAccess } from "@/features/calendars/loaders";
 import { OpenPollLimitDialog } from "@/features/poll/limit/components/open-poll-limit-dialog";
 import { isQuickCreateEnabled } from "@/features/quick-create/constants";
 import { getActiveSpaceForUser } from "@/features/space/data";
@@ -15,6 +16,10 @@ import { getLocale } from "@/i18n/server/get-locale";
 import { getSession } from "@/lib/auth";
 import { DeviceDateTimeProvider } from "@/lib/datetime/device";
 import { getDeviceDateTimeConfig } from "@/lib/datetime/server";
+import { FeatureFlagsProvider } from "@/lib/feature-flags/client";
+import { featureFlagConfig } from "@/lib/feature-flags/config";
+import { QueryProvider } from "@/lib/query-provider";
+import { TRPCProvider } from "@/trpc/client/provider";
 
 // The session awaits sit below the Suspense boundary in the default export
 // so the document shell can flush before they resolve.
@@ -27,13 +32,19 @@ async function OptionalSpaceGate({ children }: { children: React.ReactNode }) {
   // Signed-in accounts finish onboarding before managing or creating polls.
   await loadOnboardingGate();
 
-  const [locale, deviceDateTimeConfig, session, payWallPricing] =
-    await Promise.all([
-      getLocale(),
-      getDeviceDateTimeConfig(),
-      getSession(),
-      loadPayWallPricing(),
-    ]);
+  const [
+    locale,
+    deviceDateTimeConfig,
+    session,
+    payWallPricing,
+    calendarAccess,
+  ] = await Promise.all([
+    getLocale(),
+    getDeviceDateTimeConfig(),
+    getSession(),
+    loadPayWallPricing(),
+    loadOptionalCalendarAccess(),
+  ]);
 
   const user = session?.user;
 
@@ -57,7 +68,12 @@ async function OptionalSpaceGate({ children }: { children: React.ReactNode }) {
           weekStart={user?.weekStart ?? deviceDateTimeConfig.weekStart}
         >
           <TierProvider tier={tier}>
-            {children}
+            {/* Calendars can be on for this user and not for everyone. */}
+            <FeatureFlagsProvider
+              value={{ ...featureFlagConfig, ...calendarAccess }}
+            >
+              {children}
+            </FeatureFlagsProvider>
             <PayWall pricing={payWallPricing} />
             <OpenPollLimitDialog />
           </TierProvider>
@@ -70,9 +86,13 @@ async function OptionalSpaceGate({ children }: { children: React.ReactNode }) {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <AppProviders>
-      <Suspense>
-        <OptionalSpaceGate>{children}</OptionalSpaceGate>
-      </Suspense>
+      <QueryProvider>
+        <TRPCProvider>
+          <Suspense>
+            <OptionalSpaceGate>{children}</OptionalSpaceGate>
+          </Suspense>
+        </TRPCProvider>
+      </QueryProvider>
     </AppProviders>
   );
 }

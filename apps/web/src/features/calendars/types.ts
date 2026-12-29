@@ -1,5 +1,11 @@
 export interface CalendarService {
   listCalendars: () => Promise<CalendarInfo[]>;
+  /** When any of the calendars is busy. The times can overlap. */
+  listBusyTimes: (params: {
+    calendarIds: string[];
+    start: Date;
+    end: Date;
+  }) => Promise<BusyTime[]>;
   /**
    * Creates the event and has the provider invite its guests. Repeating a
    * call with the same event id returns the event the first one created.
@@ -15,6 +21,12 @@ export interface CalendarService {
     notifyGuests: boolean;
   }) => Promise<void>;
 }
+
+export type BusyTime = {
+  start: Date;
+  /** Exclusive. */
+  end: Date;
+};
 
 export type CalendarEventInput = {
   id: string;
