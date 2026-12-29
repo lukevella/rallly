@@ -14,6 +14,7 @@ import {
 } from "./mutations";
 import type { BillingChange } from "./schema";
 import { StripeClient, StripeRequestError } from "./service";
+import type { BillingChangePrices } from "./utils";
 
 function stripeFailing(cause: unknown) {
   return Layer.succeed(
@@ -195,6 +196,8 @@ describe("billing changes", () => {
     fetchedStatus = "active",
     stripeTier,
     saveFails = false,
+    unpaid = false,
+    changePrices = prices,
   }: {
     start?: typeof subscription;
     card?: "ok" | "declined" | "refused" | "answer_lost";
@@ -208,6 +211,9 @@ describe("billing changes", () => {
     stripeTier?: ApiPollTier;
     /** The first save of Stripe's answer fails. */
     saveFails?: boolean;
+    /** An earlier change still waits for its payment. */
+    unpaid?: boolean;
+    changePrices?: BillingChangePrices;
   } = {}) {
     const log: string[] = [];
     let items = [
@@ -244,6 +250,8 @@ describe("billing changes", () => {
       items: {
         data: items.map((item) => ({ ...item, price: toPrice(item.price) })),
       },
+      pending_update: unpaid ? {} : null,
+      latest_invoice: { hosted_invoice_url: "https://pay.test/earlier" },
     });
     const retrieve = vi
       .fn(async () => snapshot(fetchedStatus))
@@ -399,14 +407,16 @@ describe("billing changes", () => {
             spaceId: "space_1",
             subscription: start,
             change,
-            prices,
+            prices: changePrices,
           }).pipe(Effect.provide(layer)),
         ),
       preview: (change: BillingChange) =>
         Effect.runPromise(
-          previewBillingChange({ subscription: start, change, prices }).pipe(
-            Effect.provide(layer),
-          ),
+          previewBillingChange({
+            subscription: start,
+            change,
+            prices: changePrices,
+          }).pipe(Effect.provide(layer)),
         ),
     };
   }
@@ -664,13 +674,15 @@ describe("billing changes", () => {
     expect(await preview(toTier("large"))).toEqual({
       amountDue: 5500,
       currency: "usd",
+      pendingPayment: null,
+      endingApiPollLimit: null,
     });
   });
 
-  it("previews no charge for a downgrade without asking Stripe", async () => {
+  it("previews no charge for a downgrade without an invoice preview", async () => {
     const { preview, retrieveUpcoming } = setup({ start: withAddon("large") });
 
-    expect(await preview(toTier(null))).toEqual({
+    expect(await preview(toTier(null))).toMatchObject({
       amountDue: 0,
       currency: "usd",
     });
@@ -680,10 +692,42 @@ describe("billing changes", () => {
   it("takes the retained tier off the preview and uses the balance once", async () => {
     const { preview } = setup({ start: afterDowngrade });
 
-    expect(await preview(toTier("large"))).toEqual({
+    expect(await preview(toTier("large"))).toMatchObject({
       amountDue: 6000 - 2000 - 500,
       currency: "usd",
     });
+  });
+
+  it("previews the unpaid invoice that the change would void", async () => {
+    const { preview } = setup({ start: withAddon("small"), unpaid: true });
+
+    expect(await preview({ type: "seats", seatDelta: 1 })).toMatchObject({
+      pendingPayment: { paymentUrl: "https://pay.test/earlier" },
+    });
+  });
+
+  it("previews the retained limit that only a switch to yearly ends", async () => {
+    const { preview } = setup({ start: afterDowngrade });
+
+    expect(await preview({ type: "interval" })).toMatchObject({
+      endingApiPollLimit: 500,
+    });
+    expect(await preview({ type: "seats", seatDelta: 1 })).toMatchObject({
+      endingApiPollLimit: null,
+    });
+  });
+
+  it("changes seats and interval without the add-on or its prices", async () => {
+    const withoutAddonPrices = { ...prices, apiPollAddon: null };
+    const seats = setup({ changePrices: withoutAddonPrices });
+    const interval = setup({ changePrices: withoutAddonPrices });
+
+    expect(await seats.apply({ type: "seats", seatDelta: 1 })).toEqual({
+      ok: true,
+    });
+    expect(await interval.apply({ type: "interval" })).toEqual({ ok: true });
+    expect(seats.log[0]).toBe("stripe:x3:always_invoice");
+    expect(interval.log[0]).toBe("stripe:pro_y:always_invoice");
   });
 
   it("rejects a change that does nothing before calling Stripe", async () => {

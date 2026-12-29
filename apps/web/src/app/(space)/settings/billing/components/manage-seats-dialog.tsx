@@ -12,11 +12,13 @@ import {
   DialogHeader,
   DialogPending,
   DialogTitle,
+  useDialog,
 } from "@rallly/ui/dialog";
 import { NumberTicker } from "@rallly/ui/number-ticker";
 import { MinusIcon, PlusIcon } from "lucide-react";
 import * as React from "react";
 import { updateSeatsAction } from "@/features/billing/actions";
+import { ConfirmBillingChangeDialog } from "@/features/billing/components/confirm-billing-change-dialog";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
@@ -91,7 +93,13 @@ export function ManageSeatsDialog({
   children,
   currentSeats,
   usedSeats,
-}: DialogProps & { currentSeats: number; usedSeats: number }) {
+  inAppChanges,
+}: DialogProps & {
+  currentSeats: number;
+  usedSeats: number;
+  /** Null when the change is confirmed in the Stripe portal. */
+  inAppChanges: { revision: string } | null;
+}) {
   const { t } = useTranslation();
   const [newSeatCount, setNewSeatCount] = React.useState(currentSeats);
   // The stepper is allowed below usedSeats so the reason surfaces as a
@@ -103,6 +111,7 @@ export function ManageSeatsDialog({
   const hasChanges = seatDelta !== 0;
 
   const updateSeats = useSafeAction(updateSeatsAction);
+  const confirmDialog = useDialog();
 
   // Holds the raw text while the field is focused so it can be empty or
   // mid-edit; null means the ticker shows the committed count.
@@ -160,131 +169,154 @@ export function ManageSeatsDialog({
   };
 
   const handleUpdate = () => {
-    updateSeats.execute({ seatDelta });
+    if (inAppChanges) {
+      onOpenChange?.(false);
+      confirmDialog.trigger();
+    } else {
+      updateSeats.execute({ seatDelta });
+    }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      {children}
-      <DialogContent size="sm" className="sm:max-w-xs">
-        <DialogHeader>
-          <DialogTitle>
-            <Trans i18nKey="manageSeats" defaults="Manage seats" />
-          </DialogTitle>
-          <DialogDescription>
-            <Trans
-              i18nKey="manageSeatsDescription"
-              defaults="Adjust the number of seats for your space."
-            />
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col items-center gap-3 py-2">
-          <div className="flex items-center gap-6">
-            <Button
-              size="icon-lg"
-              onClick={handleDecrement}
-              disabled={newSeatCount <= 1}
-            >
-              <MinusIcon />
-              <span className="sr-only">
-                <Trans i18nKey="decreaseSeats" defaults="Decrease seats" />
-              </span>
-            </Button>
-            <SeatGauge usedSeats={usedSeats} totalSeats={newSeatCount}>
-              <span className="relative inline-flex font-semibold text-3xl">
-                <NumberTicker
-                  value={newSeatCount}
-                  announceChanges
-                  duration={0.4}
-                  className={cn(
-                    "inline-flex w-[3ch] justify-center",
-                    isEditing && "invisible",
-                  )}
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        {children}
+        <DialogContent size="sm" className="sm:max-w-xs">
+          <DialogHeader>
+            <DialogTitle>
+              <Trans i18nKey="manageSeats" defaults="Manage seats" />
+            </DialogTitle>
+            <DialogDescription>
+              <Trans
+                i18nKey="manageSeatsDescription"
+                defaults="Adjust the number of seats for your space."
+              />
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center gap-3 py-2">
+            <div className="flex items-center gap-6">
+              <Button
+                size="icon-lg"
+                onClick={handleDecrement}
+                disabled={newSeatCount <= 1}
+              >
+                <MinusIcon />
+                <span className="sr-only">
+                  <Trans i18nKey="decreaseSeats" defaults="Decrease seats" />
+                </span>
+              </Button>
+              <SeatGauge usedSeats={usedSeats} totalSeats={newSeatCount}>
+                <span className="relative inline-flex font-semibold text-3xl">
+                  <NumberTicker
+                    value={newSeatCount}
+                    announceChanges
+                    duration={0.4}
+                    className={cn(
+                      "inline-flex w-[3ch] justify-center",
+                      isEditing && "invisible",
+                    )}
+                  />
+                  <input
+                    {...passwordManagerIgnoreProps}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    aria-label={t("manageSeatsInputLabel", {
+                      defaultValue: "Number of seats",
+                    })}
+                    value={draft ?? String(newSeatCount)}
+                    onFocus={(e) => {
+                      setDraft(String(newSeatCount));
+                      e.currentTarget.select();
+                    }}
+                    onBlur={() => setDraft(null)}
+                    onChange={(e) => handleInputChange(e.target.value)}
+                    onKeyDown={handleInputKeyDown}
+                    className={cn(
+                      "absolute inset-0 w-full appearance-none border-0 bg-transparent p-0 text-center tabular-nums outline-none",
+                      isEditing
+                        ? "text-foreground"
+                        : "text-transparent caret-transparent",
+                    )}
+                  />
+                </span>
+              </SeatGauge>
+              <Button
+                size="icon-lg"
+                onClick={handleIncrement}
+                disabled={!canIncrement}
+              >
+                <PlusIcon />
+                <span className="sr-only">
+                  <Trans i18nKey="increaseSeats" defaults="Increase seats" />
+                </span>
+              </Button>
+            </div>
+            {showUsedSeatsError ? null : (
+              <p className="text-center text-muted-foreground text-sm">
+                <Trans
+                  i18nKey="seatsUnusedCount"
+                  defaults="{used} of {total} seats used"
+                  values={{ used: usedSeats, total: newSeatCount }}
                 />
-                <input
-                  {...passwordManagerIgnoreProps}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  aria-label={t("manageSeatsInputLabel", {
-                    defaultValue: "Number of seats",
-                  })}
-                  value={draft ?? String(newSeatCount)}
-                  onFocus={(e) => {
-                    setDraft(String(newSeatCount));
-                    e.currentTarget.select();
-                  }}
-                  onBlur={() => setDraft(null)}
-                  onChange={(e) => handleInputChange(e.target.value)}
-                  onKeyDown={handleInputKeyDown}
-                  className={cn(
-                    "absolute inset-0 w-full appearance-none border-0 bg-transparent p-0 text-center tabular-nums outline-none",
-                    isEditing
-                      ? "text-foreground"
-                      : "text-transparent caret-transparent",
-                  )}
-                />
-              </span>
-            </SeatGauge>
-            <Button
-              size="icon-lg"
-              onClick={handleIncrement}
-              disabled={!canIncrement}
-            >
-              <PlusIcon />
-              <span className="sr-only">
-                <Trans i18nKey="increaseSeats" defaults="Increase seats" />
-              </span>
-            </Button>
-          </div>
-          {showUsedSeatsError ? null : (
-            <p className="text-center text-muted-foreground text-sm">
-              <Trans
-                i18nKey="seatsUnusedCount"
-                defaults="{used} of {total} seats used"
-                values={{ used: usedSeats, total: newSeatCount }}
-              />
-            </p>
-          )}
-          {showUsedSeatsError ? (
-            <p role="alert" className="text-center text-destructive text-sm">
-              <Trans
-                i18nKey="seatsBelowUsedError"
-                defaults="You can only remove unused seats. Remove members first."
-              />
-            </p>
-          ) : null}
-        </div>
-        <DialogPending when={updateSeats.isPending} />
-        <DialogFooter className="flex-col-reverse gap-2 sm:flex-col-reverse">
-          <DialogClose render={<Button className="w-full" />}>
-            <Trans i18nKey="cancel" defaults="Cancel" />
-          </DialogClose>
-          <Button
-            className="w-full"
-            variant="primary"
-            onClick={handleUpdate}
-            disabled={belowUsedSeats || !hasChanges}
-            loading={updateSeats.isPending}
-          >
-            {seatDelta > 0 ? (
-              <Trans
-                i18nKey="addSeats"
-                defaults="{count, plural, one {Add # seat} other {Add # seats}}"
-                values={{ count: seatDelta }}
-              />
-            ) : seatDelta < 0 ? (
-              <Trans
-                i18nKey="removeSeats"
-                defaults="{count, plural, one {Remove # seat} other {Remove # seats}}"
-                values={{ count: Math.abs(seatDelta) }}
-              />
-            ) : (
-              <Trans i18nKey="noChanges" defaults="No changes" />
+              </p>
             )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            {showUsedSeatsError ? (
+              <p role="alert" className="text-center text-destructive text-sm">
+                <Trans
+                  i18nKey="seatsBelowUsedError"
+                  defaults="You can only remove unused seats. Remove members first."
+                />
+              </p>
+            ) : null}
+          </div>
+          <DialogPending when={updateSeats.isPending} />
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-col-reverse">
+            <DialogClose render={<Button className="w-full" />}>
+              <Trans i18nKey="cancel" defaults="Cancel" />
+            </DialogClose>
+            <Button
+              className="w-full"
+              variant="primary"
+              onClick={handleUpdate}
+              disabled={belowUsedSeats || !hasChanges}
+              loading={updateSeats.isPending}
+            >
+              {seatDelta > 0 ? (
+                <Trans
+                  i18nKey="addSeats"
+                  defaults="{count, plural, one {Add # seat} other {Add # seats}}"
+                  values={{ count: seatDelta }}
+                />
+              ) : seatDelta < 0 ? (
+                <Trans
+                  i18nKey="removeSeats"
+                  defaults="{count, plural, one {Remove # seat} other {Remove # seats}}"
+                  values={{ count: Math.abs(seatDelta) }}
+                />
+              ) : (
+                <Trans i18nKey="noChanges" defaults="No changes" />
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {inAppChanges ? (
+        <ConfirmBillingChangeDialog
+          {...confirmDialog.dialogProps}
+          change={{ type: "seats", seatDelta }}
+          revision={inAppChanges.revision}
+          successMessage={t("seatsUpdatedAlertTitle", {
+            defaultValue: "Seats updated",
+          })}
+        >
+          <Trans
+            i18nKey="confirmSeatsDescription"
+            defaults="Your space will have {count, plural, one {# seat} other {# seats}}."
+            values={{ count: newSeatCount }}
+          />
+        </ConfirmBillingChangeDialog>
+      ) : null}
+    </>
   );
 }

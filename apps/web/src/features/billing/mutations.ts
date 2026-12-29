@@ -25,11 +25,13 @@ import type {
 import {
   buildSubscriptionUpdate,
   getBillingRevision,
+  getEndingApiPollLimit,
   getRetainedApiPollTier,
   getUpgradeBaseTier,
   groupPortalPricesByProduct,
   isStripeRequestRejected,
   isStripeResourceMissingError,
+  requireApiPollAddonPrices,
   toBillingSnapshot,
 } from "@/features/billing/utils";
 import {
@@ -699,7 +701,7 @@ const quoteSubscriptionUpdate = Effect.fnUntraced(function* ({
 
   const basePrice = yield* stripe.request((client) =>
     client.prices.retrieve(
-      prices.apiPollAddon[baseTier][
+      requireApiPollAddonPrices(prices)[baseTier][
         subscription.interval === "year" ? "yearly" : "monthly"
       ].id,
       { timeout: STRIPE_TIMEOUT_MS },
@@ -736,7 +738,36 @@ const quoteSubscriptionUpdate = Effect.fnUntraced(function* ({
   };
 });
 
-/** What confirming a billing change charges now, in minor units. */
+function getHostedInvoiceUrl(invoice: Stripe.Subscription["latest_invoice"]) {
+  return invoice && typeof invoice !== "string"
+    ? (invoice.hosted_invoice_url ?? null)
+    : null;
+}
+
+/**
+ * An earlier change that still waits for its payment. Stripe voids that
+ * invoice when the subscription changes again.
+ */
+const findPendingPayment = Effect.fnUntraced(function* (
+  subscriptionId: string,
+) {
+  const stripe = yield* StripeClient;
+  const subscription = yield* stripe.request((client) =>
+    client.subscriptions.retrieve(
+      subscriptionId,
+      { expand: ["latest_invoice"] },
+      { timeout: STRIPE_TIMEOUT_MS },
+    ),
+  );
+  return subscription.pending_update
+    ? { paymentUrl: getHostedInvoiceUrl(subscription.latest_invoice) }
+    : null;
+});
+
+/**
+ * What confirming a billing change charges now, in minor units, and what the
+ * owner loses by confirming it.
+ */
 export const previewBillingChange = Effect.fn("billing.previewBillingChange")(
   function* ({ subscription, change, prices }: BillingChangeInput) {
     const now = new Date(yield* Clock.currentTimeMillis);
@@ -747,18 +778,31 @@ export const previewBillingChange = Effect.fn("billing.previewBillingChange")(
       now,
     });
 
-    if (update.proration_behavior === "none") {
-      return { amountDue: 0, currency: subscription.currency };
-    }
-
-    const { amountDue, currency } = yield* quoteSubscriptionUpdate({
-      subscription,
-      change,
-      prices,
-      update,
-      now,
-    });
-    return { amountDue, currency };
+    const quote =
+      update.proration_behavior === "none"
+        ? Effect.succeed({ amountDue: 0, currency: subscription.currency })
+        : quoteSubscriptionUpdate({
+            subscription,
+            change,
+            prices,
+            update,
+            now,
+          });
+    const [{ amountDue, currency }, pendingPayment] = yield* Effect.all(
+      [quote, findPendingPayment(subscription.id)],
+      { concurrency: "unbounded" },
+    );
+    return {
+      amountDue,
+      currency,
+      pendingPayment,
+      endingApiPollLimit: getEndingApiPollLimit({
+        subscription,
+        change,
+        prices: prices.apiPollAddon,
+        now,
+      }),
+    };
   },
   Effect.catchTag("StripeRequestError", (error) => Effect.die(error.cause)),
 );
@@ -994,14 +1038,10 @@ const changeSubscription = Effect.fnUntraced(function* ({
   });
 
   if (updated.pending_update) {
-    const invoice = updated.latest_invoice;
     return {
       ok: false as const,
       reason: "payment_failed" as const,
-      paymentUrl:
-        invoice && typeof invoice !== "string"
-          ? (invoice.hosted_invoice_url ?? null)
-          : null,
+      paymentUrl: getHostedInvoiceUrl(updated.latest_invoice),
     };
   }
 

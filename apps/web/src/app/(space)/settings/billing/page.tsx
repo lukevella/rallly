@@ -102,6 +102,7 @@ export default async function BillingSettingsPage() {
               earlySupporter={overview.earlySupporter}
               listPrice={overview.listPrice}
               switchToYearly={overview.switchToYearly}
+              inAppChanges={overview.inAppChanges}
               canResume={overview.canResume}
             />
           ) : (

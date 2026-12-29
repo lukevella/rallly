@@ -12,6 +12,7 @@ import {
   resumePlanAction,
   switchToYearlyAction,
 } from "@/features/billing/actions";
+import { ConfirmBillingChangeDialog } from "@/features/billing/components/confirm-billing-change-dialog";
 import { EarlySupporterBadge } from "@/features/billing/components/early-supporter-badge";
 import { SubscriptionStatusBadge } from "@/features/billing/components/subscription-status-badge";
 import type {
@@ -48,6 +49,7 @@ export function ProPlanCard({
   earlySupporter,
   listPrice,
   switchToYearly,
+  inAppChanges,
   canResume,
   className,
 }: {
@@ -67,6 +69,11 @@ export function ProPlanCard({
   listPrice: { monthly?: number; yearly?: number } | null;
   /** Set for monthly subscribers who can switch to yearly; null otherwise. */
   switchToYearly: { monthlyAmount: number; yearlyAmount: number } | null;
+  /**
+   * Set when seats and interval change through our own dialog; null when
+   * they change in the Stripe portal.
+   */
+  inAppChanges: { revision: string } | null;
   canResume: boolean;
   className?: string;
 }) {
@@ -74,6 +81,8 @@ export function ProPlanCard({
   const { locale } = useDateTimeConfig();
   const { formatDateTime } = useDateTime();
   const cancelPlanDialog = useDialog();
+  const manageSeatsDialog = useDialog();
+  const switchToYearlyDialog = useDialog();
   const openPaymentMethodUpdate = useSafeAction(openPaymentMethodUpdateAction);
   const switchToYearlyMutation = useSafeAction(switchToYearlyAction);
   const resumePlan = useSafeAction(resumePlanAction);
@@ -211,7 +220,11 @@ export function ProPlanCard({
                   loading={switchToYearlyMutation.isPending}
                   onClick={() => {
                     posthog?.capture("space_billing:change_plan_click");
-                    switchToYearlyMutation.execute();
+                    if (inAppChanges) {
+                      switchToYearlyDialog.trigger();
+                    } else {
+                      switchToYearlyMutation.execute();
+                    }
                   }}
                 >
                   <Trans i18nKey="switchToYearly" defaults="Switch to yearly" />
@@ -230,7 +243,27 @@ export function ProPlanCard({
                   </Badge>
                 </Button>
               ) : null}
-              <ManageSeatsDialog usedSeats={usedSeats} currentSeats={seats}>
+              {inAppChanges ? (
+                <ConfirmBillingChangeDialog
+                  {...switchToYearlyDialog.dialogProps}
+                  change={{ type: "interval" }}
+                  revision={inAppChanges.revision}
+                  successMessage={t("planChangedAlertTitle", {
+                    defaultValue: "Plan changed",
+                  })}
+                >
+                  <Trans
+                    i18nKey="confirmSwitchToYearlyDescription"
+                    defaults="Your subscription switches to yearly billing now."
+                  />
+                </ConfirmBillingChangeDialog>
+              ) : null}
+              <ManageSeatsDialog
+                {...manageSeatsDialog.dialogProps}
+                usedSeats={usedSeats}
+                currentSeats={seats}
+                inAppChanges={inAppChanges}
+              >
                 <DialogTrigger
                   render={
                     <Button

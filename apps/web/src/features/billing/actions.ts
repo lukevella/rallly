@@ -32,17 +32,18 @@ import type {
   SubscriptionMetadata,
 } from "@/features/billing/schema";
 import {
-  billingChangeSchema,
   cancellationReasonSchema,
-  confirmedBillingChangeSchema,
+  revisedBillingChangeSchema,
 } from "@/features/billing/schema";
 import { getStripe, StripeClient } from "@/features/billing/service";
 import {
   canChangeApiPollTier,
   canChangeBillingInterval,
+  changesBillingInApp,
   getBillingRevision,
   isEarlySupporter,
   isStripeCurrencyConflictError,
+  needsApiPollAddonPrices,
   resolvePriceSet,
 } from "@/features/billing/utils";
 import {
@@ -286,11 +287,26 @@ async function requireManagedSubscription(
   return { space, subscription, customerId: user.customerId };
 }
 
+type ManagedSubscription = Awaited<
+  ReturnType<typeof requireManagedSubscription>
+>;
+
+/** The portal would reject the subscription after the owner got there. */
+function requirePortalChange({ subscription }: ManagedSubscription) {
+  if (changesBillingInApp(subscription)) {
+    throw new AppError({
+      code: "FORBIDDEN",
+      message: "This subscription cannot be changed in the portal",
+    });
+  }
+}
+
 export const switchToYearlyAction = authActionClient
   .metadata({ actionName: "switch_to_yearly" })
   .action(async ({ ctx }) => {
-    const { space, subscription, customerId } =
-      await requireManagedSubscription(ctx.user);
+    const managed = await requireManagedSubscription(ctx.user);
+    const { space, subscription, customerId } = managed;
+    requirePortalChange(managed);
 
     // The card only offers monthly to yearly, but the action is callable
     // directly, so the same rule is enforced here. Yearly to monthly would
@@ -367,8 +383,9 @@ export const updateSeatsAction = authActionClient
   .metadata({ actionName: "update_seats" })
   .inputSchema(z.object({ seatDelta: z.int() }))
   .action(async ({ ctx, parsedInput }) => {
-    const { subscription, customerId, space } =
-      await requireManagedSubscription(ctx.user);
+    const managed = await requireManagedSubscription(ctx.user);
+    const { space, subscription, customerId } = managed;
+    requirePortalChange(managed);
 
     const newSeatCount = await requireSeatCount({
       spaceId: space.id,
@@ -502,10 +519,7 @@ export const openPaymentMethodUpdateAction = authActionClient
  * here, because each is callable directly.
  */
 async function requireBillingChange(
-  {
-    space,
-    subscription,
-  }: Awaited<ReturnType<typeof requireManagedSubscription>>,
+  { space, subscription }: ManagedSubscription,
   change: BillingChange,
 ) {
   if (change.type === "api_tier") {
@@ -522,10 +536,10 @@ async function requireBillingChange(
         message: "This subscription cannot change its API add-on",
       });
     }
-  } else if (!subscription.apiAddonItemId) {
+  } else if (!changesBillingInApp(subscription)) {
     throw new AppError({
       code: "FORBIDDEN",
-      message: "Without the API add-on this change goes through the portal",
+      message: "This change goes through the portal",
     });
   }
 
@@ -546,7 +560,9 @@ async function requireBillingChange(
 
   const [pro, apiPollAddon] = await Promise.all([
     getProPrices(),
-    getApiPollAddonPrices(),
+    needsApiPollAddonPrices({ subscription, change })
+      ? getApiPollAddonPrices()
+      : null,
   ]);
 
   return { pro, apiPollAddon };
@@ -554,17 +570,24 @@ async function requireBillingChange(
 
 export const previewBillingChangeAction = authActionClient
   .metadata({ actionName: "preview_billing_change" })
-  .inputSchema(billingChangeSchema)
-  .action(async ({ ctx, parsedInput: change }) => {
+  .inputSchema(revisedBillingChangeSchema)
+  .action(async ({ ctx, parsedInput: { revision, change } }) => {
     const managed = await requireManagedSubscription(ctx.user);
     const { subscription } = managed;
+
+    // A seat change is relative to the count on the owner's page.
+    if (getBillingRevision(subscription) !== revision) {
+      refresh();
+      return { ok: false as const, reason: "conflict" as const };
+    }
+
     const prices = await requireBillingChange(managed, change);
 
     return runStripeMutation(
       previewBillingChange({ subscription, change, prices }).pipe(
         Effect.map((preview) => ({
           ok: true as const,
-          revision: getBillingRevision(subscription),
+          revision,
           ...preview,
         })),
         Effect.catchTag("BillingChangeRejected", ({ reason }) =>
@@ -576,7 +599,7 @@ export const previewBillingChangeAction = authActionClient
 
 export const applyBillingChangeAction = authActionClient
   .metadata({ actionName: "apply_billing_change" })
-  .inputSchema(confirmedBillingChangeSchema)
+  .inputSchema(revisedBillingChangeSchema)
   .action(async ({ ctx, parsedInput: { revision, change } }) => {
     const managed = await requireManagedSubscription(ctx.user);
     const { space, subscription } = managed;
@@ -594,6 +617,11 @@ export const applyBillingChangeAction = authActionClient
       track(ctx.user, {
         event: "api_poll_quota:tier_change_submit",
         properties: { from: subscription.apiAddonTier, to: change.tier },
+        groups: { space: space.id },
+      });
+    } else if (change.type === "interval") {
+      track(ctx.user, {
+        event: "space_billing:switch_to_yearly_submit",
         groups: { space: space.id },
       });
     }
