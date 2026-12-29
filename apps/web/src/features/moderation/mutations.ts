@@ -16,7 +16,7 @@ import {
   MODERATION_STRIKE_WINDOW,
   MODERATION_STRIKES_BEFORE_BAN,
 } from "./constants";
-import { classifyContent } from "./service";
+import { ContentClassifier } from "./service";
 import type { ModerationResult } from "./types";
 import { containsSuspiciousPatterns } from "./utils";
 
@@ -193,7 +193,7 @@ export const moderateContent = Effect.fn("moderation.moderateContent")(
     userId: string;
     userEmail?: string;
     content: Record<string, string>;
-  }): Effect.fn.Return<ModerationResult> {
+  }): Effect.fn.Return<ModerationResult, never, ContentClassifier> {
     // Skip moderation if the feature is disabled in environment
     if (env.MODERATION_ENABLED !== "true") {
       return safeResult;
@@ -251,23 +251,8 @@ export const moderateContent = Effect.fn("moderation.moderateContent")(
       logger.info(
         "Suspicious patterns detected, performing AI moderation check",
       );
-      const result = yield* Effect.tryPromise(() =>
-        classifyContent(textToModerate),
-      ).pipe(
-        Effect.catch((error) =>
-          Effect.sync(() => {
-            logger.error(
-              { error: error.cause },
-              "Error during AI content moderation",
-            );
-            return null;
-          }),
-        ),
-      );
-
-      if (!result) {
-        return safeResult;
-      }
+      const classifier = yield* ContentClassifier;
+      const result = yield* classifier.classify(textToModerate);
 
       if (result.verdict === "flagged") {
         logger.warn(

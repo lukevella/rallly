@@ -141,7 +141,7 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
       try: async () => {
         const calendarService = await createCalendarService({
           provider: connection.provider,
-          credentials: credential.secret,
+          credential,
         });
         return await calendarService.listCalendars();
       },

@@ -1,9 +1,19 @@
 "use client";
 
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
-import { Turnstile as TurnstileWidget } from "@marsidev/react-turnstile";
-import * as Sentry from "@sentry/nextjs";
+import {
+  DEFAULT_SCRIPT_ID,
+  Turnstile as TurnstileWidget,
+} from "@marsidev/react-turnstile";
 import React from "react";
+import {
+  clearTurnstileError,
+  recordTurnstileError,
+  recordTurnstileSuccess,
+  reportTurnstileError,
+  scriptLoadErrorCode,
+  shouldReportTurnstileError,
+} from "@/lib/turnstile-report";
 
 /**
  * Cloudflare Turnstile in interaction-only mode. Solves invisibly in the
@@ -18,14 +28,46 @@ export function Turnstile({
   siteKey,
   language,
   onSuccess,
+  onError,
 }: {
   ref?: React.Ref<TurnstileInstance>;
   siteKey: string;
   language: string;
   onSuccess?: (token: string) => void;
+  onError?: () => void;
 }) {
   const [isInteractive, setIsInteractive] = React.useState(false);
   const reportedCodes = React.useRef(new Set<string>());
+
+  const onErrorRef = React.useRef(onError);
+
+  React.useEffect(() => {
+    onErrorRef.current = onError;
+  });
+
+  React.useEffect(() => clearTurnstileError, []);
+
+  // The widget adds its script in its own effect, which runs before this one.
+  // Its `scriptOptions.onError` is not used because it removes the script's
+  // onload callback and only reaches the widget that added the script.
+  React.useEffect(() => {
+    const script = document.getElementById(DEFAULT_SCRIPT_ID);
+    let isMounted = true;
+
+    script?.addEventListener("error", () => {
+      // The widget never replaces an existing script tag, so a failed one
+      // would stop the next widget from loading.
+      script.remove();
+      if (isMounted) {
+        recordTurnstileError(scriptLoadErrorCode);
+        onErrorRef.current?.();
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   return (
     <TurnstileWidget
@@ -34,20 +76,23 @@ export function Turnstile({
       style={isInteractive ? undefined : { display: "none" }}
       onBeforeInteractive={() => setIsInteractive(true)}
       onAfterInteractive={() => setIsInteractive(false)}
-      onSuccess={onSuccess}
+      onSuccess={(token) => {
+        recordTurnstileSuccess(token);
+        onSuccess?.(token);
+      }}
       onError={(code) => {
-        // Without this a failed challenge is silent: the widget retries or
-        // stalls and the form never gets a token. The widget retries for as
-        // long as the tab stays open, so each code is reported once.
-        if (reportedCodes.current.has(code)) {
+        recordTurnstileError(code);
+        onError?.();
+        // The widget retries for as long as the tab stays open, so each code
+        // is reported once.
+        if (
+          reportedCodes.current.has(code) ||
+          !shouldReportTurnstileError(code, window.location.hostname)
+        ) {
           return;
         }
         reportedCodes.current.add(code);
-        Sentry.captureMessage("Turnstile challenge failed", {
-          level: "warning",
-          tags: { turnstile_error_code: code },
-          fingerprint: ["turnstile-challenge-failed", code],
-        });
+        reportTurnstileError(code);
       }}
       options={{
         language,

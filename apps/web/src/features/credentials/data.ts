@@ -9,6 +9,7 @@ import { oauthCredentialsSchema } from "@/features/credentials/schema";
 interface BaseCredentialsInfo {
   id: string;
   provider: string;
+  updatedAt: Date;
 }
 
 interface OAuthCredentialsInfo extends BaseCredentialsInfo {
@@ -18,7 +19,7 @@ interface OAuthCredentialsInfo extends BaseCredentialsInfo {
   expiresAt: Date | undefined;
 }
 
-type CredentialsInfo = OAuthCredentialsInfo;
+export type CredentialsInfo = OAuthCredentialsInfo;
 
 export const loadCredential = async (
   credentialId: string,
@@ -44,6 +45,7 @@ export const loadCredential = async (
         ),
         scopes: credential.scopes,
         expiresAt: credential.expiresAt ?? undefined,
+        updatedAt: credential.updatedAt,
       };
     default:
       return null;

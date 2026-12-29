@@ -30,6 +30,9 @@ model Subscription {
   // started before that cannot tell which is newer, so it fetches again.
   // Null until the next webhook.
   syncedAt             DateTime?            @map("synced_at")
+  // Set while the app is changing this subscription in Stripe, so a second
+  // change cannot start from state the first is replacing. Expires by itself.
+  changeLockedUntil    DateTime?            @map("change_locked_until")
 
   user  User  @relation("UserToSubscription", fields: [userId], references: [id], onDelete: Cascade)
   space Space @relation("SpaceToSubscription", fields: [spaceId], references: [id], onDelete: Cascade)

@@ -75,3 +75,28 @@ export const updateOAuthCredentialTokens = Effect.fn(
     }),
   );
 });
+
+/**
+ * Saves refreshed tokens unless the credential changed since `updatedAt`, when
+ * it was loaded: the user may have connected again, with other permissions.
+ * Only for a provider whose old refresh token stays valid, as the new tokens
+ * can be dropped.
+ */
+export const replaceOAuthCredentialTokens = Effect.fn(
+  "credentials.replaceOAuthCredentialTokens",
+)(function* ({
+  id,
+  updatedAt,
+  tokens,
+}: {
+  id: string;
+  updatedAt: Date;
+  tokens: OAuthTokens;
+}) {
+  yield* query((db) =>
+    db.credential.updateMany({
+      where: { id, updatedAt },
+      data: tokenFields(tokens),
+    }),
+  );
+});

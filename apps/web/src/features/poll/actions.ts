@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { CalendarEvents } from "@/features/calendars/entry/service";
 import { EmailBudgetStore } from "@/features/email-budget/service";
+import { ContentClassifier } from "@/features/moderation/service";
 import { hasPollAdminAccess } from "@/features/poll/data";
 import {
   adoptOrphanedPolls,
@@ -313,6 +314,7 @@ export const createPollAction = pollEditorActionClient
           "ConferencingNotConnectedError",
           conferencingNotConnected,
         ),
+        Effect.provide(ContentClassifier.layer),
       ),
     );
 
@@ -367,6 +369,7 @@ export const updatePollAction = pollEditorActionClient
           PollNotFoundError: pollNotFound,
           ConferencingNotConnectedError: conferencingNotConnected,
         }),
+        Effect.provide(ContentClassifier.layer),
       ),
     );
   });
