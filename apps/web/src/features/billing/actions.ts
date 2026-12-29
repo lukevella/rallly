@@ -10,6 +10,7 @@ import * as z from "zod";
 import { CANCELLATION_COMMENT_MAX_LENGTH } from "@/features/billing/constants";
 import {
   getApiPollAddonPrices,
+  getApiPollQuotaOverride,
   getProPrices,
   getSpaceSubscription,
 } from "@/features/billing/data";
@@ -33,6 +34,7 @@ import type {
 } from "@/features/billing/schema";
 import {
   cancellationReasonSchema,
+  confirmedBillingChangeSchema,
   revisedBillingChangeSchema,
 } from "@/features/billing/schema";
 import { getStripe, StripeClient } from "@/features/billing/service";
@@ -573,7 +575,7 @@ export const previewBillingChangeAction = authActionClient
   .inputSchema(revisedBillingChangeSchema)
   .action(async ({ ctx, parsedInput: { revision, change } }) => {
     const managed = await requireManagedSubscription(ctx.user);
-    const { subscription } = managed;
+    const { space, subscription } = managed;
 
     // A seat change is relative to the count on the owner's page.
     if (getBillingRevision(subscription) !== revision) {
@@ -581,10 +583,18 @@ export const previewBillingChangeAction = authActionClient
       return { ok: false as const, reason: "conflict" as const };
     }
 
-    const prices = await requireBillingChange(managed, change);
+    const [prices, quotaOverride] = await Promise.all([
+      requireBillingChange(managed, change),
+      getApiPollQuotaOverride(space.id),
+    ]);
 
     return runStripeMutation(
-      previewBillingChange({ subscription, change, prices }).pipe(
+      previewBillingChange({
+        subscription,
+        change,
+        prices,
+        quotaOverride,
+      }).pipe(
         Effect.map((preview) => ({
           ok: true as const,
           revision,
@@ -599,8 +609,9 @@ export const previewBillingChangeAction = authActionClient
 
 export const applyBillingChangeAction = authActionClient
   .metadata({ actionName: "apply_billing_change" })
-  .inputSchema(revisedBillingChangeSchema)
-  .action(async ({ ctx, parsedInput: { revision, change } }) => {
+  .inputSchema(confirmedBillingChangeSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const { revision, change, prorationDate } = parsedInput;
     const managed = await requireManagedSubscription(ctx.user);
     const { space, subscription } = managed;
 
@@ -632,9 +643,16 @@ export const applyBillingChangeAction = authActionClient
         subscription,
         change,
         prices,
+        prorationDate,
       }).pipe(
         Effect.catchTag("BillingChangeRejected", ({ reason }) =>
           Effect.succeed({ ok: false as const, reason }),
+        ),
+        Effect.catchTag("BillingPreviewExpired", () =>
+          Effect.succeed({
+            ok: false as const,
+            reason: "preview_expired" as const,
+          }),
         ),
       ),
     );

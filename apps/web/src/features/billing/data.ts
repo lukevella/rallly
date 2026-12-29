@@ -52,6 +52,14 @@ export async function getSpaceSubscription(spaceId: string) {
   };
 }
 
+export async function getApiPollQuotaOverride(spaceId: string) {
+  const space = await prisma.space.findUnique({
+    where: { id: spaceId },
+    select: { apiPollQuotaOverride: true },
+  });
+  return space?.apiPollQuotaOverride ?? null;
+}
+
 // Prices change on the order of years; an hour is a compromise between
 // picking up a repricing without a deploy and not calling Stripe per render.
 // Bump the "-vN" suffix whenever the cached shape changes, so a warm cache

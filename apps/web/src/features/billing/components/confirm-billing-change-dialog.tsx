@@ -35,6 +35,7 @@ type Preview = {
   change: BillingChange;
   amountDue: number;
   currency: string;
+  prorationDate: number;
   pendingPayment: { paymentUrl: string | null } | null;
   endingApiPollLimit: number | null;
 };
@@ -139,13 +140,17 @@ function BillingChangeConfirmation({
   change,
   revision,
   onApplied,
+  onClose,
 }: {
   change: BillingChange;
   revision: string;
   onApplied: () => void;
+  onClose: () => void;
 }) {
   const [step, setStep] = React.useState<Step>({ name: "loading" });
-  const [hasConflict, setHasConflict] = React.useState(false);
+  const [outdated, setOutdated] = React.useState<
+    "conflict" | "preview_expired" | null
+  >(null);
   const [attempt, setAttempt] = React.useState(0);
   const { executeOrThrow: loadPreview } = useSafeAction(
     previewBillingChangeAction,
@@ -156,12 +161,19 @@ function BillingChangeConfirmation({
   // Set once the owner confirms. The page refresh after a change gives this
   // dialog a new revision, which must not start another preview.
   const isSubmitted = React.useRef(false);
+  const isPaymentFailed = React.useRef(false);
 
   // Callers pass a new object on every render
   const changeKey = JSON.stringify(change);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new attempt loads the preview again
   React.useEffect(() => {
+    if (isPaymentFailed.current) {
+      // The invoice was paid, or the subscription changed another way. The
+      // page shows the result, and this dialog would say nothing changed.
+      onClose();
+      return;
+    }
     if (isSubmitted.current) {
       return;
     }
@@ -177,7 +189,7 @@ function BillingChangeConfirmation({
           setStep({ name: "ready", preview: { ...result, change } });
         } else if (result.reason === "conflict") {
           // The refreshed page passes a new revision, which loads again
-          setHasConflict(true);
+          setOutdated("conflict");
         } else {
           setStep({ name: "rejected", reason: result.reason });
         }
@@ -207,6 +219,7 @@ function BillingChangeConfirmation({
       result = await applyChange({
         revision: preview.revision,
         change: preview.change,
+        prorationDate: preview.prorationDate,
       });
     } catch {
       // useSafeAction reports the error. Stripe may have made the change, so
@@ -217,9 +230,13 @@ function BillingChangeConfirmation({
     if (result.ok) {
       onApplied();
     } else if (result.reason === "payment_failed") {
+      isPaymentFailed.current = true;
       setStep({ name: "payment_failed", paymentUrl: result.paymentUrl });
-    } else if (result.reason === "conflict") {
-      setHasConflict(true);
+    } else if (
+      result.reason === "conflict" ||
+      result.reason === "preview_expired"
+    ) {
+      setOutdated(result.reason);
       retry();
     } else {
       setStep({ name: "rejected", reason: result.reason });
@@ -310,13 +327,20 @@ function BillingChangeConfirmation({
 
   return (
     <>
-      {hasConflict ? (
+      {outdated ? (
         <Alert variant="info">
           <AlertDescription>
-            <Trans
-              i18nKey="billingChangeConflict"
-              defaults="Your subscription has changed, or another change is in progress. Check the amount and confirm again."
-            />
+            {outdated === "conflict" ? (
+              <Trans
+                i18nKey="billingChangeConflict"
+                defaults="Your subscription has changed, or another change is in progress. Check the amount and confirm again."
+              />
+            ) : (
+              <Trans
+                i18nKey="billingChangePreviewExpired"
+                defaults="The amount due was out of date and has been updated. Check the amount and confirm again."
+              />
+            )}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -364,6 +388,8 @@ export function ConfirmBillingChangeDialog({
   successMessage: string;
   children: React.ReactNode;
 }) {
+  const close = () => dialogProps.onOpenChange?.(false);
+
   return (
     <Dialog {...dialogProps}>
       <DialogContent size="sm">
@@ -379,8 +405,9 @@ export function ConfirmBillingChangeDialog({
         <BillingChangeConfirmation
           change={change}
           revision={revision}
+          onClose={close}
           onApplied={() => {
-            dialogProps.onOpenChange?.(false);
+            close();
             toast.success(successMessage);
           }}
         />

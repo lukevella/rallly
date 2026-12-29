@@ -85,3 +85,11 @@ export const revisedBillingChangeSchema = z.object({
   revision: z.string(),
   change: billingChangeSchema,
 });
+
+/**
+ * A previewed change. `prorationDate` is the instant the preview was priced
+ * at, in Unix seconds, so that Stripe charges the amount the owner saw.
+ */
+export const confirmedBillingChangeSchema = revisedBillingChangeSchema.extend({
+  prorationDate: z.number().int(),
+});

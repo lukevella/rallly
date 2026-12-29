@@ -106,6 +106,7 @@
   "billingChangePaymentFailedDescription": "Your subscription has not changed. Complete the payment to make this change. If you start another billing change first, this payment can be cancelled.",
   "billingChangePaymentFailedNoLinkDescription": "Your subscription has not changed. Update your payment method and try again.",
   "billingChangePaymentFailedTitle": "Payment failed",
+  "billingChangePreviewExpired": "The amount due was out of date and has been updated. Check the amount and confirm again.",
   "billingChangeUnpaidDescription": "If you confirm this change, the earlier change can be cancelled and its payment link can stop working.",
   "billingChangeUnpaidTitle": "An earlier change is not paid",
   "billingDescription": "Manage your billing information and subscription.",

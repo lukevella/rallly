@@ -428,11 +428,14 @@ export function getEndingApiPollLimit({
   subscription,
   change,
   prices,
+  quotaOverride,
   now,
 }: {
   subscription: ChangeableSubscription;
   change: BillingChange;
   prices: ApiPollAddonPrices | null;
+  /** The space's own limit, which no billing change ends. */
+  quotaOverride: number | null;
   now: Date;
 }) {
   const { apiPollRetainedTier, apiPollRetainedUntil } = subscription;
@@ -444,8 +447,11 @@ export function getEndingApiPollLimit({
     return null;
   }
   const retainedLimit = tierLimit(apiPollRetainedTier);
-  const currentTier = getCurrentApiPollTier({ subscription, prices });
-  return retainedLimit > tierLimit(currentTier) ? retainedLimit : null;
+  const remainingLimit = Math.max(
+    tierLimit(getCurrentApiPollTier({ subscription, prices })),
+    quotaOverride ?? 0,
+  );
+  return retainedLimit > remainingLimit ? retainedLimit : null;
 }
 
 function hasCurrency(price: ProPrice, currency: string) {

@@ -29,6 +29,7 @@ const quote = (overrides: object = {}) => ({
   revision: "r1",
   amountDue: 1234,
   currency: "usd",
+  prorationDate: 1000,
   pendingPayment: null,
   endingApiPollLimit: null,
   ...overrides,
@@ -76,6 +77,7 @@ describe("ConfirmBillingChangeDialog", () => {
     expect(apply).toHaveBeenCalledExactlyOnceWith({
       revision: "r1",
       change: { type: "seats", seatDelta: 2 },
+      prorationDate: 1000,
     });
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
@@ -115,6 +117,7 @@ describe("ConfirmBillingChangeDialog", () => {
       expect(apply).toHaveBeenLastCalledWith({
         revision: "r2",
         change: { type: "seats", seatDelta: 1 },
+        prorationDate: 1000,
       }),
     );
   });
@@ -147,6 +150,36 @@ describe("ConfirmBillingChangeDialog", () => {
       await screen.findByRole("link", { name: "Complete payment" }),
     ).toHaveAttribute("href", "https://pay.test");
     expect(success).not.toHaveBeenCalled();
+  });
+
+  it("closes the failure once the subscription changes", async () => {
+    preview.mockResolvedValue(quote());
+    apply.mockResolvedValue({
+      ok: false,
+      reason: "payment_failed",
+      paymentUrl: "https://pay.test",
+    });
+    const { rerender } = render(dialog());
+    fireEvent.click(await pay());
+    await screen.findByRole("link", { name: "Complete payment" });
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    rerender(dialog({ revision: "r2", seatDelta: 0 }));
+
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+    expect(preview).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks to confirm a new amount when the preview expired", async () => {
+    preview.mockResolvedValueOnce(quote());
+    preview.mockResolvedValue(quote({ amountDue: 1200, prorationDate: 5000 }));
+    apply.mockResolvedValueOnce({ ok: false, reason: "preview_expired" });
+    render(dialog());
+    fireEvent.click(await pay());
+
+    expect(await screen.findByText("$12")).toBeInTheDocument();
+    expect(screen.getByText(/amount due was out of date/i)).toBeInTheDocument();
+    expect(apply).toHaveBeenCalledTimes(1);
   });
 
   it("warns about an unpaid change and an ending limit before confirming", async () => {

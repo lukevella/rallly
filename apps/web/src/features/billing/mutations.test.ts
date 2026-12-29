@@ -198,6 +198,7 @@ describe("billing changes", () => {
     saveFails = false,
     unpaid = false,
     changePrices = prices,
+    quotaOverride = null,
   }: {
     start?: typeof subscription;
     card?: "ok" | "declined" | "refused" | "answer_lost";
@@ -214,6 +215,7 @@ describe("billing changes", () => {
     /** An earlier change still waits for its payment. */
     unpaid?: boolean;
     changePrices?: BillingChangePrices;
+    quotaOverride?: number | null;
   } = {}) {
     const log: string[] = [];
     let items = [
@@ -263,6 +265,7 @@ describe("billing changes", () => {
           items: Item[];
           payment_behavior?: string;
           proration_behavior?: string;
+          proration_date?: number;
         },
       ) => {
         log.push(
@@ -401,13 +404,17 @@ describe("billing changes", () => {
       retrieve,
       retrieveUpcoming,
       addon: () => items.find((item) => item.id !== "si_seat")?.price ?? null,
-      apply: (change: BillingChange) =>
+      apply: (
+        change: BillingChange,
+        prorationDate = Math.floor(Date.now() / 1000),
+      ) =>
         Effect.runPromise(
           applyBillingChange({
             spaceId: "space_1",
             subscription: start,
             change,
             prices: changePrices,
+            prorationDate,
           }).pipe(Effect.provide(layer)),
         ),
       preview: (change: BillingChange) =>
@@ -416,6 +423,7 @@ describe("billing changes", () => {
             subscription: start,
             change,
             prices: changePrices,
+            quotaOverride,
           }).pipe(Effect.provide(layer)),
         ),
     };
@@ -674,6 +682,7 @@ describe("billing changes", () => {
     expect(await preview(toTier("large"))).toEqual({
       amountDue: 5500,
       currency: "usd",
+      prorationDate: expect.any(Number),
       pendingPayment: null,
       endingApiPollLimit: null,
     });
@@ -715,6 +724,65 @@ describe("billing changes", () => {
     expect(await preview({ type: "seats", seatDelta: 1 })).toMatchObject({
       endingApiPollLimit: null,
     });
+  });
+
+  it.each([
+    { quotaOverride: 499, ending: 500 },
+    { quotaOverride: 500, ending: null },
+  ])("previews $ending as the ending limit with an override of $quotaOverride", async ({
+    quotaOverride,
+    ending,
+  }) => {
+    const { preview } = setup({ start: afterDowngrade, quotaOverride });
+
+    expect(await preview({ type: "interval" })).toMatchObject({
+      endingApiPollLimit: ending,
+    });
+  });
+
+  it.each([
+    { name: "a seat change", change: { type: "seats", seatDelta: 1 } },
+    { name: "a switch to yearly", change: { type: "interval" } },
+    { name: "an upgrade from a retained tier", change: toTier("large") },
+  ] as {
+    name: string;
+    change: BillingChange;
+  }[])("prices $name at the instant of the preview", async ({ change }) => {
+    const { apply, update, retrieveUpcoming } = setup({
+      start: afterDowngrade,
+    });
+    const prorationDate = Math.floor(Date.now() / 1000) - 600;
+
+    await apply(change, prorationDate);
+    expect(update.mock.calls[0]?.[1].proration_date).toBe(prorationDate);
+    for (const [params] of retrieveUpcoming.mock.calls) {
+      expect(params).toMatchObject({
+        subscription_proration_date: prorationDate,
+      });
+    }
+  });
+
+  it("sends no proration date for a change that is not prorated", async () => {
+    const { apply, update } = setup({ start: withAddon("large") });
+
+    await apply(toTier("small"));
+    expect(update.mock.calls[0]?.[1]).not.toHaveProperty("proration_date");
+  });
+
+  it.each([
+    { when: "too old", offset: -2 * 60 * 60 },
+    { when: "in the future", offset: 10 * 60 },
+  ])("refuses a proration date that is $when", async ({ offset }) => {
+    const { apply, log, locks } = setup({ start: withAddon("small") });
+
+    await expect(
+      apply(
+        { type: "seats", seatDelta: 1 },
+        Math.floor(Date.now() / 1000) + offset,
+      ),
+    ).rejects.toMatchObject({ _tag: "BillingPreviewExpired" });
+    expect(log).toEqual([]);
+    expect(locks).toEqual([]);
   });
 
   it("changes seats and interval without the add-on or its prices", async () => {

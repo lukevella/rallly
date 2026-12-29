@@ -58,6 +58,7 @@ vi.mock("@/features/billing/data", () => ({
     yearly: { id: "pro_y" },
   }),
   getApiPollAddonPrices: mocks.addonPrices,
+  getApiPollQuotaOverride: async () => null,
 }));
 vi.mock("@/features/billing/mutations", () => ({
   createStripeSubscriptionUpdateConfirmation: mocks.portal,

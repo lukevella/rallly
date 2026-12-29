@@ -341,10 +341,12 @@ test.describe("changes made in the app", () => {
         subscription,
         change: { type: "seats", seatDelta: 1 },
         prices,
+        prorationDate: Math.floor(Date.now() / 1000),
       }).pipe(
         Effect.catchTag("BillingChangeRejected", ({ reason }) =>
           Effect.succeed({ ok: false as const, reason }),
         ),
+        Effect.catchTag("BillingPreviewExpired", (error) => Effect.die(error)),
         Effect.provide(
           Layer.succeed(
             StripeClient,
