@@ -26,12 +26,15 @@ export function GuestListField({
       />
       <div className="grid gap-1">
         <Label htmlFor={id} className="text-sm">
-          <Trans i18nKey="showGuestList" defaults="Show guest list" />
+          <Trans
+            i18nKey="showParticipantList"
+            defaults="Show participant list"
+          />
         </Label>
         <p id={descriptionId} className="text-muted-foreground text-sm">
           <Trans
-            i18nKey="showGuestListDescription"
-            defaults="Guests can see each other's names and email addresses"
+            i18nKey="showParticipantListDescription"
+            defaults="Participants can see each other's names and email addresses"
           />
         </p>
       </div>

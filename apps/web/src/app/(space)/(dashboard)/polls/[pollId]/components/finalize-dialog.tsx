@@ -20,6 +20,7 @@ import { AlertTriangleIcon } from "lucide-react";
 import React from "react";
 import { primePayWall, usePayWallStore } from "@/features/billing/client";
 import { PayWallDialog } from "@/features/billing/components/pay-wall-dialog";
+import { connectToCalendar } from "@/features/calendars/client";
 import { CalendarSelect } from "@/features/calendars/components/calendar-select";
 import { bookPollAction } from "@/features/poll/actions";
 import { useParticipants, usePoll } from "@/features/poll/client";
@@ -251,7 +252,7 @@ function FinalizeContent({
           <SummaryStep option={option} showPendingLink />
         </div>
       </div>
-      {canPickCalendar ? (
+      {canPickCalendar || calendar.canConnect ? (
         <div className="flex flex-col gap-3">
           <h3 className="font-medium text-sm">
             <Trans i18nKey="addToCalendar" defaults="Add to calendar" />
@@ -271,6 +272,32 @@ function FinalizeContent({
               />
             }
           />
+          {calendar.canConnect ? (
+            <p className="text-muted-foreground text-sm">
+              <Trans
+                i18nKey="finalizeConnectCalendar"
+                defaults="<a>Connect a calendar</a> to add this event automatically"
+                components={{
+                  a: (
+                    <button
+                      type="button"
+                      className="underline hover:text-foreground"
+                      onClick={() => {
+                        posthog?.capture(
+                          "poll_finalize:connect_calendar_click",
+                          pollEventProperties({
+                            pollId: poll.id,
+                            spaceId: poll.spaceId,
+                          }),
+                        );
+                        connectToCalendar("google-calendar");
+                      }}
+                    />
+                  ),
+                }}
+              />
+            </p>
+          ) : null}
         </div>
       ) : null}
       <div className="flex flex-col gap-3">

@@ -16,6 +16,7 @@ import {
   SettingsPageTitle,
 } from "@/components/settings-layout";
 import { Spinner } from "@/components/spinner";
+import { CalendarConnectionFlash } from "@/features/calendars/components/calendar-connection-flash";
 import {
   loadCalendarAccess,
   loadCalendarConnections,
@@ -27,7 +28,6 @@ import {
 } from "@/features/calendars/utils";
 import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
-import { CalendarConnectionFlash } from "./components/calendar-connection-flash";
 import { CalendarConnectionList } from "./components/calendar-connection-list";
 import { CalendarProviderList } from "./components/calendar-provider-list";
 import { ConflictCalendars } from "./components/conflict-calendars";

@@ -6,6 +6,8 @@ import {
   GOOGLE_CALENDAR_EVENTS_SCOPE,
   GOOGLE_CALENDAR_SCOPES,
 } from "@/features/calendars/constants";
+import { flashCookieName } from "@/lib/flash/constants";
+import { OAUTH_FLASH_KEY } from "@/lib/oauth/constants";
 import { createUserInDb, fromNow, loginWithEmail } from "./test-utils";
 
 /**
@@ -16,7 +18,7 @@ import { createUserInDb, fromNow, loginWithEmail } from "./test-utils";
 
 // The account CALENDARS_TEST_USER_EMAILS names in .env.test.
 const HOST_EMAIL = "finalize-calendar-host@rallly.co";
-const GUEST_LIST = "Show guest list";
+const GUEST_LIST = "Show participant list";
 
 async function cleanup() {
   const users = await prisma.user.findMany({
@@ -236,16 +238,36 @@ test("a calendar disconnected since the page loaded does not stop the booking", 
   expect((await getEvent(pollId))?.calendarEntry).toBeNull();
 });
 
-test("a host without a connected calendar sees neither choice", async ({
+test("a host without a connected calendar is offered to connect one", async ({
   page,
 }) => {
   const host = await createHost();
-  const { dialog } = await openDialog({ page, ...host });
-  await expect(dialog.getByRole("button", { name: /^Finalize/ })).toBeVisible();
+  const { pollId, dialog } = await openDialog({ page, ...host });
   await expect(
     dialog.getByRole("combobox", { name: "Add to calendar" }),
-  ).toHaveCount(0);
+  ).toContainText("Don't add to a calendar");
   await expect(dialog.getByRole("checkbox", { name: GUEST_LIST })).toHaveCount(
     0,
   );
+
+  // Google itself is never reached.
+  await page.route("**/api/integrations/auth/**", (route) =>
+    route.fulfill({ body: "Google" }),
+  );
+  await dialog.getByRole("button", { name: "Connect a calendar" }).click();
+  await page.waitForURL("**/api/integrations/auth/google-calendar?**");
+  expect(new URL(page.url()).searchParams.get("redirect")).toBe(
+    `/polls/${pollId}/results`,
+  );
+
+  // What the callback leaves for the page it returns to.
+  await page.context().addCookies([
+    {
+      name: flashCookieName(OAUTH_FLASH_KEY),
+      value: "connected:google-calendar",
+      url: new URL("/", page.url()).href,
+    },
+  ]);
+  await page.goto(`/polls/${pollId}/results`);
+  await expect(page.getByText("Calendar connected")).toBeVisible();
 });

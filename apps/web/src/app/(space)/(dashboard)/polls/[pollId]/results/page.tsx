@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { CalendarConnectionFlash } from "@/features/calendars/components/calendar-connection-flash";
 import { loadPollInvites } from "@/features/poll/invite/loaders";
 import {
   loadManagedPoll,
@@ -55,6 +56,7 @@ export default async function Page({
 
   return (
     <PollAdminProvider data={data}>
+      <CalendarConnectionFlash />
       <PollStatusCard
         pollId={poll.id}
         status={poll.status}

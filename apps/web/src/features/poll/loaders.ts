@@ -6,7 +6,10 @@ import { cache } from "react";
 import { sendsParticipantEmails } from "@/emails/participants";
 import { listPollActivity } from "@/features/activity/data";
 import { getCalendarDestination } from "@/features/calendars/entry/data";
-import { loadEventCalendars } from "@/features/calendars/loaders";
+import {
+  loadCalendarAccess,
+  loadEventCalendars,
+} from "@/features/calendars/loaders";
 import { loadConferencingOptions } from "@/features/conferencing/loaders";
 import {
   listContactGroupIdsByEmail,
@@ -304,14 +307,16 @@ export const loadPollCalendar = cache(
     const { poll, user } = await loadManagedPoll(pollId);
     const isOwner = poll.userId === user.id;
     const canFinalize = poll.status !== "scheduled";
-    const [space, destination, { accounts, defaultCalendarId }] =
+    const canPick = canFinalize && isOwner;
+    const [space, destination, access, { accounts, defaultCalendarId }] =
       await Promise.all([
         getPollSpaceEmailSettings({ pollId }),
         canFinalize && poll.userId
           ? getCalendarDestination({ userId: poll.userId })
           : null,
+        loadCalendarAccess(),
         // Only the owner sees the names of their calendars.
-        canFinalize && isOwner
+        canPick
           ? loadEventCalendars()
           : { accounts: [], defaultCalendarId: null },
       ]);
@@ -319,6 +324,7 @@ export const loadPollCalendar = cache(
       isOwner,
       hasDefault: destination !== null,
       accounts,
+      canConnect: canPick && access.calendarEvents && accounts.length === 0,
       defaultCalendarId,
       sendsInvites: sendsParticipantEmails(space),
     };
