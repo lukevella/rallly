@@ -9,7 +9,7 @@ import { Trans } from "react-i18next/TransWithoutContext";
 import { getTranslation } from "@/i18n/server";
 import { githubRepoUrl } from "@/lib/constants";
 import { loadUpdateStatus } from "../loaders";
-import type { UpdateAdvisory } from "../service";
+import type { UpdateAdvisory } from "../schema";
 
 const ADVISORIES_URL = `${githubRepoUrl}/security/advisories`;
 

@@ -1,122 +1,98 @@
 import "server-only";
 
 import { createLogger } from "@rallly/logger";
-import * as z from "zod";
+import { Context, Effect, Layer } from "effect";
 import { env } from "@/env";
 import { appVersion } from "@/lib/constants";
-import { getMajorVersion, isOutdated } from "./utils";
+import { updateCheckResponseSchema } from "./schema";
+import type { UpdateStatus } from "./utils";
+import { resolveUpdateStatus } from "./utils";
 
 const logger = createLogger("update-check");
 
-const advisorySchema = z.object({
-  ghsaId: z.string(),
-  url: z.string(),
-  severity: z.enum(["low", "medium", "high", "critical"]).nullish(),
+const UPDATE_CHECK_TIMEOUT_MS = 3_000;
+
+/**
+ * The running version and the API that knows the latest one. Without either
+ * there is nothing to check. Tests provide a value instead of mutating the
+ * environment.
+ */
+export const UpdateCheckConfig = Context.Reference<{
+  version: string | undefined;
+  apiBaseUrl: string | undefined;
+}>("rallly/instance-settings/UpdateCheckConfig", {
+  defaultValue: () => ({ version: appVersion, apiBaseUrl: env.API_BASE_URL }),
 });
 
-export type UpdateAdvisory = z.infer<typeof advisorySchema>;
-
-const updateStatusSchema = z.object({
-  latest: z.string().nullish(),
-  url: z.string().nullish(),
-  publishedAt: z.string().nullish(),
-  security: z.boolean().nullish(),
-  advisories: z.array(advisorySchema).nullish(),
-  newMajor: z
-    .object({
-      version: z.string(),
-      migrationGuideUrl: z.string(),
-      security: z.boolean().nullish(),
-      advisories: z.array(advisorySchema).nullish(),
-    })
-    .nullish(),
-});
-
-export async function getUpdateStatus({ instanceId }: { instanceId: string }) {
-  if (!appVersion || !env.API_BASE_URL) return null;
-
-  const url = new URL("/api/updates", env.API_BASE_URL);
-  url.searchParams.set("version", appVersion);
-  url.searchParams.set("instanceId", instanceId);
-
-  try {
-    const res = await fetch(url, {
-      // Node fetch has no default timeout — without this a hung upstream
-      // holds the streamed slot open indefinitely on a cold cache
-      signal: AbortSignal.timeout(3000),
-      next: { revalidate: 3600 },
-    });
-    if (!res.ok) {
-      logger.warn(
-        { instanceId, version: appVersion, status: res.status },
-        "Update check returned a non-success status",
-      );
-      return null;
-    }
-    const parsed = updateStatusSchema.safeParse(await res.json());
-    if (!parsed.success) {
-      logger.warn(
-        { instanceId, version: appVersion, issues: parsed.error.issues },
-        "Update check returned an invalid response",
-      );
-      return null;
-    }
-
-    const currentMajor = getMajorVersion(appVersion);
-    const {
-      latest,
-      url: releaseUrl,
-      publishedAt,
-      security,
-      advisories,
-      newMajor,
-    } = parsed.data;
-
-    // The endpoint scopes `latest` to our own major. Guard anyway: a release
-    // from another major must never surface as a pullable update, and this
-    // code is frozen in fleet binaries.
-    const withinMajor =
-      latest &&
-      releaseUrl &&
-      publishedAt &&
-      currentMajor !== null &&
-      getMajorVersion(latest) === currentMajor &&
-      isOutdated(appVersion, latest)
-        ? {
-            status: "update-available" as const,
-            latest,
-            url: releaseUrl,
-            publishedAt,
-            // Only meaningful alongside a pullable update; never let the
-            // flag alone raise an alarm
-            security: security === true,
-            advisories: security === true ? (advisories ?? []) : [],
-          }
-        : { status: "up-to-date" as const };
-
-    const newMajorVersion = newMajor ? getMajorVersion(newMajor.version) : null;
-
-    return {
-      ...withinMajor,
-      newMajor:
-        newMajor &&
-        currentMajor !== null &&
-        newMajorVersion !== null &&
-        newMajorVersion > currentMajor
-          ? {
-              major: newMajorVersion,
-              migrationGuideUrl: newMajor.migrationGuideUrl,
-              security: newMajor.security === true,
-              advisories:
-                newMajor.security === true ? (newMajor.advisories ?? []) : [],
-            }
-          : null,
-    };
-  } catch (error) {
-    logger.warn(
-      { error, instanceId, version: appVersion },
-      "Failed to check for updates",
-    );
-    return null;
+/**
+ * Asks the Rallly API if a newer version is available. A failed check is
+ * logged and answers null: it must not break the page that shows it.
+ */
+export class UpdateChecker extends Context.Service<
+  UpdateChecker,
+  {
+    check(input: { instanceId: string }): Effect.Effect<UpdateStatus | null>;
   }
+>()("rallly/instance-settings/UpdateChecker") {
+  static readonly layer = Layer.succeed(
+    UpdateChecker,
+    UpdateChecker.of({
+      check: Effect.fn("UpdateChecker.check")(function* ({ instanceId }) {
+        const { version, apiBaseUrl } = yield* UpdateCheckConfig;
+        if (!version || !apiBaseUrl) {
+          return null;
+        }
+
+        const url = new URL("/api/updates", apiBaseUrl);
+        url.searchParams.set("version", version);
+        url.searchParams.set("instanceId", instanceId);
+
+        return yield* Effect.tryPromise({
+          // One Promise for the request and its body, so the signal and the
+          // time limit cover both.
+          try: async (signal) => {
+            const res = await fetch(url, {
+              signal,
+              next: { revalidate: 3600 },
+            });
+            return res.ok
+              ? { ok: true as const, body: (await res.json()) as unknown }
+              : { ok: false as const, status: res.status };
+          },
+          catch: (error) => error,
+        }).pipe(
+          // Node fetch has no default timeout: without this a hung upstream
+          // holds the streamed slot open indefinitely on a cold cache.
+          Effect.timeout(UPDATE_CHECK_TIMEOUT_MS),
+          Effect.map((res) => {
+            if (!res.ok) {
+              logger.warn(
+                { instanceId, version, status: res.status },
+                "Update check returned a non-success status",
+              );
+              return null;
+            }
+            const parsed = updateCheckResponseSchema.safeParse(res.body);
+            if (!parsed.success) {
+              logger.warn(
+                { instanceId, version, issues: parsed.error.issues },
+                "Update check returned an invalid response",
+              );
+              return null;
+            }
+            return resolveUpdateStatus({ version, response: parsed.data });
+          }),
+          Effect.catch((error) =>
+            Effect.sync(() => {
+              logger.warn(
+                { error, instanceId, version },
+                "Failed to check for updates",
+              );
+              return null;
+            }),
+          ),
+        );
+      }),
+    }),
+  );
 }
