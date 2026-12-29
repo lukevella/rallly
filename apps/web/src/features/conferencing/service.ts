@@ -1,9 +1,11 @@
 import "server-only";
 
-import { auth as googleAuth, meet as googleMeet } from "@googleapis/meet";
+import { meet as googleMeet } from "@googleapis/meet";
 import { createLogger } from "@rallly/logger";
 import { env } from "@/env";
 import { loadCredential } from "@/features/credentials/data";
+import type { GoogleAuth } from "@/features/credentials/google/service";
+import { createGoogleAuth } from "@/features/credentials/google/service";
 import { updateOAuthCredentialTokens } from "@/features/credentials/mutations";
 import type { OAuthCredentials } from "@/features/credentials/schema";
 import { isAccessTokenFresh } from "@/features/credentials/utils";
@@ -132,7 +134,9 @@ export async function createConferencingMeeting({
           );
           return { ok: false, reason: "missing_permission" };
         }
-        const conferencing = await createMeetSpace(credential.secret);
+        const conferencing = await createMeetSpace(
+          await createGoogleAuth(credential),
+        );
         return { ok: true, conferencing };
       }
       case "teams": {
@@ -562,20 +566,12 @@ async function deleteTeamsCheckMeeting({
   );
 }
 
-async function createMeetSpace(
-  credentials: OAuthCredentials,
-): Promise<Conferencing> {
-  const auth = new googleAuth.OAuth2({
-    clientId: env.GOOGLE_CLIENT_ID,
-    clientSecret: env.GOOGLE_CLIENT_SECRET,
-  });
-  auth.setCredentials({
-    access_token: credentials.accessToken,
-    refresh_token: credentials.refreshToken,
-  });
-
+async function createMeetSpace(auth: GoogleAuth): Promise<Conferencing> {
   const meet = googleMeet({ version: "v2", auth });
-  const { data } = await meet.spaces.create({ requestBody: {} });
+  const { data } = await meet.spaces.create(
+    { requestBody: {} },
+    { timeout: 30_000 },
+  );
 
   return meetSpaceToConferencing(meetSpaceResponseSchema.parse(data));
 }
