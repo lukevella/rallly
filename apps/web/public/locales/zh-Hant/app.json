@@ -107,7 +107,7 @@
   "billingChangePaymentFailedNoLinkDescription": "您的訂閱尚未變更。請更新付款方式後再試一次。",
   "billingChangePaymentFailedTitle": "付款失敗",
   "billingChangePreviewExpired": "應付金額已過期並更新。請確認金額後再次確認。",
-  "billingChangeUnpaidDescription": "如果您確認此變更，可以取消先前的變更，且其付款連結可能會停止運作。",
+  "billingChangeUnpaidDescription": "如果您確認此變更，先前的變更可能會被取消，且其付款連結可能會停止運作。",
   "billingChangeUnpaidTitle": "先前的變更尚未付款",
   "billingDescription": "管理帳單資訊和訂閱。",
   "billingSettings": "帳單設定",

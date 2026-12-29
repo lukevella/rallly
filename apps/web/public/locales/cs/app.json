@@ -107,7 +107,7 @@
   "billingChangePaymentFailedNoLinkDescription": "Vaše předplatné se nezměnilo. Aktualizujte platební metodu a zkuste to znovu.",
   "billingChangePaymentFailedTitle": "Platba se nezdařila",
   "billingChangePreviewExpired": "Částka k úhradě byla neaktuální a byla aktualizována. Zkontrolujte částku a znovu ji potvrďte.",
-  "billingChangeUnpaidDescription": "Pokud tuto změnu potvrdíte, předchozí změnu lze zrušit a její platební odkaz může přestat fungovat.",
+  "billingChangeUnpaidDescription": "Pokud tuto změnu potvrdíte, předchozí změna může být zrušena a její platební odkaz může přestat fungovat.",
   "billingChangeUnpaidTitle": "Předchozí změna není uhrazena",
   "billingDescription": "Správujte své fakturační detaily a předplatné.",
   "billingSettings": "Nastavení fakturace",
