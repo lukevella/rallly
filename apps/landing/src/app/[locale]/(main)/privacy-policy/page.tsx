@@ -10,7 +10,7 @@ export default async function PrivacyPolicy() {
   cacheLife("max");
   return (
     <Section>
-      <LegalPageLayout title="Privacy policy" lastUpdated="2026-12-28">
+      <LegalPageLayout title="Privacy policy" lastUpdated="2026-12-29">
         <p>
           At rallly.co, we take your privacy seriously. This privacy policy
           explains how we collect, use, and disclose your personal data, and
@@ -124,17 +124,38 @@ export default async function PrivacyPolicy() {
           it. It reads busy times only from the calendars selected in your
           settings. When you first connect, these are the calendars you have
           visible in Google Calendar, and you can change the selection at any
-          time. Google gives us only the start and end of each busy time. We do
-          not receive event details such as titles, descriptions, locations or
-          guests.
+          time. Google gives us only the start and end of each busy time, not
+          event details such as titles, descriptions, locations or guests.
         </p>
 
         <p>
           Only you can see your busy times. We do not show them to your
           participants or to other members of your space, and we do not store
           them: Rallly requests them from Google when it needs to show them to
-          you. Rallly does not create or change events in your calendars through
-          this connection.
+          you.
+        </p>
+
+        <p>
+          If you also allow Rallly to manage events on the calendars you own (
+          <code>calendar.events.owned</code>), Rallly uses this permission only
+          for events that it creates. When a poll you own is finalized, Rallly
+          creates an event in the calendar selected for it. The event contains
+          the title, description, location or video call link, and time of the
+          meeting, and the names and email addresses of the participants to
+          invite. Google sends them the invitations. If the event is canceled in
+          Rallly, or its poll is reopened, Rallly deletes it from your calendar,
+          and Google can notify the guests. Rallly does not read, change or
+          delete your other events.
+        </p>
+
+        <p>
+          For each event Rallly creates in your calendar, we store which account
+          and calendar it is in, its Google event id, the link to open it, and
+          whether it was created or removed. We use this to show you the link
+          and to delete the event if it is canceled, and we keep it with the
+          event in Rallly, also after you disconnect Google Calendar. This
+          permission is optional: without it, you can still connect Google
+          Calendar to check for conflicts.
         </p>
 
         <p>
@@ -159,10 +180,10 @@ export default async function PrivacyPolicy() {
           act for you without asking you to sign in each time. If you connect
           the same Google account for both, the two connections share one set of
           tokens. We use this data only to identify the connected account, to
-          show your calendars and conflicts, and to create meetings for you as
-          the organizer. We do not sell Google user data, use it for
-          advertising, use it to train AI models, or share it with third parties
-          except as needed to provide the service.
+          show your calendars and conflicts, and to create and remove events and
+          meetings for you as the organizer. We do not sell Google user data,
+          use it for advertising, use it to train AI models, or share it with
+          third parties except as needed to provide the service.
         </p>
 
         <p>
@@ -177,7 +198,8 @@ export default async function PrivacyPolicy() {
           <a href="https://myaccount.google.com/permissions">
             myaccount.google.com/permissions
           </a>
-          . Meetings Rallly already created stay in your Google account.
+          . Events and meetings Rallly already created stay in your Google
+          account when you disconnect or revoke access.
         </p>
 
         <p>
