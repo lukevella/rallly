@@ -22,12 +22,14 @@ export function BusyTimesProblemAlert({
       <AlertDescription>
         {problem === "access_revoked" ? (
           <Trans
+            ns="app"
             i18nKey="busyTimesAccessRevoked"
             defaults="We can't access one of your calendar accounts, so some conflicts may be missing. <a>Connect it again</a>"
             components={components}
           />
         ) : (
           <Trans
+            ns="app"
             i18nKey="busyTimesUnavailable"
             defaults="We couldn't check all of your calendars, so some conflicts may be missing. If this continues, <a>check your calendar settings</a>."
             components={components}

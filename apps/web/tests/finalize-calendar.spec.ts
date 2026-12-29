@@ -7,6 +7,7 @@ import {
   GOOGLE_CALENDAR_EVENTS_SCOPE,
   GOOGLE_CALENDAR_SCOPES,
 } from "@/features/calendars/constants";
+import type { BusyTimesProblem } from "@/features/calendars/types";
 import {
   createUserInDb,
   fromNow,
@@ -20,7 +21,7 @@ import {
  * fails; what is sent to Google is covered by the calendar entries spec.
  */
 
-// The account CALENDARS_TEST_USER_EMAILS names in .env.test.
+// The accounts CALENDARS_TEST_USER_EMAILS names in .env.test.
 const HOST_EMAIL = "finalize-calendar-host@rallly.co";
 const MEMBER_EMAIL = "finalize-calendar-member@example.com";
 const GUEST_LIST = "Show participant list";
@@ -383,6 +384,7 @@ async function stubBusyTimes(
     start: Date;
     end: Date;
   }[],
+  problem: BusyTimesProblem | null = null,
 ) {
   await page.route("**/api/trpc/calendars.busyTimes**", async (route) => {
     const input = JSON.parse(
@@ -397,7 +399,7 @@ async function stubBusyTimes(
           result: {
             data: superjson.serialize({
               busyTimes: getBusyTimes({ start, end }),
-              problem: null,
+              problem,
             }),
           },
         },
@@ -407,6 +409,7 @@ async function stubBusyTimes(
 }
 
 const CONFLICT = "Your calendar shows that you're busy at this time";
+const UNAVAILABLE = "We couldn't check all of your calendars";
 
 test("the host is warned of a conflict and can still finalize", async ({
   page,
@@ -426,15 +429,30 @@ test("a busy time that ends when the event starts is no conflict", async ({
 }) => {
   const host = await createHost();
   await connectCalendars(host.userId);
-  await stubBusyTimes(page, ({ start }) => [
-    { start: new Date(start.getTime() - 60 * 60 * 1000), end: start },
-  ]);
-  const answered = page.waitForResponse("**/api/trpc/calendars.busyTimes**");
+  // The problem shows once the answer has rendered.
+  await stubBusyTimes(
+    page,
+    ({ start }) => [
+      { start: new Date(start.getTime() - 60 * 60 * 1000), end: start },
+    ],
+    "unavailable",
+  );
   const { dialog } = await openDialog({ page, ...host });
 
-  await answered;
-  await expect(dialog.getByRole("button", { name: /^Finalize/ })).toBeVisible();
+  await expect(dialog.getByText(UNAVAILABLE)).toBeVisible();
   await expect(dialog.getByText(CONFLICT)).toHaveCount(0);
+});
+
+test("a conflict does not hide that another calendar can't be checked", async ({
+  page,
+}) => {
+  const host = await createHost();
+  await connectCalendars(host.userId);
+  await stubBusyTimes(page, (period) => [period], "unavailable");
+  const { dialog } = await openDialog({ page, ...host });
+
+  await expect(dialog.getByText(CONFLICT)).toBeVisible();
+  await expect(dialog.getByText(UNAVAILABLE)).toBeVisible();
 });
 
 test("the host is told when a calendar can't be checked", async ({ page }) => {
@@ -445,9 +463,7 @@ test("the host is told when a calendar can't be checked", async ({ page }) => {
     data: { isSelected: true },
   });
   const { dialog } = await openDialog({ page, ...host });
-  await expect(
-    dialog.getByText("We couldn't check all of your calendars"),
-  ).toBeVisible();
+  await expect(dialog.getByText(UNAVAILABLE)).toBeVisible();
 
   // Google Meet can replace the shared credential with one that has no
   // calendar permissions.
@@ -481,7 +497,8 @@ test("another member never sees the owner's conflicts", async ({ page }) => {
   });
   const { dialog } = await openDialog({ page, ...host, email: MEMBER_EMAIL });
 
-  await expect(dialog.getByRole("button", { name: /^Finalize/ })).toBeVisible();
-  await expect(dialog.getByText(CONFLICT)).toHaveCount(0);
+  // Finalizing gives a request the dialog should not make time to arrive.
+  await dialog.getByRole("button", { name: /^Finalize/ }).click();
+  await expect(dialog.getByText("Date scheduled")).toBeVisible();
   expect(requests).toBe(0);
 });

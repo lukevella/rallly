@@ -106,28 +106,31 @@ function ConflictAlert({
   });
   const { busyTimes, problem } = useBusyTimes(period);
 
-  if (isBusyDuring(busyTimes, period)) {
-    return (
-      <Alert variant="warning">
-        <AlertTriangleIcon />
-        <AlertDescription>
-          {option.duration === 0 ? (
-            <Trans
-              i18nKey="finalizeConflictAllDay"
-              defaults="Your calendar shows that you're busy on this date"
-            />
-          ) : (
-            <Trans
-              i18nKey="finalizeConflict"
-              defaults="Your calendar shows that you're busy at this time"
-            />
-          )}
-        </AlertDescription>
-      </Alert>
-    );
-  }
-
-  return problem ? <BusyTimesProblemAlert problem={problem} /> : null;
+  return (
+    <>
+      {isBusyDuring(busyTimes, period) ? (
+        <Alert variant="warning">
+          <AlertTriangleIcon />
+          <AlertDescription>
+            {option.duration === 0 ? (
+              <Trans
+                ns="app"
+                i18nKey="finalizeConflictAllDay"
+                defaults="Your calendar shows that you're busy on this date"
+              />
+            ) : (
+              <Trans
+                ns="app"
+                i18nKey="finalizeConflict"
+                defaults="Your calendar shows that you're busy at this time"
+              />
+            )}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {problem ? <BusyTimesProblemAlert problem={problem} /> : null}
+    </>
+  );
 }
 
 // Mounted fresh with each open, so every choice starts from its default.

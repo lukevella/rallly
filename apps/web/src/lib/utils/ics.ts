@@ -1,6 +1,6 @@
 import * as ics from "ics";
 
-import { wallTimeToInstant } from "@/lib/datetime/wall-time";
+import { anchorFloatingTime } from "@/lib/datetime/wall-time";
 
 const productId = "-//Rallly//EN";
 
@@ -50,40 +50,6 @@ function toContact<T extends { name: string; email: string }>(contact: T) {
     name: encodeParamValue(contact.name),
     email: contact.email.trim(),
   };
-}
-
-const toWallTime = (date: Date) => date.toISOString().slice(0, 19);
-
-// The attachment carries minutes, so ordering is decided at that precision.
-const toMinute = (date: Date) => Math.floor(date.getTime() / 60_000);
-
-export function anchorFloatingTime({
-  start,
-  end,
-  timeZone,
-}: {
-  start: Date;
-  end: Date;
-  timeZone: string;
-}) {
-  try {
-    const anchoredStart = wallTimeToInstant(toWallTime(start), timeZone);
-    const anchoredEnd = wallTimeToInstant(toWallTime(end), timeZone);
-    // A start in a skipped hour moves forward and can overtake the end;
-    // DTEND must stay after DTSTART, so keep the wall clock duration.
-    return {
-      start: anchoredStart,
-      end:
-        toMinute(anchoredEnd) > toMinute(anchoredStart)
-          ? anchoredEnd
-          : new Date(
-              anchoredStart.getTime() + (end.getTime() - start.getTime()),
-            ),
-    };
-  } catch {
-    // An unknown zone makes Intl throw; floating is the honest fallback.
-    return undefined;
-  }
 }
 
 /**

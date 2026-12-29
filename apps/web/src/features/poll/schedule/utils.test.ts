@@ -156,6 +156,34 @@ describe("getOptionPeriod", () => {
     });
   });
 
+  it.each([
+    {
+      change: "back",
+      startTime: "2026-10-25T01:30:00Z",
+      start: "2026-10-24T23:30:00Z",
+      end: "2026-10-25T02:30:00Z",
+    },
+    {
+      change: "forward",
+      startTime: "2026-03-29T01:30:00Z",
+      start: "2026-03-29T00:30:00Z",
+      end: "2026-03-29T01:30:00Z",
+    },
+  ])("ends a floating time where the clock reads its end when clocks go $change", ({
+    startTime,
+    start,
+    end,
+  }) => {
+    expect(
+      getOptionPeriod({
+        startTime: new Date(startTime),
+        duration: 120,
+        timeZone: null,
+        viewerTimeZone: "Europe/Berlin",
+      }),
+    ).toEqual({ start: new Date(start), end: new Date(end) });
+  });
+
   it("covers the viewer's whole day, also when the clocks change", () => {
     expect(
       getOptionPeriod({

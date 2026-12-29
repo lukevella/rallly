@@ -4,7 +4,7 @@ import {
   getCalendarDate,
   toISODate,
 } from "@/lib/datetime/utils";
-import { wallTimeToInstant } from "@/lib/datetime/wall-time";
+import { anchorFloatingTime } from "@/lib/datetime/wall-time";
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -51,7 +51,8 @@ export function getScheduledEventTimes({
 /**
  * The instants an option starts and ends at for someone in `viewerTimeZone`.
  * All-day dates and the times of a poll without a zone are floating, so they
- * fall where the viewer's own clock puts them.
+ * fall where the viewer's own clock puts them, as they do when the poll is
+ * finalized.
  */
 export function getOptionPeriod({
   viewerTimeZone,
@@ -62,20 +63,11 @@ export function getOptionPeriod({
   timeZone: string | null;
   viewerTimeZone: string;
 }) {
-  const { allDay, start, end, timeZone } = getScheduledEventTimes(option);
-  if (timeZone) {
-    return { start, end };
-  }
-  const toInstant = (floating: Date) =>
-    wallTimeToInstant(floating.toISOString().slice(0, 19), viewerTimeZone);
-  const startInstant = toInstant(start);
-  return {
-    start: startInstant,
-    // A day can last 23 or 25 hours. A timed option keeps its duration.
-    end: allDay
-      ? toInstant(end)
-      : new Date(startInstant.getTime() + option.duration * MINUTE_MS),
-  };
+  const { start, end, timeZone } = getScheduledEventTimes(option);
+  const anchored = timeZone
+    ? undefined
+    : anchorFloatingTime({ start, end, timeZone: viewerTimeZone });
+  return anchored ?? { start, end };
 }
 
 /**
