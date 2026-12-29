@@ -12,6 +12,11 @@ import { env } from "@/env";
 import { subscriptionFeedbackEmailDelayMs } from "@/features/billing/constants";
 import { getSubscriptionFeedbackRecipient } from "@/features/billing/data";
 import {
+  clearEndedRetainedTier,
+  fetchStripeSubscription,
+  lockSpaceSubscriptions,
+} from "@/features/billing/mutations";
+import {
   cancellationReasonSchema,
   customerMetadataSchema,
   subscriptionMetadataSchema,
@@ -69,25 +74,6 @@ function licenseDelivery<A>(request: () => Promise<A>) {
 }
 
 /**
- * The subscription as Stripe has it now, with when the fetch started and was
- * answered. Stripe read it somewhere in between, so of two fetches only ones
- * that do not overlap have a known order.
- */
-const getExpandedSubscription = Effect.fnUntraced(function* (
-  subscriptionId: string,
-) {
-  const stripe = yield* StripeClient;
-  const startedAt = new Date(yield* Clock.currentTimeMillis);
-  const subscription = yield* stripe.request((client) =>
-    client.subscriptions.retrieve(subscriptionId, {
-      expand: ["items.data.price.currency_options"],
-    }),
-  );
-  const answeredAt = new Date(yield* Clock.currentTimeMillis);
-  return { subscription, startedAt, answeredAt };
-});
-
-/**
  * The user and space a subscription event is for, or null when the space
  * was cascade-deleted with its owner: there is nothing to sync, and failing
  * would make Stripe retry the event.
@@ -113,26 +99,9 @@ const getSubscriptionOwner = Effect.fnUntraced(function* (
 });
 
 /**
- * Makes subscription events for one space run one at a time. Must be the
- * first query of the transaction, so everything after it sees what the
- * previous event committed. Returns false when the space was deleted after
- * the caller's existence check (account deletion cancels the subscription in
- * Stripe and then cascades the space, racing this webhook).
- */
-const lockSpace = Effect.fnUntraced(function* (spaceId: string) {
-  // NO KEY, so rows that reference the space can still be inserted meanwhile
-  const spaces = yield* txQuery(
-    (tx) => tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM spaces WHERE id = ${spaceId} FOR NO KEY UPDATE
-    `,
-  );
-  return spaces.length > 0;
-});
-
-/**
  * Recomputes a space's tier from its subscriptions so the tier reflects whether
  * *any* subscription is active, rather than the state of a single webhook event.
- * Must run after `lockSpace`, and after the triggering subscription's `active`
+ * Must run after `lockSpaceSubscriptions`, and after the triggering subscription's `active`
  * flag has been written in the same transaction.
  */
 const syncSpaceTier = Effect.fnUntraced(function* (spaceId: string) {
@@ -258,7 +227,7 @@ const syncSubscription = Effect.fnUntraced(function* (event: Stripe.Event) {
 
   for (let fetches = 0; fetches < MAX_SUBSCRIPTION_FETCHES; fetches++) {
     const { subscription, startedAt, answeredAt } =
-      yield* getExpandedSubscription(subscriptionId);
+      yield* fetchStripeSubscription(subscriptionId);
     const row = toSubscriptionRow(subscription);
     reportUnreadableApiPollAddon(subscription);
 
@@ -273,7 +242,7 @@ const syncSubscription = Effect.fnUntraced(function* (event: Stripe.Event) {
 
     const result = yield* transaction(
       Effect.gen(function* () {
-        if (!(yield* lockSpace(spaceId))) {
+        if (!(yield* lockSpaceSubscriptions(spaceId))) {
           return "spaceDeleted" as const;
         }
 
@@ -309,6 +278,7 @@ const syncSubscription = Effect.fnUntraced(function* (event: Stripe.Event) {
                 : changes,
           }),
         );
+        yield* clearEndedRetainedTier(subscription.id, created.periodEnd);
 
         if (activated) {
           yield* queueSubscriptionFeedbackEmail({
@@ -545,7 +515,7 @@ const onCustomerSubscriptionDeleted = Effect.fnUntraced(function* (
   event: Stripe.Event,
 ) {
   const stripe = yield* StripeClient;
-  const { subscription, answeredAt } = yield* getExpandedSubscription(
+  const { subscription, answeredAt } = yield* fetchStripeSubscription(
     (event.data.object as Stripe.Subscription).id,
   );
 
@@ -589,7 +559,7 @@ const onCustomerSubscriptionDeleted = Effect.fnUntraced(function* (
 
   const tier = yield* transaction(
     Effect.gen(function* () {
-      if (!(yield* lockSpace(spaceId))) {
+      if (!(yield* lockSpaceSubscriptions(spaceId))) {
         return null;
       }
 
