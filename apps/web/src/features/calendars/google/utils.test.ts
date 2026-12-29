@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   describeGoogleError,
+  getCalendarErrorReasons,
   getGoogleRequestFailure,
   toBusyTimes,
   toGoogleEvent,
@@ -75,6 +76,20 @@ describe("toBusyTimes", () => {
         end: new Date("2026-07-01T10:00:00Z"),
       },
     ]);
+  });
+});
+
+describe("getCalendarErrorReasons", () => {
+  it("says why calendars could not be read, without naming them", () => {
+    expect(
+      getCalendarErrorReasons({
+        calendars: {
+          "ada@example.com": { busy: [] },
+          "gone@example.com": { errors: [{ reason: "notFound" }] },
+          "broken@example.com": { errors: [{}] },
+        },
+      }),
+    ).toEqual(["notFound", "unknown"]);
   });
 });
 

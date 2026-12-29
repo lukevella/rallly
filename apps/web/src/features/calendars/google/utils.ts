@@ -102,6 +102,15 @@ export function toBusyTimes({
   );
 }
 
+/** Without the calendar ids, which are often email addresses. */
+export function getCalendarErrorReasons({
+  calendars,
+}: calendar_v3.Schema$FreeBusyResponse) {
+  return Object.values(calendars ?? {}).flatMap(({ errors = [] }) =>
+    errors.map(({ reason }) => reason ?? "unknown"),
+  );
+}
+
 export function toGoogleEvent({
   id,
   title,

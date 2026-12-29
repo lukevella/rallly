@@ -5,12 +5,17 @@ import { auth, calendar } from "@googleapis/calendar";
 import * as z from "zod";
 import { env } from "@/env";
 import type {
-  BusyTime,
+  BusyTimesResult,
   CalendarEventInput,
   CalendarInfo,
   CalendarService,
 } from "@/features/calendars/types";
-import { getGoogleErrorStatus, toBusyTimes, toGoogleEvent } from "./utils";
+import {
+  getCalendarErrorReasons,
+  getGoogleErrorStatus,
+  toBusyTimes,
+  toGoogleEvent,
+} from "./utils";
 
 // A finalize request waits for these calls. Google's client would otherwise
 // wait without limit and repeat a failed request on its own.
@@ -98,12 +103,12 @@ export class GoogleCalendarService implements CalendarService {
     calendarIds: string[];
     start: Date;
     end: Date;
-  }): Promise<BusyTime[]> {
+  }): Promise<BusyTimesResult> {
     const batches: string[][] = [];
     for (let i = 0; i < calendarIds.length; i += BUSY_REQUEST_MAX_CALENDARS) {
       batches.push(calendarIds.slice(i, i + BUSY_REQUEST_MAX_CALENDARS));
     }
-    const responses = await Promise.all(
+    const results = await Promise.allSettled(
       batches.map((ids) =>
         this.client.freebusy.query(
           {
@@ -117,7 +122,16 @@ export class GoogleCalendarService implements CalendarService {
         ),
       ),
     );
-    return responses.flatMap(({ data }) => toBusyTimes(data));
+    const answers = results.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value.data] : [],
+    );
+    return {
+      busyTimes: answers.flatMap(toBusyTimes),
+      requestErrors: results.flatMap((result) =>
+        result.status === "rejected" ? [result.reason] : [],
+      ),
+      calendarErrorReasons: answers.flatMap(getCalendarErrorReasons),
+    };
   }
 
   async createEvent({

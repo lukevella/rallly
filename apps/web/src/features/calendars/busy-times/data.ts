@@ -52,6 +52,14 @@ export async function getBusyTimes({
     connections
       .filter((connection) => !needsReconnect(connection))
       .map(async ({ provider, credentialId, providerCalendars }) => {
+        const logFailure = (error: unknown) => {
+          const reason = getGoogleRequestFailure(error);
+          // A grant the user withdrew is their choice, not a fault.
+          logger[reason === "access_revoked" ? "warn" : "error"](
+            { ...describeGoogleError(error), userId, provider, reason },
+            "Busy times request failed",
+          );
+        };
         try {
           const credential = await loadCredential(credentialId);
           if (!credential) {
@@ -59,22 +67,26 @@ export async function getBusyTimes({
           }
           const service = await createCalendarService({
             provider,
-            credentials: credential.secret,
+            credential,
           });
-          return await service.listBusyTimes({
+          const result = await service.listBusyTimes({
             calendarIds: providerCalendars.map(
               ({ providerCalendarId }) => providerCalendarId,
             ),
             start,
             end,
           });
+          result.requestErrors.forEach(logFailure);
+          if (result.calendarErrorReasons.length > 0) {
+            // Often a calendar that is no longer shared with the user.
+            logger.warn(
+              { userId, provider, reasons: result.calendarErrorReasons },
+              "Busy times missing for some calendars",
+            );
+          }
+          return result.busyTimes;
         } catch (error) {
-          const reason = getGoogleRequestFailure(error);
-          // A grant the user withdrew is their choice, not a fault.
-          logger[reason === "access_revoked" ? "warn" : "error"](
-            { ...describeGoogleError(error), userId, provider, reason },
-            "Busy times request failed",
-          );
+          logFailure(error);
           return [];
         }
       }),

@@ -61,6 +61,43 @@ describe("createEvent when an earlier attempt took the id", () => {
   });
 });
 
+describe("listBusyTimes", () => {
+  it("keeps the times of one request when another fails", async () => {
+    // More calendars than one request can ask for.
+    const calendarIds = Array.from({ length: 51 }, (_, i) => `calendar-${i}`);
+    fetchMock.mockImplementation(async (_url, init) =>
+      String(init?.body).includes('"calendar-0"')
+        ? json(200, {
+            calendars: {
+              "calendar-0": {
+                busy: [
+                  {
+                    start: "2026-07-01T09:00:00Z",
+                    end: "2026-07-01T10:00:00Z",
+                  },
+                ],
+              },
+              "calendar-1": { errors: [{ reason: "notFound" }] },
+            },
+          })
+        : json(503, {}),
+    );
+    await expect(
+      new GoogleCalendarService({
+        credentials: { accessToken: "token" },
+      }).listBusyTimes({ calendarIds, start: event.start, end: event.end }),
+    ).resolves.toEqual({
+      busyTimes: [{ start: event.start, end: event.end }],
+      requestErrors: [
+        expect.objectContaining({
+          response: expect.objectContaining({ status: 503 }),
+        }),
+      ],
+      calendarErrorReasons: ["notFound"],
+    });
+  });
+});
+
 describe("refreshAccessToken", () => {
   it("returns the new token and when it expires", async () => {
     fetchMock.mockImplementation(async () =>
