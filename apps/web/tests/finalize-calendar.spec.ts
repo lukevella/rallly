@@ -8,7 +8,12 @@ import {
 } from "@/features/calendars/constants";
 import { flashCookieName } from "@/lib/flash/constants";
 import { OAUTH_FLASH_KEY } from "@/lib/oauth/constants";
-import { createUserInDb, fromNow, loginWithEmail } from "./test-utils";
+import {
+  createUserInDb,
+  fromNow,
+  loginWithEmail,
+  upgradeSpaceToPro,
+} from "./test-utils";
 
 /**
  * The calendar and guest list choices of the finalize dialog. The host's
@@ -18,11 +23,12 @@ import { createUserInDb, fromNow, loginWithEmail } from "./test-utils";
 
 // The account CALENDARS_TEST_USER_EMAILS names in .env.test.
 const HOST_EMAIL = "finalize-calendar-host@rallly.co";
+const MEMBER_EMAIL = "finalize-calendar-member@example.com";
 const GUEST_LIST = "Show participant list";
 
 async function cleanup() {
   const users = await prisma.user.findMany({
-    where: { email: HOST_EMAIL },
+    where: { email: { in: [HOST_EMAIL, MEMBER_EMAIL] } },
     select: { id: true },
   });
   const userId = { in: users.map((user) => user.id) };
@@ -83,11 +89,14 @@ async function openDialog({
   userId,
   spaceId,
   hideParticipants = false,
+  email = HOST_EMAIL,
 }: {
   page: Page;
   userId: string;
   spaceId: string;
   hideParticipants?: boolean;
+  /** Who finalizes. */
+  email?: string;
 }) {
   const pollId = nanoid();
   await prisma.poll.create({
@@ -114,7 +123,7 @@ async function openDialog({
       },
     },
   });
-  await loginWithEmail(page, { email: HOST_EMAIL });
+  await loginWithEmail(page, { email });
   await page.goto(`/polls/${pollId}/results`);
   await page.getByRole("button", { name: /^Pick / }).click();
   return { pollId, dialog: page.getByRole("dialog") };
@@ -128,7 +137,9 @@ const getEvent = async (pollId: string) =>
         scheduledEvent: {
           select: {
             hideAttendees: true,
-            calendarEntry: { select: { providerCalendarId: true } },
+            calendarEntry: {
+              select: { providerCalendarId: true, showGuestList: true },
+            },
           },
         },
       },
@@ -161,7 +172,7 @@ test("the event goes to the chosen calendar with the guest list shown", async ({
   ).toBeVisible();
   expect(await getEvent(pollId)).toEqual({
     hideAttendees: false,
-    calendarEntry: { providerCalendarId: "work" },
+    calendarEntry: { providerCalendarId: "work", showGuestList: true },
   });
 });
 
@@ -202,7 +213,10 @@ test("a poll that hides its participants never shows the guest list", async ({
   await dialog.getByRole("button", { name: /^Finalize/ }).click();
 
   await expect(dialog.getByText("Date scheduled")).toBeVisible();
-  expect((await getEvent(pollId))?.hideAttendees).toBe(true);
+  expect(await getEvent(pollId)).toEqual({
+    hideAttendees: true,
+    calendarEntry: { providerCalendarId: "personal", showGuestList: false },
+  });
 });
 
 test("the guest list choice is not offered when participants are hidden", async ({
@@ -270,4 +284,107 @@ test("a host without a connected calendar is offered to connect one", async ({
   ]);
   await page.goto(`/polls/${pollId}/results`);
   await expect(page.getByText("Calendar connected")).toBeVisible();
+});
+
+test("the calendar shown as none stays none when one is connected meanwhile", async ({
+  page,
+}) => {
+  const host = await createHost();
+  const { pollId, dialog } = await openDialog({ page, ...host });
+  await expect(
+    dialog.getByRole("combobox", { name: "Add to calendar" }),
+  ).toContainText("Don't add to a calendar");
+  // Connected in another tab.
+  await connectCalendars(host.userId);
+
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`**/polls/${pollId}/**`, async (route) => {
+    if (route.request().method() === "POST") {
+      await held;
+    }
+    await route.continue();
+  });
+  await dialog.getByRole("button", { name: /^Finalize/ }).click();
+  // Leaving for Google now would hide the result.
+  await expect(
+    dialog.getByRole("button", { name: "Connect a calendar" }),
+  ).toBeDisabled();
+  release();
+
+  await expect(dialog.getByText("Date scheduled")).toBeVisible();
+  expect((await getEvent(pollId))?.calendarEntry).toBeNull();
+});
+
+test("another member cannot keep the event out of the owner's default calendar", async ({
+  page,
+}) => {
+  const host = await createHost();
+  await connectCalendars(host.userId);
+  await upgradeSpaceToPro({ ...host, seats: 2 });
+  await prisma.space.update({
+    where: { id: host.spaceId },
+    data: { shared: true },
+  });
+  const member = await createUserInDb({ email: MEMBER_EMAIL, name: "Member" });
+  await prisma.spaceMember.create({
+    data: { spaceId: host.spaceId, userId: member.id, role: "MEMBER" },
+  });
+  const { pollId, dialog } = await openDialog({
+    page,
+    ...host,
+    email: MEMBER_EMAIL,
+  });
+  await expect(
+    dialog.getByRole("combobox", { name: "Add to calendar" }),
+  ).toHaveCount(0);
+
+  // The dialog names no calendar for a member, so the request is changed to.
+  let changed = false;
+  await page.route(`**/polls/${pollId}/**`, async (route) => {
+    const body = route.request().postData();
+    if (!body?.includes('"calendarId":"$undefined"')) {
+      return route.continue();
+    }
+    changed = true;
+    await route.continue({
+      postData: body.replace('"calendarId":"$undefined"', '"calendarId":null'),
+    });
+  });
+  await dialog.getByRole("button", { name: /^Finalize/ }).click();
+
+  await expect(dialog.getByText("Date scheduled")).toBeVisible();
+  expect(changed).toBe(true);
+  expect((await getEvent(pollId))?.calendarEntry).toMatchObject({
+    providerCalendarId: "personal",
+  });
+});
+
+test("the host is told when the event is not in the calendar yet", async ({
+  page,
+}) => {
+  const host = await createHost();
+  await connectCalendars(host.userId);
+  const { pollId, dialog } = await openDialog({ page, ...host });
+  // Only a server that loses its database mid-booking answers this way.
+  await page.route(`**/polls/${pollId}/**`, async (route) => {
+    if (route.request().method() !== "POST") {
+      return route.continue();
+    }
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      body: (await response.text()).replace(
+        '"calendarEvent":"failed"',
+        '"calendarEvent":"pending"',
+      ),
+    });
+  });
+  await dialog.getByRole("button", { name: /^Finalize/ }).click();
+
+  await expect(
+    dialog.getByText("This event isn't in your Google Calendar yet."),
+  ).toBeVisible();
 });

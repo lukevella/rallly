@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { sendsParticipantEmails } from "@/emails/participants";
 import { listPollActivity } from "@/features/activity/data";
+import { isGoogleCalendarConfigured } from "@/features/calendars/constants";
 import { getCalendarDestination } from "@/features/calendars/entry/data";
 import {
   loadCalendarAccess,
@@ -21,7 +22,6 @@ import {
   canUserManagePoll,
   getLastOpenPollActivityAt,
   getPoll,
-  getPollSpaceEmailSettings,
   getPollStatusCounts,
   getPolls,
   getPollWithAvailability,
@@ -308,9 +308,9 @@ export const loadPollCalendar = cache(
     const isOwner = poll.userId === user.id;
     const canFinalize = poll.status !== "scheduled";
     const canPick = canFinalize && isOwner;
-    const [space, destination, access, { accounts, defaultCalendarId }] =
+    const [settings, destination, access, { accounts, defaultCalendarId }] =
       await Promise.all([
-        getPollSpaceEmailSettings({ pollId }),
+        loadPollWithAvailability(pollId),
         canFinalize && poll.userId
           ? getCalendarDestination({ userId: poll.userId })
           : null,
@@ -324,9 +324,13 @@ export const loadPollCalendar = cache(
       isOwner,
       hasDefault: destination !== null,
       accounts,
-      canConnect: canPick && access.calendarEvents && accounts.length === 0,
+      canConnect:
+        canPick &&
+        access.calendarEvents &&
+        isGoogleCalendarConfigured &&
+        accounts.length === 0,
       defaultCalendarId,
-      sendsInvites: sendsParticipantEmails(space),
+      sendsInvites: sendsParticipantEmails(settings),
     };
   },
 );

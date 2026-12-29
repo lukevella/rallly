@@ -118,7 +118,8 @@ function FinalizeContent({
     selectedIds: notifyIds,
   });
   // Finalizing refreshes the page, and a scheduled poll has nothing to pick.
-  const canPickCalendar = calendar.isOwner && calendar.accounts.length > 0;
+  const showCalendarSelect =
+    calendar.isOwner && (calendar.accounts.length > 0 || calendar.canConnect);
   const [calendarId, setCalendarId] = React.useState(
     calendar.defaultCalendarId,
   );
@@ -135,7 +136,9 @@ function FinalizeContent({
     !poll.hideParticipants &&
     poll.resultsVisibility !== "never";
   const [skippedNotifications, setSkippedNotifications] = React.useState(0);
-  const [calendarFailed, setCalendarFailed] = React.useState(false);
+  const [calendarNotice, setCalendarNotice] = React.useState<
+    "failed" | "pending" | null
+  >(null);
 
   const showFinalizeError = () =>
     toast.error(
@@ -162,7 +165,11 @@ function FinalizeContent({
         return;
       }
       setSkippedNotifications(data.skippedNotifications);
-      setCalendarFailed(calendar.isOwner && data.calendarEvent === "failed");
+      setCalendarNotice(
+        calendar.isOwner && data.calendarEvent !== "created"
+          ? data.calendarEvent
+          : null,
+      );
       onDone();
     } catch (error) {
       const code = isActionFailedError(error) ? error.serverError : undefined;
@@ -203,7 +210,18 @@ function FinalizeContent({
             </DialogDescription>
           </DialogHeader>
         </div>
-        {calendarFailed ? (
+        {calendarNotice === "pending" ? (
+          <Alert variant="warning">
+            <AlertTriangleIcon />
+            <AlertDescription>
+              <Trans
+                i18nKey="finalizeCalendarPending"
+                defaults="This event isn't in your Google Calendar yet. We'll keep trying to add it, and any invitations go out after that."
+              />
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {calendarNotice === "failed" ? (
           <Alert variant="warning">
             <AlertTriangleIcon />
             <AlertDescription>
@@ -252,7 +270,7 @@ function FinalizeContent({
           <SummaryStep option={option} showPendingLink />
         </div>
       </div>
-      {canPickCalendar || calendar.canConnect ? (
+      {showCalendarSelect ? (
         <div className="flex flex-col gap-3">
           <h3 className="font-medium text-sm">
             <Trans i18nKey="addToCalendar" defaults="Add to calendar" />
@@ -281,7 +299,9 @@ function FinalizeContent({
                   a: (
                     <button
                       type="button"
-                      className="underline hover:text-foreground"
+                      className="underline hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+                      // Leaving now would hide what came of the booking.
+                      disabled={finalize.isPending}
                       onClick={() => {
                         posthog?.capture(
                           "poll_finalize:connect_calendar_click",
@@ -347,7 +367,9 @@ function FinalizeContent({
               optionId: option.id,
               notify: notifyRequest.notify,
               showGuestList: canShowGuestList && showGuestList,
-              calendarId: canPickCalendar ? calendarId : undefined,
+              // What the select shows, "none" included. Left out, the event goes
+              // to the owner's default.
+              calendarId: showCalendarSelect ? calendarId : undefined,
             });
           }}
         >

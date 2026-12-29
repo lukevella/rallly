@@ -3,6 +3,12 @@ export const isCalendarsEnabled = process.env.CALENDARS_ENABLED === "true";
 export const isCalendarEventsEnabled =
   isCalendarsEnabled && process.env.CALENDAR_EVENTS_ENABLED === "true";
 
+// Whether the OAuth app that connects a calendar is set up. Without it the
+// connect link answers with an error.
+export const isGoogleCalendarConfigured = Boolean(
+  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
+);
+
 // Internal accounts that get every calendar feature before it opens to
 // everyone, to test it in production. Never customers. List only addresses that
 // already have an account: whoever signs up with one gets access. Disconnect an

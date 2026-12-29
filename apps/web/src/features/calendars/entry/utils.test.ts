@@ -34,7 +34,6 @@ describe("buildCalendarEventInput", () => {
       end: new Date("2026-07-01T10:00:00Z"),
       allDay: false,
       timeZone: "Europe/London",
-      hideAttendees: true,
     },
     locationText: undefined,
     conferencingUri: undefined,
@@ -42,6 +41,7 @@ describe("buildCalendarEventInput", () => {
     guests: [],
     organizerEmail: "host@example.com",
     fallbackTimeZone: "Europe/Malta",
+    showGuestList: false,
   };
 
   it("carries the location, the call link and the poll link", () => {

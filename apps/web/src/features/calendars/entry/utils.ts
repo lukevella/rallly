@@ -33,6 +33,7 @@ export function buildCalendarEventInput({
   guests,
   organizerEmail,
   fallbackTimeZone,
+  showGuestList,
 }: {
   event: {
     id: string;
@@ -42,7 +43,6 @@ export function buildCalendarEventInput({
     end: Date;
     allDay: boolean;
     timeZone: string | null;
-    hideAttendees: boolean;
   };
   locationText: string | undefined;
   conferencingUri: string | undefined;
@@ -53,6 +53,7 @@ export function buildCalendarEventInput({
   organizerEmail: string | undefined;
   /** Anchors a floating time, which a calendar event cannot have. */
   fallbackTimeZone: string;
+  showGuestList: boolean;
 }): CalendarEventInput {
   const isFloating = !event.allDay && !event.timeZone;
   const { start, end } =
@@ -84,6 +85,6 @@ export function buildCalendarEventInput({
           !organizerEmail ||
           normalizeEmail(email) !== normalizeEmail(organizerEmail),
       ),
-    showGuestList: !event.hideAttendees,
+    showGuestList,
   };
 }

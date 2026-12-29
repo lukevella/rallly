@@ -272,10 +272,12 @@ export type SchedulePollResult =
       participantCount: number;
       /**
        * Whether the event was created in the owner's calendar. When it
-       * failed, Rallly emailed the invites itself. Null when the owner has no
-       * calendar to create it in, or it was not to be added to one.
+       * failed, Rallly emailed the invites itself. While it is pending, a
+       * scheduled run tries again and the invites wait for it. Null when the
+       * owner has no calendar to create it in, or it was not to be added to
+       * one.
        */
-      calendarEvent: "created" | "failed" | null;
+      calendarEvent: "created" | "failed" | "pending" | null;
     }
   | {
       ok: false;
@@ -321,7 +323,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     showGuestList?: boolean;
     /**
      * The owner's calendar to add the event to, null for none. Their default
-     * when left out. Only the owner may name one.
+     * when left out. Ignored unless the owner is the one booking.
      */
     calendarId?: string | null;
     /** Whether the organizer gets the "Date booked" email. API callers may opt out. */
@@ -439,17 +441,21 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
       pollId: poll.id,
     });
 
-    // Only the owner may name one of their calendars.
+    // Only the owner chooses where the event goes. A booking by anyone else
+    // uses the owner's default, whatever it names.
+    const chosenCalendarId = userId === host.id ? calendarId : undefined;
+    const availableCalendar = yield* fromPrisma(() =>
+      getCalendarDestination({
+        userId: host.id,
+        calendarId: chosenCalendarId ?? undefined,
+      }),
+    );
     const calendarDestination =
-      calendarId === null || (calendarId && userId !== host.id)
-        ? null
-        : yield* fromPrisma(() =>
-            getCalendarDestination({ userId: host.id, calendarId }),
-          );
+      chosenCalendarId === null ? null : availableCalendar;
     // Disconnected since the page loaded, say. The booking goes ahead and
     // Rallly sends the invites, as when the provider refuses the event.
     const isCalendarUnavailable =
-      typeof calendarId === "string" && !calendarDestination;
+      typeof chosenCalendarId === "string" && !calendarDestination;
 
     // A floating time is read as the host's wall clock: the meeting and the
     // host's calendar copy must name the same instant, so both are anchored
@@ -690,6 +696,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
             hideScores: locked.hide_scores,
             resultsVisibility: locked.results_visibility,
           }) !== "never";
+        const showsGuestList = showGuestList && canShowGuestList;
 
         const event = yield* txQuery((tx) =>
           tx.scheduledEvent.create({
@@ -709,7 +716,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
               spaceId,
               allDay: eventTimes.allDay,
               status: "confirmed",
-              hideAttendees: !(showGuestList && canShowGuestList),
+              hideAttendees: !showsGuestList,
               invites: {
                 createMany: {
                   data: invites.map((invite) => ({
@@ -757,6 +764,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
             scheduledEventId: event.id,
             userId: host.id,
             timeZone: hostTimeZone,
+            showGuestList: showsGuestList,
             destination: calendarDestination,
           });
         } else {
@@ -859,7 +867,10 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
               calendarEntry?.status === "created"
                 ? calendarEntry.guestCount
                 : budget.allowed,
-            googleCalendar: calendarEvent ?? undefined,
+            googleCalendar:
+              calendarEvent === "created" || calendarEvent === "failed"
+                ? calendarEvent
+                : undefined,
             date,
             time,
           },
@@ -889,7 +900,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
           guest_list_shown: guestListAvailable && !scheduledEvent.hideAttendees,
           calendar_event: isCalendarUnavailable
             ? "failed"
-            : calendarId === null
+            : availableCalendar && !calendarDestination
               ? "not_added"
               : (calendarEntry?.status ?? "not_connected"),
           ...summarizeNotifySelection({

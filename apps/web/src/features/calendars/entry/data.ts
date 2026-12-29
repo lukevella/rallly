@@ -90,6 +90,7 @@ export async function getCalendarEntryForCreate(scheduledEventId: string) {
       providerCalendarId: true,
       status: true,
       timeZone: true,
+      showGuestList: true,
       user: { select: { banned: true, email: true } },
       scheduledEvent: {
         select: {
@@ -104,7 +105,6 @@ export async function getCalendarEntryForCreate(scheduledEventId: string) {
           end: true,
           allDay: true,
           timeZone: true,
-          hideAttendees: true,
           invites: {
             where: { onGuestList: true },
             select: { uid: true, inviteeName: true, inviteeEmail: true },

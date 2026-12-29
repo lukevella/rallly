@@ -655,19 +655,6 @@ export async function getResponsesByEmail({
   });
 }
 
-/** Whether the poll's space sends its own participant emails. */
-export async function getPollSpaceEmailSettings({
-  pollId,
-}: {
-  pollId: string;
-}) {
-  const poll = await prisma.poll.findUnique({
-    where: { id: pollId },
-    select: { space: { select: { selfManagedParticipantEmails: true } } },
-  });
-  return poll?.space ?? null;
-}
-
 /** The response an emailed link may edit: a token names exactly one row. */
 export async function listParticipantIdsByToken({
   pollId,
@@ -787,6 +774,8 @@ export async function getPollWithAvailability({
    * email stays on the server: callers compare it, never return it.
    */
   guestClaim: { recoveryEmail: string | null; ownerIsGuest: boolean } | null;
+  /** Whether the poll's space sends its own participant emails. */
+  selfManagedParticipantEmails: boolean;
 } | null> {
   const poll = await prisma.poll.findUnique({
     where: { id: pollId },
@@ -834,6 +823,7 @@ export async function getPollWithAvailability({
           showBranding: true,
           hideAttribution: true,
           primaryColor: true,
+          selfManagedParticipantEmails: true,
           owner: { select: { banned: true } },
         },
       },
@@ -874,8 +864,16 @@ export async function getPollWithAvailability({
         ownerIsGuest: poll.user?.isAnonymous ?? false,
       };
 
+  const selfManagedParticipantEmails =
+    poll.space?.selfManagedParticipantEmails ?? false;
+
   if (unavailable) {
-    return { availability, details: null, guestClaim };
+    return {
+      availability,
+      details: null,
+      guestClaim,
+      selfManagedParticipantEmails,
+    };
   }
 
   const { spaceBrandingAllowed, spaceAttributionConfigurable } =
@@ -952,7 +950,7 @@ export async function getPollWithAvailability({
     inviteLink: shareUrl(`/invite/${poll.id}`),
   };
 
-  return { availability, details, guestClaim };
+  return { availability, details, guestClaim, selfManagedParticipantEmails };
 }
 
 /**
