@@ -10,6 +10,7 @@ import {
   setInitialDefaultCalendar,
   syncCalendars,
 } from "@/features/calendars/mutations";
+import { CalendarProvider } from "@/features/calendars/service";
 import { canReadGoogleCalendars } from "@/features/calendars/utils";
 import {
   enabledConferencingProviders,
@@ -155,7 +156,7 @@ const { handler } = OAuthIntegration<Integration>({
                     connectionId: connection.id,
                   });
                 }
-              }),
+              }).pipe(Effect.provide(CalendarProvider.layer)),
             );
           },
         });

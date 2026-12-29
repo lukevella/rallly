@@ -2,10 +2,11 @@ import "server-only";
 
 import { meet as googleMeet } from "@googleapis/meet";
 import { createLogger } from "@rallly/logger";
+import { Effect } from "effect";
 import { env } from "@/env";
 import { loadCredential } from "@/features/credentials/data";
-import type { GoogleAuth } from "@/features/credentials/google/service";
-import { createGoogleAuth } from "@/features/credentials/google/service";
+import type { GoogleAuthClient } from "@/features/credentials/google/service";
+import { GoogleAuth } from "@/features/credentials/google/service";
 import { updateOAuthCredentialTokens } from "@/features/credentials/mutations";
 import type { OAuthCredentials } from "@/features/credentials/schema";
 import { isAccessTokenFresh } from "@/features/credentials/utils";
@@ -135,7 +136,7 @@ export async function createConferencingMeeting({
           return { ok: false, reason: "missing_permission" };
         }
         const conferencing = await createMeetSpace(
-          await createGoogleAuth(credential),
+          await signInToGoogle(credential),
         );
         return { ok: true, conferencing };
       }
@@ -566,7 +567,20 @@ async function deleteTeamsCheckMeeting({
   );
 }
 
-async function createMeetSpace(auth: GoogleAuth): Promise<Conferencing> {
+/** Rejects with the error of Google's client, which the caller reads. */
+function signInToGoogle(credential: StoredCredential) {
+  return runEffect(
+    Effect.gen(function* () {
+      const googleAuth = yield* GoogleAuth;
+      return yield* googleAuth.signIn(credential);
+    }).pipe(
+      Effect.catchTag("GoogleAuthError", (error) => Effect.die(error.cause)),
+      Effect.provide(GoogleAuth.layer),
+    ),
+  );
+}
+
+async function createMeetSpace(auth: GoogleAuthClient): Promise<Conferencing> {
   const meet = googleMeet({ version: "v2", auth });
   const { data } = await meet.spaces.create(
     { requestBody: {} },

@@ -1,16 +1,22 @@
+import { Effect } from "effect";
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
-  describe,
   expect,
   it,
   vi,
 } from "vitest";
-import { createGoogleAuth, refreshGoogleAccessToken } from "./service";
+import { Database } from "@/lib/effect/db";
+import { GoogleAuth } from "./service";
 
 vi.mock("@/env", () => ({
-  env: { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" },
+  env: {
+    GOOGLE_CLIENT_ID: "id",
+    GOOGLE_CLIENT_SECRET: "secret",
+    SECRET_PASSWORD: "abcdef1234567890abcdef1234567890",
+  },
 }));
 
 const respond = (status: number, body: unknown) =>
@@ -21,60 +27,99 @@ const respond = (status: number, body: unknown) =>
 
 // Google's client keeps the first fetch it finds, so every test shares one.
 const fetchMock = vi.fn<typeof fetch>();
+const updateMany = vi.fn<(args: unknown) => Promise<unknown>>();
 
 beforeAll(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 
 beforeEach(() => {
-  fetchMock.mockReset();
+  fetchMock
+    .mockReset()
+    .mockImplementation(async () =>
+      respond(200, { access_token: "new", expires_in: 3600 }),
+    );
+  updateMany.mockReset().mockResolvedValue({ count: 1 });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-describe("refreshGoogleAccessToken", () => {
-  it("returns the new token and when it expires", async () => {
-    fetchMock.mockImplementation(async () =>
-      respond(200, { access_token: "new", expires_in: 3600 }),
-    );
-    const before = Date.now();
-    const tokens = await refreshGoogleAccessToken("refresh");
-    expect(tokens.accessToken).toBe("new");
-    expect(tokens.expiresAt?.getTime()).toBeGreaterThanOrEqual(
-      before + 3600 * 1000,
-    );
-  });
+const updatedAt = new Date("2026-07-01T09:00:00Z");
 
-  // Calendars and conferencing both read this answer to ask for a reconnect.
-  it("keeps Google's answer when the user removed access", async () => {
-    fetchMock.mockImplementation(async () =>
-      respond(400, { error: "invalid_grant" }),
-    );
-    await expect(refreshGoogleAccessToken("refresh")).rejects.toMatchObject({
-      response: { status: 400, data: { error: "invalid_grant" } },
-    });
-  });
-});
-
-describe("createGoogleAuth", () => {
-  it("uses a token that is still fresh as it is", async () => {
-    const client = await createGoogleAuth({
+const signIn = (expiresAt: Date) =>
+  Effect.gen(function* () {
+    const googleAuth = yield* GoogleAuth;
+    const client = yield* googleAuth.signIn({
       id: "credential",
       type: "oauth",
       provider: "google",
-      secret: {
-        accessToken: "current",
-        refreshToken: "refresh",
-        expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-        scopes: [],
-      },
-      scopes: [],
-      expiresAt: undefined,
-      updatedAt: new Date(),
+      secret: { accessToken: "current", refreshToken: "refresh", scopes: [] },
+      scopes: ["calendar"],
+      expiresAt,
+      updatedAt,
     });
-    expect(client.credentials.access_token).toBe("current");
-    expect(fetchMock).not.toHaveBeenCalled();
+    return client.credentials;
+  }).pipe(
+    Effect.provide(GoogleAuth.layer),
+    Effect.provide(
+      Database.layer(() => ({ credential: { updateMany } }) as never),
+    ),
+  );
+
+const inMinutes = (minutes: number) =>
+  new Date(Date.now() + minutes * 60 * 1000);
+
+it("uses a token that is still fresh as it is", async () => {
+  const credentials = await Effect.runPromise(signIn(inMinutes(30)));
+  expect(credentials.access_token).toBe("current");
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(updateMany).not.toHaveBeenCalled();
+});
+
+it("refreshes an expired token and saves it", async () => {
+  const credentials = await Effect.runPromise(signIn(inMinutes(-1)));
+  expect(credentials).toMatchObject({
+    access_token: "new",
+    refresh_token: "refresh",
+  });
+  expect(updateMany).toHaveBeenCalledWith({
+    where: { id: "credential", updatedAt },
+    data: expect.objectContaining({
+      scopes: ["calendar"],
+      expiresAt: expect.any(Date),
+    }),
+  });
+});
+
+it("goes on with the new token when saving it fails", async () => {
+  updateMany.mockRejectedValue(new Error("No connection"));
+  const credentials = await Effect.runPromise(signIn(inMinutes(-1)));
+  expect(credentials.access_token).toBe("new");
+});
+
+it("goes on with the new token when saving it hangs", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  updateMany.mockReturnValue(new Promise(() => {}));
+  const credentials = Effect.runPromise(signIn(inMinutes(-1)));
+  await vi.waitFor(() => expect(updateMany).toHaveBeenCalled());
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect((await credentials).access_token).toBe("new");
+});
+
+// Calendars and conferencing both read this answer to ask for a reconnect.
+it("fails with Google's answer when the user removed access", async () => {
+  fetchMock.mockImplementation(async () =>
+    respond(400, { error: "invalid_grant" }),
+  );
+  const error = await Effect.runPromise(Effect.flip(signIn(inMinutes(-1))));
+  expect(error).toMatchObject({
+    _tag: "GoogleAuthError",
+    cause: { response: { status: 400, data: { error: "invalid_grant" } } },
   });
 });

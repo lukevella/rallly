@@ -7,7 +7,7 @@ import type {
   CalendarInfo,
   CalendarService,
 } from "@/features/calendars/types";
-import type { GoogleAuth } from "@/features/credentials/google/service";
+import type { GoogleAuthClient } from "@/features/credentials/google/service";
 import { getGoogleErrorStatus, toGoogleEvent } from "./utils";
 
 // A finalize request waits for these calls. Google's client would otherwise
@@ -17,7 +17,7 @@ const LIST_REQUEST_OPTIONS = { timeout: 30_000 };
 
 export class GoogleCalendarService implements CalendarService {
   private readonly client: calendar_v3.Calendar;
-  constructor({ auth }: { auth: GoogleAuth }) {
+  constructor({ auth }: { auth: GoogleAuthClient }) {
     this.client = calendar({ version: "v3", auth });
   }
 

@@ -7,7 +7,7 @@ import {
   describeGoogleError,
   getGoogleRequestFailure,
 } from "@/features/calendars/google/utils";
-import { createCalendarService } from "@/features/calendars/service";
+import { CalendarProvider } from "@/features/calendars/service";
 import type {
   CalendarEventInput,
   CalendarRequestFailure,
@@ -15,6 +15,7 @@ import type {
 } from "@/features/calendars/types";
 import { canCreateCalendarEvents } from "@/features/calendars/utils";
 import { loadCredential } from "@/features/credentials/data";
+import type { Database } from "@/lib/effect/db";
 import { CALENDAR_REQUEST_TIMEOUT_MS } from "./constants";
 import { getCalendarAccountConnection } from "./data";
 
@@ -49,44 +50,55 @@ export class CalendarEvents extends Context.Service<
     create(params: {
       target: CalendarTarget;
       event: CalendarEventInput;
-    }): Effect.Effect<{ url: string }, CalendarRequestError>;
+    }): Effect.Effect<{ url: string }, CalendarRequestError, Database>;
     remove(params: {
       target: CalendarTarget;
       eventId: string;
       notifyGuests: boolean;
-    }): Effect.Effect<void, CalendarRequestError>;
+    }): Effect.Effect<void, CalendarRequestError, Database>;
   }
 >()("rallly/calendars/CalendarEvents") {
-  static readonly layer = Layer.succeed(
+  static readonly layerNoDeps = Layer.effect(
     CalendarEvents,
-    CalendarEvents.of({
-      create: ({ target, event }) =>
-        request({
-          target,
-          action: "create",
-          run: (service) =>
-            service.createEvent({ calendarId: target.calendarId, event }),
-        }),
-      remove: ({ target, eventId, notifyGuests }) =>
-        request({
-          target,
-          action: "remove",
-          run: (service) =>
-            service.removeEvent({
-              calendarId: target.calendarId,
-              eventId,
-              notifyGuests,
-            }),
-        }),
+    Effect.gen(function* () {
+      const calendarProvider = yield* CalendarProvider;
+      return CalendarEvents.of({
+        create: ({ target, event }) =>
+          request({
+            calendarProvider,
+            target,
+            action: "create",
+            run: (service) =>
+              service.createEvent({ calendarId: target.calendarId, event }),
+          }),
+        remove: ({ target, eventId, notifyGuests }) =>
+          request({
+            calendarProvider,
+            target,
+            action: "remove",
+            run: (service) =>
+              service.removeEvent({
+                calendarId: target.calendarId,
+                eventId,
+                notifyGuests,
+              }),
+          }),
+      });
     }),
+  );
+
+  static readonly layer = CalendarEvents.layerNoDeps.pipe(
+    Layer.provide(CalendarProvider.layer),
   );
 }
 
 const request = Effect.fnUntraced(function* <A>({
+  calendarProvider,
   target: { userId, provider, providerAccountId },
   action,
   run,
 }: {
+  calendarProvider: CalendarProvider["Service"];
   target: CalendarTarget;
   action: "create" | "remove";
   run: (service: CalendarService) => Promise<A>;
@@ -119,16 +131,13 @@ const request = Effect.fnUntraced(function* <A>({
     return yield* new CalendarRequestError({ reason: "access_revoked" });
   }
 
-  return yield* Effect.tryPromise({
-    try: async () =>
-      run(
-        await createCalendarService({
-          provider,
-          credential,
-        }),
-      ),
-    catch: fail,
-  }).pipe(
+  // Two steps, because a timeout does not stop a promise that has started: a
+  // slow token refresh would go on to create an event nobody waits for.
+  return yield* calendarProvider.connect({ provider, credential }).pipe(
+    Effect.mapError((error) => fail(error.cause)),
+    Effect.flatMap((service) =>
+      Effect.tryPromise({ try: () => run(service), catch: fail }),
+    ),
     Effect.timeoutOrElse({
       duration: CALENDAR_REQUEST_TIMEOUT_MS,
       orElse: () => Effect.fail(fail(new Error("Calendar request timed out"))),
