@@ -37,7 +37,7 @@ import {
   QueuedEmailSkipped,
 } from "@/features/email-queue/service";
 import { licenseCheckoutMetadataSchema } from "@/features/licensing/schema";
-import { licenseManager } from "@/features/licensing/service";
+import { LicenseManager } from "@/features/licensing/service";
 import { spaceExists } from "@/features/space/data";
 import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
 import { identifyGroup, posthog } from "@/lib/posthog";
@@ -61,17 +61,10 @@ export class StripeWebhookEventError extends Data.TaggedError(
   "StripeWebhookEventError",
 )<{ message: string }> {}
 
-/** The licensing API or the mailer rejected; `cause` is their error. */
-class LicenseDeliveryError extends Data.TaggedError("LicenseDeliveryError")<{
+/** The license key email was not sent; `cause` is the mailer's error. */
+class LicenseEmailError extends Data.TaggedError("LicenseEmailError")<{
   cause: unknown;
 }> {}
-
-function licenseDelivery<A>(request: () => Promise<A>) {
-  return Effect.tryPromise({
-    try: request,
-    catch: (cause) => new LicenseDeliveryError({ cause }),
-  });
-}
 
 /**
  * The user and space a subscription event is for, or null when the space
@@ -366,16 +359,15 @@ const onCheckoutSessionCompleted = Effect.fnUntraced(function* (
     });
   }
 
-  const license = yield* licenseDelivery(() =>
-    licenseManager.createLicense({
-      type: licenseType,
-      licenseeEmail: email,
-      licenseeName: customerDetails.name ?? undefined,
-      version,
-      seats,
-      idempotencyKey: checkoutSession.id,
-    }),
-  );
+  const licenseManager = yield* LicenseManager;
+  const license = yield* licenseManager.createLicense({
+    type: licenseType,
+    licenseeEmail: email,
+    licenseeName: customerDetails.name ?? undefined,
+    version,
+    seats,
+    idempotencyKey: checkoutSession.id,
+  });
 
   if (!license || !license.data) {
     return yield* new StripeWebhookEventError({
@@ -386,18 +378,20 @@ const onCheckoutSessionCompleted = Effect.fnUntraced(function* (
   const licenseKey = license.data.key;
   const branding = yield* fromPrisma(() => getInstanceBranding());
 
-  yield* licenseDelivery(() =>
-    sendLicenseKeyEmail({
-      to: email,
-      from: { name: "Luke from Rallly", address: env.SUPPORT_EMAIL },
-      branding,
-      props: {
-        licenseKey,
-        seats,
-        tier: licenseType,
-      },
-    }),
-  );
+  yield* Effect.tryPromise({
+    try: () =>
+      sendLicenseKeyEmail({
+        to: email,
+        from: { name: "Luke from Rallly", address: env.SUPPORT_EMAIL },
+        branding,
+        props: {
+          licenseKey,
+          seats,
+          tier: licenseType,
+        },
+      }),
+    catch: (cause) => new LicenseEmailError({ cause }),
+  });
 
   posthog()?.capture({
     distinctId: email,
@@ -785,7 +779,8 @@ export const handleStripeWebhookEvent = Effect.fn(
   },
   Effect.catchTags({
     StripeRequestError: (error) => Effect.die(error.cause),
-    LicenseDeliveryError: (error) => Effect.die(error.cause),
+    LicenseCreationError: (error) => Effect.die(error.cause),
+    LicenseEmailError: (error) => Effect.die(error.cause),
   }),
 );
 
