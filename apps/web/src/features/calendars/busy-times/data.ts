@@ -2,14 +2,17 @@ import "server-only";
 
 import { prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
+import { Effect } from "effect";
 import { getCalendarAccess } from "@/features/calendars/data";
 import {
   describeGoogleError,
   getGoogleRequestFailure,
 } from "@/features/calendars/google/utils";
-import { createCalendarService } from "@/features/calendars/service";
+import { CalendarProvider } from "@/features/calendars/service";
 import { needsReconnect } from "@/features/calendars/utils";
+import type { CredentialsInfo } from "@/features/credentials/data";
 import { loadCredential } from "@/features/credentials/data";
+import { runEffect } from "@/lib/effect/run";
 import { mergeBusyTimes } from "./utils";
 
 const logger = createLogger("calendars/busy-times");
@@ -65,10 +68,7 @@ export async function getBusyTimes({
           if (!credential) {
             return [];
           }
-          const service = await createCalendarService({
-            provider,
-            credential,
-          });
+          const service = await connectCalendar({ provider, credential });
           const result = await service.listBusyTimes({
             calendarIds: providerCalendars.map(
               ({ providerCalendarId }) => providerCalendarId,
@@ -93,4 +93,22 @@ export async function getBusyTimes({
   );
 
   return mergeBusyTimes(busyTimes.flat());
+}
+
+/** Rejects with the provider's own error, which the log is read from. */
+function connectCalendar(params: {
+  provider: string;
+  credential: CredentialsInfo;
+}) {
+  return runEffect(
+    Effect.gen(function* () {
+      const calendarProvider = yield* CalendarProvider;
+      return yield* calendarProvider.connect(params);
+    }).pipe(
+      Effect.catchTag("CalendarProviderError", (error) =>
+        Effect.die(error.cause),
+      ),
+      Effect.provide(CalendarProvider.layer),
+    ),
+  );
 }

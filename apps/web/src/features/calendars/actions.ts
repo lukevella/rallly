@@ -18,6 +18,7 @@ import {
   setDefaultCalendarSchema,
   syncCalendarSchema,
 } from "./schema";
+import { CalendarProvider } from "./service";
 
 // The page only offers what the user has, so a refused target means the page is
 // out of date. The safe-action error handler refreshes it on NOT_FOUND.
@@ -64,6 +65,7 @@ export const syncCalendarAction = authActionClient
   .action(async ({ ctx, parsedInput }) => {
     await runEffect(
       syncCalendars({ userId: ctx.user.id, connectionId: parsedInput.id }).pipe(
+        Effect.provide(CalendarProvider.layer),
         Effect.catchTag(
           "CalendarConnectionNotFoundError",
           targetErrorHandlers.CalendarConnectionNotFoundError,

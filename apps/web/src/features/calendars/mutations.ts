@@ -10,13 +10,8 @@ import {
   txQuery,
 } from "@/lib/effect/db";
 import type { UserInfo } from "@/lib/oauth/types";
-import { createCalendarService } from "./service";
+import { CalendarProvider, CalendarProviderError } from "./service";
 import { isOwnedCalendar } from "./utils";
-
-/** A calendar provider call rejected; `cause` is the provider's error. */
-class CalendarProviderError extends Data.TaggedError("CalendarProviderError")<{
-  cause: unknown;
-}> {}
 
 /** The connection is gone, belongs to another user or lost its credential. */
 export class CalendarConnectionNotFoundError extends Data.TaggedError(
@@ -137,14 +132,13 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
       return yield* new CalendarConnectionNotFoundError();
     }
 
+    const calendarProvider = yield* CalendarProvider;
+    const calendarService = yield* calendarProvider.connect({
+      provider: connection.provider,
+      credential,
+    });
     const calendars = yield* Effect.tryPromise({
-      try: async () => {
-        const calendarService = await createCalendarService({
-          provider: connection.provider,
-          credential,
-        });
-        return await calendarService.listCalendars();
-      },
+      try: () => calendarService.listCalendars(),
       catch: (cause) => new CalendarProviderError({ cause }),
     });
 

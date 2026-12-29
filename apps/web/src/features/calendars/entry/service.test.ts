@@ -1,13 +1,13 @@
-import { Effect } from "effect";
+import { Effect, Layer } from "effect";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GOOGLE_CALENDAR_EVENTS_SCOPE } from "@/features/calendars/constants";
-import { createCalendarService } from "@/features/calendars/service";
+import { CalendarProvider } from "@/features/calendars/service";
+import type { CalendarService } from "@/features/calendars/types";
+import { Database } from "@/lib/effect/db";
 import { CALENDAR_REQUEST_TIMEOUT_MS } from "./constants";
 import { CalendarEvents } from "./service";
 
-vi.mock("@/features/calendars/service", () => ({
-  createCalendarService: vi.fn(),
-}));
+vi.mock("@/env", () => ({ env: {} }));
 vi.mock("@/features/calendars/data", () => ({ getCalendarAccess: vi.fn() }));
 vi.mock("./data", () => ({
   getCalendarAccountConnection: async () => ({ credentialId: "credential" }),
@@ -29,12 +29,17 @@ const removeEvent = vi.fn(async () => {});
 /** Removes an event when getting a usable token takes this long. */
 async function removeAfterTokenTook(ms: number) {
   removeEvent.mockClear();
-  vi.mocked(createCalendarService).mockImplementation(async () => {
-    await new Promise((resolve) => setTimeout(resolve, ms));
-    return { removeEvent } as unknown as Awaited<
-      ReturnType<typeof createCalendarService>
-    >;
-  });
+  const provider = Layer.succeed(
+    CalendarProvider,
+    CalendarProvider.of({
+      connect: () =>
+        // One promise that can't be stopped, as a token refresh is.
+        Effect.promise(async () => {
+          await new Promise((resolve) => setTimeout(resolve, ms));
+          return { removeEvent } as unknown as CalendarService;
+        }),
+    }),
+  );
   const exit = Effect.runPromiseExit(
     Effect.gen(function* () {
       const events = yield* CalendarEvents;
@@ -48,7 +53,10 @@ async function removeAfterTokenTook(ms: number) {
         eventId: "event",
         notifyGuests: false,
       });
-    }).pipe(Effect.provide(CalendarEvents.layer)),
+    }).pipe(
+      Effect.provide(CalendarEvents.layerNoDeps.pipe(Layer.provide(provider))),
+      Effect.provide(Database.layer(() => ({}) as never)),
+    ),
   );
   await vi.advanceTimersByTimeAsync(CALENDAR_REQUEST_TIMEOUT_MS * 2);
   return await exit;

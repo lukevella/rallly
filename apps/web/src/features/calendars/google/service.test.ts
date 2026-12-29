@@ -1,10 +1,6 @@
+import { auth } from "@googleapis/oauth2";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GoogleCalendarService } from "./service";
-import { getGoogleRequestFailure } from "./utils";
-
-vi.mock("@/env", () => ({
-  env: { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" },
-}));
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -35,6 +31,12 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
+function createAuth() {
+  const client = new auth.OAuth2();
+  client.setCredentials({ access_token: "token" });
+  return client;
+}
+
 /** Google has the id already, and answers the lookup with this event. */
 function createWhenTaken(existing: unknown) {
   fetchMock.mockImplementation(async (_url, init) =>
@@ -42,9 +44,10 @@ function createWhenTaken(existing: unknown) {
       ? json(409, { error: { code: 409, errors: [{ reason: "duplicate" }] } })
       : json(200, existing),
   );
-  return new GoogleCalendarService({
-    credentials: { accessToken: "token" },
-  }).createEvent({ calendarId: "primary", event });
+  return new GoogleCalendarService({ auth: createAuth() }).createEvent({
+    calendarId: "primary",
+    event,
+  });
 }
 
 describe("createEvent when an earlier attempt took the id", () => {
@@ -83,9 +86,11 @@ describe("listBusyTimes", () => {
         : json(503, {}),
     );
     await expect(
-      new GoogleCalendarService({
-        credentials: { accessToken: "token" },
-      }).listBusyTimes({ calendarIds, start: event.start, end: event.end }),
+      new GoogleCalendarService({ auth: createAuth() }).listBusyTimes({
+        calendarIds,
+        start: event.start,
+        end: event.end,
+      }),
     ).resolves.toEqual({
       busyTimes: [{ start: event.start, end: event.end }],
       requestErrors: [
@@ -95,29 +100,5 @@ describe("listBusyTimes", () => {
       ],
       calendarErrorReasons: ["notFound"],
     });
-  });
-});
-
-describe("refreshAccessToken", () => {
-  it("returns the new token and when it expires", async () => {
-    fetchMock.mockImplementation(async () =>
-      json(200, { access_token: "new", expires_in: 3600 }),
-    );
-    const before = Date.now();
-    const tokens = await GoogleCalendarService.refreshAccessToken("refresh");
-    expect(tokens.accessToken).toBe("new");
-    expect(tokens.expiresAt?.getTime()).toBeGreaterThanOrEqual(
-      before + 3600 * 1000,
-    );
-  });
-
-  it("fails as a revoked grant when the user removed access", async () => {
-    fetchMock.mockImplementation(async () =>
-      json(400, { error: "invalid_grant" }),
-    );
-    const error = await GoogleCalendarService.refreshAccessToken(
-      "refresh",
-    ).catch((cause: unknown) => cause);
-    expect(getGoogleRequestFailure(error)).toBe("access_revoked");
   });
 });

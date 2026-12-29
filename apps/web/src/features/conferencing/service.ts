@@ -1,9 +1,12 @@
 import "server-only";
 
-import { auth as googleAuth, meet as googleMeet } from "@googleapis/meet";
+import { meet as googleMeet } from "@googleapis/meet";
 import { createLogger } from "@rallly/logger";
+import { Effect } from "effect";
 import { env } from "@/env";
 import { loadCredential } from "@/features/credentials/data";
+import type { GoogleAuthClient } from "@/features/credentials/google/service";
+import { GoogleAuth } from "@/features/credentials/google/service";
 import { updateOAuthCredentialTokens } from "@/features/credentials/mutations";
 import type { OAuthCredentials } from "@/features/credentials/schema";
 import { isAccessTokenFresh } from "@/features/credentials/utils";
@@ -132,7 +135,9 @@ export async function createConferencingMeeting({
           );
           return { ok: false, reason: "missing_permission" };
         }
-        const conferencing = await createMeetSpace(credential.secret);
+        const conferencing = await createMeetSpace(
+          await signInToGoogle(credential),
+        );
         return { ok: true, conferencing };
       }
       case "teams": {
@@ -562,20 +567,25 @@ async function deleteTeamsCheckMeeting({
   );
 }
 
-async function createMeetSpace(
-  credentials: OAuthCredentials,
-): Promise<Conferencing> {
-  const auth = new googleAuth.OAuth2({
-    clientId: env.GOOGLE_CLIENT_ID,
-    clientSecret: env.GOOGLE_CLIENT_SECRET,
-  });
-  auth.setCredentials({
-    access_token: credentials.accessToken,
-    refresh_token: credentials.refreshToken,
-  });
+/** Rejects with the error of Google's client, which the caller reads. */
+function signInToGoogle(credential: StoredCredential) {
+  return runEffect(
+    Effect.gen(function* () {
+      const googleAuth = yield* GoogleAuth;
+      return yield* googleAuth.signIn(credential);
+    }).pipe(
+      Effect.catchTag("GoogleAuthError", (error) => Effect.die(error.cause)),
+      Effect.provide(GoogleAuth.layer),
+    ),
+  );
+}
 
+async function createMeetSpace(auth: GoogleAuthClient): Promise<Conferencing> {
   const meet = googleMeet({ version: "v2", auth });
-  const { data } = await meet.spaces.create({ requestBody: {} });
+  const { data } = await meet.spaces.create(
+    { requestBody: {} },
+    { timeout: 30_000 },
+  );
 
   return meetSpaceToConferencing(meetSpaceResponseSchema.parse(data));
 }

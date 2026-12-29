@@ -1,15 +1,14 @@
 import "server-only";
 
 import type { calendar_v3 } from "@googleapis/calendar";
-import { auth, calendar } from "@googleapis/calendar";
-import * as z from "zod";
-import { env } from "@/env";
+import { calendar } from "@googleapis/calendar";
 import type {
   BusyTimesResult,
   CalendarEventInput,
   CalendarInfo,
   CalendarService,
 } from "@/features/calendars/types";
+import type { GoogleAuthClient } from "@/features/credentials/google/service";
 import {
   getCalendarErrorReasons,
   getGoogleErrorStatus,
@@ -26,50 +25,10 @@ const BUSY_REQUEST_OPTIONS = { timeout: 10_000, retry: false };
 // The most calendars Google answers for in one free/busy request.
 const BUSY_REQUEST_MAX_CALENDARS = 50;
 
-function createOAuth2Client() {
-  return new auth.OAuth2({
-    clientId: env.GOOGLE_CLIENT_ID,
-    clientSecret: env.GOOGLE_CLIENT_SECRET,
-    // A token refresh takes no options of its own.
-    transporterOptions: { timeout: 5_000 },
-  });
-}
-
 export class GoogleCalendarService implements CalendarService {
   private readonly client: calendar_v3.Calendar;
-  static credentialsSchema = z.object({
-    accessToken: z.string(),
-    refreshToken: z.string().optional(),
-  });
-  constructor(params: {
-    credentials: z.infer<typeof GoogleCalendarService.credentialsSchema>;
-  }) {
-    const oauth2Client = createOAuth2Client();
-
-    oauth2Client.setCredentials({
-      access_token: params.credentials.accessToken,
-      refresh_token: params.credentials.refreshToken,
-    });
-
-    this.client = calendar({
-      version: "v3",
-      auth: oauth2Client,
-    });
-  }
-
-  static async refreshAccessToken(refreshToken: string) {
-    const oauth2Client = createOAuth2Client();
-    oauth2Client.setCredentials({ refresh_token: refreshToken });
-    // Without an access token this always asks for one.
-    const { token } = await oauth2Client.getAccessToken();
-    if (!token) {
-      throw new Error("Google returned no access token");
-    }
-    const { expiry_date } = oauth2Client.credentials;
-    return {
-      accessToken: token,
-      expiresAt: expiry_date ? new Date(expiry_date) : undefined,
-    };
+  constructor({ auth }: { auth: GoogleAuthClient }) {
+    this.client = calendar({ version: "v3", auth });
   }
 
   async listCalendars(): Promise<CalendarInfo[]> {
