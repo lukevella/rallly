@@ -124,7 +124,7 @@ const request = Effect.fnUntraced(function* <A>({
       run(
         await createCalendarService({
           provider,
-          credentials: credential.secret,
+          credential,
         }),
       ),
     catch: fail,

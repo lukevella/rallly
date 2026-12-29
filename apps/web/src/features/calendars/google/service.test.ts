@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GoogleCalendarService } from "./service";
+import { getGoogleRequestFailure } from "./utils";
 
 vi.mock("@/env", () => ({
   env: { GOOGLE_CLIENT_ID: "id", GOOGLE_CLIENT_SECRET: "secret" },
@@ -57,5 +58,29 @@ describe("createEvent when an earlier attempt took the id", () => {
     await expect(
       createWhenTaken({ status: "cancelled", htmlLink: "https://example.com" }),
     ).rejects.toMatchObject({ response: { status: 409 } });
+  });
+});
+
+describe("refreshAccessToken", () => {
+  it("returns the new token and when it expires", async () => {
+    fetchMock.mockImplementation(async () =>
+      json(200, { access_token: "new", expires_in: 3600 }),
+    );
+    const before = Date.now();
+    const tokens = await GoogleCalendarService.refreshAccessToken("refresh");
+    expect(tokens.accessToken).toBe("new");
+    expect(tokens.expiresAt?.getTime()).toBeGreaterThanOrEqual(
+      before + 3600 * 1000,
+    );
+  });
+
+  it("fails as a revoked grant when the user removed access", async () => {
+    fetchMock.mockImplementation(async () =>
+      json(400, { error: "invalid_grant" }),
+    );
+    const error = await GoogleCalendarService.refreshAccessToken(
+      "refresh",
+    ).catch((cause: unknown) => cause);
+    expect(getGoogleRequestFailure(error)).toBe("access_revoked");
   });
 });

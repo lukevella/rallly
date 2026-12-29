@@ -16,6 +16,15 @@ import { getGoogleErrorStatus, toGoogleEvent } from "./utils";
 const EVENT_REQUEST_OPTIONS = { timeout: 5_000, retry: false };
 const LIST_REQUEST_OPTIONS = { timeout: 30_000 };
 
+function createOAuth2Client() {
+  return new auth.OAuth2({
+    clientId: env.GOOGLE_CLIENT_ID,
+    clientSecret: env.GOOGLE_CLIENT_SECRET,
+    // A token refresh takes no options of its own.
+    transporterOptions: { timeout: 5_000 },
+  });
+}
+
 export class GoogleCalendarService implements CalendarService {
   private readonly client: calendar_v3.Calendar;
   static credentialsSchema = z.object({
@@ -25,12 +34,7 @@ export class GoogleCalendarService implements CalendarService {
   constructor(params: {
     credentials: z.infer<typeof GoogleCalendarService.credentialsSchema>;
   }) {
-    const oauth2Client = new auth.OAuth2({
-      clientId: env.GOOGLE_CLIENT_ID,
-      clientSecret: env.GOOGLE_CLIENT_SECRET,
-      // A token refresh takes no options of its own.
-      transporterOptions: { timeout: 5_000 },
-    });
+    const oauth2Client = createOAuth2Client();
 
     oauth2Client.setCredentials({
       access_token: params.credentials.accessToken,
@@ -41,6 +45,21 @@ export class GoogleCalendarService implements CalendarService {
       version: "v3",
       auth: oauth2Client,
     });
+  }
+
+  static async refreshAccessToken(refreshToken: string) {
+    const oauth2Client = createOAuth2Client();
+    oauth2Client.setCredentials({ refresh_token: refreshToken });
+    // Without an access token this always asks for one.
+    const { token } = await oauth2Client.getAccessToken();
+    if (!token) {
+      throw new Error("Google returned no access token");
+    }
+    const { expiry_date } = oauth2Client.credentials;
+    return {
+      accessToken: token,
+      expiresAt: expiry_date ? new Date(expiry_date) : undefined,
+    };
   }
 
   async listCalendars(): Promise<CalendarInfo[]> {
