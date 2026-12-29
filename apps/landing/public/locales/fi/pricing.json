@@ -50,7 +50,7 @@
   "payMonthly": "Maksa kuukausittain",
   "payYearly": "Maksa vuosittain",
   "perSeatMonth": "/paikka/kk",
-  "perSeatMonthBilledYearly": "/lisenssi/kk, laskutetaan vuosittain",
+  "perSeatMonthBilledYearly": "/paikka/kk, laskutetaan vuosittain",
   "planFree": "Ilmainen",
   "planFreeDescription": "Tavallisille käyttäjille",
   "planProDescription": "Tehokäyttäjille ja ammattilaisille",
