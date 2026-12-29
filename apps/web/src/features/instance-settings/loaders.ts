@@ -1,10 +1,12 @@
 import "server-only";
 
+import { Effect } from "effect";
 import { cache } from "react";
 import { isSelfHosted } from "@/lib/constants";
+import { runEffect } from "@/lib/effect/run";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { getInstanceSettings } from "./data";
-import { getUpdateStatus } from "./service";
+import { UpdateChecker } from "./service";
 
 export const loadUpdateStatus = cache(async () => {
   if (!isFeatureEnabled("updateCheck")) {
@@ -17,7 +19,11 @@ export const loadUpdateStatus = cache(async () => {
     return null;
   }
 
-  return getUpdateStatus({ instanceId });
+  return runEffect(
+    UpdateChecker.use((checker) => checker.check({ instanceId })).pipe(
+      Effect.provide(UpdateChecker.layer),
+    ),
+  );
 });
 
 /**

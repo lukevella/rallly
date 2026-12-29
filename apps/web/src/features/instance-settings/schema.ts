@@ -90,3 +90,30 @@ export const footerLinksSchema = z.object({
 });
 
 export type FooterLinks = z.infer<typeof footerLinksSchema>;
+
+const advisorySchema = z.object({
+  ghsaId: z.string(),
+  url: z.string(),
+  severity: z.enum(["low", "medium", "high", "critical"]).nullish(),
+});
+
+export type UpdateAdvisory = z.infer<typeof advisorySchema>;
+
+/** What `/api/updates` answers. */
+export const updateCheckResponseSchema = z.object({
+  latest: z.string().nullish(),
+  url: z.string().nullish(),
+  publishedAt: z.string().nullish(),
+  security: z.boolean().nullish(),
+  advisories: z.array(advisorySchema).nullish(),
+  newMajor: z
+    .object({
+      version: z.string(),
+      migrationGuideUrl: z.string(),
+      security: z.boolean().nullish(),
+      advisories: z.array(advisorySchema).nullish(),
+    })
+    .nullish(),
+});
+
+export type UpdateCheckResponse = z.infer<typeof updateCheckResponseSchema>;

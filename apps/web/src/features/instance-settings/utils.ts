@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { UpdateCheckResponse } from "./schema";
+
 export function isInitialAdmin(email: string) {
   return (
     process.env.INITIAL_ADMIN_EMAIL &&
@@ -35,3 +37,57 @@ export function isOutdated(current: string, latest: string) {
   }
   return false;
 }
+
+/** What the update check's answer means for an instance on `version`. */
+export function resolveUpdateStatus({
+  version,
+  response: { latest, url, publishedAt, security, advisories, newMajor },
+}: {
+  version: string;
+  response: UpdateCheckResponse;
+}) {
+  const currentMajor = getMajorVersion(version);
+
+  // The endpoint scopes `latest` to our own major. Guard anyway: a release
+  // from another major must never surface as a pullable update, and this
+  // code is frozen in fleet binaries.
+  const withinMajor =
+    latest &&
+    url &&
+    publishedAt &&
+    currentMajor !== null &&
+    getMajorVersion(latest) === currentMajor &&
+    isOutdated(version, latest)
+      ? {
+          status: "update-available" as const,
+          latest,
+          url,
+          publishedAt,
+          // Only meaningful alongside a pullable update; never let the
+          // flag alone raise an alarm
+          security: security === true,
+          advisories: security === true ? (advisories ?? []) : [],
+        }
+      : { status: "up-to-date" as const };
+
+  const newMajorVersion = newMajor ? getMajorVersion(newMajor.version) : null;
+
+  return {
+    ...withinMajor,
+    newMajor:
+      newMajor &&
+      currentMajor !== null &&
+      newMajorVersion !== null &&
+      newMajorVersion > currentMajor
+        ? {
+            major: newMajorVersion,
+            migrationGuideUrl: newMajor.migrationGuideUrl,
+            security: newMajor.security === true,
+            advisories:
+              newMajor.security === true ? (newMajor.advisories ?? []) : [],
+          }
+        : null,
+  };
+}
+
+export type UpdateStatus = ReturnType<typeof resolveUpdateStatus>;
