@@ -119,7 +119,10 @@ function ConflictAlert({
         : poll.timeZone,
     viewerTimeZone: ownerTimeZone,
   });
-  const { busyTimes, problem } = useBusyTimes(period);
+  const { busyTimes, problem } = useBusyTimes({
+    ...period,
+    timeZone: ownerTimeZone,
+  });
 
   return (
     <>

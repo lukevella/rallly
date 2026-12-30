@@ -5,7 +5,9 @@ import {
   GoogleAuth,
   GoogleAuthError,
 } from "@/features/credentials/google/service";
+import { MicrosoftAuth } from "@/features/credentials/microsoft/service";
 import { Database } from "@/lib/effect/db";
+import { MICROSOFT_TEAMS_SCOPES } from "./constants";
 import type { ConferencingProvider } from "./schema";
 import { ConferencingMeetings, parseGoogleError } from "./service";
 import { GOOGLE_MEET_SCOPE } from "./utils";
@@ -62,7 +64,10 @@ function run<A, E>(
     ConferencingMeetings.use(use).pipe(
       Effect.provide(
         ConferencingMeetings.layerNoDeps.pipe(
-          Layer.provide(Layer.succeed(GoogleAuth, GoogleAuth.of({ signIn }))),
+          Layer.provide([
+            Layer.succeed(GoogleAuth, GoogleAuth.of({ signIn })),
+            MicrosoftAuth.layer,
+          ]),
         ),
       ),
       Effect.provide(
@@ -242,6 +247,9 @@ describe("create", () => {
   });
 
   it("tells a Teams refusal from an outage", async () => {
+    stored.credential.mockResolvedValue(
+      credential({ expiresAt: fresh(), scopes: MICROSOFT_TEAMS_SCOPES }),
+    );
     stubFetch(respond(403), respond(503));
     expect(await createMeeting("teams")).toEqual({
       failed: "teams",

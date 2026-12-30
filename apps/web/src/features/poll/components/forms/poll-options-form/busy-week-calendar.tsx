@@ -20,6 +20,7 @@ export function BusyWeekCalendar(props: DateTimePickerProps) {
       viewerTimeZone,
       gridTimeZone: props.timeZone ?? viewerTimeZone,
     }),
+    timeZone: viewerTimeZone,
     withEvents: true,
   });
   return (
