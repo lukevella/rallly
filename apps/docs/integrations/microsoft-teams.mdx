@@ -86,7 +86,7 @@ When you finalize the poll and pick the winning time, Rallly:
 2. Attaches the join link, meeting ID and passcode to the event.
 3. Includes them in the calendar invite (`.ics`) and in the confirmation emails sent to you and to participants.
 
-Rallly does not add the meeting to your Outlook calendar; the calendar invite Rallly sends covers it.
+The Microsoft Teams connection does not add the meeting to your Outlook calendar; the calendar invite covers it.
 
 If the meeting cannot be created, for example because the Microsoft connection has expired or your account no longer has a Teams license, the poll stays open and Rallly shows an error that says which it is. See [Troubleshooting](#troubleshooting).
 
@@ -105,14 +105,14 @@ When you connect, Rallly asks Microsoft for these permissions:
 | Maintain access to data you have given it access to (`offline_access`) | So Rallly can create meetings when you finalize a poll without asking you to sign in each time. |
 | View your basic profile and email address (`openid`, `profile`, `email`) | Requested with the sign in to identify the account. Rallly does not store your name. |
 
-Rallly uses `OnlineMeetings.ReadWrite` only to create a meeting when you finalize a poll and to create and immediately delete one test meeting when you connect. Rallly does not read your other meetings, chats, recordings, transcripts, files, contacts, calendar or email, and does not join or record meetings.
+Rallly uses `OnlineMeetings.ReadWrite` only to create a meeting when you finalize a poll and to create and immediately delete one test meeting when you connect. Rallly does not use this connection to read your calendar. It does not read your other meetings, chats, recordings, transcripts, files, contacts or email, and does not join or record meetings.
 
 ## Data Rallly stores
 
 For a connected Microsoft account, Rallly stores:
 
 - Your Microsoft account id and email address, to identify the connection and show it in your settings.
-- The access token and refresh token Microsoft issues, encrypted at rest, so Rallly can create meetings on your behalf without asking you to sign in each time.
+- The access token and refresh token Microsoft issues, encrypted at rest, so Rallly can create meetings on your behalf without asking you to sign in each time. If the same Microsoft account is also connected for Outlook Calendar, both connections share these tokens.
 
 For each finalized poll, Rallly stores the join link, meeting ID and passcode of the meeting it created, as part of the event.
 
@@ -125,9 +125,12 @@ Rallly does not store the content of any meeting.
 1. Open **Settings**, then **Conferencing**.
 2. Next to **Microsoft Teams**, click the **More options** button and choose **Disconnect**.
 
-The connection is removed immediately, Rallly deletes the tokens it stored for that Microsoft account and stops creating Teams meetings for you.
+The connection is removed immediately and Rallly stops creating Teams meetings for you. What happens to the tokens depends on whether the same Microsoft account is connected for Outlook Calendar:
 
-Microsoft does not let apps revoke their own access, so disconnecting in Rallly does not remove Rallly from your Microsoft account. Rallly no longer holds tokens to use it, but to remove the permission itself, follow the steps below.
+- If it is not, Rallly deletes the tokens it stored for that Microsoft account.
+- If it is, Rallly keeps the tokens, because your calendar connection still needs them.
+
+Microsoft does not let apps revoke their own access, so disconnecting in Rallly does not remove Rallly from your Microsoft account. To remove the permission itself, follow the steps below.
 
 Polls that already chose Microsoft Teams keep that choice but can no longer be finalized with a Teams link until an account is connected again. Meetings Rallly already created keep working.
 
@@ -137,7 +140,9 @@ Polls that already chose Microsoft Teams keep that choice but can no longer be f
 2. Find **Rallly**, open its menu and choose **Manage your application**.
 3. Choose **Revoke permissions** and confirm.
 
-If you do not see the option, your organization manages app permissions centrally; ask your administrator to remove Rallly. Microsoft does not tell Rallly, so the connection still appears in your settings until you disconnect it in Rallly as well; Rallly can no longer use it.
+This revokes every permission Rallly holds on that Microsoft account, including Outlook Calendar access if you connected it.
+
+If you do not see the option, your organization manages app permissions centrally; ask your administrator to remove Rallly. Microsoft does not tell Rallly, so the connections still appear in your settings until you disconnect them in Rallly as well; Rallly can no longer use them.
 
 ## Troubleshooting
 
