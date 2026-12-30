@@ -1,5 +1,6 @@
+import { Effect } from "effect";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { OutlookCalendarService } from "./service";
+import { OutlookCalendarService, OutlookMailbox } from "./service";
 
 const fetchMock =
   vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
@@ -98,4 +99,37 @@ it("reports every calendar it is asked for events of, so busy times stand in", a
     failures: [{ calendarId: "a" }],
   });
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["has a mailbox", () => Response.json({ value: [] }), "ok"],
+  [
+    "has no mailbox",
+    () =>
+      Response.json(
+        { error: { code: "MailboxNotEnabledForRESTAPI" } },
+        { status: 404 },
+      ),
+    "MissingMailboxError",
+  ],
+  [
+    "can't be checked",
+    () => new Response(null, { status: 503 }),
+    "MailboxCheckError",
+  ],
+])("tells that an account %s", async (_, respond, expected) => {
+  fetchMock.mockImplementation(async () => respond());
+
+  const result = await Effect.runPromise(
+    Effect.gen(function* () {
+      const mailbox = yield* OutlookMailbox;
+      yield* mailbox.check({ accessToken: "token" });
+      return "ok";
+    }).pipe(
+      Effect.catch((error) => Effect.succeed(error._tag)),
+      Effect.provide(OutlookMailbox.layer),
+    ),
+  );
+
+  expect(result).toBe(expected);
 });

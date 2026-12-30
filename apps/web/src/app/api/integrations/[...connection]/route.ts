@@ -6,8 +6,7 @@ import {
   OUTLOOK_CALENDAR_SCOPES,
 } from "@/features/calendars/constants";
 import { getCalendarAccess } from "@/features/calendars/data";
-import { OutlookCalendarService } from "@/features/calendars/microsoft/service";
-import { isMissingMailboxError } from "@/features/calendars/microsoft/utils";
+import { OutlookMailbox } from "@/features/calendars/microsoft/service";
 import {
   createCalendarConnection,
   setInitialDefaultCalendar,
@@ -137,6 +136,23 @@ function calendarOnConnect({
   };
 }
 
+function hasOutlookMailbox(accessToken: string) {
+  return runEffect(
+    Effect.gen(function* () {
+      const mailbox = yield* OutlookMailbox;
+      yield* mailbox.check({ accessToken });
+      return true;
+    }).pipe(
+      Effect.catchTags({
+        MissingMailboxError: () => Effect.succeed(false),
+        // Rejects with Microsoft's own error, for the log.
+        MailboxCheckError: (error) => Effect.die(error.cause),
+      }),
+      Effect.provide(OutlookMailbox.layer),
+    ),
+  );
+}
+
 const { handler } = OAuthIntegration<Integration>({
   basePath: "/api/integrations",
   getIntegration: async ({ integrationId, callbackUrl, flow }) => {
@@ -196,14 +212,11 @@ const { handler } = OAuthIntegration<Integration>({
             }
             // A work account can sign in without having a mailbox. Asked
             // before anything is saved, so no empty connection is left.
-            try {
-              await new OutlookCalendarService({
-                accessToken: params.tokens.accessToken,
-              }).listCalendars();
-            } catch (error) {
-              throw isMissingMailboxError(error)
-                ? new OAuthConnectionRefusedError("no_mailbox")
-                : error;
+            const hasMailbox = await hasOutlookMailbox(
+              params.tokens.accessToken,
+            );
+            if (!hasMailbox) {
+              throw new OAuthConnectionRefusedError("no_mailbox");
             }
             await calendarOnConnect({
               integrationId,

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { Context, Data, Effect, Layer } from "effect";
 import type * as z from "zod";
 import type {
   BusyEventsResult,
@@ -12,6 +13,7 @@ import {
   graphCalendarsSchema,
   graphCalendarViewSchema,
   graphErrorSchema,
+  isMissingMailboxError,
   MicrosoftGraphError,
   toBusyTimes,
 } from "./utils";
@@ -188,4 +190,40 @@ export class OutlookCalendarService implements CalendarService {
     }
     return items;
   }
+}
+
+/** The account can sign in, but has no Outlook mailbox and so no calendars. */
+export class MissingMailboxError extends Data.TaggedError(
+  "MissingMailboxError",
+) {}
+
+/** The mailbox could not be checked; `cause` is the error of the request. */
+export class MailboxCheckError extends Data.TaggedError("MailboxCheckError")<{
+  cause: unknown;
+}> {}
+
+/** Tells whether a Microsoft account has a mailbox, before it is connected. */
+export class OutlookMailbox extends Context.Service<
+  OutlookMailbox,
+  {
+    check(params: {
+      accessToken: string;
+    }): Effect.Effect<void, MissingMailboxError | MailboxCheckError>;
+  }
+>()("rallly/calendars/OutlookMailbox") {
+  static readonly layer = Layer.succeed(
+    OutlookMailbox,
+    OutlookMailbox.of({
+      check: Effect.fn("OutlookMailbox.check")(function* ({ accessToken }) {
+        yield* Effect.tryPromise({
+          try: () =>
+            new OutlookCalendarService({ accessToken }).listCalendars(),
+          catch: (cause) =>
+            isMissingMailboxError(cause)
+              ? new MissingMailboxError()
+              : new MailboxCheckError({ cause }),
+        });
+      }),
+    }),
+  );
 }
