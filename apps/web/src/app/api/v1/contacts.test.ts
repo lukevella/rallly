@@ -202,7 +202,7 @@ describe("list contacts", () => {
 });
 
 describe("create a contact", () => {
-  it("creates it for the space, credited to no one", async () => {
+  it("creates it for the space, credited to its owner", async () => {
     mocks.createContact.mockReturnValue(
       Effect.succeed({ contactId: "contact-id", created: true }),
     );
@@ -220,7 +220,7 @@ describe("create a contact", () => {
       email: "alex@example.com",
       name: "Alex Kim",
       source: "api",
-      createdById: null,
+      createdById: "owner-id",
     });
     expect(mocks.track).toHaveBeenCalledWith(
       { id: "owner-id", isGuest: false },

@@ -192,8 +192,9 @@ contactRoutes.post(
         email,
         name,
         source: "api",
-        // API keys are space credentials, not a person.
-        createdById: null,
+        // An API key is the space's credential, not a person's, so the owner
+        // stands in: no contact starts out belonging to nobody.
+        createdById: spaceOwnerId,
       }).pipe(
         Effect.map((created) => created.contactId),
         Effect.catchTags({
