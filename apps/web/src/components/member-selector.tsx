@@ -36,8 +36,13 @@ export function MemberSelector({
   const searchParams = useSearchParams();
   const [isPending, startLocalTransition] = useTransition();
 
-  const currentMember = searchParams.get("member") || "all";
-  const [optimisticMember, setOptimisticMember] = useOptimistic(currentMember);
+  const member = searchParams.get("member");
+  // The page ignores a member it can't filter by, so don't show one as chosen.
+  const isApplied =
+    member === UNASSIGNED_MEMBER ? showUnassigned : members !== undefined;
+  const [optimisticMember, setOptimisticMember] = useOptimistic(
+    member && isApplied ? member : "all",
+  );
 
   const handleMemberChange = (memberId: string) => {
     startLocalTransition(() => {

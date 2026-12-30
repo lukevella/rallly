@@ -315,15 +315,19 @@ export const sendScheduledEventInviteEmail = Effect.fn(
 
 /**
  * Cancels the event once: a repeat call finds it already canceled, changes
- * nothing and sends nothing. The attendees are emailed.
+ * nothing and sends nothing. The same goes for an event that has changed hands
+ * since the caller checked `hostId`. The attendees are emailed.
  */
 export const cancelScheduledEvent = Effect.fn(
   "scheduledEvent.cancelScheduledEvent",
 )(function* ({
   eventId,
+  hostId,
   organizer,
 }: {
   eventId: string;
+  /** Null for an event nobody is assigned to. */
+  hostId: string | null;
   organizer: { name: string; email: string };
 }) {
   // Atomically update only if not already canceled to ensure idempotency
@@ -333,6 +337,7 @@ export const cancelScheduledEvent = Effect.fn(
         tx.scheduledEvent.updateMany({
           where: {
             id: eventId,
+            userId: hostId,
             status: { not: "canceled" },
           },
           data: {

@@ -53,6 +53,7 @@ export const cancelScheduledEventAction = authActionClient
     await runEffect(
       cancelScheduledEvent({
         eventId: event.id,
+        hostId: event.userId,
         organizer: event.organizer,
       }).pipe(Effect.provide(CalendarEvents.layer)),
     );
