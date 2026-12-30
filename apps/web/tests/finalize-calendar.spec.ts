@@ -384,7 +384,7 @@ test("the host is told when the calendar event is not confirmed", async ({
 /** Answers the dialog's request for busy times in place of Google. */
 async function stubBusyTimes(
   page: Page,
-  getBusyTimes: (period: { start: Date; end: Date }) => {
+  getBusyTimes: (period: { start: Date; end: Date; timeZone: string }) => {
     start: Date;
     end: Date;
   }[],
@@ -394,15 +394,17 @@ async function stubBusyTimes(
     const input = JSON.parse(
       new URL(route.request().url()).searchParams.get("input") ?? "",
     );
-    const { start, end } = superjson.deserialize<{ start: Date; end: Date }>(
-      input[0],
-    );
+    const period = superjson.deserialize<{
+      start: Date;
+      end: Date;
+      timeZone: string;
+    }>(input[0]);
     await route.fulfill({
       json: [
         {
           result: {
             data: superjson.serialize({
-              busyTimes: getBusyTimes({ start, end }),
+              busyTimes: getBusyTimes(period),
               problem,
             }),
           },
@@ -437,9 +439,12 @@ test("a floating time is checked on the owner's clock", async ({ page }) => {
   await connectCalendars(host.userId);
   // The poll's hour as clocks in Tokyo, 9 hours ahead of UTC, read it.
   const start = fromNow({ days: 10, hours: -9, startOfHour: true });
-  await stubBusyTimes(page, () => [
-    { start, end: new Date(start.getTime() + 60 * 60 * 1000) },
-  ]);
+  // All-day events are placed on that clock too, not on the device's.
+  await stubBusyTimes(page, ({ timeZone }) =>
+    timeZone === "Asia/Tokyo"
+      ? [{ start, end: new Date(start.getTime() + 60 * 60 * 1000) }]
+      : [],
+  );
   const { dialog } = await openDialog({ page, ...host, floating: true });
 
   await expect(dialog.getByText(CONFLICT)).toBeVisible();
