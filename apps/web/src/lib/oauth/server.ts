@@ -35,9 +35,9 @@ export function OAuthIntegration<T extends string>(
   const CODE_VERIFIER = `${prefix}code-verifier`;
   const REDIRECT_TO = `${prefix}redirect-to`;
   const STATE = `${prefix}state`;
-  // Marks a browser that started an admin consent grant, so a decline, which
-  // Microsoft reports with `error` and no `admin_consent`, is told apart from
-  // a user declining an ordinary connect.
+  // Marks a browser that started an admin consent grant, so a decline that
+  // comes back with `error` alone is told apart from a user declining an
+  // ordinary connect.
   const ADMIN_CONSENT = `${prefix}admin-consent`;
 
   // Outcome travels as a one-shot flash (`lib/flash`), not a query param, so
@@ -191,10 +191,14 @@ export function OAuthIntegration<T extends string>(
   app.get("/callback/:id", validateParams, async (c) => {
     try {
       const { id } = c.req.valid("param");
-      const isAdminConsentGranted =
+      // Microsoft sets `admin_consent=True` on a decline too, next to `error`,
+      // so on its own it only says which flow came back.
+      const hasAdminConsentParam =
         c.req.query("admin_consent")?.toLowerCase() === "true";
       const isAdminConsent =
-        isAdminConsentGranted || getCookie(c, ADMIN_CONSENT) === id;
+        hasAdminConsentParam || getCookie(c, ADMIN_CONSENT) === id;
+      const isAdminConsentGranted =
+        hasAdminConsentParam && !c.req.query("error");
 
       const integration = await getIntegration({
         integrationId: id as T,
