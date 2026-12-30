@@ -47,7 +47,12 @@ export async function getEventTypes(
   const rows = await prisma.eventType.findMany({
     where: {
       spaceId: scope.spaceId,
-      ...(scope.createdBy && { hostId: scope.createdBy }),
+      // The page has no member filter, so an admin's list includes the ones
+      // nobody is assigned to.
+      ...(scope.createdBy &&
+        (scope.managesUnassigned
+          ? { OR: [{ hostId: scope.createdBy }, { hostId: null }] }
+          : { hostId: scope.createdBy })),
       deleted: false,
     },
     orderBy: { updatedAt: "desc" },

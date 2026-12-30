@@ -64,6 +64,21 @@ describe("defineAbilityForMember", () => {
       ).toBe(false);
     });
 
+    it("can assign an event type of the space only while nobody is", () => {
+      expect(
+        ability.can(
+          "assign",
+          subject("EventType", { spaceId: SPACE_ID, hostId: null }),
+        ),
+      ).toBe(true);
+      expect(
+        ability.can(
+          "assign",
+          subject("EventType", { spaceId: SPACE_ID, hostId: MEMBER_ID }),
+        ),
+      ).toBe(false);
+    });
+
     it("can assign or cancel an event of the space only while nobody is assigned", () => {
       for (const action of ["assign", "cancel"] as const) {
         const event = { spaceId: SPACE_ID, userId: null };

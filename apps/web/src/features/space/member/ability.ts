@@ -23,6 +23,10 @@ type Subject = Subjects<{
     spaceId: string | null;
     userId: string | null;
   };
+  EventType: {
+    spaceId: string;
+    hostId: string | null;
+  };
   ScheduledEvent: {
     spaceId: string;
     userId: string | null;
@@ -101,6 +105,7 @@ function defineSpaceAdminRules(
   });
   // Nobody else can act on content without an owner
   can("assign", "Poll", { spaceId: ctx.space.id, userId: null });
+  can("assign", "EventType", { spaceId: ctx.space.id, hostId: null });
   can(["assign", "cancel"], "ScheduledEvent", {
     spaceId: ctx.space.id,
     userId: null,

@@ -16,6 +16,8 @@ import {
 } from "@/components/empty-state";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { RandomGradientBar } from "@/components/random-gradient-bar";
+import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
+import { UnassignedAvatar } from "@/features/space/member/components/unassigned-avatar";
 import { Trans } from "@/i18n/client";
 import { Duration } from "@/lib/datetime/duration";
 import type { EventTypeDTO } from "../types";
@@ -44,19 +46,36 @@ export function EventTypesEmptyState() {
   );
 }
 
-export function EventTypesList({ eventTypes }: { eventTypes: EventTypeDTO[] }) {
+export function EventTypesList({
+  eventTypes,
+  members,
+}: {
+  eventTypes: EventTypeDTO[];
+  /** Who can take over an event type nobody is assigned to. */
+  members: Assignee[];
+}) {
   return (
     <div className="@container">
       <div className="grid @md:grid-cols-2 grid-cols-1 gap-4">
         {eventTypes.map((eventType) => (
-          <EventTypeCard key={eventType.id} eventType={eventType} />
+          <EventTypeCard
+            key={eventType.id}
+            eventType={eventType}
+            members={members}
+          />
         ))}
       </div>
     </div>
   );
 }
 
-function EventTypeCard({ eventType }: { eventType: EventTypeDTO }) {
+function EventTypeCard({
+  eventType,
+  members,
+}: {
+  eventType: EventTypeDTO;
+  members: Assignee[];
+}) {
   const { name, duration, capacity, host, location } = eventType;
   const locationLabel =
     location?.type === "in_person"
@@ -73,16 +92,20 @@ function EventTypeCard({ eventType }: { eventType: EventTypeDTO }) {
               src={host.image ?? undefined}
               name={host.name}
             />
-          ) : null}
+          ) : (
+            <UnassignedAvatar />
+          )}
           <div className="ml-auto">
-            <EventTypeActions eventType={eventType} />
+            <EventTypeActions eventType={eventType} members={members} />
           </div>
         </div>
-        {host ? (
-          <p className="mt-2 font-medium text-muted-foreground text-sm">
-            {host.name}
-          </p>
-        ) : null}
+        <p className="mt-2 font-medium text-muted-foreground text-sm">
+          {host ? (
+            host.name
+          ) : (
+            <Trans i18nKey="unassigned" defaults="Unassigned" />
+          )}
+        </p>
         <CardTitle className="mt-2 truncate">{name}</CardTitle>
       </div>
       <div className="mt-auto p-3">
