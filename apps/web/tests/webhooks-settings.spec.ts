@@ -52,6 +52,24 @@ async function createOwner(name: string, { pro }: { pro: boolean }) {
   return { user, space, email };
 }
 
+/** A member of the space, with that space active. Returns their email. */
+async function createMember(name: string, spaceId: string) {
+  const email = `${name}-${runId}@example.com`;
+  const member = await createUserInDb({ email, name });
+  createdUserIds.push(member.id);
+  await prisma.spaceMember.create({
+    data: { spaceId, userId: member.id, role: "MEMBER" },
+  });
+  // The active space is the membership selected most recently, and both
+  // default to now — back-date the member's own space so the shared one wins
+  // deterministically.
+  await prisma.spaceMember.updateMany({
+    where: { userId: member.id, spaceId: { not: spaceId } },
+    data: { lastSelectedAt: new Date(Date.now() - 60_000) },
+  });
+  return email;
+}
+
 const WEBHOOK_SECRET = "whsec_settings_test";
 
 async function createWebhookInDb({
@@ -528,22 +546,7 @@ test.describe("Webhooks settings", () => {
 
   test("a member of the space cannot reach the page", async ({ page }) => {
     const { space } = await createOwner("webhooks-owner", { pro: true });
-    const memberEmail = `webhooks-member-${runId}@example.com`;
-    const member = await createUserInDb({
-      email: memberEmail,
-      name: "webhooks-member",
-    });
-    createdUserIds.push(member.id);
-    await prisma.spaceMember.create({
-      data: { spaceId: space.id, userId: member.id, role: "MEMBER" },
-    });
-    // The active space is the membership selected most recently, and both
-    // default to now — back-date the member's own space so the pro one wins
-    // deterministically.
-    await prisma.spaceMember.updateMany({
-      where: { userId: member.id, spaceId: { not: space.id } },
-      data: { lastSelectedAt: new Date(Date.now() - 60_000) },
-    });
+    const memberEmail = await createMember("webhooks-member", space.id);
 
     await loginWithEmail(page, { email: memberEmail });
     // The nav entry is owner-only, so the member has to arrive by deep link.
@@ -679,5 +682,19 @@ test.describe("Advanced settings", () => {
       .toBe(false);
     await expect(toggle).not.toBeChecked();
     await expect(inactive).toHaveCount(0);
+  });
+
+  test("a member is told that only the owner has access", async ({ page }) => {
+    const { space } = await createOwner("advanced-owner", { pro: true });
+    const email = await createMember("advanced-member", space.id);
+    await loginWithEmail(page, { email });
+    await page.goto("/settings/advanced");
+
+    await expect(
+      mainContent(page).getByText(
+        "Only the space owner can access advanced settings.",
+      ),
+    ).toBeVisible();
+    await expect(mainContent(page).getByRole("switch")).toHaveCount(0);
   });
 });

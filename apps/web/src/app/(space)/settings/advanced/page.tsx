@@ -1,5 +1,12 @@
+import { ShieldXIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import {
+  EmptyState,
+  EmptyStateDescription,
+  EmptyStateIcon,
+  EmptyStateTitle,
+} from "@/components/empty-state";
 import {
   PageSection,
   PageSectionContent,
@@ -18,12 +25,32 @@ import {
 } from "@/features/webhook/loaders";
 import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
+import { isFeatureEnabled } from "@/lib/feature-flags/server";
 
 export default async function AdvancedSettingsPage() {
+  if (!isFeatureEnabled("webhooks")) {
+    notFound();
+  }
+
   const access = await loadWebhookAccess();
 
   if (access === "denied") {
-    notFound();
+    return (
+      <EmptyState className="h-full">
+        <EmptyStateIcon>
+          <ShieldXIcon />
+        </EmptyStateIcon>
+        <EmptyStateTitle>
+          <Trans i18nKey="accessDenied" defaults="Access denied" />
+        </EmptyStateTitle>
+        <EmptyStateDescription>
+          <Trans
+            i18nKey="advancedSettingsOwnerOnly"
+            defaults="Only the space owner can access advanced settings."
+          />
+        </EmptyStateDescription>
+      </EmptyState>
+    );
   }
 
   const needsUpgrade = access === "needs_upgrade";

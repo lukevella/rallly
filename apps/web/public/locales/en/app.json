@@ -42,6 +42,7 @@
   "adminSetupDescription": "Click the button below to make yourself an admin user.",
   "adminSetupTitle": "Are you the admin?",
   "advanced": "Advanced",
+  "advancedSettingsOwnerOnly": "Only the space owner can access advanced settings.",
   "advisorySeverity": "{severity, select, critical {critical} high {high} medium {medium} low {low} other {unrated}}",
   "allDay": "All day",
   "allMembers": "All",
