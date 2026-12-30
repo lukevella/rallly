@@ -17,7 +17,8 @@ enum ScheduledEventInviteStatus {
 
 model ScheduledEvent {
   id               String               @id @default(cuid())
-  userId           String               @map("user_id")
+  /// Null while nobody is assigned to it. The space owner stands in as the host
+  userId           String?              @map("user_id")
   spaceId          String               @map("space_id")
   eventTypeId      String?              @map("event_type_id")
   sheetSlotId      String?              @unique @map("sheet_slot_id")
@@ -41,7 +42,7 @@ model ScheduledEvent {
   /// Whether anyone with the link can register. Closed unless a host opens it, so an event made by finalizing a poll never opens to strangers
   registrationOpen Boolean              @default(false) @map("registration_open")
 
-  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user             User?                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   space            Space                  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   eventType        EventType?             @relation(fields: [eventTypeId], references: [id], onDelete: SetNull)
   sheetSlot        SheetSlot?             @relation(fields: [sheetSlotId], references: [id], onDelete: SetNull)

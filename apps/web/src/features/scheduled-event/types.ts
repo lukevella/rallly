@@ -12,5 +12,6 @@ export type EventRow = {
   timeZone: string | null;
   conferencing: Conferencing | null;
   attendeeCount: number;
-  createdBy: { id: string; name: string; image?: string };
+  /** Null while nobody is assigned to the event. */
+  createdBy: { id: string; name: string; image?: string } | null;
 };

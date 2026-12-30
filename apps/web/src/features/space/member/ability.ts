@@ -14,7 +14,7 @@ type Action = "cancel" | "create" | "read" | "update" | "delete" | "manage";
 type Subject = Subjects<{
   ScheduledEvent: {
     spaceId: string;
-    userId: string;
+    userId: string | null;
   };
   SpaceMember: MemberDTO;
   SpaceMemberInvite: {

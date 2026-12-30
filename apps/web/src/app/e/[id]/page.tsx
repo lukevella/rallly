@@ -80,7 +80,7 @@ export default async function EventPage({
   const event = await getScheduledEvent(id);
   const [branding, host, acceptedCount, visibleAttendees] = await Promise.all([
     getSpaceBranding(event.spaceId),
-    getUserProfile(event.userId),
+    getUserProfile(event.userId ?? event.space.ownerId),
     getEventAcceptedCount({ eventId: id }),
     event.hideAttendees
       ? Promise.resolve([])
@@ -88,8 +88,8 @@ export default async function EventPage({
   ]);
 
   if (!host) {
-    // The host relation cascades on delete, so a missing host means the
-    // cached event is stale and the event no longer exists.
+    // The host and space relations cascade on delete, so a missing host means
+    // the cached event is stale and the event no longer exists.
     notFound();
   }
 

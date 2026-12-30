@@ -43,7 +43,7 @@ export function ScheduledEventRowActions({
 }: {
   eventId: string;
   status: ScheduledEventStatus;
-  creatorId: string;
+  creatorId: string | null;
 }) {
   const { t } = useTranslation();
   const isEventsEnabled = useFeatureFlag("events");

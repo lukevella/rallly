@@ -169,6 +169,26 @@ test.describe("Queued invite emails", () => {
     ).toHaveLength(0);
   });
 
+  test("names the space owner as host when nobody is assigned", async ({
+    request,
+  }) => {
+    const queued = await seed();
+    await prisma.poll.update({
+      where: { id: POLL_ID },
+      data: { userId: null },
+    });
+    await prisma.scheduledEvent.update({
+      where: { id: EVENT_ID },
+      data: { userId: null },
+    });
+
+    await runCron(request);
+
+    const { email } = await captureOne("invite-queued@example.com");
+    expect(email.Text).toContain("Invite Email Host");
+    expect((await findQueued(queued.id)).status).toBe("sent");
+  });
+
   test("skips an invite whose event was canceled", async ({ request }) => {
     const queued = await seed({ status: "canceled" });
 

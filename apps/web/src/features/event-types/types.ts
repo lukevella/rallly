@@ -13,8 +13,9 @@ export type EventTypeDTO = {
   capacity: number | null;
   description: string | null;
   location: Location | null;
-  hostId: string;
-  host: EventTypeHost;
+  /** Null, as is the host, while nobody is assigned to it. */
+  hostId: string | null;
+  host: EventTypeHost | null;
   spaceId: string;
   createdAt: Date;
   updatedAt: Date;

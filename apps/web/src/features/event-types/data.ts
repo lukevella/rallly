@@ -11,7 +11,9 @@ import type { SpaceContentScope } from "@/lib/tenant-scope";
 const logger = createLogger("event-types/data");
 
 function createEventTypeDTO(
-  eventType: EventType & { host: Pick<User, "id" | "name" | "image"> },
+  eventType: EventType & {
+    host: Pick<User, "id" | "name" | "image"> | null;
+  },
 ): EventTypeDTO {
   let location: Location | null = null;
   if (eventType.location !== null) {
@@ -32,11 +34,7 @@ function createEventTypeDTO(
     description: eventType.description,
     location,
     hostId: eventType.hostId,
-    host: {
-      id: eventType.host.id,
-      name: eventType.host.name,
-      image: eventType.host.image,
-    },
+    host: eventType.host,
     spaceId: eventType.spaceId,
     createdAt: eventType.createdAt,
     updatedAt: eventType.updatedAt,

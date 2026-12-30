@@ -143,6 +143,33 @@ test.describe("RSVP confirmation email", () => {
     await context.close();
   });
 
+  test("names the space owner as host when nobody is assigned", async ({
+    page,
+    request,
+  }) => {
+    await prisma.scheduledEvent.update({
+      where: { id: EVENT_ID },
+      data: { userId: null },
+    });
+    const email = "rsvp-unassigned@example.com";
+
+    await register(page, { name: "Attendee Three", email });
+    await expect(page.getByText(REGISTERED)).toBeVisible();
+    await expect(page.getByText("Organized by RSVP Email Host")).toBeVisible();
+
+    const { email: message } = await captureOne(email);
+    expect(message.Text).toContain("RSVP Email Host");
+    const emailed = await getAttachmentText(
+      message.ID,
+      message.Attachments[0].PartID,
+    );
+    const response = await request.get(`/api/event/${EVENT_ID}/ics`);
+    expect(response.ok()).toBe(true);
+    for (const ics of [emailed, await response.text()]) {
+      expect(ics.replace(/\r?\n[ \t]/g, "")).toContain(`MAILTO:${HOST_EMAIL}`);
+    }
+  });
+
   test("does not send a second email when the same email registers twice", async ({
     browser,
   }) => {

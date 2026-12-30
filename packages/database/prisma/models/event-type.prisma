@@ -1,7 +1,8 @@
 model EventType {
   id          String  @id @default(cuid())
   spaceId     String  @map("space_id")
-  hostId      String  @map("host_id")
+  /// Null while nobody is assigned to it. The space owner stands in as the host
+  hostId      String? @map("host_id")
   name        String
   duration    Int     @map("duration_minutes")
   capacity    Int?
@@ -14,7 +15,7 @@ model EventType {
   deletedAt DateTime? @map("deleted_at")
 
   space           Space            @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  host            User             @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  host            User?            @relation(fields: [hostId], references: [id], onDelete: Cascade)
   slots           SheetSlot[]
   scheduledEvents ScheduledEvent[]
 

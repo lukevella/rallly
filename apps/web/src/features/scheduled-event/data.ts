@@ -32,6 +32,7 @@ export function getPublicScheduledEvent(id: string) {
       hideAttendees: true,
       userId: true,
       spaceId: true,
+      space: { select: { ownerId: true } },
     },
   });
 }
@@ -42,8 +43,8 @@ export function getPublicScheduledEvent(id: string) {
 // events reconcile in the attendee's calendar instead of conflicting.
 // Soft-deleted events are excluded here rather than at the call site so the
 // route cannot forget the filter.
-export function getScheduledEventCalendarData(id: string) {
-  return prisma.scheduledEvent.findFirst({
+export async function getScheduledEventCalendarData(id: string) {
+  const event = await prisma.scheduledEvent.findFirst({
     where: { id, deletedAt: null },
     select: {
       id: true,
@@ -58,18 +59,19 @@ export function getScheduledEventCalendarData(id: string) {
       allDay: true,
       timeZone: true,
       status: true,
-      user: {
-        select: {
-          name: true,
-          email: true,
-        },
-      },
+      user: { select: { name: true, email: true } },
+      space: { select: { owner: { select: { name: true, email: true } } } },
     },
   });
+
+  if (!event) {
+    return null;
+  }
+
+  const { user, space, ...rest } = event;
+  return { ...rest, host: user ?? space.owner };
 }
 
-// Everything the RSVP confirmation email needs: ICS identity (uid/sequence),
-// event details, the host as organizer, and the space's branding fields.
 /**
  * What canceling an event needs: the fields the member ability checks and
  * the invite's organizer. Null when the event is not in the space.
@@ -88,6 +90,7 @@ export async function getScheduledEventForCancellation({
       spaceId: true,
       userId: true,
       user: { select: { name: true, email: true } },
+      space: { select: { owner: { select: { name: true, email: true } } } },
       polls: {
         select: { user: { select: { name: true, email: true } } },
         take: 1,
@@ -101,7 +104,7 @@ export async function getScheduledEventForCancellation({
 
   // Calendars only honor a cancellation from the invite's organizer:
   // the poll's owner, as the invite names them, whoever cancels it.
-  const organizer = event.polls[0]?.user ?? event.user;
+  const organizer = event.polls[0]?.user ?? event.user ?? event.space.owner;
 
   return {
     id: event.id,
@@ -111,8 +114,10 @@ export async function getScheduledEventForCancellation({
   };
 }
 
-export function getScheduledEventRsvpEmailData(eventId: string) {
-  return prisma.scheduledEvent.findUnique({
+// Everything the RSVP confirmation email needs: ICS identity (uid/sequence),
+// event details, the host as organizer, and the space's branding fields.
+export async function getScheduledEventRsvpEmailData(eventId: string) {
+  const event = await prisma.scheduledEvent.findUnique({
     where: { id: eventId },
     select: {
       id: true,
@@ -135,10 +140,18 @@ export function getScheduledEventRsvpEmailData(eventId: string) {
           primaryColor: true,
           image: true,
           selfManagedParticipantEmails: true,
+          owner: { select: { name: true, email: true } },
         },
       },
     },
   });
+
+  if (!event) {
+    return null;
+  }
+
+  const { user, ...rest } = event;
+  return { ...rest, host: user ?? event.space.owner };
 }
 
 // Live count of accepted registrations. Kept separate from the event read so
@@ -293,12 +306,12 @@ type RawEventData = {
   allDay: boolean;
   timeZone: string | null;
   status: ScheduledEventStatus;
-  userId: string;
+  userId: string | null;
   user: {
     id: string;
     name: string;
     image: string | null;
-  };
+  } | null;
   invites: Array<{
     id: string;
     inviteeName: string;
@@ -313,11 +326,13 @@ function transformEvent(event: RawEventData) {
   const dto = createScheduledEventDTO(event);
   return {
     ...dto,
-    createdBy: {
-      id: event.user.id,
-      name: event.user.name,
-      image: event.user.image ?? undefined,
-    },
+    createdBy: event.user
+      ? {
+          id: event.user.id,
+          name: event.user.name,
+          image: event.user.image ?? undefined,
+        }
+      : null,
     invites: event.invites.map((invite) => ({
       id: invite.id,
       inviteeName: invite.inviteeName,
@@ -588,7 +603,8 @@ export const getEventsChronological = async ({
 
 // Everything an invite email is built from, read at send time so the email
 // describes the event as it is when it goes out. The poll owner is the
-// organizer and host, as on the confirmation the host receives.
+// organizer and host, as on the confirmation the host receives; the space
+// owner is for a poll nobody is assigned to.
 export function getInviteEmailData({ uid }: { uid: string }) {
   return prisma.scheduledEventInvite.findUnique({
     where: { uid },
@@ -621,6 +637,7 @@ export function getInviteEmailData({ uid }: { uid: string }) {
               primaryColor: true,
               image: true,
               selfManagedParticipantEmails: true,
+              owner: { select: { name: true, email: true, banned: true } },
             },
           },
           polls: {

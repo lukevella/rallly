@@ -112,6 +112,7 @@ export async function getCalendarEntryForCreate(scheduledEventId: string) {
           polls: { select: { id: true, userId: true }, take: 1 },
           space: {
             select: {
+              ownerId: true,
               tier: true,
               selfManagedParticipantEmails: true,
               showBranding: true,
