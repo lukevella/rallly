@@ -562,15 +562,49 @@ test.describe("a member who goes", () => {
     }
   });
 
-  test("leaving, or deleting the account, gives them to the owner", async () => {
+  test("leaving gives them to the owner", async () => {
     const left = await createLeaver();
     await run(leaveSpace({ userId: left.ben.userId, spaceId: left.spaceId }));
     expect(await view(left.owner)).toEqual(combined);
+  });
 
-    const deleted = await createLeaver();
-    await run(releaseUserContacts({ userId: deleted.ben.userId }));
-    await prisma.user.delete({ where: { id: deleted.ben.userId } });
-    expect(await view(deleted.owner)).toEqual(combined);
-    expect((await view(deleted.ann)).people).toEqual(["zoe@example.com"]);
+  test("deleting the account deletes those only they could see", async () => {
+    const { spaceId, owner, ann, ben } = await createLeaver();
+    await run(
+      releaseUserContacts({ userId: ben.userId, spacesAlwaysShared: false }),
+    );
+    await prisma.user.delete({ where: { id: ben.userId } });
+
+    for (const member of [owner, ann]) {
+      expect(await view(member)).toEqual({
+        people: ["zoe@example.com"],
+        groups: { Choir: [] },
+      });
+    }
+    expect(await prisma.contact.count({ where: { spaceId } })).toBe(2);
+    expect(await prisma.contactGroup.count({ where: { spaceId } })).toBe(2);
+  });
+
+  test("deleting the account leaves a shared space's contacts", async () => {
+    const { spaceId, owner, ann, ben } = await createSpace({ shared: true });
+    const zoe = await add(ben, "zoe@example.com");
+    await addGroup(ben, "Choir", [zoe]);
+    await run(
+      releaseUserContacts({ userId: ben.userId, spacesAlwaysShared: false }),
+    );
+    await prisma.user.delete({ where: { id: ben.userId } });
+
+    for (const member of [owner, ann]) {
+      expect(await view(member)).toEqual({
+        people: ["zoe@example.com"],
+        groups: { Choir: ["zoe@example.com"] },
+      });
+    }
+    expect(
+      await prisma.contact.findFirst({
+        where: { spaceId },
+        select: { createdById: true },
+      }),
+    ).toEqual({ createdById: owner.userId });
   });
 });

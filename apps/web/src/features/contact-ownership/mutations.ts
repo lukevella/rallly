@@ -156,12 +156,21 @@ export const deleteMemberContacts = Effect.fn(
 });
 
 /**
- * Gives a user's contacts and groups to the owner of each space they are in,
- * before the account is deleted. The user's own spaces are deleted with it.
+ * Settles a user's contacts and groups in other people's spaces, before the
+ * account is deleted. Those only the user could see are deleted with it. In a
+ * shared space they are the team's list, so they stay, as the owner's. The
+ * user's own spaces are deleted with everything in them.
  */
 export const releaseUserContacts = Effect.fn(
   "contactOwnership.releaseUserContacts",
-)(function* ({ userId }: { userId: string }) {
+)(function* ({
+  userId,
+  spacesAlwaysShared,
+}: {
+  userId: string;
+  /** From the instance policy, which this feature can't import. */
+  spacesAlwaysShared: boolean;
+}) {
   const spaces = yield* query((db) =>
     db.space.findMany({
       where: {
@@ -171,15 +180,22 @@ export const releaseUserContacts = Effect.fn(
           { contactGroups: { some: { createdById: userId } } },
         ],
       },
-      select: { id: true, ownerId: true },
+      select: { id: true },
     }),
   );
-  for (const space of spaces) {
+  for (const { id: spaceId } of spaces) {
     yield* transaction(
-      reassignMemberContacts({
-        spaceId: space.id,
-        fromUserId: userId,
-        toUserId: space.ownerId,
+      Effect.gen(function* () {
+        const { ownerId, shared } = yield* lockSpaceContacts({ spaceId });
+        // The rule of `isSpaceShared`, which can't be imported: space imports
+        // this feature.
+        yield* spacesAlwaysShared || shared
+          ? reassignMemberContacts({
+              spaceId,
+              fromUserId: userId,
+              toUserId: ownerId,
+            })
+          : deleteMemberContacts({ spaceId, userId });
       }),
     );
   }

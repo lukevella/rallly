@@ -112,7 +112,13 @@ export const unbanUser = Effect.fn("user.unbanUser")(function* ({
 // rethrows it exactly as the Promise version threw it and the user row stays
 // for the caller to retry.
 export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
-  function* ({ userId }: { userId: string }) {
+  function* ({
+    userId,
+    spacesAlwaysShared,
+  }: {
+    userId: string;
+    spacesAlwaysShared: boolean;
+  }) {
     yield* fromAuthAdapter((adapter) => adapter.deleteUserSessions(userId));
 
     // The avatar lives in object storage, outside the cascade. Only an object
@@ -133,9 +139,8 @@ export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
       });
     }
 
-    // Contacts belong to a space, so those in other people's spaces stay with
-    // the space's owner.
-    yield* releaseUserContacts({ userId });
+    // Not a cascade, because those a shared space's members use stay in it.
+    yield* releaseUserContacts({ userId, spacesAlwaysShared });
 
     // Cascades cover content the user owns. Everything on other people's polls
     // and events (participants, votes, invites, activity log) is that record's
