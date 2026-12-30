@@ -50,15 +50,20 @@ export const saveOAuthCredentials = Effect.fn(
 
   if (credential) {
     // Outlook and Teams each ask Microsoft for their own scopes only, and a
-    // new grant leaves the earlier one in place.
+    // new grant leaves the earlier one in place. Appended by the database, so
+    // connecting both at once keeps both; that can repeat a scope, harmlessly.
     const grantedScopes =
       provider === "microsoft"
-        ? [...new Set([...credential.scopes, ...tokens.scopes])]
+        ? {
+            push: tokens.scopes.filter(
+              (scope) => !credential.scopes.includes(scope),
+            ),
+          }
         : tokens.scopes;
     return yield* query((db) =>
       db.credential.update({
         where: { id: credential.id },
-        data: tokenFields(tokens, grantedScopes),
+        data: { ...tokenFields(tokens), scopes: grantedScopes },
       }),
     );
   }

@@ -70,3 +70,26 @@ test("keeps the tokens of a connection made during the refresh", async () => {
     "reconnected",
   );
 });
+
+test("keeps every permission when Microsoft connections overlap", async () => {
+  const connectMicrosoft = (scope: string) =>
+    run(
+      saveOAuthCredentials({
+        userId,
+        provider: "microsoft",
+        providerAccountId: "account",
+        tokens: { ...tokens(scope), scopes: ["User.Read", scope] },
+      }),
+    );
+  const { id } = await connectMicrosoft("first");
+
+  const added = ["a", "b", "c", "d", "e"];
+  await Promise.all(added.map(connectMicrosoft));
+
+  const { scopes } = await prisma.credential.findUniqueOrThrow({
+    where: { id },
+  });
+  expect([...new Set(scopes)].sort()).toEqual(
+    ["User.Read", "first", ...added].sort(),
+  );
+});

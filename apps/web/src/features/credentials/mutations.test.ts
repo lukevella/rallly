@@ -37,7 +37,7 @@ async function reconnect(provider: string) {
 
 it("adds to what a Microsoft account granted before", async () => {
   expect(await reconnect("microsoft")).toMatchObject({
-    data: { scopes: ["shared", "old", "new"] },
+    data: { scopes: { push: ["new"] } },
   });
 });
 
