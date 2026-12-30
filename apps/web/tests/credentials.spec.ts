@@ -3,8 +3,8 @@ import { prisma } from "@rallly/database";
 import { Effect } from "effect";
 import { loadCredential } from "@/features/credentials/data";
 import {
-  replaceOAuthCredentialTokens,
   saveOAuthCredentials,
+  saveRefreshedTokens,
 } from "@/features/credentials/mutations";
 import { Database } from "@/lib/effect/db";
 import { createUserInDb } from "./test-utils";
@@ -50,33 +50,23 @@ async function connect(accessToken: string) {
 }
 
 test("saves refreshed tokens", async () => {
-  const { id, updatedAt } = await connect("expired");
+  const credential = await connect("expired");
 
-  await run(
-    replaceOAuthCredentialTokens({
-      id,
-      updatedAt,
-      tokens: tokens("refreshed"),
-    }),
-  );
+  await run(saveRefreshedTokens({ credential, tokens: tokens("refreshed") }));
 
-  expect((await loadCredential(id))?.secret).toMatchObject({
+  expect((await loadCredential(credential.id))?.secret).toMatchObject({
     accessToken: "refreshed",
     refreshToken: "refresh",
   });
 });
 
 test("keeps the tokens of a connection made during the refresh", async () => {
-  const { id, updatedAt } = await connect("expired");
+  const credential = await connect("expired");
   await connect("reconnected");
 
-  await run(
-    replaceOAuthCredentialTokens({
-      id,
-      updatedAt,
-      tokens: tokens("refreshed"),
-    }),
-  );
+  await run(saveRefreshedTokens({ credential, tokens: tokens("refreshed") }));
 
-  expect((await loadCredential(id))?.secret.accessToken).toBe("reconnected");
+  expect((await loadCredential(credential.id))?.secret.accessToken).toBe(
+    "reconnected",
+  );
 });
