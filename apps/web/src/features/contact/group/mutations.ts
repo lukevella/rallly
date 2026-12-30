@@ -44,6 +44,12 @@ export const withContactScope = Effect.fn("contact.withContactScope")(
     const policy = yield* fromPrisma(() => getInstancePolicy());
     return yield* transaction(
       Effect.gen(function* () {
+        // First, as when the account is deleted, so the two can't deadlock.
+        // Adding a contact would otherwise lock it last, for the foreign key.
+        yield* txQuery(
+          (tx) =>
+            tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR KEY SHARE`,
+        );
         const space = yield* lockSpaceContacts({ spaceId });
         yield* lockMembership({ spaceId, userId });
         return yield* write(

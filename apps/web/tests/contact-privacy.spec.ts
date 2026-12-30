@@ -708,6 +708,34 @@ test.describe("a member who goes", () => {
     expect(await createdIn(spaceId)).toEqual([0, 0]);
   });
 
+  test("contacts added while the account is deleted don't deadlock with it", async () => {
+    const { spaceId, owner, ann, ben } = await createSpace();
+    // A member in someone else's space, and an owner in their own.
+    for (const member of [ann, ben, owner]) {
+      const [deleted, ...added] = await Promise.allSettled([
+        prisma.user.delete({ where: { id: member.userId } }),
+        ...Array.from({ length: 6 }, (_, i) =>
+          i % 2
+            ? addGroup(member, `Late ${i}`)
+            : add(member, `late-${i}@example.com`),
+        ),
+      ]);
+      expect(deleted.status).toBe("fulfilled");
+      for (const result of added) {
+        if (result.status === "rejected") {
+          expect(String(result.reason?.cause ?? result.reason)).not.toContain(
+            "deadlock",
+          );
+        }
+      }
+      expect(
+        await prisma.contact.count({
+          where: { spaceId, createdById: member.userId },
+        }),
+      ).toBe(0);
+    }
+  });
+
   test("leaving twice at the same time succeeds once", async () => {
     const { spaceId, ben } = await createLeaver();
     const results = await Promise.allSettled([1, 2].map(() => leave(ben)));
