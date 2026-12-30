@@ -1016,10 +1016,10 @@ const updatePollErrors = {
     code: "OPTION_NOT_FOUND",
     message: "The option is not one of the poll's options.",
   },
-  optionKindMismatch: {
+  invalidOptions: {
     status: 400,
     code: "VALIDATION_ERROR",
-    message: "options: An option does not match the poll's `kind`.",
+    message: "options: The options do not fit the poll.",
   },
   tooManyOptions: {
     status: 400,
@@ -1094,29 +1094,39 @@ function parseAddedOptions(
 
 type PollEditRefusal = keyof typeof updatePollErrors;
 
-function refusePollEdit(c: Context<Env>, reason: PollEditRefusal) {
+function refusePollEdit(
+  c: Context<Env>,
+  reason: PollEditRefusal,
+  detail?: string,
+) {
   const { code, message, status } = updatePollErrors[reason];
-  return c.json(apiError(code, message), status);
+  return c.json(apiError(code, detail ?? message), status);
 }
 
 /** Saves an edit to a poll of the key's space and reads the poll back. */
 async function editPoll({
   spaceId,
   input,
-  optionsToAdd = [],
+  readOptionsToAdd,
 }: {
   spaceId: AuthorizedSpaceId;
   input: Parameters<typeof updatePoll>[0]["input"];
-  optionsToAdd?: { startTime: Date; duration: number }[];
+  readOptionsToAdd?: NonNullable<
+    Parameters<typeof updatePoll>[0]["space"]
+  >["readOptionsToAdd"];
 }) {
-  const refused = (reason: PollEditRefusal) => ({ ok: false as const, reason });
+  const refused = (reason: PollEditRefusal, detail?: string) => ({
+    ok: false as const,
+    reason,
+    detail,
+  });
 
   const result = await runEffect(
     updatePoll({
       // API keys are space credentials, not a person, so the actor is unknown.
       userId: null,
       input,
-      space: { id: spaceId, optionsToAdd },
+      space: { id: spaceId, readOptionsToAdd },
     }).pipe(
       Effect.map((saved) => {
         if (!saved) {
@@ -1127,8 +1137,7 @@ async function editPoll({
       Effect.catchTags({
         PollOptionNotFoundError: () =>
           Effect.succeed("optionNotFound" as const),
-        PollOptionKindMismatchError: () =>
-          Effect.succeed("optionKindMismatch" as const),
+        InvalidPollOptionsError: ({ message }) => Effect.succeed({ message }),
         TooManyPollOptionsError: () =>
           Effect.succeed("tooManyOptions" as const),
       }),
@@ -1141,6 +1150,9 @@ async function editPoll({
   ) {
     // Only an edit of the entry zone is refused with these.
     throw new Error(`Unexpected poll update refusal: ${result}`);
+  }
+  if (typeof result === "object") {
+    return refused("invalidOptions", result.message);
   }
   if (result !== "updated") {
     return refused(result);
@@ -1368,18 +1380,13 @@ app.post(
       return refusePollEdit(c, "POLL_SCHEDULED");
     }
 
-    const added = parseAddedOptions(current, input.options);
-    if (!added.ok) {
-      return c.json(apiError("VALIDATION_ERROR", added.message), 400);
-    }
-
     const result = await editPoll({
       spaceId,
       input: { pollId },
-      optionsToAdd: added.options,
+      readOptionsToAdd: (poll) => parseAddedOptions(poll, input.options),
     });
     if (!result.ok) {
-      return refusePollEdit(c, result.reason);
+      return refusePollEdit(c, result.reason, result.detail);
     }
 
     track(

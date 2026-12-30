@@ -4107,7 +4107,7 @@ describe("API v1 - /polls", () => {
           description: null,
           requireParticipantEmail: true,
         },
-        space: { id: "test-space-id", optionsToAdd: [] },
+        space: { id: "test-space-id" },
       });
       // Undefined leaves the value alone; null would clear it.
       expect(args.input.location).toBeUndefined();
@@ -4115,7 +4115,7 @@ describe("API v1 - /polls", () => {
       expect(args.input.optionsToDelete).toBeUndefined();
     });
 
-    it("reads times without an offset in the poll's zone", async () => {
+    it("reads times without an offset in the zone the locked poll has", async () => {
       const res = await addOptions([
         { startTime: "2027-07-01T09:00:00", duration: 60 },
         { startTime: "2027-07-01T09:00:00Z", duration: 60 },
@@ -4128,12 +4128,18 @@ describe("API v1 - /polls", () => {
         input: { pollId: "test-poll-id" },
         space: {
           id: "test-space-id",
-          optionsToAdd: [
-            { startTime: new Date("2027-07-01T08:00:00Z"), duration: 60 },
-            { startTime: new Date("2027-07-01T09:00:00Z"), duration: 60 },
-          ],
+          readOptionsToAdd: expect.any(Function),
         },
       });
+      const { readOptionsToAdd } = mockUpdatePoll.mock.calls[0][0].space;
+      expect(readOptionsToAdd(londonPoll).options).toEqual([
+        { startTime: new Date("2027-07-01T08:00:00Z"), duration: 60 },
+        { startTime: new Date("2027-07-01T09:00:00Z"), duration: 60 },
+      ]);
+      expect(
+        readOptionsToAdd({ ...londonPoll, timeZone: "America/New_York" })
+          .options[0].startTime,
+      ).toEqual(new Date("2027-07-01T13:00:00Z"));
     });
 
     it("adds days to a date poll", async () => {
@@ -4142,9 +4148,12 @@ describe("API v1 - /polls", () => {
       const res = await addOptions([{ date: "2027-03-02" }]);
 
       expect(res.status).toBe(201);
-      expect(mockUpdatePoll.mock.calls[0][0].space.optionsToAdd).toEqual([
-        { startTime: new Date("2027-03-02T00:00:00Z"), duration: 0 },
-      ]);
+      expect(
+        mockUpdatePoll.mock.calls[0][0].space.readOptionsToAdd(datePoll),
+      ).toEqual({
+        ok: true,
+        options: [{ startTime: new Date("2027-03-02T00:00:00Z"), duration: 0 }],
+      });
     });
 
     it("removes one option", async () => {
@@ -4157,7 +4166,7 @@ describe("API v1 - /polls", () => {
       expect(mockUpdatePoll).toHaveBeenCalledExactlyOnceWith({
         userId: null,
         input: { pollId: "test-poll-id", optionsToDelete: ["opt-1"] },
-        space: { id: "test-space-id", optionsToAdd: [] },
+        space: { id: "test-space-id" },
       });
     });
 
@@ -4185,30 +4194,52 @@ describe("API v1 - /polls", () => {
     });
 
     it.each([
-      ["no options", londonPoll, []],
-      [
-        "a time without a duration",
-        londonPoll,
-        [{ startTime: "2027-07-01T09:00:00" }],
-      ],
-      ["a day on a time poll", londonPoll, [{ date: "2027-03-02" }]],
-      [
-        "a time on a date poll",
-        datePoll,
-        [{ startTime: "2027-07-01T09:00:00", duration: 60 }],
-      ],
-      [
-        "an instant on a floating poll",
-        { ...londonPoll, timeZone: null, floating: true },
-        [{ startTime: "2027-07-01T09:00:00Z", duration: 60 }],
-      ],
-    ])("rejects adding %s", async (_name, poll, options) => {
-      mockGetPollWithOptions.mockResolvedValue(poll);
+      ["no options", []],
+      ["a time without a duration", [{ startTime: "2027-07-01T09:00:00" }]],
+    ])("rejects adding %s", async (_name, options) => {
       await expectErrorEnvelope(await addOptions(options), {
         status: 400,
         code: "VALIDATION_ERROR",
       });
       expect(mockUpdatePoll).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        "a day on a time poll",
+        londonPoll,
+        [{ date: "2027-03-02" }],
+        "This is a time poll",
+      ],
+      [
+        "a time on a date poll",
+        datePoll,
+        [{ startTime: "2027-07-01T09:00:00", duration: 60 }],
+        "This is a date poll",
+      ],
+      [
+        "an instant on a floating poll",
+        { ...londonPoll, timeZone: null, floating: true },
+        [{ startTime: "2027-07-01T09:00:00Z", duration: 60 }],
+        "without an offset",
+      ],
+    ])("rejects adding %s", async (_name, poll, options, reason) => {
+      mockUpdatePoll.mockImplementation(({ space }) => {
+        const read = space.readOptionsToAdd(poll);
+        return read.ok
+          ? Effect.succeed({ ok: true, poll: {} })
+          : Effect.fail({
+              _tag: "InvalidPollOptionsError",
+              message: read.message,
+            });
+      });
+
+      const res = await addOptions(options);
+
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.error.code).toBe("VALIDATION_ERROR");
+      expect(json.error.message).toContain(reason);
     });
 
     it("returns 404 when the poll is not in the space", async () => {
@@ -4264,14 +4295,6 @@ describe("API v1 - /polls", () => {
       await expectErrorEnvelope(
         await addOptions([{ startTime: "2027-07-01T09:00:00", duration: 60 }]),
         { status: 400, code: "TOO_MANY_OPTIONS" },
-      );
-
-      mockUpdatePoll.mockReturnValue(
-        Effect.fail({ _tag: "PollOptionKindMismatchError" }),
-      );
-      await expectErrorEnvelope(
-        await addOptions([{ startTime: "2027-07-01T09:00:00", duration: 60 }]),
-        { status: 400, code: "VALIDATION_ERROR" },
       );
 
       mockUpdatePoll.mockReturnValue(

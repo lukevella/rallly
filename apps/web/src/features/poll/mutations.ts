@@ -98,10 +98,10 @@ export class PollOptionNotFoundError extends Data.TaggedError(
   "PollOptionNotFoundError",
 ) {}
 
-/** An edit adds a day to a time poll, or a time slot to a date poll. */
-export class PollOptionKindMismatchError extends Data.TaggedError(
-  "PollOptionKindMismatchError",
-) {}
+/** An edit adds options that don't fit the poll. */
+export class InvalidPollOptionsError extends Data.TaggedError(
+  "InvalidPollOptionsError",
+)<{ message: string }> {}
 
 /** An edit would leave the poll with more options than allowed. */
 export class TooManyPollOptionsError extends Data.TaggedError(
@@ -1091,12 +1091,14 @@ class UpdatePollRejectedError extends Data.TaggedError(
  * on success.
  *
  * `space` is for callers that proved only the space (API keys). It limits the
- * edit to that space's live polls and takes the options to add as instants.
+ * edit to that space's live polls. `readOptionsToAdd` reads the options to add
+ * as instants, given the kind and zone the poll has once it is locked: a
+ * concurrent edit can change both. Options it refuses fail the edit with
+ * `InvalidPollOptionsError`.
  * Such an edit wasn't made from a form showing the options, so an unknown
  * option to delete fails with `PollOptionNotFoundError`, a new option the
  * poll already has is skipped, and adding past the option limit fails with
- * `TooManyPollOptionsError`. It never changes the poll's kind: an added option
- * of the other kind fails with `PollOptionKindMismatchError`, and deleting the
+ * `TooManyPollOptionsError`. It never changes the poll's kind: deleting the
  * last time slot of a time poll is refused with `NO_OPTIONS`.
  */
 export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
@@ -1110,7 +1112,14 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
     description?: string | null;
     location?: string | null;
   };
-  space?: { id: AuthorizedSpaceId; optionsToAdd: PollOption[] };
+  space?: {
+    id: AuthorizedSpaceId;
+    readOptionsToAdd?: (poll: {
+      kind: "time" | "date";
+      timeZone: string | null;
+      floating: boolean;
+    }) => { ok: true; options: PollOption[] } | { ok: false; message: string };
+  };
 }) {
   const { pollId, conferencing } = input;
 
@@ -1214,14 +1223,10 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
         }) ?? [];
 
       let newOptions = formOptions;
-      if (space && space.optionsToAdd.length > 0) {
-        // The caller read the kind before the lock, so it may have changed.
-        if (
-          space.optionsToAdd.some(
-            ({ duration }) => duration > 0 !== (prior.kind === "time"),
-          )
-        ) {
-          return yield* new PollOptionKindMismatchError();
+      if (space?.readOptionsToAdd) {
+        const read = space.readOptionsToAdd(prior);
+        if (!read.ok) {
+          return yield* new InvalidPollOptionsError({ message: read.message });
         }
         const kept = yield* txQuery((tx) =>
           tx.option.findMany({
@@ -1230,7 +1235,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
           }),
         );
         // The kept options come first, so what follows them is new.
-        const added = dedupeTimeSlots([...kept, ...space.optionsToAdd]).slice(
+        const added = dedupeTimeSlots([...kept, ...read.options]).slice(
           dedupeTimeSlots(kept).length,
         );
         if (kept.length + added.length > MAX_POLL_OPTIONS) {
@@ -1884,7 +1889,7 @@ export const updatePollAsUser = Effect.fn("poll.updatePollAsUser")(function* ({
     // Only an edit scoped to a space fails with these.
     Effect.catchTags({
       PollOptionNotFoundError: Effect.die,
-      PollOptionKindMismatchError: Effect.die,
+      InvalidPollOptionsError: Effect.die,
       TooManyPollOptionsError: Effect.die,
     }),
   );

@@ -20,6 +20,10 @@ const slot = (day: number) => ({
   duration: 60,
 });
 
+const add =
+  (...options: ReturnType<typeof slot>[]) =>
+  () => ({ ok: true as const, options });
+
 function run<A, E>(effect: EffectType.Effect<A, E, Database>) {
   return Effect.runPromise(
     effect.pipe(Effect.provide(Database.layer(() => prisma))),
@@ -89,7 +93,10 @@ test("changes options and keeps the votes on the others", async () => {
         optionsToDelete: [first.id],
       },
       // The second is already on the poll, and the third is sent twice.
-      space: { id: spaceId, optionsToAdd: [slot(2), slot(3), slot(3)] },
+      space: {
+        id: spaceId,
+        readOptionsToAdd: add(slot(2), slot(3), slot(3)),
+      },
     }),
   );
   expect(result).toMatchObject({ ok: true });
@@ -116,15 +123,6 @@ test("never changes the kind of the poll", async () => {
   });
   const before = await loadPoll(poll.id);
 
-  await expect(
-    run(
-      updatePoll({
-        userId: null,
-        input: { pollId: poll.id },
-        space: { id: spaceId, optionsToAdd: [{ ...slot(6), duration: 0 }] },
-      }),
-    ),
-  ).rejects.toMatchObject({ _tag: "PollOptionKindMismatchError" });
   expect(
     await run(
       updatePoll({
@@ -133,7 +131,7 @@ test("never changes the kind of the poll", async () => {
           pollId: poll.id,
           optionsToDelete: poll.options.map(({ id }) => id),
         },
-        space: { id: spaceId, optionsToAdd: [] },
+        space: { id: spaceId },
       }),
     ),
   ).toEqual({ ok: false, error: { code: "NO_OPTIONS" } });
@@ -141,12 +139,74 @@ test("never changes the kind of the poll", async () => {
   expect(await loadPoll(poll.id)).toEqual(before);
 });
 
+test("reads added options against the poll as locked", async () => {
+  const { spaceId, poll } = await createSpacePoll("zone");
+  const before = await loadPoll(poll.id);
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let locked = () => {};
+  const isLocked = new Promise<void>((resolve) => {
+    locked = resolve;
+  });
+  // A zone change that has not committed when the options are sent.
+  const zoneChange = prisma.$transaction(async (tx) => {
+    await tx.poll.update({
+      where: { id: poll.id },
+      data: { timeZone: "America/New_York" },
+    });
+    locked();
+    await released;
+  });
+  await isLocked;
+
+  let seen: unknown;
+  const edit = run(
+    updatePoll({
+      userId: null,
+      input: { pollId: poll.id },
+      space: {
+        id: spaceId,
+        readOptionsToAdd: ({ kind, timeZone, floating }) => {
+          seen = { kind, timeZone, floating };
+          return { ok: false, message: "No" };
+        },
+      },
+    }),
+  ).catch((error: unknown) => error);
+  await expect
+    .poll(async () => {
+      const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
+        SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      return row.waiting;
+    })
+    .toBeGreaterThan(0);
+  release();
+  await zoneChange;
+
+  expect(await edit).toMatchObject({
+    _tag: "InvalidPollOptionsError",
+    message: "No",
+  });
+  expect(seen).toEqual({
+    kind: "time",
+    timeZone: "America/New_York",
+    floating: false,
+  });
+  expect((await loadPoll(poll.id)).options).toEqual(before.options);
+});
+
 test("a refused edit changes nothing", async () => {
   const { spaceId, poll } = await createSpacePoll("refused");
   const other = await createSpacePoll("other");
   const before = await loadPoll(poll.id);
   const edit = (
-    space: { id: AuthorizedSpaceId; optionsToAdd: ReturnType<typeof slot>[] },
+    space: {
+      id: AuthorizedSpaceId;
+      readOptionsToAdd?: ReturnType<typeof add>;
+    },
     optionsToDelete?: string[],
   ) =>
     run(
@@ -156,7 +216,7 @@ test("a refused edit changes nothing", async () => {
         space,
       }),
     );
-  const none = { id: spaceId, optionsToAdd: [] };
+  const none = { id: spaceId };
 
   expect(await edit({ ...none, id: other.spaceId })).toBeNull();
   await expect(
@@ -165,8 +225,10 @@ test("a refused edit changes nothing", async () => {
   await expect(
     edit({
       id: spaceId,
-      optionsToAdd: Array.from({ length: MAX_POLL_OPTIONS - 1 }, (_, index) =>
-        slot(index + 3),
+      readOptionsToAdd: add(
+        ...Array.from({ length: MAX_POLL_OPTIONS - 1 }, (_, index) =>
+          slot(index + 3),
+        ),
       ),
     }),
   ).rejects.toMatchObject({ _tag: "TooManyPollOptionsError" });
