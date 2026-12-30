@@ -8,13 +8,11 @@ describe("removed private API", () => {
     ["PUT", PUT],
     ["PATCH", PATCH],
     ["DELETE", DELETE],
-  ])("%s responds 410 with the migration guide", async (_method, handler) => {
+  ])("%s responds 410 with a link to the API docs", async (_method, handler) => {
     const res = handler();
 
     expect(res.status).toBe(410);
-    expect(res.headers.get("Link")).toContain(
-      "/api-reference/migrating-from-the-private-api",
-    );
+    expect(res.headers.get("Link")).toContain("/api-reference/introduction");
     const body = await res.json();
     expect(body.error.code).toBe("GONE");
     expect(body.error.message).toContain("https://api.rallly.co/v1");
