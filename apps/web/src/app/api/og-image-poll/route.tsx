@@ -5,6 +5,7 @@ import type { NextRequest } from "next/server";
 import * as z from "zod";
 import { getInstanceBrandingConfig } from "@/features/branding/data";
 import { getInstancePolicy } from "@/features/instance-policy/data";
+import { hasRtlText } from "@/lib/rtl-text";
 import Logo from "./logo-color.svg";
 
 const schema = z.object({
@@ -48,6 +49,15 @@ async function getInstanceBrand() {
   return { name: appName, icon: await fetchIcon(logoIcon) };
 }
 
+/**
+ * The image renderer has no right-to-left layout: it draws words or letters in
+ * the wrong order, and most Arabic text makes it throw while the body streams.
+ * Such text is left out; the page's Open Graph tags still carry it.
+ */
+function isDrawable(text: string) {
+  return !hasRtlText(text);
+}
+
 function renderPreview({
   title,
   author,
@@ -74,18 +84,20 @@ function renderPreview({
                   style={{ objectFit: "contain" }}
                 />
               ) : null}
-              <div
-                tw="text-gray-800 text-[44px] font-semibold tracking-tight"
-                style={{
-                  display: "block",
-                  maxWidth: 700,
-                  overflow: "hidden",
-                  whiteSpace: "nowrap",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {brand.name}
-              </div>
+              {isDrawable(brand.name) ? (
+                <div
+                  tw="text-gray-800 text-[44px] font-semibold tracking-tight"
+                  style={{
+                    display: "block",
+                    maxWidth: 700,
+                    overflow: "hidden",
+                    whiteSpace: "nowrap",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {brand.name}
+                </div>
+              ) : null}
             </div>
           ) : (
             <Logo height={81} width={370} />
@@ -95,7 +107,7 @@ function renderPreview({
           </div>
         </div>
         <div tw="relative flex w-full flex-col mt-auto">
-          {author ? (
+          {author && isDrawable(author) ? (
             <div
               tw="flex text-gray-500 text-[48px] w-[1040px] overflow-hidden"
               style={{
@@ -107,15 +119,17 @@ function renderPreview({
               By {author}
             </div>
           ) : null}
-          <div
-            tw="flex mt-3 text-[64px] font-semibold w-[1040px] overflow-hidden"
-            style={{
-              whiteSpace: "nowrap",
-              textOverflow: "ellipsis",
-            }}
-          >
-            {title}
-          </div>
+          {isDrawable(title) ? (
+            <div
+              tw="flex mt-3 text-[64px] font-semibold w-[1040px] overflow-hidden"
+              style={{
+                whiteSpace: "nowrap",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {title}
+            </div>
+          ) : null}
         </div>
       </div>
     </div>,
