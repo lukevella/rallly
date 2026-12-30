@@ -659,14 +659,15 @@ const AUTO_CLOSE_POLLS_BUDGET_MS = 120_000;
  * delete-inactive-polls keys off. RETURNING feeds the activity writes, which
  * commit in the same transaction as the closes.
  *
- * Finding due polls probes the options of every open poll. That usually
- * takes seconds, but on a cold compute, or the first run after a mass close
- * leaves hint bits to set, it has taken close to a minute, so the scan runs
- * once, outside any transaction. The closes then go in batches by primary key, each its own
- * short transaction that re-checks the condition, so a poll reopened or given
- * a new option since the scan stays open. Short transactions also keep each
- * batch inside the webhook fan-out's overlap window. Stops starting batches
- * after `budgetMs`; any remainder is picked up by the next run.
+ * Finding due polls reads the options table once and groups it by poll.
+ * Probing the options of each open poll instead is a random read per poll,
+ * which took up to a minute on a cold cache. The scan still takes seconds, so
+ * it runs outside any transaction. The closes then go in batches by primary
+ * key, each its own short transaction that re-checks the condition, so a poll
+ * reopened or given a new option since the scan stays open. Short transactions
+ * also keep each batch inside the webhook fan-out's overlap window. Stops
+ * starting batches after `budgetMs`; any remainder is picked up by the next
+ * run.
  */
 export const autoClosePolls = Effect.fn("poll.autoClosePolls")(function* ({
   batchSize = AUTO_CLOSE_POLLS_BATCH_SIZE,
@@ -678,22 +679,21 @@ export const autoClosePolls = Effect.fn("poll.autoClosePolls")(function* ({
   const startedAt = yield* Clock.currentTimeMillis;
   let totalClosed = 0;
 
-  const isDue = Prisma.sql`
-    p.status = 'open'
-    AND p.deleted = false
-    AND EXISTS (SELECT 1 FROM options o WHERE o.poll_id = p.id)
-    AND NOT EXISTS (
-      SELECT 1 FROM options o
-      WHERE o.poll_id = p.id
-        AND o.start_time + (CASE WHEN o.duration_minutes = 0
-              THEN interval '24 hours'
-              ELSE make_interval(mins => o.duration_minutes) END) > (now() AT TIME ZONE 'UTC')
-    )
+  const isOpen = Prisma.sql`p.status = 'open' AND p.deleted = false`;
+
+  const hasEnded = Prisma.sql`
+    o.start_time + (CASE WHEN o.duration_minutes = 0
+      THEN interval '24 hours'
+      ELSE make_interval(mins => o.duration_minutes) END) <= (now() AT TIME ZONE 'UTC')
   `;
 
   const due = yield* query(
     (db) => db.$queryRaw<{ id: string }[]>`
-      SELECT p.id FROM polls p WHERE ${isDue}
+      SELECT p.id FROM polls p
+      JOIN options o ON o.poll_id = p.id
+      WHERE ${isOpen}
+      GROUP BY p.id
+      HAVING bool_and(${hasEnded})
     `,
   );
 
@@ -723,7 +723,13 @@ export const autoClosePolls = Effect.fn("poll.autoClosePolls")(function* ({
           (tx) => tx.$queryRaw<{ id: string }[]>`
             UPDATE polls p
             SET status = 'closed', closed_reason = 'auto'
-            WHERE p.id = ANY(${ids}) AND ${isDue}
+            WHERE p.id = ANY(${ids})
+              AND ${isOpen}
+              AND EXISTS (SELECT 1 FROM options o WHERE o.poll_id = p.id)
+              AND NOT EXISTS (
+                SELECT 1 FROM options o
+                WHERE o.poll_id = p.id AND NOT (${hasEnded})
+              )
             RETURNING p.id
           `,
         );
