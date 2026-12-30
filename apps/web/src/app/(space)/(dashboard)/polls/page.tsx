@@ -55,7 +55,10 @@ export default async function Page(props: {
   ]);
 
   const hasFilters = Boolean(q || visibleMember);
-  const hasPolls = Object.values(counts).some((count) => count > 0);
+  // The counts leave out the unassigned polls of a space without collaboration.
+  const hasPolls =
+    Object.values(counts).some((count) => count > 0) ||
+    (visibleMember === UNASSIGNED_MEMBER && hasUnassigned);
 
   const emptyState = !hasPolls ? (
     <PollsEmptyState />
