@@ -5,10 +5,9 @@ import { createLogger } from "@rallly/logger";
 import { Effect } from "effect";
 import { getCalendarAccess } from "@/features/calendars/data";
 import {
-  describeGoogleError,
-  getGoogleRequestFailure,
-} from "@/features/calendars/google/utils";
-import { CalendarProvider } from "@/features/calendars/service";
+  CalendarProvider,
+  readCalendarError,
+} from "@/features/calendars/service";
 import type { BusyTime, BusyTimesProblem } from "@/features/calendars/types";
 import { needsReconnect } from "@/features/calendars/utils";
 import type { CredentialsInfo } from "@/features/credentials/data";
@@ -29,11 +28,14 @@ export async function getBusyTimes({
   email,
   start,
   end,
+  timeZone,
 }: {
   userId: string;
   email: string;
   start: Date;
   end: Date;
+  /** Where the user is, as an all-day event lasts their whole day. */
+  timeZone: string;
 }): Promise<{ busyTimes: BusyTime[]; problem: BusyTimesProblem | null }> {
   if (!getCalendarAccess(email).calendars) {
     return { busyTimes: [], problem: null };
@@ -65,13 +67,13 @@ export async function getBusyTimes({
       })
       .map(async ({ provider, credentialId, providerCalendars }) => {
         const reportFailure = (error: unknown) => {
-          const reason = getGoogleRequestFailure(error);
+          const { reason, details } = readCalendarError({ provider, error });
           problems.add(
             reason === "access_revoked" ? "access_revoked" : "unavailable",
           );
           // A grant the user withdrew is their choice, not a fault.
           logger[reason === "access_revoked" ? "warn" : "error"](
-            { ...describeGoogleError(error), userId, provider, reason },
+            { ...details, userId, provider, reason },
             "Busy times request failed",
           );
         };
@@ -88,6 +90,7 @@ export async function getBusyTimes({
             ),
             start,
             end,
+            timeZone,
           });
           result.requestErrors.forEach(reportFailure);
           if (result.calendarErrorReasons.length > 0) {

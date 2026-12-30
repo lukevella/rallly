@@ -3,6 +3,16 @@ export const isCalendarsEnabled = process.env.CALENDARS_ENABLED === "true";
 export const isCalendarEventsEnabled =
   isCalendarsEnabled && process.env.CALENDAR_EVENTS_ENABLED === "true";
 
+// Apart from `isCalendarsEnabled`, so Google can open to everyone first. The
+// Microsoft app also needs a redirect URI for this, which having the app for
+// sign in or Teams doesn't tell.
+export const isOutlookCalendarEnabled =
+  isCalendarsEnabled && process.env.OUTLOOK_CALENDAR_ENABLED === "true";
+
+export const isMicrosoftAppConfigured = Boolean(
+  process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET,
+);
+
 // Internal accounts that get every calendar feature before it opens to
 // everyone, to test it in production. Never customers. List only addresses that
 // already have an account: whoever signs up with one gets access. Disconnect an
@@ -27,3 +37,14 @@ export const GOOGLE_CALENDAR_SCOPES = [
 // covers the calendars the user owns, not those shared with them.
 export const GOOGLE_CALENDAR_EVENTS_SCOPE =
   "https://www.googleapis.com/auth/calendar.events.owned";
+
+// `offline_access` is what makes Microsoft issue a refresh token.
+// `Calendars.ReadBasic` leaves out the text and attachments of events.
+export const OUTLOOK_CALENDAR_SCOPES = [
+  "openid",
+  "profile",
+  "email",
+  "offline_access",
+  "User.Read",
+  "Calendars.ReadBasic",
+];

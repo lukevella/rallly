@@ -8,6 +8,8 @@ export interface CalendarService {
     calendarIds: string[];
     start: Date;
     end: Date;
+    /** The user's, for a provider that gives an all-day event no zone. */
+    timeZone: string;
   }) => Promise<BusyTimesResult>;
   /**
    * Creates the event and has the provider invite its guests. Repeating a

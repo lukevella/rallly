@@ -2,6 +2,7 @@
 
 import { useUser } from "@/features/user/client";
 import { useFeatureFlag } from "@/lib/feature-flags/client";
+import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import { trpc } from "@/trpc/client";
 import type { BusyTime, BusyTimesProblem } from "./types";
 
@@ -18,7 +19,7 @@ export function useBusyTimes({ start, end }: { start: Date; end: Date }): {
   const { user } = useUser();
   const isCalendarsEnabled = useFeatureFlag("calendars");
   const { data, isError } = trpc.calendars.busyTimes.useQuery(
-    { start, end },
+    { start, end, timeZone: getBrowserTimeZone() },
     // Guests have no calendars.
     { enabled: isCalendarsEnabled && !!user && !user.isGuest },
   );

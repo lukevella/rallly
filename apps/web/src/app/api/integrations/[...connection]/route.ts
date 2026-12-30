@@ -3,15 +3,21 @@ import { env } from "@/env";
 import {
   GOOGLE_CALENDAR_EVENTS_SCOPE,
   GOOGLE_CALENDAR_SCOPES,
+  OUTLOOK_CALENDAR_SCOPES,
 } from "@/features/calendars/constants";
 import { getCalendarAccess } from "@/features/calendars/data";
+import { OutlookCalendarService } from "@/features/calendars/microsoft/service";
+import { isMissingMailboxError } from "@/features/calendars/microsoft/utils";
 import {
   createCalendarConnection,
   setInitialDefaultCalendar,
   syncCalendars,
 } from "@/features/calendars/mutations";
 import { CalendarProvider } from "@/features/calendars/service";
-import { canReadGoogleCalendars } from "@/features/calendars/utils";
+import {
+  canReadGoogleCalendars,
+  canReadOutlookCalendars,
+} from "@/features/calendars/utils";
 import {
   enabledConferencingProviders,
   MICROSOFT_TEAMS_SCOPES,
@@ -39,6 +45,7 @@ type Integration =
   | "google-calendar"
   | "google-meet"
   | "microsoft-teams"
+  | "outlook-calendar"
   | "webex"
   | "zoom";
 
@@ -83,9 +90,56 @@ function conferencingOnConnect({
   };
 }
 
+function calendarOnConnect({
+  integrationId,
+  displayName,
+  canCreateEvents,
+}: {
+  integrationId: Integration;
+  displayName: string;
+  canCreateEvents: boolean;
+}): NonNullable<OAuthClient["onConnect"]> {
+  return async ({ provider, tokens, providerAccountId, userInfo }) => {
+    const userId = await requireSessionUserId();
+
+    await runEffect(
+      Effect.gen(function* () {
+        const credential = yield* saveOAuthCredentials({
+          userId,
+          provider,
+          providerAccountId,
+          tokens,
+        });
+
+        const connection = yield* createCalendarConnection({
+          userId,
+          provider,
+          integrationId,
+          credentialId: credential.id,
+          providerAccountId,
+          userInfo,
+          displayName,
+        });
+
+        // The connection was saved just above, so it can't be missing.
+        yield* syncCalendars({ userId, connectionId: connection.id }).pipe(
+          Effect.catchTag("CalendarConnectionNotFoundError", Effect.die),
+        );
+
+        if (canCreateEvents) {
+          yield* setInitialDefaultCalendar({
+            userId,
+            connectionId: connection.id,
+          });
+        }
+      }).pipe(Effect.provide(CalendarProvider.layer)),
+    );
+  };
+}
+
 const { handler } = OAuthIntegration<Integration>({
   basePath: "/api/integrations",
-  getIntegration: async ({ integrationId, callbackUrl }) => {
+  getIntegration: async ({ integrationId, callbackUrl, flow }) => {
     switch (integrationId) {
       case "google-calendar": {
         const session = await getSession();
@@ -107,57 +161,55 @@ const { handler } = OAuthIntegration<Integration>({
             "https://www.googleapis.com/auth/userinfo.email",
             "https://www.googleapis.com/auth/userinfo.profile",
           ],
-          onConnect: async ({
-            provider,
-            tokens,
-            providerAccountId,
-            userInfo,
-          }) => {
-            if (!canReadGoogleCalendars(tokens.scopes)) {
+          onConnect: async (params) => {
+            if (!canReadGoogleCalendars(params.tokens.scopes)) {
               throw new OAuthConnectionRefusedError("missing_permission");
             }
-            const userId = await requireSessionUserId();
-
-            await runEffect(
-              Effect.gen(function* () {
-                // save credentials to database
-                const credential = yield* saveOAuthCredentials({
-                  userId,
-                  provider,
-                  providerAccountId,
-                  tokens,
-                });
-
-                // create calendar connection
-                const connection = yield* createCalendarConnection({
-                  userId,
-                  provider,
-                  integrationId,
-                  credentialId: credential.id,
-                  providerAccountId,
-                  userInfo,
-                  displayName: "Google Calendar",
-                });
-
-                // The connection was saved just above, so it can't be missing.
-                yield* syncCalendars({
-                  userId,
-                  connectionId: connection.id,
-                }).pipe(
-                  Effect.catchTag(
-                    "CalendarConnectionNotFoundError",
-                    Effect.die,
-                  ),
-                );
-
-                if (access.calendarEvents) {
-                  yield* setInitialDefaultCalendar({
-                    userId,
-                    connectionId: connection.id,
-                  });
-                }
-              }).pipe(Effect.provide(CalendarProvider.layer)),
-            );
+            await calendarOnConnect({
+              integrationId,
+              displayName: "Google Calendar",
+              canCreateEvents: access.calendarEvents,
+            })(params);
+          },
+        });
+      }
+      case "outlook-calendar": {
+        if (!env.MICROSOFT_CLIENT_ID || !env.MICROSOFT_CLIENT_SECRET) {
+          return null;
+        }
+        // An administrator who approves the app may have no Rallly account.
+        if (flow === "connect") {
+          const session = await getSession();
+          if (!getCalendarAccess(session?.user?.email).outlookCalendar) {
+            return null;
+          }
+        }
+        return new MicrosoftOAuthClient({
+          tenant: env.MICROSOFT_TENANT_ID,
+          clientId: env.MICROSOFT_CLIENT_ID,
+          clientSecret: env.MICROSOFT_CLIENT_SECRET,
+          callbackUrl,
+          scopes: OUTLOOK_CALENDAR_SCOPES,
+          onConnect: async (params) => {
+            if (!canReadOutlookCalendars(params.tokens.scopes)) {
+              throw new OAuthConnectionRefusedError("missing_permission");
+            }
+            // A work account can sign in without having a mailbox. Asked
+            // before anything is saved, so no empty connection is left.
+            try {
+              await new OutlookCalendarService({
+                accessToken: params.tokens.accessToken,
+              }).listCalendars();
+            } catch (error) {
+              throw isMissingMailboxError(error)
+                ? new OAuthConnectionRefusedError("no_mailbox")
+                : error;
+            }
+            await calendarOnConnect({
+              integrationId,
+              displayName: "Outlook Calendar",
+              canCreateEvents: false,
+            })(params);
           },
         });
       }
