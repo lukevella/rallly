@@ -425,7 +425,7 @@ const WeekCalendar: React.FunctionComponent<
             pastEndMin > boundsStartMin ? (
               <div
                 aria-hidden
-                className="pointer-events-auto absolute inset-x-0 top-0 cursor-not-allowed bg-muted/70 dark:bg-black/25"
+                className="pointer-events-auto absolute inset-x-0 top-0 cursor-not-allowed bg-muted/70"
                 style={{
                   height: `calc(var(--ec-hour-height) * ${(pastEndMin - boundsStartMin) / 60})`,
                 }}
