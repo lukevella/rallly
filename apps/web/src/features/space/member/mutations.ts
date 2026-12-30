@@ -83,7 +83,17 @@ class InviteEmailSendError extends Data.TaggedError("InviteEmailSendError")<{
  */
 export const lockMembership = Effect.fn("space.member.lockMembership")(
   function* ({ spaceId, userId }: { spaceId: string; userId: string }) {
-    // Doesn't block other writes by the member, or updates to the membership.
+    // In the order deleting an account or a space takes them, so neither can
+    // deadlock with this. Whatever is created would otherwise lock them last,
+    // for its foreign keys. Other writes to the rows aren't blocked.
+    yield* txQuery(
+      (tx) =>
+        tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR KEY SHARE`,
+    );
+    yield* txQuery(
+      (tx) =>
+        tx.$queryRaw`SELECT id FROM spaces WHERE id = ${spaceId} FOR KEY SHARE`,
+    );
     const members = yield* txQuery(
       (tx) => tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM space_members
@@ -108,11 +118,6 @@ export const lockAssignee = Effect.fn("space.member.lockAssignee")(function* ({
   spaceId: string;
   userId: string;
 }) {
-  // First, as when the account is deleted, so the two can't deadlock.
-  yield* txQuery(
-    (tx) =>
-      tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR KEY SHARE`,
-  );
   yield* lockMembership({ spaceId, userId });
   const member = yield* txQuery((tx) =>
     tx.spaceMember.findFirst({

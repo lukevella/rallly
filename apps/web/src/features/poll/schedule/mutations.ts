@@ -514,6 +514,13 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
         // reads and the budget's 2 second fallback always have room.
         yield* txQuery((tx) => tx.$executeRaw`SET LOCAL lock_timeout = '4s'`);
 
+        // The event is theirs, so they can't be leaving the space meanwhile.
+        yield* lockMembership({ spaceId, userId }).pipe(
+          Effect.catchTag("NotSpaceMemberError", () =>
+            Effect.fail(new ScheduleRefused({ reason: "notFound" })),
+          ),
+        );
+
         // The space is locked before the poll, the order a space deletion
         // takes them in, so the two cannot deadlock. Its email setting is
         // read here too, so recipients follow the committed value.
@@ -528,12 +535,6 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
         if (!lockedSpace) {
           return yield* new ScheduleRefused({ reason: "notFound" });
         }
-        // The event is theirs, so they can't be leaving the space meanwhile.
-        yield* lockMembership({ spaceId, userId }).pipe(
-          Effect.catchTag("NotSpaceMemberError", () =>
-            Effect.fail(new ScheduleRefused({ reason: "notFound" })),
-          ),
-        );
         const [locked] = yield* txQuery(
           (tx) => tx.$queryRaw<
             {
