@@ -70,12 +70,12 @@ function LeaveSpaceDialog({
               {shared ? (
                 <Trans
                   i18nKey="leaveSpaceDialogDescriptionShared"
-                  defaults="Are you sure you want to leave this space? Its contacts and groups will stay for the other members."
+                  defaults="Are you sure you want to leave this space? Everything you created in it will stay, including contacts and groups."
                 />
               ) : (
                 <Trans
                   i18nKey="leaveSpaceDialogDescription"
-                  defaults="Are you sure you want to leave this space? The contacts and groups you created in it will be deleted."
+                  defaults="Are you sure you want to leave this space? The polls and events you created in it will stay for an admin to assign to someone else. Your contacts and groups will be deleted."
                 />
               )}
             </DialogDescription>
