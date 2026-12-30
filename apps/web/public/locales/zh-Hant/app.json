@@ -455,6 +455,7 @@
   "finalizeCalendarFailed": "我們無法將此活動新增至您的 Google 日曆。請使用確認電子郵件中的檔案自行新增。",
   "finalizeCalendarNone": "不要新增至日曆",
   "finalizeCalendarPending": "我們無法確認此活動是否已新增至您的 Google 日曆。我們會繼續檢查。",
+  "finalizeCheckingCalendar": "正在檢查您的日曆",
   "finalizeConferencingLinkPending": "確定時間後才會產生連結。",
   "finalizeConflict": "您的日曆顯示您在此時段已有行程",
   "finalizeConflictAllDay": "您的日曆顯示您在此日期已有行程",

@@ -455,6 +455,7 @@
   "finalizeCalendarFailed": "Wir konnten diese Veranstaltung nicht zu deinem Google Kalender hinzufügen. Verwende die Datei in deiner Bestätigungs-E-Mail, um sie selbst hinzuzufügen.",
   "finalizeCalendarNone": "Nicht zu einem Kalender hinzufügen",
   "finalizeCalendarPending": "Wir konnten nicht bestätigen, dass diese Veranstaltung in deinem Google Kalender ist. Wir prüfen weiter.",
+  "finalizeCheckingCalendar": "Kalender wird geprüft",
   "finalizeConferencingLinkPending": "Der Link wird nach dem Abschließen erstellt.",
   "finalizeConflict": "Dein Kalender zeigt, dass du zu diesem Zeitpunkt beschäftigt bist",
   "finalizeConflictAllDay": "Dein Kalender zeigt, dass du an diesem Datum beschäftigt bist",

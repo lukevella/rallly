@@ -455,6 +455,7 @@
   "finalizeCalendarFailed": "我们无法将此活动添加到您的 Google 日历。请使用确认邮件中的文件自行添加。",
   "finalizeCalendarNone": "不添加到日历",
   "finalizeCalendarPending": "我们无法确认此活动是否已添加到您的 Google 日历。我们会继续检查。",
+  "finalizeCheckingCalendar": "正在检查您的日历",
   "finalizeConferencingLinkPending": "完成后将生成链接。",
   "finalizeConflict": "您的日历显示您在此时间段没有空",
   "finalizeConflictAllDay": "您的日历显示您在这一天没有空",

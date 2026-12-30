@@ -455,6 +455,7 @@
   "finalizeCalendarFailed": "Tätä tapahtumaa ei voitu lisätä Google-kalenteriisi. Lisää se itse vahvistussähköpostin liitteenä olevalla tiedostolla.",
   "finalizeCalendarNone": "Älä lisää kalenteriin",
   "finalizeCalendarPending": "Emme voineet vahvistaa, että tämä tapahtuma on Google-kalenterissasi. Tarkistamme asian uudelleen.",
+  "finalizeCheckingCalendar": "Tarkistetaan kalenteriasi",
   "finalizeConferencingLinkPending": "Linkki luodaan, kun suljet kyselyn.",
   "finalizeConflict": "Kalenterisi mukaan olet tuolloin varattu",
   "finalizeConflictAllDay": "Kalenterisi mukaan olet kyseisenä päivänä varattu",

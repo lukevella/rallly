@@ -455,6 +455,7 @@
   "finalizeCalendarFailed": "Nem sikerült hozzáadnunk ezt az eseményt a Google Naptáradhoz. A megerősítő e-mailben található fájllal magad is hozzáadhatod.",
   "finalizeCalendarNone": "Ne add hozzá naptárhoz",
   "finalizeCalendarPending": "Nem tudtuk megerősíteni, hogy ez az esemény szerepel a Google Naptáradban. Továbbra is ellenőrizni fogjuk.",
+  "finalizeCheckingCalendar": "Naptárad ellenőrzése",
   "finalizeConferencingLinkPending": "A link a véglegesítés után jön létre.",
   "finalizeConflict": "A naptárad szerint ekkor elfoglalt vagy",
   "finalizeConflictAllDay": "A naptárad szerint ezen a napon elfoglalt vagy",

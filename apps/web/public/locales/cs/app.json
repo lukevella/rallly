@@ -455,6 +455,7 @@
   "finalizeCalendarFailed": "Tuto událost se nepodařilo přidat do Kalendáře Google. Přidejte ji sami pomocí souboru v potvrzovacím e-mailu.",
   "finalizeCalendarNone": "Nepřidávat do kalendáře",
   "finalizeCalendarPending": "Nemohli jsme potvrdit, že je tato událost v Kalendáři Google. Budeme to dál kontrolovat.",
+  "finalizeCheckingCalendar": "Kontrolujeme váš kalendář",
   "finalizeConferencingLinkPending": "Odkaz se vygeneruje po dokončení.",
   "finalizeConflict": "V kalendáři máte v tuto dobu obsazeno",
   "finalizeConflictAllDay": "V kalendáři máte tento den obsazeno",

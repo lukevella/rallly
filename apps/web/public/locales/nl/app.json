@@ -455,6 +455,7 @@
   "finalizeCalendarFailed": "We konden dit evenement niet aan je Google Agenda toevoegen. Gebruik het bestand in je bevestigingsmail om het zelf toe te voegen.",
   "finalizeCalendarNone": "Niet aan een agenda toevoegen",
   "finalizeCalendarPending": "We konden niet bevestigen dat dit evenement in je Google Agenda staat. We blijven het controleren.",
+  "finalizeCheckingCalendar": "Agenda controleren",
   "finalizeConferencingLinkPending": "De link wordt gegenereerd nadat je de poll hebt afgerond.",
   "finalizeConflict": "Volgens je agenda ben je op dit tijdstip bezet",
   "finalizeConflictAllDay": "Volgens je agenda ben je op deze datum bezet",

@@ -455,6 +455,7 @@
   "finalizeCalendarFailed": "Vi kunne ikke legge dette arrangementet til i Google Kalender. Bruk filen i bekreftelses-e-posten for å legge det til selv.",
   "finalizeCalendarNone": "Ikke legg til i en kalender",
   "finalizeCalendarPending": "Vi kunne ikke bekrefte at dette arrangementet finnes i Google Kalender. Vi fortsetter å sjekke.",
+  "finalizeCheckingCalendar": "Sjekker kalenderen din",
   "finalizeConferencingLinkPending": "Lenken blir generert etter at du har fullført.",
   "finalizeConflict": "Kalenderen din viser at du er opptatt på dette tidspunktet",
   "finalizeConflictAllDay": "Kalenderen din viser at du er opptatt på denne datoen",

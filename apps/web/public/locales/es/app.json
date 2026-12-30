@@ -455,6 +455,7 @@
   "finalizeCalendarFailed": "No hemos podido añadir este evento a tu Calendario de Google. Usa el archivo del correo electrónico de confirmación para añadirlo tú mismo.",
   "finalizeCalendarNone": "No añadir a ningún calendario",
   "finalizeCalendarPending": "No hemos podido confirmar que este evento esté en tu Calendario de Google. Seguiremos comprobándolo.",
+  "finalizeCheckingCalendar": "Comprobando tu calendario",
   "finalizeConferencingLinkPending": "El enlace se generará cuando finalices.",
   "finalizeConflict": "Tu calendario indica que no estás disponible a esta hora",
   "finalizeConflictAllDay": "Tu calendario indica que no estás disponible en esta fecha",

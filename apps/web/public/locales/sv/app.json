@@ -455,6 +455,7 @@
   "finalizeCalendarFailed": "Vi kunde inte lägga till det här evenemanget i din Google Kalender. Använd filen i bekräftelsemejlet för att lägga till det själv.",
   "finalizeCalendarNone": "Lägg inte till i en kalender",
   "finalizeCalendarPending": "Vi kunde inte bekräfta att det här evenemanget finns i din Google Kalender. Vi fortsätter att kontrollera.",
+  "finalizeCheckingCalendar": "Kontrollerar din kalender",
   "finalizeConferencingLinkPending": "Länken skapas när du har slutfört förfrågan.",
   "finalizeConflict": "Din kalender visar att du är upptagen vid den här tiden",
   "finalizeConflictAllDay": "Din kalender visar att du är upptagen det här datumet",
