@@ -42,21 +42,7 @@ Every request is signed. Verify the signature before acting on a body; [Security
 
 ## Sending participant emails yourself
 
-By default Rallly emails participants for you. To send those emails from your own system instead, open **Settings → Advanced** as the space owner and turn on **Self-managed participant emails**. Rallly then stops emailing the participants and invitees of the space. Emails to the organizer and members still go out.
-
-<Warning>
-  Rallly does not check that you send these emails. If you miss an event, participants hear nothing. Subscribe an endpoint to every event below before you turn the setting on.
-</Warning>
-
-| Email Rallly stops sending | Event to handle |
-| --- | --- |
-| Poll invite | `poll.invite.created` |
-| Response confirmation | `poll.participant.created` |
-| Edit link | `poll.participant.edit_link_requested` |
-| Event invite | `poll.scheduled`. Email the participants in `notifyParticipantIds` |
-| Event cancellation | `poll.reopened`, sent when the organizer reopens a scheduled poll. Canceling the event any other way sends no event |
-
-The setting only applies while the space is on Pro. If the space leaves Pro, webhooks stop and Rallly emails participants again.
+A space can turn off the emails Rallly sends to participants and send its own from webhook events. See [Self-managed emails](/api-reference/webhooks/self-managed-emails) for the events to handle.
 
 ## Versioning
 

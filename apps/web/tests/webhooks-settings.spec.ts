@@ -6,8 +6,8 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import { decrypt, encrypt } from "@rallly/utils/encryption";
-import { SELF_MANAGED_PARTICIPANT_EMAILS } from "@/emails/participants";
 import {
+  getSelfManagedEmailsDocsPath,
   MAX_CONSECUTIVE_FAILURES,
   WEBHOOK_VERSION,
 } from "@/features/webhook/constants";
@@ -597,13 +597,11 @@ test.describe("Advanced settings", () => {
     await loginWithEmail(page, { email });
     await page.goto("/settings/advanced");
 
-    for (const { event } of SELF_MANAGED_PARTICIPANT_EMAILS) {
-      if (event) {
-        await expect(
-          mainContent(page).getByText(event, { exact: true }),
-        ).toBeVisible();
-      }
-    }
+    await expect(
+      mainContent(page).getByRole("link", {
+        name: "see which webhook events to handle",
+      }),
+    ).toHaveAttribute("href", getSelfManagedEmailsDocsPath());
 
     const toggle = mainContent(page).getByRole("switch", {
       name: "Self-managed participant emails",

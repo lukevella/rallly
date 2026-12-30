@@ -53,6 +53,10 @@ export const MAX_CONSECUTIVE_FAILURES = 20;
 export const getWebhookDocsPath = () =>
   "https://support.rallly.co/api-reference/webhooks";
 
+/** Which emails a space takes over, and the webhook event for each. */
+export const getSelfManagedEmailsDocsPath = () =>
+  `${getWebhookDocsPath()}/self-managed-emails`;
+
 /**
  * The payload contract deliveries are built against, sent both in the body
  * and as `X-Rallly-Webhook-Version`. Date-based rather than `v1`: webhooks

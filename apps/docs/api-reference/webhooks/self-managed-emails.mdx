@@ -1,0 +1,43 @@
+---
+title: "Self-managed emails"
+icon: "envelope"
+description: "Send participant emails from your own system instead of Rallly."
+---
+
+By default Rallly emails participants for you. When you turn on self-managed participant emails, Rallly stops emailing the participants and invitees of the space, and your system sends those emails when it receives a webhook event. Emails to the organizer and members still go out.
+
+<Warning>
+  Participants rely on these emails, and Rallly does not check that you send them. If you do not handle an event, participants hear nothing.
+</Warning>
+
+## Turning it on
+
+1. [Add an endpoint](/api-reference/webhooks#adding-an-endpoint) that subscribes to every event below.
+2. Send your own email for each event, and test it.
+3. As the space owner, open **Settings → Advanced** and turn on **Self-managed participant emails**.
+
+The setting only applies while the space is on Pro. If the space leaves Pro, webhooks stop and Rallly emails participants again.
+
+## Events to handle
+
+| Email Rallly stops sending | Event to handle | If you do not send it |
+| --- | --- | --- |
+| Poll invite | `poll.invite.created` | People invited by email never receive their link to the poll |
+| Response confirmation | `poll.participant.created` | Participants have no record of their response and no link to change it |
+| Edit link | `poll.participant.edit_link_requested` | Participants who ask for their edit link are told to check their email, but nothing arrives |
+| Event invite | `poll.scheduled` | Participants do not find out which time was chosen or get a calendar invite |
+| Event cancellation | `poll.reopened` | Participants still expect the event to happen |
+
+See [Events](/api-reference/webhooks/events#payloads) for each payload.
+
+### Event invites
+
+Email only the participants listed in `notifyParticipantIds`. They are the ones the organizer chose to tell about the time.
+
+### Event cancellations
+
+`poll.reopened` is sent when the organizer reopens a poll, and reopening a scheduled poll cancels its event. The event is also sent when a closed poll that was never scheduled is reopened, so only email participants you already told about a time.
+
+<Warning>
+  Canceling an event any other way, such as from the events list, sends no webhook event. Contact the participants yourself.
+</Warning>

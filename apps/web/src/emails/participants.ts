@@ -1,6 +1,5 @@
 import { resolveSpaceTier } from "@/features/billing/utils";
 import type { SpaceTier } from "@/features/space/schema";
-import type { WebhookEventType } from "@/features/webhook/schema";
 
 /**
  * Every kind of email Rallly sends to the participants and invitees of a
@@ -15,35 +14,24 @@ export type ParticipantEmailKind =
   | "event_cancellation"
   | "event_rsvp_confirmation";
 
-type SelfManagedParticipantEmail = {
-  kind: ParticipantEmailKind;
-  /**
-   * The webhook event that tells the space to send its own version, or null
-   * when no event does and the participant hears nothing.
-   */
-  event: WebhookEventType | null;
-};
-
 /**
  * The emails that stop when a space turns on self-managed participant
  * emails. This list is the switch, not a description of it: Rallly keeps
- * sending any kind that is left out, and the Advanced settings page lists
- * what is here.
+ * sending any kind that is left out. The webhook event that replaces each one
+ * is documented for integrators in
+ * apps/docs/api-reference/webhooks/self-managed-emails.mdx, so change both
+ * together.
  */
-export const SELF_MANAGED_PARTICIPANT_EMAILS: readonly SelfManagedParticipantEmail[] =
+export const SELF_MANAGED_PARTICIPANT_EMAILS: readonly ParticipantEmailKind[] =
   [
-    { kind: "poll_invite", event: "poll.invite.created" },
-    { kind: "response_confirmation", event: "poll.participant.created" },
-    {
-      kind: "response_edit_links",
-      event: "poll.participant.edit_link_requested",
-    },
+    "poll_invite",
+    "response_confirmation",
+    "response_edit_links",
     // Includes the invites the host's calendar provider sends for Rallly.
-    { kind: "event_invite", event: "poll.scheduled" },
-    // Only reopening the poll sends an event. Canceling from the events list
-    // or by removing the host from the space does not.
-    { kind: "event_cancellation", event: "poll.reopened" },
-    { kind: "event_rsvp_confirmation", event: null },
+    "event_invite",
+    "event_cancellation",
+    // No webhook event yet: public event pages are unreleased.
+    "event_rsvp_confirmation",
   ];
 
 /**
@@ -64,5 +52,5 @@ export function sendsParticipantEmail(
   ) {
     return true;
   }
-  return !SELF_MANAGED_PARTICIPANT_EMAILS.some((email) => email.kind === kind);
+  return !SELF_MANAGED_PARTICIPANT_EMAILS.includes(kind);
 }

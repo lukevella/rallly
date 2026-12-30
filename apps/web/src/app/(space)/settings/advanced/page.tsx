@@ -6,10 +6,7 @@ import { Link } from "@/components/link";
 import {
   PageSection,
   PageSectionContent,
-  PageSectionDescription,
   PageSectionGroup,
-  PageSectionHeader,
-  PageSectionTitle,
 } from "@/components/page-layout";
 import {
   SettingsPage,
@@ -17,8 +14,8 @@ import {
   SettingsPageHeader,
   SettingsPageTitle,
 } from "@/components/settings-layout";
-import { SelfManagedEmailsList } from "@/features/webhook/components/self-managed-emails-list";
 import { SelfManagedEmailsSwitch } from "@/features/webhook/components/self-managed-emails-switch";
+import { getSelfManagedEmailsDocsPath } from "@/features/webhook/constants";
 import {
   loadSelfManagedParticipantEmails,
   loadWebhookAccess,
@@ -64,34 +61,20 @@ export default async function AdvancedSettingsPage() {
                 <AlertDescription>
                   <Trans
                     i18nKey="selfManagedEmailsWarning"
-                    defaults="Rallly doesn't check that you send them. Before you turn this on, <a>add a webhook</a> that handles every event below."
+                    defaults="If you don't send them, participants can miss invites, confirmations and schedule changes. Before you turn this on, <a>see which webhook events to handle</a>."
                     components={{
                       a: (
-                        <Link className="text-link" href="/settings/webhooks" />
+                        <Link
+                          className="text-link"
+                          href={getSelfManagedEmailsDocsPath()}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        />
                       ),
                     }}
                   />
                 </AlertDescription>
               </Alert>
-            </PageSectionContent>
-          </PageSection>
-          <PageSection variant="card">
-            <PageSectionHeader>
-              <PageSectionTitle>
-                <Trans
-                  i18nKey="selfManagedEmailsEvents"
-                  defaults="Events to handle"
-                />
-              </PageSectionTitle>
-              <PageSectionDescription>
-                <Trans
-                  i18nKey="selfManagedEmailsEventsDescription"
-                  defaults="Each email Rallly stops sending, and the webhook event that tells you to send your own"
-                />
-              </PageSectionDescription>
-            </PageSectionHeader>
-            <PageSectionContent>
-              <SelfManagedEmailsList />
             </PageSectionContent>
           </PageSection>
         </PageSectionGroup>

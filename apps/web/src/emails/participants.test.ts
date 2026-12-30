@@ -19,7 +19,7 @@ describe("sendsParticipantEmail", () => {
   });
 
   it("sends none of the listed emails when the setting is on", () => {
-    for (const { kind } of SELF_MANAGED_PARTICIPANT_EMAILS) {
+    for (const kind of SELF_MANAGED_PARTICIPANT_EMAILS) {
       expect(
         sendsParticipantEmail(kind, {
           tier: "pro",
