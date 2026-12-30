@@ -50,7 +50,7 @@
   "eventRsvpConfirmationDeclinedPreview": "Recusou {title}",
   "eventRsvpConfirmationSubject": "Respondeu a {title}",
   "finalizeHost_button": "Ver evento",
-  "finalizeHost_calendarCreated": "{count, plural, =0 {O evento está no seu calendário. Não foram enviados convites aos participantes.} one {O evento está no seu calendário. Foi enviado um convite a 1 participante.} other {Foram enviados convites a # participantes.}}",
+  "finalizeHost_calendarCreated": "{count, plural, =0 {O evento está no seu calendário. Não foram enviados convites aos participantes.} one {O evento está no seu calendário. Foi enviado um convite a 1 participante.} other {O evento está no seu calendário. Foram enviados convites a # participantes.}}",
   "finalizeHost_calendarFailed": "Não foi possível adicionar este evento ao seu calendário. Utilize o ficheiro em anexo para o adicionar.",
   "finalizeHost_content": "<b>{title}</b> foi marcado para:",
   "finalizeHost_heading": "Data final marcada!",
