@@ -52,16 +52,22 @@ describe("needsReconnect", () => {
     ).toBe(false);
   });
 
-  it("does not judge another provider by Google's permissions", () => {
-    expect(
-      needsReconnect({ provider: "microsoft", credential: { scopes: [] } }),
-    ).toBe(false);
+  it("judges an Outlook account by its own permissions", () => {
+    const outlook = (scopes: string[]) =>
+      needsReconnect({ provider: "microsoft", credential: { scopes } });
+    expect(outlook(["User.Read", "OnlineMeetings.ReadWrite"])).toBe(true);
+    expect(outlook(["User.Read", "Calendars.ReadWrite"])).toBe(false);
   });
 });
 
 describe("getCalendarColor", () => {
   it("reads the color Google returned", () => {
     expect(getCalendarColor({ backgroundColor: "#9fe1e7" })).toBe("#9fe1e7");
+  });
+
+  it("reads the color Outlook returned", () => {
+    expect(getCalendarColor({ hexColor: "#0078d4" })).toBe("#0078d4");
+    expect(getCalendarColor({ hexColor: "" })).toBeNull();
   });
 
   it("is null when there is no usable color", () => {
@@ -154,6 +160,8 @@ describe("resolveCalendarAccess", () => {
     testUserEmails: ["tester@example.com"],
     isCalendarsEnabled: false,
     isCalendarEventsEnabled: false,
+    isOutlookCalendarEnabled: false,
+    isMicrosoftAppConfigured: true,
   };
 
   it("gives a test user every feature while both are off", () => {
@@ -162,6 +170,7 @@ describe("resolveCalendarAccess", () => {
     ).toEqual({
       calendars: true,
       calendarEvents: true,
+      outlookCalendar: true,
     });
   });
 
@@ -170,6 +179,7 @@ describe("resolveCalendarAccess", () => {
       expect(resolveCalendarAccess({ ...off, email })).toEqual({
         calendars: false,
         calendarEvents: false,
+        outlookCalendar: false,
       });
     }
   });
@@ -178,10 +188,29 @@ describe("resolveCalendarAccess", () => {
     const conflictsOpen = { ...off, isCalendarsEnabled: true };
     expect(
       resolveCalendarAccess({ ...conflictsOpen, email: "someone@example.com" }),
-    ).toEqual({ calendars: true, calendarEvents: false });
+    ).toEqual({
+      calendars: true,
+      calendarEvents: false,
+      outlookCalendar: false,
+    });
     expect(
       resolveCalendarAccess({ ...conflictsOpen, email: "tester@example.com" }),
-    ).toEqual({ calendars: true, calendarEvents: true });
+    ).toEqual({
+      calendars: true,
+      calendarEvents: true,
+      outlookCalendar: true,
+    });
+  });
+
+  it("offers Outlook to nobody without a Microsoft app", () => {
+    expect(
+      resolveCalendarAccess({
+        ...off,
+        email: "tester@example.com",
+        isOutlookCalendarEnabled: true,
+        isMicrosoftAppConfigured: false,
+      }).outlookCalendar,
+    ).toBe(false);
   });
 
   it("ignores the case of the email", () => {

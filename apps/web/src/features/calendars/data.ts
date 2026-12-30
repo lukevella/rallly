@@ -5,6 +5,8 @@ import {
   calendarsTestUserEmails,
   isCalendarEventsEnabled,
   isCalendarsEnabled,
+  isMicrosoftAppConfigured,
+  isOutlookCalendarEnabled,
 } from "./constants";
 import {
   canCreateCalendarEvents,
@@ -21,6 +23,8 @@ export function getCalendarAccess(email: string | undefined) {
     testUserEmails: calendarsTestUserEmails,
     isCalendarsEnabled,
     isCalendarEventsEnabled,
+    isOutlookCalendarEnabled,
+    isMicrosoftAppConfigured,
   });
 }
 

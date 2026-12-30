@@ -1,18 +1,12 @@
 import "server-only";
 
 import { auth } from "@googleapis/oauth2";
-import { createLogger } from "@rallly/logger";
 import { Context, Data, Effect, Layer } from "effect";
 import { env } from "@/env";
 import type { CredentialsInfo } from "@/features/credentials/data";
-import { replaceOAuthCredentialTokens } from "@/features/credentials/mutations";
+import { saveRefreshedTokens } from "@/features/credentials/mutations";
 import { isAccessTokenFresh } from "@/features/credentials/utils";
 import type { Database } from "@/lib/effect/db";
-
-const logger = createLogger("credentials/google");
-
-// The Google request waits for the save, and has a time limit of its own.
-const TOKEN_SAVE_TIMEOUT_MS = 2_000;
 
 function createOAuth2Client() {
   return new auth.OAuth2({
@@ -77,26 +71,11 @@ const refreshTokenIfExpired = Effect.fnUntraced(function* (
     catch: (cause) => new GoogleAuthError({ cause }),
   });
 
-  // The new token works without being saved, so the request goes on.
-  const logNotSaved = (err: unknown) =>
-    Effect.sync(() =>
-      logger.error(
-        { err, credentialId: credential.id },
-        "Failed to save a refreshed Google token",
-      ),
-    );
-  yield* replaceOAuthCredentialTokens({
-    id: credential.id,
-    updatedAt: credential.updatedAt,
+  yield* saveRefreshedTokens({
+    credential,
     // Google keeps the same refresh token across refreshes.
     tokens: { accessToken, refreshToken, expiresAt, scopes: credential.scopes },
-  }).pipe(
-    Effect.catchTag("DatabaseError", (error) => logNotSaved(error.cause)),
-    Effect.timeoutOrElse({
-      duration: TOKEN_SAVE_TIMEOUT_MS,
-      orElse: () => logNotSaved(new Error("Saving the token timed out")),
-    }),
-  );
+  });
 
   return { accessToken, refreshToken };
 });

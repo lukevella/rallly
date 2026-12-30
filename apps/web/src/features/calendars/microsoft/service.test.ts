@@ -1,0 +1,135 @@
+import { Effect } from "effect";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { OutlookCalendarService, OutlookMailbox } from "./service";
+
+const fetchMock =
+  vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const service = new OutlookCalendarService({ accessToken: "token" });
+
+const event = {
+  start: { dateTime: "2026-07-01T09:00:00.0000000" },
+  end: { dateTime: "2026-07-01T10:00:00.0000000" },
+  showAs: "busy",
+};
+const listBusyTimes = (calendarIds: string[]) =>
+  service.listBusyTimes({
+    calendarIds,
+    start: new Date("2026-07-01T00:00:00Z"),
+    end: new Date("2026-07-02T00:00:00Z"),
+    timeZone: "UTC",
+  });
+
+it("lists every page of calendars and selects the main one", async () => {
+  fetchMock.mockImplementation(async (url) =>
+    url === "https://next.example.com"
+      ? Response.json({ value: [{ id: "b", name: "Family", hexColor: "" }] })
+      : Response.json({
+          value: [{ id: "a", name: "Calendar", isDefaultCalendar: true }],
+          "@odata.nextLink": "https://next.example.com",
+        }),
+  );
+  expect(await service.listCalendars()).toMatchObject([
+    { id: "a", name: "Calendar", isPrimary: true, isSelected: true },
+    { id: "b", name: "Family", isPrimary: false, isSelected: false },
+  ]);
+  expect(fetchMock.mock.calls[0]?.[1].headers).toEqual({
+    Authorization: "Bearer token",
+  });
+});
+
+it("keeps the times it could read, and tells a lost calendar from a failure", async () => {
+  fetchMock.mockImplementation(async (url) => {
+    if (url.includes("/gone/")) {
+      return Response.json(
+        { error: { code: "ErrorItemNotFound" } },
+        { status: 404 },
+      );
+    }
+    return url.includes("/down/")
+      ? new Response("", { status: 503 })
+      : Response.json({ value: [event] });
+  });
+  expect(await listBusyTimes(["a/b", "gone", "down"])).toEqual({
+    busyTimes: [
+      {
+        start: new Date("2026-07-01T09:00:00Z"),
+        end: new Date("2026-07-01T10:00:00Z"),
+      },
+    ],
+    requestErrors: [expect.objectContaining({ status: 503 })],
+    calendarErrorReasons: ["ErrorItemNotFound"],
+  });
+  expect(fetchMock.mock.calls[0]?.[0]).toContain(
+    "/calendars/a%2Fb/calendarView",
+  );
+});
+
+it("never sends more than four requests at once", async () => {
+  let open = 0;
+  let mostOpen = 0;
+  fetchMock.mockImplementation(async () => {
+    open += 1;
+    mostOpen = Math.max(mostOpen, open);
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    open -= 1;
+    return Response.json({ value: [] });
+  });
+  await listBusyTimes(Array.from({ length: 9 }, (_, i) => `calendar-${i}`));
+  expect(fetchMock).toHaveBeenCalledTimes(9);
+  expect(mostOpen).toBe(4);
+});
+
+it("reports every calendar it is asked for events of, so busy times stand in", async () => {
+  const listBusyEvents = (calendarIds: string[]) =>
+    service.listBusyEvents({ calendarIds });
+
+  expect(await listBusyEvents([])).toEqual({ events: [], failures: [] });
+  expect(await listBusyEvents(["a"])).toMatchObject({
+    events: [],
+    failures: [{ calendarId: "a" }],
+  });
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["has a mailbox", () => Response.json({ value: [] }), "ok"],
+  [
+    "has no mailbox",
+    () =>
+      Response.json(
+        { error: { code: "MailboxNotEnabledForRESTAPI" } },
+        { status: 404 },
+      ),
+    "MissingMailboxError",
+  ],
+  [
+    "can't be checked",
+    () => new Response(null, { status: 503 }),
+    "MailboxCheckError",
+  ],
+])("tells that an account %s", async (_, respond, expected) => {
+  fetchMock.mockImplementation(async () => respond());
+
+  const result = await Effect.runPromise(
+    Effect.gen(function* () {
+      const mailbox = yield* OutlookMailbox;
+      yield* mailbox.check({ accessToken: "token" });
+      return "ok";
+    }).pipe(
+      Effect.catch((error) => Effect.succeed(error._tag)),
+      Effect.provide(OutlookMailbox.layer),
+    ),
+  );
+
+  expect(result).toBe(expected);
+});

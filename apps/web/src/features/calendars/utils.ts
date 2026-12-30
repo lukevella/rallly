@@ -1,6 +1,8 @@
+import { hasMicrosoftScopes } from "@/features/credentials/microsoft/utils";
 import {
   GOOGLE_CALENDAR_EVENTS_SCOPE,
   GOOGLE_CALENDAR_SCOPES,
+  OUTLOOK_CALENDAR_SCOPES,
 } from "./constants";
 import type { CalendarAccount } from "./types";
 
@@ -13,17 +15,23 @@ export function resolveCalendarAccess({
   testUserEmails,
   isCalendarsEnabled,
   isCalendarEventsEnabled,
+  isOutlookCalendarEnabled,
+  isMicrosoftAppConfigured,
 }: {
   email: string | undefined;
   testUserEmails: string[];
   isCalendarsEnabled: boolean;
   isCalendarEventsEnabled: boolean;
+  isOutlookCalendarEnabled: boolean;
+  isMicrosoftAppConfigured: boolean;
 }) {
   const isTestUser =
     email !== undefined && testUserEmails.includes(email.toLowerCase());
   return {
     calendars: isCalendarsEnabled || isTestUser,
     calendarEvents: isCalendarEventsEnabled || isTestUser,
+    outlookCalendar:
+      isMicrosoftAppConfigured && (isOutlookCalendarEnabled || isTestUser),
   };
 }
 
@@ -32,6 +40,10 @@ export function resolveCalendarAccess({
 // grant without the calendar permissions.
 export function canReadGoogleCalendars(grantedScopes: string[]) {
   return GOOGLE_CALENDAR_SCOPES.every((scope) => grantedScopes.includes(scope));
+}
+
+export function canReadOutlookCalendars(grantedScopes: string[]) {
+  return hasMicrosoftScopes(grantedScopes, OUTLOOK_CALENDAR_SCOPES);
 }
 
 export function canCreateCalendarEvents({
@@ -51,7 +63,14 @@ export function needsReconnect({
   provider: string;
   credential: { scopes: string[] };
 }) {
-  return provider === "google" && !canReadGoogleCalendars(credential.scopes);
+  switch (provider) {
+    case "google":
+      return !canReadGoogleCalendars(credential.scopes);
+    case "microsoft":
+      return !canReadOutlookCalendars(credential.scopes);
+    default:
+      return false;
+  }
 }
 
 // `isWritable` alone is not enough: rows saved before it meant ownership also
@@ -73,14 +92,22 @@ export function isOwnedCalendar({
   );
 }
 
-/** The color the user knows the calendar by, from the row Google returned. */
+/**
+ * The color the user knows the calendar by, from the row the provider returned.
+ * Outlook leaves it empty until the user picks one.
+ */
 export function getCalendarColor(providerData: unknown) {
-  return typeof providerData === "object" &&
-    providerData !== null &&
-    "backgroundColor" in providerData &&
-    typeof providerData.backgroundColor === "string" &&
-    /^#[0-9a-f]{6}$/i.test(providerData.backgroundColor)
-    ? providerData.backgroundColor
+  if (typeof providerData !== "object" || providerData === null) {
+    return null;
+  }
+  const color =
+    "backgroundColor" in providerData
+      ? providerData.backgroundColor
+      : "hexColor" in providerData
+        ? providerData.hexColor
+        : null;
+  return typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)
+    ? color
     : null;
 }
 

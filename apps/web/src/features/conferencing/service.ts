@@ -8,12 +8,12 @@ import type { CredentialsInfo } from "@/features/credentials/data";
 import { loadCredential } from "@/features/credentials/data";
 import type { GoogleAuthClient } from "@/features/credentials/google/service";
 import { GoogleAuth } from "@/features/credentials/google/service";
+import { MicrosoftAuth } from "@/features/credentials/microsoft/service";
 import { updateOAuthCredentialTokens } from "@/features/credentials/mutations";
 import { isAccessTokenFresh } from "@/features/credentials/utils";
 import type { Database, DatabaseError } from "@/lib/effect/db";
 import { fromPrisma } from "@/lib/effect/db";
 import { OAuth2RequestError } from "@/lib/oauth/errors";
-import { MicrosoftOAuthClient } from "@/lib/oauth/providers/microsoft";
 import { WebexOAuthClient } from "@/lib/oauth/providers/webex";
 import { ZoomOAuthClient } from "@/lib/oauth/providers/zoom";
 import { MICROSOFT_TEAMS_SCOPES, WEBEX_SCOPES } from "./constants";
@@ -122,6 +122,7 @@ export class ConferencingMeetings extends Context.Service<
     ConferencingMeetings,
     Effect.gen(function* () {
       const googleAuth = yield* GoogleAuth;
+      const microsoftAuth = yield* MicrosoftAuth;
       return ConferencingMeetings.of({
         create: Effect.fn("ConferencingMeetings.create")(function* ({
           userId,
@@ -156,6 +157,7 @@ export class ConferencingMeetings extends Context.Service<
 
           return yield* requestMeeting({
             googleAuth,
+            microsoftAuth,
             provider,
             credential,
             details,
@@ -180,7 +182,7 @@ export class ConferencingMeetings extends Context.Service<
   );
 
   static readonly layer = ConferencingMeetings.layerNoDeps.pipe(
-    Layer.provide(GoogleAuth.layer),
+    Layer.provide([GoogleAuth.layer, MicrosoftAuth.layer]),
   );
 }
 
@@ -204,11 +206,13 @@ const callProvider = <A>(call: (signal: AbortSignal) => Promise<A>) =>
 // a meeting nobody waits for.
 const requestMeeting = Effect.fnUntraced(function* ({
   googleAuth,
+  microsoftAuth,
   provider,
   credential,
   details,
 }: {
   googleAuth: GoogleAuth["Service"];
+  microsoftAuth: MicrosoftAuth["Service"];
   provider: ConferencingProvider;
   credential: CredentialsInfo;
   details: MeetingDetails;
@@ -222,7 +226,18 @@ const requestMeeting = Effect.fnUntraced(function* ({
     return yield* callProvider((signal) => createMeetSpace({ auth, signal }));
   }
 
-  const accessToken = yield* refreshTokenIfExpired({ provider, credential });
+  const accessToken =
+    provider === "teams"
+      ? yield* microsoftAuth
+          .getAccessToken({
+            credential,
+            scopes: MICROSOFT_TEAMS_SCOPES,
+            authority: getMicrosoftTeamsAuthority(env.MICROSOFT_TENANT_ID),
+          })
+          .pipe(
+            Effect.mapError(({ cause }) => new ProviderRequestError({ cause })),
+          )
+      : yield* refreshTokenIfExpired({ provider, credential });
   const createMeeting = meetingRequests[provider];
   return yield* callProvider((signal) =>
     createMeeting({ ...details, accessToken, signal }),
@@ -293,7 +308,7 @@ type MeetingRequest = MeetingDetails & {
 };
 
 function createOAuthClient(
-  provider: Exclude<ConferencingProvider, "meet">,
+  provider: Exclude<ConferencingProvider, "meet" | "teams">,
   credential: CredentialsInfo,
 ) {
   switch (provider) {
@@ -305,16 +320,6 @@ function createOAuthClient(
         clientId: env.ZOOM_CLIENT_ID,
         clientSecret: env.ZOOM_CLIENT_SECRET,
         scopes: credential.scopes,
-      });
-    case "teams":
-      if (!env.MICROSOFT_CLIENT_ID || !env.MICROSOFT_CLIENT_SECRET) {
-        throw new Error("Microsoft is not configured");
-      }
-      return new MicrosoftOAuthClient({
-        tenant: getMicrosoftTeamsAuthority(env.MICROSOFT_TENANT_ID),
-        clientId: env.MICROSOFT_CLIENT_ID,
-        clientSecret: env.MICROSOFT_CLIENT_SECRET,
-        scopes: MICROSOFT_TEAMS_SCOPES,
       });
     case "webex":
       if (!env.WEBEX_CLIENT_ID || !env.WEBEX_CLIENT_SECRET) {
@@ -329,15 +334,15 @@ function createOAuthClient(
 }
 
 /**
- * Zoom and Microsoft return a new refresh token on every refresh, and Zoom's
- * old one is dead at once. The new pair is saved before anything else can
+ * Zoom returns a new refresh token on every refresh, and the old one is dead
+ * at once. The new pair is saved before anything else can
  * fail, and an interruption can't fall between the refresh and the save.
  */
 const refreshTokenIfExpired = Effect.fnUntraced(function* ({
   provider,
   credential,
 }: {
-  provider: Exclude<ConferencingProvider, "meet">;
+  provider: Exclude<ConferencingProvider, "meet" | "teams">;
   credential: CredentialsInfo;
 }) {
   const { accessToken, refreshToken } = credential.secret;
