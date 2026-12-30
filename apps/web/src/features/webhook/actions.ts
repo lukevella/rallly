@@ -8,7 +8,7 @@ import { updateSpaceSelfManagedParticipantEmails } from "@/features/space/mutati
 import { loadOptionalUser } from "@/features/user/loaders";
 import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
-import { track } from "@/lib/posthog";
+import { identifyGroup, track } from "@/lib/posthog";
 import {
   authActionClient,
   createRateLimitMiddleware,
@@ -166,6 +166,14 @@ export const setSelfManagedParticipantEmailsAction = authActionClient
     await runEffect(
       updateSpaceSelfManagedParticipantEmails({ spaceId: space.id, enabled }),
     );
+
+    identifyGroup({
+      groupType: "space",
+      groupKey: space.id,
+      properties: {
+        self_managed_emails: enabled,
+      },
+    });
 
     track(ctx.user, {
       event: enabled
