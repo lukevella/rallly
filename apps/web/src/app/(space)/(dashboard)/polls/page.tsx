@@ -3,8 +3,13 @@ import { Suspense } from "react";
 import { PollsList } from "@/features/poll/components/polls-list";
 import { OpenPollUsageMeter } from "@/features/poll/limit/components/open-poll-usage-meter";
 import { loadOptionalOpenPollUsage } from "@/features/poll/limit/loaders";
-import { loadPollStatusCounts, loadPolls } from "@/features/poll/loaders";
+import {
+  loadHasUnassignedPolls,
+  loadPollStatusCounts,
+  loadPolls,
+} from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
+import { UNASSIGNED_MEMBER } from "@/features/space/member/constants";
 import { loadSpaceMembers } from "@/features/space/member/loaders";
 import { getTranslation } from "@/i18n/server";
 import {
@@ -32,11 +37,14 @@ export default async function Page(props: {
   // Ignore a member URL param when the filter is hidden — a bookmarked
   // ?member= URL would otherwise show an empty list with no visible
   // control to clear it.
-  const visibleMember = space.shared ? member : undefined;
+  const isMemberVisible =
+    member === UNASSIGNED_MEMBER ? space.role === "admin" : space.shared;
+  const visibleMember = isMemberVisible ? member : undefined;
 
-  const [counts, members, result] = await Promise.all([
+  const [counts, members, hasUnassigned, result] = await Promise.all([
     loadPollStatusCounts(),
     loadSpaceMembers(),
+    loadHasUnassignedPolls(),
     loadPolls({
       status: status === "all" ? undefined : status,
       q,
@@ -64,6 +72,9 @@ export default async function Page(props: {
         name,
         image,
       }))}
+      showUnassignedFilter={
+        hasUnassigned || visibleMember === UNASSIGNED_MEMBER
+      }
       usageMeter={
         <Suspense fallback={null}>
           <OpenPollUsageSlot />

@@ -62,7 +62,7 @@ import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
 import { createRateLimitGuard } from "@/lib/rate-limit";
 import { escapeLikePattern } from "@/lib/utils/escape-like-pattern";
-import { getPollEditState, pollsWhere } from "./data";
+import { getPollEditState, managedPollsWhere, pollsWhere } from "./data";
 import type {
   CreatePollInput,
   DeletePollsInput,
@@ -479,7 +479,11 @@ export const deletePolls = Effect.fn("poll.deletePolls")(function* ({
 }) {
   const where =
     selection.mode === "some"
-      ? { ...pollsWhere({ scope }), id: { in: selection.ids } }
+      ? {
+          ...managedPollsWhere(scope),
+          deletedAt: null,
+          id: { in: selection.ids },
+        }
       : {
           ...pollsWhere({
             scope,

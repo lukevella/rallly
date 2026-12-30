@@ -20,4 +20,7 @@ export type SpaceContentScope = {
   // requester is a member of a space where members work independently.
   // Uniform across roles — admins and owners are restricted too.
   createdBy?: string;
+  // Set beside createdBy for an admin, who may also reach content nobody is
+  // assigned to. Lists only show it when asked to.
+  managesUnassigned?: boolean;
 };

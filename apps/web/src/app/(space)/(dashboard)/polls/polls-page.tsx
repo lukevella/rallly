@@ -33,6 +33,7 @@ import { PollsBulkDelete } from "@/features/poll/components/polls-bulk-delete";
 import { PollsFilterMenu } from "@/features/poll/components/polls-filter-menu";
 import type { PollStatus } from "@/features/poll/schema";
 import { useSpace } from "@/features/space/client";
+import { UNASSIGNED_MEMBER } from "@/features/space/member/constants";
 import { Trans, useTranslation } from "@/i18n/client";
 import { searchParamsSchema } from "./schema";
 
@@ -126,6 +127,7 @@ export function NoMatchingPollsEmptyState() {
 
 export function PollsPage({
   members,
+  showUnassignedFilter,
   usageMeter,
   list,
   page,
@@ -133,6 +135,8 @@ export function PollsPage({
   selection,
 }: {
   members: { userId: string; name: string; image?: string }[];
+  /** The viewer is an admin and there are polls nobody is assigned to. */
+  showUnassignedFilter: boolean;
   usageMeter: React.ReactNode;
   list: React.ReactNode;
   page: number;
@@ -224,6 +228,7 @@ export function PollsPage({
                     setFilters({ ...filters, member: next })
                   }
                   members={showMemberFilter ? members : undefined}
+                  showUnassigned={showUnassignedFilter}
                 />
               </div>
               <PageActions>
@@ -240,6 +245,9 @@ export function PollsPage({
               status={filters.status}
               onStatusClear={() => setFilters({ ...filters, status: "all" })}
               member={selectedMember}
+              isUnassigned={
+                showUnassignedFilter && filters.member === UNASSIGNED_MEMBER
+              }
               onMemberClear={() =>
                 setFilters({ ...filters, member: undefined })
               }

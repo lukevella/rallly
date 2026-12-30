@@ -40,6 +40,7 @@ import {
 import { isQuickCreateEnabled } from "@/features/quick-create/constants";
 import { queueReviewRequest } from "@/features/review-request/mutations";
 import { getActiveSpaceForUser } from "@/features/space/data";
+import { UNASSIGNED_MEMBER } from "@/features/space/member/constants";
 import { createSpaceContentScope } from "@/features/space/utils";
 import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
@@ -246,8 +247,10 @@ export const deletePollsAction = authActionClient
         scope: createSpaceContentScope({ space, userId: ctx.user.id }),
         userId: ctx.user.id,
         selection:
-          // The list ignores the member filter where it is hidden
-          selection.mode === "all" && !space.shared
+          // The list ignores a member where that filter is hidden
+          selection.mode === "all" &&
+          !space.shared &&
+          selection.member !== UNASSIGNED_MEMBER
             ? { ...selection, member: undefined }
             : selection,
       }),
