@@ -53,6 +53,8 @@ describe("toWebhookEventType", () => {
   it("maps poll lifecycle activities to their event names", () => {
     expect(toWebhookEventType("poll_created")).toBe("poll.created");
     expect(toWebhookEventType("poll_updated")).toBe("poll.updated");
+    expect(toWebhookEventType("options_added")).toBe("poll.updated");
+    expect(toWebhookEventType("options_deleted")).toBe("poll.updated");
     expect(toWebhookEventType("poll_closed")).toBe("poll.closed");
     expect(toWebhookEventType("poll_reopened")).toBe("poll.reopened");
     expect(toWebhookEventType("poll_scheduled")).toBe("poll.scheduled");
@@ -275,6 +277,32 @@ describe("buildWebhookPayload", () => {
   it.each([
     ["poll_created", "poll.created", { title: "Team sync" }],
     ["poll_updated", "poll.updated", {}],
+    [
+      "options_added",
+      "poll.updated",
+      {
+        options: [
+          {
+            optionId: "opt_1",
+            start: "2027-03-01T09:00:00.000Z",
+            duration: 60,
+          },
+        ],
+      },
+    ],
+    [
+      "options_deleted",
+      "poll.updated",
+      {
+        options: [
+          {
+            optionId: "opt_1",
+            start: "2027-03-01T09:00:00.000Z",
+            duration: 60,
+          },
+        ],
+      },
+    ],
     ["poll_deleted", "poll.deleted", {}],
   ] as const)("builds %s as a bare reference to the poll", (type, eventType, activityPayload) => {
     const payload = buildWebhookPayload({

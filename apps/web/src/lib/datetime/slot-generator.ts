@@ -30,14 +30,19 @@ const parseDateTimeInTimeZone = (value: string, timeZone?: string) =>
     ? new Date(value)
     : wallTimeToInstant(value, timeZone ?? "UTC");
 
+// Options are stored to the second. Rounding here, as the database would,
+// lets a fractional time match the option it is saved as.
 export const parseStartTime = (
   startTime: string,
   timeZone: string | undefined,
   duration: number,
-): TimeSlot => ({
-  startTime: parseDateTimeInTimeZone(startTime, timeZone),
-  duration,
-});
+): TimeSlot => {
+  const instant = parseDateTimeInTimeZone(startTime, timeZone);
+  return {
+    startTime: new Date(Math.round(instant.getTime() / 1000) * 1000),
+    duration,
+  };
+};
 
 // Safety bound against unbounded input: the API accepts any two valid dates, so
 // without this a range like 1900-9999 would iterate millions of days.

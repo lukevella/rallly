@@ -4267,6 +4267,14 @@ describe("API v1 - /polls", () => {
       );
 
       mockUpdatePoll.mockReturnValue(
+        Effect.fail({ _tag: "PollOptionKindMismatchError" }),
+      );
+      await expectErrorEnvelope(
+        await addOptions([{ startTime: "2027-07-01T09:00:00", duration: 60 }]),
+        { status: 400, code: "VALIDATION_ERROR" },
+      );
+
+      mockUpdatePoll.mockReturnValue(
         Effect.fail({ _tag: "PollOptionNotFoundError" }),
       );
       await expectErrorEnvelope(await removeOption(), {

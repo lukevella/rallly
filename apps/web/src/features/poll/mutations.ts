@@ -98,6 +98,11 @@ export class PollOptionNotFoundError extends Data.TaggedError(
   "PollOptionNotFoundError",
 ) {}
 
+/** An edit adds a day to a time poll, or a time slot to a date poll. */
+export class PollOptionKindMismatchError extends Data.TaggedError(
+  "PollOptionKindMismatchError",
+) {}
+
 /** An edit would leave the poll with more options than allowed. */
 export class TooManyPollOptionsError extends Data.TaggedError(
   "TooManyPollOptionsError",
@@ -1090,7 +1095,9 @@ class UpdatePollRejectedError extends Data.TaggedError(
  * Such an edit wasn't made from a form showing the options, so an unknown
  * option to delete fails with `PollOptionNotFoundError`, a new option the
  * poll already has is skipped, and adding past the option limit fails with
- * `TooManyPollOptionsError`.
+ * `TooManyPollOptionsError`. It never changes the poll's kind: an added option
+ * of the other kind fails with `PollOptionKindMismatchError`, and deleting the
+ * last time slot of a time poll is refused with `NO_OPTIONS`.
  */
 export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
   userId,
@@ -1135,6 +1142,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
             timeZone: true,
             displayTimeZone: true,
             floating: true,
+            kind: true,
             hideParticipants: true,
             hideScores: true,
             resultsVisibility: true,
@@ -1207,6 +1215,14 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
 
       let newOptions = formOptions;
       if (space && space.optionsToAdd.length > 0) {
+        // The caller read the kind before the lock, so it may have changed.
+        if (
+          space.optionsToAdd.some(
+            ({ duration }) => duration > 0 !== (prior.kind === "time"),
+          )
+        ) {
+          return yield* new PollOptionKindMismatchError();
+        }
         const kept = yield* txQuery((tx) =>
           tx.option.findMany({
             where: { pollId, id: { notIn: input.optionsToDelete ?? [] } },
@@ -1341,7 +1357,19 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
           _max: { duration: true },
         }),
       );
-      const kind = (maxDuration._max.duration ?? 0) > 0 ? "time" : "date";
+      const optionsKind =
+        (maxDuration._max.duration ?? 0) > 0 ? "time" : "date";
+      // A legacy time poll can also hold all-day options, which would turn it
+      // into a date poll once its last time slot is gone.
+      if (
+        space &&
+        deletedOptions.length > 0 &&
+        prior.kind === "time" &&
+        optionsKind === "date"
+      ) {
+        return yield* new UpdatePollRejectedError({ code: "NO_OPTIONS" });
+      }
+      const kind = space ? prior.kind : optionsKind;
 
       const zones = resolveEditedPollZones({
         kind,
@@ -1856,6 +1884,7 @@ export const updatePollAsUser = Effect.fn("poll.updatePollAsUser")(function* ({
     // Only an edit scoped to a space fails with these.
     Effect.catchTags({
       PollOptionNotFoundError: Effect.die,
+      PollOptionKindMismatchError: Effect.die,
       TooManyPollOptionsError: Effect.die,
     }),
   );

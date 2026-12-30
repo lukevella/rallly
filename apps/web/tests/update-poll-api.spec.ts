@@ -108,6 +108,39 @@ test("changes options and keeps the votes on the others", async () => {
   expect(after.votes.map(({ optionId }) => optionId)).toEqual([second.id]);
 });
 
+test("never changes the kind of the poll", async () => {
+  const { spaceId, poll } = await createSpacePoll("kind");
+  // Older polls can mix time slots with all-day options.
+  await prisma.option.create({
+    data: { pollId: poll.id, startTime: slot(5).startTime, duration: 0 },
+  });
+  const before = await loadPoll(poll.id);
+
+  await expect(
+    run(
+      updatePoll({
+        userId: null,
+        input: { pollId: poll.id },
+        space: { id: spaceId, optionsToAdd: [{ ...slot(6), duration: 0 }] },
+      }),
+    ),
+  ).rejects.toMatchObject({ _tag: "PollOptionKindMismatchError" });
+  expect(
+    await run(
+      updatePoll({
+        userId: null,
+        input: {
+          pollId: poll.id,
+          optionsToDelete: poll.options.map(({ id }) => id),
+        },
+        space: { id: spaceId, optionsToAdd: [] },
+      }),
+    ),
+  ).toEqual({ ok: false, error: { code: "NO_OPTIONS" } });
+
+  expect(await loadPoll(poll.id)).toEqual(before);
+});
+
 test("a refused edit changes nothing", async () => {
   const { spaceId, poll } = await createSpacePoll("refused");
   const other = await createSpacePoll("other");

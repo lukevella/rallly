@@ -1016,6 +1016,11 @@ const updatePollErrors = {
     code: "OPTION_NOT_FOUND",
     message: "The option is not one of the poll's options.",
   },
+  optionKindMismatch: {
+    status: 400,
+    code: "VALIDATION_ERROR",
+    message: "options: An option does not match the poll's `kind`.",
+  },
   tooManyOptions: {
     status: 400,
     code: "TOO_MANY_OPTIONS",
@@ -1025,7 +1030,7 @@ const updatePollErrors = {
     status: 409,
     code: "NO_OPTIONS_LEFT",
     message:
-      "This is the poll's only option, and a poll needs at least one. Add another option first.",
+      "A poll needs at least one option of its `kind`. Add another option before you remove this one.",
   },
   POLL_SCHEDULED: {
     status: 409,
@@ -1122,6 +1127,8 @@ async function editPoll({
       Effect.catchTags({
         PollOptionNotFoundError: () =>
           Effect.succeed("optionNotFound" as const),
+        PollOptionKindMismatchError: () =>
+          Effect.succeed("optionKindMismatch" as const),
         TooManyPollOptionsError: () =>
           Effect.succeed("tooManyOptions" as const),
       }),
