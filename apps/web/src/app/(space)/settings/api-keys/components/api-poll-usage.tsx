@@ -6,11 +6,77 @@ import {
   StackedProgressSegment,
 } from "@rallly/ui/stacked-progress";
 import { Trans } from "react-i18next/TransWithoutContext";
+import { Link } from "@/components/link";
 import { PageSection, PageSectionContent } from "@/components/page-layout";
 import { loadApiPollQuota } from "@/features/api-keys/quota/loaders";
 import { getQuotaWarningLevel } from "@/features/api-keys/quota/utils";
 import { getTranslation } from "@/i18n/server";
 import { Time } from "@/lib/datetime/time";
+import { ApiPollTierDialog } from "./api-poll-tier-dialog";
+
+type Quota = NonNullable<Awaited<ReturnType<typeof loadApiPollQuota>>>;
+
+async function UnavailableReason({
+  reason,
+}: {
+  reason: NonNullable<Quota["unavailableReason"]>;
+}) {
+  const { t, i18n } = await getTranslation();
+  const billingLink = (
+    <Link
+      href="/settings/billing"
+      className="text-primary underline-offset-4 hover:underline"
+    />
+  );
+
+  switch (reason) {
+    case "payment_due":
+      return (
+        <Trans
+          t={t}
+          i18n={i18n}
+          ns="app"
+          i18nKey="apiPollTierPaymentDue"
+          defaults="Your last payment failed. Update your payment method in <a>billing settings</a> to change your tier."
+          components={{ a: billingLink }}
+        />
+      );
+    case "cancelling":
+      return (
+        <Trans
+          t={t}
+          i18n={i18n}
+          ns="app"
+          i18nKey="apiPollTierCancelling"
+          defaults="Your plan is set to end. Resume it in <a>billing settings</a> to change your tier."
+          components={{ a: billingLink }}
+        />
+      );
+    case "no_subscription":
+      return (
+        <Trans
+          t={t}
+          i18n={i18n}
+          ns="app"
+          i18nKey="apiPollTierNoSubscription"
+          defaults="This space has no active subscription. <a>Contact us</a> to change your tier."
+          components={{
+            a: (
+              <a
+                href="mailto:support@rallly.co"
+                className="text-primary underline-offset-4 hover:underline"
+              />
+            ),
+          }}
+        />
+      );
+    case "prices_unavailable":
+      return t("apiPollTierPricesUnavailable", {
+        defaultValue:
+          "Prices could not be loaded. Reload the page to try again.",
+      });
+  }
+}
 
 export async function ApiPollUsage() {
   const quota = await loadApiPollQuota();
@@ -20,7 +86,19 @@ export async function ApiPollUsage() {
   }
 
   const { t, i18n } = await getTranslation();
-  const { used, limit, resetAt, addonLimit } = quota;
+  const {
+    used,
+    limit,
+    resetAt,
+    addonLimit,
+    limitRetainedUntil,
+    currentTier,
+    prices,
+    canChange,
+    unavailableReason,
+    keptOnDowngrade,
+    revision,
+  } = quota;
   const level = getQuotaWarningLevel({ count: used, limit });
   const usageText = t("apiPollUsageCount", {
     defaultValue: "{used, number} of {limit, number}",
@@ -30,23 +108,50 @@ export async function ApiPollUsage() {
 
   return (
     <PageSection variant="card">
-      <PageSectionContent className="space-y-2">
-        <div className="flex items-baseline justify-between gap-4 text-sm">
-          <h2 className="font-medium">
-            {t("apiPollUsageTitle", {
-              defaultValue: "API polls",
-            })}
-          </h2>
-          <span
-            className={cn(
-              "tabular-nums",
-              level === "at_limit"
-                ? "text-destructive"
-                : "text-muted-foreground",
-            )}
-          >
-            {usageText}
-          </span>
+      <PageSectionContent className="space-y-3">
+        <div className="flex items-start justify-between gap-4 text-sm">
+          <div className="space-y-0.5">
+            <h2 className="font-medium">
+              {t("apiPollUsageTitle", {
+                defaultValue: "API polls",
+              })}
+            </h2>
+            <p className="text-muted-foreground">
+              {addonLimit === null
+                ? t("apiPollTierIncluded", {
+                    defaultValue: "Current tier: Included with Pro",
+                  })
+                : t("apiPollTierAddon", {
+                    defaultValue:
+                      "Current tier: {limit, number} polls per month",
+                    limit: addonLimit,
+                  })}
+            </p>
+            {limitRetainedUntil ? (
+              <p className="text-muted-foreground">
+                <Trans
+                  t={t}
+                  i18n={i18n}
+                  ns="app"
+                  i18nKey="apiPollTierRetained"
+                  defaults="Stays at {limit, number} until <date />"
+                  values={{ limit }}
+                  components={{
+                    date: <Time value={limitRetainedUntil} preset="dateLong" />,
+                  }}
+                />
+              </p>
+            ) : null}
+          </div>
+          <ApiPollTierDialog
+            hasAddon={currentTier !== null}
+            revision={revision}
+            form={
+              canChange && prices && revision
+                ? { currentTier, prices, keptOnDowngrade, revision }
+                : null
+            }
+          />
         </div>
         <StackedProgress
           role="progressbar"
@@ -72,15 +177,13 @@ export async function ApiPollUsage() {
           </StackedProgressFill>
         </StackedProgress>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-muted-foreground text-sm">
-          <span>
-            {addonLimit === null
-              ? t("apiPollTierIncluded", {
-                  defaultValue: "Current tier: Included with Pro",
-                })
-              : t("apiPollTierAddon", {
-                  defaultValue: "Current tier: {limit, number} polls per month",
-                  limit: addonLimit,
-                })}
+          <span
+            className={cn(
+              "tabular-nums",
+              level === "at_limit" && "text-destructive",
+            )}
+          >
+            {usageText}
           </span>
           <span>
             <Trans
@@ -95,6 +198,11 @@ export async function ApiPollUsage() {
             />
           </span>
         </div>
+        {unavailableReason ? (
+          <p className="text-muted-foreground text-sm">
+            <UnavailableReason reason={unavailableReason} />
+          </p>
+        ) : null}
       </PageSectionContent>
     </PageSection>
   );
@@ -103,10 +211,16 @@ export async function ApiPollUsage() {
 export function ApiPollUsageSkeleton() {
   return (
     <PageSection variant="card">
-      <PageSectionContent className="space-y-2">
-        <Skeleton className="h-5 w-40" />
+      <PageSectionContent className="space-y-3">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-0.5">
+            <Skeleton className="h-5 w-20" />
+            <Skeleton className="h-5 w-48" />
+          </div>
+          <Skeleton className="h-9 w-20" />
+        </div>
         <Skeleton className="h-2 w-full" />
-        <Skeleton className="h-5 w-56" />
+        <Skeleton className="h-5 w-full" />
       </PageSectionContent>
     </PageSection>
   );

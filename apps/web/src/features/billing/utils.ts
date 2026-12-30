@@ -197,16 +197,27 @@ export function classifyApiPollTierChange({
   return target <= paidUpTo ? "restore" : "upgrade";
 }
 
-export function canChangeApiPollTier(subscription: {
+type ApiPollTierSubscription = {
   active: boolean;
   status: SubscriptionStatus;
   cancelAtPeriodEnd: boolean;
-}) {
-  return (
-    subscription.active &&
-    (subscription.status === "active" || subscription.status === "trialing") &&
-    !subscription.cancelAtPeriodEnd
-  );
+};
+
+/** Why the subscription cannot change its API add-on, or null when it can. */
+export function getApiPollTierUnavailableReason(
+  subscription: ApiPollTierSubscription | null,
+) {
+  if (!subscription?.active) {
+    return "no_subscription" as const;
+  }
+  if (subscription.status !== "active" && subscription.status !== "trialing") {
+    return "payment_due" as const;
+  }
+  return subscription.cancelAtPeriodEnd ? ("cancelling" as const) : null;
+}
+
+export function canChangeApiPollTier(subscription: ApiPollTierSubscription) {
+  return getApiPollTierUnavailableReason(subscription) === null;
 }
 
 type ApiPollAddonPrices = Record<
