@@ -1,5 +1,6 @@
 "use client";
 
+import { posthog } from "@rallly/posthog/client";
 import { toast } from "@rallly/ui/sonner";
 import React from "react";
 import { useCopyToClipboard } from "react-use";
@@ -85,6 +86,9 @@ export function ConferencingConnectionFlash() {
           action: {
             label: t("copyLink", { defaultValue: "Copy link" }),
             onClick: () => {
+              posthog?.capture("conferencing:admin_consent_link_copy", {
+                integration: "microsoft-teams",
+              });
               copy(new URL(teamsAdminConsentPath, window.location.origin).href);
               toast.success(t("copied", { defaultValue: "Copied" }));
             },

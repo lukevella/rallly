@@ -1,5 +1,6 @@
 "use client";
 
+import { posthog } from "@rallly/posthog/client";
 import { toast } from "@rallly/ui/sonner";
 import React from "react";
 import { useCopyToClipboard } from "react-use";
@@ -77,6 +78,9 @@ export function CalendarConnectionFlash() {
           action: {
             label: t("copyLink", { defaultValue: "Copy link" }),
             onClick: () => {
+              posthog?.capture("calendars:admin_consent_link_copy", {
+                integration: "outlook-calendar",
+              });
               copy(
                 new URL(outlookAdminConsentPath, window.location.origin).href,
               );

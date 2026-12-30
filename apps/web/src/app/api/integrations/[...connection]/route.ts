@@ -39,6 +39,7 @@ import { WebexOAuthClient } from "@/lib/oauth/providers/webex";
 import { ZoomOAuthClient } from "@/lib/oauth/providers/zoom";
 import { OAuthIntegration } from "@/lib/oauth/server";
 import type { OAuthClient } from "@/lib/oauth/types";
+import { track, trackSystemEvent, withPostHog } from "@/lib/posthog";
 
 type Integration =
   | "google-calendar"
@@ -47,6 +48,16 @@ type Integration =
   | "outlook-calendar"
   | "webex"
   | "zoom";
+
+// The settings page each integration is connected from.
+const eventCategories: Record<Integration, "calendars" | "conferencing"> = {
+  "google-calendar": "calendars",
+  "outlook-calendar": "calendars",
+  "google-meet": "conferencing",
+  "microsoft-teams": "conferencing",
+  webex: "conferencing",
+  zoom: "conferencing",
+};
 
 async function requireSessionUserId() {
   const session = await getSession();
@@ -155,6 +166,29 @@ function hasOutlookMailbox(accessToken: string) {
 
 const { handler } = OAuthIntegration<Integration>({
   basePath: "/api/integrations",
+  onEvent: async (event) => {
+    const { type, integrationId } = event;
+    const captured = {
+      event: `${eventCategories[integrationId]}:${type}`,
+      properties: {
+        integration: integrationId,
+        ...("reason" in event && {
+          reason: event.reason,
+          provider_error: event.providerError,
+          provider_error_code: event.providerErrorCode,
+        }),
+      },
+    };
+    // The administrator may have no Rallly account.
+    if (type === "admin_consent_complete" || type === "admin_consent_fail") {
+      trackSystemEvent(captured);
+      return;
+    }
+    const session = await getSession();
+    if (session) {
+      track(session.user, captured);
+    }
+  },
   getIntegration: async ({ integrationId, callbackUrl, flow }) => {
     switch (integrationId) {
       case "google-calendar": {
@@ -331,5 +365,7 @@ const { handler } = OAuthIntegration<Integration>({
   },
 });
 
-export const GET = handler;
-export const POST = handler;
+const handlerWithPostHog = withPostHog(async (req) => handler(req));
+
+export const GET = handlerWithPostHog;
+export const POST = handlerWithPostHog;

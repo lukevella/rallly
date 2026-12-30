@@ -43,6 +43,19 @@ export interface OAuthClient {
   getAdminConsentUrl?: (state: string) => URL;
 }
 
+/** What happened to one leg of the flow, for analytics. */
+export type OAuthEvent =
+  | { type: "connection_start" | "connection_complete" }
+  | { type: "admin_consent_complete" }
+  | {
+      type: "connection_fail" | "admin_consent_fail";
+      reason: string;
+      // The provider's own codes. Never its description, which can name the
+      // user's account.
+      providerError?: string;
+      providerErrorCode?: string;
+    };
+
 export interface CreateOAuthOptions<T extends string> {
   basePath: string;
   getIntegration: ({
@@ -56,6 +69,7 @@ export interface CreateOAuthOptions<T extends string> {
     // session, so per user gates must not apply to it.
     flow: "connect" | "admin_consent";
   }) => OAuthClient | null | Promise<OAuthClient | null>;
+  onEvent?: (event: OAuthEvent & { integrationId: T }) => void | Promise<void>;
   cookieConfig?: {
     prefix?: string;
     maxAge?: number;
