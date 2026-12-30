@@ -140,6 +140,13 @@ describe("WeekCalendar clock", () => {
     expect(onChange).toHaveBeenCalledOnce();
   });
 
+  const allDay = (date: string) => {
+    const start = new Date(date);
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+    const dates = { start: date, end: end.toISOString().slice(0, 10) };
+    return { start, end, event: { title: "Holiday", color: null, dates } };
+  };
+
   it("draws the now line at the edge of the past times", () => {
     render(<WeekCalendar {...props} timeZone="America/Los_Angeles" />);
     const line = document.querySelector<HTMLElement>(
@@ -229,6 +236,39 @@ describe("WeekCalendar clock", () => {
     );
     expect(screen.getByText("All day")).toBeDefined();
     expect(screen.getByText("Holiday")).toBeDefined();
+  });
+
+  it("keeps the grid when all-day events arrive or leave", () => {
+    const { rerender } = render(<WeekCalendar {...props} />);
+    const day = column("2026-12-17");
+    rerender(<WeekCalendar {...props} busyTimes={[allDay("2026-12-17")]} />);
+    expect(screen.getByText("All day")).toBeDefined();
+    expect(column("2026-12-17")).toBe(day);
+    rerender(<WeekCalendar {...props} busyTimes={[]} />);
+    expect(screen.queryByText("All day")).toBeNull();
+    expect(column("2026-12-17")).toBe(day);
+  });
+
+  it("has no all-day row for an all-day event in another week", () => {
+    render(<WeekCalendar {...props} busyTimes={[allDay("2026-12-22")]} />);
+    expect(screen.queryByText("All day")).toBeNull();
+  });
+
+  it("shows an event that lasts a second more than a day", () => {
+    render(
+      <WeekCalendar
+        {...props}
+        timeZone="UTC"
+        busyTimes={[
+          {
+            start: new Date("2026-12-17T09:00:00Z"),
+            end: new Date("2026-12-18T09:00:01Z"),
+            event: { title: "Hackathon", color: null, dates: null },
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Hackathon")).toBeDefined();
   });
 
   it("refuses a time that passed after the calendar rendered", () => {

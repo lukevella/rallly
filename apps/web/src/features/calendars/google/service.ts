@@ -29,6 +29,9 @@ const BUSY_EVENT_FIELDS =
   "nextPageToken,timeZone,items(summary,start,end,status,transparency,eventType,attendees(self,responseStatus))";
 const BUSY_EVENTS_PAGE_SIZE = 2_500;
 
+// The furthest apart the clocks of two time zones can be (UTC-12 and UTC+14).
+const MAX_TIME_ZONE_DIFFERENCE_MS = 26 * 60 * 60 * 1000;
+
 // The most calendars Google answers for in one free/busy request.
 const BUSY_REQUEST_MAX_CALENDARS = 50;
 
@@ -135,6 +138,11 @@ export class GoogleCalendarService implements CalendarService {
     };
   }
 
+  /**
+   * An all-day event is shown on its date in any time zone, but Google finds it
+   * by the calendar's own midnights. So this can return all-day events up to
+   * about a day outside the period.
+   */
   private async listCalendarBusyEvents({
     calendarId,
     start,
@@ -150,8 +158,12 @@ export class GoogleCalendarService implements CalendarService {
       const { data } = await this.client.events.list(
         {
           calendarId,
-          timeMin: start.toISOString(),
-          timeMax: end.toISOString(),
+          timeMin: new Date(
+            start.getTime() - MAX_TIME_ZONE_DIFFERENCE_MS,
+          ).toISOString(),
+          timeMax: new Date(
+            end.getTime() + MAX_TIME_ZONE_DIFFERENCE_MS,
+          ).toISOString(),
           // Lists each occurrence of a recurring event.
           singleEvents: true,
           // Leaves only the user in a longer guest list.
@@ -162,7 +174,11 @@ export class GoogleCalendarService implements CalendarService {
         },
         BUSY_REQUEST_OPTIONS,
       );
-      events.push(...toBusyEvents(data));
+      events.push(
+        ...toBusyEvents(data).filter(
+          (event) => event.dates || (event.start < end && event.end > start),
+        ),
+      );
       pageToken = data.nextPageToken ?? undefined;
     } while (pageToken);
     return events;

@@ -15,7 +15,9 @@ import {
   EventCalendarContent,
   EventCalendarDayView,
   EventCalendarWeekView,
+  useEventCalendar,
   useEventCalendarNavigation,
+  useEventCalendarSelector,
   useNow,
 } from "@rallly/ui/event-calendar";
 import React from "react";
@@ -50,14 +52,26 @@ const useDevice = createBreakpoint({ desktop: 720, mobile: 360 });
 
 // The week/day picker only creates timed slots; all-day (date) options are a
 // month-view concept. The all-day lane is there only while the organizer's own
-// calendar has something to show in it.
-const WeekViewNoAllDay = () => <EventCalendarWeekView showAllDay={false} />;
-const DayViewNoAllDay = () => <EventCalendarDayView showAllDay={false} />;
-const VIEW_COMPONENTS = { week: WeekViewNoAllDay, day: DayViewNoAllDay };
-const VIEW_COMPONENTS_WITH_ALL_DAY = {
-  week: EventCalendarWeekView,
-  day: EventCalendarDayView,
-};
+// calendar has something to show in it. The grid decides what goes in the lane,
+// so ask the grid.
+function useHasAllDayEvents() {
+  const { internals } = useEventCalendar();
+  return useEventCalendarSelector(() =>
+    [...internals.getIndex().byDay.values()].some(
+      ({ allDay }) => allDay.length > 0,
+    ),
+  );
+}
+
+// The lane comes and goes within one component: swapping components would
+// remount the grid and lose its scroll position.
+const WeekView = () => (
+  <EventCalendarWeekView showAllDay={useHasAllDayEvents()} />
+);
+const DayView = () => (
+  <EventCalendarDayView showAllDay={useHasAllDayEvents()} />
+);
+const VIEW_COMPONENTS = { week: WeekView, day: DayView };
 
 const CLASS_NAMES = {
   // An outline on all sides reads as a time that was picked. A filled block
@@ -218,11 +232,6 @@ const WeekCalendar: React.FunctionComponent<
   const events = React.useMemo(
     () => [...optionEvents.filter((event) => !event.allDay), ...busyEvents],
     [optionEvents, busyEvents],
-  );
-  // The grid also moves an event longer than a day to the lane.
-  const hasAllDayLane = busyEvents.some(
-    ({ allDay, start, end }) =>
-      allDay || durationMinutes(start, end) > DURATION_CAP_MINUTES,
   );
 
   const defaultView = useDevice() === "mobile" ? "day" : "week";
@@ -533,11 +542,7 @@ const WeekCalendar: React.FunctionComponent<
           earliestOption={earliestOption}
           onNavigate={handleNavigate}
         />
-        <EventCalendarContent
-          components={
-            hasAllDayLane ? VIEW_COMPONENTS_WITH_ALL_DAY : VIEW_COMPONENTS
-          }
-        />
+        <EventCalendarContent components={VIEW_COMPONENTS} />
       </EventCalendar>
     </div>
   );

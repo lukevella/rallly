@@ -138,4 +138,36 @@ describe("listBusyEvents", () => {
       failures: [{ calendarId: "broken", error: expect.anything() }],
     });
   });
+
+  // The last day of a week in Kiritimati (UTC+14) ends before the same date
+  // starts in Pago Pago (UTC-11).
+  it("finds an all-day event of a calendar in a distant time zone", async () => {
+    const start = new Date("2026-06-28T10:00:00Z");
+    const end = new Date("2026-07-05T10:00:00Z");
+    const items = [
+      {
+        summary: "Holiday",
+        start: { date: "2026-07-05" },
+        end: { date: "2026-07-06" },
+      },
+      {
+        summary: "After the week",
+        start: { dateTime: "2026-07-05T12:00:00Z" },
+        end: { dateTime: "2026-07-05T13:00:00Z" },
+      },
+    ];
+    fetchMock.mockImplementation(async (input) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      const timeMax = new Date(url.searchParams.get("timeMax") ?? "");
+      const includesHoliday = timeMax > new Date("2026-07-05T11:00:00Z");
+      return json(200, {
+        timeZone: "Pacific/Pago_Pago",
+        items: includesHoliday ? items : [],
+      });
+    });
+    const { events } = await new GoogleCalendarService({
+      auth: createAuth(),
+    }).listBusyEvents({ calendarIds: ["work"], start, end });
+    expect(events.map(({ title }) => title)).toEqual(["Holiday"]);
+  });
 });
