@@ -659,7 +659,8 @@ const deleteSpaceContent = Effect.fnUntraced(function* ({
 /**
  * Removes the membership and settles everything the member created in the
  * space, in one transaction so a failure leaves the membership in place:
- * reassigned to a current, effective member of the space, or deleted.
+ * reassigned to a current, effective member of the space, left without an owner,
+ * or deleted.
  */
 export const removeMember = Effect.fn("space.member.removeMember")(function* ({
   memberId,
@@ -669,7 +670,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
 }: {
   memberId: string;
   actor: { id: string; name: string; email: string };
-  content: { reassignToUserId: string } | { delete: true };
+  content: { reassignToUserId: string } | { unassign: true } | { delete: true };
   timeZone: string;
 }) {
   const now = new Date(yield* Clock.currentTimeMillis);
@@ -727,6 +728,9 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
           fromUserId: userId,
           toUserId: content.reassignToUserId,
         });
+      } else if ("unassign" in content) {
+        yield* unassignMemberContent({ spaceId, userId });
+        yield* deleteMemberContacts({ spaceId, userId });
       } else {
         ({ canceledEventIds } = yield* deleteSpaceContent({
           spaceId,
@@ -784,7 +788,12 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
         actorId: actor.id,
         removedUserId: result.removedUserId,
         memberCount: result.memberCount,
-        outcome: "reassignToUserId" in content ? "reassign" : "delete",
+        outcome:
+          "reassignToUserId" in content
+            ? "reassign"
+            : "unassign" in content
+              ? "unassign"
+              : "delete",
         recipientUserId:
           "reassignToUserId" in content ? content.reassignToUserId : null,
         pollCount: result.contentIds.pollIds.length,

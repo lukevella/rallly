@@ -370,6 +370,83 @@ test.describe("Member removal", () => {
     ).toHaveCount(0);
   });
 
+  for (const hasContact of [true, false]) {
+    test(`leaves polls and events unassigned ${hasContact ? "and deletes private contacts" : "without emailing anyone"}`, async ({
+      browser,
+    }) => {
+      const suffix = hasContact ? "Contact" : "Quiet";
+      const owner = await createOwner({
+        name: `Unassign Owner ${suffix}`,
+        shared: false,
+      });
+      const member = await createMember({
+        spaceId: owner.space.id,
+        name: `Unassign Leaver ${suffix}`,
+      });
+      const ids = { userId: member.user.id, spaceId: owner.space.id };
+      const attendee = {
+        name: "Unassign Attendee",
+        email: emailFor(`Unassign Attendee ${suffix}`),
+      };
+      const poll = await createPoll(ids);
+      const event = await createEvent({
+        ...ids,
+        when: "upcoming",
+        attendees: [attendee],
+      });
+      if (hasContact) {
+        await prisma.contact.create({
+          data: {
+            spaceId: owner.space.id,
+            createdById: member.user.id,
+            email: "zoe@example.com",
+            name: "Zoe",
+            source: "manual",
+          },
+        });
+      }
+
+      const page = await loginAs(browser, owner.email);
+      await deleteAllMessages();
+      const dialog = await openRemoveDialog(page, member.email);
+      await dialog.getByRole("radio", { name: "Leave unassigned" }).click();
+      await expect(
+        dialog.getByText("Contacts and groups are deleted"),
+      ).toBeVisible({ visible: hasContact });
+      await expect(
+        dialog.getByRole("combobox", { name: "Reassign to" }),
+      ).toBeHidden();
+      await dialog.getByRole("button", { name: "Remove member" }).click();
+      await expect(page.getByText("Member removed successfully")).toBeVisible();
+
+      expect(await isMember(ids)).toBe(false);
+      expect(
+        await prisma.poll.findUnique({
+          where: { id: poll.id },
+          select: { userId: true, deleted: true },
+        }),
+      ).toEqual({ userId: null, deleted: false });
+      expect(
+        await prisma.scheduledEvent.findUnique({
+          where: { id: event.id },
+          select: { userId: true, status: true, deletedAt: true },
+        }),
+      ).toEqual({ userId: null, status: "confirmed", deletedAt: null });
+      expect(
+        await prisma.contact.count({ where: { spaceId: owner.space.id } }),
+      ).toBe(0);
+      const { messages } = await getMessages();
+      expect(
+        messages.filter(({ To }) =>
+          To.some(({ Address }) => Address === attendee.email),
+        ),
+      ).toEqual([]);
+
+      await page.goto("/polls?member=unassigned");
+      await expect(page.getByText(poll.title)).toBeVisible();
+    });
+  }
+
   test("deletes by default when nothing is active, without emailing anyone", async ({
     browser,
   }) => {
