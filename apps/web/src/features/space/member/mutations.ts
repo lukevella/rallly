@@ -22,6 +22,7 @@ import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type { MemberRole } from "@/features/space/schema";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { toDBRole } from "@/features/space/utils";
+import { queueContentUnassignedEmails } from "@/features/unassigned-content/mutations";
 import { query, transaction, txQuery } from "@/lib/effect/db";
 
 const logger = createLogger("space/member/mutations");
@@ -691,7 +692,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
         }),
       );
 
-      const contentIds = yield* findOwnedContentIds({
+      let contentIds = yield* findOwnedContentIds({
         spaceId,
         userId,
       });
@@ -729,7 +730,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
           toUserId: content.reassignToUserId,
         });
       } else if ("unassign" in content) {
-        yield* unassignMemberContent({ spaceId, userId });
+        contentIds = yield* unassignMemberContent({ spaceId, userId });
         yield* deleteMemberContacts({ spaceId, userId });
       } else {
         ({ canceledEventIds } = yield* deleteSpaceContent({
@@ -807,6 +808,16 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
       "Space member removed",
     );
   });
+
+  if (
+    "unassign" in content &&
+    result.contentIds.pollIds.length + result.contentIds.eventIds.length > 0
+  ) {
+    yield* queueContentUnassignedEmails({
+      spaceIds: [result.spaceId],
+      actorId: actor.id,
+    });
+  }
 
   yield* revalidateMembersPage;
 

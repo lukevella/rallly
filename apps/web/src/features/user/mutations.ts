@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Prisma } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
+import { queueContentUnassignedEmails } from "@/features/unassigned-content/mutations";
 import { isOwnAvatarKey } from "@/features/user/utils";
 import { SESSION_TTL_SECONDS } from "@/lib/auth-config";
 import { fromAuthAdapter } from "@/lib/effect/auth-adapter";
@@ -105,7 +106,8 @@ export const unbanUser = Effect.fn("user.unbanUser")(function* ({
 
 /**
  * Deletes the account and the spaces it owns with everything in them. What the
- * user created in other people's spaces stays there without an owner.
+ * user created in other people's spaces stays there without an owner. Returns
+ * the spaces with polls or events left like that.
  */
 export const deleteUserRecord = Effect.fn("user.deleteUserRecord")(function* ({
   userId,
@@ -133,16 +135,18 @@ export const deleteUserRecord = Effect.fn("user.deleteUserRecord")(function* ({
   // Without this they would go with the account. Polls outside a space do, and
   // the rest in the user's own spaces goes with those. Polls before events, as
   // when a member leaves a space.
-  yield* txQuery((tx) =>
-    tx.poll.updateMany({
+  const polls = yield* txQuery((tx) =>
+    tx.poll.updateManyAndReturn({
       where: { userId, spaceId: { not: null }, deleted: false },
       data: { userId: null },
+      select: { spaceId: true },
     }),
   );
-  yield* txQuery((tx) =>
-    tx.scheduledEvent.updateMany({
+  const events = yield* txQuery((tx) =>
+    tx.scheduledEvent.updateManyAndReturn({
       where: { userId, deletedAt: null },
       data: { userId: null },
+      select: { spaceId: true },
     }),
   );
   yield* txQuery((tx) =>
@@ -159,6 +163,14 @@ export const deleteUserRecord = Effect.fn("user.deleteUserRecord")(function* ({
   );
 
   yield* txQuery((tx) => tx.user.delete({ where: { id: userId } }));
+
+  const ownSpaceIds = new Set(spaces.map(({ id }) => id));
+  const spaceIds = new Set(
+    [...polls, ...events].flatMap(({ spaceId }) =>
+      spaceId && !ownSpaceIds.has(spaceId) ? [spaceId] : [],
+    ),
+  );
+  return { spaceIds: [...spaceIds] };
 });
 
 // Sessions are revoked through Better-Auth's internal adapter for the same
@@ -197,7 +209,10 @@ export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
     // outcomes, attendance, and activity history can't change when an account
     // disappears. The FK SetNulls unlink participants and event invites;
     // PollActivity's soft refs persist as inert identity that resolves to nothing.
-    yield* transaction(deleteUserRecord({ userId }), { timeout: 30_000 });
+    const { spaceIds } = yield* transaction(deleteUserRecord({ userId }), {
+      timeout: 30_000,
+    });
+    yield* queueContentUnassignedEmails({ spaceIds, actorId: userId });
   },
   Effect.catchTag("AvatarDeleteError", (error) => Effect.die(error.cause)),
 );

@@ -171,6 +171,15 @@ test("deletes the account immediately once the emailed code is entered", async (
     .toBe(0);
   expect(await prisma.space.count({ where: { ownerId: user.id } })).toBe(0);
   expect(await ownersOf(left)).toEqual(unassigned);
+  // The colleague hears about the space where something was left, once.
+  await expect
+    .poll(() =>
+      prisma.queuedEmail.findMany({
+        where: { kind: "content_unassigned", userId: colleague.id },
+        select: { subjectId: true },
+      }),
+    )
+    .toEqual([{ subjectId: privateSpace.id }]);
   expect(await ownersOf(colleagues)).toEqual(Array(4).fill(colleague.id));
   for (const id of lost) {
     expect(await ownersOf(id)).toEqual(gone);

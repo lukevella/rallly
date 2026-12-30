@@ -18,6 +18,7 @@ import {
   unassignMemberContent,
 } from "@/features/space/member/mutations";
 import { createSpaceDTO } from "@/features/space/utils";
+import { queueContentUnassignedEmails } from "@/features/unassigned-content/mutations";
 import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
 import {
   deleteStoredAsset,
@@ -355,6 +356,13 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
     // The only record of whose content it was.
     logger.info({ spaceId, userId, ...unassigned }, "Member left space");
   });
+
+  if (unassigned.pollIds.length + unassigned.eventIds.length > 0) {
+    yield* queueContentUnassignedEmails({
+      spaceIds: [spaceId],
+      actorId: userId,
+    });
+  }
 
   const memberCount = yield* query((db) =>
     db.spaceMember.count({ where: { spaceId } }),

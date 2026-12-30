@@ -178,6 +178,15 @@ async function openRemoveDialog(page: Page, memberEmail: string) {
   return page.getByRole("dialog");
 }
 
+/** The spaces an owner has been told about, or is about to be. */
+async function toldAbout(userId: string) {
+  const emails = await prisma.queuedEmail.findMany({
+    where: { userId, kind: "content_unassigned" },
+    select: { subjectId: true },
+  });
+  return emails.map(({ subjectId }) => subjectId);
+}
+
 async function isMember({
   spaceId,
   userId,
@@ -441,6 +450,8 @@ test.describe("Member removal", () => {
           To.some(({ Address }) => Address === attendee.email),
         ),
       ).toEqual([]);
+      // The owner did this, so they know.
+      expect(await toldAbout(owner.user.id)).toEqual([]);
 
       await page.goto("/polls?member=unassigned");
       await expect(page.getByText(poll.title)).toBeVisible();
@@ -575,6 +586,7 @@ test.describe("Member removal", () => {
 for (const shared of [true, false]) {
   test(`leaving a space ${shared ? "with" : "without"} collaboration leaves the content unassigned`, async ({
     browser,
+    request,
   }) => {
     const suffix = shared ? "Shared" : "Private";
     const owner = await createOwner({ name: `Left Owner ${suffix}`, shared });
@@ -672,8 +684,24 @@ for (const shared of [true, false]) {
       ),
     ).toEqual([]);
 
+    expect(await toldAbout(owner.user.id)).toEqual([owner.space.id]);
+    const response = await request.get(
+      "/api/house-keeping/send-queued-emails",
+      {
+        headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` },
+      },
+    );
+    expect(response.ok()).toBe(true);
+    const { email } = await captureOne(owner.email);
+    expect(email.Subject).toBe(
+      `Unassigned polls and events in ${owner.space.name}`,
+    );
+    expect(email.HTML).toContain("/events?member=unassigned");
+    expect(email.HTML).not.toContain(member.user.name);
+    const link = email.HTML.match(/href="([^"]*\/polls\?member=unassigned)"/);
+
     const ownerPage = await loginAs(browser, owner.email);
-    await ownerPage.goto("/polls?member=unassigned");
+    await ownerPage.goto(link?.[1] ?? "");
     await expect(ownerPage.getByText(poll.title)).toBeVisible();
     await expect(ownerPage.getByText(owned.title)).toBeHidden();
   });
