@@ -46,6 +46,7 @@ import {
   summarizeNotifySelection,
 } from "@/features/poll/utils";
 import { formatEventDateTime } from "@/features/scheduled-event/utils";
+import { lockMembership } from "@/features/space/member/mutations";
 import type { SpaceTier } from "@/features/space/schema";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
@@ -527,6 +528,12 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
         if (!lockedSpace) {
           return yield* new ScheduleRefused({ reason: "notFound" });
         }
+        // The event is theirs, so they can't be leaving the space meanwhile.
+        yield* lockMembership({ spaceId, userId }).pipe(
+          Effect.catchTag("NotSpaceMemberError", () =>
+            Effect.fail(new ScheduleRefused({ reason: "notFound" })),
+          ),
+        );
         const [locked] = yield* txQuery(
           (tx) => tx.$queryRaw<
             {

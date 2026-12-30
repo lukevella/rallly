@@ -77,8 +77,9 @@ class InviteEmailSendError extends Data.TaggedError("InviteEmailSendError")<{
 
 /**
  * Keeps a member in the space until the transaction ends, for one that creates
- * something that is deleted when they leave. Either this waits and fails with
- * `NotSpaceMemberError`, or leaving waits and deletes what was added too.
+ * something there. Leaving settles what the member created, so nothing may be
+ * added behind it: either this waits and fails with `NotSpaceMemberError`, or
+ * leaving waits and settles what was added too.
  */
 export const lockMembership = Effect.fn("space.member.lockMembership")(
   function* ({ spaceId, userId }: { spaceId: string; userId: string }) {
@@ -455,6 +456,52 @@ const reassignSpaceContent = Effect.fnUntraced(function* ({
         : [],
     ),
   );
+});
+
+/**
+ * Leaves everything a member created in the space without an owner, for an
+ * admin to assign. Returns what changed. Their contacts are not included.
+ */
+export const unassignMemberContent = Effect.fn(
+  "space.member.unassignMemberContent",
+)(function* ({ spaceId, userId }: { spaceId: string; userId: string }) {
+  // Matched by owner, not by ids read earlier, and polls before events: a
+  // poll that is being booked is waited for, and its new event found.
+  const polls = yield* txQuery((tx) =>
+    tx.poll.updateManyAndReturn({
+      where: { spaceId, userId, deleted: false },
+      data: { userId: null },
+      select: { id: true },
+    }),
+  );
+  const events = yield* txQuery((tx) =>
+    tx.scheduledEvent.updateManyAndReturn({
+      where: { spaceId, userId, deletedAt: null },
+      data: { userId: null },
+      select: { id: true },
+    }),
+  );
+  const eventTypes = yield* txQuery((tx) =>
+    tx.eventType.updateManyAndReturn({
+      where: { spaceId, hostId: userId, deleted: false },
+      data: { hostId: null },
+      select: { id: true },
+    }),
+  );
+  const sheets = yield* txQuery((tx) =>
+    tx.sheet.updateManyAndReturn({
+      where: { spaceId, hostId: userId, deleted: false },
+      data: { hostId: null },
+      select: { id: true },
+    }),
+  );
+
+  return {
+    pollIds: polls.map(({ id }) => id),
+    eventIds: events.map(({ id }) => id),
+    eventTypeIds: eventTypes.map(({ id }) => id),
+    sheetIds: sheets.map(({ id }) => id),
+  } satisfies SpaceContentIds;
 });
 
 /**

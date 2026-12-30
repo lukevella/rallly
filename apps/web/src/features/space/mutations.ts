@@ -1,7 +1,9 @@
 import "server-only";
 
 import type { SpaceTier, SpaceType } from "@rallly/database";
+import { createLogger } from "@rallly/logger";
 import { Clock, Data, Effect } from "effect";
+import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import {
@@ -10,13 +12,19 @@ import {
   mergeMemberContacts,
 } from "@/features/contact-ownership/mutations";
 import { getInstancePolicy } from "@/features/instance-policy/data";
-import { NotSpaceMemberError } from "@/features/space/member/mutations";
+import { scheduledEventTag } from "@/features/scheduled-event/constants";
+import {
+  NotSpaceMemberError,
+  unassignMemberContent,
+} from "@/features/space/member/mutations";
 import { createSpaceDTO } from "@/features/space/utils";
 import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
 import {
   deleteStoredAsset,
   replaceStoredAsset,
 } from "@/lib/storage/asset-upload";
+
+const logger = createLogger("space/mutations");
 
 /** No space has this id: deleted elsewhere, or never existed. */
 export class SpaceNotFoundError extends Data.TaggedError(
@@ -260,7 +268,8 @@ export const deleteSpace = Effect.fn("space.deleteSpace")(function* ({
  * Removes the user's membership of a space and makes their most recently
  * selected remaining space the active one. The owner cannot leave (ownership
  * must be transferred first), and neither can a user with no other space.
- * Their own contacts and groups are deleted; those of a shared space stay.
+ * What they created stays in the space without an owner. Their own contacts and
+ * groups are deleted; those of a shared space stay.
  * Returns the space's member count after the user has left.
  */
 export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
@@ -310,12 +319,13 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
 
   const now = new Date(yield* Clock.currentTimeMillis);
 
-  yield* transaction(
+  const unassigned = yield* transaction(
     Effect.gen(function* () {
       yield* lockSpaceContacts({ spaceId });
       yield* txQuery((tx) =>
         tx.spaceMember.delete({ where: { id: member.id } }),
       );
+      const contentIds = yield* unassignMemberContent({ spaceId, userId });
       yield* deleteMemberContacts({ spaceId, userId });
       yield* txQuery((tx) =>
         tx.spaceMember.update({
@@ -323,8 +333,17 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
           data: { lastSelectedAt: now },
         }),
       );
+      return contentIds;
     }),
   );
+
+  yield* Effect.sync(() => {
+    for (const eventId of unassigned.eventIds) {
+      updateTag(scheduledEventTag(eventId));
+    }
+    // The only record of whose content it was.
+    logger.info({ spaceId, userId, ...unassigned }, "Member left space");
+  });
 
   const memberCount = yield* query((db) =>
     db.spaceMember.count({ where: { spaceId } }),

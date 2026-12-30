@@ -77,12 +77,12 @@ export function LeaveSpaceDialog({
               {shared ? (
                 <Trans
                   i18nKey="leaveSpaceDescriptionShared"
-                  defaults="Remove yourself from this space. Its contacts and groups will stay for the other members."
+                  defaults="Remove yourself from this space. Everything you created in it will stay, including contacts and groups."
                 />
               ) : (
                 <Trans
                   i18nKey="leaveSpaceDescription"
-                  defaults="Remove yourself from this space. The contacts and groups you created in it will be deleted."
+                  defaults="Remove yourself from this space. The polls and events you created in it will stay for an admin to assign to someone else. Your contacts and groups will be deleted."
                 />
               )}
             </DialogDescription>

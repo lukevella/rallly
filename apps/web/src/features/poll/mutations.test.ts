@@ -79,7 +79,7 @@ const {
     pollActivity: {
       createMany: mockActivityCreateMany,
     },
-    $queryRaw: vi.fn().mockResolvedValue([]),
+    $queryRaw: vi.fn().mockResolvedValue([{ id: "member-1" }]),
   };
   return {
     mockUpdateMany,
