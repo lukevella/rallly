@@ -4,7 +4,6 @@ import type { SpaceMemberRole as DBSpaceMemberRole } from "@rallly/database";
 import { prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { cache } from "react";
-
 import { isBillingEnabled } from "@/features/billing/constants";
 import { getSpaceSubscription } from "@/features/billing/data";
 import { getInstancePolicy } from "@/features/instance-policy/data";
@@ -12,6 +11,7 @@ import { cached_getInstanceLicense } from "@/features/licensing/data";
 import type { LicenseType } from "@/features/licensing/schema";
 import type { MemberDTO } from "@/features/space/member/types";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
+import type { AuthorizedSpaceId } from "@/features/space/types";
 import {
   createSpaceDTO,
   fromDBRole,
