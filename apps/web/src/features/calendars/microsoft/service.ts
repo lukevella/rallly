@@ -2,6 +2,7 @@ import "server-only";
 
 import type * as z from "zod";
 import type {
+  BusyEventsResult,
   BusyTime,
   BusyTimesResult,
   CalendarInfo,
@@ -96,6 +97,22 @@ export class OutlookCalendarService implements CalendarService {
       }
     }
     return { busyTimes, requestErrors, calendarErrorReasons };
+  }
+
+  // Rallly doesn't read titles in Outlook, so a calendar asked for is reported
+  // and its busy times are used instead.
+  async listBusyEvents({
+    calendarIds,
+  }: {
+    calendarIds: string[];
+  }): Promise<BusyEventsResult> {
+    return {
+      events: [],
+      failures: calendarIds.map((calendarId) => ({
+        calendarId,
+        error: new Error("Reading events in Outlook is not supported"),
+      })),
+    };
   }
 
   // Not reached: `canCreateCalendarEvents` is false for Microsoft (RAL-1897).

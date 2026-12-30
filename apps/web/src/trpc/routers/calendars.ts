@@ -15,6 +15,7 @@ export const calendars = router({
         start: input.start,
         end: input.end,
         timeZone: input.timeZone,
+        withEvents: input.withEvents,
       }),
     ),
 });

@@ -12,20 +12,32 @@ const NO_BUSY_TIMES: BusyTime[] = [];
  * When the user is busy, or nothing until that is known. With a `problem`, the
  * times are incomplete and the user must be told.
  */
-export function useBusyTimes({ start, end }: { start: Date; end: Date }): {
+export function useBusyTimes({
+  start,
+  end,
+  withEvents = false,
+}: {
+  start: Date;
+  end: Date;
+  /** Whether to say what the user is busy with, where Rallly may read it. */
+  withEvents?: boolean;
+}): {
   busyTimes: BusyTime[];
   problem: BusyTimesProblem | null;
+  /** Connecting again would show more of what the user is busy with. */
+  needsEventAccess: boolean;
 } {
   const { user } = useUser();
   const isCalendarsEnabled = useFeatureFlag("calendars");
   const { data, isError } = trpc.calendars.busyTimes.useQuery(
-    { start, end, timeZone: getBrowserTimeZone() },
+    { start, end, timeZone: getBrowserTimeZone(), withEvents },
     // Guests have no calendars.
     { enabled: isCalendarsEnabled && !!user && !user.isGuest },
   );
   return {
     busyTimes: data?.busyTimes ?? NO_BUSY_TIMES,
     problem: isError ? "unavailable" : (data?.problem ?? null),
+    needsEventAccess: data?.needsEventAccess ?? false,
   };
 }
 

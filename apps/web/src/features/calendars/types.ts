@@ -12,6 +12,15 @@ export interface CalendarService {
     timeZone: string;
   }) => Promise<BusyTimesResult>;
   /**
+   * The events that make the user busy, from calendars they own. A calendar
+   * that can't be read is reported, so its busy times can be asked for instead.
+   */
+  listBusyEvents: (params: {
+    calendarIds: string[];
+    start: Date;
+    end: Date;
+  }) => Promise<BusyEventsResult>;
+  /**
    * Creates the event and has the provider invite its guests. Repeating a
    * call with the same event id returns the event the first one created.
    */
@@ -31,6 +40,25 @@ export type BusyTime = {
   start: Date;
   /** Exclusive. */
   end: Date;
+  /** What the user is busy with, where Rallly may read it. */
+  event?: BusyEvent;
+};
+
+export type BusyEvent = {
+  title: string | null;
+  /** The color of the calendar it is in. */
+  color: string | null;
+  /**
+   * The calendar dates (YYYY-MM-DD) an all-day event covers, `end` exclusive.
+   * They are the same dates in every time zone.
+   */
+  dates: { start: string; end: string } | null;
+};
+
+export type BusyEventsResult = {
+  events: (Pick<BusyTime, "start" | "end"> &
+    Omit<BusyEvent, "color"> & { calendarId: string })[];
+  failures: { calendarId: string; error: unknown }[];
 };
 
 export type BusyTimesResult = {

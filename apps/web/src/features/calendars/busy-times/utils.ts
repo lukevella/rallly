@@ -10,12 +10,15 @@ export function isBusyDuring(
   );
 }
 
-/** Joins times that overlap or touch, so each busy period is listed once. */
+/**
+ * Joins times that overlap or touch, so each busy period is listed once. A time
+ * that says what the user is busy with stays as it is.
+ */
 export function mergeBusyTimes(busyTimes: BusyTime[]): BusyTime[] {
   const merged: BusyTime[] = [];
-  const sorted = busyTimes.toSorted(
-    (a, b) => a.start.getTime() - b.start.getTime(),
-  );
+  const sorted = busyTimes
+    .filter(({ event }) => !event)
+    .toSorted((a, b) => a.start.getTime() - b.start.getTime());
   for (const { start, end } of sorted) {
     const last = merged.at(-1);
     if (last && start <= last.end) {
@@ -26,5 +29,5 @@ export function mergeBusyTimes(busyTimes: BusyTime[]): BusyTime[] {
       merged.push({ start, end });
     }
   }
-  return merged;
+  return [...merged, ...busyTimes.filter(({ event }) => event)];
 }

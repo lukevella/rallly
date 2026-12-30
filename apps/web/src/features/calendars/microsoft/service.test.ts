@@ -87,3 +87,15 @@ it("never sends more than four requests at once", async () => {
   expect(fetchMock).toHaveBeenCalledTimes(9);
   expect(mostOpen).toBe(4);
 });
+
+it("reports every calendar it is asked for events of, so busy times stand in", async () => {
+  const listBusyEvents = (calendarIds: string[]) =>
+    service.listBusyEvents({ calendarIds });
+
+  expect(await listBusyEvents([])).toEqual({ events: [], failures: [] });
+  expect(await listBusyEvents(["a"])).toMatchObject({
+    events: [],
+    failures: [{ calendarId: "a" }],
+  });
+  expect(fetchMock).not.toHaveBeenCalled();
+});
