@@ -215,8 +215,9 @@ export const updateContact = Effect.fn("contact.updateContact")(
   }: {
     spaceId: string;
     id: string;
-    email: string;
-    name: string;
+    /** Left as it is when omitted, like the name. */
+    email?: string;
+    name?: string;
   }) {
     // Scoped by space in the where clause, so an id from another space
     // updates nothing.

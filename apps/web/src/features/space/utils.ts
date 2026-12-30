@@ -34,6 +34,21 @@ export const fromDBRole = (role: PrismaSpaceMemberRole): MemberRole => {
   }
 };
 
+/**
+ * Whether members see each other's content. Coerced at read time: migrations
+ * are shared with cloud, so the column cannot be backfilled per deployment.
+ * Every reader of `shared` must go through this rather than the row.
+ */
+export function isSpaceShared({
+  space,
+  policy,
+}: {
+  space: { shared: boolean };
+  policy: Pick<InstancePolicy, "spacesAlwaysShared">;
+}) {
+  return policy.spacesAlwaysShared || space.shared;
+}
+
 export function createSpaceDTO({
   space,
   policy,
@@ -61,10 +76,7 @@ export function createSpaceDTO({
     ownerId: space.ownerId,
     tier: resolveSpaceTier(space.tier),
     role: fromDBRole(space.role),
-    // Coerced at read time: migrations are shared with cloud, so the column
-    // cannot be backfilled per deployment. Every reader of `shared` must go
-    // through this DTO rather than the row.
-    shared: policy.spacesAlwaysShared || space.shared,
+    shared: isSpaceShared({ space, policy }),
     memberCount: space.memberCount,
     seatCount: space.seatCount,
     image: space.image ?? undefined,

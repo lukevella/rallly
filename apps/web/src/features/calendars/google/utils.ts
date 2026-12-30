@@ -1,11 +1,13 @@
 import type { calendar_v3 } from "@googleapis/calendar";
 import * as z from "zod";
 import type {
+  BusyEventsResult,
   BusyTime,
   CalendarEventInput,
   CalendarRequestFailure,
 } from "@/features/calendars/types";
 import { toISODate } from "@/lib/datetime/utils";
+import { wallTimeToInstant } from "@/lib/datetime/wall-time";
 
 const googleCalendarErrorSchema = z.object({
   response: z.object({
@@ -100,6 +102,60 @@ export function toBusyTimes({
       start && end ? [{ start: new Date(start), end: new Date(end) }] : [],
     ),
   );
+}
+
+/**
+ * Whether the event makes the user busy, by the rules Google's own free/busy
+ * answer follows.
+ */
+function blocksTime({
+  status,
+  transparency,
+  eventType,
+  attendees,
+}: calendar_v3.Schema$Event) {
+  return (
+    status !== "cancelled" &&
+    transparency !== "transparent" &&
+    eventType !== "workingLocation" &&
+    !attendees?.some(
+      ({ self, responseStatus }) => self && responseStatus === "declined",
+    )
+  );
+}
+
+type CalendarBusyEvent = Omit<BusyEventsResult["events"][number], "calendarId">;
+
+/** The events of one calendar that make the user busy. */
+export function toBusyEvents({ items, timeZone }: calendar_v3.Schema$Events) {
+  // An all-day event has dates only, and lasts from midnight to midnight on
+  // the calendar's own clock.
+  const toMidnight = (date: string) =>
+    wallTimeToInstant(`${date}T00:00:00`, timeZone ?? "UTC");
+  return (items ?? [])
+    .filter(blocksTime)
+    .flatMap(({ summary, start, end }): CalendarBusyEvent[] => {
+      const title = summary?.trim() || null;
+      if (start?.date && end?.date) {
+        return [
+          {
+            title,
+            start: toMidnight(start.date),
+            end: toMidnight(end.date),
+            dates: { start: start.date, end: end.date },
+          },
+        ];
+      }
+      if (start?.dateTime && end?.dateTime) {
+        const time = {
+          start: new Date(start.dateTime),
+          end: new Date(end.dateTime),
+        };
+        // A reminder without a length takes up no time.
+        return time.start < time.end ? [{ title, ...time, dates: null }] : [];
+      }
+      return [];
+    });
 }
 
 /** Without the calendar ids, which are often email addresses. */

@@ -166,7 +166,8 @@ function EventCalendarEvent<TData = unknown>({
   const isBar = occurrence.allDay || spansMultipleDays(occurrence);
   const inTimeGrid =
     view === "week" || view === "day" || view === "days" || view === "resource";
-  const interactive = view !== "agenda" && !preview;
+  const isStatic = event.static === true;
+  const interactive = view !== "agenda" && !preview && !isStatic;
   const timedBlock = inTimeGrid && !isBar;
   const horizontalBar = isBar && !inTimeGrid;
   // >= compactEventMinutes renders the stacked (title over time) layout;
@@ -349,7 +350,7 @@ function EventCalendarEvent<TData = unknown>({
       ? viewConfig.eventTooltip
       : null;
   const tooltipContent =
-    !preview && viewConfig.eventTooltip
+    !preview && !isStatic && viewConfig.eventTooltip
       ? viewConfig.renderEventTooltip?.({
           occurrence,
           segment,
@@ -434,16 +435,8 @@ function EventCalendarEvent<TData = unknown>({
     </>
   );
 
-  const defaultProps = {
+  const interactiveProps = {
     type: "button" as const,
-    "data-slot": "event-calendar-event",
-    "data-view": view,
-    "data-all-day": occurrence.allDay || undefined,
-    "data-recurring": occurrence.isRecurring || undefined,
-    "data-selected": isSelected || undefined,
-    "data-dragging": isDragging || undefined,
-    "data-preview": preview || undefined,
-    "data-past": occurrence.end.getTime() < Date.now() || undefined,
     // native hover reveal for squeezed/faded chips: full title + time (dropped
     // when the styled eventTooltip is on so the two never stack)
     title: preview || tooltipOn ? undefined : label,
@@ -458,11 +451,6 @@ function EventCalendarEvent<TData = unknown>({
           ? `, ${settings.i18n.labels.continues}`
           : ""
       }`,
-    "aria-hidden": preview || undefined,
-    tabIndex: preview ? -1 : undefined,
-    style: {
-      "--ec-event-color": event.color ?? "var(--color-primary)",
-    } as CSSProperties,
     onPointerDown: (e: React.PointerEvent) => {
       e.stopPropagation();
       // suppress the trailing slot-create click if this press does not turn
@@ -484,6 +472,25 @@ function EventCalendarEvent<TData = unknown>({
       e.stopPropagation();
       settings.onEventDoubleClick?.(occurrence, e);
     },
+  };
+
+  const defaultProps = {
+    // a static event is named by its text, and a tooltip would never open
+    ...(isStatic ? {} : interactiveProps),
+    "data-slot": "event-calendar-event",
+    "data-static": isStatic || undefined,
+    "data-view": view,
+    "data-all-day": occurrence.allDay || undefined,
+    "data-recurring": occurrence.isRecurring || undefined,
+    "data-selected": isSelected || undefined,
+    "data-dragging": isDragging || undefined,
+    "data-preview": preview || undefined,
+    "data-past": occurrence.end.getTime() < Date.now() || undefined,
+    "aria-hidden": preview || undefined,
+    tabIndex: preview ? -1 : undefined,
+    style: {
+      "--ec-event-color": event.color ?? "var(--color-primary)",
+    } as CSSProperties,
     className: cn(
       "group/ec-event relative flex w-full min-w-0 cursor-pointer touch-none select-none items-center overflow-hidden text-start text-foreground",
       "outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
@@ -496,13 +503,19 @@ function EventCalendarEvent<TData = unknown>({
             // @container removes intrinsic sizing; only grid chips are containers
             // py-1: room above/below inline badges (attendee pill etc.)
             "@container gap-1.5 rounded px-1.5 py-1 leading-normal",
-            // soft tint + hairline inset ring: color reads from the surface
-            // itself (no accent border), stays legible in light and dark
-            "bg-(--ec-event-color)/15 hover:bg-(--ec-event-color)/25",
-            // a flat tint reads darker over a dark surface, so lift it a little
-            // in dark mode to keep a lighter, softer chip tone
-            "dark:bg-(--ec-event-color)/20 dark:hover:bg-(--ec-event-color)/30",
-            "inset-ring inset-ring-(--ec-event-color)/15",
+            isStatic
+              ? // opaque, so gridlines and shading don't run through the text
+                "cursor-default border-(--ec-event-color) border-s-3 bg-[color-mix(in_oklab,var(--ec-event-color)_20%,var(--color-card))] dark:bg-[color-mix(in_oklab,var(--ec-event-color)_30%,var(--color-card))]"
+              : [
+                  // soft tint + hairline inset ring: color reads from the
+                  // surface itself (no accent border), stays legible in light
+                  // and dark
+                  "bg-(--ec-event-color)/15 hover:bg-(--ec-event-color)/25",
+                  // a flat tint reads darker over a dark surface, so lift it a
+                  // little in dark mode to keep a lighter, softer chip tone
+                  "dark:bg-(--ec-event-color)/20 dark:hover:bg-(--ec-event-color)/30",
+                  "inset-ring inset-ring-(--ec-event-color)/15",
+                ],
             "transition-[background-color,box-shadow] duration-150",
             "data-dragging:opacity-40",
             "data-selected:inset-ring-(--ec-event-color)/40 data-selected:bg-(--ec-event-color)/30",
@@ -521,7 +534,7 @@ function EventCalendarEvent<TData = unknown>({
   };
 
   const chip = useRender({
-    defaultTagName: "button",
+    defaultTagName: isStatic ? "div" : "button",
     render,
     props: mergeProps<"button">(defaultProps, props),
   });

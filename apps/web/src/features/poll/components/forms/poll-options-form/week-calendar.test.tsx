@@ -140,6 +140,13 @@ describe("WeekCalendar clock", () => {
     expect(onChange).toHaveBeenCalledOnce();
   });
 
+  const allDay = (date: string) => {
+    const start = new Date(date);
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+    const dates = { start: date, end: end.toISOString().slice(0, 10) };
+    return { start, end, event: { title: "Holiday", color: null, dates } };
+  };
+
   it("draws the now line at the edge of the past times", () => {
     render(<WeekCalendar {...props} timeZone="America/Los_Angeles" />);
     const line = document.querySelector<HTMLElement>(
@@ -172,6 +179,96 @@ describe("WeekCalendar clock", () => {
     expect(busy[0].style.height).toMatch(/\* 1\.5\)/);
     clickHour("2026-12-17", 10);
     expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it("shows the organizer's events and still lets their times be picked", () => {
+    const onChange = vi.fn();
+    const event = { title: "Standup", color: "#0b8043", dates: null };
+    render(
+      <WeekCalendar
+        {...props}
+        timeZone="America/Los_Angeles"
+        busyTimes={[
+          {
+            start: new Date("2026-12-17T18:00:00Z"),
+            end: new Date("2026-12-17T19:30:00Z"),
+            event,
+          },
+          {
+            start: new Date("2026-12-17T21:00:00Z"),
+            end: new Date("2026-12-17T22:00:00Z"),
+            event: { ...event, title: null },
+          },
+        ]}
+        onChange={onChange}
+      />,
+    );
+    const day = within(column("2026-12-17"));
+    const chip = day
+      .getByText("Standup")
+      .closest<HTMLElement>('[data-slot="event-calendar-event"]');
+    expect(chip?.tagName).toBe("DIV");
+    expect(chip?.style.getPropertyValue("--ec-event-color")).toBe("#0b8043");
+    // An event without a title.
+    expect(day.getByText("Busy")).toBeDefined();
+    clickHour("2026-12-17", 10);
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it("has an all-day row only for all-day events", () => {
+    const { rerender } = render(<WeekCalendar {...props} />);
+    expect(screen.queryByText("All day")).toBeNull();
+    rerender(
+      <WeekCalendar
+        {...props}
+        busyTimes={[
+          {
+            start: new Date("2026-12-17T00:00:00Z"),
+            end: new Date("2026-12-18T00:00:00Z"),
+            event: {
+              title: "Holiday",
+              color: null,
+              dates: { start: "2026-12-17", end: "2026-12-18" },
+            },
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText("All day")).toBeDefined();
+    expect(screen.getByText("Holiday")).toBeDefined();
+  });
+
+  it("keeps the grid when all-day events arrive or leave", () => {
+    const { rerender } = render(<WeekCalendar {...props} />);
+    const day = column("2026-12-17");
+    rerender(<WeekCalendar {...props} busyTimes={[allDay("2026-12-17")]} />);
+    expect(screen.getByText("All day")).toBeDefined();
+    expect(column("2026-12-17")).toBe(day);
+    rerender(<WeekCalendar {...props} busyTimes={[]} />);
+    expect(screen.queryByText("All day")).toBeNull();
+    expect(column("2026-12-17")).toBe(day);
+  });
+
+  it("has no all-day row for an all-day event in another week", () => {
+    render(<WeekCalendar {...props} busyTimes={[allDay("2026-12-22")]} />);
+    expect(screen.queryByText("All day")).toBeNull();
+  });
+
+  it("shows an event that lasts a second more than a day", () => {
+    render(
+      <WeekCalendar
+        {...props}
+        timeZone="UTC"
+        busyTimes={[
+          {
+            start: new Date("2026-12-17T09:00:00Z"),
+            end: new Date("2026-12-18T09:00:01Z"),
+            event: { title: "Hackathon", color: null, dates: null },
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Hackathon")).toBeDefined();
   });
 
   it("refuses a time that passed after the calendar rendered", () => {

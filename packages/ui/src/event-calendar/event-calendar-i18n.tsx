@@ -241,8 +241,15 @@ const DEFAULT_EVENT_CALENDAR_I18N: EventCalendarI18nConfig = {
  * functions are re-bound to the MERGED labels/formats; explicit `functions`
  * overrides still win.
  */
+/** Each group keeps the defaults it doesn't replace. */
+type EventCalendarI18nOverrides = {
+  [Group in keyof EventCalendarI18nConfig]?: Partial<
+    EventCalendarI18nConfig[Group]
+  >;
+};
+
 function mergeEventCalendarI18n(
-  overrides?: Partial<EventCalendarI18nConfig>,
+  overrides?: EventCalendarI18nOverrides,
 ): EventCalendarI18nConfig {
   if (!overrides) return DEFAULT_EVENT_CALENDAR_I18N;
   const labels = { ...DEFAULT_LABELS, ...overrides.labels };
@@ -260,4 +267,4 @@ function mergeEventCalendarI18n(
 }
 
 export { DEFAULT_EVENT_CALENDAR_I18N, mergeEventCalendarI18n };
-export type { EventCalendarI18nConfig };
+export type { EventCalendarI18nConfig, EventCalendarI18nOverrides };

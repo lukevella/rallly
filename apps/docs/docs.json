@@ -152,6 +152,17 @@
             ]
           },
           {
+            "group": "Contacts",
+            "openapi": "/api-reference/openapi.json",
+            "pages": [
+              "POST /v1/contacts",
+              "GET /v1/contacts",
+              "GET /v1/contacts/{contactId}",
+              "PATCH /v1/contacts/{contactId}",
+              "DELETE /v1/contacts/{contactId}"
+            ]
+          },
+          {
             "group": "Webhooks",
             "pages": [
               "api-reference/webhooks",

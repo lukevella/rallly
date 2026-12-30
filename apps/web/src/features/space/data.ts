@@ -16,6 +16,7 @@ import {
   createSpaceDTO,
   fromDBRole,
   isSpaceBrandingActive,
+  isSpaceShared,
 } from "@/features/space/utils";
 import { AppError } from "@/lib/errors/app-error";
 
@@ -192,6 +193,28 @@ export async function getSpaceBranding(spaceId: string) {
   }
 
   return space;
+}
+
+/** How a space is shared, for callers whose proof is the space (API keys). */
+export async function getSpaceSharing({
+  spaceId,
+}: {
+  spaceId: AuthorizedSpaceId;
+}) {
+  const [space, policy] = await Promise.all([
+    prisma.space.findUnique({
+      where: { id: spaceId },
+      select: { shared: true, _count: { select: { members: true } } },
+    }),
+    getInstancePolicy(),
+  ]);
+
+  return space
+    ? {
+        shared: isSpaceShared({ space, policy }),
+        memberCount: space._count.members,
+      }
+    : null;
 }
 
 export const getOwnedSpace = cache(async (userId: string) => {
