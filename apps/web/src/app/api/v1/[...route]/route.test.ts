@@ -58,7 +58,13 @@ vi.mock("@/features/poll/mutations", async () => {
     deletePoll: (...args: unknown[]) =>
       Effect.promise(() => mockDeletePoll(...args)),
     createPoll: (...args: unknown[]) =>
-      Effect.promise(() => mockCreatePoll(...args)),
+      Effect.promise(() => mockCreatePoll(...args)).pipe(
+        Effect.flatMap((poll) =>
+          poll === "left the space"
+            ? Effect.fail({ _tag: "NotSpaceMemberError" })
+            : Effect.succeed(poll),
+        ),
+      ),
     updatePoll: (...args: unknown[]) => mockUpdatePoll(...args),
   };
 });
@@ -732,6 +738,20 @@ describe("API v1 - /polls", () => {
         expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
         await runAfterCallbacks();
         expect(mockQueueApiPollQuotaWarning).not.toHaveBeenCalled();
+      });
+
+      it("releases the slot and answers 400 when the organizer has just left", async () => {
+        mockQuota({ used: 10 });
+        prisma.$queryRaw.mockResolvedValue([{ count: 11 }]);
+        mockCreatePoll.mockResolvedValueOnce("left the space");
+
+        const res = await createRequest(validDatePoll);
+
+        await expectErrorEnvelope(res, {
+          status: 400,
+          code: "ORGANIZER_NOT_MEMBER",
+        });
+        expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
       });
 
       it("never reserves for a request that fails validation", async () => {

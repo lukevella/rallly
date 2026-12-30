@@ -3,8 +3,9 @@ import "server-only";
 import { Prisma } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
 import type { EventTypeInput } from "@/features/event-types/schema";
+import { lockMembership } from "@/features/space/member/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
-import { query } from "@/lib/effect/db";
+import { query, transaction, txQuery } from "@/lib/effect/db";
 
 /**
  * No live event type in the space has this id: deleted already, from
@@ -24,18 +25,23 @@ export const createEventType = Effect.fn("eventTypes.createEventType")(
     hostId: string;
     input: EventTypeInput;
   }) {
-    const created = yield* query((db) =>
-      db.eventType.create({
-        data: {
-          spaceId,
-          hostId,
-          name: input.name,
-          duration: input.duration,
-          capacity: input.capacity,
-          description: input.description,
-          location: input.location ?? Prisma.JsonNull,
-        },
-        select: { id: true },
+    const created = yield* transaction(
+      Effect.gen(function* () {
+        yield* lockMembership({ spaceId, userId: hostId });
+        return yield* txQuery((tx) =>
+          tx.eventType.create({
+            data: {
+              spaceId,
+              hostId,
+              name: input.name,
+              duration: input.duration,
+              capacity: input.capacity,
+              description: input.description,
+              location: input.location ?? Prisma.JsonNull,
+            },
+            select: { id: true },
+          }),
+        );
       }),
     );
 

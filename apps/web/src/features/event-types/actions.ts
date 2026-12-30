@@ -61,7 +61,16 @@ export const createEventTypeAction = authActionClient
         spaceId: space.id,
         hostId: ctx.user.id,
         input: parsedInput,
-      }),
+      }).pipe(
+        Effect.catchTag("NotSpaceMemberError", () =>
+          Effect.fail(
+            new AppError({
+              code: "FORBIDDEN",
+              message: "You are not a member of this space",
+            }),
+          ),
+        ),
+      ),
     );
 
     refresh();

@@ -69,6 +69,14 @@ const conferencingNotConnected = () =>
       message: "Conferencing provider is not connected",
     }),
   );
+// The user left the space after the action read it.
+const notSpaceMember = () =>
+  Effect.fail(
+    new AppError({
+      code: "FORBIDDEN",
+      message: "You are not a member of this space",
+    }),
+  );
 const pollRateLimited = () =>
   Effect.fail(
     new AppError({
@@ -311,10 +319,10 @@ export const createPollAction = pollEditorActionClient
         spaceId: activeSpace?.id ?? null,
         input,
       }).pipe(
-        Effect.catchTag(
-          "ConferencingNotConnectedError",
-          conferencingNotConnected,
-        ),
+        Effect.catchTags({
+          ConferencingNotConnectedError: conferencingNotConnected,
+          NotSpaceMemberError: notSpaceMember,
+        }),
         Effect.provide(ContentClassifier.layer),
       ),
     );
@@ -560,7 +568,7 @@ export const duplicatePollAction = authActionClient
         title: newTitle,
         userId: ctx.user.id,
         activeSpaceTier: space.tier,
-      }),
+      }).pipe(Effect.catchTag("NotSpaceMemberError", notSpaceMember)),
     );
 
     if (result.ok) {

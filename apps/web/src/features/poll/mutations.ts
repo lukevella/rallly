@@ -46,6 +46,7 @@ import {
   toResultsVisibilityColumns,
 } from "@/features/poll/utils";
 import { sendScheduledEventCanceledEmails } from "@/features/scheduled-event/mutations";
+import { lockMembership } from "@/features/space/member/mutations";
 import type { SpaceTier } from "@/features/space/schema";
 import type {
   AuthorizedSpaceId,
@@ -215,7 +216,8 @@ const toPollResponse = <
 /**
  * Creates a poll for the API: options arrive as instants and the space is
  * proven by the API key. Fails with `OpenPollLimitReachedError` when the
- * organizer is at their open poll limit.
+ * organizer is at their open poll limit, and with `NotSpaceMemberError` when
+ * they have left the space.
  */
 export const createPoll = Effect.fn("poll.createPoll")(function* ({
   userId,
@@ -237,6 +239,7 @@ export const createPoll = Effect.fn("poll.createPoll")(function* ({
 
   const poll = yield* transaction(
     Effect.gen(function* () {
+      yield* lockMembership({ spaceId, userId });
       yield* assertOpenPollCapacity({ userId, spaceId });
 
       const poll = yield* txQuery((tx) =>
@@ -981,6 +984,9 @@ export const createPollFromForm = Effect.fn("poll.createPollFromForm")(
 
     const created = yield* transaction(
       Effect.gen(function* () {
+        if (spaceId) {
+          yield* lockMembership({ spaceId, userId });
+        }
         yield* assertOpenPollCapacity({
           userId,
           spaceId,
@@ -2356,6 +2362,9 @@ export const duplicatePoll = Effect.fn("poll.duplicatePoll")(function* ({
 
   const result = yield* transaction(
     Effect.gen(function* () {
+      if (poll.spaceId) {
+        yield* lockMembership({ spaceId: poll.spaceId, userId });
+      }
       const capacity = yield* checkOpenPollCapacity({
         userId,
         spaceId: poll.spaceId,

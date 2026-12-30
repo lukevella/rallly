@@ -37,7 +37,9 @@ import {
   deleteMemberContacts,
   reassignMemberContacts,
 } from "@/features/contact-ownership/mutations";
+import { createEventType } from "@/features/event-types/mutations";
 import { listInviteSuggestions } from "@/features/poll/invite/data";
+import { createPoll } from "@/features/poll/mutations";
 import { leaveSpace, updateSpaceShared } from "@/features/space/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { Database, transaction } from "@/lib/effect/db";
@@ -121,13 +123,35 @@ async function add(
 }
 
 const leave = ({ spaceId, userId }: ContactMember) =>
-  run(leaveSpace({ userId, spaceId }));
+  run(
+    leaveSpace({
+      user: { id: userId, name: "Leaver", email: "leaver@example.com" },
+      spaceId,
+      timeZone: "UTC",
+    }),
+  );
+
+const poll = (member: ContactMember) =>
+  createPoll({
+    ...ids(member),
+    title: "Late",
+    options: [{ startTime: new Date("2030-01-01T00:00:00Z"), duration: 0 }],
+  });
+
+const eventType = ({ spaceId, userId }: ContactMember) =>
+  createEventType({
+    spaceId,
+    hostId: userId,
+    input: { name: "Late", duration: 30, capacity: 1 },
+  });
 
 /** Everything `leave` deletes that a member can add at any time. */
 const createdIn = (spaceId: string) =>
   Promise.all([
     prisma.contact.count({ where: { spaceId } }),
     prisma.contactGroup.count({ where: { spaceId } }),
+    prisma.poll.count({ where: { spaceId, deleted: false } }),
+    prisma.eventType.count({ where: { spaceId, deleted: false } }),
   ]);
 
 async function addGroup(
@@ -675,7 +699,7 @@ test.describe("a member who goes", () => {
     });
   });
 
-  test("no contact can be created in the space after leaving it", async () => {
+  test("nothing can be created in the space after leaving it", async () => {
     const { spaceId, ann } = await createSpace();
     await leave(ann);
 
@@ -687,25 +711,29 @@ test.describe("a member who goes", () => {
         source: "manual",
       }),
       createContactGroup({ ...ids(ann), name: "Late" }),
+      poll(ann),
+      eventType(ann),
     ]) {
       await expect(run<unknown, unknown>(effect)).rejects.toMatchObject({
         _tag: "NotSpaceMemberError",
       });
     }
-    expect(await createdIn(spaceId)).toEqual([0, 0]);
+    expect(await createdIn(spaceId)).toEqual([0, 0, 0, 0]);
   });
 
-  test("no contact created while leaving stays behind", async () => {
+  test("nothing created while leaving stays behind", async () => {
     const { spaceId, ann } = await createSpace();
     const [left] = await Promise.allSettled([
       leave(ann),
       ...Array.from({ length: 4 }, (_, i) => [
         add(ann, `late-${i}@example.com`),
         addGroup(ann, `Late ${i}`),
+        run(poll(ann)),
+        run(eventType(ann)),
       ]).flat(),
     ]);
     expect(left.status).toBe("fulfilled");
-    expect(await createdIn(spaceId)).toEqual([0, 0]);
+    expect(await createdIn(spaceId)).toEqual([0, 0, 0, 0]);
   });
 
   test("leaving twice at the same time succeeds once", async () => {
