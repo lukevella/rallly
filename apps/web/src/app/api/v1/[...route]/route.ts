@@ -1021,6 +1021,11 @@ const updatePollErrors = {
     code: "VALIDATION_ERROR",
     message: "options: The options do not fit the poll.",
   },
+  displayTimeZoneNotSupported: {
+    status: 400,
+    code: "VALIDATION_ERROR",
+    message: "displayTimeZone: Only a time poll with a time zone can have one.",
+  },
   tooManyOptions: {
     status: 400,
     code: "TOO_MANY_OPTIONS",
@@ -1137,6 +1142,8 @@ async function editPoll({
       Effect.catchTags({
         PollOptionNotFoundError: () =>
           Effect.succeed("optionNotFound" as const),
+        DisplayTimeZoneNotSupportedError: () =>
+          Effect.succeed("displayTimeZoneNotSupported" as const),
         InvalidPollOptionsError: ({ message }) => Effect.succeed({ message }),
         TooManyPollOptionsError: () =>
           Effect.succeed("tooManyOptions" as const),
@@ -1247,19 +1254,6 @@ app.patch(
     }
     if (current.status === "scheduled") {
       return refusePollEdit(c, "POLL_SCHEDULED");
-    }
-
-    if (
-      input.displayTimeZone &&
-      (current.kind === "date" || current.floating)
-    ) {
-      return c.json(
-        apiError(
-          "VALIDATION_ERROR",
-          "displayTimeZone: Only a time poll with a time zone can have one.",
-        ),
-        400,
-      );
     }
 
     const { conferencing } = input;

@@ -198,6 +198,40 @@ test("reads added options against the poll as locked", async () => {
   expect((await loadPoll(poll.id)).options).toEqual(before.options);
 });
 
+test("refuses a display zone the poll can't have", async () => {
+  const { spaceId, poll } = await createSpacePoll("display-zone");
+  const edit = () =>
+    run(
+      updatePoll({
+        userId: null,
+        input: {
+          pollId: poll.id,
+          title: "Changed",
+          displayTimeZone: "Asia/Tokyo",
+        },
+        space: { id: spaceId },
+      }),
+    );
+
+  for (const data of [
+    { kind: "date" as const, timeZone: null, floating: false },
+    { kind: "time" as const, timeZone: null, floating: true },
+  ]) {
+    await prisma.poll.update({ where: { id: poll.id }, data });
+    await expect(edit()).rejects.toMatchObject({
+      _tag: "DisplayTimeZoneNotSupportedError",
+    });
+    expect((await loadPoll(poll.id)).title).toBe("Kickoff");
+  }
+
+  await prisma.poll.update({
+    where: { id: poll.id },
+    data: { timeZone: "Europe/London", floating: false },
+  });
+  expect(await edit()).toMatchObject({ ok: true });
+  expect((await loadPoll(poll.id)).displayTimeZone).toBe("Asia/Tokyo");
+});
+
 test("a refused edit changes nothing", async () => {
   const { spaceId, poll } = await createSpacePoll("refused");
   const other = await createSpacePoll("other");

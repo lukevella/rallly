@@ -103,6 +103,11 @@ export class InvalidPollOptionsError extends Data.TaggedError(
   "InvalidPollOptionsError",
 )<{ message: string }> {}
 
+/** An edit sets a display zone on a poll whose times have no time zone. */
+export class DisplayTimeZoneNotSupportedError extends Data.TaggedError(
+  "DisplayTimeZoneNotSupportedError",
+) {}
+
 /** An edit would leave the poll with more options than allowed. */
 export class TooManyPollOptionsError extends Data.TaggedError(
   "TooManyPollOptionsError",
@@ -1099,7 +1104,8 @@ class UpdatePollRejectedError extends Data.TaggedError(
  * option to delete fails with `PollOptionNotFoundError`, a new option the
  * poll already has is skipped, and adding past the option limit fails with
  * `TooManyPollOptionsError`. It never changes the poll's kind: deleting the
- * last time slot of a time poll is refused with `NO_OPTIONS`.
+ * last time slot of a time poll is refused with `NO_OPTIONS`. A display zone
+ * the poll can't have fails with `DisplayTimeZoneNotSupportedError`.
  */
 export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
   userId,
@@ -1168,6 +1174,15 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
 
       if (!prior) {
         return null;
+      }
+
+      // Dropped below when it doesn't fit, which this caller must hear about.
+      if (
+        space &&
+        input.displayTimeZone &&
+        (prior.kind === "date" || prior.floating)
+      ) {
+        return yield* new DisplayTimeZoneNotSupportedError();
       }
 
       const priorVisibility = getResultsVisibility(prior);
@@ -1890,6 +1905,7 @@ export const updatePollAsUser = Effect.fn("poll.updatePollAsUser")(function* ({
     Effect.catchTags({
       PollOptionNotFoundError: Effect.die,
       InvalidPollOptionsError: Effect.die,
+      DisplayTimeZoneNotSupportedError: Effect.die,
       TooManyPollOptionsError: Effect.die,
     }),
   );

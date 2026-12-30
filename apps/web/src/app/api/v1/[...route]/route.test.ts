@@ -4179,11 +4179,6 @@ describe("API v1 - /polls", () => {
         londonPoll,
         { options: [{ startTime: "2027-07-01T09:00:00", duration: 60 }] },
       ],
-      [
-        "a display zone on a date poll",
-        datePoll,
-        { displayTimeZone: "Europe/London" },
-      ],
     ])("rejects %s", async (_name, poll, body) => {
       mockGetPollWithOptions.mockResolvedValue(poll);
       await expectErrorEnvelope(await update(body), {
@@ -4286,6 +4281,16 @@ describe("API v1 - /polls", () => {
         status,
         code,
       });
+    });
+
+    it("maps a display zone the poll can't have", async () => {
+      mockUpdatePoll.mockReturnValue(
+        Effect.fail({ _tag: "DisplayTimeZoneNotSupportedError" }),
+      );
+      await expectErrorEnvelope(
+        await update({ displayTimeZone: "Europe/London" }),
+        { status: 400, code: "VALIDATION_ERROR" },
+      );
     });
 
     it("maps the refusals of an option change", async () => {
