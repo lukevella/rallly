@@ -1348,6 +1348,7 @@
   "weekCalendarBusy": "Occupato",
   "weekCalendarClocksGoForward": "Le lancette avanzano",
   "weekCalendarClocksGoForwardHelp": "Gli orologi di {timeZone} saltano questo orario quando le lancette avanzano",
+  "weekCalendarNeedsEventAccess": "Per vedere qui i titoli dei tuoi eventi, <a>ricollega il tuo calendario</a>",
   "weekView": "Vista settimanale",
   "whiteLabelAddon": "White Label Add-on",
   "whiteLabelAddonDescription": "Questo componente aggiuntivo ti consente di personalizzare Rallly con il tuo logo e i tuoi colori.",

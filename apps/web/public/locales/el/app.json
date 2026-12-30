@@ -1348,6 +1348,7 @@
   "weekCalendarBusy": "Απασχολημένος",
   "weekCalendarClocksGoForward": "Τα ρολόγια πάνε μπροστά",
   "weekCalendarClocksGoForwardHelp": "Τα ρολόγια στη ζώνη ώρας {timeZone} παραλείπουν αυτή την ώρα όταν πάνε μπροστά",
+  "weekCalendarNeedsEventAccess": "Για να βλέπετε εδώ τους τίτλους των συμβάντων σας, <a>επανασυνδέστε το ημερολόγιό σας</a>",
   "weekView": "Προβολή εβδομάδας",
   "whiteLabelAddon": "Πρόσθετο White Label",
   "whiteLabelAddonDescription": "Αυτό το πρόσθετο σάς επιτρέπει να προσαρμόσετε το Rallly με το δικό σας λογότυπο και χρώματα.",

@@ -1348,6 +1348,7 @@
   "weekCalendarBusy": "Занят",
   "weekCalendarClocksGoForward": "Перевод часов вперёд",
   "weekCalendarClocksGoForwardHelp": "Часы в часовом поясе {timeZone} пропускают это время при переходе вперёд",
+  "weekCalendarNeedsEventAccess": "Чтобы видеть здесь названия событий, <a>подключите календарь повторно</a>",
   "weekView": "Неделя",
   "whiteLabelAddon": "Дополнение White Label",
   "whiteLabelAddonDescription": "Это дополнение позволяет персонализировать Rallly, используя собственный логотип и цвета.",

@@ -1348,6 +1348,7 @@
   "weekCalendarBusy": "Varattu",
   "weekCalendarClocksGoForward": "Kellot siirtyvät eteenpäin",
   "weekCalendarClocksGoForwardHelp": "Aikavyöhykkeen {timeZone} kellot ohittavat tämän ajan siirtyessään eteenpäin",
+  "weekCalendarNeedsEventAccess": "Näet tapahtumiesi nimet täällä, kun <a>yhdistät kalenterisi uudelleen</a>",
   "weekView": "Viikkonäkymä",
   "whiteLabelAddon": "White label -lisäosa",
   "whiteLabelAddonDescription": "Tällä lisäosalla voit brändätä Ralllyn omalla logollasi ja väreilläsi.",

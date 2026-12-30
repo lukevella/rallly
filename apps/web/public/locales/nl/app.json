@@ -1348,6 +1348,7 @@
   "weekCalendarBusy": "Bezet",
   "weekCalendarClocksGoForward": "De klok gaat vooruit",
   "weekCalendarClocksGoForwardHelp": "Klokken in {timeZone} slaan dit tijdstip over wanneer ze vooruitgaan",
+  "weekCalendarNeedsEventAccess": "Als je hier de titels van je evenementen wilt zien, <a>moet je je agenda opnieuw verbinden</a>",
   "weekView": "Weekweergave",
   "whiteLabelAddon": "White Label-add-on",
   "whiteLabelAddonDescription": "Met deze add-on kun je Rallly branden met je eigen logo en kleuren.",

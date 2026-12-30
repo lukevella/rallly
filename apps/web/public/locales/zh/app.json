@@ -1348,6 +1348,7 @@
   "weekCalendarBusy": "忙碌",
   "weekCalendarClocksGoForward": "时钟向前调",
   "weekCalendarClocksGoForwardHelp": "{timeZone} 中的时钟向前调时会跳过此时间",
+  "weekCalendarNeedsEventAccess": "要在此处查看活动标题，请<a>重新连接您的日历</a>",
   "weekView": "周视图",
   "whiteLabelAddon": "白标附加组件",
   "whiteLabelAddonDescription": "此附加组件允许您使用自己的徽标和颜色为 Rallly 进行品牌定制。",

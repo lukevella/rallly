@@ -1348,6 +1348,7 @@
   "weekCalendarBusy": "Upptagen",
   "weekCalendarClocksGoForward": "Klockorna ställs fram",
   "weekCalendarClocksGoForwardHelp": "Klockorna i {timeZone} hoppar över den här tiden när de ställs fram",
+  "weekCalendarNeedsEventAccess": "För att se dina evenemangstitlar här behöver du <a>ansluta kalendern igen</a>",
   "weekView": "Veckovy",
   "whiteLabelAddon": "White Label-tillägg",
   "whiteLabelAddonDescription": "Detta tillägg låter dig profilera Rallly med din egen logotyp och dina färger.",

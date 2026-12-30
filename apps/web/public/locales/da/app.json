@@ -1348,6 +1348,7 @@
   "weekCalendarBusy": "Optaget",
   "weekCalendarClocksGoForward": "Ur stille frem",
   "weekCalendarClocksGoForwardHelp": "Ure i {timeZone} springer dette tidspunkt over, når de stilles frem",
+  "weekCalendarNeedsEventAccess": "For at se dine begivenhedstitler her skal du <a>forbinde din kalender igen</a>",
   "weekView": "Ugevisning",
   "whiteLabelAddon": "Hvid Etiket Tilføjelse",
   "whiteLabelAddonDescription": "Dette add-on giver dig mulighed for at mærke Rallly med dit eget logo og farver.",

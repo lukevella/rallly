@@ -1348,6 +1348,7 @@
   "weekCalendarBusy": "Zaneprázdněn",
   "weekCalendarClocksGoForward": "Hodiny se posunou dopředu",
   "weekCalendarClocksGoForwardHelp": "Hodiny v pásmu {timeZone} tento čas při posunu dopředu přeskočí",
+  "weekCalendarNeedsEventAccess": "Chcete-li zde zobrazit názvy událostí, <a>znovu připojte svůj kalendář</a>",
   "weekView": "Týdenní pohled",
   "whiteLabelAddon": "Doplněk úpravy vzhledu",
   "whiteLabelAddonDescription": "Tento doplněk vám umožňuje nastavit v Rallly vlastní logo a barvy.",

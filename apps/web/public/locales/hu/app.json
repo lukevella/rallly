@@ -1348,6 +1348,7 @@
   "weekCalendarBusy": "Foglalt",
   "weekCalendarClocksGoForward": "Az órák előreállnak",
   "weekCalendarClocksGoForwardHelp": "A(z) {timeZone} időzónában az órák előreállításakor ez az időpont kimarad",
+  "weekCalendarNeedsEventAccess": "Az események címének megjelenítéséhez <a>csatlakoztasd újra a naptáradat</a>",
   "weekView": "Heti nézet",
   "whiteLabelAddon": "White Label bővítmény",
   "whiteLabelAddonDescription": "Ez a bővítmény lehetővé teszi, hogy a Rallly-t a saját logóddal és színeiddel használhasd.",

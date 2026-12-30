@@ -1348,6 +1348,7 @@
   "weekCalendarBusy": "Zajęty",
   "weekCalendarClocksGoForward": "Zegary przesuwają się do przodu",
   "weekCalendarClocksGoForwardHelp": "Zegary w strefie {timeZone} pomijają tę godzinę podczas przesuwania do przodu",
+  "weekCalendarNeedsEventAccess": "Aby widzieć tutaj tytuły wydarzeń, <a>połącz ponownie swój kalendarz</a>",
   "weekView": "Widok tygodniowy",
   "whiteLabelAddon": "Dodatkowy moduł White Label",
   "whiteLabelAddonDescription": "Ten dodatek pozwala na brandowanie Rallly za pomocą Twojego logo i kolorów.",

@@ -1348,6 +1348,7 @@
   "weekCalendarBusy": "Belegt",
   "weekCalendarClocksGoForward": "Die Uhren werden vorgestellt",
   "weekCalendarClocksGoForwardHelp": "Uhren in {timeZone} überspringen diese Uhrzeit bei der Umstellung auf die Sommerzeit",
+  "weekCalendarNeedsEventAccess": "Um hier die Titel deiner Veranstaltungen zu sehen, <a>verbinde deinen Kalender erneut</a>",
   "weekView": "Wochenansicht",
   "whiteLabelAddon": "White-Label-Add-on",
   "whiteLabelAddonDescription": "Dieses Add-on ermöglicht es dir, Rallly mit deinem eigenen Logo und Farben zu branden.",
