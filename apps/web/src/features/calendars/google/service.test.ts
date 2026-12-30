@@ -103,3 +103,39 @@ describe("listBusyTimes", () => {
     });
   });
 });
+
+describe("listBusyEvents", () => {
+  const item = (summary: string) => ({
+    summary,
+    start: { dateTime: "2026-07-01T09:00:00Z" },
+    end: { dateTime: "2026-07-01T10:00:00Z" },
+  });
+
+  it("reads every page, and names the calendars that fail", async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.pathname.includes("/broken/")) {
+        return json(404, {});
+      }
+      return url.searchParams.get("pageToken")
+        ? json(200, { items: [item("Second")] })
+        : json(200, { items: [item("First")], nextPageToken: "next" });
+    });
+    await expect(
+      new GoogleCalendarService({ auth: createAuth() }).listBusyEvents({
+        calendarIds: ["work", "broken"],
+        start: event.start,
+        end: event.end,
+      }),
+    ).resolves.toEqual({
+      events: ["First", "Second"].map((title) => ({
+        calendarId: "work",
+        title,
+        start: event.start,
+        end: event.end,
+        dates: null,
+      })),
+      failures: [{ calendarId: "broken", error: expect.anything() }],
+    });
+  });
+});

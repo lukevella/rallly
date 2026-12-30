@@ -1066,6 +1066,7 @@ function EventCalendarDayColumn({
       // the preview in the same frame.
       !segments.timed.some(
         (segment) =>
+          !segment.occurrence.event.static &&
           hoverMin >= (segment.startMin ?? 0) &&
           hoverMin < (segment.endMin ?? 0),
       ) ? (
@@ -1112,7 +1113,10 @@ function EventCalendarDayColumn({
             // min-h keeps 15-min chips readable (Google-style: the block may
             // slightly outgrow its true window); hover raises a squeezed
             // cascade chip above its overlapping neighbors
-            className="absolute z-(--ec-z) min-h-(--ec-event-min-h,1.5rem) px-0.5 hover:z-40"
+            className={cn(
+              "absolute z-(--ec-z) min-h-(--ec-event-min-h,1.5rem) px-0.5 hover:z-40",
+              segment.occurrence.event.static && "pointer-events-none",
+            )}
             style={
               {
                 ...minuteBlockStyle(startMin, endMin, boundsStartMin),

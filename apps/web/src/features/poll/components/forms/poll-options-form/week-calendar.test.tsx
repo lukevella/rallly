@@ -174,6 +174,63 @@ describe("WeekCalendar clock", () => {
     expect(onChange).toHaveBeenCalledOnce();
   });
 
+  it("shows the organizer's events and still lets their times be picked", () => {
+    const onChange = vi.fn();
+    const event = { title: "Standup", color: "#0b8043", dates: null };
+    render(
+      <WeekCalendar
+        {...props}
+        timeZone="America/Los_Angeles"
+        busyTimes={[
+          {
+            start: new Date("2026-12-17T18:00:00Z"),
+            end: new Date("2026-12-17T19:30:00Z"),
+            event,
+          },
+          {
+            start: new Date("2026-12-17T21:00:00Z"),
+            end: new Date("2026-12-17T22:00:00Z"),
+            event: { ...event, title: null },
+          },
+        ]}
+        onChange={onChange}
+      />,
+    );
+    const day = within(column("2026-12-17"));
+    const chip = day
+      .getByText("Standup")
+      .closest<HTMLElement>('[data-slot="event-calendar-event"]');
+    expect(chip?.tagName).toBe("DIV");
+    expect(chip?.style.getPropertyValue("--ec-event-color")).toBe("#0b8043");
+    // An event without a title.
+    expect(day.getByText("Busy")).toBeDefined();
+    clickHour("2026-12-17", 10);
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it("has an all-day row only for all-day events", () => {
+    const { rerender } = render(<WeekCalendar {...props} />);
+    expect(screen.queryByText("All day")).toBeNull();
+    rerender(
+      <WeekCalendar
+        {...props}
+        busyTimes={[
+          {
+            start: new Date("2026-12-17T00:00:00Z"),
+            end: new Date("2026-12-18T00:00:00Z"),
+            event: {
+              title: "Holiday",
+              color: null,
+              dates: { start: "2026-12-17", end: "2026-12-18" },
+            },
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText("All day")).toBeDefined();
+    expect(screen.getByText("Holiday")).toBeDefined();
+  });
+
   it("refuses a time that passed after the calendar rendered", () => {
     const onChange = vi.fn();
     render(<WeekCalendar {...props} onChange={onChange} />);

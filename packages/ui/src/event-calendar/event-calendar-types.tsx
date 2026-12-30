@@ -60,6 +60,11 @@ interface CalendarEvent<TData = unknown> {
   color?: string;
   /** Excluded from drag and resize regardless of interactions state. */
   readOnly?: boolean;
+  /**
+   * Shown for reference only: it can't be focused or clicked, and in the time
+   * grid the pointer reaches the slot behind it.
+   */
+  static?: boolean;
   /** Per-event override; default comes from interactions.drag. */
   draggable?: boolean;
   /** Per-event override; default comes from interactions.resize. */

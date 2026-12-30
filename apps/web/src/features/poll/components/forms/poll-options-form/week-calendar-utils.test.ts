@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { DateTimeOption } from "./types";
 import {
+  busyEventsToEvents,
   busyTimesToFloating,
   DURATION_CAP_MINUTES,
   dateToFloating,
@@ -266,6 +267,59 @@ describe("busyTimesToFloating", () => {
     expect(toFloating("2026-11-01T06:15:00Z", "2026-11-01T06:45:00Z")).toEqual(
       [],
     );
+  });
+
+  it("keeps the dates of an all-day event", () => {
+    const event = {
+      title: "Holiday",
+      color: null,
+      dates: { start: "2026-07-01", end: "2026-07-02" },
+    };
+    // Midnight to midnight in Tokyo.
+    const [time] = busyTimesToFloating(
+      [
+        {
+          start: new Date("2026-06-30T15:00:00Z"),
+          end: new Date("2026-07-01T15:00:00Z"),
+          event,
+        },
+      ],
+      "America/New_York",
+    );
+    expect(time).toEqual({
+      start: d("2026-07-01T00:00:00"),
+      end: d("2026-07-02T00:00:00"),
+      event,
+    });
+  });
+});
+
+describe("busyEventsToEvents", () => {
+  const time = {
+    start: d("2026-07-01T09:00:00"),
+    end: d("2026-07-01T10:00:00"),
+  };
+
+  it("shows only the times that carry an event", () => {
+    const event = { title: "Standup", color: "#0b8043", dates: null };
+    expect(busyEventsToEvents([time, { ...time, event }])).toEqual([
+      expect.objectContaining({
+        ...time,
+        title: "Standup",
+        color: "#0b8043",
+        allDay: false,
+        static: true,
+      }),
+    ]);
+  });
+
+  it("gives events at the same time their own ids", () => {
+    const event = { title: null, color: null, dates: null };
+    const ids = busyEventsToEvents([
+      { ...time, event },
+      { ...time, event },
+    ]).map(({ id }) => id);
+    expect(new Set(ids).size).toBe(2);
   });
 });
 

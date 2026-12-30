@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@rallly/ui";
 import type {
   CalendarView,
   EventCalendarApi,
@@ -27,6 +28,7 @@ import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import DateNavigationToolbar from "./date-navigation-toolbar";
 import type { DateTimePickerProps, TimeOption } from "./types";
 import {
+  busyEventsToEvents,
   busyTimesToFloating,
   DURATION_CAP_MINUTES,
   dateToFloating,
@@ -47,11 +49,23 @@ import {
 const useDevice = createBreakpoint({ desktop: 720, mobile: 360 });
 
 // The week/day picker only creates timed slots; all-day (date) options are a
-// month-view concept. Hide the all-day lane so it isn't a dead interactive
-// surface (rbc hid it too, via CSS).
+// month-view concept. The all-day lane is there only while the organizer's own
+// calendar has something to show in it.
 const WeekViewNoAllDay = () => <EventCalendarWeekView showAllDay={false} />;
 const DayViewNoAllDay = () => <EventCalendarDayView showAllDay={false} />;
 const VIEW_COMPONENTS = { week: WeekViewNoAllDay, day: DayViewNoAllDay };
+const VIEW_COMPONENTS_WITH_ALL_DAY = {
+  week: EventCalendarWeekView,
+  day: EventCalendarDayView,
+};
+
+const CLASS_NAMES = {
+  // Solid, so the poll's options stand out from the organizer's own events.
+  event:
+    "not-data-static:bg-primary not-data-static:text-primary-foreground not-data-static:hover:bg-primary/90 dark:not-data-static:bg-primary dark:not-data-static:hover:bg-primary/90",
+  timeGutterLabel: "text-xs tabular-nums",
+  allDayLabel: "text-xs",
+};
 
 const getInstant = () => new Date();
 
@@ -116,7 +130,7 @@ function CalendarToolbar({
 
 const WeekCalendar: React.FunctionComponent<
   DateTimePickerProps & {
-    /** Shaded on the grid. They can still be picked. */
+    /** Shown on the grid. They can still be picked. */
     busyTimes?: BusyTime[];
   }
 > = ({
@@ -169,21 +183,24 @@ const WeekCalendar: React.FunctionComponent<
   const isAvailableSlot = (start: Date, end: Date) =>
     isAvailable(slotToTimeOption(start, end));
 
-  // Resizing the end of an option that has started leaves its start alone.
+  // An option dropped on the all-day lane would turn into a whole day. Resizing
+  // the end of an option that has started leaves its start alone.
   const canUpdate = ({
     occurrence,
     start,
     end,
+    allDay,
   }: EventCalendarProposedUpdate) =>
-    occurrence?.start.getTime() === start.getTime()
+    !allDay &&
+    (occurrence?.start.getTime() === start.getTime()
       ? startExists(slotToTimeOption(start, end))
-      : isAvailableSlot(start, end);
+      : isAvailableSlot(start, end));
 
   const apiRef = React.useRef<EventCalendarApi | null>(null);
   const hasScrolledRef = React.useRef(false);
 
-  const events = React.useMemo(() => optionsToEvents(options), [options]);
-  const earliestOption = events.reduce<Date | undefined>(
+  const optionEvents = React.useMemo(() => optionsToEvents(options), [options]);
+  const earliestOption = optionEvents.reduce<Date | undefined>(
     (earliest, { start }) => (!earliest || start < earliest ? start : earliest),
     undefined,
   );
@@ -191,6 +208,20 @@ const WeekCalendar: React.FunctionComponent<
   const floatingBusyTimes = React.useMemo(
     () => busyTimesToFloating(busyTimes ?? [], clockTimeZone),
     [busyTimes, clockTimeZone],
+  );
+  const busyEvents = React.useMemo(
+    () => busyEventsToEvents(floatingBusyTimes),
+    [floatingBusyTimes],
+  );
+  const untitledBusyTimes = floatingBusyTimes.filter(({ event }) => !event);
+  const events = React.useMemo(
+    () => [...optionEvents.filter((event) => !event.allDay), ...busyEvents],
+    [optionEvents, busyEvents],
+  );
+  // The grid also moves an event longer than a day to the lane.
+  const hasAllDayLane = busyEvents.some(
+    ({ allDay, start, end }) =>
+      allDay || durationMinutes(start, end) > DURATION_CAP_MINUTES,
   );
 
   const defaultView = useDevice() === "mobile" ? "day" : "week";
@@ -204,6 +235,7 @@ const WeekCalendar: React.FunctionComponent<
 
   const i18n = React.useMemo(
     () => ({
+      labels: { allDay: t("allDay", { defaultValue: "All day" }) },
       functions: {
         formatTitle: (
           _view: CalendarView,
@@ -229,7 +261,7 @@ const WeekCalendar: React.FunctionComponent<
           ),
       },
     }),
-    [formatDateTimeRange, formatTime],
+    [formatDateTimeRange, formatTime, t],
   );
 
   // Scroll to the earliest pre-existing slot exactly once, on mount, so the
@@ -347,7 +379,7 @@ const WeekCalendar: React.FunctionComponent<
   };
 
   return (
-    <div key={defaultView} className="relative h-150">
+    <div key={defaultView} className="relative h-150 lg:h-180">
       <EventCalendar
         className="absolute inset-0"
         apiRef={apiRef}
@@ -359,13 +391,31 @@ const WeekCalendar: React.FunctionComponent<
         timeZone={FLOATING_TIME_ZONE}
         getNow={getNow}
         canSelectSlot={(slot) =>
-          slot.allDay || isAvailableSlot(slot.start, slot.end)
+          !slot.allDay && isAvailableSlot(slot.start, slot.end)
         }
         canDropEvent={canUpdate}
         weekStartsOn={weekStart as 0 | 1 | 2 | 3 | 4 | 5 | 6}
         slotDuration={15}
         snapDuration={30}
         i18n={i18n}
+        classNames={CLASS_NAMES}
+        renderDayHeader={({ day, isToday }) => (
+          <div className="flex flex-col items-center gap-0.5 py-0.5">
+            <span className="text-muted-foreground text-xs">
+              {formatDateTime(day, "weekdayShort", {
+                timeZone: FLOATING_TIME_ZONE,
+              })}
+            </span>
+            <span
+              className={cn(
+                "flex size-8 items-center justify-center rounded-full text-lg tabular-nums",
+                isToday && "bg-primary text-primary-foreground",
+              )}
+            >
+              {day.getUTCDate()}
+            </span>
+          </div>
+        )}
         renderTimeGutterSlot={({ time, hour, minute }) =>
           // The engine's default gutter uses date-fns with its own format
           // string, ignoring our 12h/24h preference. Render the hour label with
@@ -413,7 +463,7 @@ const WeekCalendar: React.FunctionComponent<
                 </div>
               ))
             : null;
-          const busy = minuteRangesOn(day, floatingBusyTimes).map(
+          const busy = minuteRangesOn(day, untitledBusyTimes).map(
             ([start, end]) => (
               <div
                 key={start}
@@ -440,7 +490,7 @@ const WeekCalendar: React.FunctionComponent<
           durationMinutes: duration || 60,
           render: ({ start, end }) =>
             isAvailableSlot(start, end) ? (
-              <div className="h-full overflow-hidden rounded-md border border-primary/50 border-dashed bg-primary/5 px-1.5 py-0.5 text-primary text-xs">
+              <div className="h-full overflow-hidden rounded-md border border-primary/50 border-dashed bg-card/90 px-1.5 py-0.5 text-primary text-xs">
                 {formatDateTimeRange(start, end, "time", {
                   timeZone: FLOATING_TIME_ZONE,
                 })}
@@ -451,22 +501,38 @@ const WeekCalendar: React.FunctionComponent<
         onSlotClick={handleSlotClick}
         onEventClick={handleEventClick}
         onEventUpdate={handleEventUpdate}
-        renderEvent={({ occurrence }) => {
-          const start = occurrence.start;
-          const end = occurrence.end;
+        renderEvent={({ occurrence, segment }) => {
+          const time = formatDateTimeRange(
+            occurrence.start,
+            occurrence.end,
+            "time",
+            { timeZone: FLOATING_TIME_ZONE },
+          );
+          if (!occurrence.event.static) {
+            return <div className="font-medium text-xs">{time}</div>;
+          }
+          const minutes = (segment.endMin ?? 0) - (segment.startMin ?? 0);
           return (
-            // A poll option is a PROPOSED time, not a confirmed event: a dotted
-            // outline over a soft accent tint reads as "tentative". Kept visually
-            // distinct from ReUI's dashed drag/resize ghost (which is fainter and
-            // dashed, not dotted). Color flows from --ec-event-color.
-            <div>
-              <div>
-                <div>
-                  {formatDateTimeRange(start, end, "time", {
-                    timeZone: FLOATING_TIME_ZONE,
-                  })}
-                </div>
+            <div
+              data-slot="busy-event"
+              data-replay-mask=""
+              className="w-full min-w-0 text-xs leading-4"
+            >
+              <div
+                className={cn(
+                  "font-medium",
+                  minutes < 90 ? "truncate" : "wrap-anywhere",
+                )}
+              >
+                {occurrence.event.title || (
+                  <Trans i18nKey="weekCalendarBusy" defaults="Busy" />
+                )}
               </div>
+              {minutes >= 45 ? (
+                <div className="@min-[5rem]:block hidden truncate text-muted-foreground">
+                  {time}
+                </div>
+              ) : null}
             </div>
           );
         }}
@@ -476,7 +542,11 @@ const WeekCalendar: React.FunctionComponent<
           earliestOption={earliestOption}
           onNavigate={handleNavigate}
         />
-        <EventCalendarContent components={VIEW_COMPONENTS} />
+        <EventCalendarContent
+          components={
+            hasAllDayLane ? VIEW_COMPONENTS_WITH_ALL_DAY : VIEW_COMPONENTS
+          }
+        />
       </EventCalendar>
     </div>
   );

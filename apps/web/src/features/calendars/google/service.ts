@@ -3,6 +3,7 @@ import "server-only";
 import type { calendar_v3 } from "@googleapis/calendar";
 import { calendar } from "@googleapis/calendar";
 import type {
+  BusyEventsResult,
   BusyTimesResult,
   CalendarEventInput,
   CalendarInfo,
@@ -12,6 +13,7 @@ import type { GoogleAuthClient } from "@/features/credentials/google/service";
 import {
   getCalendarErrorReasons,
   getGoogleErrorStatus,
+  toBusyEvents,
   toBusyTimes,
   toGoogleEvent,
 } from "./utils";
@@ -21,6 +23,11 @@ import {
 const EVENT_REQUEST_OPTIONS = { timeout: 5_000, retry: false };
 const LIST_REQUEST_OPTIONS = { timeout: 30_000 };
 const BUSY_REQUEST_OPTIONS = { timeout: 10_000, retry: false };
+
+// Only what is shown, and what says whether the event takes up time.
+const BUSY_EVENT_FIELDS =
+  "nextPageToken,timeZone,items(summary,start,end,status,transparency,eventType,attendees(self,responseStatus))";
+const BUSY_EVENTS_PAGE_SIZE = 2_500;
 
 // The most calendars Google answers for in one free/busy request.
 const BUSY_REQUEST_MAX_CALENDARS = 50;
@@ -91,6 +98,74 @@ export class GoogleCalendarService implements CalendarService {
       ),
       calendarErrorReasons: answers.flatMap(getCalendarErrorReasons),
     };
+  }
+
+  async listBusyEvents({
+    calendarIds,
+    start,
+    end,
+  }: {
+    calendarIds: string[];
+    start: Date;
+    end: Date;
+  }): Promise<BusyEventsResult> {
+    const results = await Promise.all(
+      calendarIds.map(async (calendarId) => {
+        try {
+          const events = await this.listCalendarBusyEvents({
+            calendarId,
+            start,
+            end,
+          });
+          return { calendarId, events };
+        } catch (error) {
+          return { calendarId, error };
+        }
+      }),
+    );
+    return {
+      events: results.flatMap(({ calendarId, events = [] }) =>
+        events.map((event) => ({ ...event, calendarId })),
+      ),
+      failures: results.flatMap((result) =>
+        "error" in result
+          ? [{ calendarId: result.calendarId, error: result.error }]
+          : [],
+      ),
+    };
+  }
+
+  private async listCalendarBusyEvents({
+    calendarId,
+    start,
+    end,
+  }: {
+    calendarId: string;
+    start: Date;
+    end: Date;
+  }) {
+    const events: ReturnType<typeof toBusyEvents> = [];
+    let pageToken: string | undefined;
+    do {
+      const { data } = await this.client.events.list(
+        {
+          calendarId,
+          timeMin: start.toISOString(),
+          timeMax: end.toISOString(),
+          // Lists each occurrence of a recurring event.
+          singleEvents: true,
+          // Leaves only the user in a longer guest list.
+          maxAttendees: 1,
+          maxResults: BUSY_EVENTS_PAGE_SIZE,
+          fields: BUSY_EVENT_FIELDS,
+          pageToken,
+        },
+        BUSY_REQUEST_OPTIONS,
+      );
+      events.push(...toBusyEvents(data));
+      pageToken = data.nextPageToken ?? undefined;
+    } while (pageToken);
+    return events;
   }
 
   async createEvent({

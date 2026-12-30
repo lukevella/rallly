@@ -20,7 +20,10 @@ import {
 } from "react";
 import type { ButtonProps } from "../button";
 import { cn } from "../lib/utils";
-import type { EventCalendarI18nConfig } from "./event-calendar-i18n";
+import type {
+  EventCalendarI18nConfig,
+  EventCalendarI18nOverrides,
+} from "./event-calendar-i18n";
 import { mergeEventCalendarI18n } from "./event-calendar-i18n";
 import type {
   EventCalendarDayBucket,
@@ -149,7 +152,7 @@ interface UseEventCalendarStateOptions<TData = unknown>
   agendaDayCount?: number;
   fixedWeeks?: boolean;
   showOutsideDays?: boolean;
-  i18n?: Partial<EventCalendarI18nConfig>;
+  i18n?: EventCalendarI18nOverrides;
   /** Bookable resources for the resource view. */
   resources?: EventCalendarResource[];
   getEventPriority?: (event: CalendarEvent<TData>) => number;
