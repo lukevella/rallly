@@ -34,7 +34,6 @@ function Page() {
       <ReopenScheduledPollDialog
         pollId="poll-1"
         eventId="event-1"
-        alwaysNotifiesGuests={false}
         {...dialog.dialogProps}
       />
     </>

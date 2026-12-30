@@ -4,10 +4,7 @@ import { shareUrl } from "@rallly/utils/absolute-url";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { listPollActivity } from "@/features/activity/data";
-import {
-  getAlwaysNotifiesGuests,
-  getCalendarDestination,
-} from "@/features/calendars/entry/data";
+import { getCalendarDestination } from "@/features/calendars/entry/data";
 import {
   loadCalendarAccess,
   loadEventCalendars,
@@ -141,11 +138,9 @@ const resolveAdminPoll = cache(async (pollId: string) => {
     return { status: "forbidden", user } as const;
   }
 
-  const [participants, comments, alwaysNotifiesGuests] = await Promise.all([
+  const [participants, comments] = await Promise.all([
     listPollParticipants({ pollId }),
     listPollComments({ pollId }),
-    // Not on the poll itself, which guests get too.
-    poll.event ? getAlwaysNotifiesGuests(poll.event.id) : false,
   ]);
 
   return {
@@ -162,7 +157,6 @@ const resolveAdminPoll = cache(async (pollId: string) => {
         editUrl: shareUrl(getPollInvitePath({ pollId, token })),
       })),
       comments,
-      alwaysNotifiesGuests,
       user,
     },
   } as const;

@@ -191,8 +191,6 @@ export const reopenPollSchema = z.object({
    * The reopen is refused if the poll is now scheduled differently.
    */
   eventId: z.string().nullable().optional(),
-  /** Email the event's attendees that it's canceled, when the poll was scheduled. */
-  notifyParticipants: z.boolean().default(true),
 });
 
 export const bookPollSchema = z.object({

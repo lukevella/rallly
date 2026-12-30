@@ -255,7 +255,6 @@ export function toEventRow(
     allDay: event.allDay,
     timeZone: event.timeZone,
     conferencing: event.conferencing,
-    alwaysNotifiesGuests: event.alwaysNotifiesGuests,
     createdBy: event.createdBy,
     attendeeCount: event.invites.length,
   };

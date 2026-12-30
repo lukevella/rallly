@@ -12,13 +12,11 @@ import {
 } from "@rallly/ui/alert-dialog";
 import { Button } from "@rallly/ui/button";
 import { toast } from "@rallly/ui/sonner";
-import React from "react";
 import { reopenPollAction } from "@/features/poll/actions";
 import {
   getOpenPollLimitRefusal,
   showOpenPollLimit,
 } from "@/features/poll/limit/client";
-import { NotifyCancellationField } from "@/features/scheduled-event/components/notify-cancellation-field";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
@@ -26,15 +24,9 @@ import { useSafeAction } from "@/lib/safe-action/client";
 export function ReopenScheduledPollDialog({
   pollId,
   eventId,
-  alwaysNotifiesGuests,
   ...props
-}: AlertDialogProps & {
-  pollId: string;
-  eventId: string | null;
-  alwaysNotifiesGuests: boolean;
-}) {
+}: AlertDialogProps & { pollId: string; eventId: string | null }) {
   const { t } = useTranslation();
-  const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   const reopenPoll = useSafeAction(reopenPollAction, {
     invalidates: ["search"],
   });
@@ -45,7 +37,7 @@ export function ReopenScheduledPollDialog({
   const handleReopen = async () => {
     const id = toast.loading(t("loading", { defaultValue: "Loading..." }));
     const res = await reopenPoll
-      .executeOrThrow({ pollId, eventId, notifyParticipants })
+      .executeOrThrow({ pollId, eventId })
       // useSafeAction reports the error
       .catch(() => null);
     // Opened again meanwhile, it may ask about an event that is gone.
@@ -87,15 +79,10 @@ export function ReopenScheduledPollDialog({
           <AlertDialogDescription>
             <Trans
               i18nKey="reopenScheduledPollDialogDescription"
-              defaults="The scheduled event will be canceled and participants will be able to change their responses again."
+              defaults="The event will be canceled and its guests will be notified. Participants will be able to change their responses again."
             />
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <NotifyCancellationField
-          alwaysNotifiesGuests={alwaysNotifiesGuests}
-          checked={notifyParticipants}
-          onCheckedChange={setNotifyParticipants}
-        />
         <AlertDialogFooter>
           <AlertDialogClose render={<Button />}>
             <Trans i18nKey="cancel" defaults="Cancel" />

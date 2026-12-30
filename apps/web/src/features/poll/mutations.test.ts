@@ -33,6 +33,7 @@ const {
   mockCreate,
   mockActivityCreateMany,
   mockEventUpdateMany,
+  mockEventFindUniqueOrThrow,
   mockEntryUpdateMany,
   prisma,
 } = vi.hoisted(() => {
@@ -40,6 +41,7 @@ const {
   const mockFindFirst = vi.fn();
   const mockFindUnique = vi.fn();
   const mockEventUpdateMany = vi.fn();
+  const mockEventFindUniqueOrThrow = vi.fn();
   const mockEntryUpdateMany = vi.fn();
   const mockUpdate = vi.fn();
   const mockCreate = vi.fn();
@@ -52,7 +54,10 @@ const {
       update: mockUpdate,
       create: mockCreate,
     },
-    scheduledEvent: { updateMany: mockEventUpdateMany },
+    scheduledEvent: {
+      updateMany: mockEventUpdateMany,
+      findUniqueOrThrow: mockEventFindUniqueOrThrow,
+    },
     calendarEntry: { updateMany: mockEntryUpdateMany },
     pollActivity: {
       createMany: mockActivityCreateMany,
@@ -67,6 +72,7 @@ const {
     mockCreate,
     mockActivityCreateMany,
     mockEventUpdateMany,
+    mockEventFindUniqueOrThrow,
     mockEntryUpdateMany,
     prisma: {
       ...client,
@@ -349,7 +355,6 @@ describe("reopenPoll", () => {
         pollId: "p1",
         eventId,
         user: { id: "u1", name: "Ada", email: "ada@example.com" },
-        notifyParticipants: false,
       }).pipe(Effect.provide(noCalendar)),
     );
   // No owner, so the open poll limit does not apply.
@@ -368,8 +373,16 @@ describe("reopenPoll", () => {
     mockEntryUpdateMany.mockResolvedValue({ count: 0 });
   });
 
-  it("cancels the event the member confirmed", async () => {
+  it("cancels the event the member confirmed and notifies its guests", async () => {
     mockFindUnique.mockResolvedValue(poll("scheduled", "event-1"));
+    mockEventFindUniqueOrThrow.mockResolvedValue({
+      id: "event-1",
+      location: null,
+      conferencing: null,
+      calendarEntry: null,
+      invites: [],
+      space: { tier: "hobby", selfManagedParticipantEmails: false },
+    });
 
     expect(await reopen("event-1")).toEqual({
       ok: true,
@@ -380,6 +393,9 @@ describe("reopenPoll", () => {
       where: { id: "event-1", status: { not: "canceled" } },
       data: { status: "canceled", sequence: { increment: 1 } },
     });
+    expect(mockEventFindUniqueOrThrow).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ where: { id: "event-1" } }),
+    );
   });
 
   it.each([

@@ -4,7 +4,6 @@ import { prisma } from "@rallly/database";
 import { getCalendarAccess } from "@/features/calendars/data";
 import { canCreateEventsIn } from "../utils";
 import { CALENDAR_ENTRY_CLAIM_TIMEOUT_MS } from "./constants";
-import { alwaysNotifiesGuests } from "./utils";
 
 const destinationSelect = {
   providerCalendarId: true,
@@ -78,16 +77,6 @@ export function getCalendarAccountConnection({
     },
     select: { credentialId: true },
   });
-}
-
-/** See `alwaysNotifiesGuests`. */
-export async function getAlwaysNotifiesGuests(scheduledEventId: string) {
-  return alwaysNotifiesGuests(
-    await prisma.calendarEntry.findUnique({
-      where: { scheduledEventId },
-      select: { provider: true, status: true },
-    }),
-  );
 }
 
 /** Everything the event in the host's calendar is built from. */

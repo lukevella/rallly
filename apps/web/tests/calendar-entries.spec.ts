@@ -188,12 +188,11 @@ const queuedSubjects = async (batchId: string) =>
     })
   ).map(({ kind, subjectId }) => `${kind}:${subjectId}`);
 
-const cancel = (scheduledEventId: string, notifyGuests = true) =>
+const cancel = (scheduledEventId: string) =>
   run(
     transaction(
       requestCalendarEntryRemoval({
         scheduledEventIds: [scheduledEventId],
-        notifyGuests,
       }),
     ),
   );
@@ -384,7 +383,7 @@ test("canceling removes the event once", async () => {
 test("a removal Google does not answer is tried again by the scheduled run", async () => {
   const { scheduledEventId } = await bookEvent();
   await run(createCalendarEntry({ scheduledEventId }));
-  await cancel(scheduledEventId, false);
+  await cancel(scheduledEventId);
 
   expect(
     await run(
@@ -406,7 +405,7 @@ test("a removal Google does not answer is tried again by the scheduled run", asy
   await run(syncCalendarEntries(), calendar);
   expect(await getEntry(scheduledEventId)).toMatchObject({ status: "removed" });
   expect(calendar.removed).toContainEqual(
-    expect.objectContaining({ notifyGuests: false }),
+    expect.objectContaining({ notifyGuests: true }),
   );
 });
 

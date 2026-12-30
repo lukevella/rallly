@@ -115,7 +115,6 @@ const columns = [
         eventId={row.original.id}
         status={row.original.status}
         creatorId={row.original.createdBy.id}
-        alwaysNotifiesGuests={row.original.alwaysNotifiesGuests}
       />
     ),
   }),

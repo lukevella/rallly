@@ -315,18 +315,16 @@ export const sendScheduledEventInviteEmail = Effect.fn(
 
 /**
  * Cancels the event once: a repeat call finds it already canceled, changes
- * nothing and sends nothing. Emails the attendees when `notifyParticipants`.
+ * nothing and sends nothing. The attendees are emailed.
  */
 export const cancelScheduledEvent = Effect.fn(
   "scheduledEvent.cancelScheduledEvent",
 )(function* ({
   eventId,
   organizer,
-  notifyParticipants,
 }: {
   eventId: string;
   organizer: { name: string; email: string };
-  notifyParticipants: boolean;
 }) {
   // Atomically update only if not already canceled to ensure idempotency
   const canceled = yield* transaction(
@@ -348,7 +346,6 @@ export const cancelScheduledEvent = Effect.fn(
       }
       yield* requestCalendarEntryRemoval({
         scheduledEventIds: [eventId],
-        notifyGuests: notifyParticipants,
       });
       return true;
     }),
@@ -362,9 +359,7 @@ export const cancelScheduledEvent = Effect.fn(
 
   yield* removeCalendarEntryAfterCancel({ scheduledEventId: eventId });
 
-  if (notifyParticipants) {
-    yield* sendScheduledEventCanceledEmails({ eventId, organizer });
-  }
+  yield* sendScheduledEventCanceledEmails({ eventId, organizer });
 });
 
 /**

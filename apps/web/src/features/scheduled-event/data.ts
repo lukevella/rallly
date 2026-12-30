@@ -2,7 +2,6 @@ import "server-only";
 
 import type { Prisma, ScheduledEventStatus } from "@rallly/database";
 import { prisma } from "@rallly/database";
-import { alwaysNotifiesGuests } from "@/features/calendars/entry/utils";
 import { parseConferencing } from "@/features/conferencing/data";
 import type { Conferencing } from "@/features/conferencing/schema";
 import { parseLocation } from "@/features/location/data";
@@ -262,7 +261,6 @@ const eventSelectFields = {
   userId: true,
   createdAt: true,
   updatedAt: true,
-  calendarEntry: { select: { provider: true, status: true } },
   user: {
     select: {
       id: true,
@@ -296,7 +294,6 @@ type RawEventData = {
   timeZone: string | null;
   status: ScheduledEventStatus;
   userId: string;
-  calendarEntry: { provider: string; status: string } | null;
   user: {
     id: string;
     name: string;
@@ -316,7 +313,6 @@ function transformEvent(event: RawEventData) {
   const dto = createScheduledEventDTO(event);
   return {
     ...dto,
-    alwaysNotifiesGuests: alwaysNotifiesGuests(event.calendarEntry),
     createdBy: {
       id: event.user.id,
       name: event.user.name,

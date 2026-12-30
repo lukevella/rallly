@@ -25,10 +25,8 @@ import {
 import { toast } from "@rallly/ui/sonner";
 import { shareUrl } from "@rallly/utils/absolute-url";
 import { CalendarPlusIcon, MoreHorizontalIcon } from "lucide-react";
-import React from "react";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { AddToCalendarMenuItems } from "@/features/calendars/components/add-to-calendar-menu-items";
-import { NotifyCancellationField } from "@/features/scheduled-event/components/notify-cancellation-field";
 import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
 import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -40,12 +38,10 @@ export function ScheduledEventRowActions({
   eventId,
   status,
   creatorId,
-  alwaysNotifiesGuests,
 }: {
   eventId: string;
   status: ScheduledEventStatus;
   creatorId: string;
-  alwaysNotifiesGuests: boolean;
 }) {
   const { t } = useTranslation();
   const isEventsEnabled = useFeatureFlag("events");
@@ -57,14 +53,13 @@ export function ScheduledEventRowActions({
       subject("ScheduledEvent", { spaceId: space.id, userId: creatorId }),
     );
   const dialog = useDialog();
-  const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   // The action refreshes the server rendered events list.
   const cancelEvent = useSafeAction(cancelScheduledEventAction, {
     invalidates: ["search"],
   });
 
   const handleCancelEvent = () => {
-    toast.promise(cancelEvent.executeOrThrow({ eventId, notifyParticipants }), {
+    toast.promise(cancelEvent.executeOrThrow({ eventId }), {
       loading: t("loading", { defaultValue: "Loading..." }),
       success: t("eventCanceled", { defaultValue: "Event canceled" }),
     });
@@ -125,15 +120,10 @@ export function ScheduledEventRowActions({
             <AlertDialogDescription>
               <Trans
                 i18nKey="cancelEventConfirmDescription"
-                defaults="Are you sure you want to cancel this event?"
+                defaults="The event will be canceled and its guests will be notified."
               />
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <NotifyCancellationField
-            alwaysNotifiesGuests={alwaysNotifiesGuests}
-            checked={notifyParticipants}
-            onCheckedChange={setNotifyParticipants}
-          />
           <AlertDialogFooter>
             <AlertDialogClose render={<Button variant="default" />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
