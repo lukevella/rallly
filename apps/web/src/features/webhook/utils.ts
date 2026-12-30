@@ -95,6 +95,8 @@ export function getRetryDelayMs(attempts: number) {
 const ACTIVITY_EVENTS: Record<string, WebhookEventType> = {
   poll_created: "poll.created",
   poll_updated: "poll.updated",
+  options_added: "poll.updated",
+  options_deleted: "poll.updated",
   poll_closed: "poll.closed",
   poll_reopened: "poll.reopened",
   poll_scheduled: "poll.scheduled",
@@ -192,6 +194,8 @@ export function buildWebhookPayload({
         data: { poll: pollRef },
       };
     case "poll_updated":
+    case "options_added":
+    case "options_deleted":
       return {
         ...base,
         type: "poll.updated",

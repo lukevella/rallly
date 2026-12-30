@@ -83,6 +83,8 @@ export type PollCalendar = {
   hasDefault: boolean;
   /** The calendars to pick from. Empty for anyone but the owner. */
   accounts: CalendarAccount[];
+  /** The owner has chosen calendars to check for conflicts. False for others. */
+  checksConflicts: boolean;
   /** The owner could pick one after connecting a calendar account. */
   canConnect: boolean;
   /** The one picked to begin with. Null for anyone but the owner. */

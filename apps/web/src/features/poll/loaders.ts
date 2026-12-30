@@ -7,6 +7,7 @@ import { listPollActivity } from "@/features/activity/data";
 import { getCalendarDestination } from "@/features/calendars/entry/data";
 import {
   loadCalendarAccess,
+  loadChecksConflicts,
   loadEventCalendars,
 } from "@/features/calendars/loaders";
 import { loadConferencingOptions } from "@/features/conferencing/loaders";
@@ -306,22 +307,29 @@ export const loadPollCalendar = cache(
     const isOwner = poll.userId === user.id;
     const canFinalize = poll.status !== "scheduled";
     const canPick = canFinalize && isOwner;
-    const [settings, destination, access, { accounts, defaultCalendarId }] =
-      await Promise.all([
-        loadPollWithAvailability(pollId),
-        canFinalize && poll.userId
-          ? getCalendarDestination({ userId: poll.userId })
-          : null,
-        loadCalendarAccess(),
-        // Only the owner sees the names of their calendars.
-        canPick
-          ? loadEventCalendars()
-          : { accounts: [], defaultCalendarId: null },
-      ]);
+    const [
+      settings,
+      destination,
+      access,
+      { accounts, defaultCalendarId },
+      checksConflicts,
+    ] = await Promise.all([
+      loadPollWithAvailability(pollId),
+      canFinalize && poll.userId
+        ? getCalendarDestination({ userId: poll.userId })
+        : null,
+      loadCalendarAccess(),
+      // Only the owner sees the names of their calendars.
+      canPick
+        ? loadEventCalendars()
+        : { accounts: [], defaultCalendarId: null },
+      canPick && loadChecksConflicts(),
+    ]);
     return {
       isOwner,
       hasDefault: destination !== null,
       accounts,
+      checksConflicts,
       canConnect: canPick && access.calendarEvents && accounts.length === 0,
       defaultCalendarId,
       sendsInvites: settings?.sendsEventInvites ?? true,

@@ -38,8 +38,8 @@ export function getPollChanges({
   } & PollSettings;
   next: {
     title?: string;
-    description?: string;
-    location?: string;
+    description?: string | null;
+    location?: string | null;
     conferencing?: PollConferencing | null;
     timeZone: string | null;
   } & Partial<PollSettings>;

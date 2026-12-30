@@ -5,6 +5,7 @@ vi.mock("server-only", () => ({}));
 
 const mockDeletePoll = vi.fn();
 const mockCreatePoll = vi.fn();
+const mockUpdatePoll = vi.fn();
 const mockGetPollResults = vi.fn();
 const mockGetPollParticipants = vi.fn();
 const mockGetPollParticipant = vi.fn();
@@ -58,6 +59,7 @@ vi.mock("@/features/poll/mutations", async () => {
       Effect.promise(() => mockDeletePoll(...args)),
     createPoll: (...args: unknown[]) =>
       Effect.promise(() => mockCreatePoll(...args)),
+    updatePoll: (...args: unknown[]) => mockUpdatePoll(...args),
   };
 });
 
@@ -187,6 +189,7 @@ import { createPollRequestExamples } from "../examples";
 import {
   createPollInputSchema,
   createPollInviteSuccessResponseSchema,
+  deletePollOptionSuccessResponseSchema,
   deletePollSuccessResponseSchema,
   errorResponseSchema,
   getPollInvitesSuccessResponseSchema,
@@ -4042,6 +4045,321 @@ describe("API v1 - /polls", () => {
     });
   });
 
+  describe("Update poll", () => {
+    const londonPoll = {
+      ...timePollResult,
+      timeZone: "Europe/London",
+      displayTimeZone: null,
+      floating: false,
+      resultsVisibility: "always",
+    };
+    const datePoll = {
+      ...londonPoll,
+      kind: "date",
+      timeZone: null,
+      options: [
+        { id: "opt-1", startTime: new Date("2027-03-01"), duration: 0 },
+      ],
+    };
+
+    const send = (method: string, path: string, body?: unknown) =>
+      app.request(`/v1/polls/test-poll-id${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${testApiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    const update = (body: unknown) => send("PATCH", "", body);
+    const addOptions = (options: unknown) =>
+      send("POST", "/options", { options });
+    const removeOption = () => send("DELETE", "/options/opt-1");
+
+    beforeEach(() => {
+      mockGetPollWithOptions.mockReset().mockResolvedValue(londonPoll);
+      mockUpdatePoll
+        .mockReset()
+        .mockReturnValue(Effect.succeed({ ok: true, poll: {} }));
+    });
+
+    it("scopes the edit to the key's space and returns the saved poll", async () => {
+      mockGetPollWithOptions
+        .mockResolvedValueOnce(londonPoll)
+        .mockResolvedValueOnce({ ...londonPoll, title: "Renamed" });
+
+      const res = await update({
+        title: "Renamed",
+        description: null,
+        requireEmail: true,
+      });
+
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expectMatchesContract(pollResponseSchema, json);
+      expect(json.data.title).toBe("Renamed");
+      const [args] = mockUpdatePoll.mock.calls[0];
+      expect(args).toMatchObject({
+        userId: null,
+        input: {
+          pollId: "test-poll-id",
+          title: "Renamed",
+          description: null,
+          requireParticipantEmail: true,
+        },
+        space: { id: "test-space-id" },
+      });
+      // Undefined leaves the value alone; null would clear it.
+      expect(args.input.location).toBeUndefined();
+      expect(args.input.timeZone).toBeUndefined();
+      expect(args.input.optionsToDelete).toBeUndefined();
+    });
+
+    it("reads times without an offset in the zone the locked poll has", async () => {
+      const res = await addOptions([
+        { startTime: "2027-07-01T09:00:00", duration: 60 },
+        { startTime: "2027-07-01T09:00:00Z", duration: 60 },
+      ]);
+
+      expect(res.status).toBe(201);
+      expectMatchesContract(pollResponseSchema, await res.json());
+      expect(mockUpdatePoll).toHaveBeenCalledExactlyOnceWith({
+        userId: null,
+        input: { pollId: "test-poll-id" },
+        space: {
+          id: "test-space-id",
+          readOptionsToAdd: expect.any(Function),
+        },
+      });
+      const { readOptionsToAdd } = mockUpdatePoll.mock.calls[0][0].space;
+      expect(readOptionsToAdd(londonPoll).options).toEqual([
+        { startTime: new Date("2027-07-01T08:00:00Z"), duration: 60 },
+        { startTime: new Date("2027-07-01T09:00:00Z"), duration: 60 },
+      ]);
+      expect(
+        readOptionsToAdd({ ...londonPoll, timeZone: "America/New_York" })
+          .options[0].startTime,
+      ).toEqual(new Date("2027-07-01T13:00:00Z"));
+    });
+
+    it("adds days to a date poll", async () => {
+      mockGetPollWithOptions.mockResolvedValue(datePoll);
+
+      const res = await addOptions([{ date: "2027-03-02" }]);
+
+      expect(res.status).toBe(201);
+      expect(
+        mockUpdatePoll.mock.calls[0][0].space.readOptionsToAdd(datePoll),
+      ).toEqual({
+        ok: true,
+        options: [{ startTime: new Date("2027-03-02T00:00:00Z"), duration: 0 }],
+      });
+    });
+
+    it("removes one option", async () => {
+      const res = await removeOption();
+
+      expect(res.status).toBe(200);
+      const json = await res.json();
+      expectMatchesContract(deletePollOptionSuccessResponseSchema, json);
+      expect(json.data).toEqual({ id: "opt-1", deleted: true });
+      expect(mockUpdatePoll).toHaveBeenCalledExactlyOnceWith({
+        userId: null,
+        input: { pollId: "test-poll-id", optionsToDelete: ["opt-1"] },
+        space: { id: "test-space-id" },
+      });
+    });
+
+    it.each([
+      ["an empty body", londonPoll, {}],
+      ["an unknown field", londonPoll, { kind: "date" }],
+      ["a null title", londonPoll, { title: null }],
+      [
+        "options",
+        londonPoll,
+        { options: [{ startTime: "2027-07-01T09:00:00", duration: 60 }] },
+      ],
+    ])("rejects %s", async (_name, poll, body) => {
+      mockGetPollWithOptions.mockResolvedValue(poll);
+      await expectErrorEnvelope(await update(body), {
+        status: 400,
+        code: "VALIDATION_ERROR",
+      });
+      expect(mockUpdatePoll).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["no options", []],
+      ["a time without a duration", [{ startTime: "2027-07-01T09:00:00" }]],
+    ])("rejects adding %s", async (_name, options) => {
+      await expectErrorEnvelope(await addOptions(options), {
+        status: 400,
+        code: "VALIDATION_ERROR",
+      });
+      expect(mockUpdatePoll).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        "a day on a time poll",
+        londonPoll,
+        [{ date: "2027-03-02" }],
+        "This is a time poll",
+      ],
+      [
+        "a time on a date poll",
+        datePoll,
+        [{ startTime: "2027-07-01T09:00:00", duration: 60 }],
+        "This is a date poll",
+      ],
+      [
+        "an instant on a floating poll",
+        { ...londonPoll, timeZone: null, floating: true },
+        [{ startTime: "2027-07-01T09:00:00Z", duration: 60 }],
+        "without an offset",
+      ],
+    ])("rejects adding %s", async (_name, poll, options, reason) => {
+      mockUpdatePoll.mockImplementation(({ space }) => {
+        const read = space.readOptionsToAdd(poll);
+        return read.ok
+          ? Effect.succeed({ ok: true, poll: {} })
+          : Effect.fail({
+              _tag: "InvalidPollOptionsError",
+              message: read.message,
+            });
+      });
+
+      const res = await addOptions(options);
+
+      expect(res.status).toBe(400);
+      const json = await res.json();
+      expect(json.error.code).toBe("VALIDATION_ERROR");
+      expect(json.error.message).toContain(reason);
+    });
+
+    it("returns 404 when the poll is not in the space", async () => {
+      mockGetPollWithOptions.mockResolvedValue(null);
+      for (const res of [
+        await update({ title: "Renamed" }),
+        await addOptions([{ date: "2027-03-02" }]),
+        await removeOption(),
+      ]) {
+        await expectErrorEnvelope(res, {
+          status: 404,
+          code: "POLL_NOT_FOUND",
+        });
+      }
+      expect(mockUpdatePoll).not.toHaveBeenCalled();
+    });
+
+    it("refuses to change a scheduled poll", async () => {
+      mockGetPollWithOptions.mockResolvedValue({
+        ...londonPoll,
+        status: "scheduled",
+      });
+      for (const res of [
+        await update({ title: "Renamed" }),
+        await addOptions([{ startTime: "2027-07-01T09:00:00", duration: 60 }]),
+        await removeOption(),
+      ]) {
+        await expectErrorEnvelope(res, {
+          status: 409,
+          code: "POLL_ALREADY_SCHEDULED",
+        });
+      }
+      expect(mockUpdatePoll).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["POLL_SCHEDULED", 409, "POLL_ALREADY_SCHEDULED"],
+      ["TENTATIVE_VOTES_IN_USE", 409, "TENTATIVE_VOTES_IN_USE"],
+    ])("maps the %s refusal", async (refusal, status, code) => {
+      mockUpdatePoll.mockReturnValue(
+        Effect.succeed({ ok: false, error: { code: refusal } }),
+      );
+      await expectErrorEnvelope(await update({ title: "Renamed" }), {
+        status,
+        code,
+      });
+    });
+
+    it("maps a display zone the poll can't have", async () => {
+      mockUpdatePoll.mockReturnValue(
+        Effect.fail({ _tag: "DisplayTimeZoneNotSupportedError" }),
+      );
+      await expectErrorEnvelope(
+        await update({ displayTimeZone: "Europe/London" }),
+        { status: 400, code: "VALIDATION_ERROR" },
+      );
+    });
+
+    it("maps the refusals of an option change", async () => {
+      mockUpdatePoll.mockReturnValue(
+        Effect.fail({ _tag: "TooManyPollOptionsError" }),
+      );
+      await expectErrorEnvelope(
+        await addOptions([{ startTime: "2027-07-01T09:00:00", duration: 60 }]),
+        { status: 400, code: "TOO_MANY_OPTIONS" },
+      );
+
+      mockUpdatePoll.mockReturnValue(
+        Effect.fail({ _tag: "PollOptionNotFoundError" }),
+      );
+      await expectErrorEnvelope(await removeOption(), {
+        status: 404,
+        code: "OPTION_NOT_FOUND",
+      });
+
+      mockUpdatePoll.mockReturnValue(
+        Effect.succeed({ ok: false, error: { code: "NO_OPTIONS" } }),
+      );
+      await expectErrorEnvelope(await removeOption(), {
+        status: 409,
+        code: "NO_OPTIONS_LEFT",
+      });
+    });
+
+    it("rejects flagged content", async () => {
+      vi.mocked(moderateContent).mockReturnValueOnce(
+        Effect.succeed({ verdict: "flagged" as const, reason: "spam" }),
+      );
+      await expectErrorEnvelope(await update({ title: "Spam" }), {
+        status: 400,
+        code: "INAPPROPRIATE_CONTENT",
+      });
+      expect(mockUpdatePoll).not.toHaveBeenCalled();
+    });
+
+    it("checks the organizer's connection only when the provider changes", async () => {
+      mockGetAvailableConferencingProviders.mockReturnValue(["zoom"]);
+      onTestFinished(() => {
+        mockGetAvailableConferencingProviders.mockReturnValue([]);
+      });
+      await expectErrorEnvelope(
+        await update({ conferencing: { provider: "zoom" } }),
+        { status: 400, code: "CONFERENCING_NOT_CONNECTED" },
+      );
+
+      mockGetPollWithOptions.mockResolvedValue({
+        ...londonPoll,
+        conferencing: { provider: "zoom" },
+      });
+      const res = await update({ conferencing: { provider: "zoom" } });
+      expect(res.status).toBe(200);
+    });
+
+    it.each([
+      ["PATCH", ""],
+      ["POST", "/options"],
+      ["DELETE", "/options/opt-1"],
+    ])("returns 401 without authorization: %s %s", async (method, path) => {
+      const res = await app.request(`/v1/polls/test-poll-id${path}`, {
+        method,
+      });
+      expect(res.status).toBe(401);
+    });
+  });
+
   describe("Schedule poll", () => {
     const schedule = (body: unknown) =>
       app.request("/v1/polls/test-poll-id/schedule", {
@@ -4357,6 +4675,8 @@ describe("API v1 - /polls", () => {
         "POLL_NOT_FOUND",
         "ORGANIZER_NOT_MEMBER",
         "TOO_MANY_OPTIONS",
+        "NO_OPTIONS_LEFT",
+        "TENTATIVE_VOTES_IN_USE",
         "SERVICE_UNAVAILABLE",
         "INTERNAL_ERROR",
       ]) {
