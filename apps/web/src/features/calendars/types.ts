@@ -1,5 +1,20 @@
+import type { Effect } from "effect";
+import { Data } from "effect";
+
+/**
+ * A calendar provider did not do what it was asked. `cause` is its own error,
+ * which can hold guests' addresses or tokens: log `details` instead.
+ */
+export class CalendarProviderError extends Data.TaggedError(
+  "CalendarProviderError",
+)<{
+  reason: CalendarRequestFailure;
+  details: Record<string, unknown>;
+  cause: unknown;
+}> {}
+
 export interface CalendarService {
-  listCalendars: () => Promise<CalendarInfo[]>;
+  listCalendars: () => Effect.Effect<CalendarInfo[], CalendarProviderError>;
   /**
    * When any of the calendars is busy. The times can overlap. What could not
    * be read is reported next to the times that could.
@@ -10,7 +25,7 @@ export interface CalendarService {
     end: Date;
     /** The user's, for a provider that gives an all-day event no zone. */
     timeZone: string;
-  }) => Promise<BusyTimesResult>;
+  }) => Effect.Effect<BusyTimesResult>;
   /**
    * The events that make the user busy, from calendars they own. A calendar
    * that can't be read is reported, so its busy times can be asked for instead.
@@ -19,7 +34,7 @@ export interface CalendarService {
     calendarIds: string[];
     start: Date;
     end: Date;
-  }) => Promise<BusyEventsResult>;
+  }) => Effect.Effect<BusyEventsResult>;
   /**
    * Creates the event and has the provider invite its guests. Repeating a
    * call with the same event id returns the event the first one created.
@@ -27,13 +42,13 @@ export interface CalendarService {
   createEvent: (params: {
     calendarId: string;
     event: CalendarEventInput;
-  }) => Promise<{ url: string }>;
+  }) => Effect.Effect<{ url: string }, CalendarProviderError>;
   /** Removes the event. One that is already gone counts as removed. */
   removeEvent: (params: {
     calendarId: string;
     eventId: string;
     notifyGuests: boolean;
-  }) => Promise<void>;
+  }) => Effect.Effect<void, CalendarProviderError>;
 }
 
 export type BusyTime = {
@@ -58,13 +73,13 @@ export type BusyEvent = {
 export type BusyEventsResult = {
   events: (Pick<BusyTime, "start" | "end"> &
     Omit<BusyEvent, "color"> & { calendarId: string })[];
-  failures: { calendarId: string; error: unknown }[];
+  failures: { calendarId: string; error: CalendarProviderError }[];
 };
 
 export type BusyTimesResult = {
   busyTimes: BusyTime[];
   /** The errors of the requests that failed. */
-  requestErrors: unknown[];
+  requestErrors: CalendarProviderError[];
   /** Why the provider could not read some of the calendars. */
   calendarErrorReasons: string[];
 };

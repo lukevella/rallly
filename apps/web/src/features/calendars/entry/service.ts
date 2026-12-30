@@ -3,13 +3,10 @@ import "server-only";
 import { createLogger } from "@rallly/logger";
 import { Context, Data, Effect, Layer } from "effect";
 import { getCalendarAccess } from "@/features/calendars/data";
-import {
-  describeGoogleError,
-  getGoogleRequestFailure,
-} from "@/features/calendars/google/utils";
 import { CalendarProvider } from "@/features/calendars/service";
 import type {
   CalendarEventInput,
+  CalendarProviderError,
   CalendarRequestFailure,
   CalendarService,
 } from "@/features/calendars/types";
@@ -101,17 +98,21 @@ const request = Effect.fnUntraced(function* <A>({
   calendarProvider: CalendarProvider["Service"];
   target: CalendarTarget;
   action: "create" | "remove";
-  run: (service: CalendarService) => Promise<A>;
+  run: (service: CalendarService) => Effect.Effect<A, CalendarProviderError>;
 }) {
-  const fail = (error: unknown) => {
-    const reason = getGoogleRequestFailure(error);
+  const fail = ({
+    reason,
+    details,
+  }: Pick<CalendarProviderError, "reason" | "details">) => {
     // A grant the user withdrew is their choice, not a fault.
     logger[reason === "access_revoked" ? "warn" : "error"](
-      { ...describeGoogleError(error), userId, provider, action, reason },
+      { ...details, userId, provider, action, reason },
       "Calendar event request failed",
     );
     return new CalendarRequestError({ reason });
   };
+  const failUnreachable = (err: unknown) =>
+    fail({ reason: "unreachable", details: { err } });
 
   const credential = yield* Effect.tryPromise({
     try: async () => {
@@ -122,7 +123,7 @@ const request = Effect.fnUntraced(function* <A>({
       });
       return connection ? await loadCredential(connection.credentialId) : null;
     },
-    catch: fail,
+    catch: failUnreachable,
   });
   if (
     !credential ||
@@ -134,13 +135,12 @@ const request = Effect.fnUntraced(function* <A>({
   // Two steps, because a timeout does not stop a promise that has started: a
   // slow token refresh would go on to create an event nobody waits for.
   return yield* calendarProvider.connect({ provider, credential }).pipe(
-    Effect.mapError((error) => fail(error.cause)),
-    Effect.flatMap((service) =>
-      Effect.tryPromise({ try: () => run(service), catch: fail }),
-    ),
+    Effect.flatMap(run),
+    Effect.mapError(fail),
     Effect.timeoutOrElse({
       duration: CALENDAR_REQUEST_TIMEOUT_MS,
-      orElse: () => Effect.fail(fail(new Error("Calendar request timed out"))),
+      orElse: () =>
+        Effect.fail(failUnreachable(new Error("Calendar request timed out"))),
     }),
   );
 });

@@ -24,7 +24,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const removeEvent = vi.fn(async () => {});
+const removeEvent = vi.fn(() => Effect.void);
 
 /** Removes an event when getting a usable token takes this long. */
 async function removeAfterTokenTook(ms: number) {

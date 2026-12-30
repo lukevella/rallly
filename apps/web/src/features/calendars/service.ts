@@ -1,47 +1,18 @@
 import "server-only";
 
-import { Context, Data, Effect, Layer } from "effect";
+import { Context, Effect, Layer } from "effect";
 import { env } from "@/env";
 import { OUTLOOK_CALENDAR_SCOPES } from "@/features/calendars/constants";
-import { GoogleCalendarService } from "@/features/calendars/google/service";
-import {
-  describeGoogleError,
-  getGoogleRequestFailure,
-} from "@/features/calendars/google/utils";
-import { OutlookCalendarService } from "@/features/calendars/microsoft/service";
-import {
-  describeMicrosoftError,
-  getMicrosoftRequestFailure,
-} from "@/features/calendars/microsoft/utils";
+import { createGoogleCalendar } from "@/features/calendars/google/service";
+import { toGoogleCalendarError } from "@/features/calendars/google/utils";
+import { createOutlookCalendar } from "@/features/calendars/microsoft/service";
+import { toOutlookCalendarError } from "@/features/calendars/microsoft/utils";
 import type { CalendarService } from "@/features/calendars/types";
+import { CalendarProviderError } from "@/features/calendars/types";
 import type { CredentialsInfo } from "@/features/credentials/data";
 import { GoogleAuth } from "@/features/credentials/google/service";
 import { MicrosoftAuth } from "@/features/credentials/microsoft/service";
 import type { Database } from "@/lib/effect/db";
-
-/** A calendar provider call rejected; `cause` is the provider's error. */
-export class CalendarProviderError extends Data.TaggedError(
-  "CalendarProviderError",
-)<{ cause: unknown }> {}
-
-/** Why a provider call failed, and what may be logged of its error. */
-export function readCalendarError({
-  provider,
-  error,
-}: {
-  provider: string;
-  error: unknown;
-}) {
-  return provider === "microsoft"
-    ? {
-        reason: getMicrosoftRequestFailure(error),
-        details: describeMicrosoftError(error),
-      }
-    : {
-        reason: getGoogleRequestFailure(error),
-        details: describeGoogleError(error),
-      };
-}
 
 /** Opens a user's calendar account at its provider. */
 export class CalendarProvider extends Context.Service<
@@ -68,11 +39,9 @@ export class CalendarProvider extends Context.Service<
               const auth = yield* googleAuth
                 .signIn(credential)
                 .pipe(
-                  Effect.mapError(
-                    ({ cause }) => new CalendarProviderError({ cause }),
-                  ),
+                  Effect.mapError(({ cause }) => toGoogleCalendarError(cause)),
                 );
-              return new GoogleCalendarService({ auth });
+              return createGoogleCalendar({ auth });
             }
             case "microsoft": {
               const accessToken = yield* microsoftAuth
@@ -82,16 +51,18 @@ export class CalendarProvider extends Context.Service<
                   authority: env.MICROSOFT_TENANT_ID,
                 })
                 .pipe(
-                  Effect.mapError(
-                    ({ cause }) => new CalendarProviderError({ cause }),
-                  ),
+                  Effect.mapError(({ cause }) => toOutlookCalendarError(cause)),
                 );
-              return new OutlookCalendarService({ accessToken });
+              return createOutlookCalendar({ accessToken });
             }
-            default:
+            default: {
+              const cause = new Error(`Unsupported provider: ${provider}`);
               return yield* new CalendarProviderError({
-                cause: new Error(`Unsupported provider: ${provider}`),
+                reason: "unreachable",
+                details: { err: cause },
+                cause,
               });
+            }
           }
         }),
       });

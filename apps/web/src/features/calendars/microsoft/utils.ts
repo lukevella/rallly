@@ -3,6 +3,7 @@ import type {
   BusyTime,
   CalendarRequestFailure,
 } from "@/features/calendars/types";
+import { CalendarProviderError } from "@/features/calendars/types";
 import { wallTimeToInstant } from "@/lib/datetime/wall-time";
 import { OAuth2RequestError } from "@/lib/oauth/errors";
 
@@ -65,6 +66,14 @@ export function getMicrosoftRequestFailure(
   return status === 408 || status === 429 || status >= 500
     ? "unreachable"
     : "refused";
+}
+
+export function toOutlookCalendarError(cause: unknown) {
+  return new CalendarProviderError({
+    reason: getMicrosoftRequestFailure(cause),
+    details: describeMicrosoftError(cause),
+    cause,
+  });
 }
 
 /** The account has no Outlook mailbox, and so no calendars. */
