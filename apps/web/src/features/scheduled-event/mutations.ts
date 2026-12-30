@@ -12,7 +12,7 @@ import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
 import { toEmailConferencing } from "@/emails/conferencing";
-import { sendsParticipantEmails } from "@/emails/participants";
+import { sendsParticipantEmail } from "@/emails/participants";
 import {
   removeCalendarEntryAfterCancel,
   requestCalendarEntryRemoval,
@@ -211,7 +211,7 @@ export const sendScheduledEventInviteEmail = Effect.fn(
   if (host.banned) {
     return yield* new QueuedEmailSkipped({ reason: "Poll owner is banned" });
   }
-  if (!sendsParticipantEmails(event.space)) {
+  if (!sendsParticipantEmail("event_invite", event.space)) {
     return yield* new QueuedEmailSkipped({
       reason: "Space sends its own participant emails",
     });
@@ -389,11 +389,11 @@ export const sendScheduledEventCanceledEmails = Effect.fn(
       include: {
         invites: true,
         calendarEntry: { select: { failureReason: true } },
-        space: { select: { selfManagedParticipantEmails: true } },
+        space: { select: { tier: true, selfManagedParticipantEmails: true } },
       },
     }),
   );
-  if (!sendsParticipantEmails(event.space)) {
+  if (!sendsParticipantEmail("event_cancellation", event.space)) {
     return;
   }
 

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
+import { getSelfManagedParticipantEmails } from "@/features/space/data";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { loadUser } from "@/features/user/loaders";
 import { getSpaceWebhooks, getWebhookAccess } from "./data";
@@ -17,4 +18,9 @@ export const loadWebhookAccess = cache(async () => {
 export const loadSpaceWebhooks = cache(async () => {
   const space = await loadActiveSpace();
   return getSpaceWebhooks({ spaceId: space.id });
+});
+
+export const loadSelfManagedParticipantEmails = cache(async () => {
+  const space = await loadActiveSpace();
+  return getSelfManagedParticipantEmails({ spaceId: space.id });
 });

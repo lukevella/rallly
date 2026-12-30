@@ -7,7 +7,7 @@ import { shareUrl } from "@rallly/utils/absolute-url";
 import { generateAccessToken } from "@rallly/utils/nanoid";
 import { Cause, Clock, Data, Effect, Schedule } from "effect";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
-import { sendsParticipantEmails } from "@/emails/participants";
+import { sendsParticipantEmail } from "@/emails/participants";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { startOfUtcMonth } from "@/features/api-keys/quota/utils";
 import { resolveSpaceTier } from "@/features/billing/utils";
@@ -237,7 +237,7 @@ export const sendPollInvite = Effect.fn("pollInvite.sendPollInvite")(
 
     // Both limits guard the reputation of the address Rallly sends from, so a
     // space that delivers its own invites is held to neither.
-    const sendsEmail = sendsParticipantEmails(poll.space);
+    const sendsEmail = sendsParticipantEmail("poll_invite", poll.space);
 
     // Counted against the sender, not the poll owner, so a co-member on a
     // shared space poll spends their own quota.
@@ -703,7 +703,7 @@ export const sendPollInvites = Effect.fn("pollInvite.sendPollInvites")(
       return { ok: false, reason: "freeLimit", usage };
     }
 
-    if (sendsParticipantEmails(poll.space)) {
+    if (sendsParticipantEmail("poll_invite", poll.space)) {
       const sentToday = yield* fromPrisma(() =>
         countEmailInvitesSentToday({ userId }),
       );

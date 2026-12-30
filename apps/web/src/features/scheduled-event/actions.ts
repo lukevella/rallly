@@ -8,7 +8,7 @@ import { after } from "next/server";
 import * as z from "zod";
 import { getSpaceBranding } from "@/emails/branding";
 import { toEmailConferencing } from "@/emails/conferencing";
-import { sendsParticipantEmails } from "@/emails/participants";
+import { sendsParticipantEmail } from "@/emails/participants";
 import { parseConferencing } from "@/features/conferencing/data";
 import { getConferencingUri } from "@/features/conferencing/utils";
 import { parseLocation } from "@/features/location/data";
@@ -60,7 +60,10 @@ async function sendRsvpConfirmation({
 }) {
   const event = await getScheduledEventRsvpEmailData(eventId);
 
-  if (!event || !sendsParticipantEmails(event.space)) {
+  if (
+    !event ||
+    !sendsParticipantEmail("event_rsvp_confirmation", event.space)
+  ) {
     return;
   }
 

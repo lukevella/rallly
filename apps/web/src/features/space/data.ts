@@ -4,7 +4,6 @@ import type { SpaceMemberRole as DBSpaceMemberRole } from "@rallly/database";
 import { prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { cache } from "react";
-
 import { isBillingEnabled } from "@/features/billing/constants";
 import { getSpaceSubscription } from "@/features/billing/data";
 import { getInstancePolicy } from "@/features/instance-policy/data";
@@ -224,6 +223,19 @@ export const getOwnedSpace = cache(async (userId: string) => {
     select: { id: true },
   });
 });
+
+/** Whether the space has chosen to send its own participant emails. */
+export async function getSelfManagedParticipantEmails({
+  spaceId,
+}: {
+  spaceId: AuthorizedSpaceId;
+}) {
+  const space = await prisma.space.findUniqueOrThrow({
+    where: { id: spaceId },
+    select: { selfManagedParticipantEmails: true },
+  });
+  return space.selfManagedParticipantEmails;
+}
 
 export const listSpacesForUser = cache(async (userId: string) => {
   const result = await prisma.spaceMember.findMany({

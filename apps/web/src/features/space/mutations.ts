@@ -137,6 +137,17 @@ export const updateSpaceHideAttribution = Effect.fn(
   );
 });
 
+export const updateSpaceSelfManagedParticipantEmails = Effect.fn(
+  "space.updateSpaceSelfManagedParticipantEmails",
+)(function* ({ spaceId, enabled }: { spaceId: string; enabled: boolean }) {
+  yield* query((db) =>
+    db.space.update({
+      where: { id: spaceId },
+      data: { selfManagedParticipantEmails: enabled },
+    }),
+  );
+});
+
 export const updateSpaceShared = Effect.fn("space.updateSpaceShared")(
   function* ({ spaceId, shared }: { spaceId: string; shared: boolean }) {
     yield* query((db) =>

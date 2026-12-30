@@ -167,6 +167,7 @@
               "api-reference/webhooks",
               "api-reference/webhooks/events",
               "api-reference/webhooks/security",
+              "api-reference/webhooks/self-managed-emails",
               {
                 "group": "Guides",
                 "pages": ["api-reference/webhooks/guides/n8n"],

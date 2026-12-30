@@ -51,6 +51,7 @@ export type PayWallTrigger = {
     | "custom-branding"
     | "api-keys"
     | "webhooks"
+    | "self-managed-emails"
     | "space-members"
     | "space-collaboration"
     | "billing-settings"
