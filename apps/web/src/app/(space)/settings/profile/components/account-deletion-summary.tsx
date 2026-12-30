@@ -1,7 +1,6 @@
 import { Alert, AlertDescription } from "@rallly/ui/alert";
 import { Skeleton } from "@rallly/ui/skeleton";
 import { BarChart2Icon, CalendarIcon, InfoIcon } from "lucide-react";
-import { loadInstancePolicy } from "@/features/instance-policy/loaders";
 import { getUserUpcomingEventCount } from "@/features/scheduled-event/data";
 import { getAccountDeletionSummary } from "@/features/user/account-deletion/data";
 import { loadUser } from "@/features/user/loaders";
@@ -10,27 +9,22 @@ import { Trans } from "@/i18n/client";
 // Streamed into the delete account dialog behind Suspense so opening the
 // settings page never waits on the counts.
 export async function AccountDeletionSummary() {
-  const [user, { spacesAlwaysShared }] = await Promise.all([
-    loadUser(),
-    loadInstancePolicy(),
-  ]);
+  const user = await loadUser();
   // Composed here rather than inside the user feature so user does not
   // depend on scheduled-event (which depends on conferencing, which gates
   // its loaders on user).
-  const [
-    { activePollCount, hasActiveSubscription, hasSharedContacts },
-    upcomingEventCount,
-  ] = await Promise.all([
-    getAccountDeletionSummary({ userId: user.id, spacesAlwaysShared }),
-    getUserUpcomingEventCount({
-      userId: user.id,
-      timeZone: user.timeZone ?? "UTC",
-    }),
-  ]);
+  const [{ activePollCount, hasActiveSubscription }, upcomingEventCount] =
+    await Promise.all([
+      getAccountDeletionSummary({ userId: user.id }),
+      getUserUpcomingEventCount({
+        userId: user.id,
+        timeZone: user.timeZone ?? "UTC",
+      }),
+    ]);
 
   const hasResources = activePollCount > 0 || upcomingEventCount > 0;
 
-  if (!hasResources && !hasActiveSubscription && !hasSharedContacts) {
+  if (!hasResources && !hasActiveSubscription) {
     return null;
   }
 
@@ -59,14 +53,6 @@ export async function AccountDeletionSummary() {
             </li>
           ) : null}
         </ul>
-      ) : null}
-      {hasSharedContacts ? (
-        <p>
-          <Trans
-            i18nKey="deleteAccountSharedContactsNotice"
-            defaults="Contacts and groups you share with other members will stay in their spaces."
-          />
-        </p>
       ) : null}
       {hasActiveSubscription ? (
         <Alert>

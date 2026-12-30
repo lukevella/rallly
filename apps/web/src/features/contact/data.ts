@@ -119,24 +119,26 @@ function contactsWhere({
 /**
  * The contacts a bulk action applies to. "All" uses the list's own filter, so
  * it covers exactly what the list showed: a contact added, edited or put in
- * the group since then may never have been on it, so it is left out. So are
- * other members' contacts, when the space has started being shared since.
+ * the group since then may never have been on it, so it is left out. Nothing
+ * is selected when the list was the member's own and has since become the
+ * space's, because it no longer says which contacts were theirs.
  */
 export function selectedContactsWhere({
   scope,
-  userId,
   selection,
 }: {
   scope: ContactScope;
-  userId: string;
   selection: ContactSelection;
 }): Prisma.ContactWhereInput {
   if (selection.mode === "some") {
     return { ...contactScopeWhere(scope), id: { in: selection.ids } };
   }
+  if (scope.createdBy === undefined && !selection.shared) {
+    return { id: { in: [] } };
+  }
   return {
     ...contactsWhere({
-      scope: selection.shared ? scope : { ...scope, createdBy: userId },
+      scope,
       query: selection.query,
       groupIds: selection.groupIds,
       joinedBy: selection.asOf,

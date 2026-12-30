@@ -56,3 +56,11 @@ export function reviewContactsCsv(text: string): ContactImportReview {
 
   return review;
 }
+
+/**
+ * Who a new contact or group belongs to: the member, or in a shared space
+ * nobody.
+ */
+export function creatorInScope({ createdBy }: ContactScope) {
+  return createdBy ?? null;
+}

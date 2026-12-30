@@ -138,15 +138,22 @@ export function CollaborationSection({
               />
             </div>
           </Field>
-          {/* Contacts are the one thing that can't be fully separated again. */}
-          {pendingShared ? (
+          {/* Contacts change hands, and don't go back. */}
+          {showSaveButton ? (
             <Alert variant="warning">
               <ContactRoundIcon />
               <AlertDescription>
-                <Trans
-                  i18nKey="collaborationContactsWarning"
-                  defaults="Contacts that members saved become visible to everyone in this space. Contacts with the same email address are merged."
-                />
+                {pendingShared ? (
+                  <Trans
+                    i18nKey="collaborationOnContactsWarning"
+                    defaults="Everyone's contacts and groups become one shared list, and contacts with the same email address are merged. This can't be undone. If you turn collaboration off later, the whole list goes to the space owner."
+                  />
+                ) : (
+                  <Trans
+                    i18nKey="collaborationOffContactsWarning"
+                    defaults="All contacts and groups go to the space owner. Other members lose access to them."
+                  />
+                )}
               </AlertDescription>
             </Alert>
           ) : null}

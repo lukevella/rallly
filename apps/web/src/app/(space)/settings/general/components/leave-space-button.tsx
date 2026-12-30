@@ -70,7 +70,7 @@ function LeaveSpaceDialog({
               {shared ? (
                 <Trans
                   i18nKey="leaveSpaceDialogDescriptionShared"
-                  defaults="Are you sure you want to leave this space? The contacts and groups you created will stay in it."
+                  defaults="Are you sure you want to leave this space? Its contacts and groups will stay for the other members."
                 />
               ) : (
                 <Trans

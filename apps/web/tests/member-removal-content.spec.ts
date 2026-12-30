@@ -199,7 +199,8 @@ test.describe("Member removal", () => {
   test("reassigns everything to the admin by default when anything is active", async ({
     browser,
   }) => {
-    const owner = await createOwner({ name: "Reassign Owner" });
+    // Not shared, because contacts belong to nobody in a shared space.
+    const owner = await createOwner({ name: "Reassign Owner", shared: false });
     const member = await createMember({
       spaceId: owner.space.id,
       name: "Reassign Leaver",

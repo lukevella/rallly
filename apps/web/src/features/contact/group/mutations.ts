@@ -9,7 +9,7 @@ import { fromPrisma, transaction, txQuery } from "@/lib/effect/db";
 import { createContactScope, selectedContactsWhere } from "../data";
 import type { ContactSelection } from "../schema";
 import type { ContactMember, ContactScope } from "../types";
-import { contactScopeWhere } from "../utils";
+import { contactScopeWhere, creatorInScope } from "../utils";
 import { CONTACT_GROUP_MAX_CONTACTS } from "./constants";
 
 /**
@@ -44,6 +44,12 @@ export const withContactScope = Effect.fn("contact.withContactScope")(
     const policy = yield* fromPrisma(() => getInstancePolicy());
     return yield* transaction(
       Effect.gen(function* () {
+        // First, as when the account is deleted, so the two can't deadlock.
+        // Adding a contact would otherwise lock it last, for the foreign key.
+        yield* txQuery(
+          (tx) =>
+            tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR KEY SHARE`,
+        );
         const space = yield* lockSpaceContacts({ spaceId });
         yield* lockMembership({ spaceId, userId });
         return yield* write(
@@ -81,19 +87,15 @@ export const requireContactGroup = Effect.fn("contact.requireContactGroup")(
  * in the scope has the name.
  */
 export const insertContactGroup = Effect.fn("contact.insertContactGroup")(
-  function* ({
-    scope,
-    userId,
-    name,
-  }: {
-    scope: ContactScope;
-    userId: string;
-    name: string;
-  }) {
+  function* ({ scope, name }: { scope: ContactScope; name: string }) {
     yield* requireFreeGroupName({ scope, name });
     return yield* txQuery((tx) =>
       tx.contactGroup.create({
-        data: { spaceId: scope.spaceId, name, createdById: userId },
+        data: {
+          spaceId: scope.spaceId,
+          name,
+          createdById: creatorInScope(scope),
+        },
         select: { id: true, name: true },
       }),
     );
@@ -153,18 +155,16 @@ export const joinContactGroup = Effect.fn("contact.joinContactGroup")(
 
 const addSelectedContacts = Effect.fnUntraced(function* ({
   scope,
-  userId,
   groupId,
   selection,
 }: {
   scope: ContactScope;
-  userId: string;
   groupId: string;
   selection: ContactSelection;
 }) {
   const contacts = yield* txQuery((tx) =>
     tx.contact.findMany({
-      where: selectedContactsWhere({ scope, userId, selection }),
+      where: selectedContactsWhere({ scope, selection }),
       select: { id: true },
     }),
   );
@@ -184,13 +184,11 @@ export const createContactGroup = Effect.fn("contact.createContactGroup")(
       Effect.gen(function* () {
         const group = yield* insertContactGroup({
           scope,
-          userId: member.userId,
           name,
         });
         const count = selection
           ? yield* addSelectedContacts({
               scope,
-              userId: member.userId,
               groupId: group.id,
               selection,
             })
@@ -249,7 +247,6 @@ export const addContactsToGroup = Effect.fn("contact.addContactsToGroup")(
         yield* requireContactGroup({ scope, groupId });
         return yield* addSelectedContacts({
           scope,
-          userId: member.userId,
           groupId,
           selection,
         });
@@ -273,7 +270,6 @@ export const removeContactsFromGroup = Effect.fn(
           group: { id: groupId, ...contactScopeWhere(scope) },
           contact: selectedContactsWhere({
             scope,
-            userId: member.userId,
             selection,
           }),
         },

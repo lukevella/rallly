@@ -8,12 +8,10 @@ import {
   deleteMemberContacts,
   lockSpaceContacts,
   mergeMemberContacts,
-  splitSharedContacts,
-  unassignMemberContacts,
 } from "@/features/contact-ownership/mutations";
 import { getInstancePolicy } from "@/features/instance-policy/data";
 import { NotSpaceMemberError } from "@/features/space/member/mutations";
-import { createSpaceDTO, isSpaceShared } from "@/features/space/utils";
+import { createSpaceDTO } from "@/features/space/utils";
 import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
 import {
   deleteStoredAsset,
@@ -152,8 +150,8 @@ export const updateSpaceSelfManagedParticipantEmails = Effect.fn(
 });
 
 /**
- * Turns collaboration on or off. Members' contacts become one address book, or
- * go back to being each member's own.
+ * Turns collaboration on or off. On, members' contacts become one address book
+ * that is the space's. Off, it is the owner's without a write.
  */
 export const updateSpaceShared = Effect.fn("space.updateSpaceShared")(
   function* ({ spaceId, shared }: { spaceId: string; shared: boolean }) {
@@ -169,9 +167,9 @@ export const updateSpaceShared = Effect.fn("space.updateSpaceShared")(
             data: { shared },
           }),
         );
-        yield* shared
-          ? mergeMemberContacts({ spaceId })
-          : splitSharedContacts({ spaceId });
+        if (shared) {
+          yield* mergeMemberContacts({ spaceId });
+        }
       }),
     );
   },
@@ -229,8 +227,7 @@ export const deleteSpace = Effect.fn("space.deleteSpace")(function* ({
  * Removes the user's membership of a space and makes their most recently
  * selected remaining space the active one. The owner cannot leave (ownership
  * must be transferred first), and neither can a user with no other space.
- * The contacts and groups they created stay without a creator in a shared
- * space, and are deleted in one that isn't, where only they could see them.
+ * Their own contacts and groups are deleted; those of a shared space stay.
  * Returns the space's member count after the user has left.
  */
 export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
@@ -278,18 +275,15 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
     return yield* new LastSpaceError();
   }
 
-  const policy = yield* fromPrisma(() => getInstancePolicy());
   const now = new Date(yield* Clock.currentTimeMillis);
 
   yield* transaction(
     Effect.gen(function* () {
-      const lockedSpace = yield* lockSpaceContacts({ spaceId });
+      yield* lockSpaceContacts({ spaceId });
       yield* txQuery((tx) =>
         tx.spaceMember.delete({ where: { id: member.id } }),
       );
-      yield* isSpaceShared({ space: lockedSpace, policy })
-        ? unassignMemberContacts({ spaceId, userId })
-        : deleteMemberContacts({ spaceId, userId });
+      yield* deleteMemberContacts({ spaceId, userId });
       yield* txQuery((tx) =>
         tx.spaceMember.update({
           where: { id: nextActiveMember.id },

@@ -8,9 +8,10 @@ import { numberGroupName } from "./utils";
 // Not part of the contact feature because space needs it, and contact imports
 // space.
 //
-// While a space isn't shared, two things hold, and every function here leaves
-// them true: a member has one contact per address and one group per name, and a
-// group only has contacts of the member it belongs to.
+// Contacts and groups without a creator are the space's: everyone's while it is
+// shared, and the owner's while it isn't. A shared space has no others. In one
+// that isn't, a member has one contact per address and one group per name, and
+// a group only has contacts of the member it belongs to.
 
 /**
  * Locks a space's contacts and groups until the transaction ends. Every write
@@ -142,64 +143,6 @@ export const reassignMemberContacts = Effect.fn(
   yield* moveContacts({ spaceId, fromUserId, toUserId });
 });
 
-/**
- * Leaves a member's contacts and groups in the space without a creator. Only
- * for a shared space: in one that isn't, it would show them to the owner.
- */
-export const unassignMemberContacts = Effect.fn(
-  "contactOwnership.unassignMemberContacts",
-)(function* ({ spaceId, userId }: { spaceId: string; userId: string }) {
-  yield* lockSpaceContacts({ spaceId });
-  // Raw, because updated_at says when the name or address changed.
-  yield* txQuery(
-    (tx) => tx.$executeRaw`
-      UPDATE contacts SET created_by_id = NULL
-      WHERE space_id = ${spaceId} AND created_by_id = ${userId}
-    `,
-  );
-  yield* txQuery(
-    (tx) => tx.$executeRaw`
-      UPDATE contact_groups SET created_by_id = NULL
-      WHERE space_id = ${spaceId} AND created_by_id = ${userId}
-    `,
-  );
-});
-
-/**
- * Leaves what a user created in other people's shared spaces there without a
- * creator, for a transaction that goes on to delete the user. The database
- * deletes the rest with them.
- */
-export const unassignContactsOfDeletedUser = Effect.fn(
-  "contactOwnership.unassignContactsOfDeletedUser",
-)(function* ({
-  userId,
-  spacesAlwaysShared,
-}: {
-  userId: string;
-  /** The instance policy; importing it here would be a cycle. */
-  spacesAlwaysShared: boolean;
-}) {
-  // Every space of theirs, before the user, as when a contact is added, so the
-  // two can't deadlock. In order, so two deletions can't either.
-  const spaces = yield* txQuery(
-    (tx) => tx.$queryRaw<{ id: string; ownerId: string; shared: boolean }[]>`
-      SELECT id, owner_id AS "ownerId", shared FROM spaces
-      WHERE owner_id = ${userId}
-        OR id IN (SELECT space_id FROM space_members WHERE user_id = ${userId})
-        OR id IN (SELECT space_id FROM contacts WHERE created_by_id = ${userId})
-        OR id IN (SELECT space_id FROM contact_groups WHERE created_by_id = ${userId})
-      ORDER BY id
-      FOR NO KEY UPDATE
-    `,
-  );
-  for (const space of spaces) {
-    if (space.ownerId !== userId && (spacesAlwaysShared || space.shared)) {
-      yield* unassignMemberContacts({ spaceId: space.id, userId });
-    }
-  }
-});
-
 /** Deletes a member's contacts and groups in a space. */
 export const deleteMemberContacts = Effect.fn(
   "contactOwnership.deleteMemberContacts",
@@ -215,7 +158,8 @@ export const deleteMemberContacts = Effect.fn(
 
 /**
  * Makes one address book of the members' own, for a space that starts being
- * shared. Of the contacts with the same address the oldest stays, in the groups
+ * shared. It is the space's, so it stays when members go, and is the owner's
+ * if the space stops being shared. Of the contacts with the same address the oldest stays, in the groups
  * of all of them. Groups all stay, so none grows past its limit; one whose name
  * an older group has is numbered.
  */
@@ -277,76 +221,18 @@ export const mergeMemberContacts = Effect.fn(
       tx.contactGroup.update({ where: { id: group.id }, data: { name } }),
     );
   }
-});
 
-/**
- * Splits the shared address book into the members' own, for a space that stops
- * being shared. Contacts and groups go to who created them, or to the owner
- * when that isn't a member any more. A member whose group has someone else's
- * contact gets their own copy of it, so the group keeps everyone in it.
- */
-export const splitSharedContacts = Effect.fn(
-  "contactOwnership.splitSharedContacts",
-)(function* ({ spaceId }: { spaceId: string }) {
-  const { ownerId } = yield* lockSpaceContacts({ spaceId });
-
-  const former = yield* txQuery(
-    (tx) => tx.$queryRaw<{ userId: string | null }[]>`
-      SELECT created_by_id AS "userId" FROM (
-        SELECT created_by_id FROM contacts WHERE space_id = ${spaceId}
-        UNION
-        SELECT created_by_id FROM contact_groups WHERE space_id = ${spaceId}
-      ) creators
-      WHERE NOT EXISTS (
-        SELECT 1 FROM space_members
-        WHERE space_id = ${spaceId} AND user_id = created_by_id
-      )
-    `,
-  );
-  for (const { userId } of former) {
-    yield* moveContacts({ spaceId, fromUserId: userId, toUserId: ownerId });
-  }
-
-  // Dated now, so the original is the one kept if the space is shared again.
+  // Raw, because updated_at says when the name or address changed.
   yield* txQuery(
     (tx) => tx.$executeRaw`
-      INSERT INTO contacts
-        (id, space_id, email, name, source, created_by_id, created_at, updated_at)
-      SELECT gen_random_uuid()::text, *
-      FROM (
-        SELECT DISTINCT c.space_id, c.email, c.name, c.source, g.created_by_id,
-          now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC'
-        FROM contact_group_members m
-        JOIN contact_groups g ON g.id = m.group_id
-        JOIN contacts c ON c.id = m.contact_id
-        WHERE g.space_id = ${spaceId} AND g.created_by_id <> c.created_by_id
-      ) copies
-      ON CONFLICT DO NOTHING
+      UPDATE contacts SET created_by_id = NULL
+      WHERE space_id = ${spaceId} AND created_by_id IS NOT NULL
     `,
   );
   yield* txQuery(
     (tx) => tx.$executeRaw`
-      INSERT INTO contact_group_members (group_id, contact_id)
-      SELECT g.id, copy.id
-      FROM contact_group_members m
-      JOIN contact_groups g ON g.id = m.group_id
-      JOIN contacts c ON c.id = m.contact_id
-      JOIN contacts copy
-        ON copy.space_id = g.space_id
-        AND copy.email = c.email
-        AND copy.created_by_id = g.created_by_id
-      WHERE g.space_id = ${spaceId} AND g.created_by_id <> c.created_by_id
-      ON CONFLICT DO NOTHING
-    `,
-  );
-  yield* txQuery(
-    (tx) => tx.$executeRaw`
-      DELETE FROM contact_group_members m
-      USING contact_groups g, contacts c
-      WHERE g.id = m.group_id
-        AND c.id = m.contact_id
-        AND g.space_id = ${spaceId}
-        AND g.created_by_id <> c.created_by_id
+      UPDATE contact_groups SET created_by_id = NULL
+      WHERE space_id = ${spaceId} AND created_by_id IS NOT NULL
     `,
   );
 });

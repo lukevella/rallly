@@ -36,12 +36,11 @@ import type { ContactMember } from "@/features/contact/types";
 import {
   deleteMemberContacts,
   reassignMemberContacts,
-  unassignContactsOfDeletedUser,
 } from "@/features/contact-ownership/mutations";
 import { listInviteSuggestions } from "@/features/poll/invite/data";
 import { leaveSpace, updateSpaceShared } from "@/features/space/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
-import { Database, transaction, txQuery } from "@/lib/effect/db";
+import { Database, transaction } from "@/lib/effect/db";
 import { createUserInDb, loginWithEmail } from "./test-utils";
 
 // Whose contacts are whose in a space with several members, against the
@@ -126,19 +125,9 @@ const leave = ({ spaceId, userId }: ContactMember) =>
 
 /** What deleting an account does to the database. */
 const deleteAccount = ({ userId }: ContactMember) =>
-  run(
-    transaction(
-      Effect.gen(function* () {
-        yield* unassignContactsOfDeletedUser({
-          userId,
-          spacesAlwaysShared: false,
-        });
-        yield* txQuery((tx) => tx.user.delete({ where: { id: userId } }));
-      }),
-    ),
-  );
+  prisma.user.delete({ where: { id: userId } });
 
-/** Everything `leave` settles that a member can add at any time. */
+/** How many contacts and groups the space has. */
 const createdIn = (spaceId: string) =>
   Promise.all([
     prisma.contact.count({ where: { spaceId } }),
@@ -508,8 +497,8 @@ test.describe("turning collaboration on", () => {
     expect(await prisma.contact.count({ where: { spaceId } })).toBe(1);
   });
 
-  test("everyone selected on a private list doesn't become everyone in the space", async () => {
-    const { spaceId, ann, ben } = await createSpace();
+  test("everyone selected on a private list is nobody once it is shared", async () => {
+    const { spaceId, owner, ann, ben } = await createSpace();
     await add(ann, "anns@example.com");
     await add(ben, "bens@example.com");
     const groupId = await addGroup(ben, "Choir");
@@ -522,77 +511,103 @@ test.describe("turning collaboration on", () => {
 
     await share(spaceId, true);
 
-    expect(
-      await run(addContactsToGroup({ ...ids(ann), groupId, selection })),
-    ).toEqual({ count: 1 });
-    expect(
-      await run(
-        deleteContacts({
-          ...ids(ann),
-          selection: { ...selection, confirmedCount: 1 },
-        }),
-      ),
-    ).toEqual({ count: 1 });
-    expect((await view(ann)).people).toEqual(["bens@example.com"]);
+    // The owner too, who sees those without a creator.
+    for (const member of [owner, ann]) {
+      expect(
+        await run(addContactsToGroup({ ...ids(member), groupId, selection })),
+      ).toEqual({ count: 0 });
+      expect(
+        await run(
+          deleteContacts({
+            ...ids(member),
+            selection: { ...selection, confirmedCount: 9 },
+          }),
+        ),
+      ).toEqual({ count: 0 });
+    }
 
     // Read again, the list is everyone's.
     expect(
       await run(
         deleteContacts({
           ...ids(ann),
-          selection: { ...selection, shared: true, confirmedCount: 1 },
+          selection: { ...selection, shared: true, confirmedCount: 2 },
         }),
       ),
-    ).toEqual({ count: 1 });
+    ).toEqual({ count: 2 });
     expect((await view(ann)).people).toEqual([]);
   });
 });
 
 test.describe("turning collaboration off", () => {
-  test("gives everyone their own, and the owner what former members left", async () => {
-    const { spaceId, owner, ann, ben } = await createSpace({ shared: true });
+  test("gives everything to the owner", async () => {
+    const { spaceId, owner, ann, ben } = await createSpace();
     await add(owner, "owned@example.com");
-    const annsId = await add(ann, "anns@example.com", { name: "Ann's" });
+    const annsId = await add(ann, "anns@example.com");
+    await addGroup(ann, "Choir", [annsId]);
+    await share(spaceId, true);
     const bensId = await add(ben, "bens@example.com");
-    await addGroup(ann, "Mixed", [annsId, bensId]);
-    await addGroup(ben, "Left");
-    // Not through the app, which would have reassigned them.
-    await prisma.spaceMember.deleteMany({
-      where: { spaceId, userId: ben.userId },
-    });
+    await addGroup(ben, "Band", [annsId, bensId]);
+    const all = await view(ann);
 
     await share(spaceId, false);
 
-    expect(await view(owner)).toEqual({
-      people: ["bens@example.com", "owned@example.com"],
-      groups: { Left: [] },
+    expect(await view(owner)).toEqual(all);
+    for (const member of [ann, ben]) {
+      expect(await view(member)).toEqual({ people: [], groups: {} });
+    }
+    // The owner's list has them, so they are taken for the owner alone.
+    await expect(add(owner, "bens@example.com")).rejects.toMatchObject({
+      _tag: "ContactEmailTakenError",
     });
-    // Ann's group keeps everyone, through a copy that is hers alone.
-    expect(await view(ann)).toEqual({
-      people: ["anns@example.com", "bens@example.com"],
-      groups: { Mixed: ["anns@example.com", "bens@example.com"] },
-    });
-    await run(updateContact({ ...ids(owner), id: bensId, name: "Renamed" }));
-    expect(
-      await listContactsByEmail({
-        scope: await scopeOf(ann),
-        emails: ["bens@example.com"],
-      }),
-    ).toMatchObject([{ name: "bens@example.com" }]);
+    await add(ben, "bens@example.com", { name: "Ben's own" });
 
-    // On again, the copy goes and the original stays.
+    // On again, the older one stays.
     await share(spaceId, true);
-    expect(await view(ann)).toEqual({
-      people: ["anns@example.com", "bens@example.com", "owned@example.com"],
-      groups: {
-        Left: [],
-        Mixed: ["anns@example.com", "bens@example.com"],
-      },
-    });
+    expect(await view(ben)).toEqual(all);
     expect(
-      await getContact({ scope: await scopeOf(ann), id: bensId }),
-    ).toMatchObject({ name: "Renamed", groups: [{ name: "Mixed" }] });
+      await getContact({ scope: await scopeOf(ben), id: bensId }),
+    ).toMatchObject({ name: "bens@example.com" });
   });
+});
+
+test("the collaboration setting says what happens to contacts before it is saved", async ({
+  page,
+}) => {
+  const { spaceId, owner, ann } = await createSpace();
+  await add(ann, "anns@example.com");
+  await loginWithEmail(page, { email: owner.email });
+  await page.goto("/settings/general");
+  const toggle = page.getByRole("switch", { name: "Team collaboration" });
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  const onWarning = page.getByText("become one shared list");
+  const offWarning = page.getByText("go to the space owner.");
+
+  await toggle.click();
+  await expect(onWarning).toBeVisible();
+  // Put back, there is nothing to warn about.
+  await toggle.click();
+  await expect(onWarning).toBeHidden();
+  await toggle.click();
+  await save.last().click();
+  await expect(onWarning).toBeHidden();
+  await expect
+    .poll(async () => (await view(owner)).people)
+    .toEqual(["anns@example.com"]);
+
+  await toggle.click();
+  await expect(offWarning).toBeVisible();
+  await save.last().click();
+  await expect
+    .poll(() =>
+      prisma.space.findUnique({
+        where: { id: spaceId },
+        select: { shared: true },
+      }),
+    )
+    .toEqual({ shared: false });
+  expect((await view(owner)).people).toEqual(["anns@example.com"]);
+  expect((await view(ann)).people).toEqual([]);
 });
 
 test.describe("a member who goes", () => {
@@ -655,51 +670,37 @@ test.describe("a member who goes", () => {
     }
   });
 
-  test("leaving a shared space keeps them, without a creator", async () => {
-    const { spaceId, owner, ann, ben } = await createSpace({ shared: true });
+  test("contacts in a shared space belong to nobody and stay", async () => {
+    const { spaceId, owner, ann, ben } = await createSpace();
     const yan = await add(ann, "yan@example.com");
+    await addGroup(ann, "Choir", [yan]);
+    await share(spaceId, true);
     const zoe = await add(ben, "zoe@example.com");
-    await addGroup(ann, "Choir", [yan, zoe]);
     await addGroup(ben, "Band", [yan, zoe]);
+    expect(
+      await run(
+        importContacts({
+          ...ids(ben),
+          contacts: [
+            { email: "xia@example.com", name: "Xia" },
+            { email: "XIA@example.com", name: "Xia again" },
+          ],
+        }),
+      ),
+    ).toMatchObject({ created: 1 });
     const all = await view(owner);
+    const owned = { spaceId, createdById: { not: null } };
+    expect(await prisma.contact.count({ where: owned })).toBe(0);
+    expect(await prisma.contactGroup.count({ where: owned })).toBe(0);
 
     await leave(ben);
-
-    for (const member of [owner, ann]) {
-      expect(await view(member)).toEqual(all);
-    }
-    expect(
-      await prisma.contact.findUnique({ where: { id: zoe } }),
-    ).toMatchObject({ createdById: null });
-    // Nothing is tied to the account any more.
-    await deleteAccount(ben);
+    expect(await view(owner)).toEqual(all);
+    await deleteAccount(ann);
     expect(await view(owner)).toEqual(all);
 
-    // Off again, they are the owner's, and nobody's group loses anyone.
-    await share(spaceId, false);
-    expect(await view(owner)).toEqual({
-      people: ["yan@example.com", "zoe@example.com"],
-      groups: { Band: ["yan@example.com", "zoe@example.com"] },
-    });
-    expect(await view(ann)).toEqual({
-      people: ["yan@example.com", "zoe@example.com"],
-      groups: { Choir: ["yan@example.com", "zoe@example.com"] },
-    });
-  });
-
-  test("a contact added while leaving a shared space has no creator", async () => {
-    const { spaceId, ann } = await createSpace({ shared: true });
-    const [left] = await Promise.allSettled([
-      leave(ann),
-      ...Array.from({ length: 4 }, (_, i) => [
-        add(ann, `late-${i}@example.com`),
-        addGroup(ann, `Late ${i}`),
-      ]).flat(),
-    ]);
-    expect(left.status).toBe("fulfilled");
-    const where = { spaceId, createdById: ann.userId };
-    expect(await prisma.contact.count({ where })).toBe(0);
-    expect(await prisma.contactGroup.count({ where })).toBe(0);
+    // The owner's space goes with them.
+    await deleteAccount(owner);
+    expect(await createdIn(spaceId)).toEqual([0, 0]);
   });
 
   test("leaving a space that isn't shared deletes them", async () => {
@@ -716,7 +717,7 @@ test.describe("a member who goes", () => {
     expect(await prisma.contactGroup.count({ where: { spaceId } })).toBe(2);
   });
 
-  test("deleting the account deletes them, except in a shared space", async () => {
+  test("deleting the account deletes them", async () => {
     const { spaceId, owner, ann, ben } = await createLeaver();
     await deleteAccount(ben);
     for (const member of [owner, ann]) {
@@ -724,22 +725,6 @@ test.describe("a member who goes", () => {
     }
     expect(await prisma.contact.count({ where: { spaceId } })).toBe(2);
     expect(await prisma.contactGroup.count({ where: { spaceId } })).toBe(2);
-
-    const shared = await createSpace({ shared: true });
-    const yan = await add(shared.ann, "yan@example.com");
-    const zoe = await add(shared.ben, "zoe@example.com");
-    await addGroup(shared.ann, "Choir", [yan, zoe]);
-    await addGroup(shared.ben, "Band", [yan]);
-    const all = await view(shared.owner);
-    await deleteAccount(shared.ben);
-    expect(await view(shared.owner)).toEqual(all);
-    expect(
-      await prisma.contact.findUnique({ where: { id: zoe } }),
-    ).toMatchObject({ createdById: null });
-
-    // The owner's space goes with them, shared or not.
-    await deleteAccount(shared.owner);
-    expect(await createdIn(shared.spaceId)).toEqual([0, 0]);
   });
 
   test("no contact can be created in the space after leaving it", async () => {
@@ -776,7 +761,7 @@ test.describe("a member who goes", () => {
   });
 
   test("contacts added while the account is deleted don't deadlock with it", async () => {
-    const { spaceId, owner, ann, ben } = await createSpace({ shared: true });
+    const { spaceId, owner, ann, ben } = await createSpace();
     // A member in someone else's space, and an owner in their own.
     for (const member of [ann, ben, owner]) {
       const [deleted, ...added] = await Promise.allSettled([

@@ -1,7 +1,7 @@
 /// A person outside the space that its members invite to polls. While the space
-/// is shared, its members have one address book with one row per address. While
-/// it isn't, each member has their own, so an address can repeat across
-/// creators. The feature enforces the first; the unique index only the second.
+/// is shared, it has one address book with one row per address. While it isn't,
+/// each member has their own, so an address can repeat across creators. The
+/// feature enforces the first; the unique index only the second.
 model Contact {
   id          String  @id @default(cuid())
   spaceId     String  @map("space_id")
@@ -9,7 +9,7 @@ model Contact {
   name        String
   /// How the contact came to exist (`manual`, `import`, `response`, `api`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
   source      String
-  /// The member the contact belongs to, and the only one who sees it while the space isn't shared. Null counts as the space owner's
+  /// The member the contact is private to. Null is the space's own: always the case while the space is shared, and the owner's to see while it isn't
   createdById String? @map("created_by_id")
 
   createdAt DateTime @default(now()) @map("created_at")

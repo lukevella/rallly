@@ -35,7 +35,7 @@ describe("LeaveSpaceDialog", () => {
     expect(screen.getByText(/contacts and groups .* be deleted/)).toBeVisible();
 
     rerender(<LeaveSpaceDialog {...defaultProps} shared />);
-    expect(screen.getByText(/contacts and groups .* stay in it/)).toBeVisible();
+    expect(screen.getByText(/contacts and groups will stay/)).toBeVisible();
   });
 
   it("shows input field for space name confirmation", () => {

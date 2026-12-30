@@ -2,11 +2,12 @@ import type { AuthorizedSpaceId, SpaceContentScope } from "@/lib/tenant-scope";
 
 /**
  * Whose contacts and groups a read or write reaches. Rows without a creator
- * are the space owner's, so the scope names the owner.
+ * are everyone's in a shared space and the owner's in one that isn't, so the
+ * scope names the owner.
  */
 export type ContactScope = SpaceContentScope & { spaceOwnerId: string };
 
-/** The member whose contacts a write is to; what they create is theirs. */
+/** The member a write is by. What they create is theirs unless the space is shared. */
 export type ContactMember = { spaceId: AuthorizedSpaceId; userId: string };
 
 /** How a contact came to exist. */

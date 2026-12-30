@@ -77,7 +77,7 @@ export function LeaveSpaceDialog({
               {shared ? (
                 <Trans
                   i18nKey="leaveSpaceDescriptionShared"
-                  defaults="Remove yourself from this space. The contacts and groups you created will stay in it."
+                  defaults="Remove yourself from this space. Its contacts and groups will stay for the other members."
                 />
               ) : (
                 <Trans

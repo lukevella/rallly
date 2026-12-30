@@ -41,7 +41,8 @@ test("deletes the account immediately once the emailed code is entered", async (
               email: "zoe@example.com",
               name: "Zoe",
               source: "manual",
-              createdById: user.id,
+              // As the app saves them: nobody's in a shared space.
+              createdById: shared ? null : user.id,
             },
           },
         },
@@ -57,9 +58,6 @@ test("deletes the account immediately once the emailed code is entered", async (
   const input = dialog.getByRole("textbox", { name: "Verification code" });
   const confirm = dialog.getByRole("button", { name: "Delete account" });
 
-  await expect(
-    dialog.getByText(/Contacts and groups you share .* will stay/),
-  ).toBeVisible();
   await sendCode.click();
   const lockedCode = await getCode(user.email);
   const wrongCode = lockedCode === "000000" ? "111111" : "000000";
@@ -98,7 +96,7 @@ test("deletes the account immediately once the emailed code is entered", async (
     .poll(() => prisma.user.count({ where: { id: user.id } }))
     .toBe(0);
   expect(await prisma.space.count({ where: { ownerId: user.id } })).toBe(0);
-  // Contacts shared with others stay with them; private ones go.
+  // The shared space's contacts stay; the user's own go.
   expect(
     await prisma.contact.findMany({
       where: { spaceId: { in: [sharedSpace.id, privateSpace.id] } },

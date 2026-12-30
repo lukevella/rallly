@@ -11,7 +11,7 @@ import {
 } from "./group/mutations";
 import type { DeleteContactsInput } from "./schema";
 import type { ContactMember, ContactScope, ContactSource } from "./types";
-import { contactScopeWhere } from "./utils";
+import { contactScopeWhere, creatorInScope } from "./utils";
 
 /** The member sees no contact with this id: deleted already, or not theirs. */
 export class ContactNotFoundError extends Data.TaggedError(
@@ -39,11 +39,9 @@ type Person = { email: string; name: string; source: ContactSource };
  */
 const findOrCreateContact = Effect.fnUntraced(function* ({
   scope,
-  userId,
   person: { email, name, source },
 }: {
   scope: ContactScope;
-  userId: string;
   person: Person;
 }) {
   const existing = yield* txQuery((tx) =>
@@ -62,7 +60,7 @@ const findOrCreateContact = Effect.fnUntraced(function* ({
         email,
         name,
         source,
-        createdById: userId,
+        createdById: creatorInScope(scope),
       },
       select: { id: true },
     }),
@@ -91,7 +89,6 @@ export const createContact = Effect.fn("contact.createContact")(function* ({
       }
       const { contactId, created } = yield* findOrCreateContact({
         scope,
-        userId,
         person,
       });
       const joined = groupId
@@ -122,7 +119,6 @@ export const addPersonToContactGroup = Effect.fn(
       yield* requireContactGroup({ scope, groupId });
       const { contactId, created } = yield* findOrCreateContact({
         scope,
-        userId,
         person,
       });
       const count = yield* joinContactGroup({
@@ -150,12 +146,10 @@ export const createContactGroupWithPerson = Effect.fn(
     Effect.gen(function* () {
       const group = yield* insertContactGroup({
         scope,
-        userId,
         name: groupName,
       });
       const { contactId, created } = yield* findOrCreateContact({
         scope,
-        userId,
         person,
       });
       const count = yield* joinContactGroup({
@@ -243,7 +237,6 @@ export const deleteContacts = Effect.fn("contact.deleteContacts")(function* ({
         tx.contact.deleteMany({
           where: selectedContactsWhere({
             scope,
-            userId: member.userId,
             selection,
           }),
         }),
@@ -285,18 +278,20 @@ export const importContacts = Effect.fn("contact.importContacts")(function* ({
         tx.contact.findMany({ where: inFile, select: { email: true } }),
       );
       const known = new Set(existing.map(({ email }) => email.toLowerCase()));
+      // Not left to the unique index, which allows repeats without a creator.
+      const unknown = contacts.filter(({ email }) => {
+        const key = email.toLowerCase();
+        return !known.has(key) && known.add(key);
+      });
       const { count: created } = yield* txQuery((tx) =>
         tx.contact.createMany({
-          data: contacts
-            .filter(({ email }) => !known.has(email.toLowerCase()))
-            .map(({ email, name }) => ({
-              spaceId: scope.spaceId,
-              email,
-              name,
-              source,
-              createdById: member.userId,
-            })),
-          skipDuplicates: true,
+          data: unknown.map(({ email, name }) => ({
+            spaceId: scope.spaceId,
+            email,
+            name,
+            source,
+            createdById: creatorInScope(scope),
+          })),
         }),
       );
 
