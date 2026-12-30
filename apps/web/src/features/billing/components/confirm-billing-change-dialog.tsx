@@ -79,7 +79,7 @@ function PreviewDetails({ preview }: { preview: Preview | null }) {
         className="flex items-center justify-between rounded-lg border p-3 text-sm"
       >
         <span className="text-muted-foreground">
-          <Trans i18nKey="amountDueNow" defaults="Due now" />
+          <Trans i18nKey="amountDueNow" defaults="Due today" />
         </span>
         {preview ? (
           <span className="font-medium tabular-nums">
@@ -137,14 +137,24 @@ function PreviewDetails({ preview }: { preview: Preview | null }) {
   );
 }
 
-function BillingChangeConfirmation({
+/**
+ * The amount due for a change and the buttons that confirm it, for the end of
+ * a dialog. Remount it with a `key` when the owner picks another change.
+ */
+export function BillingChangeConfirmation({
   change,
   revision,
+  onSubmittedChange,
   onApplied,
   onClose,
 }: {
   change: BillingChange;
   revision: string;
+  /**
+   * True from when the owner confirms, false again when they must confirm a
+   * new preview. Keep this mounted and `change` as it is while true.
+   */
+  onSubmittedChange?: (isSubmitted: boolean) => void;
   onApplied: () => void;
   onClose: () => void;
 }) {
@@ -215,12 +225,14 @@ function BillingChangeConfirmation({
 
   const retry = () => {
     isSubmitted.current = false;
+    onSubmittedChange?.(false);
     setStep({ name: "loading" });
     setAttempt((current) => current + 1);
   };
 
   const confirm = async (preview: Preview) => {
     isSubmitted.current = true;
+    onSubmittedChange?.(true);
     setStep({ name: "applying", preview });
     let result: Awaited<ReturnType<typeof applyChange>>;
     try {
