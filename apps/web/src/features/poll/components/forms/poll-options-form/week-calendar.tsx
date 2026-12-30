@@ -399,23 +399,6 @@ const WeekCalendar: React.FunctionComponent<
         snapDuration={30}
         i18n={i18n}
         classNames={CLASS_NAMES}
-        renderDayHeader={({ day, isToday }) => (
-          <div className="flex flex-col items-center gap-0.5 py-0.5">
-            <span className="text-muted-foreground text-xs">
-              {formatDateTime(day, "weekdayShort", {
-                timeZone: FLOATING_TIME_ZONE,
-              })}
-            </span>
-            <span
-              className={cn(
-                "flex size-8 items-center justify-center rounded-full text-lg tabular-nums",
-                isToday && "bg-primary text-primary-foreground",
-              )}
-            >
-              {day.getUTCDate()}
-            </span>
-          </div>
-        )}
         renderTimeGutterSlot={({ time, hour, minute }) =>
           // The engine's default gutter uses date-fns with its own format
           // string, ignoring our 12h/24h preference. Render the hour label with
