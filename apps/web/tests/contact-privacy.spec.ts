@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import type { Effect as EffectType } from "effect";
@@ -178,7 +179,7 @@ async function view(member: ContactMember) {
 }
 
 const share = (spaceId: string, shared: boolean) =>
-  run(updateSpaceShared({ spaceId, shared }));
+  run(updateSpaceShared({ spaceId, shared, contactsConfirmed: true }));
 
 test.describe("collaboration off", () => {
   test("a member can't read another's contacts or groups", async () => {
@@ -571,43 +572,95 @@ test.describe("turning collaboration off", () => {
   });
 });
 
-test("the collaboration setting says what happens to contacts before it is saved", async ({
-  page,
-}) => {
-  const { spaceId, owner, ann } = await createSpace();
-  await add(ann, "anns@example.com");
-  await loginWithEmail(page, { email: owner.email });
-  await page.goto("/settings/general");
-  const toggle = page.getByRole("switch", { name: "Team collaboration" });
-  const save = page.getByRole("button", { name: "Save", exact: true });
-  const onWarning = page.getByText("become one shared list");
-  const offWarning = page.getByText("go to the space owner.");
+test.describe("the collaboration setting", () => {
+  async function openSetting(
+    page: Page,
+    member: ContactMember & { email: string },
+  ) {
+    await loginWithEmail(page, { email: member.email });
+    await page.goto("/settings/general");
+    const toggle = page.getByRole("switch", { name: "Team collaboration" });
+    return {
+      toggle,
+      dialog: page.getByRole("alertdialog"),
+      change: async () => {
+        await toggle.click();
+        await page
+          .getByRole("button", { name: "Save", exact: true })
+          .last()
+          .click();
+      },
+    };
+  }
 
-  await toggle.click();
-  await expect(onWarning).toBeVisible();
-  // Put back, there is nothing to warn about.
-  await toggle.click();
-  await expect(onWarning).toBeHidden();
-  await toggle.click();
-  await save.last().click();
-  await expect(onWarning).toBeHidden();
-  await expect
-    .poll(async () => (await view(owner)).people)
-    .toEqual(["anns@example.com"]);
+  const expectShared = (spaceId: string, shared: boolean) =>
+    expect
+      .poll(() =>
+        prisma.space.findUnique({
+          where: { id: spaceId },
+          select: { shared: true },
+        }),
+      )
+      .toEqual({ shared });
 
-  await toggle.click();
-  await expect(offWarning).toBeVisible();
-  await save.last().click();
-  await expect
-    .poll(() =>
-      prisma.space.findUnique({
-        where: { id: spaceId },
-        select: { shared: true },
-      }),
-    )
-    .toEqual({ shared: false });
-  expect((await view(owner)).people).toEqual(["anns@example.com"]);
-  expect((await view(ann)).people).toEqual([]);
+  test("asks before it shares members' contacts, and only then", async ({
+    page,
+  }) => {
+    const { spaceId, owner, ann } = await createSpace();
+    await add(ann, "anns@example.com");
+    const { toggle, dialog, change } = await openSetting(page, owner);
+
+    await change();
+    await expect(dialog).toContainText("This can't be undone.");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await expectShared(spaceId, false);
+    expect((await view(owner)).people).toEqual([]);
+
+    // Still staged, so it can be saved again.
+    await page
+      .getByRole("button", { name: "Save", exact: true })
+      .last()
+      .click();
+    await dialog.getByRole("button", { name: "Turn on collaboration" }).click();
+    await expectShared(spaceId, true);
+    expect((await view(owner)).people).toEqual(["anns@example.com"]);
+
+    // Off doesn't ask.
+    await expect(toggle).toBeChecked();
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+    await change();
+    await expectShared(spaceId, false);
+    await expect(dialog).toBeHidden();
+    expect((await view(ann)).people).toEqual([]);
+  });
+
+  test("doesn't ask when nobody has contacts", async ({ page }) => {
+    const { spaceId, owner } = await createSpace();
+    const { dialog, change } = await openSetting(page, owner);
+    await change();
+    await expectShared(spaceId, true);
+    await expect(dialog).toBeHidden();
+  });
+
+  test("asks for a group without contacts, but not an owner on their own", async () => {
+    const { spaceId, owner, ann, ben } = await createSpace();
+    const unconfirmed = () =>
+      run(
+        updateSpaceShared({ spaceId, shared: true, contactsConfirmed: false }),
+      );
+    await addGroup(ann, "Choir");
+    await expect(unconfirmed()).rejects.toMatchObject({
+      _tag: "SharingContactsUnconfirmedError",
+    });
+    await expectShared(spaceId, false);
+
+    await add(owner, "owned@example.com");
+    await leave(ann);
+    await leave(ben);
+    await unconfirmed();
+    await expectShared(spaceId, true);
+  });
 });
 
 test.describe("a member who goes", () => {

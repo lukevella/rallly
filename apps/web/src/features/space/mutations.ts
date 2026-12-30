@@ -28,6 +28,11 @@ export class SpaceOwnerCannotLeaveError extends Data.TaggedError(
   "SpaceOwnerCannotLeaveError",
 ) {}
 
+/** Sharing the space would take members' contacts from them, unconfirmed. */
+export class SharingContactsUnconfirmedError extends Data.TaggedError(
+  "SharingContactsUnconfirmedError",
+) {}
+
 /** The user has no other space to make active, so cannot leave this one. */
 export class LastSpaceError extends Data.TaggedError("LastSpaceError") {}
 
@@ -151,15 +156,43 @@ export const updateSpaceSelfManagedParticipantEmails = Effect.fn(
 
 /**
  * Turns collaboration on or off. On, members' contacts become one address book
- * that is the space's. Off, it is the owner's without a write.
+ * that is the space's, which can't be undone: with other members and any
+ * contacts or groups, it fails with `SharingContactsUnconfirmedError` unless
+ * the user has confirmed. Off, the address book is the owner's without a write.
  */
 export const updateSpaceShared = Effect.fn("space.updateSpaceShared")(
-  function* ({ spaceId, shared }: { spaceId: string; shared: boolean }) {
+  function* ({
+    spaceId,
+    shared,
+    contactsConfirmed,
+  }: {
+    spaceId: string;
+    shared: boolean;
+    contactsConfirmed: boolean;
+  }) {
     yield* transaction(
       Effect.gen(function* () {
         const space = yield* lockSpaceContacts({ spaceId });
         if (space.shared === shared) {
           return;
+        }
+        if (shared && !contactsConfirmed) {
+          const affected = yield* txQuery((tx) =>
+            tx.space.findFirst({
+              where: {
+                id: spaceId,
+                members: { some: { userId: { not: space.ownerId } } },
+                OR: [
+                  { contacts: { some: {} } },
+                  { contactGroups: { some: {} } },
+                ],
+              },
+              select: { id: true },
+            }),
+          );
+          if (affected) {
+            return yield* new SharingContactsUnconfirmedError();
+          }
         }
         yield* txQuery((tx) =>
           tx.space.update({

@@ -34,6 +34,8 @@ export const updateSpaceHideAttributionSchema = z.object({
 
 export const updateSpaceSharedSchema = z.object({
   shared: z.boolean(),
+  /** The user agreed that members' contacts become one list. */
+  contactsConfirmed: z.boolean(),
 });
 
 export const spaceImageUploadSchema = z.object({
