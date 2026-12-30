@@ -389,7 +389,8 @@ export async function hasUnassignedEvents({
 // Get upcoming events (confirmed events in the future)
 // Everything a user hosts, across spaces: the account deletion dialog warns
 // about events that would be lost, wherever they live.
-export async function getUserUpcomingEventCount({
+/** Events ahead in the spaces the user owns, whoever hosts them. */
+export async function getUpcomingEventCountInOwnSpaces({
   userId,
   timeZone,
 }: {
@@ -398,7 +399,7 @@ export async function getUserUpcomingEventCount({
 }) {
   return prisma.scheduledEvent.count({
     where: {
-      userId,
+      space: { ownerId: userId },
       ...upcomingScheduledEventWhere({ now: new Date(), timeZone }),
     },
   });

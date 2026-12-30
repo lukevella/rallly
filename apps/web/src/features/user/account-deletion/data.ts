@@ -21,7 +21,7 @@ export async function findUsersScheduledForRemoval({
   });
 }
 
-// Counts are limited to columns with a userId index. Vote and comment
+// Counts are limited to indexed columns. Vote and comment
 // counts would scan participants/comments on an unindexed user_id, so the
 // dialog mentions those without numbers.
 export async function getAccountDeletionSummary({
@@ -29,13 +29,25 @@ export async function getAccountDeletionSummary({
 }: {
   userId: string;
 }) {
-  const [activePollCount, activeSubscriptionCount] = await Promise.all([
-    prisma.poll.count({ where: { userId, deleted: false, status: "open" } }),
-    prisma.subscription.count({ where: { userId, active: true } }),
-  ]);
+  const [activePollCount, activeSubscriptionCount, otherSpaceCount] =
+    await Promise.all([
+      // Those deleted with the account: in its own spaces, or in none.
+      prisma.poll.count({
+        where: {
+          deleted: false,
+          status: "open",
+          OR: [{ space: { ownerId: userId } }, { spaceId: null, userId }],
+        },
+      }),
+      prisma.subscription.count({ where: { userId, active: true } }),
+      prisma.spaceMember.count({
+        where: { userId, space: { ownerId: { not: userId } } },
+      }),
+    ]);
 
   return {
     activePollCount,
     hasActiveSubscription: activeSubscriptionCount > 0,
+    isInOtherSpaces: otherSpaceCount > 0,
   };
 }

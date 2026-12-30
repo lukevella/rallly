@@ -43,6 +43,7 @@ import { listInviteSuggestions } from "@/features/poll/invite/data";
 import { createPoll } from "@/features/poll/mutations";
 import { leaveSpace, updateSpaceShared } from "@/features/space/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
+import { deleteUserRecord } from "@/features/user/mutations";
 import { Database, transaction } from "@/lib/effect/db";
 import { createUserInDb, loginWithEmail } from "./test-utils";
 
@@ -142,7 +143,7 @@ const eventType = ({ spaceId, userId }: ContactMember) =>
 
 /** What deleting an account does to the database. */
 const deleteAccount = ({ userId }: ContactMember) =>
-  prisma.user.delete({ where: { id: userId } });
+  run(transaction(deleteUserRecord({ userId })));
 
 /** How many contacts and groups the space has. */
 const createdIn = (spaceId: string) =>
@@ -869,6 +870,13 @@ test.describe("a member who goes", () => {
           where: { spaceId, createdById: member.userId },
         }),
       ).toBe(0);
+      // Those in the space of someone else stay. An owner's go with the space.
+      const polls = await prisma.poll.findMany({ where: { title: "Late" } });
+      expect(polls.map(({ userId }) => userId)).not.toContain(member.userId);
+      if (member === owner) {
+        expect(polls.filter((poll) => poll.spaceId === null)).toEqual([]);
+        expect(polls.filter((poll) => poll.spaceId === spaceId)).toEqual([]);
+      }
     }
   });
 

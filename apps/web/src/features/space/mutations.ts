@@ -246,15 +246,26 @@ export const updateSpaceImage = Effect.fn("space.updateSpaceImage")(function* ({
   );
 });
 
+/** Deletes a space and everything in it. */
 export const deleteSpace = Effect.fn("space.deleteSpace")(function* ({
   spaceId,
 }: {
   spaceId: string;
 }) {
-  const deletedSpace = yield* query((db) =>
-    db.space.delete({
-      where: { id: spaceId },
+  const deletedSpace = yield* transaction(
+    Effect.gen(function* () {
+      // First, so no poll can be added behind this.
+      yield* txQuery(
+        (tx) =>
+          tx.$queryRaw`SELECT id FROM spaces WHERE id = ${spaceId} FOR UPDATE`,
+      );
+      // Deleting a space only unlinks its polls.
+      yield* txQuery((tx) => tx.poll.deleteMany({ where: { spaceId } }));
+      return yield* txQuery((tx) =>
+        tx.space.delete({ where: { id: spaceId } }),
+      );
     }),
+    { timeout: 30_000 },
   );
 
   const imageKey = deletedSpace.image;
