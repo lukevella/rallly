@@ -451,7 +451,7 @@ export const useSettingsMenu = (): SettingsGroup[] => {
                       {
                         id: "self-managed-participant-emails",
                         label: t("selfManagedEmails", {
-                          defaultValue: "Self-managed participant emails",
+                          defaultValue: "Turn off participant emails",
                         }),
                       },
                     ],

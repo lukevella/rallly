@@ -4,17 +4,17 @@ icon: "envelope"
 description: "Send participant emails from your own system instead of Rallly."
 ---
 
-By default Rallly emails participants for you. When you turn on self-managed participant emails, Rallly stops emailing the participants and invitees of the space, and your system sends those emails when it receives a webhook event. Emails to the organizer and members still go out.
+By default Rallly emails participants for you. You can turn those emails off for a space and send your own. Nothing replaces them until you build it: your system has to receive webhook events and send an email for each. Emails to the organizer and members still go out.
 
 <Warning>
-  Participants rely on these emails, and Rallly does not check that you send them. If you do not handle an event, participants hear nothing.
+  This can make the experience worse for participants. Rallly does not check that you send these emails, and if you do not handle an event, participants hear nothing. Only turn them off if you understand the consequences.
 </Warning>
 
-## Turning it on
+## Turning off Rallly's emails
 
 1. [Add an endpoint](/api-reference/webhooks#adding-an-endpoint) that subscribes to every event below.
 2. Send your own email for each event, and test it.
-3. As the space owner, open **Settings → Advanced** and turn on **Self-managed participant emails**.
+3. As the space owner, open **Settings → Advanced** and turn on **Turn off participant emails**.
 
 The setting only applies while the space is on Pro. If the space leaves Pro, webhooks stop and Rallly emails participants again.
 
@@ -29,6 +29,8 @@ The setting only applies while the space is on Pro. If the space leaves Pro, web
 | Event cancellation | `poll.reopened` | Participants still expect the event to happen |
 
 See [Events](/api-reference/webhooks/events#payloads) for each payload.
+
+The setting also stops the confirmation sent to people who register on a public event page, if your space has public event pages. No webhook event is sent for a registration, so handling the events above does not replace this email.
 
 ### Event invites
 

@@ -584,7 +584,7 @@ test.describe("Webhooks settings", () => {
 });
 
 test.describe("Advanced settings", () => {
-  test("the owner turns self-managed participant emails on and off", async ({
+  test("the owner confirms turning participant emails off, and turns them back on", async ({
     page,
   }) => {
     const { space, email } = await createOwner("advanced-toggle", {
@@ -599,15 +599,31 @@ test.describe("Advanced settings", () => {
 
     await expect(
       mainContent(page).getByRole("link", {
-        name: "see which webhook events to handle",
+        name: "Learn more",
       }),
     ).toHaveAttribute("href", getSelfManagedEmailsDocsPath());
 
     const toggle = mainContent(page).getByRole("switch", {
-      name: "Self-managed participant emails",
+      name: "Turn off participant emails",
     });
     await expect(toggle).not.toBeChecked();
+
+    // Canceling leaves the emails on.
+    const dialog = page.getByRole("alertdialog");
     await toggle.click();
+    await dialog.getByRole("checkbox").click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(toggle).not.toBeChecked();
+    expect(await isSelfManaged()).toBe(false);
+
+    // The acknowledgement is asked for again each time.
+    await toggle.click();
+    const confirm = dialog.getByRole("button", { name: "Turn off emails" });
+    await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+    await expect(confirm).toBeDisabled();
+    await dialog.getByRole("checkbox").click();
+    await confirm.click();
     await expect.poll(isSelfManaged).toBe(true);
     await expect(toggle).toBeChecked();
 
@@ -625,7 +641,7 @@ test.describe("Advanced settings", () => {
     await page.goto("/settings/advanced");
 
     const toggle = mainContent(page).getByRole("switch", {
-      name: "Self-managed participant emails",
+      name: "Turn off participant emails",
     });
     await toggle.click();
     await expect(page.getByRole("dialog")).toBeVisible();
@@ -633,5 +649,35 @@ test.describe("Advanced settings", () => {
       (await prisma.space.findUniqueOrThrow({ where: { id: space.id } }))
         .selfManagedParticipantEmails,
     ).toBe(false);
+  });
+
+  test("a downgraded space can clear the saved setting", async ({ page }) => {
+    const { space, email } = await createOwner("advanced-downgraded", {
+      pro: false,
+    });
+    await prisma.space.update({
+      where: { id: space.id },
+      data: { selfManagedParticipantEmails: true },
+    });
+    await loginWithEmail(page, { email });
+    await page.goto("/settings/advanced");
+
+    const toggle = mainContent(page).getByRole("switch", {
+      name: "Turn off participant emails",
+    });
+    const inactive = mainContent(page).getByText("Not active without Pro");
+    await expect(toggle).toBeChecked();
+    await expect(inactive).toBeVisible();
+
+    await toggle.click();
+    await expect
+      .poll(
+        async () =>
+          (await prisma.space.findUniqueOrThrow({ where: { id: space.id } }))
+            .selfManagedParticipantEmails,
+      )
+      .toBe(false);
+    await expect(toggle).not.toBeChecked();
+    await expect(inactive).toHaveCount(0);
   });
 });
