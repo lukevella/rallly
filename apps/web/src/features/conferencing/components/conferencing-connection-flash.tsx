@@ -1,8 +1,9 @@
 "use client";
 
+import { posthog } from "@rallly/posthog/client";
 import { toast } from "@rallly/ui/sonner";
+import copy from "copy-to-clipboard";
 import React from "react";
-import { useCopyToClipboard } from "react-use";
 import { useTranslation } from "@/i18n/client";
 import { useFlash } from "@/lib/flash/client";
 import { OAUTH_FLASH_KEY } from "@/lib/oauth/constants";
@@ -16,7 +17,6 @@ const teamsAdminConsentPath =
 export function ConferencingConnectionFlash() {
   const { t } = useTranslation();
   const flash = useFlash(OAUTH_FLASH_KEY);
-  const [, copy] = useCopyToClipboard();
 
   React.useEffect(() => {
     if (!flash) return;
@@ -84,8 +84,24 @@ export function ConferencingConnectionFlash() {
           closeButton: true,
           action: {
             label: t("copyLink", { defaultValue: "Copy link" }),
-            onClick: () => {
-              copy(new URL(teamsAdminConsentPath, window.location.origin).href);
+            onClick: (event) => {
+              const link = new URL(
+                teamsAdminConsentPath,
+                window.location.origin,
+              );
+              if (!copy(link.href)) {
+                // Keeps this toast open, so the link can be copied again.
+                event.preventDefault();
+                toast.error(
+                  t("copyLinkFailed", {
+                    defaultValue: "Couldn't copy the link. Try again.",
+                  }),
+                );
+                return;
+              }
+              posthog?.capture("conferencing:admin_consent_link_copy", {
+                integration: "microsoft-teams",
+              });
               toast.success(t("copied", { defaultValue: "Copied" }));
             },
           },
@@ -98,7 +114,7 @@ export function ConferencingConnectionFlash() {
         }),
       );
     }
-  }, [flash, t, copy]);
+  }, [flash, t]);
 
   return null;
 }

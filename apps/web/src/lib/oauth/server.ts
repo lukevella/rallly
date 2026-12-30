@@ -11,11 +11,23 @@ import * as z from "zod";
 import { FLASH_MAX_AGE, flashCookieName } from "@/lib/flash/constants";
 import { validateRedirectUrl } from "@/lib/utils/redirect";
 import { OAUTH_FLASH_KEY } from "./constants";
-import { OAuthConnectionRefusedError } from "./errors";
+import { OAuth2RequestError, OAuthConnectionRefusedError } from "./errors";
 import { generateCodeVerifier, generateState } from "./oauth2";
 import type { CreateOAuthOptions } from "./types";
 
 const logger = createLogger("oauth");
+
+// The query string is whatever the caller made of it, so only values shaped
+// like an error code are kept.
+function readProviderError(error?: string, description?: string) {
+  return {
+    providerError: error && /^[a-z_]{1,64}$/.test(error) ? error : undefined,
+    // Microsoft's `error` is often just `access_denied`. The AADSTS number at
+    // the start of its description is what tells a cancel from a policy that
+    // needs an administrator.
+    providerErrorCode: description?.match(/^AADSTS\d{1,10}/)?.[0],
+  };
+}
 
 export function OAuthIntegration<T extends string>(
   options: CreateOAuthOptions<T>,
@@ -23,6 +35,7 @@ export function OAuthIntegration<T extends string>(
   const {
     basePath,
     getIntegration,
+    onEvent,
     cookieConfig = {
       prefix: "oauth.",
       maxAge: 600, // 10 minutes
@@ -35,9 +48,9 @@ export function OAuthIntegration<T extends string>(
   const CODE_VERIFIER = `${prefix}code-verifier`;
   const REDIRECT_TO = `${prefix}redirect-to`;
   const STATE = `${prefix}state`;
-  // Marks a browser that started an admin consent grant, so a decline, which
-  // Microsoft reports with `error` and no `admin_consent`, is told apart from
-  // a user declining an ordinary connect.
+  // Marks a browser that started an admin consent grant, so a decline that
+  // comes back with `error` alone is told apart from a user declining an
+  // ordinary connect.
   const ADMIN_CONSENT = `${prefix}admin-consent`;
 
   // Outcome travels as a one-shot flash (`lib/flash`), not a query param, so
@@ -127,6 +140,8 @@ export function OAuthIntegration<T extends string>(
         path: "/",
       });
 
+      await onEvent?.({ type: "connection_start", integrationId: id as T });
+
       return c.redirect(authorizationUrl.toString());
     } catch (error) {
       logger.error({ error }, "OAuth auth initiation failed");
@@ -189,12 +204,19 @@ export function OAuthIntegration<T extends string>(
 
   // OAuth callback endpoint
   app.get("/callback/:id", validateParams, async (c) => {
+    // Set once the id is known to name an integration, so a made up one is
+    // never reported.
+    let integrationId: T | null = null;
     try {
       const { id } = c.req.valid("param");
-      const isAdminConsentGranted =
+      // Microsoft sets `admin_consent=True` on a decline too, next to `error`,
+      // so on its own it only says which flow came back.
+      const hasAdminConsentParam =
         c.req.query("admin_consent")?.toLowerCase() === "true";
       const isAdminConsent =
-        isAdminConsentGranted || getCookie(c, ADMIN_CONSENT) === id;
+        hasAdminConsentParam || getCookie(c, ADMIN_CONSENT) === id;
+      const isAdminConsentGranted =
+        hasAdminConsentParam && !c.req.query("error");
 
       const integration = await getIntegration({
         integrationId: id as T,
@@ -205,6 +227,7 @@ export function OAuthIntegration<T extends string>(
       if (!integration || (isAdminConsent && !integration.getAdminConsentUrl)) {
         return c.json({ error: `${id} integration not configured` }, 404);
       }
+      integrationId = id as T;
 
       const code = c.req.query("code");
       const state = c.req.query("state");
@@ -213,30 +236,46 @@ export function OAuthIntegration<T extends string>(
       const storedRedirect = getCookie(c, REDIRECT_TO) || "/";
 
       const redirectTo = validateRedirectUrl(storedRedirect) || "/";
+      const isStateValid = !!state && !!storedState && state === storedState;
+      const providerError = readProviderError(
+        c.req.query("error"),
+        c.req.query("error_description"),
+      );
 
       // The return leg of an admin consent grant carries no code; the
       // administrator's own sign in was never meant to create a connection.
       if (isAdminConsent) {
         deleteCookie(c, ADMIN_CONSENT, { path: "/" });
-        if (!state || !storedState || state !== storedState) {
-          setOutcome(c, { error: "invalid_request", integrationId: id });
-        } else if (isAdminConsentGranted) {
+        if (isStateValid && isAdminConsentGranted) {
           setOutcome(c, { adminConsent: id });
+          await onEvent?.({ type: "admin_consent_complete", integrationId });
         } else {
-          setOutcome(c, { error: "admin_consent_denied", integrationId: id });
+          const reason = isStateValid
+            ? "admin_consent_denied"
+            : "invalid_request";
+          setOutcome(c, { error: reason, integrationId: id });
+          await onEvent?.({
+            type: "admin_consent_fail",
+            integrationId,
+            reason,
+            ...providerError,
+          });
         }
         return c.redirect(new URL(redirectTo, absoluteUrl()).toString());
       }
 
       // Validate OAuth callback parameters
-      if (
-        !code ||
-        !state ||
-        !storedState ||
-        state !== storedState ||
-        !codeVerifier
-      ) {
+      if (!code || !isStateValid || !codeVerifier) {
         setOutcome(c, { error: "invalid_request", integrationId: id });
+        await onEvent?.({
+          type: "connection_fail",
+          integrationId,
+          reason:
+            isStateValid && c.req.query("error")
+              ? "provider_refused"
+              : "invalid_request",
+          ...providerError,
+        });
         return c.redirect(new URL(redirectTo, absoluteUrl()).toString());
       }
 
@@ -253,6 +292,7 @@ export function OAuthIntegration<T extends string>(
       });
 
       setOutcome(c, { connected: id });
+      await onEvent?.({ type: "connection_complete", integrationId });
       return c.redirect(new URL(redirectTo, absoluteUrl()).toString());
     } catch (error) {
       const refusal =
@@ -264,10 +304,21 @@ export function OAuthIntegration<T extends string>(
       }
 
       const redirectTo = getCookie(c, REDIRECT_TO) || "/";
+      const reason = refusal ?? "connection_failed";
       setOutcome(c, {
-        error: refusal ?? "connection_failed",
+        error: reason,
         integrationId: c.req.param("id") ?? "",
       });
+      if (integrationId) {
+        await onEvent?.({
+          type: "connection_fail",
+          integrationId,
+          reason,
+          ...(error instanceof OAuth2RequestError
+            ? readProviderError(error.code, error.description)
+            : {}),
+        });
+      }
       return c.redirect(new URL(redirectTo, absoluteUrl()).toString());
     }
   });

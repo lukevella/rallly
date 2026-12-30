@@ -71,10 +71,12 @@ export class MicrosoftOAuthClient implements OAuthClient {
 
   // Tenant wide consent for organizations that do not let users consent to
   // apps themselves. Microsoft returns the admin to the callback with
-  // `admin_consent` set instead of a code.
+  // `admin_consent` set instead of a code. Microsoft does not support `common`
+  // here, because personal accounts have no administrator.
   getAdminConsentUrl(state: string): URL {
+    const tenant = this.tenant === "common" ? "organizations" : this.tenant;
     const url = new URL(
-      `https://login.microsoftonline.com/${this.tenant}/adminconsent`,
+      `https://login.microsoftonline.com/${tenant}/adminconsent`,
     );
     url.searchParams.set("client_id", this.clientId);
     url.searchParams.set("redirect_uri", this.callbackUrl);
