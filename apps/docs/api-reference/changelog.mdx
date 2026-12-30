@@ -4,6 +4,11 @@ icon: "clock-rotate-left"
 description: "Changes to the API, newest first."
 ---
 
+<Update label="2026-12-30">
+- `GET`, `POST /contacts` and `GET`, `PATCH`, `DELETE /contacts/{contactId}` manage the [contacts](/contacts/introduction) in your space. `GET /contacts` is paginated and can be filtered by `email` or `groupId`. Each contact lists the `groups` it is in.
+- New error codes: `CONTACTS_UNAVAILABLE`, when the space has several members and collaboration is off, `CONTACT_NOT_FOUND` and `CONTACT_EMAIL_TAKEN`.
+</Update>
+
 <Update label="2026-12-23">
 - Polls carry `resultsVisibility`, which says when participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. `POST /polls` accepts it too, and it defaults to `always`. With `never`, participants see only their own response, and `hideParticipants` and `disableComments` are always `true`.
 - `hideScores` is deprecated in favor of `resultsVisibility`. It still works: on `POST /polls`, `true` means `afterResponse` and `false` means `always`, and it is ignored when `resultsVisibility` is sent. In responses it is `true` for both `afterResponse` and `never`, so read `resultsVisibility` to tell them apart.

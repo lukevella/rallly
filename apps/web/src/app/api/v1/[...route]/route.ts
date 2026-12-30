@@ -47,8 +47,6 @@ import {
   toResultsVisibilityColumns,
 } from "@/features/poll/utils";
 import { getSpaceMemberByEmail } from "@/features/space/member/data";
-import type { SpaceTier } from "@/features/space/schema";
-import type { AuthorizedSpaceId } from "@/features/space/types";
 import type { SlotGeneratorInput } from "@/lib/datetime/slot-generator";
 import {
   dedupeTimeSlots,
@@ -62,7 +60,6 @@ import { flushPostHog, identifyGroup, track } from "@/lib/posthog";
 import { apiError, validationHook } from "../../middleware/api-error";
 import { spaceApiKeyAuth } from "../../middleware/api-key";
 import { toOpenApiSchema } from "../../middleware/openapi";
-import type { PollQuotaInfo } from "../../middleware/poll-quota";
 import { pollQuota } from "../../middleware/poll-quota";
 import {
   RATE_LIMIT_PER_DAY,
@@ -70,6 +67,7 @@ import {
   rateLimit,
 } from "../../middleware/rate-limit";
 import { wideEvent } from "../../middleware/wide-event";
+import { contactRoutes } from "../contacts";
 import { createPollRequestExamples } from "../examples";
 import {
   createPollInputSchema,
@@ -87,18 +85,14 @@ import {
   schedulePollInputSchema,
   schedulePollSuccessResponseSchema,
 } from "../schemas";
-
-type Env = {
-  Variables: {
-    apiAuth: {
-      spaceId: AuthorizedSpaceId;
-      spaceOwnerId: string;
-      spaceTier: SpaceTier;
-      apiKeyId: string;
-    };
-    pollQuota?: PollQuotaInfo;
-  };
-};
+import type { Env } from "../shared";
+import {
+  rateLimitExceededResponse,
+  retryAfterHeader,
+  serviceUnavailableResponse,
+  spaceNotProResponse,
+  unauthorizedResponse,
+} from "../shared";
 
 // The public URL has no `/api` prefix (https://api.rallly.co/v1/...), which
 // is also what a standalone API deployment would serve, so Hono mounts at
@@ -206,14 +200,12 @@ app.use("*", wideEvent({ service: "api-v1" }));
 
 // Every response except the public spec is scoped to an API key, so nothing
 // in between may store it.
-app.use("/polls/*", async (c, next) => {
-  await next();
-  c.res.headers.set("Cache-Control", "no-store");
-});
-app.use("/polls", async (c, next) => {
-  await next();
-  c.res.headers.set("Cache-Control", "no-store");
-});
+for (const path of ["/polls", "/polls/*", "/contacts", "/contacts/*"]) {
+  app.use(path, async (c, next) => {
+    await next();
+    c.res.headers.set("Cache-Control", "no-store");
+  });
+}
 
 app.use("*", async (c, next) => {
   if (isMaintenanceModeEnabled()) {
@@ -253,50 +245,6 @@ app.onError((error, c) => {
   );
 });
 
-const unauthorizedResponse = {
-  description:
-    "The API key is missing, invalid, expired or revoked, or its owner is banned. Includes a `WWW-Authenticate` header.",
-  headers: {
-    "WWW-Authenticate": {
-      description: "The bearer challenge, per RFC 6750.",
-      schema: { type: "string" as const },
-    },
-  },
-  content: {
-    "application/json": {
-      schema: resolver(errorResponseSchema),
-    },
-  },
-};
-
-const spaceNotProResponse = {
-  description:
-    "The space associated with the API key does not have a Pro subscription",
-  content: {
-    "application/json": {
-      schema: resolver(errorResponseSchema),
-    },
-  },
-};
-
-const retryAfterHeader = {
-  "Retry-After": {
-    description: "Seconds to wait before retrying the request.",
-    schema: { type: "integer" as const },
-  },
-};
-
-const rateLimitExceededResponse = {
-  description:
-    "Rate limit exceeded. Includes a `Retry-After` header indicating how many seconds to wait before retrying.",
-  headers: retryAfterHeader,
-  content: {
-    "application/json": {
-      schema: resolver(errorResponseSchema),
-    },
-  },
-};
-
 // Each instance serves its own spec, so the quota is described only where it
 // is enforced.
 const isPollQuotaEnabled = isFeatureEnabled("apiPollQuota");
@@ -322,17 +270,6 @@ const createPollTooManyRequestsResponse = {
   description:
     "Rate limit exceeded (`RATE_LIMIT_EXCEEDED`), or the space has used its monthly API poll quota (`POLL_QUOTA_EXCEEDED`). Both include a `Retry-After` header; for the quota it is the number of seconds until the quota resets.",
   headers: { ...retryAfterHeader, ...pollQuotaHeaders },
-  content: {
-    "application/json": {
-      schema: resolver(errorResponseSchema),
-    },
-  },
-};
-
-const serviceUnavailableResponse = {
-  description:
-    "The API is temporarily unavailable, for maintenance or because the rate limit store cannot be reached. Includes a `Retry-After` header. Maintenance responses are sent before the rate limiter runs and carry no `RateLimit-*` headers.",
-  headers: retryAfterHeader,
   content: {
     "application/json": {
       schema: resolver(errorResponseSchema),
@@ -381,7 +318,7 @@ async function buildOpenApiSpec() {
           "",
           "## Lists",
           "",
-          "List endpoints return the items in `data`. `GET /polls` is paginated: it returns a `nextCursor` beside `data`; pass it as the `cursor` query parameter to fetch the next page, and it is `null` on the last page. `GET /polls/:pollId/participants` and `GET /polls/:pollId/invites` return every item in one response.",
+          "List endpoints return the items in `data`. `GET /polls` and `GET /contacts` are paginated: they return a `nextCursor` beside `data`; pass it as the `cursor` query parameter to fetch the next page, and it is `null` on the last page. `GET /polls/:pollId/participants` and `GET /polls/:pollId/invites` return every item in one response.",
           "",
           "## Errors",
           "",
@@ -400,13 +337,16 @@ async function buildOpenApiSpec() {
           "| 400 | `UNKNOWN_PARTICIPANT` | A participant id in `notifyParticipantIds` is not a participant of the poll |",
           "| 401 | `UNAUTHORIZED` | The API key is missing, invalid, expired or revoked, or its owner is banned |",
           "| 403 | `SPACE_NOT_PRO` | The space behind the key has no Pro subscription |",
+          "| 403 | `CONTACTS_UNAVAILABLE` | The space has several members and collaboration is off, so it has no shared contacts |",
           "| 404 | `NOT_FOUND` | No route matches the method and path |",
           "| 404 | `POLL_NOT_FOUND` | The poll does not exist or belongs to another space |",
           "| 404 | `PARTICIPANT_NOT_FOUND` | The participant does not exist or belongs to another poll |",
+          "| 404 | `CONTACT_NOT_FOUND` | The contact does not exist or belongs to another space |",
           "| 409 | `POLL_NOT_OPEN` | The poll is closed, scheduled or canceled, so it takes no new invites |",
           "| 409 | `ALREADY_INVITED` | The address already has a pending invite to the poll |",
           "| 409 | `ALREADY_RESPONDED` | Someone with the address has already responded to the poll |",
           "| 409 | `POLL_ALREADY_SCHEDULED` | The poll has already been scheduled |",
+          "| 409 | `CONTACT_EMAIL_TAKEN` | Another contact in the space already has the address |",
           "| 429 | `RATE_LIMIT_EXCEEDED` | A rate limit window is exhausted |",
           "| 429 | `INVITE_LIMIT_EXCEEDED` | The space owner has sent the most invites allowed in 24 hours |",
           ...(isPollQuotaEnabled
@@ -440,11 +380,13 @@ async function buildOpenApiSpec() {
   // overwrites any content set via describeRoute, so named examples have to
   // be attached to the generated spec instead.
   // The validator emits request bodies without `required`, which OpenAPI
-  // reads as optional, though every POST rejects a missing body.
+  // reads as optional, though every POST and PATCH rejects a missing body.
   for (const path of Object.values(spec.paths)) {
-    const requestBody = path?.post?.requestBody;
-    if (requestBody && "content" in requestBody) {
-      requestBody.required = true;
+    for (const operation of [path?.post, path?.patch]) {
+      const requestBody = operation?.requestBody;
+      if (requestBody && "content" in requestBody) {
+        requestBody.required = true;
+      }
     }
   }
 
@@ -1720,6 +1662,8 @@ app.delete(
     );
   },
 );
+
+app.route("/", contactRoutes);
 
 export { app };
 

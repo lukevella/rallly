@@ -1,5 +1,9 @@
 import * as z from "zod";
 import { pollConferencingSchema } from "@/features/conferencing/schema";
+import {
+  contactEmailSchema,
+  contactNameSchema,
+} from "@/features/contact/schema";
 import { MAX_POLL_TITLE_LENGTH } from "@/features/poll/constants";
 import { resultsVisibilitySchema } from "@/features/poll/schema";
 import {
@@ -887,3 +891,96 @@ export const schedulePollSuccessResponseSchema = z
     }),
   })
   .meta({ id: "SchedulePollResponse" });
+
+const contactEmailField = contactEmailSchema.meta({
+  description:
+    "The contact's email address. Compared case insensitively and stored in lowercase, so a space has at most one contact per address.",
+  example: "alex@example.com",
+});
+
+const contactNameField = contactNameSchema.meta({
+  description: "The contact's name.",
+  example: "Alex Kim",
+});
+
+export const createContactInputSchema = z
+  .strictObject({ email: contactEmailField, name: contactNameField })
+  .meta({ id: "CreateContactInput" });
+
+export const updateContactInputSchema = z
+  .strictObject({
+    email: contactEmailField.optional(),
+    name: contactNameField.optional(),
+  })
+  .refine(({ email, name }) => email !== undefined || name !== undefined, {
+    message: "Send at least one of email and name",
+  })
+  .meta({ id: "UpdateContactInput", minProperties: 1 });
+
+export const contactSchema = z
+  .object({
+    id: z.string().meta({ example: "cm5h8x2k40003q9l4c1d2e3f4" }),
+    email: z.string().meta({ example: "alex@example.com" }),
+    name: z.string().meta({ example: "Alex Kim" }),
+    groups: z
+      .array(
+        z.object({
+          id: z.string().meta({ example: "cm5h8x2k40004q9l4g5h6j7k8" }),
+          name: z.string().meta({ example: "Committee" }),
+        }),
+      )
+      .meta({ description: "The groups the contact is in, sorted by name." }),
+    createdAt: z.iso.datetime().meta({ example: "2027-01-10T12:00:00.000Z" }),
+    updatedAt: z.iso.datetime().meta({
+      description:
+        "When the contact's name or email last changed. Joining or leaving a group does not change it.",
+      example: "2027-01-10T12:00:00.000Z",
+    }),
+  })
+  .meta({ id: "Contact" });
+
+export const contactResponseSchema = z
+  .object({ data: contactSchema })
+  .meta({ id: "ContactResponse" });
+
+export const listContactsQuerySchema = z.object({
+  email: contactEmailSchema.optional().meta({
+    description:
+      "Only return the contact with this exact address, ignoring case. URL-encode it: an unencoded `+` is read as a space.",
+    example: "alex@example.com",
+  }),
+  groupId: z.string().min(1).optional().meta({
+    description:
+      "Only return contacts in this group. An unknown group matches no one.",
+    example: "cm5h8x2k40004q9l4g5h6j7k8",
+  }),
+  cursor: z.string().optional().meta({
+    description:
+      "Cursor for pagination. Pass the `nextCursor` value from the previous response to fetch the next page.",
+    example: "cm5h8x2k40003q9l4c1d2e3f4",
+  }),
+  limit: z.coerce.number().int().min(1).max(100).default(20).meta({
+    description: "Number of contacts to return per page (1-100).",
+    example: 20,
+  }),
+});
+
+export const listContactsSuccessResponseSchema = z
+  .object({
+    data: z.array(contactSchema),
+    nextCursor: z.string().nullable().meta({
+      description:
+        "Cursor to fetch the next page. `null` when there are no more results.",
+      example: "cm5h8x2k40003q9l4c1d2e3f4",
+    }),
+  })
+  .meta({ id: "ListContactsResponse" });
+
+export const deleteContactSuccessResponseSchema = z
+  .object({
+    data: z.object({
+      id: z.string().meta({ example: "cm5h8x2k40003q9l4c1d2e3f4" }),
+      deleted: z.literal(true).meta({ example: true }),
+    }),
+  })
+  .meta({ id: "DeleteContactResponse" });
