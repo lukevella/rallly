@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   apiPollTierLimit,
+  getLimitRetainedUntil,
   getQuotaWarningLevel,
   resolveApiPollLimit,
   startOfNextUtcMonth,
@@ -74,6 +75,42 @@ describe("resolveApiPollLimit", () => {
         addonLimit: 250,
       }),
     ).toBe(250);
+  });
+});
+
+describe("getLimitRetainedUntil", () => {
+  const base = {
+    addonLimit: 250,
+    retainedLimit: 1000,
+    retainedUntil: tomorrow,
+    override: null,
+    now,
+  };
+
+  it("is the date the limit drops when the retained tier sets it", () => {
+    expect(getLimitRetainedUntil(base)).toEqual(tomorrow);
+    expect(getLimitRetainedUntil({ ...base, override: 500 })).toEqual(tomorrow);
+  });
+
+  it("is null when an override gives as much", () => {
+    expect(getLimitRetainedUntil({ ...base, override: 1000 })).toBeNull();
+  });
+
+  it("is null when the add-on gives as much", () => {
+    expect(getLimitRetainedUntil({ ...base, addonLimit: 1000 })).toBeNull();
+  });
+
+  it("is null once the retained tier has ended", () => {
+    expect(
+      getLimitRetainedUntil({ ...base, retainedUntil: yesterday }),
+    ).toBeNull();
+    expect(
+      getLimitRetainedUntil({
+        ...base,
+        retainedUntil: yesterday,
+        override: 1000,
+      }),
+    ).toBeNull();
   });
 });
 

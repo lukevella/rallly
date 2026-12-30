@@ -44,7 +44,13 @@ const largeForm: Form = {
 };
 
 function dialog(form: Form) {
-  return <ApiPollTierDialog hasAddon={form.currentTier !== null} form={form} />;
+  return (
+    <ApiPollTierDialog
+      hasAddon={form.currentTier !== null}
+      form={form}
+      revision={form.revision}
+    />
+  );
 }
 
 async function open(form: Form) {
@@ -221,6 +227,33 @@ describe("ApiPollTierDialog", () => {
     );
   });
 
+  it("keeps the payment link when a refresh cannot load the prices", async () => {
+    apply.mockResolvedValue({
+      ok: false,
+      reason: "payment_failed",
+      paymentUrl: "https://pay.test",
+    });
+    const { rerender } = await open(baseForm);
+    fireEvent.click(await pay());
+    await screen.findByRole("link", { name: "Complete payment" });
+
+    rerender(<ApiPollTierDialog hasAddon={false} form={null} revision="r1" />);
+    expect(
+      screen.getByRole("link", { name: "Complete payment" }),
+    ).toHaveAttribute("href", "https://pay.test");
+
+    // The invoice was paid, and the prices still do not load
+    rerender(<ApiPollTierDialog hasAddon form={null} revision="r2" />);
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+
+    // Closed, not only hidden until the prices load
+    rerender(dialog({ ...baseForm, currentTier: "small", revision: "r2" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change tier" })).toBeEnabled();
+  });
+
   it("disables a tier with no price in the currency and says why", async () => {
     await open({
       ...baseForm,
@@ -247,7 +280,7 @@ describe("ApiPollTierDialog", () => {
   });
 
   it("cannot open when the subscription cannot change", async () => {
-    render(<ApiPollTierDialog hasAddon={false} form={null} />);
+    render(<ApiPollTierDialog hasAddon={false} form={null} revision="r1" />);
 
     expect(
       await screen.findByRole("button", { name: "Upgrade" }),

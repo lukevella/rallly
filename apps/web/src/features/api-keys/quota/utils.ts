@@ -41,6 +41,22 @@ export function resolveApiPollLimit({
   return Math.max(INCLUDED_API_POLLS, addonLimit ?? 0, retained, override ?? 0);
 }
 
+/**
+ * When the limit drops because a retained tier ends, or null when it does not:
+ * the retained tier has ended, or the add-on or the override gives as much.
+ */
+export function getLimitRetainedUntil(
+  input: Parameters<typeof resolveApiPollLimit>[0],
+) {
+  const limitWithoutRetained = resolveApiPollLimit({
+    ...input,
+    retainedLimit: null,
+  });
+  return resolveApiPollLimit(input) > limitWithoutRetained
+    ? input.retainedUntil
+    : null;
+}
+
 export function getQuotaWarningLevel({
   count,
   limit,

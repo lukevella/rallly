@@ -276,15 +276,34 @@ function ApiPollTierForm({
 /**
  * Opens the tiers with the amount due for the selected one. Without `form`
  * the subscription cannot change, and the page says why beside the button.
+ * `revision` is that of the subscription on the page, also without `form`.
  */
 export function ApiPollTierDialog({
   hasAddon,
   form,
+  revision,
 }: {
   hasAddon: boolean;
   form: ApiPollTierFormProps | null;
+  revision: string | null;
 }) {
   const dialog = useDialog();
+  const [lastForm, setLastForm] = React.useState(form);
+  if (form && form !== lastForm) {
+    setLastForm(form);
+  }
+  // A refresh that fails to load the prices must not take the open dialog
+  // away: it can hold the only link to pay for a declined change.
+  const shownForm = form ?? (lastForm?.revision === revision ? lastForm : null);
+
+  const isOpen = dialog.dialogProps.open;
+  const { dismiss } = dialog;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: dismiss is new on every render
+  React.useEffect(() => {
+    if (isOpen && !shownForm) {
+      dismiss();
+    }
+  }, [isOpen, shownForm]);
 
   return (
     <Dialog {...dialog.dialogProps}>
@@ -305,9 +324,9 @@ export function ApiPollTierDialog({
           <Trans i18nKey="upgrade" defaults="Upgrade" />
         )}
       </DialogTrigger>
-      {form ? (
+      {shownForm ? (
         <DialogContent size="3xl" className="*:data-[slot=dialog-scroller]:p-0">
-          <ApiPollTierForm {...form} onClose={dialog.dismiss} />
+          <ApiPollTierForm {...shownForm} onClose={dialog.dismiss} />
         </DialogContent>
       ) : null}
     </Dialog>

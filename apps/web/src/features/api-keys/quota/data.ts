@@ -4,6 +4,7 @@ import { prisma } from "@rallly/database";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import {
   apiPollTierLimit,
+  getLimitRetainedUntil,
   resolveApiPollLimit,
   startOfNextUtcMonth,
   startOfUtcMonth,
@@ -54,22 +55,22 @@ async function readApiPollQuota({
     subscription?.apiPollRetainedTier ?? null,
   );
   const retainedUntil = subscription?.apiPollRetainedUntil ?? null;
+  const limitInput = {
+    addonLimit,
+    retainedLimit,
+    retainedUntil,
+    override: space?.apiPollQuotaOverride ?? null,
+    now,
+  };
 
   return {
     space,
     quota: {
-      limit: resolveApiPollLimit({
-        addonLimit,
-        retainedLimit,
-        retainedUntil,
-        override: space?.apiPollQuotaOverride ?? null,
-        now,
-      }),
+      limit: resolveApiPollLimit(limitInput),
+      limitRetainedUntil: getLimitRetainedUntil(limitInput),
       used: space?.usage[0]?.count ?? 0,
       resetAt: startOfNextUtcMonth(now),
       addonLimit,
-      retainedLimit,
-      retainedUntil,
     },
   };
 }

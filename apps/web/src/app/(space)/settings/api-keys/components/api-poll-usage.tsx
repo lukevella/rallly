@@ -91,8 +91,7 @@ export async function ApiPollUsage() {
     limit,
     resetAt,
     addonLimit,
-    retainedLimit,
-    retainedUntil,
+    limitRetainedUntil,
     currentTier,
     prices,
     canChange,
@@ -106,11 +105,6 @@ export async function ApiPollUsage() {
     used,
     limit,
   });
-  // The limit is the retained one only while that is what sets it
-  const isRetained =
-    retainedUntil !== null &&
-    retainedLimit === limit &&
-    retainedLimit > (addonLimit ?? 0);
 
   return (
     <PageSection variant="card">
@@ -133,7 +127,7 @@ export async function ApiPollUsage() {
                     limit: addonLimit,
                   })}
             </p>
-            {isRetained ? (
+            {limitRetainedUntil ? (
               <p className="text-muted-foreground">
                 <Trans
                   t={t}
@@ -143,7 +137,7 @@ export async function ApiPollUsage() {
                   defaults="Stays at {limit, number} until <date />"
                   values={{ limit }}
                   components={{
-                    date: <Time value={retainedUntil} preset="dateLong" />,
+                    date: <Time value={limitRetainedUntil} preset="dateLong" />,
                   }}
                 />
               </p>
@@ -151,6 +145,7 @@ export async function ApiPollUsage() {
           </div>
           <ApiPollTierDialog
             hasAddon={currentTier !== null}
+            revision={revision}
             form={
               canChange && prices && revision
                 ? { currentTier, prices, keptOnDowngrade, revision }
