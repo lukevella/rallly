@@ -448,7 +448,7 @@
   "finalizeCalendarPending": "Emme voineet vahvistaa, että tämä tapahtuma on Google-kalenterissasi. Tarkistamme asian uudelleen.",
   "finalizeConferencingLinkPending": "Linkki luodaan, kun suljet kyselyn.",
   "finalizeConflict": "Kalenterisi mukaan olet tuolloin varattu",
-  "finalizeConflictAllDay": "Kalenterisi mukaan olet tänä päivänä varattu",
+  "finalizeConflictAllDay": "Kalenterisi mukaan olet kyseisenä päivänä varattu",
   "finalizeConnectCalendar": "<a>Yhdistä kalenteri</a>, jotta tämä tapahtuma lisätään automaattisesti",
   "finalizeDialogNoParticipants": "Kukaan ei ole vastannut, joten kenellekään ei voi ilmoittaa.",
   "finalizeEmailAllParticipants": "Lähetä sähköpostia kaikille osallistujille",
