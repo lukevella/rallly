@@ -1,5 +1,10 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 reviews:
+  tools:
+    # CI runs Biome with the version this repo pins. CodeRabbit runs its own
+    # version, which rejects biome.json when a nursery rule is renamed.
+    biome:
+      enabled: false
   path_instructions:
     - path: "apps/web/public/locales/en/**"
       instructions: >
