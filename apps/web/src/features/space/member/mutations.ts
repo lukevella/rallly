@@ -71,8 +71,8 @@ class InviteEmailSendError extends Data.TaggedError("InviteEmailSendError")<{
 
 /**
  * Keeps a member in the space until the transaction ends, for one that creates
- * something that is deleted when they leave. Either this waits and fails with
- * `NotSpaceMemberError`, or leaving waits and deletes what was added too.
+ * something that is settled when they leave. Either this waits and fails with
+ * `NotSpaceMemberError`, or leaving waits and settles what was added too.
  */
 export const lockMembership = Effect.fn("space.member.lockMembership")(
   function* ({ spaceId, userId }: { spaceId: string; userId: string }) {

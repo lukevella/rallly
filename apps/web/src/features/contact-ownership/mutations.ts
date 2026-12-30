@@ -142,6 +142,29 @@ export const reassignMemberContacts = Effect.fn(
   yield* moveContacts({ spaceId, fromUserId, toUserId });
 });
 
+/**
+ * Leaves a member's contacts and groups in the space without a creator. Only
+ * for a shared space: in one that isn't, it would show them to the owner.
+ */
+export const unassignMemberContacts = Effect.fn(
+  "contactOwnership.unassignMemberContacts",
+)(function* ({ spaceId, userId }: { spaceId: string; userId: string }) {
+  yield* lockSpaceContacts({ spaceId });
+  // Raw, because updated_at says when the name or address changed.
+  yield* txQuery(
+    (tx) => tx.$executeRaw`
+      UPDATE contacts SET created_by_id = NULL
+      WHERE space_id = ${spaceId} AND created_by_id = ${userId}
+    `,
+  );
+  yield* txQuery(
+    (tx) => tx.$executeRaw`
+      UPDATE contact_groups SET created_by_id = NULL
+      WHERE space_id = ${spaceId} AND created_by_id = ${userId}
+    `,
+  );
+});
+
 /** Deletes a member's contacts and groups in a space. */
 export const deleteMemberContacts = Effect.fn(
   "contactOwnership.deleteMemberContacts",

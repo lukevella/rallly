@@ -9,10 +9,11 @@ import {
   lockSpaceContacts,
   mergeMemberContacts,
   splitSharedContacts,
+  unassignMemberContacts,
 } from "@/features/contact-ownership/mutations";
 import { getInstancePolicy } from "@/features/instance-policy/data";
 import { NotSpaceMemberError } from "@/features/space/member/mutations";
-import { createSpaceDTO } from "@/features/space/utils";
+import { createSpaceDTO, isSpaceShared } from "@/features/space/utils";
 import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
 import {
   deleteStoredAsset,
@@ -228,7 +229,8 @@ export const deleteSpace = Effect.fn("space.deleteSpace")(function* ({
  * Removes the user's membership of a space and makes their most recently
  * selected remaining space the active one. The owner cannot leave (ownership
  * must be transferred first), and neither can a user with no other space.
- * The contacts and groups they created in the space are deleted.
+ * The contacts and groups they created stay without a creator in a shared
+ * space, and are deleted in one that isn't, where only they could see them.
  * Returns the space's member count after the user has left.
  */
 export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
@@ -276,15 +278,18 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
     return yield* new LastSpaceError();
   }
 
+  const policy = yield* fromPrisma(() => getInstancePolicy());
   const now = new Date(yield* Clock.currentTimeMillis);
 
   yield* transaction(
     Effect.gen(function* () {
-      yield* lockSpaceContacts({ spaceId });
+      const lockedSpace = yield* lockSpaceContacts({ spaceId });
       yield* txQuery((tx) =>
         tx.spaceMember.delete({ where: { id: member.id } }),
       );
-      yield* deleteMemberContacts({ spaceId, userId });
+      yield* isSpaceShared({ space: lockedSpace, policy })
+        ? unassignMemberContacts({ spaceId, userId })
+        : deleteMemberContacts({ spaceId, userId });
       yield* txQuery((tx) =>
         tx.spaceMember.update({
           where: { id: nextActiveMember.id },

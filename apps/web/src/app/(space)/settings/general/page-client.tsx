@@ -108,6 +108,7 @@ export function GeneralSettingsPageClient() {
                         </FieldDescription>
                       </FieldContent>
                       <LeaveSpaceButton
+                        shared={space.shared}
                         spaceName={space.name}
                         spaceId={space.id}
                       />

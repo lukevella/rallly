@@ -126,6 +126,7 @@ export function SpacesList({ spaces, currentUserId }: SpacesListProps) {
       {selectedSpace && (
         <LeaveSpaceDialog
           {...leaveSpaceDialog.dialogProps}
+          shared={selectedSpace.shared}
           spaceName={selectedSpace.name}
           onConfirm={() => leave(selectedSpace.id)}
         />

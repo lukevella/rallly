@@ -123,7 +123,7 @@ async function add(
 const leave = ({ spaceId, userId }: ContactMember) =>
   run(leaveSpace({ userId, spaceId }));
 
-/** Everything `leave` deletes that a member can add at any time. */
+/** Everything `leave` settles that a member can add at any time. */
 const createdIn = (spaceId: string) =>
   Promise.all([
     prisma.contact.count({ where: { spaceId } }),
@@ -640,7 +640,54 @@ test.describe("a member who goes", () => {
     }
   });
 
-  test("leaving deletes them", async () => {
+  test("leaving a shared space keeps them, without a creator", async () => {
+    const { spaceId, owner, ann, ben } = await createSpace({ shared: true });
+    const yan = await add(ann, "yan@example.com");
+    const zoe = await add(ben, "zoe@example.com");
+    await addGroup(ann, "Choir", [yan, zoe]);
+    await addGroup(ben, "Band", [yan, zoe]);
+    const all = await view(owner);
+
+    await leave(ben);
+
+    for (const member of [owner, ann]) {
+      expect(await view(member)).toEqual(all);
+    }
+    expect(
+      await prisma.contact.findUnique({ where: { id: zoe } }),
+    ).toMatchObject({ createdById: null });
+    // Nothing is tied to the account any more.
+    await prisma.user.delete({ where: { id: ben.userId } });
+    expect(await view(owner)).toEqual(all);
+
+    // Off again, they are the owner's, and nobody's group loses anyone.
+    await share(spaceId, false);
+    expect(await view(owner)).toEqual({
+      people: ["yan@example.com", "zoe@example.com"],
+      groups: { Band: ["yan@example.com", "zoe@example.com"] },
+    });
+    expect(await view(ann)).toEqual({
+      people: ["yan@example.com", "zoe@example.com"],
+      groups: { Choir: ["yan@example.com", "zoe@example.com"] },
+    });
+  });
+
+  test("a contact added while leaving a shared space has no creator", async () => {
+    const { spaceId, ann } = await createSpace({ shared: true });
+    const [left] = await Promise.allSettled([
+      leave(ann),
+      ...Array.from({ length: 4 }, (_, i) => [
+        add(ann, `late-${i}@example.com`),
+        addGroup(ann, `Late ${i}`),
+      ]).flat(),
+    ]);
+    expect(left.status).toBe("fulfilled");
+    const where = { spaceId, createdById: ann.userId };
+    expect(await prisma.contact.count({ where })).toBe(0);
+    expect(await prisma.contactGroup.count({ where })).toBe(0);
+  });
+
+  test("leaving a space that isn't shared deletes them", async () => {
     const { spaceId, owner, ann, ben } = await createLeaver();
     await leave(ben);
 
