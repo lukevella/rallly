@@ -1,5 +1,6 @@
 import { absoluteUrl, shareUrl } from "@rallly/utils/absolute-url";
 import { Effect, Layer } from "effect";
+import type { Context } from "hono";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import {
@@ -48,6 +49,7 @@ import {
   toResultsVisibilityColumns,
 } from "@/features/poll/utils";
 import { getSpaceMemberByEmail } from "@/features/space/member/data";
+import type { AuthorizedSpaceId } from "@/features/space/types";
 import type { SlotGeneratorInput } from "@/lib/datetime/slot-generator";
 import {
   dedupeTimeSlots,
@@ -72,9 +74,11 @@ import { wideEvent } from "../../middleware/wide-event";
 import { contactRoutes } from "../contacts";
 import { createPollRequestExamples } from "../examples";
 import {
+  addPollOptionsInputSchema,
   createPollInputSchema,
   createPollInviteInputSchema,
   createPollInviteSuccessResponseSchema,
+  deletePollOptionSuccessResponseSchema,
   deletePollSuccessResponseSchema,
   errorResponseSchema,
   getPollInvitesSuccessResponseSchema,
@@ -337,19 +341,20 @@ async function buildOpenApiSpec() {
           "| 400 | `CONFERENCING_MISSING_PERMISSION` | The organizer's video call account is connected without permission to create meetings, so they need to reconnect it |",
           "| 400 | `CONFERENCING_CANNOT_HOST` | The organizer's video call account cannot host meetings |",
           "| 400 | `OPTION_NOT_FOUND` | The option is not one of the poll's options |",
-          "| 400 | `NO_OPTIONS_LEFT` | The change would remove every option of the poll |",
           "| 400 | `UNKNOWN_PARTICIPANT` | A participant id in `notifyParticipantIds` is not a participant of the poll |",
           "| 401 | `UNAUTHORIZED` | The API key is missing, invalid, expired or revoked, or its owner is banned |",
           "| 403 | `SPACE_NOT_PRO` | The space behind the key has no Pro subscription |",
           "| 403 | `CONTACTS_UNAVAILABLE` | The space has several members and collaboration is off, so it has no shared contacts |",
           "| 404 | `NOT_FOUND` | No route matches the method and path |",
           "| 404 | `POLL_NOT_FOUND` | The poll does not exist or belongs to another space |",
+          "| 404 | `OPTION_NOT_FOUND` | The option to remove is not one of the poll's options |",
           "| 404 | `PARTICIPANT_NOT_FOUND` | The participant does not exist or belongs to another poll |",
           "| 404 | `CONTACT_NOT_FOUND` | The contact does not exist or belongs to another space |",
           "| 409 | `POLL_NOT_OPEN` | The poll is closed, scheduled or canceled, so it takes no new invites |",
           "| 409 | `ALREADY_INVITED` | The address already has a pending invite to the poll |",
           "| 409 | `ALREADY_RESPONDED` | Someone with the address has already responded to the poll |",
           "| 409 | `POLL_ALREADY_SCHEDULED` | The poll has already been scheduled |",
+          "| 409 | `NO_OPTIONS_LEFT` | The option is the poll's only one, so it cannot be removed |",
           '| 409 | `TENTATIVE_VOTES_IN_USE` | `allowTentativeVotes` cannot be turned off, because a participant has answered "if need be" |',
           "| 409 | `CONTACT_EMAIL_TAKEN` | Another contact in the space already has the address |",
           "| 429 | `RATE_LIMIT_EXCEEDED` | A rate limit window is exhausted |",
@@ -1007,10 +1012,9 @@ const updatePollErrors = {
     message: "Poll not found or does not belong to this space.",
   },
   optionNotFound: {
-    status: 400,
+    status: 404,
     code: "OPTION_NOT_FOUND",
-    message:
-      "removeOptionIds contains an id that is not one of the poll's options.",
+    message: "The option is not one of the poll's options.",
   },
   tooManyOptions: {
     status: 400,
@@ -1018,9 +1022,10 @@ const updatePollErrors = {
     message: `Too many options. A poll can have at most ${MAX_POLL_OPTIONS}.`,
   },
   NO_OPTIONS: {
-    status: 400,
+    status: 409,
     code: "NO_OPTIONS_LEFT",
-    message: "A poll needs at least one option.",
+    message:
+      "This is the poll's only option, and a poll needs at least one. Add another option first.",
   },
   POLL_SCHEDULED: {
     status: 409,
@@ -1042,7 +1047,7 @@ const updatePollErrors = {
  */
 function parseAddedOptions(
   poll: { kind: PollKind; timeZone: string | null; floating: boolean },
-  options: NonNullable<z.output<typeof updatePollInputSchema>["addOptions"]>,
+  options: z.output<typeof addPollOptionsInputSchema>["options"],
 ) {
   const parsed: { startTime: Date; duration: number }[] = [];
   for (const [index, option] of options.entries()) {
@@ -1050,7 +1055,7 @@ function parseAddedOptions(
       if (poll.kind !== "date") {
         return {
           ok: false as const,
-          message: `addOptions.${index}: This is a time poll. Send \`startTime\` and \`duration\`.`,
+          message: `options.${index}: This is a time poll. Send \`startTime\` and \`duration\`.`,
         };
       }
       parsed.push({
@@ -1062,13 +1067,13 @@ function parseAddedOptions(
     if (poll.kind !== "time") {
       return {
         ok: false as const,
-        message: `addOptions.${index}: This is a date poll. Send \`date\`.`,
+        message: `options.${index}: This is a date poll. Send \`date\`.`,
       };
     }
     if (poll.floating && hasTzOffset(option.startTime)) {
       return {
         ok: false as const,
-        message: `addOptions.${index}.startTime: The poll's times have no time zone. Send the time without an offset.`,
+        message: `options.${index}.startTime: The poll's times have no time zone. Send the time without an offset.`,
       };
     }
     parsed.push(
@@ -1082,6 +1087,79 @@ function parseAddedOptions(
   return { ok: true as const, options: parsed };
 }
 
+type PollEditRefusal = keyof typeof updatePollErrors;
+
+function refusePollEdit(c: Context<Env>, reason: PollEditRefusal) {
+  const { code, message, status } = updatePollErrors[reason];
+  return c.json(apiError(code, message), status);
+}
+
+/** Saves an edit to a poll of the key's space and reads the poll back. */
+async function editPoll({
+  spaceId,
+  input,
+  optionsToAdd = [],
+}: {
+  spaceId: AuthorizedSpaceId;
+  input: Parameters<typeof updatePoll>[0]["input"];
+  optionsToAdd?: { startTime: Date; duration: number }[];
+}) {
+  const refused = (reason: PollEditRefusal) => ({ ok: false as const, reason });
+
+  const result = await runEffect(
+    updatePoll({
+      // API keys are space credentials, not a person, so the actor is unknown.
+      userId: null,
+      input,
+      space: { id: spaceId, optionsToAdd },
+    }).pipe(
+      Effect.map((saved) => {
+        if (!saved) {
+          return "notFound" as const;
+        }
+        return saved.ok ? ("updated" as const) : saved.error.code;
+      }),
+      Effect.catchTags({
+        PollOptionNotFoundError: () =>
+          Effect.succeed("optionNotFound" as const),
+        TooManyPollOptionsError: () =>
+          Effect.succeed("tooManyOptions" as const),
+      }),
+    ),
+  );
+
+  if (
+    result === "TIME_ZONE_REQUIRED" ||
+    result === "TIME_ZONE_LOCKED_BY_VOTES"
+  ) {
+    // Only an edit of the entry zone is refused with these.
+    throw new Error(`Unexpected poll update refusal: ${result}`);
+  }
+  if (result !== "updated") {
+    return refused(result);
+  }
+
+  const poll = await getPollWithOptions({ pollId: input.pollId, spaceId });
+  if (!poll) {
+    // Someone deleted it since.
+    return refused("notFound");
+  }
+
+  identifyGroup({
+    groupType: "poll",
+    groupKey: poll.id,
+    properties: {
+      name: poll.title,
+      status: poll.status,
+      option_count: poll.options.length,
+      has_location: !!poll.location,
+      has_description: !!poll.description,
+    },
+  });
+
+  return { ok: true as const, poll };
+}
+
 app.patch(
   "/polls/:pollId",
   spaceApiKeyAuth,
@@ -1090,22 +1168,9 @@ app.patch(
     tags: ["Polls"],
     summary: "Update a poll",
     description: [
-      "Changes a poll's details, settings or options and responds with the whole poll, exactly as `GET /polls/:pollId` returns it. The poll must belong to the space associated with the API key. A field you leave out keeps its value; `null` clears `description`, `location`, `conferencing` or `displayTimeZone`. The request applies as a whole or not at all.",
+      "Changes a poll's details and settings and responds with the whole poll, exactly as `GET /polls/:pollId` returns it. The poll must belong to the space associated with the API key. A field you leave out keeps its value; `null` clears `description`, `location`, `conferencing` or `displayTimeZone`. The request applies as a whole or not at all.",
       "",
-      "A poll can be changed until it is scheduled; after that the request fails with `POLL_ALREADY_SCHEDULED`. A poll's `kind`, `timeZone` and `organizer` cannot be changed.",
-      "",
-      "## Options",
-      "",
-      "`addOptions` adds options and `removeOptionIds` removes them; every other option keeps its id and votes. **Removing an option deletes the votes on it.** To move an option, remove it and add the new one in the same request. A poll keeps at least one option and has at most 100.",
-      "",
-      "```json",
-      "{",
-      '  "addOptions": [{ "startTime": "2027-03-03T14:00:00", "duration": 60 }],',
-      '  "removeOptionIds": ["cm5h8x2k40000q9l4f7e2d3an"]',
-      "}",
-      "```",
-      "",
-      "A poll that closed by itself because every option had passed opens again when you add an option in the future. A poll the organizer closed stays closed.",
+      "A poll can be changed until it is scheduled; after that the request fails with `POLL_ALREADY_SCHEDULED`. A poll's `kind`, `timeZone` and `organizer` cannot be changed. To change its options, use `POST /polls/:pollId/options` and `DELETE /polls/:pollId/options/:optionId`.",
       "",
       "Participants are not notified. A change sends the `poll.updated` webhook.",
     ].join("\n"),
@@ -1121,7 +1186,7 @@ app.patch(
       },
       400: {
         description:
-          "Invalid request body (`VALIDATION_ERROR`), an option to remove that is not on the poll (`OPTION_NOT_FOUND`), no options left (`NO_OPTIONS_LEFT`), too many options (`TOO_MANY_OPTIONS`), a video call provider that is not available or not connected (`CONFERENCING_UNAVAILABLE`, `CONFERENCING_NOT_CONNECTED`), or content flagged by moderation (`INAPPROPRIATE_CONTENT`)",
+          "Invalid request body (`VALIDATION_ERROR`), a video call provider that is not available or not connected (`CONFERENCING_UNAVAILABLE`, `CONFERENCING_NOT_CONNECTED`), or content flagged by moderation (`INAPPROPRIATE_CONTENT`)",
         content: {
           "application/json": {
             schema: resolver(errorResponseSchema),
@@ -1157,17 +1222,12 @@ app.patch(
     const { spaceId, spaceOwnerId } = c.get("apiAuth");
     const input = c.req.valid("json");
 
-    const refuse = (reason: keyof typeof updatePollErrors) => {
-      const error = updatePollErrors[reason];
-      return c.json(apiError(error.code, error.message), error.status);
-    };
-
     const current = await getPollWithOptions({ pollId, spaceId });
     if (!current) {
-      return refuse("notFound");
+      return refusePollEdit(c, "notFound");
     }
     if (current.status === "scheduled") {
-      return refuse("POLL_SCHEDULED");
+      return refusePollEdit(c, "POLL_SCHEDULED");
     }
 
     if (
@@ -1183,11 +1243,6 @@ app.patch(
       );
     }
 
-    const added = parseAddedOptions(current, input.addOptions ?? []);
-    if (!added.ok) {
-      return c.json(apiError("VALIDATION_ERROR", added.message), 400);
-    }
-
     const { conferencing } = input;
     const refusal =
       // An unchanged provider still saves after the organizer disconnects it.
@@ -1201,70 +1256,26 @@ app.patch(
       return c.json(refusal, 400);
     }
 
-    const result = await runEffect(
-      updatePoll({
-        // API keys are space credentials, not a person, so the actor is
-        // unknown.
-        userId: null,
-        input: {
-          pollId,
-          title: input.title,
-          description: input.description,
-          location: input.location,
-          conferencing,
-          displayTimeZone: input.displayTimeZone,
-          requireParticipantEmail: input.requireEmail,
-          hideParticipants: input.hideParticipants,
-          resultsVisibility: input.resultsVisibility,
-          disableComments: input.disableComments,
-          allowTentativeVotes: input.allowTentativeVotes,
-          optionsToDelete: input.removeOptionIds,
-        },
-        space: { id: spaceId, optionsToAdd: added.options },
-      }).pipe(
-        Effect.map((saved) => {
-          if (!saved) {
-            return "notFound" as const;
-          }
-          return saved.ok ? ("updated" as const) : saved.error.code;
-        }),
-        Effect.catchTags({
-          PollOptionNotFoundError: () =>
-            Effect.succeed("optionNotFound" as const),
-          TooManyPollOptionsError: () =>
-            Effect.succeed("tooManyOptions" as const),
-        }),
-      ),
-    );
-
-    if (
-      result === "TIME_ZONE_REQUIRED" ||
-      result === "TIME_ZONE_LOCKED_BY_VOTES"
-    ) {
-      // Only an edit of the entry zone is refused with these.
-      throw new Error(`Unexpected poll update refusal: ${result}`);
-    }
-    if (result !== "updated") {
-      return refuse(result);
-    }
-
-    const poll = await getPollWithOptions({ pollId, spaceId });
-    if (!poll) {
-      // Someone deleted it since.
-      return refuse("notFound");
-    }
-
-    identifyGroup({
-      groupType: "poll",
-      groupKey: pollId,
-      properties: {
-        name: poll.title,
-        status: poll.status,
-        option_count: poll.options.length,
-        has_location: !!poll.location,
-        has_description: !!poll.description,
+    const result = await editPoll({
+      spaceId,
+      input: {
+        pollId,
+        title: input.title,
+        description: input.description,
+        location: input.location,
+        conferencing,
+        displayTimeZone: input.displayTimeZone,
+        requireParticipantEmail: input.requireEmail,
+        hideParticipants: input.hideParticipants,
+        resultsVisibility: input.resultsVisibility,
+        disableComments: input.disableComments,
+        allowTentativeVotes: input.allowTentativeVotes,
       },
     });
+    if (!result.ok) {
+      return refusePollEdit(c, result.reason);
+    }
+
     track(
       { id: spaceOwnerId, isGuest: false },
       {
@@ -1275,7 +1286,194 @@ app.patch(
     );
     after(() => flushPostHog());
 
-    return c.json(pollResponseSchema.parse(toPollResponseBody(poll)));
+    return c.json(pollResponseSchema.parse(toPollResponseBody(result.poll)));
+  },
+);
+
+app.post(
+  "/polls/:pollId/options",
+  spaceApiKeyAuth,
+  rateLimit,
+  describeRoute({
+    tags: ["Polls"],
+    summary: "Add options to a poll",
+    description: [
+      "Adds one or more options to a poll and responds with `201 Created` and the whole poll, exactly as `GET /polls/:pollId` returns it. The poll must belong to the space associated with the API key. Either every option is added or none.",
+      "",
+      "The options a poll already has keep their ids and votes, and an option it already has is skipped. A poll has at most 100 options; a request that would exceed that fails with `TOO_MANY_OPTIONS`. Options can be added until the poll is scheduled.",
+      "",
+      "A poll that closed by itself because every option had passed opens again when you add an option in the future. A poll the organizer closed stays closed.",
+      "",
+      "Participants are not notified. A change sends the `poll.updated` webhook.",
+    ].join("\n"),
+    security: [{ bearerAuth: [] }],
+    responses: {
+      201: {
+        description: "Options added",
+        content: {
+          "application/json": {
+            schema: resolver(pollResponseSchema),
+          },
+        },
+      },
+      400: {
+        description:
+          "Invalid request body, or options that don't fit the poll's `kind` (`VALIDATION_ERROR`), or too many options (`TOO_MANY_OPTIONS`)",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      401: unauthorizedResponse,
+      403: spaceNotProResponse,
+      404: {
+        description: "Poll not found",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      409: {
+        description: "The poll has been scheduled (`POLL_ALREADY_SCHEDULED`)",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      429: rateLimitExceededResponse,
+      503: serviceUnavailableResponse,
+    },
+  }),
+  validator("json", addPollOptionsInputSchema, validationHook),
+  async (c) => {
+    const { pollId } = c.req.param();
+    const { spaceId, spaceOwnerId } = c.get("apiAuth");
+    const input = c.req.valid("json");
+
+    const current = await getPollWithOptions({ pollId, spaceId });
+    if (!current) {
+      return refusePollEdit(c, "notFound");
+    }
+    if (current.status === "scheduled") {
+      return refusePollEdit(c, "POLL_SCHEDULED");
+    }
+
+    const added = parseAddedOptions(current, input.options);
+    if (!added.ok) {
+      return c.json(apiError("VALIDATION_ERROR", added.message), 400);
+    }
+
+    const result = await editPoll({
+      spaceId,
+      input: { pollId },
+      optionsToAdd: added.options,
+    });
+    if (!result.ok) {
+      return refusePollEdit(c, result.reason);
+    }
+
+    track(
+      { id: spaceOwnerId, isGuest: false },
+      {
+        event: "api:poll_options_add",
+        properties: { count: input.options.length },
+        groups: { poll: pollId, space: spaceId },
+      },
+    );
+    after(() => flushPostHog());
+
+    return c.json(
+      pollResponseSchema.parse(toPollResponseBody(result.poll)),
+      201,
+    );
+  },
+);
+
+app.delete(
+  "/polls/:pollId/options/:optionId",
+  spaceApiKeyAuth,
+  rateLimit,
+  describeRoute({
+    tags: ["Polls"],
+    summary: "Remove an option from a poll",
+    description: [
+      "Removes one option from a poll. **The votes on the option are deleted too.** The poll must belong to the space associated with the API key. Every other option keeps its id and votes.",
+      "",
+      "To move an option, add the new one with `POST /polls/:pollId/options`, then remove the old one. A poll keeps at least one option, so removing the only one fails with `NO_OPTIONS_LEFT`. Options can be removed until the poll is scheduled.",
+      "",
+      "Participants are not notified. The `poll.updated` webhook is sent.",
+    ].join("\n"),
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: {
+        description: "Option removed",
+        content: {
+          "application/json": {
+            schema: resolver(deletePollOptionSuccessResponseSchema),
+          },
+        },
+      },
+      401: unauthorizedResponse,
+      403: spaceNotProResponse,
+      404: {
+        description:
+          "Poll not found (`POLL_NOT_FOUND`), or the option is not on the poll (`OPTION_NOT_FOUND`)",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      409: {
+        description:
+          "The poll has been scheduled (`POLL_ALREADY_SCHEDULED`), or the option is its only one (`NO_OPTIONS_LEFT`)",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      429: rateLimitExceededResponse,
+      503: serviceUnavailableResponse,
+    },
+  }),
+  async (c) => {
+    const { pollId, optionId } = c.req.param();
+    const { spaceId, spaceOwnerId } = c.get("apiAuth");
+
+    const current = await getPollWithOptions({ pollId, spaceId });
+    if (!current) {
+      return refusePollEdit(c, "notFound");
+    }
+    if (current.status === "scheduled") {
+      return refusePollEdit(c, "POLL_SCHEDULED");
+    }
+
+    const result = await editPoll({
+      spaceId,
+      input: { pollId, optionsToDelete: [optionId] },
+    });
+    if (!result.ok) {
+      return refusePollEdit(c, result.reason);
+    }
+
+    track(
+      { id: spaceOwnerId, isGuest: false },
+      {
+        event: "api:poll_option_delete",
+        groups: { poll: pollId, space: spaceId },
+      },
+    );
+    after(() => flushPostHog());
+
+    return c.json(
+      deletePollOptionSuccessResponseSchema.parse({
+        data: { id: optionId, deleted: true },
+      }),
+    );
   },
 );
 

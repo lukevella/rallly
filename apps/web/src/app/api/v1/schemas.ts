@@ -445,7 +445,15 @@ export const updatePollInputSchema = z
         'Allow participants to answer "if need be" as well as yes and no. Cannot be turned off once a participant has answered "if need be".',
       example: true,
     }),
-    addOptions: z
+  })
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: "Send at least one field to change",
+  })
+  .meta({ id: "UpdatePollInput", minProperties: 1 });
+
+export const addPollOptionsInputSchema = z
+  .strictObject({
+    options: z
       .array(
         z.union([dateOptionInputSchema, addedTimeOptionInputSchema], {
           error:
@@ -453,25 +461,13 @@ export const updatePollInputSchema = z
         }),
       )
       .min(1)
-      .optional()
       .meta({
         description:
-          "Options to add, in the shape of the poll's `kind`. Options the poll already has are skipped, and keep their votes.",
-      }),
-    removeOptionIds: z
-      .array(z.string().min(1))
-      .min(1)
-      .optional()
-      .meta({
-        description:
-          "Ids of options to remove. **The votes on these options are deleted too.**",
-        example: ["cm5h8x2k40000q9l4f7e2d3an"],
+          "Options to add, in the shape of the poll's `kind`. An option the poll already has is skipped.",
+        example: [{ startTime: "2027-03-03T14:00:00", duration: 60 }],
       }),
   })
-  .refine((data) => Object.values(data).some((value) => value !== undefined), {
-    message: "Send at least one field to change",
-  })
-  .meta({ id: "UpdatePollInput", minProperties: 1 });
+  .meta({ id: "AddPollOptionsInput" });
 
 export const errorResponseSchema = z
   .object({
@@ -498,6 +494,15 @@ export const deletePollSuccessResponseSchema = z
     }),
   })
   .meta({ id: "DeletePollResponse" });
+
+export const deletePollOptionSuccessResponseSchema = z
+  .object({
+    data: z.object({
+      id: z.string().meta({ example: "cm5h8x2k40000q9l4f7e2d3an" }),
+      deleted: z.literal(true).meta({ example: true }),
+    }),
+  })
+  .meta({ id: "DeletePollOptionResponse" });
 
 export const pollStatusSchema = z
   .enum(["open", "closed", "scheduled", "canceled"])

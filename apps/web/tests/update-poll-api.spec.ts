@@ -9,8 +9,8 @@ import { Database } from "@/lib/effect/db";
 import { createUserInDb, upgradeSpaceToPro } from "./test-utils";
 
 // The public API cannot be reached here (its rate limiter fails closed
-// without a KV store), so the edit its PATCH endpoint makes is exercised
-// directly against the database.
+// without a KV store), so the edits its endpoints make are exercised directly
+// against the database.
 
 const runId = Date.now().toString(36);
 const createdUserIds: string[] = [];

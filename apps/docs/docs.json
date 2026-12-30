@@ -143,6 +143,8 @@
               "GET /v1/polls/{pollId}",
               "PATCH /v1/polls/{pollId}",
               "DELETE /v1/polls/{pollId}",
+              "POST /v1/polls/{pollId}/options",
+              "DELETE /v1/polls/{pollId}/options/{optionId}",
               "GET /v1/polls/{pollId}/results",
               "GET /v1/polls/{pollId}/participants",
               "GET /v1/polls/{pollId}/participants/{participantId}",
