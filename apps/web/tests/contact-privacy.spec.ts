@@ -36,7 +36,6 @@ import type { ContactMember } from "@/features/contact/types";
 import {
   deleteMemberContacts,
   reassignMemberContacts,
-  releaseUserContacts,
 } from "@/features/contact-ownership/mutations";
 import { listInviteSuggestions } from "@/features/poll/invite/data";
 import { leaveSpace, updateSpaceShared } from "@/features/space/mutations";
@@ -447,10 +446,11 @@ test.describe("turning collaboration on", () => {
   test("a contact added while it is turned on is merged or refused", async () => {
     const { ann, ben, spaceId } = await createSpace();
     await add(ann, "zoe@example.com");
-    await Promise.allSettled([
+    const [sharing] = await Promise.allSettled([
       share(spaceId, true),
       add(ben, "zoe@example.com"),
     ]);
+    expect(sharing.status).toBe("fulfilled");
     expect(await prisma.contact.count({ where: { spaceId } })).toBe(1);
   });
 });
@@ -562,18 +562,15 @@ test.describe("a member who goes", () => {
     }
   });
 
-  test("leaving gives them to the owner", async () => {
-    const left = await createLeaver();
-    await run(leaveSpace({ userId: left.ben.userId, spaceId: left.spaceId }));
-    expect(await view(left.owner)).toEqual(combined);
-  });
-
-  test("deleting the account deletes those only they could see", async () => {
+  test("leaving deletes them", async () => {
     const { spaceId, owner, ann, ben } = await createLeaver();
     await run(
-      releaseUserContacts({ userId: ben.userId, spacesAlwaysShared: false }),
+      leaveSpace({
+        user: { id: ben.userId, name: "Ben", email: "ben@example.com" },
+        spaceId,
+        timeZone: "UTC",
+      }),
     );
-    await prisma.user.delete({ where: { id: ben.userId } });
 
     for (const member of [owner, ann]) {
       expect(await view(member)).toEqual({
@@ -585,26 +582,47 @@ test.describe("a member who goes", () => {
     expect(await prisma.contactGroup.count({ where: { spaceId } })).toBe(2);
   });
 
-  test("deleting the account leaves a shared space's contacts", async () => {
-    const { spaceId, owner, ann, ben } = await createSpace({ shared: true });
-    const zoe = await add(ben, "zoe@example.com");
-    await addGroup(ben, "Choir", [zoe]);
-    await run(
-      releaseUserContacts({ userId: ben.userId, spacesAlwaysShared: false }),
-    );
+  test("deleting the account deletes them, shared or not", async () => {
+    const { spaceId, owner, ann, ben } = await createLeaver();
     await prisma.user.delete({ where: { id: ben.userId } });
-
     for (const member of [owner, ann]) {
-      expect(await view(member)).toEqual({
-        people: ["zoe@example.com"],
-        groups: { Choir: ["zoe@example.com"] },
-      });
+      expect((await view(member)).people).toEqual(["zoe@example.com"]);
     }
+    expect(await prisma.contact.count({ where: { spaceId } })).toBe(2);
+    expect(await prisma.contactGroup.count({ where: { spaceId } })).toBe(2);
+
+    const shared = await createSpace({ shared: true });
+    const yan = await add(shared.ann, "yan@example.com");
+    const zoe = await add(shared.ben, "zoe@example.com");
+    await addGroup(shared.ann, "Choir", [yan, zoe]);
+    await addGroup(shared.ben, "Band", [yan]);
+    await prisma.user.delete({ where: { id: shared.ben.userId } });
+    expect(await view(shared.owner)).toEqual({
+      people: ["yan@example.com"],
+      groups: { Choir: ["yan@example.com"] },
+    });
+  });
+
+  test("leaving twice at the same time succeeds once", async () => {
+    const { spaceId, ben } = await createLeaver();
+    const results = await Promise.allSettled(
+      [1, 2].map(() =>
+        run(
+          leaveSpace({
+            user: { id: ben.userId, name: "Ben", email: "ben@example.com" },
+            spaceId,
+            timeZone: "UTC",
+          }),
+        ),
+      ),
+    );
+    expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(
+      1,
+    );
     expect(
-      await prisma.contact.findFirst({
-        where: { spaceId },
-        select: { createdById: true },
+      await prisma.spaceMember.count({
+        where: { spaceId, userId: ben.userId },
       }),
-    ).toEqual({ createdById: owner.userId });
+    ).toBe(0);
   });
 });

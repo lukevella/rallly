@@ -1,12 +1,12 @@
 import "server-only";
 
 import { Effect } from "effect";
-import { query, transaction, txQuery } from "@/lib/effect/db";
+import { txQuery } from "@/lib/effect/db";
 import { numberGroupName } from "./utils";
 
 // Moves contacts and groups between members as spaces and memberships change.
-// Not part of the contact feature because space and user need it, and contact
-// imports space.
+// Not part of the contact feature because space needs it, and contact imports
+// space.
 //
 // While a space isn't shared, two things hold, and every function here leaves
 // them true: a member has one contact per address and one group per name, and a
@@ -153,52 +153,6 @@ export const deleteMemberContacts = Effect.fn(
   yield* txQuery((tx) =>
     tx.contact.deleteMany({ where: { spaceId, createdById: userId } }),
   );
-});
-
-/**
- * Settles a user's contacts and groups in other people's spaces, before the
- * account is deleted. Those only the user could see are deleted with it. In a
- * shared space they are the team's list, so they stay, as the owner's. The
- * user's own spaces are deleted with everything in them.
- */
-export const releaseUserContacts = Effect.fn(
-  "contactOwnership.releaseUserContacts",
-)(function* ({
-  userId,
-  spacesAlwaysShared,
-}: {
-  userId: string;
-  /** From the instance policy, which this feature can't import. */
-  spacesAlwaysShared: boolean;
-}) {
-  const spaces = yield* query((db) =>
-    db.space.findMany({
-      where: {
-        ownerId: { not: userId },
-        OR: [
-          { contacts: { some: { createdById: userId } } },
-          { contactGroups: { some: { createdById: userId } } },
-        ],
-      },
-      select: { id: true },
-    }),
-  );
-  for (const { id: spaceId } of spaces) {
-    yield* transaction(
-      Effect.gen(function* () {
-        const { ownerId, shared } = yield* lockSpaceContacts({ spaceId });
-        // The rule of `isSpaceShared`, which can't be imported: space imports
-        // this feature.
-        yield* spacesAlwaysShared || shared
-          ? reassignMemberContacts({
-              spaceId,
-              fromUserId: userId,
-              toUserId: ownerId,
-            })
-          : deleteMemberContacts({ spaceId, userId });
-      }),
-    );
-  }
 });
 
 /**

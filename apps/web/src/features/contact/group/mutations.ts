@@ -263,3 +263,24 @@ export const removeContactsFromGroup = Effect.fn(
   );
   return { count };
 });
+
+/** Takes whoever has an address out of a group. They stay a contact. */
+export const removePersonFromContactGroup = Effect.fn(
+  "contact.removePersonFromContactGroup",
+)(function* ({
+  groupId,
+  email,
+  ...member
+}: ContactMember & { groupId: string; email: string }) {
+  const { count } = yield* withContactScope(member, (scope) =>
+    txQuery((tx) =>
+      tx.contactGroupMember.deleteMany({
+        where: {
+          group: { id: groupId, ...contactScopeWhere(scope) },
+          contact: { email, ...contactScopeWhere(scope) },
+        },
+      }),
+    ),
+  );
+  return { count };
+});

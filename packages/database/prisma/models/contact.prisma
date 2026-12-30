@@ -16,7 +16,7 @@ model Contact {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   space     Space                @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  createdBy User?                @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy User?                @relation(fields: [createdById], references: [id], onDelete: Cascade)
   groups    ContactGroupMember[]
 
   @@unique([spaceId, email, createdById])
@@ -35,7 +35,7 @@ model ContactGroup {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   space     Space                @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  createdBy User?                @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy User?                @relation(fields: [createdById], references: [id], onDelete: Cascade)
   members   ContactGroupMember[]
 
   @@unique([spaceId, name, createdById])

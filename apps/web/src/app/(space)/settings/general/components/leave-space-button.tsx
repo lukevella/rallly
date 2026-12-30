@@ -67,7 +67,7 @@ function LeaveSpaceDialog({
             <DialogDescription>
               <Trans
                 i18nKey="leaveSpaceDialogDescription"
-                defaults="Are you sure you want to leave this space? Your contacts and groups in it go to the space owner."
+                defaults="You will lose access to this space. Everything you created in it, including polls, events and contacts, will be deleted. Attendees of upcoming events will be told they are canceled. You can't undo this."
               />
             </DialogDescription>
           </DialogHeader>

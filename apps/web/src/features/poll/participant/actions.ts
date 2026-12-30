@@ -12,11 +12,7 @@ import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
 import { sendsParticipantEmail } from "@/emails/participants";
 import { env } from "@/env";
 import { resolveSpaceTier } from "@/features/billing/utils";
-import {
-  createContactScope,
-  listContactsByEmail,
-} from "@/features/contact/data";
-import { removeContactsFromGroup } from "@/features/contact/group/mutations";
+import { removePersonFromContactGroup } from "@/features/contact/group/mutations";
 import {
   addPersonToContactGroup,
   createContact,
@@ -606,7 +602,6 @@ async function resolveParticipantContact({
   return {
     ok: true,
     spaceId: space.id,
-    scope: createContactScope({ space, userId }),
     pollId: participant.pollId,
     email: email.data,
     // Responses older than the limit on names can have a longer one.
@@ -740,16 +735,12 @@ export const removeParticipantFromContactGroupAction = authActionClient
       return person;
     }
 
-    const contacts = await listContactsByEmail({
-      scope: person.scope,
-      emails: [person.email],
-    });
     const { count } = await runEffect(
-      removeContactsFromGroup({
+      removePersonFromContactGroup({
         spaceId: person.spaceId,
         userId: ctx.user.id,
         groupId: parsedInput.groupId,
-        selection: { mode: "some", ids: contacts.map(({ id }) => id) },
+        email: person.email,
       }),
     );
     refresh();

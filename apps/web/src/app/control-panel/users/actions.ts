@@ -9,7 +9,6 @@ import {
   deleteStripeCustomer,
 } from "@/features/billing/mutations";
 import { StripeClient } from "@/features/billing/service";
-import { getInstancePolicy } from "@/features/instance-policy/data";
 import { banUserForAbuse } from "@/features/moderation/mutations";
 import { getUser, getUserDeletionDetails } from "@/features/user/data";
 import { hardDeleteUser } from "@/features/user/mutations";
@@ -64,8 +63,7 @@ export const deleteUserAction = adminActionClient
 
     await deletePostHogPerson({ distinctId: userId });
 
-    const { spacesAlwaysShared } = await getInstancePolicy();
-    await runEffect(hardDeleteUser({ userId, spacesAlwaysShared }));
+    await runEffect(hardDeleteUser({ userId }));
 
     refresh();
 

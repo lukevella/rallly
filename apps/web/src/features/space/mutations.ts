@@ -2,15 +2,20 @@ import "server-only";
 
 import type { SpaceTier, SpaceType } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
+import { updateTag } from "next/cache";
 import { after } from "next/server";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import {
   lockSpaceContacts,
   mergeMemberContacts,
-  reassignMemberContacts,
   splitSharedContacts,
 } from "@/features/contact-ownership/mutations";
 import { getInstancePolicy } from "@/features/instance-policy/data";
+import { scheduledEventTag } from "@/features/scheduled-event/constants";
+import {
+  deleteMemberContent,
+  sendCancellations,
+} from "@/features/space/member/mutations";
 import { createSpaceDTO } from "@/features/space/utils";
 import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
 import {
@@ -232,16 +237,21 @@ export const deleteSpace = Effect.fn("space.deleteSpace")(function* ({
  * Removes the user's membership of a space and makes their most recently
  * selected remaining space the active one. The owner cannot leave (ownership
  * must be transferred first), and neither can a user with no other space.
- * Their contacts and groups go to the owner.
+ * Everything they created in the space is deleted, and attendees of events
+ * still ahead are told they are canceled.
  * Returns the space's member count after the user has left.
  */
 export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
-  userId,
+  user,
   spaceId,
+  timeZone,
 }: {
-  userId: string;
+  user: { id: string; name: string; email: string };
   spaceId: string;
+  /** Decides which all-day events are still ahead. */
+  timeZone: string;
 }) {
+  const userId = user.id;
   const space = yield* query((db) =>
     db.space.findUnique({
       where: { id: spaceId },
@@ -282,24 +292,39 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
 
   const now = new Date(yield* Clock.currentTimeMillis);
 
-  yield* transaction(
+  const { contentIds, canceledEventIds } = yield* transaction(
     Effect.gen(function* () {
-      yield* reassignMemberContacts({
-        spaceId,
-        fromUserId: userId,
-        toUserId: space.ownerId,
-      });
+      yield* lockSpaceContacts({ spaceId });
       yield* txQuery((tx) =>
         tx.spaceMember.delete({ where: { id: member.id } }),
       );
+      const deleted = yield* deleteMemberContent({
+        spaceId,
+        userId,
+        actorId: userId,
+        now,
+        timeZone,
+      });
       yield* txQuery((tx) =>
         tx.spaceMember.update({
           where: { id: nextActiveMember.id },
           data: { lastSelectedAt: now },
         }),
       );
+      return deleted;
     }),
   );
+
+  yield* sendCancellations({
+    canceledEventIds,
+    // Only these: the calendar file is refused with any other field.
+    organizer: { name: user.name, email: user.email },
+  });
+  yield* Effect.sync(() => {
+    for (const eventId of contentIds.eventIds) {
+      updateTag(scheduledEventTag(eventId));
+    }
+  });
 
   const memberCount = yield* query((db) =>
     db.spaceMember.count({ where: { spaceId } }),

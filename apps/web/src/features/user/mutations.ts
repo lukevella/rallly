@@ -2,7 +2,6 @@ import "server-only";
 
 import type { Prisma } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
-import { releaseUserContacts } from "@/features/contact-ownership/mutations";
 import { isOwnAvatarKey } from "@/features/user/utils";
 import { SESSION_TTL_SECONDS } from "@/lib/auth-config";
 import { fromAuthAdapter } from "@/lib/effect/auth-adapter";
@@ -112,13 +111,7 @@ export const unbanUser = Effect.fn("user.unbanUser")(function* ({
 // rethrows it exactly as the Promise version threw it and the user row stays
 // for the caller to retry.
 export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
-  function* ({
-    userId,
-    spacesAlwaysShared,
-  }: {
-    userId: string;
-    spacesAlwaysShared: boolean;
-  }) {
+  function* ({ userId }: { userId: string }) {
     yield* fromAuthAdapter((adapter) => adapter.deleteUserSessions(userId));
 
     // The avatar lives in object storage, outside the cascade. Only an object
@@ -138,9 +131,6 @@ export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
         catch: (cause) => new AvatarDeleteError({ cause }),
       });
     }
-
-    // Not a cascade, because those a shared space's members use stay in it.
-    yield* releaseUserContacts({ userId, spacesAlwaysShared });
 
     // Cascades cover content the user owns. Everything on other people's polls
     // and events (participants, votes, invites, activity log) is that record's
@@ -230,6 +220,8 @@ export const deleteOrphanedAnonymousUsers = Effect.fn(
     calendarConnections: { none: {} },
     conferencingConnections: { none: {} },
     credentials: { none: {} },
+    createdContacts: { none: {} },
+    createdContactGroups: { none: {} },
   } satisfies Prisma.UserWhereInput;
 
   let deleted = 0;

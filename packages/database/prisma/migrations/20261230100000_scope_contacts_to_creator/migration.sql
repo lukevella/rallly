@@ -23,6 +23,18 @@ WHERE "spaces"."id" = "contacts"."space_id"
       AND "space_members"."user_id" = "contacts"."created_by_id"
   );
 
+-- In a space that isn't shared, a group only has contacts of the member it
+-- belongs to. Every group is the owner's here, so the contacts in one are too.
+UPDATE "contacts"
+SET "created_by_id" = "spaces"."owner_id"
+FROM "spaces"
+WHERE "spaces"."id" = "contacts"."space_id"
+  AND NOT "spaces"."shared"
+  AND EXISTS (
+    SELECT 1 FROM "contact_group_members"
+    WHERE "contact_group_members"."contact_id" = "contacts"."id"
+  );
+
 -- DropIndex
 DROP INDEX "contact_groups_space_id_name_key";
 
@@ -39,4 +51,11 @@ CREATE UNIQUE INDEX "contact_groups_space_id_name_created_by_id_key" ON "contact
 CREATE UNIQUE INDEX "contacts_space_id_email_created_by_id_key" ON "contacts"("space_id", "email", "created_by_id");
 
 -- AddForeignKey
-ALTER TABLE "contact_groups" ADD CONSTRAINT "contact_groups_created_by_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "contact_groups" ADD CONSTRAINT "contact_groups_created_by_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Contacts are deleted with the account, like the polls it created.
+-- DropForeignKey
+ALTER TABLE "contacts" DROP CONSTRAINT "contacts_created_by_id_fkey";
+
+-- AddForeignKey
+ALTER TABLE "contacts" ADD CONSTRAINT "contacts_created_by_id_fkey" FOREIGN KEY ("created_by_id") REFERENCES "users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
