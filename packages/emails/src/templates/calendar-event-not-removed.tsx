@@ -21,7 +21,7 @@ export type CalendarEventNotRemovedEmailProps = {
   locale?: string;
   chrome: EmailChrome;
   title: string;
-  /** The event in Google Calendar. */
+  /** The event in the host's calendar. */
   eventUrl: string;
   /** Whether the host chose to tell the guests about the cancellation. */
   notifyGuests: boolean;
@@ -36,7 +36,7 @@ async function CalendarEventNotRemovedEmail({
 }: CalendarEventNotRemovedEmailProps) {
   const { t, i18n } = await createEmailI18n(locale);
   const heading = t("calendarEventNotRemoved_heading", {
-    defaultValue: "Delete this event from Google Calendar",
+    defaultValue: "Delete this event from your calendar",
   });
   return (
     <Html>
@@ -57,7 +57,7 @@ async function CalendarEventNotRemovedEmail({
               i18n={i18n}
               ns="emails"
               i18nKey="calendarEventNotRemoved_content"
-              defaults="<b>{title}</b> was canceled, but {appName} couldn't remove it from your Google Calendar. It is still in your calendar and in the calendars of any guests Google invited."
+              defaults="<b>{title}</b> was canceled, but {appName} couldn't remove it from your calendar. It is still there, and in the calendars of any guests who were invited."
               values={{ title, appName: chrome.appName }}
               components={{ b: <Strong /> }}
             />
@@ -66,7 +66,7 @@ async function CalendarEventNotRemovedEmail({
             {notifyGuests
               ? t("calendarEventNotRemoved_deleteAndNotify", {
                   defaultValue:
-                    "Open the event and delete it. Google asks if you want to tell the guests that it is canceled.",
+                    "Open the event and delete it. If your calendar asks, choose to tell the guests that it is canceled.",
                 })
               : t("calendarEventNotRemoved_delete", {
                   defaultValue: "Open the event and delete it.",
@@ -74,7 +74,7 @@ async function CalendarEventNotRemovedEmail({
           </Text>
           <Button href={eventUrl} color={chrome.primaryColor}>
             {t("calendarEventNotRemoved_button", {
-              defaultValue: "Open in Google Calendar",
+              defaultValue: "Open in your calendar",
             })}
           </Button>
           <Hr style={{ margin: "16px 0" }} />
@@ -107,7 +107,7 @@ export async function sendCalendarEventNotRemovedEmail({
   return sendRenderedEmail({
     to,
     subject: t("calendarEventNotRemoved_subject", {
-      defaultValue: "Delete {title} from Google Calendar",
+      defaultValue: "Delete {title} from your calendar",
       title: props.title,
     }),
     element: (

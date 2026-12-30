@@ -6,6 +6,7 @@ import {
   isMissingMailboxError,
   MicrosoftGraphError,
   toBusyTimes,
+  toGraphEvent,
 } from "./utils";
 
 const graphError = (status: number, code?: string) =>
@@ -92,5 +93,27 @@ describe("toBusyTimes", () => {
         },
       ]),
     ).toEqual([]);
+  });
+});
+
+it("gives an all-day event midnights in one time zone, as Microsoft requires", () => {
+  expect(
+    toGraphEvent({
+      id: "abc123",
+      title: "Offsite",
+      description: undefined,
+      location: undefined,
+      start: new Date("2026-07-01T00:00:00Z"),
+      end: new Date("2026-07-03T00:00:00Z"),
+      allDay: true,
+      timeZone: null,
+      guests: [],
+      showGuestList: true,
+    }),
+  ).toMatchObject({
+    isAllDay: true,
+    start: { dateTime: "2026-07-01T00:00:00", timeZone: "UTC" },
+    end: { dateTime: "2026-07-03T00:00:00", timeZone: "UTC" },
+    hideAttendees: false,
   });
 });

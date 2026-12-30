@@ -91,11 +91,6 @@ async function CalendarSections() {
     );
   }
 
-  // Events can't be created in Outlook, so it gives nothing to pick from.
-  const offersDefaultCalendar =
-    access.calendarEvents &&
-    connections.some(({ provider }) => provider === "google");
-
   return (
     <>
       <PageSection variant="card">
@@ -113,7 +108,7 @@ async function CalendarSections() {
           />
         </PageSectionContent>
       </PageSection>
-      {offersDefaultCalendar ? (
+      {access.calendarEvents ? (
         <PageSection variant="card">
           <PageSectionHeader className={rowHeaderClassName}>
             <div className="min-w-0">

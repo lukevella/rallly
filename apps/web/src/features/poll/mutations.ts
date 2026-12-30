@@ -2119,8 +2119,8 @@ export const closeManagedPoll = Effect.fn("poll.closeManagedPoll")(function* ({
 
 /**
  * Reopens a closed or scheduled poll. A scheduled poll's event is canceled
- * and, when `notifyParticipants` is set, its attendees are emailed. The
- * caller proves admin access to the poll; `user` is the member reopening it.
+ * and its attendees are emailed. The caller proves admin access to the poll;
+ * `user` is the member reopening it.
  * `eventId` is the event the member saw, left out for a closed poll: another
  * admin may have booked or reopened the poll since.
  */
@@ -2128,12 +2128,10 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
   pollId,
   eventId,
   user,
-  notifyParticipants,
 }: {
   pollId: string;
   eventId?: string | null;
   user: { id: string; name: string; email: string };
-  notifyParticipants: boolean;
 }) {
   const { refusal, reopened, canceledEventId, organizer } = yield* transaction(
     Effect.gen(function* () {
@@ -2227,7 +2225,6 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
           canceledEventId = scheduledEventId;
           yield* requestCalendarEntryRemoval({
             scheduledEventIds: [scheduledEventId],
-            notifyGuests: notifyParticipants,
           });
         }
       }
@@ -2263,7 +2260,7 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
 
   // The reopen has committed, so a failed send is reported, not thrown.
   let notificationsFailed = false;
-  if (canceledEventId && notifyParticipants) {
+  if (canceledEventId) {
     notificationsFailed = yield* sendScheduledEventCanceledEmails({
       eventId: canceledEventId,
       organizer: organizer ?? { name: user.name, email: user.email },

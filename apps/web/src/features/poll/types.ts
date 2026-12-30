@@ -75,7 +75,7 @@ export type PollComment = {
   createdAt: Date;
 };
 
-/** What finalizing can do in the poll owner's Google Calendar. */
+/** What finalizing can do in the poll owner's calendar. */
 export type PollCalendar = {
   /** Only the owner picks a calendar. For anyone else it is their default. */
   isOwner: boolean;

@@ -2,6 +2,7 @@ import type {
   SpaceMemberRole as PrismaSpaceMemberRole,
   SpaceTier as PrismaSpaceTier,
 } from "@rallly/database";
+import { sendsParticipantEmail } from "@/emails/participants";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import type { InstancePolicy } from "@/features/instance-policy/types";
 import type { Industry } from "@/features/space/constants";
@@ -63,6 +64,7 @@ export function createSpaceDTO({
     primaryColor?: string | null;
     showBranding: boolean;
     hideAttribution: boolean;
+    selfManagedParticipantEmails: boolean;
     shared: boolean;
     memberCount: number;
     seatCount: number;
@@ -83,6 +85,7 @@ export function createSpaceDTO({
     primaryColor: space.primaryColor ?? undefined,
     showBranding: space.showBranding,
     hideAttribution: space.hideAttribution,
+    sendsParticipantEmails: sendsParticipantEmail("event_cancellation", space),
     subscriptionPastDue: space.subscriptionPastDue ?? false,
   };
 }

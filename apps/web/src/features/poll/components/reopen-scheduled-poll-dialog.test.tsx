@@ -13,6 +13,11 @@ import { ReopenScheduledPollDialog } from "./reopen-scheduled-poll-dialog";
 
 vi.mock("@/features/poll/actions", () => ({ reopenPollAction: vi.fn() }));
 
+const space = vi.hoisted(() => ({ sendsParticipantEmails: true }));
+vi.mock("@/features/space/client", () => ({
+  useSpace: () => ({ data: space }),
+}));
+
 // Sonner reads the color scheme, which jsdom has no answer for.
 vi.stubGlobal("matchMedia", () => ({
   matches: false,
@@ -22,6 +27,7 @@ vi.stubGlobal("matchMedia", () => ({
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  space.sendsParticipantEmails = true;
 });
 
 function Page() {
@@ -70,6 +76,20 @@ async function reopenTwice(result: object) {
   await act(async () => settle(result));
   await expectClosed();
 }
+
+it("says that the guests are notified", async () => {
+  render(<Page />);
+  await userEvent.click(screen.getByRole("button", { name: "Open" }));
+  expect(screen.getByText(/its guests will be notified/)).toBeInTheDocument();
+});
+
+it("says that Rallly emails nobody in a space that sends its own emails", async () => {
+  space.sendsParticipantEmails = false;
+  render(<Page />);
+  await userEvent.click(screen.getByRole("button", { name: "Open" }));
+  expect(screen.getByText(/Rallly won't email its guests/)).toBeInTheDocument();
+  expect(screen.queryByText(/will be notified/)).not.toBeInTheDocument();
+});
 
 it("closes a confirmation opened again while the poll was reopening", async () => {
   await reopenTwice({ data: { ok: true } });

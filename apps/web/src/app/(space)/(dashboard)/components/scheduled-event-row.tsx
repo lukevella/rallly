@@ -25,10 +25,8 @@ import {
 import { toast } from "@rallly/ui/sonner";
 import { shareUrl } from "@rallly/utils/absolute-url";
 import { CalendarPlusIcon, MoreHorizontalIcon } from "lucide-react";
-import React from "react";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { AddToCalendarMenuItems } from "@/features/calendars/components/add-to-calendar-menu-items";
-import { NotifyCancellationField } from "@/features/scheduled-event/components/notify-cancellation-field";
 import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
 import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -55,14 +53,13 @@ export function ScheduledEventRowActions({
       subject("ScheduledEvent", { spaceId: space.id, userId: creatorId }),
     );
   const dialog = useDialog();
-  const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   // The action refreshes the server rendered events list.
   const cancelEvent = useSafeAction(cancelScheduledEventAction, {
     invalidates: ["search"],
   });
 
   const handleCancelEvent = () => {
-    toast.promise(cancelEvent.executeOrThrow({ eventId, notifyParticipants }), {
+    toast.promise(cancelEvent.executeOrThrow({ eventId }), {
       loading: t("loading", { defaultValue: "Loading..." }),
       success: t("eventCanceled", { defaultValue: "Event canceled" }),
     });
@@ -121,16 +118,19 @@ export function ScheduledEventRowActions({
               <Trans i18nKey="cancelEvent" defaults="Cancel event" />
             </AlertDialogTitle>
             <AlertDialogDescription>
-              <Trans
-                i18nKey="cancelEventConfirmDescription"
-                defaults="Are you sure you want to cancel this event?"
-              />
+              {space.sendsParticipantEmails ? (
+                <Trans
+                  i18nKey="cancelEventConfirmDescription"
+                  defaults="The event will be canceled and its guests will be notified."
+                />
+              ) : (
+                <Trans
+                  i18nKey="cancelEventNoEmailsDescription"
+                  defaults="The event will be canceled. Rallly won't email its guests because participant emails are turned off for this space."
+                />
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <NotifyCancellationField
-            checked={notifyParticipants}
-            onCheckedChange={setNotifyParticipants}
-          />
           <AlertDialogFooter>
             <AlertDialogClose render={<Button variant="default" />}>
               <Trans i18nKey="cancel" defaults="Cancel" />

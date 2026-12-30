@@ -455,7 +455,6 @@ const deleteSpaceContent = Effect.fnUntraced(function* ({
   // Removed from the host's calendar by the scheduled run.
   yield* requestCalendarEntryRemoval({
     scheduledEventIds: canceledEventIds,
-    notifyGuests: true,
   });
   yield* txQuery((tx) =>
     tx.scheduledEvent.updateMany({

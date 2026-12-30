@@ -305,18 +305,11 @@ const removeLateCalendarEntry = Effect.fnUntraced(function* ({
  */
 export const requestCalendarEntryRemoval = Effect.fn(
   "calendars.entry.requestCalendarEntryRemoval",
-)(function* ({
-  scheduledEventIds,
-  notifyGuests,
-}: {
-  scheduledEventIds: string[];
-  /** Whether the calendar provider tells the guests. */
-  notifyGuests: boolean;
-}) {
+)(function* ({ scheduledEventIds }: { scheduledEventIds: string[] }) {
   const now = new Date(yield* Clock.currentTimeMillis);
   const removal = {
     status: "removing",
-    notifyGuests,
+    notifyGuests: true,
     attempts: 0,
     claimedAt: null,
   } as const;

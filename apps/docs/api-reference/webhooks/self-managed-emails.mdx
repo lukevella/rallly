@@ -40,8 +40,6 @@ Email only the participants listed in `notifyParticipantIds`. They are the ones 
 
 `poll.reopened` is sent when the organizer reopens a poll, and reopening a scheduled poll cancels its event. The event is also sent when a closed poll that was never scheduled is reopened, so only email participants you already told about a time.
 
-When the organizer reopens a scheduled poll, they can choose not to notify participants. The event does not carry that choice, so your system cannot tell when to stay silent. If that matters to you, ask the organizer before you send cancellations.
-
 <Warning>
   Canceling an event any other way, such as from the events list, sends no webhook event. Contact the participants yourself.
 </Warning>

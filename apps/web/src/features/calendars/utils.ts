@@ -53,7 +53,25 @@ export function canCreateCalendarEvents({
   provider: string;
   scopes: string[];
 }) {
-  return provider === "google" && scopes.includes(GOOGLE_CALENDAR_EVENTS_SCOPE);
+  switch (provider) {
+    case "google":
+      return scopes.includes(GOOGLE_CALENDAR_EVENTS_SCOPE);
+    case "microsoft":
+      return canReadOutlookCalendars(scopes);
+    default:
+      return false;
+  }
+}
+
+/** Whether Rallly reads what the user is busy with, not only when. */
+export function canReadCalendarEvents({
+  provider,
+  scopes,
+}: {
+  provider: string;
+  scopes: string[];
+}) {
+  return provider === "google" && canCreateCalendarEvents({ provider, scopes });
 }
 
 export function needsReconnect({
@@ -75,7 +93,8 @@ export function needsReconnect({
 
 // `isWritable` alone is not enough: rows saved before it meant ownership also
 // have it set for calendars that were shared with write access, until a sync
-// corrects them. The role Google reported is stored with every row.
+// corrects them. The role Google reported is stored with every row. Outlook has
+// no such older rows, and `canEdit` tells its rows from Google's.
 export function isOwnedCalendar({
   isWritable,
   providerData,
@@ -83,13 +102,16 @@ export function isOwnedCalendar({
   isWritable: boolean;
   providerData: unknown;
 }) {
-  return (
-    isWritable &&
-    typeof providerData === "object" &&
-    providerData !== null &&
-    "accessRole" in providerData &&
-    providerData.accessRole === "owner"
-  );
+  if (
+    !isWritable ||
+    typeof providerData !== "object" ||
+    providerData === null
+  ) {
+    return false;
+  }
+  return "accessRole" in providerData
+    ? providerData.accessRole === "owner"
+    : "canEdit" in providerData && providerData.canEdit === true;
 }
 
 /**

@@ -411,7 +411,7 @@ export const reopenPollAction = authActionClient
   .metadata({ actionName: "reopen_poll" })
   .inputSchema(reopenPollSchema)
   .action(async ({ ctx, parsedInput }) => {
-    const { pollId, eventId, notifyParticipants } = parsedInput;
+    const { pollId, eventId } = parsedInput;
 
     if (!(await hasPollAdminAccess(pollId, ctx.user.id))) {
       throw new AppError({
@@ -425,7 +425,6 @@ export const reopenPollAction = authActionClient
         pollId,
         eventId,
         user: ctx.user,
-        notifyParticipants,
       }).pipe(
         Effect.catchTag("PollChangedError", pollChanged),
         Effect.provide(CalendarEvents.layer),
@@ -440,9 +439,6 @@ export const reopenPollAction = authActionClient
       event: "poll_reopen",
       properties: {
         canceled_event: result.canceledEventId !== null,
-        ...(result.canceledEventId
-          ? { notify_participants: notifyParticipants }
-          : {}),
       },
       groups: { poll: pollId },
     });

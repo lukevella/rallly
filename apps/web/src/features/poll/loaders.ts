@@ -300,7 +300,7 @@ export const loadPollConferencingOptions = cache(async (pollId: string) => {
   return loadConferencingOptions({ userId: host?.id ?? null });
 });
 
-/** What finalizing can do in the poll owner's Google Calendar. */
+/** What finalizing can do in the poll owner's calendar. */
 export const loadPollCalendar = cache(
   async (pollId: string): Promise<PollCalendar> => {
     const { poll, user } = await loadManagedPoll(pollId);

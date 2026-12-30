@@ -249,6 +249,7 @@ describe("createSpaceDTO", () => {
     tier: "hobby" as const,
     showBranding: false,
     hideAttribution: false,
+    selfManagedParticipantEmails: false,
     shared: false,
     memberCount: 1,
     seatCount: 1,
@@ -264,6 +265,19 @@ describe("createSpaceDTO", () => {
         policy: { spacesAlwaysShared: false },
       }).shared,
     ).toBe(true);
+  });
+
+  it.each([
+    ["sends them by default", "pro", false, true],
+    ["leaves them to a Pro space that sends its own", "pro", true, false],
+    ["sends them again once that space leaves Pro", "hobby", true, true],
+  ] as const)("%s (participant emails)", (_, tier, selfManaged, expected) => {
+    expect(
+      createSpaceDTO({
+        space: { ...space, tier, selfManagedParticipantEmails: selfManaged },
+        policy: { spacesAlwaysShared: false },
+      }).sendsParticipantEmails,
+    ).toBe(expected);
   });
 
   it("coerces an unshared space to shared when spaces are always shared", () => {

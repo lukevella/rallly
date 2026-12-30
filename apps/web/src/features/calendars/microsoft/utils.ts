@@ -1,6 +1,7 @@
 import * as z from "zod";
 import type {
   BusyTime,
+  CalendarEventInput,
   CalendarRequestFailure,
 } from "@/features/calendars/types";
 import { CalendarProviderError } from "@/features/calendars/types";
@@ -92,10 +93,93 @@ export const graphCalendarsSchema = z.object({
       name: z.string().nullish(),
       hexColor: z.string().nullish(),
       isDefaultCalendar: z.boolean().nullish(),
+      canEdit: z.boolean().nullish(),
+      owner: z.object({ address: z.string().nullish() }).nullish(),
     }),
   ),
   "@odata.nextLink": z.string().optional(),
 });
+
+type GraphCalendar = z.infer<typeof graphCalendarsSchema>["value"][number];
+
+/**
+ * The ids of the calendars that are the user's own. Outlook also lists those
+ * others shared with them, some of which they may write to. The main calendar
+ * is always theirs, so its owner is who the others are compared with: the
+ * address can differ from the one the user signs in with.
+ */
+export function getOwnedCalendarIds(calendars: GraphCalendar[]) {
+  const getOwner = ({ owner }: GraphCalendar) => owner?.address?.toLowerCase();
+  const main = calendars.find((calendar) => calendar.isDefaultCalendar);
+  const user = main && getOwner(main);
+  return new Set(
+    calendars
+      .filter(
+        (calendar) =>
+          calendar.canEdit &&
+          (calendar === main || (user && getOwner(calendar) === user)),
+      )
+      .map(({ id }) => id),
+  );
+}
+
+export const graphEventSchema = z.object({
+  id: z.string(),
+  webLink: z.string().nullish(),
+});
+
+export const graphEventsSchema = z.object({
+  value: z.array(graphEventSchema),
+  "@odata.nextLink": z.string().optional(),
+});
+
+/**
+ * Microsoft gives an event its own id, which is lost when its answer is. So
+ * Rallly's id is kept on the event as well, in a property only apps can see.
+ */
+const EVENT_ID_PROPERTY =
+  "String {0903f5eb-306a-4d67-80cb-1f554d9c400a} Name RalllyEventId";
+
+/** Finds the event with this id of Rallly's. The id is hexadecimal. */
+export function getEventIdFilter(eventId: string) {
+  return `singleValueExtendedProperties/Any(ep: ep/id eq '${EVENT_ID_PROPERTY}' and ep/value eq '${eventId}')`;
+}
+
+export function toGraphEvent({
+  id,
+  title,
+  description,
+  location,
+  start,
+  end,
+  allDay,
+  guests,
+  showGuestList,
+}: CalendarEventInput) {
+  // Always in UTC: Microsoft accepts only some of the names time zones have,
+  // and shows everyone their own time anyway. An all-day event starts and ends
+  // at midnight UTC already.
+  const toEventTime = (date: Date) => ({
+    dateTime: date.toISOString().slice(0, 19),
+    timeZone: "UTC",
+  });
+  return {
+    subject: title,
+    body: { contentType: "text", content: description ?? "" },
+    location: location ? { displayName: location } : undefined,
+    start: toEventTime(start),
+    end: toEventTime(end),
+    isAllDay: allDay,
+    attendees: guests.map(({ name, email }) => ({
+      type: "required",
+      emailAddress: { name, address: email },
+    })),
+    hideAttendees: !showGuestList,
+    // Makes Microsoft ignore a repeat of a request it is still working on.
+    transactionId: id,
+    singleValueExtendedProperties: [{ id: EVENT_ID_PROPERTY, value: id }],
+  };
+}
 
 export const graphCalendarViewSchema = z.object({
   value: z.array(

@@ -7,12 +7,17 @@ import type {
   CalendarService,
 } from "@/features/calendars/types";
 import {
+  getEventIdFilter,
+  getOwnedCalendarIds,
   graphCalendarsSchema,
   graphCalendarViewSchema,
   graphErrorSchema,
+  graphEventSchema,
+  graphEventsSchema,
   isMissingMailboxError,
   MicrosoftGraphError,
   toBusyTimes,
+  toGraphEvent,
   toOutlookCalendarError,
 } from "./utils";
 
@@ -20,6 +25,7 @@ const CALENDARS_URL = "https://graph.microsoft.com/v1.0/me/calendars";
 
 const LIST_REQUEST_TIMEOUT_MS = 30_000;
 const BUSY_REQUEST_TIMEOUT_MS = 10_000;
+const EVENT_REQUEST_TIMEOUT_MS = 5_000;
 
 const CALENDARS_PAGE_SIZE = "100";
 // The most events Microsoft returns in one page.
@@ -38,25 +44,52 @@ export function createOutlookCalendar({
 }: {
   accessToken: string;
 }): CalendarService {
-  const getPage = <T>(url: string, schema: z.ZodType<Page<T>>) =>
+  /** Returns what `read` makes of the answer. */
+  const request = <T>({
+    url,
+    method,
+    body,
+    read,
+  }: {
+    url: string;
+    method?: "POST" | "DELETE";
+    body?: object;
+    read: (response: Response) => Promise<T>;
+  }) =>
     Effect.tryPromise({
       try: async (signal) => {
         const response = await fetch(url, {
-          headers: { Authorization: `Bearer ${accessToken}` },
+          method,
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            ...(body ? { "Content-Type": "application/json" } : {}),
+          },
+          body: body ? JSON.stringify(body) : undefined,
           signal,
         });
         if (!response.ok) {
-          const body = graphErrorSchema.safeParse(
+          const parsed = graphErrorSchema.safeParse(
             await response.json().catch(() => null),
           );
           throw new MicrosoftGraphError({
             status: response.status,
-            code: body.data?.error.code,
+            code: parsed.data?.error.code,
           });
         }
-        return schema.parse(await response.json());
+        return read(response);
       },
       catch: toOutlookCalendarError,
+    });
+
+  const withTimeout = (duration: number) =>
+    Effect.timeoutOrElse({
+      duration,
+      orElse: () =>
+        Effect.fail(
+          toOutlookCalendarError(
+            new Error("Microsoft Graph request timed out"),
+          ),
+        ),
     });
 
   const getAllPages = <T>({
@@ -73,22 +106,34 @@ export function createOutlookCalendar({
       const items: T[] = [];
       let nextUrl: string | undefined = url.toString();
       while (nextUrl) {
-        const page: Page<T> = yield* getPage(nextUrl, schema);
+        const page: Page<T> = yield* request({
+          url: nextUrl,
+          read: async (response) => schema.parse(await response.json()),
+        });
         items.push(...page.value);
         nextUrl = page["@odata.nextLink"];
       }
       return items;
-    }).pipe(
-      Effect.timeoutOrElse({
-        duration: timeoutMs,
-        orElse: () =>
-          Effect.fail(
-            toOutlookCalendarError(
-              new Error("Microsoft Graph request timed out"),
-            ),
-          ),
-      }),
-    );
+    }).pipe(withTimeout(timeoutMs));
+
+  const getEventsUrl = (calendarId: string) =>
+    `${CALENDARS_URL}/${encodeURIComponent(calendarId)}/events`;
+
+  /** The events in the calendar that Rallly created with this id. */
+  const findEvents = ({
+    calendarId,
+    eventId,
+  }: {
+    calendarId: string;
+    eventId: string;
+  }) =>
+    getAllPages({
+      url: new URL(
+        `${getEventsUrl(calendarId)}?$select=id,webLink&$filter=${encodeURIComponent(getEventIdFilter(eventId))}`,
+      ),
+      schema: graphEventsSchema,
+      timeoutMs: EVENT_REQUEST_TIMEOUT_MS,
+    });
 
   const listEvents = ({
     calendarId,
@@ -121,28 +166,31 @@ export function createOutlookCalendar({
     });
   };
 
-  const notSupported = (what: string) =>
-    toOutlookCalendarError(new Error(`${what} in Outlook is not supported`));
-
   return {
     listCalendars: Effect.fn("OutlookCalendar.listCalendars")(function* () {
       const url = new URL(CALENDARS_URL);
-      url.searchParams.set("$select", "id,name,hexColor,isDefaultCalendar");
+      url.searchParams.set(
+        "$select",
+        "id,name,hexColor,isDefaultCalendar,canEdit,owner",
+      );
       url.searchParams.set("$top", CALENDARS_PAGE_SIZE);
       const calendars = yield* getAllPages({
         url,
         schema: graphCalendarsSchema,
         timeoutMs: LIST_REQUEST_TIMEOUT_MS,
       });
-      return calendars.map((calendar) => ({
+      const ownedIds = getOwnedCalendarIds(calendars);
+      // Without the owner, who is someone else for a shared calendar.
+      return calendars.map(({ owner: _, ...calendar }) => ({
         id: calendar.id,
         name: calendar.name || "No name",
         isPrimary: Boolean(calendar.isDefaultCalendar),
         // Outlook does not say which calendars the user has ticked.
         isSelected: Boolean(calendar.isDefaultCalendar),
         isDeleted: false,
-        // Rallly does not create events in Outlook yet (RAL-1897).
-        isWritable: false,
+        // The user can also write to calendars shared with them, but an event
+        // there would come from the calendar's owner.
+        isWritable: ownedIds.has(calendar.id),
         _rawData: calendar,
       }));
     }),
@@ -196,14 +244,77 @@ export function createOutlookCalendar({
         events: [],
         failures: calendarIds.map((calendarId) => ({
           calendarId,
-          error: notSupported("Reading events"),
+          error: toOutlookCalendarError(
+            new Error("Reading events in Outlook is not supported"),
+          ),
         })),
       }),
 
-    // Not reached: `canCreateCalendarEvents` is false for Microsoft (RAL-1897).
-    createEvent: () => Effect.fail(notSupported("Creating events")),
-    removeEvent: () => Effect.fail(notSupported("Removing events")),
+    // An earlier attempt whose answer never arrived may have created the event,
+    // so it is looked for first. `transactionId` alone is not enough: Microsoft
+    // doesn't say how long it remembers one.
+    createEvent: Effect.fn("OutlookCalendar.createEvent")(function* ({
+      calendarId,
+      event,
+    }) {
+      const findExisting = findEvents({ calendarId, eventId: event.id }).pipe(
+        Effect.map((events) => events[0]),
+      );
+      const existing = yield* findExisting;
+      if (existing) {
+        return { url: getEventUrl(existing) };
+      }
+      const created = yield* request({
+        url: getEventsUrl(calendarId),
+        method: "POST",
+        body: toGraphEvent(event),
+        read: async (response) => graphEventSchema.parse(await response.json()),
+      }).pipe(
+        withTimeout(EVENT_REQUEST_TIMEOUT_MS),
+        // Refused as a repeat of an attempt that finished since the search.
+        Effect.catchIf(
+          ({ reason }) => reason === "refused",
+          (error) =>
+            findExisting.pipe(
+              Effect.flatMap((found) =>
+                found ? Effect.succeed(found) : Effect.fail(error),
+              ),
+            ),
+        ),
+      );
+      return { url: getEventUrl(created) };
+    }),
+
+    removeEvent: Effect.fn("OutlookCalendar.removeEvent")(function* ({
+      calendarId,
+      eventId,
+    }) {
+      yield* findEvents({ calendarId, eventId }).pipe(
+        Effect.flatMap((events) =>
+          Effect.forEach(
+            events,
+            ({ id }) =>
+              request({
+                url: `${getEventsUrl(calendarId)}/${encodeURIComponent(id)}`,
+                method: "DELETE",
+                read: async () => {},
+              }).pipe(withTimeout(EVENT_REQUEST_TIMEOUT_MS)),
+            { discard: true },
+          ),
+        ),
+        // The calendar is gone, or the event since it was found.
+        Effect.catchIf(
+          ({ cause }) =>
+            cause instanceof MicrosoftGraphError && cause.status === 404,
+          () => Effect.void,
+        ),
+      );
+    }),
   };
+}
+
+function getEventUrl({ webLink }: { webLink?: string | null }) {
+  return webLink ?? "https://outlook.office.com/calendar";
 }
 
 /** The account can sign in, but has no Outlook mailbox and so no calendars. */

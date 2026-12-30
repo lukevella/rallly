@@ -43,7 +43,10 @@ export interface CalendarService {
     calendarId: string;
     event: CalendarEventInput;
   }) => Effect.Effect<{ url: string }, CalendarProviderError>;
-  /** Removes the event. One that is already gone counts as removed. */
+  /**
+   * Removes the event. One that is already gone counts as removed. Outlook tells
+   * the guests whatever `notifyGuests` says.
+   */
   removeEvent: (params: {
     calendarId: string;
     eventId: string;

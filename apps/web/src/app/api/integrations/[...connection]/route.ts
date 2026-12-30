@@ -194,11 +194,10 @@ const { handler } = OAuthIntegration<Integration>({
           return null;
         }
         // An administrator who approves the app may have no Rallly account.
-        if (flow === "connect") {
-          const session = await getSession();
-          if (!getCalendarAccess(session?.user?.email).outlookCalendar) {
-            return null;
-          }
+        const session = await getSession();
+        const access = getCalendarAccess(session?.user?.email);
+        if (flow === "connect" && !access.outlookCalendar) {
+          return null;
         }
         return new MicrosoftOAuthClient({
           tenant: env.MICROSOFT_TENANT_ID,
@@ -221,7 +220,7 @@ const { handler } = OAuthIntegration<Integration>({
             await calendarOnConnect({
               integrationId,
               displayName: "Outlook Calendar",
-              canCreateEvents: false,
+              canCreateEvents: access.calendarEvents,
             })(params);
           },
         });

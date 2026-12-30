@@ -50,7 +50,6 @@ export const cancelScheduledEventAction = authActionClient
       cancelScheduledEvent({
         eventId: event.id,
         organizer: event.organizer,
-        notifyParticipants: parsedInput.notifyParticipants,
       }).pipe(Effect.provide(CalendarEvents.layer)),
     );
 

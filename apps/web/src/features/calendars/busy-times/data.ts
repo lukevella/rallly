@@ -11,7 +11,7 @@ import type {
   CalendarProviderError,
 } from "@/features/calendars/types";
 import {
-  canCreateCalendarEvents,
+  canReadCalendarEvents,
   getCalendarColor,
   isOwnedCalendar,
   needsReconnect,
@@ -123,11 +123,11 @@ export async function getBusyTimes({
           const owned = wantsEvents
             ? providerCalendars.filter(isOwnedCalendar)
             : [];
-          const canReadEvents = canCreateCalendarEvents({
+          const canReadEvents = canReadCalendarEvents({
             provider,
             scopes: credential.scopes,
           });
-          if (owned.length > 0 && !canReadEvents) {
+          if (provider === "google" && owned.length > 0 && !canReadEvents) {
             needsEventAccess = true;
           }
           const readable = canReadEvents ? owned : [];

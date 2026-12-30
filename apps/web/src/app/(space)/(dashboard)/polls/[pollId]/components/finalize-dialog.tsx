@@ -307,7 +307,7 @@ function FinalizeContent({
             <AlertDescription>
               <Trans
                 i18nKey="finalizeCalendarPending"
-                defaults="We couldn't confirm that this event is in your Google Calendar. We'll keep checking."
+                defaults="We couldn't confirm that this event is in your calendar. We'll keep checking."
               />
             </AlertDescription>
           </Alert>
@@ -318,7 +318,7 @@ function FinalizeContent({
             <AlertDescription>
               <Trans
                 i18nKey="finalizeCalendarFailed"
-                defaults="We couldn't add this event to your Google Calendar. Use the file in your confirmation email to add it yourself."
+                defaults="We couldn't add this event to your calendar. Use the file in your confirmation email to add it yourself."
               />
             </AlertDescription>
           </Alert>

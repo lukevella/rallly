@@ -105,6 +105,13 @@ describe("isOwnedCalendar", () => {
     ).toBe(false);
   });
 
+  it("reads an Outlook calendar, which has no role", () => {
+    const providerData = { canEdit: true };
+    expect(isOwnedCalendar({ isWritable: true, providerData })).toBe(true);
+    // Shared with the user, who may write to it.
+    expect(isOwnedCalendar({ isWritable: false, providerData })).toBe(false);
+  });
+
   it("rejects a row without a known role", () => {
     expect(isOwnedCalendar({ isWritable: true, providerData: null })).toBe(
       false,
@@ -125,6 +132,19 @@ describe("canCreateEventsIn", () => {
       },
     },
   };
+
+  it("accepts the user's own Outlook calendar", () => {
+    const outlook = {
+      ...calendar,
+      providerData: { canEdit: true },
+      calendarConnection: {
+        userId: "host",
+        provider: "microsoft",
+        credential: { scopes: ["User.Read", "Calendars.ReadWrite"] },
+      },
+    };
+    expect(canCreateEventsIn({ calendar: outlook, userId: "host" })).toBe(true);
+  });
 
   it("accepts the user's own calendar", () => {
     expect(canCreateEventsIn({ calendar, userId: "host" })).toBe(true);
