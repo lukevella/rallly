@@ -455,6 +455,7 @@
   "finalizeCalendarFailed": "We couldn't add this event to your Google Calendar. Use the file in your confirmation email to add it yourself.",
   "finalizeCalendarNone": "Don't add to a calendar",
   "finalizeCalendarPending": "We couldn't confirm that this event is in your Google Calendar. We'll keep checking.",
+  "finalizeCheckingCalendar": "Checking your calendar",
   "finalizeConferencingLinkPending": "The link will be generated after you finalize.",
   "finalizeConflict": "Your calendar shows that you're busy at this time",
   "finalizeConflictAllDay": "Your calendar shows that you're busy on this date",

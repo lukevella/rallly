@@ -24,6 +24,14 @@ export const loadCalendarConnections = cache(async () => {
   return getCalendars({ userId: user.id, email: user.email });
 });
 
+/** Whether the user has chosen any calendar to check for conflicts. */
+export const loadChecksConflicts = cache(async () => {
+  const connections = await loadCalendarConnections();
+  return connections.some(({ providerCalendars }) =>
+    providerCalendars.some(({ isSelected }) => isSelected),
+  );
+});
+
 export const loadDefaultCalendarId = cache(async () => {
   const user = await loadUser();
   const result = await getDefaultCalendar(user.id);

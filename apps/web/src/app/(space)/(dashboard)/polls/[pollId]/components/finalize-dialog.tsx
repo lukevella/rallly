@@ -19,6 +19,7 @@ import { SuccessCheck, SuccessCheckIcon } from "@rallly/ui/success-check";
 import { AlertTriangleIcon } from "lucide-react";
 import React from "react";
 import { Link } from "@/components/link";
+import { Spinner } from "@/components/spinner";
 import { primePayWall, usePayWallStore } from "@/features/billing/client";
 import { PayWallDialog } from "@/features/billing/components/pay-wall-dialog";
 import { isBusyDuring } from "@/features/calendars/busy-times/utils";
@@ -95,14 +96,10 @@ export function FinalizeDialog({
   );
 }
 
-/**
- * Warns the poll's owner about a conflict in their calendars. It never blocks.
- */
-function ConflictAlert({
-  option,
-}: {
-  option: { startTime: Date; duration: number };
-}) {
+type OptionTime = { startTime: Date; duration: number };
+
+/** Looks for the option's time in the calendars of the poll's owner. */
+function useConflictCheck(option: OptionTime) {
   const poll = usePoll();
   const { user } = useUser();
   const { viewerTimeZone } = usePollTimeZone();
@@ -119,14 +116,41 @@ function ConflictAlert({
         : poll.timeZone,
     viewerTimeZone: ownerTimeZone,
   });
-  const { busyTimes, problem } = useBusyTimes({
+  const { busyTimes, problem, isChecking } = useBusyTimes({
     ...period,
     timeZone: ownerTimeZone,
   });
 
+  return { hasConflict: isBusyDuring(busyTimes, period), problem, isChecking };
+}
+
+/**
+ * Says that conflicts are still being checked. It sits in the heading's row, so
+ * the dialog keeps its height when the check ends.
+ */
+function ConflictCheckStatus({ option }: { option: OptionTime }) {
+  const { isChecking } = useConflictCheck(option);
+  return isChecking ? (
+    <output className="flex items-center gap-2 text-muted-foreground text-sm">
+      <Spinner className="size-4" />
+      <Trans
+        ns="app"
+        i18nKey="finalizeCheckingCalendar"
+        defaults="Checking your calendar"
+      />
+    </output>
+  ) : null;
+}
+
+/**
+ * Warns the poll's owner about a conflict in their calendars. It never blocks.
+ */
+function ConflictAlert({ option }: { option: OptionTime }) {
+  const { hasConflict, problem } = useConflictCheck(option);
+
   return (
     <>
-      {isBusyDuring(busyTimes, period) ? (
+      {hasConflict ? (
         <Alert variant="warning">
           <AlertTriangleIcon />
           <AlertDescription>
@@ -330,9 +354,15 @@ function FinalizeContent({
         </DialogTitle>
       </DialogHeader>
       <div className="flex flex-col gap-3">
-        <h3 className="font-medium text-sm">
-          <Trans i18nKey="finalizeEventDetails" defaults="Event details" />
-        </h3>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-medium text-sm">
+            <Trans i18nKey="finalizeEventDetails" defaults="Event details" />
+          </h3>
+          {/* Without a calendar to check there is nothing to wait for. */}
+          {calendar.isOwner && calendar.checksConflicts ? (
+            <ConflictCheckStatus option={option} />
+          ) : null}
+        </div>
         <div className="rounded-xl border border-card-border bg-card p-4">
           <SummaryStep option={option} showPendingLink />
         </div>

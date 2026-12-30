@@ -29,19 +29,23 @@ export function useBusyTimes({
 }): {
   busyTimes: BusyTime[];
   problem: BusyTimesProblem | null;
+  /** The first answer has not arrived, so the user may be busy. */
+  isChecking: boolean;
   /** Connecting again would show more of what the user is busy with. */
   needsEventAccess: boolean;
 } {
   const { user } = useUser();
   const isCalendarsEnabled = useFeatureFlag("calendars");
-  const { data, isError } = trpc.calendars.busyTimes.useQuery(
+  // Guests have no calendars.
+  const enabled = isCalendarsEnabled && !!user && !user.isGuest;
+  const { data, isError, isPending } = trpc.calendars.busyTimes.useQuery(
     { start, end, timeZone, withEvents },
-    // Guests have no calendars.
-    { enabled: isCalendarsEnabled && !!user && !user.isGuest },
+    { enabled },
   );
   return {
     busyTimes: data?.busyTimes ?? NO_BUSY_TIMES,
     problem: isError ? "unavailable" : (data?.problem ?? null),
+    isChecking: enabled && isPending,
     needsEventAccess: data?.needsEventAccess ?? false,
   };
 }
