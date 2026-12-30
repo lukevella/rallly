@@ -56,7 +56,7 @@ describe("needsReconnect", () => {
     const outlook = (scopes: string[]) =>
       needsReconnect({ provider: "microsoft", credential: { scopes } });
     expect(outlook(["User.Read", "OnlineMeetings.ReadWrite"])).toBe(true);
-    expect(outlook(["User.Read", "Calendars.ReadBasic"])).toBe(false);
+    expect(outlook(["User.Read", "Calendars.ReadWrite"])).toBe(false);
   });
 });
 

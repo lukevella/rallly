@@ -52,7 +52,7 @@ export class OutlookCalendarService implements CalendarService {
       // Outlook does not say which calendars the user has ticked.
       isSelected: Boolean(calendar.isDefaultCalendar),
       isDeleted: false,
-      // Rallly only asks for permission to read.
+      // Rallly does not create events in Outlook yet (RAL-1897).
       isWritable: false,
       _rawData: calendar,
     }));
