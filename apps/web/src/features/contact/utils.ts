@@ -1,18 +1,28 @@
 import { parsePeopleCsv } from "@/lib/csv";
 import { contactEmailSchema, contactNameSchema } from "./schema";
-import type { ContactImportReview } from "./types";
+import type { ContactImportReview, ContactScope } from "./types";
 
 /**
- * Contacts are shared with everyone in the space. In a space where members
- * work independently that would show each member who the others schedule
- * with, so contacts are only offered where members already see each other's
- * content, or where there is only one member.
+ * Restricts contacts or contact groups to a scope. Spread it into a where
+ * clause; it only ever uses the keys below, so it can't be overridden by
+ * accident by a search's `OR`.
  */
-export function canUseContacts(space: {
-  shared: boolean;
-  memberCount: number;
-}) {
-  return space.shared || space.memberCount <= 1;
+export function contactScopeWhere({
+  spaceId,
+  createdBy,
+  spaceOwnerId,
+}: ContactScope) {
+  if (createdBy === undefined) {
+    return { spaceId };
+  }
+  return {
+    spaceId,
+    AND: [
+      createdBy === spaceOwnerId
+        ? { OR: [{ createdById: createdBy }, { createdById: null }] }
+        : { createdById: createdBy },
+    ],
+  };
 }
 
 /**

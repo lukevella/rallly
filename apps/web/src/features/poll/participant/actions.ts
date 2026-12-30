@@ -13,7 +13,7 @@ import { sendsParticipantEmail } from "@/emails/participants";
 import { env } from "@/env";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import {
-  assertContactsAvailable,
+  createContactScope,
   listContactsByEmail,
 } from "@/features/contact/data";
 import { removeContactsFromGroup } from "@/features/contact/group/mutations";
@@ -590,13 +590,10 @@ async function resolveParticipantContact({
   }
 
   // The active space is shared by every tab, so it can change while the
-  // poll is open; its participants must not land in the other space. Checked
-  // before the gate below, which throws if that space can't use contacts.
+  // poll is open; its participants must not land in the other space.
   if (!space || participant.poll.spaceId !== space.id) {
     return { ok: false, reason: "space_changed" } as const;
   }
-
-  assertContactsAvailable(space);
 
   const email = contactEmailSchema.safeParse(participant.email);
   if (!email.success) {
@@ -609,6 +606,7 @@ async function resolveParticipantContact({
   return {
     ok: true,
     spaceId: space.id,
+    scope: createContactScope({ space, userId }),
     pollId: participant.pollId,
     email: email.data,
     // Responses older than the limit on names can have a longer one.
@@ -643,7 +641,7 @@ export const addParticipantToContactsAction = authActionClient
         email: person.email,
         name: person.name,
         source: "response",
-        createdById: ctx.user.id,
+        userId: ctx.user.id,
       }).pipe(
         Effect.map((created) => ({ ok: true, ...created }) as const),
         Effect.catchTags({
@@ -692,7 +690,7 @@ export const addParticipantToContactGroupAction = authActionClient
         email: person.email,
         name: person.name,
         source: "response",
-        createdById: ctx.user.id,
+        userId: ctx.user.id,
         groupId: parsedInput.groupId,
       }).pipe(
         Effect.map((joined) => ({ ok: true, ...joined }) as const),
@@ -743,12 +741,13 @@ export const removeParticipantFromContactGroupAction = authActionClient
     }
 
     const contacts = await listContactsByEmail({
-      spaceId: person.spaceId,
+      scope: person.scope,
       emails: [person.email],
     });
     const { count } = await runEffect(
       removeContactsFromGroup({
         spaceId: person.spaceId,
+        userId: ctx.user.id,
         groupId: parsedInput.groupId,
         selection: { mode: "some", ids: contacts.map(({ id }) => id) },
       }),
@@ -788,7 +787,7 @@ export const createParticipantContactGroupAction = authActionClient
         email: person.email,
         name: person.name,
         source: "response",
-        createdById: ctx.user.id,
+        userId: ctx.user.id,
       }).pipe(
         Effect.map((created) => ({ ok: true, ...created }) as const),
         Effect.catchTags({

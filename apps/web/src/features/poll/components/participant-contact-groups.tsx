@@ -21,7 +21,7 @@ import { useSafeAction } from "@/lib/safe-action/client";
 
 /**
  * The contact groups a participant is in, ticked and unticked from their
- * menu. Left out where the space can't use contacts, and for a response
+ * menu. Left out when the poll is in another space, and for a response
  * without an email address.
  */
 export function ParticipantContactGroupsSubmenu({

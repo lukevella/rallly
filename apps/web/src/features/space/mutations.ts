@@ -4,9 +4,15 @@ import type { SpaceTier, SpaceType } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
 import { after } from "next/server";
 import { resolveSpaceTier } from "@/features/billing/utils";
+import {
+  lockSpaceContacts,
+  mergeMemberContacts,
+  reassignMemberContacts,
+  splitSharedContacts,
+} from "@/features/contact-ownership/mutations";
 import { getInstancePolicy } from "@/features/instance-policy/data";
 import { createSpaceDTO } from "@/features/space/utils";
-import { batch, fromPrisma, query } from "@/lib/effect/db";
+import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
 import {
   deleteStoredAsset,
   replaceStoredAsset,
@@ -148,12 +154,27 @@ export const updateSpaceSelfManagedParticipantEmails = Effect.fn(
   );
 });
 
+/**
+ * Turns collaboration on or off. Members' contacts become one address book, or
+ * go back to being each member's own.
+ */
 export const updateSpaceShared = Effect.fn("space.updateSpaceShared")(
   function* ({ spaceId, shared }: { spaceId: string; shared: boolean }) {
-    yield* query((db) =>
-      db.space.update({
-        where: { id: spaceId },
-        data: { shared },
+    yield* transaction(
+      Effect.gen(function* () {
+        const space = yield* lockSpaceContacts({ spaceId });
+        if (space.shared === shared) {
+          return;
+        }
+        yield* txQuery((tx) =>
+          tx.space.update({
+            where: { id: spaceId },
+            data: { shared },
+          }),
+        );
+        yield* shared
+          ? mergeMemberContacts({ spaceId })
+          : splitSharedContacts({ spaceId });
       }),
     );
   },
@@ -211,6 +232,7 @@ export const deleteSpace = Effect.fn("space.deleteSpace")(function* ({
  * Removes the user's membership of a space and makes their most recently
  * selected remaining space the active one. The owner cannot leave (ownership
  * must be transferred first), and neither can a user with no other space.
+ * Their contacts and groups go to the owner.
  * Returns the space's member count after the user has left.
  */
 export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
@@ -260,13 +282,24 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
 
   const now = new Date(yield* Clock.currentTimeMillis);
 
-  yield* batch((db) => [
-    db.spaceMember.delete({ where: { id: member.id } }),
-    db.spaceMember.update({
-      where: { id: nextActiveMember.id },
-      data: { lastSelectedAt: now },
+  yield* transaction(
+    Effect.gen(function* () {
+      yield* reassignMemberContacts({
+        spaceId,
+        fromUserId: userId,
+        toUserId: space.ownerId,
+      });
+      yield* txQuery((tx) =>
+        tx.spaceMember.delete({ where: { id: member.id } }),
+      );
+      yield* txQuery((tx) =>
+        tx.spaceMember.update({
+          where: { id: nextActiveMember.id },
+          data: { lastSelectedAt: now },
+        }),
+      );
     }),
-  ]);
+  );
 
   const memberCount = yield* query((db) =>
     db.spaceMember.count({ where: { spaceId } }),

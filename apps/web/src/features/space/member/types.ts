@@ -26,6 +26,8 @@ export type MemberContentSummary = {
     events: number;
     eventTypes: number;
     sheets: number;
+    contacts: number;
+    contactGroups: number;
   };
   finished: {
     polls: number;

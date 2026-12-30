@@ -195,26 +195,24 @@ export async function getSpaceBranding(spaceId: string) {
   return space;
 }
 
-/** How a space is shared, for callers whose proof is the space (API keys). */
+/** Whose content is whose, for callers whose proof is the space (API keys). */
 export async function getSpaceSharing({
   spaceId,
 }: {
   spaceId: AuthorizedSpaceId;
 }) {
   const [space, policy] = await Promise.all([
-    prisma.space.findUnique({
+    prisma.space.findUniqueOrThrow({
       where: { id: spaceId },
-      select: { shared: true, _count: { select: { members: true } } },
+      select: { ownerId: true, shared: true },
     }),
     getInstancePolicy(),
   ]);
 
-  return space
-    ? {
-        shared: isSpaceShared({ space, policy }),
-        memberCount: space._count.members,
-      }
-    : null;
+  return {
+    ownerId: space.ownerId,
+    shared: isSpaceShared({ space, policy }),
+  };
 }
 
 export const getOwnedSpace = cache(async (userId: string) => {

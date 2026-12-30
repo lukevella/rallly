@@ -9,6 +9,10 @@ import { getInstanceBranding } from "@/emails/branding";
 import type { PollActivityWrite } from "@/features/activity/mutations";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { requestCalendarEntryRemoval } from "@/features/calendars/entry/mutations";
+import {
+  deleteMemberContacts,
+  reassignMemberContacts,
+} from "@/features/contact-ownership/mutations";
 import { scheduledEventTag } from "@/features/scheduled-event/constants";
 import { sendScheduledEventCanceledEmails } from "@/features/scheduled-event/mutations";
 import { activeScheduledEventWhere } from "@/features/scheduled-event/utils";
@@ -539,6 +543,11 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
           reason: "member_removed",
           content: contentIds,
         });
+        yield* reassignMemberContacts({
+          spaceId,
+          fromUserId: userId,
+          toUserId: content.reassignToUserId,
+        });
       } else {
         ({ canceledEventIds } = yield* deleteSpaceContent({
           spaceId,
@@ -547,6 +556,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
           now,
           timeZone,
         }));
+        yield* deleteMemberContacts({ spaceId, userId });
       }
 
       const memberCount = yield* txQuery((tx) =>

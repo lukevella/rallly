@@ -3,7 +3,7 @@ import "server-only";
 import { Prisma, prisma } from "@rallly/database";
 import { resolveSpaceTier } from "@/features/billing/utils";
 import {
-  findContactsSpace,
+  findContactScope,
   hasContacts,
   listContactsByEmail,
   searchContacts,
@@ -228,7 +228,7 @@ export async function listBallotResponses({
 
 /**
  * People invited to, or who left their email on, the other polls this user can
- * see in the poll's space, most recent first, and the space's contact groups.
+ * see in the poll's space, most recent first, and the contact groups they see.
  * Without a query, those already in this poll are left out; with one, contacts
  * it matches come after. Callers prove poll access before calling.
  */
@@ -261,8 +261,8 @@ export async function listInviteSuggestions({
     return { people: [], groups: [], hasContacts: false };
   }
 
-  const contactsSpace = poll.spaceId
-    ? await findContactsSpace({ spaceId: poll.spaceId, userId: user.id })
+  const contactScope = poll.spaceId
+    ? await findContactScope({ spaceId: poll.spaceId, userId: user.id })
     : null;
 
   // Members only see each other's polls, and so the people in them, in a
@@ -320,9 +320,9 @@ export async function listInviteSuggestions({
       orderBy: [{ _max: { createdAt: "desc" } }, { email: "asc" }],
       take: INVITE_SUGGESTION_LIMIT,
     }),
-    contactsSpace && query
+    contactScope && query
       ? searchContacts({
-          spaceId: contactsSpace.id,
+          scope: contactScope,
           query,
           limit: INVITE_SUGGESTION_LIMIT,
         })
@@ -365,13 +365,9 @@ export async function listInviteSuggestions({
         select: { email: true, name: true },
         orderBy: { createdAt: "desc" },
       }),
-      contactsSpace
-        ? listContactsByEmail({ spaceId: contactsSpace.id, emails })
-        : [],
-      contactsSpace
-        ? searchContactGroups({ spaceId: contactsSpace.id, query })
-        : [],
-      contactsSpace ? hasContacts({ spaceId: contactsSpace.id }) : false,
+      contactScope ? listContactsByEmail({ scope: contactScope, emails }) : [],
+      contactScope ? searchContactGroups({ scope: contactScope, query }) : [],
+      contactScope ? hasContacts({ scope: contactScope }) : false,
     ]);
   return {
     people: toInviteSuggestions({ emails, contacts, invites, participants }),
@@ -397,13 +393,13 @@ export async function listContactGroupInvitees({
     where: { id: pollId },
     select: { spaceId: true },
   });
-  const space = poll?.spaceId
-    ? await findContactsSpace({ spaceId: poll.spaceId, userId })
+  const scope = poll?.spaceId
+    ? await findContactScope({ spaceId: poll.spaceId, userId })
     : null;
-  if (!space) {
+  if (!scope) {
     return null;
   }
-  const members = await getContactGroupMembers({ spaceId: space.id, groupId });
+  const members = await getContactGroupMembers({ scope, groupId });
   return (
     members?.map(({ email, name }) => ({
       email: email.toLowerCase(),

@@ -144,6 +144,8 @@ export async function listMemberContentSummaries({
     videoCallEvents,
     eventTypes,
     sheets,
+    contacts,
+    contactGroups,
   ] = await Promise.all([
     prisma.poll.groupBy({
       by: ["userId", "status"],
@@ -177,6 +179,16 @@ export async function listMemberContentSummaries({
     prisma.sheet.groupBy({
       by: ["hostId"],
       where: { spaceId, deleted: false },
+      _count: { _all: true },
+    }),
+    prisma.contact.groupBy({
+      by: ["createdById"],
+      where: { spaceId, createdById: { not: null } },
+      _count: { _all: true },
+    }),
+    prisma.contactGroup.groupBy({
+      by: ["createdById"],
+      where: { spaceId, createdById: { not: null } },
       _count: { _all: true },
     }),
   ]);
@@ -216,6 +228,16 @@ export async function listMemberContentSummaries({
   }
   for (const row of sheets) {
     summaryFor(row.hostId).active.sheets = row._count._all;
+  }
+  for (const row of contacts) {
+    if (row.createdById) {
+      summaryFor(row.createdById).active.contacts = row._count._all;
+    }
+  }
+  for (const row of contactGroups) {
+    if (row.createdById) {
+      summaryFor(row.createdById).active.contactGroups = row._count._all;
+    }
   }
 
   return summaries;

@@ -1,16 +1,13 @@
 import "server-only";
 
 import { prisma } from "@rallly/database";
-import type { AuthorizedSpaceId } from "@/features/space/types";
+import type { ContactScope } from "../types";
+import { contactScopeWhere } from "../utils";
 import type { ContactGroupDTO } from "./types";
 
-export async function listContactGroups({
-  spaceId,
-}: {
-  spaceId: AuthorizedSpaceId;
-}) {
+export async function listContactGroups({ scope }: { scope: ContactScope }) {
   const groups = await prisma.contactGroup.findMany({
-    where: { spaceId },
+    where: contactScopeWhere(scope),
     select: {
       id: true,
       name: true,
@@ -26,16 +23,16 @@ export async function listContactGroups({
 
 /** Groups with someone in them, optionally only those a search matches. */
 export async function searchContactGroups({
-  spaceId,
+  scope,
   query,
 }: {
-  spaceId: AuthorizedSpaceId;
+  scope: ContactScope;
   /** Escaped for LIKE. Matches any part of the name. */
   query?: string;
 }) {
   const groups = await prisma.contactGroup.findMany({
     where: {
-      spaceId,
+      ...contactScopeWhere(scope),
       members: { some: {} },
       ...(query
         ? { name: { contains: query, mode: "insensitive" as const } }
@@ -56,10 +53,10 @@ export async function searchContactGroups({
 
 /** The groups each of these addresses is in, for those who are contacts. */
 export async function listContactGroupIdsByEmail({
-  spaceId,
+  scope,
   emails,
 }: {
-  spaceId: AuthorizedSpaceId;
+  scope: ContactScope;
   /** Lowercase. */
   emails: string[];
 }) {
@@ -67,7 +64,11 @@ export async function listContactGroupIdsByEmail({
     return new Map<string, string[]>();
   }
   const contacts = await prisma.contact.findMany({
-    where: { spaceId, email: { in: emails }, groups: { some: {} } },
+    where: {
+      ...contactScopeWhere(scope),
+      email: { in: emails },
+      groups: { some: {} },
+    },
     select: { email: true, groups: { select: { groupId: true } } },
   });
   return new Map(
@@ -78,16 +79,16 @@ export async function listContactGroupIdsByEmail({
   );
 }
 
-/** Everyone in a group, or null when it isn't in the space. */
+/** Everyone in a group, or null when it isn't in the scope. */
 export async function getContactGroupMembers({
-  spaceId,
+  scope,
   groupId,
 }: {
-  spaceId: AuthorizedSpaceId;
+  scope: ContactScope;
   groupId: string;
 }) {
   const group = await prisma.contactGroup.findFirst({
-    where: { id: groupId, spaceId },
+    where: { id: groupId, ...contactScopeWhere(scope) },
     select: {
       members: {
         select: { contact: { select: { email: true, name: true } } },

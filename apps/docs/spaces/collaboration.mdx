@@ -6,7 +6,7 @@ description: "Choose whether members of your space work together or independentl
 
 Every space has a collaboration setting that controls what members can see of each other's work.
 
-- **Collaboration on:** members work together. Everyone in the space can see all the polls and events in it, including ones created before collaboration was turned on, and can manage each other's polls. Only the person who created an event can [cancel it](/events/manage#cancel-an-event).
+- **Collaboration on:** members work together. Everyone in the space can see all the polls, events and contacts in it, including ones created before collaboration was turned on, and can manage each other's polls. Only the person who created an event can [cancel it](/events/manage#cancel-an-event).
 - **Collaboration off** (the default): members work independently. Everyone, including admins and the owner, only sees what they create themselves.
 
 This makes spaces useful in two different ways: as a shared workspace for a team that schedules together, or as a way for an organization to give many people Pro access under one subscription while keeping each person's scheduling private.
@@ -40,7 +40,20 @@ Collaboration is a Pro feature. You can turn it off at any time, but turning it 
 
 Collaboration controls visibility between members inside the space: polls, events, and anything else created in it.
 
-[Contacts](/contacts/introduction) are always shared with the whole space, so in a space with more than one member they are only available while collaboration is on.
+### Contacts and groups
+
+[Contacts](/contacts/introduction) and [groups](/contacts/groups) follow the same rule. While collaboration is off, everyone has their own.
+
+When you turn collaboration **on**, everyone's contacts become one list that all members can see:
+
+- Contacts with the same email address are merged. The oldest one is kept, and it joins the groups of the others.
+- Groups are never merged. If two groups have the same name, the newer one gets a number, such as "Family (2)".
+
+When you turn collaboration **off**, contacts and groups go back to the member who created them:
+
+- If a member's group includes contacts that someone else created, that member gets their own copy of those contacts.
+- Anything created by someone who is no longer a member goes to the space owner.
+- Contacts that were merged are not split again.
 
 It does not affect sharing with people outside the space. Invite links and participant pages work the same in both modes, so anyone you share a poll with can always vote on it.
 

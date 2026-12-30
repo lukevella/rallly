@@ -74,7 +74,7 @@ export function LeaveSpaceDialog({
             <DialogDescription>
               <Trans
                 i18nKey="leaveSpaceDescription"
-                defaults="Remove yourself from this space."
+                defaults="Remove yourself from this space. Your contacts and groups in it go to the space owner."
               />
             </DialogDescription>
           </DialogHeader>

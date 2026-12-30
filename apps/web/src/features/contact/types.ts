@@ -1,3 +1,14 @@
+import type { AuthorizedSpaceId, SpaceContentScope } from "@/lib/tenant-scope";
+
+/**
+ * Whose contacts and groups a read or write reaches. Rows without a creator
+ * are the space owner's, so the scope names the owner.
+ */
+export type ContactScope = SpaceContentScope & { spaceOwnerId: string };
+
+/** The member whose contacts a write is to; what they create is theirs. */
+export type ContactMember = { spaceId: AuthorizedSpaceId; userId: string };
+
 /** How a contact came to exist. */
 export type ContactSource = "manual" | "import" | "response" | "api";
 

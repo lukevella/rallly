@@ -1,18 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { canUseContacts, reviewContactsCsv } from "./utils";
+import type { AuthorizedSpaceId } from "@/features/space/types";
+import { contactScopeWhere, reviewContactsCsv } from "./utils";
 
-describe("canUseContacts", () => {
-  it.each([
-    { shared: false, memberCount: 1, expected: true },
-    { shared: true, memberCount: 1, expected: true },
-    { shared: true, memberCount: 4, expected: true },
-    { shared: false, memberCount: 2, expected: false },
-  ])("shared: $shared, members: $memberCount → $expected", ({
-    shared,
-    memberCount,
-    expected,
-  }) => {
-    expect(canUseContacts({ shared, memberCount })).toBe(expected);
+describe("contactScopeWhere", () => {
+  const scope = {
+    spaceId: "space" as AuthorizedSpaceId,
+    spaceOwnerId: "owner",
+  };
+
+  it("covers the whole space when it is shared", () => {
+    expect(contactScopeWhere(scope)).toEqual({ spaceId: "space" });
+  });
+
+  it("gives the owner what has no creator, and nobody else", () => {
+    expect(contactScopeWhere({ ...scope, createdBy: "owner" })).toEqual({
+      spaceId: "space",
+      AND: [{ OR: [{ createdById: "owner" }, { createdById: null }] }],
+    });
+    expect(contactScopeWhere({ ...scope, createdBy: "member" })).toEqual({
+      spaceId: "space",
+      AND: [{ createdById: "member" }],
+    });
   });
 });
 

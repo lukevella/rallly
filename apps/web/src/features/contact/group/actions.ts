@@ -42,6 +42,7 @@ export const createContactGroupAction = authActionClient
     const result = await runEffect(
       createContactGroup({
         spaceId: space.id,
+        userId: ctx.user.id,
         name: parsedInput.name,
         selection: parsedInput.selection,
       }).pipe(
@@ -80,6 +81,7 @@ export const renameContactGroupAction = authActionClient
     const result = await runEffect(
       renameContactGroup({
         spaceId: space.id,
+        userId: ctx.user.id,
         id: parsedInput.id,
         name: parsedInput.name,
       }).pipe(
@@ -119,6 +121,7 @@ export const deleteContactGroupAction = authActionClient
     const result = await runEffect(
       deleteContactGroup({
         spaceId: space.id,
+        userId: ctx.user.id,
         id: parsedInput.id,
       }).pipe(
         Effect.as({ ok: true } as const),
@@ -153,6 +156,7 @@ export const addContactsToGroupAction = authActionClient
     const result = await runEffect(
       addContactsToGroup({
         spaceId: space.id,
+        userId: ctx.user.id,
         groupId: parsedInput.groupId,
         selection: parsedInput.selection,
       }).pipe(
@@ -190,6 +194,7 @@ export const removeContactsFromGroupAction = authActionClient
     const result = await runEffect(
       removeContactsFromGroup({
         spaceId: space.id,
+        userId: ctx.user.id,
         groupId: parsedInput.groupId,
         selection: parsedInput.selection,
       }).pipe(Effect.map(({ count }) => ({ ok: true, count }) as const)),

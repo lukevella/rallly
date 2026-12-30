@@ -43,10 +43,10 @@ export const createContactAction = authActionClient
     const result = await runEffect(
       createContact({
         spaceId: space.id,
+        userId: ctx.user.id,
         email: parsedInput.email,
         name: parsedInput.name,
         source: "manual",
-        createdById: ctx.user.id,
         groupId: parsedInput.groupId,
       }).pipe(
         Effect.map((created) => ({ ok: true, ...created }) as const),
@@ -89,8 +89,8 @@ export const importContactsAction = authActionClient
     const result = await runEffect(
       importContacts({
         spaceId: space.id,
+        userId: ctx.user.id,
         contacts: parsedInput.contacts,
-        createdById: ctx.user.id,
         groupId: parsedInput.groupId,
       }).pipe(
         Effect.map((imported) => ({ ok: true, ...imported }) as const),
@@ -126,6 +126,7 @@ export const updateContactAction = authActionClient
     const result = await runEffect(
       updateContact({
         spaceId: space.id,
+        userId: ctx.user.id,
         id: parsedInput.id,
         email: parsedInput.email,
         name: parsedInput.name,
@@ -159,6 +160,7 @@ export const deleteContactAction = authActionClient
     const result = await runEffect(
       deleteContact({
         spaceId: space.id,
+        userId: ctx.user.id,
         id: parsedInput.id,
       }).pipe(
         Effect.as({ ok: true } as const),
@@ -196,6 +198,7 @@ export const deleteContactsAction = authActionClient
     const result = await runEffect(
       deleteContacts({
         spaceId: space.id,
+        userId: ctx.user.id,
         selection: parsedInput,
       }).pipe(
         Effect.map(({ count }) => ({ ok: true, count }) as const),

@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@rallly/ui";
+import { Alert, AlertDescription } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
 import {
   Field,
@@ -11,7 +12,7 @@ import {
 } from "@rallly/ui/field";
 import { toast } from "@rallly/ui/sonner";
 import { Switch } from "@rallly/ui/switch";
-import { UsersIcon } from "lucide-react";
+import { ContactRoundIcon, UsersIcon } from "lucide-react";
 import React from "react";
 import {
   PageSection,
@@ -113,7 +114,7 @@ export function CollaborationSection({
               <FieldDescription>
                 <Trans
                   i18nKey="teamCollaborationSettingDescription"
-                  defaults="Allow all members of this space to see and manage each other's polls, events and other content."
+                  defaults="Allow all members of this space to see and manage each other's polls, events, contacts and other content."
                 />
               </FieldDescription>
             </FieldContent>
@@ -137,6 +138,18 @@ export function CollaborationSection({
               />
             </div>
           </Field>
+          {/* Contacts are the one thing that can't be fully separated again. */}
+          {pendingShared ? (
+            <Alert variant="warning">
+              <ContactRoundIcon />
+              <AlertDescription>
+                <Trans
+                  i18nKey="collaborationContactsWarning"
+                  defaults="Contacts that members saved become visible to everyone in this space. Contacts with the same email address are merged."
+                />
+              </AlertDescription>
+            </Alert>
+          ) : null}
         </FieldGroup>
       </PageSectionContent>
     </PageSection>

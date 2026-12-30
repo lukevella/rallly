@@ -1,17 +1,15 @@
 import "server-only";
 
-import { Prisma } from "@rallly/database";
 import { Data, Effect } from "effect";
-import { query, transaction, txQuery } from "@/lib/effect/db";
-import { selectedContactsWhere } from "../data";
+import { lockSpaceContacts } from "@/features/contact-ownership/mutations";
+import { getInstancePolicy } from "@/features/instance-policy/data";
+import { isSpaceShared } from "@/features/space/utils";
+import { fromPrisma, transaction, txQuery } from "@/lib/effect/db";
+import { createContactScope, selectedContactsWhere } from "../data";
 import type { ContactSelection } from "../schema";
+import type { ContactMember, ContactScope } from "../types";
+import { contactScopeWhere } from "../utils";
 import { CONTACT_GROUP_MAX_CONTACTS } from "./constants";
-
-function isUniqueViolation(e: unknown) {
-  return (
-    e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002"
-  );
-}
 
 /**
  * Joining would take the group past its limit. Fails the transaction, so
@@ -21,38 +19,106 @@ export class ContactGroupFullError extends Data.TaggedError(
   "ContactGroupFullError",
 ) {}
 
-/** No group in the space has this id: deleted already, or another space's. */
+/** The member sees no group with this id: deleted already, or not theirs. */
 export class ContactGroupNotFoundError extends Data.TaggedError(
   "ContactGroupNotFoundError",
 ) {}
 
-/** Another group in the space already has this name. */
+/** Another group the member sees already has this name. */
 export class ContactGroupNameTakenError extends Data.TaggedError(
   "ContactGroupNameTakenError",
 ) {}
 
 /**
- * Locks a group until the transaction ends, so that contacts joining it at
- * the same time can't take it past its limit together. Fails with
- * `ContactGroupNotFoundError` when it isn't in the space.
+ * Runs a write to a member's contacts and groups in a transaction that holds
+ * the space's lock. The scope is resolved under the lock, so turning
+ * collaboration on or off can't come between it and the write.
  */
-export const lockContactGroup = Effect.fn("contact.lockContactGroup")(
-  function* ({ spaceId, groupId }: { spaceId: string; groupId: string }) {
-    const groups = yield* txQuery(
-      (tx) => tx.$queryRaw<{ id: string }[]>`
-        SELECT id FROM contact_groups
-        WHERE id = ${groupId} AND space_id = ${spaceId}
-        FOR UPDATE
-      `,
+export const withContactScope = Effect.fn("contact.withContactScope")(
+  function* <A, E, R>(
+    { spaceId, userId }: ContactMember,
+    write: (scope: ContactScope) => Effect.Effect<A, E, R>,
+  ) {
+    const policy = yield* fromPrisma(() => getInstancePolicy());
+    return yield* transaction(
+      Effect.gen(function* () {
+        const space = yield* lockSpaceContacts({ spaceId });
+        return yield* write(
+          createContactScope({
+            space: {
+              id: spaceId,
+              ownerId: space.ownerId,
+              shared: isSpaceShared({ space, policy }),
+            },
+            userId,
+          }),
+        );
+      }),
     );
-    if (groups.length === 0) {
+  },
+);
+
+/** Fails with `ContactGroupNotFoundError` when the group isn't in the scope. */
+export const requireContactGroup = Effect.fn("contact.requireContactGroup")(
+  function* ({ scope, groupId }: { scope: ContactScope; groupId: string }) {
+    const group = yield* txQuery((tx) =>
+      tx.contactGroup.findFirst({
+        where: { id: groupId, ...contactScopeWhere(scope) },
+        select: { id: true },
+      }),
+    );
+    if (!group) {
       return yield* new ContactGroupNotFoundError();
     }
   },
 );
 
 /**
- * Puts contacts in a group the transaction has locked or created. Returns how
+ * Creates a group. Fails with `ContactGroupNameTakenError` when another group
+ * in the scope has the name.
+ */
+export const insertContactGroup = Effect.fn("contact.insertContactGroup")(
+  function* ({
+    scope,
+    userId,
+    name,
+  }: {
+    scope: ContactScope;
+    userId: string;
+    name: string;
+  }) {
+    yield* requireFreeGroupName({ scope, name });
+    return yield* txQuery((tx) =>
+      tx.contactGroup.create({
+        data: { spaceId: scope.spaceId, name, createdById: userId },
+        select: { id: true, name: true },
+      }),
+    );
+  },
+);
+
+const requireFreeGroupName = Effect.fnUntraced(function* ({
+  scope,
+  name,
+  exceptId,
+}: {
+  scope: ContactScope;
+  name: string;
+  exceptId?: string;
+}) {
+  const taken = yield* txQuery((tx) =>
+    tx.contactGroup.findFirst({
+      where: { ...contactScopeWhere(scope), name, id: { not: exceptId } },
+      select: { id: true },
+    }),
+  );
+  if (taken) {
+    return yield* new ContactGroupNameTakenError();
+  }
+});
+
+/**
+ * Puts contacts in a group in the scope. Returns how
  * many were not in it already. All of them join or, past the limit, none:
  * fails with `ContactGroupFullError`.
  */
@@ -83,17 +149,17 @@ export const joinContactGroup = Effect.fn("contact.joinContactGroup")(
 );
 
 const addSelectedContacts = Effect.fnUntraced(function* ({
-  spaceId,
+  scope,
   groupId,
   selection,
 }: {
-  spaceId: string;
+  scope: ContactScope;
   groupId: string;
   selection: ContactSelection;
 }) {
   const contacts = yield* txQuery((tx) =>
     tx.contact.findMany({
-      where: selectedContactsWhere({ spaceId, selection }),
+      where: selectedContactsWhere({ scope, selection }),
       select: { id: true },
     }),
   );
@@ -105,96 +171,73 @@ const addSelectedContacts = Effect.fnUntraced(function* ({
 
 export const createContactGroup = Effect.fn("contact.createContactGroup")(
   function* ({
-    spaceId,
     name,
     selection,
-  }: {
-    spaceId: string;
-    name: string;
-    selection?: ContactSelection;
-  }) {
-    return yield* transaction(
+    ...member
+  }: ContactMember & { name: string; selection?: ContactSelection }) {
+    return yield* withContactScope(member, (scope) =>
       Effect.gen(function* () {
-        const group = yield* txQuery((tx) =>
-          tx.contactGroup.create({
-            data: { spaceId, name },
-            select: { id: true, name: true },
-          }),
-        );
+        const group = yield* insertContactGroup({
+          scope,
+          userId: member.userId,
+          name,
+        });
         const count = selection
-          ? yield* addSelectedContacts({
-              spaceId,
-              groupId: group.id,
-              selection,
-            })
+          ? yield* addSelectedContacts({ scope, groupId: group.id, selection })
           : 0;
         return { group, count };
       }),
     );
   },
-  Effect.catchTag("DatabaseError", (error) =>
-    Effect.fail(
-      isUniqueViolation(error.cause) ? new ContactGroupNameTakenError() : error,
-    ),
-  ),
 );
 
 export const renameContactGroup = Effect.fn("contact.renameContactGroup")(
   function* ({
-    spaceId,
     id,
     name,
-  }: {
-    spaceId: string;
-    id: string;
-    name: string;
-  }) {
-    const { count } = yield* query((db) =>
-      db.contactGroup.updateMany({
-        where: { id, spaceId },
-        data: { name },
+    ...member
+  }: ContactMember & { id: string; name: string }) {
+    yield* withContactScope(member, (scope) =>
+      Effect.gen(function* () {
+        yield* requireContactGroup({ scope, groupId: id });
+        yield* requireFreeGroupName({ scope, name, exceptId: id });
+        yield* txQuery((tx) =>
+          tx.contactGroup.update({ where: { id }, data: { name } }),
+        );
       }),
     );
-    if (count === 0) {
-      return yield* new ContactGroupNotFoundError();
-    }
   },
-  Effect.catchTag("DatabaseError", (error) =>
-    Effect.fail(
-      isUniqueViolation(error.cause) ? new ContactGroupNameTakenError() : error,
-    ),
-  ),
 );
 
 /** Deletes a group. Its contacts stay. */
 export const deleteContactGroup = Effect.fn("contact.deleteContactGroup")(
-  function* ({ spaceId, id }: { spaceId: string; id: string }) {
-    const { count } = yield* query((db) =>
-      db.contactGroup.deleteMany({
-        where: { id, spaceId },
+  function* ({ id, ...member }: ContactMember & { id: string }) {
+    yield* withContactScope(member, (scope) =>
+      Effect.gen(function* () {
+        const { count } = yield* txQuery((tx) =>
+          tx.contactGroup.deleteMany({
+            where: { id, ...contactScopeWhere(scope) },
+          }),
+        );
+        if (count === 0) {
+          return yield* new ContactGroupNotFoundError();
+        }
       }),
     );
-    if (count === 0) {
-      return yield* new ContactGroupNotFoundError();
-    }
   },
 );
 
 /** `count` leaves out contacts who were in the group already. */
 export const addContactsToGroup = Effect.fn("contact.addContactsToGroup")(
   function* ({
-    spaceId,
     groupId,
     selection,
-  }: {
-    spaceId: string;
-    groupId: string;
-    selection: ContactSelection;
-  }) {
-    const count = yield* transaction(
+    ...member
+  }: ContactMember & { groupId: string; selection: ContactSelection }) {
+    const count = yield* withContactScope(member, (scope) =>
       Effect.gen(function* () {
-        yield* lockContactGroup({ spaceId, groupId });
-        return yield* addSelectedContacts({ spaceId, groupId, selection });
+        yield* requireContactGroup({ scope, groupId });
+        return yield* addSelectedContacts({ scope, groupId, selection });
       }),
     );
     return { count };
@@ -204,21 +247,19 @@ export const addContactsToGroup = Effect.fn("contact.addContactsToGroup")(
 export const removeContactsFromGroup = Effect.fn(
   "contact.removeContactsFromGroup",
 )(function* ({
-  spaceId,
   groupId,
   selection,
-}: {
-  spaceId: string;
-  groupId: string;
-  selection: ContactSelection;
-}) {
-  const { count } = yield* query((db) =>
-    db.contactGroupMember.deleteMany({
-      where: {
-        group: { id: groupId, spaceId },
-        contact: selectedContactsWhere({ spaceId, selection }),
-      },
-    }),
+  ...member
+}: ContactMember & { groupId: string; selection: ContactSelection }) {
+  const { count } = yield* withContactScope(member, (scope) =>
+    txQuery((tx) =>
+      tx.contactGroupMember.deleteMany({
+        where: {
+          group: { id: groupId, ...contactScopeWhere(scope) },
+          contact: selectedContactsWhere({ scope, selection }),
+        },
+      }),
+    ),
   );
   return { count };
 });

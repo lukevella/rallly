@@ -1,6 +1,7 @@
-/// A person outside the space that its members invite to polls. One row per
-/// address per space: the address book belongs to the space, not to the
-/// member who added the contact.
+/// A person outside the space that its members invite to polls. While the space
+/// is shared, its members have one address book with one row per address. While
+/// it isn't, each member has their own, so an address can repeat across
+/// creators. The feature enforces the first; the unique index only the second.
 model Contact {
   id          String  @id @default(cuid())
   spaceId     String  @map("space_id")
@@ -8,7 +9,7 @@ model Contact {
   name        String
   /// How the contact came to exist (`manual`, `import`, `response`, `api`); typed by the feature, not a DB enum, so the vocabulary grows without migrations
   source      String
-  /// The member whose action created the contact. Attribution only, never a visibility scope; cleared when that member's account is deleted so the contact outlives them
+  /// The member the contact belongs to, and the only one who sees it while the space isn't shared. Null counts as the space owner's
   createdById String? @map("created_by_id")
 
   createdAt DateTime @default(now()) @map("created_at")
@@ -18,23 +19,27 @@ model Contact {
   createdBy User?                @relation(fields: [createdById], references: [id], onDelete: SetNull)
   groups    ContactGroupMember[]
 
-  @@unique([spaceId, email])
+  @@unique([spaceId, email, createdById])
   @@index([createdById])
   @@map("contacts")
 }
 
 model ContactGroup {
-  id      String @id @default(cuid())
-  spaceId String @map("space_id")
-  name    String @db.Citext
+  id          String  @id @default(cuid())
+  spaceId     String  @map("space_id")
+  name        String  @db.Citext
+  /// The member the group belongs to; see Contact.createdById. While the space isn't shared, a group only has contacts of the same member
+  createdById String? @map("created_by_id")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  space   Space                @relation(fields: [spaceId], references: [id], onDelete: Cascade)
-  members ContactGroupMember[]
+  space     Space                @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  createdBy User?                @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  members   ContactGroupMember[]
 
-  @@unique([spaceId, name])
+  @@unique([spaceId, name, createdById])
+  @@index([createdById])
   @@map("contact_groups")
 }
 

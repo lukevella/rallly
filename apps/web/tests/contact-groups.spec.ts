@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import { Effect } from "effect";
 import { createContact } from "@/features/contact/mutations";
+import type { AuthorizedSpaceId } from "@/features/space/types";
 import { Database } from "@/lib/effect/db";
 import { createUserInDb, loginWithEmail } from "./test-utils";
 
@@ -380,7 +381,10 @@ test("adding or importing in a group includes existing contacts", async ({
 });
 
 test("a group takes up to 100 contacts, all or none", async ({ page }) => {
-  const { email, spaceId } = await createContactsSpace("limit", people(104));
+  const { email, spaceId, userId } = await createContactsSpace(
+    "limit",
+    people(104),
+  );
   const group = await createGroup(spaceId, "Board", people(98));
   await loginWithEmail(page, { email });
   const full = page.getByText("A group can have up to 100 contacts");
@@ -444,11 +448,11 @@ test("a group takes up to 100 contacts, all or none", async ({ page }) => {
     Array.from({ length: 5 }, (_, i) =>
       Effect.runPromise(
         createContact({
-          spaceId,
+          spaceId: spaceId as AuthorizedSpaceId,
+          userId,
           email: `late-${i}@example.com`,
           name: `Late ${i}`,
           source: "manual",
-          createdById: null,
           groupId: group.id,
         }).pipe(
           Effect.as(true),

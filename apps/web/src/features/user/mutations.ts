@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Prisma } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
+import { releaseUserContacts } from "@/features/contact-ownership/mutations";
 import { isOwnAvatarKey } from "@/features/user/utils";
 import { SESSION_TTL_SECONDS } from "@/lib/auth-config";
 import { fromAuthAdapter } from "@/lib/effect/auth-adapter";
@@ -131,6 +132,10 @@ export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
         catch: (cause) => new AvatarDeleteError({ cause }),
       });
     }
+
+    // Contacts belong to a space, so those in other people's spaces stay with
+    // the space's owner.
+    yield* releaseUserContacts({ userId });
 
     // Cascades cover content the user owns. Everything on other people's polls
     // and events (participants, votes, invites, activity log) is that record's

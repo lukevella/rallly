@@ -67,7 +67,7 @@ function LeaveSpaceDialog({
             <DialogDescription>
               <Trans
                 i18nKey="leaveSpaceDialogDescription"
-                defaults="Are you sure you want to leave this space?"
+                defaults="Are you sure you want to leave this space? Your contacts and groups in it go to the space owner."
               />
             </DialogDescription>
           </DialogHeader>
