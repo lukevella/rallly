@@ -83,7 +83,18 @@ export default async function Page(props: {
           <OpenPollUsageSlot />
         </Suspense>
       }
-      list={<PollsList polls={result.polls} emptyState={emptyState} />}
+      list={
+        <PollsList
+          polls={result.polls}
+          members={members.map(({ userId, name, image, isOwner }) => ({
+            userId,
+            name,
+            image,
+            isOwner,
+          }))}
+          emptyState={emptyState}
+        />
+      }
       page={page}
       hasNextPage={result.hasNextPage}
       selection={{

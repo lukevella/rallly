@@ -53,6 +53,17 @@ describe("defineAbilityForMember", () => {
       expect(ability.can("update", subject("SpaceMember", self))).toBe(false);
     });
 
+    it("can assign a poll of the space only while nobody is", () => {
+      const poll = { spaceId: SPACE_ID, userId: null };
+      expect(ability.can("assign", subject("Poll", { ...poll }))).toBe(true);
+      expect(
+        ability.can("assign", subject("Poll", { ...poll, userId: MEMBER_ID })),
+      ).toBe(false);
+      expect(
+        ability.can("assign", subject("Poll", { ...poll, spaceId: "space-2" })),
+      ).toBe(false);
+    });
+
     it("cannot act on members of another space", () => {
       const otherSpaceMember = makeMember({
         id: "member-other",
@@ -124,5 +135,18 @@ describe("defineAbilityForMember", () => {
         ability.can("cancel", subject("ScheduledEvent", { ...event })),
       ).toBe(true);
     });
+  });
+
+  it("does not let a member assign a poll", () => {
+    const ability = defineAbilityForMember({
+      user: { id: MEMBER_ID },
+      space: { id: SPACE_ID, ownerId: OWNER_ID, role: "member" },
+    });
+    expect(
+      ability.can(
+        "assign",
+        subject("Poll", { spaceId: SPACE_ID, userId: null }),
+      ),
+    ).toBe(false);
   });
 });

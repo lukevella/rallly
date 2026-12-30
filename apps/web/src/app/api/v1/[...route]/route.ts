@@ -353,6 +353,7 @@ async function buildOpenApiSpec() {
           "| 409 | `ALREADY_INVITED` | The address already has a pending invite to the poll |",
           "| 409 | `ALREADY_RESPONDED` | Someone with the address has already responded to the poll |",
           "| 409 | `POLL_ALREADY_SCHEDULED` | The poll has already been scheduled |",
+          "| 409 | `POLL_UNASSIGNED` | Nobody is assigned to the poll, so it cannot be scheduled until an admin assigns it to a member |",
           "| 409 | `NO_OPTIONS_LEFT` | The option is the poll's only one, so it cannot be removed |",
           '| 409 | `TENTATIVE_VOTES_IN_USE` | `allowTentativeVotes` cannot be turned off, because a participant has answered "if need be" |',
           "| 409 | `CONTACT_EMAIL_TAKEN` | Another contact already has the address |",
@@ -1978,6 +1979,11 @@ const scheduleErrors = {
     code: "POLL_ALREADY_SCHEDULED",
     message: "The poll has already been scheduled.",
   },
+  unassigned: {
+    status: 409,
+    code: "POLL_UNASSIGNED",
+    message: "Nobody is assigned to the poll. Assign it to a member first.",
+  },
 } as const;
 
 const conferencingErrorStatus = {
@@ -2034,7 +2040,7 @@ app.post(
       },
       409: {
         description:
-          "The poll has already been scheduled (`POLL_ALREADY_SCHEDULED`)",
+          "The poll has already been scheduled (`POLL_ALREADY_SCHEDULED`), or nobody is assigned to it (`POLL_UNASSIGNED`)",
         content: {
           "application/json": {
             schema: resolver(errorResponseSchema),

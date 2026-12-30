@@ -4521,6 +4521,7 @@ describe("API v1 - /polls", () => {
       ["optionNotFound", 400, "OPTION_NOT_FOUND"],
       ["unknownParticipants", 400, "UNKNOWN_PARTICIPANT"],
       ["alreadyScheduled", 409, "POLL_ALREADY_SCHEDULED"],
+      ["unassigned", 409, "POLL_UNASSIGNED"],
     ])("should map %s to %i %s", async (reason, status, code) => {
       mockSchedulePoll.mockResolvedValue({ ok: false, reason });
       const res = await schedule({ optionId: "option-1" });

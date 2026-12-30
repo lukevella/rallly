@@ -1,5 +1,6 @@
 "use client";
 
+import { subject } from "@casl/ability";
 import { cn } from "@rallly/ui";
 import { badgeVariants } from "@rallly/ui/badge";
 import { Button } from "@rallly/ui/button";
@@ -28,10 +29,11 @@ import {
   PencilIcon,
   PlayIcon,
   TrashIcon,
+  UserPlusIcon,
   UsersIcon,
   UserXIcon,
 } from "lucide-react";
-import type React from "react";
+import React from "react";
 import { useCopyToClipboard } from "react-use";
 import {
   DataList,
@@ -49,6 +51,8 @@ import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { showPayWall, useIsFree } from "@/features/billing/client";
 import { ProBadge } from "@/features/billing/components/pro-badge";
 import { closePollAction, reopenPollAction } from "@/features/poll/actions";
+import type { PollAssignee } from "@/features/poll/components/assign-poll-dialog";
+import { AssignPollDialog } from "@/features/poll/components/assign-poll-dialog";
 import { DeletePollDialog } from "@/features/poll/components/delete-poll-dialog";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
 import { PollStatusLabel } from "@/features/poll/components/poll-status-label";
@@ -57,6 +61,7 @@ import {
   showOpenPollLimit,
 } from "@/features/poll/limit/client";
 import type { PollClosedReason, PollStatus } from "@/features/poll/schema";
+import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
@@ -113,20 +118,34 @@ function PollTitleLink({
   );
 }
 
+// The columns are static, so the members reach the row menus through context.
+const AssigneesContext = React.createContext<PollAssignee[]>([]);
+
 function PollRowActions({
   id,
   title,
   status,
+  isUnassigned,
 }: {
   id: string;
   title: string;
   status: PollStatus;
+  isUnassigned: boolean;
 }) {
   const { t } = useTranslation();
   const isFree = useIsFree();
   const { forget } = useListSelection();
   const [, copy] = useCopyToClipboard();
   const deletePollDialog = useDialog();
+  const assignDialog = useDialog();
+  const members = React.useContext(AssigneesContext);
+  const { data: space, getMemberAbility } = useSpace();
+  const canAssign =
+    isUnassigned &&
+    getMemberAbility().can(
+      "assign",
+      subject("Poll", { spaceId: space.id, userId: null }),
+    );
   const duplicateDialog = useDialog();
   // The actions refresh the server rendered list and status counts.
   const closePoll = useSafeAction(closePollAction, { invalidates: ["search"] });
@@ -161,6 +180,12 @@ function PollRowActions({
               <DropdownMenuSeparator />
             </>
           )}
+          {canAssign ? (
+            <DropdownMenuItem onClick={() => assignDialog.trigger()}>
+              <UserPlusIcon />
+              <Trans i18nKey="assign" defaults="Assign" />
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
             onClick={() => {
               copy(shareUrl(`/invite/${id}`));
@@ -242,6 +267,15 @@ function PollRowActions({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {canAssign ? (
+        <AssignPollDialog
+          pollId={id}
+          members={members}
+          // It can leave the list, and must not stay selected out of sight
+          onAssigned={() => forget(id)}
+          {...assignDialog.dialogProps}
+        />
+      ) : null}
       <DuplicateDialog
         pollId={id}
         pollTitle={title}
@@ -353,6 +387,7 @@ const columns = [
         id={row.original.id}
         title={row.original.title}
         status={row.original.status}
+        isUnassigned={row.original.user === null}
       />
     ),
   }),
@@ -395,9 +430,11 @@ export function PollsListSkeleton() {
 
 export function PollsList({
   polls,
+  members,
   emptyState,
 }: {
   polls: PollRow[];
+  members: PollAssignee[];
   emptyState: React.ReactNode;
 }) {
   const table = useReactTable({
@@ -411,5 +448,9 @@ export function PollsList({
     return emptyState;
   }
 
-  return <DataList table={table} className={gridClassName} />;
+  return (
+    <AssigneesContext value={members}>
+      <DataList table={table} className={gridClassName} />
+    </AssigneesContext>
+  );
 }

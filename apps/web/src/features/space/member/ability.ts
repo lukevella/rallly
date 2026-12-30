@@ -10,8 +10,19 @@ export type MemberAbilityContext = {
   space: { id: string; ownerId: string; role: MemberRole };
 };
 
-type Action = "cancel" | "create" | "read" | "update" | "delete" | "manage";
+type Action =
+  | "assign"
+  | "cancel"
+  | "create"
+  | "read"
+  | "update"
+  | "delete"
+  | "manage";
 type Subject = Subjects<{
+  Poll: {
+    spaceId: string | null;
+    userId: string | null;
+  };
   ScheduledEvent: {
     spaceId: string;
     userId: string | null;
@@ -88,6 +99,7 @@ function defineSpaceAdminRules(
   can("read", "Subscription", {
     spaceId: ctx.space.id,
   });
+  can("assign", "Poll", { spaceId: ctx.space.id, userId: null });
   can("update", "Space", { id: ctx.space.id });
   can(["create", "delete"], "SpaceMemberInvite");
   can(["update", "delete"], "SpaceMember", { spaceId: ctx.space.id });

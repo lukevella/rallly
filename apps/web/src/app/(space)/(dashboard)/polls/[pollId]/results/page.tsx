@@ -73,7 +73,7 @@ export default async function Page({
         contactGroups={contactGroups}
         floating={poll.floating}
         calendar={calendar}
-        canPick={poll.status !== "scheduled"}
+        canPick={poll.status !== "scheduled" && poll.userId !== null}
         savedView={
           parseResultsView(cookieStore.get(RESULTS_VIEW_COOKIE)?.value) ??
           "list"

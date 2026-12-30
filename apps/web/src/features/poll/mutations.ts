@@ -7,7 +7,7 @@ import { createLogger } from "@rallly/logger";
 import { absoluteUrl, shareUrl } from "@rallly/utils/absolute-url";
 import { nanoid } from "@rallly/utils/nanoid";
 import { Cause, Clock, Data, Effect } from "effect";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { getInstanceBranding } from "@/emails/branding";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { getPollChanges } from "@/features/activity/utils";
@@ -45,7 +45,13 @@ import {
   toCreatedPollTimes,
   toResultsVisibilityColumns,
 } from "@/features/poll/utils";
+import { scheduledEventTag } from "@/features/scheduled-event/constants";
 import { sendScheduledEventCanceledEmails } from "@/features/scheduled-event/mutations";
+import {
+  lockMembership,
+  NotSpaceMemberError,
+} from "@/features/space/member/mutations";
+import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type { SpaceTier } from "@/features/space/schema";
 import type {
   AuthorizedSpaceId,
@@ -71,6 +77,11 @@ import type {
 
 /** No live poll has this id, or the caller cannot reach it. */
 export class PollNotFoundError extends Data.TaggedError("PollNotFoundError") {}
+
+/** The poll has an organizer, or is not in the space. */
+export class PollNotUnassignedError extends Data.TaggedError(
+  "PollNotUnassignedError",
+) {}
 
 /** The poll was scheduled, rebooked or reopened since the caller saw it. */
 export class PollChangedError extends Data.TaggedError("PollChangedError") {}
@@ -2066,6 +2077,87 @@ export const sendPollCreatedEmail = Effect.fn("poll.sendPollCreatedEmail")(
 );
 
 const lifecycleLogger = createLogger("poll/mutations");
+
+/**
+ * Makes a member the organizer of a poll nobody is assigned to, and the host
+ * of its event when that has none either. Fails with `PollNotUnassignedError`
+ * when someone else was faster, and with `NotSpaceMemberError` when the
+ * member can't take it.
+ */
+export const assignPoll = Effect.fn("poll.assignPoll")(function* ({
+  pollId,
+  spaceId,
+  toUserId,
+  actorId,
+}: {
+  pollId: string;
+  spaceId: AuthorizedSpaceId;
+  toUserId: string;
+  actorId: string;
+}) {
+  const eventId = yield* transaction(
+    Effect.gen(function* () {
+      // First, as when the account is deleted, so the two can't deadlock.
+      yield* txQuery(
+        (tx) =>
+          tx.$queryRaw`SELECT id FROM users WHERE id = ${toUserId} FOR KEY SHARE`,
+      );
+      yield* lockMembership({ spaceId, userId: toUserId });
+      const member = yield* txQuery((tx) =>
+        tx.spaceMember.findFirst({
+          where: {
+            spaceId,
+            ...effectiveSpaceMemberWhere({ userId: toUserId }),
+          },
+          select: { user: { select: { id: true, name: true } } },
+        }),
+      );
+      if (!member) {
+        return yield* new NotSpaceMemberError();
+      }
+
+      const { count } = yield* txQuery((tx) =>
+        tx.poll.updateMany({
+          where: { id: pollId, spaceId, userId: null, deleted: false },
+          data: { userId: toUserId },
+        }),
+      );
+      if (count === 0) {
+        return yield* new PollNotUnassignedError();
+      }
+
+      const { scheduledEventId } = yield* txQuery((tx) =>
+        tx.poll.findUniqueOrThrow({
+          where: { id: pollId },
+          select: { scheduledEventId: true },
+        }),
+      );
+      if (scheduledEventId) {
+        yield* txQuery((tx) =>
+          tx.scheduledEvent.updateMany({
+            where: { id: scheduledEventId, spaceId, userId: null },
+            data: { userId: toUserId },
+          }),
+        );
+      }
+
+      yield* recordPollActivities([
+        {
+          pollId,
+          type: "poll_organizer_changed",
+          userId: actorId,
+          payload: { to: member.user, reason: "assigned" },
+        },
+      ]);
+
+      return scheduledEventId;
+    }),
+  );
+
+  if (eventId) {
+    yield* Effect.sync(() => updateTag(scheduledEventTag(eventId)));
+  }
+});
 
 /**
  * Closes a poll from its admin page. The caller proves admin access to the

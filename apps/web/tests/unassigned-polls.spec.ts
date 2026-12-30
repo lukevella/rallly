@@ -9,7 +9,8 @@ import {
 } from "./test-utils";
 
 // A poll without a creator still belongs to its space. Admins can find,
-// open and delete it, also while members only see their own polls.
+// open, assign and delete it, also while members only see their own polls.
+// No date can be picked until it is assigned.
 
 const runId = Date.now().toString(36);
 const createdUserIds: string[] = [];
@@ -89,7 +90,7 @@ async function createSpace({
     userId: null,
   });
 
-  return { ownerEmail, memberEmail, unassigned };
+  return { space, owner, member, ownerEmail, memberEmail, unassigned };
 }
 
 async function openPolls(browser: Browser, email: string) {
@@ -185,5 +186,144 @@ test.describe("Unassigned polls", () => {
     await page.getByRole("menuitemradio", { name: "Unassigned" }).click();
     await expect(pollLink(page, "Member poll")).toHaveCount(0);
     await expect(pollLink(page, "Orphan poll")).toBeVisible();
+  });
+
+  test("assigning one from its page hands over the poll and its event", async ({
+    browser,
+  }) => {
+    test.setTimeout(90_000);
+    const { space, owner, member, ownerEmail, unassigned } = await createSpace({
+      name: "assign",
+      shared: false,
+    });
+    const event = await prisma.scheduledEvent.create({
+      data: {
+        id: `assign-event-${runId}`,
+        uid: `assign-event-${runId}@rallly.co`,
+        title: "Orphan poll",
+        spaceId: space.id,
+        userId: null,
+        start: fromNow({ days: 1, startOfHour: true }),
+        end: fromNow({ days: 1, hours: 1, startOfHour: true }),
+        status: "confirmed",
+      },
+    });
+    await prisma.poll.update({
+      where: { id: unassigned.id },
+      data: { status: "scheduled", scheduledEventId: event.id },
+    });
+
+    const page = await openPolls(browser, ownerEmail);
+    await page.goto(`/polls/${unassigned.id}`);
+    await expect(page.getByText("This poll is unassigned")).toBeVisible();
+    await page.getByRole("button", { name: "Assign" }).click();
+    const dialog = page.getByRole("dialog", { name: "Assign poll" });
+    await dialog.getByRole("combobox", { name: "Assign to" }).click();
+    await page.getByRole("option", { name: "Max Member" }).click();
+    await dialog.getByRole("button", { name: "Assign" }).click();
+
+    // The poll is private to its new organizer, so the owner leaves its page
+    await expect(page.getByText("Poll assigned")).toBeVisible();
+    await expect(page).toHaveURL(/\/polls$/);
+
+    const poll = await prisma.poll.findUniqueOrThrow({
+      where: { id: unassigned.id },
+      select: { userId: true, scheduledEvent: { select: { userId: true } } },
+    });
+    expect(poll.userId).toBe(member.id);
+    expect(poll.scheduledEvent?.userId).toBe(member.id);
+    const activity = await prisma.pollActivity.findFirstOrThrow({
+      where: { pollId: unassigned.id, type: "poll_organizer_changed" },
+    });
+    expect(activity.userId).toBe(owner.id);
+    expect(activity.payload).toEqual({
+      to: { id: member.id, name: "Max Member" },
+      reason: "assigned",
+    });
+  });
+
+  test("a member who left meanwhile cannot be assigned", async ({
+    browser,
+  }) => {
+    const { space, member, ownerEmail, unassigned } = await createSpace({
+      name: "stale",
+      shared: false,
+    });
+    const page = await openPolls(browser, ownerEmail);
+    await page.goto(`/polls/${unassigned.id}`);
+    await page.getByRole("button", { name: "Assign" }).click();
+    const dialog = page.getByRole("dialog", { name: "Assign poll" });
+    await dialog.getByRole("combobox", { name: "Assign to" }).click();
+    await page.getByRole("option", { name: "Max Member" }).click();
+    await prisma.spaceMember.deleteMany({
+      where: { spaceId: space.id, userId: member.id },
+    });
+    await dialog.getByRole("button", { name: "Assign" }).click();
+    await expect(
+      page.getByText("This person is no longer a member of the space."),
+    ).toBeVisible();
+    const poll = await prisma.poll.findUniqueOrThrow({
+      where: { id: unassigned.id },
+      select: { userId: true },
+    });
+    expect(poll.userId).toBeNull();
+  });
+
+  test("no date can be picked until an admin assigns the poll", async ({
+    browser,
+  }) => {
+    test.setTimeout(90_000);
+    const { ownerEmail, memberEmail, unassigned } = await createSpace({
+      name: "pick",
+      shared: true,
+    });
+    const { id: optionId } = await prisma.option.findFirstOrThrow({
+      where: { pollId: unassigned.id },
+    });
+    const participant = await prisma.participant.create({
+      data: {
+        name: "Vera Voter",
+        token: `vera-voter-${runId}`,
+        pollId: unassigned.id,
+      },
+    });
+    await prisma.vote.create({
+      data: {
+        participantId: participant.id,
+        optionId,
+        pollId: unassigned.id,
+        type: "yes",
+      },
+    });
+
+    // Any member of a shared space opens it, but only an admin assigns it
+    const memberPage = await openPolls(browser, memberEmail);
+    await memberPage.goto(`/polls/${unassigned.id}`);
+    await expect(
+      memberPage.getByText("Ask an admin of this space to assign it"),
+    ).toBeVisible();
+    await expect(
+      memberPage.getByRole("button", { name: "Assign" }),
+    ).toHaveCount(0);
+    const pick = { name: "Pick this date" };
+    await expect(memberPage.getByRole("button", pick)).toBeDisabled();
+
+    const page = await openPolls(browser, ownerEmail);
+    await page.goto("/polls?member=unassigned");
+    await expect(pollLink(page, "Orphan poll")).toBeVisible();
+    await page.getByRole("button", { name: "More options" }).click();
+    await page.getByRole("menuitem", { name: "Assign" }).click();
+    await page
+      .getByRole("dialog", { name: "Assign poll" })
+      .getByRole("button", { name: "Assign" })
+      .click();
+    await expect(page.getByText("Poll assigned")).toBeVisible();
+    await expect(pollLink(page, "Orphan poll")).toHaveCount(0);
+
+    await page.goto(`/polls/${unassigned.id}`);
+    await expect(page.getByRole("button", pick)).toBeEnabled();
+    await expect(page.getByText("This poll is unassigned")).toHaveCount(0);
+    await page.goto(`/polls/${unassigned.id}/activity`);
+    await expect(page.getByText("Assigned to Olive Owner")).toBeVisible();
   });
 });
