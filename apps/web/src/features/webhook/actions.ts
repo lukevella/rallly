@@ -4,10 +4,11 @@ import { Effect } from "effect";
 import { refresh } from "next/cache";
 
 import { getActiveSpaceForUser } from "@/features/space/data";
+import { updateSpaceSelfManagedParticipantEmails } from "@/features/space/mutations";
 import { loadOptionalUser } from "@/features/user/loaders";
 import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
-import { track } from "@/lib/posthog";
+import { identifyGroup, track } from "@/lib/posthog";
 import {
   authActionClient,
   createRateLimitMiddleware,
@@ -23,13 +24,18 @@ import {
   createWebhookInputSchema,
   deleteWebhookSchema,
   sendWebhookTestEventSchema,
+  setSelfManagedParticipantEmailsSchema,
   setWebhookEnabledSchema,
 } from "./schema";
 import { WebhookSender } from "./service";
 
 // The UI never offers these actions to users without webhook access, so a
 // failed gate is unexpected here — throw for the global error handler.
-async function requireWebhookAccess() {
+async function requireWebhookAccess({
+  allowWithoutPro = false,
+}: {
+  allowWithoutPro?: boolean;
+} = {}) {
   const user = await loadOptionalUser();
 
   if (!user) {
@@ -48,7 +54,12 @@ async function requireWebhookAccess() {
     });
   }
 
-  if (getWebhookAccess(user, space) !== "allowed") {
+  const access = getWebhookAccess(user, space);
+
+  if (
+    access !== "allowed" &&
+    !(allowWithoutPro && access === "needs_upgrade")
+  ) {
     throw new AppError({
       code: "FORBIDDEN",
       message: "Webhooks are not enabled for this user or space",
@@ -132,6 +143,42 @@ export const setWebhookEnabledAction = authActionClient
       event: parsedInput.enabled
         ? "developer:webhook_enable"
         : "developer:webhook_disable",
+      groups: {
+        space: space.id,
+      },
+    });
+
+    refresh();
+  });
+
+/**
+ * Lives here rather than with the other space settings because it depends on
+ * webhooks: they are how the space learns which emails to send.
+ */
+export const setSelfManagedParticipantEmailsAction = authActionClient
+  .metadata({ actionName: "set_self_managed_participant_emails" })
+  .inputSchema(setSelfManagedParticipantEmailsSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const { enabled } = parsedInput;
+    // Turning a Pro setting off is always allowed.
+    const { space } = await requireWebhookAccess({ allowWithoutPro: !enabled });
+
+    await runEffect(
+      updateSpaceSelfManagedParticipantEmails({ spaceId: space.id, enabled }),
+    );
+
+    identifyGroup({
+      groupType: "space",
+      groupKey: space.id,
+      properties: {
+        self_managed_emails: enabled,
+      },
+    });
+
+    track(ctx.user, {
+      event: enabled
+        ? "developer:self_managed_emails_enable"
+        : "developer:self_managed_emails_disable",
       groups: {
         space: space.id,
       },

@@ -476,7 +476,7 @@ test("a space that took over its emails has Google tell nobody", async () => {
   await cancel(booked.scheduledEventId);
   await prisma.space.update({
     where: { id: spaceId },
-    data: { selfManagedParticipantEmails: true },
+    data: { tier: "pro", selfManagedParticipantEmails: true },
   });
   try {
     const calendar = calendarThat();
@@ -493,7 +493,7 @@ test("a space that took over its emails has Google tell nobody", async () => {
   } finally {
     await prisma.space.update({
       where: { id: spaceId },
-      data: { selfManagedParticipantEmails: false },
+      data: { tier: "hobby", selfManagedParticipantEmails: false },
     });
   }
 });

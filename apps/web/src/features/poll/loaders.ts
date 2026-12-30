@@ -3,7 +3,6 @@ import "server-only";
 import { shareUrl } from "@rallly/utils/absolute-url";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
-import { sendsParticipantEmails } from "@/emails/participants";
 import { listPollActivity } from "@/features/activity/data";
 import { getCalendarDestination } from "@/features/calendars/entry/data";
 import {
@@ -325,7 +324,7 @@ export const loadPollCalendar = cache(
       accounts,
       canConnect: canPick && access.calendarEvents && accounts.length === 0,
       defaultCalendarId,
-      sendsInvites: sendsParticipantEmails(settings),
+      sendsInvites: settings?.sendsEventInvites ?? true,
     };
   },
 );

@@ -8,7 +8,7 @@ import { Clock, Data, Effect } from "effect";
 import { after } from "next/server";
 import { getInstanceBranding } from "@/emails/branding";
 import { toEmailConferencing } from "@/emails/conferencing";
-import { sendsParticipantEmails } from "@/emails/participants";
+import { sendsParticipantEmail } from "@/emails/participants";
 import { scheduleQueuedEmailDelivery } from "@/emails/queue";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { resolveSpaceTier } from "@/features/billing/utils";
@@ -46,6 +46,7 @@ import {
   summarizeNotifySelection,
 } from "@/features/poll/utils";
 import { formatEventDateTime } from "@/features/scheduled-event/utils";
+import type { SpaceTier } from "@/features/space/schema";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
 import { anchorFloatingTime } from "@/lib/datetime/wall-time";
@@ -514,8 +515,10 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
         // takes them in, so the two cannot deadlock. Its email setting is
         // read here too, so recipients follow the committed value.
         const [lockedSpace] = yield* txQuery(
-          (tx) => tx.$queryRaw<{ self_managed_participant_emails: boolean }[]>`
-        SELECT self_managed_participant_emails
+          (tx) => tx.$queryRaw<
+            { tier: SpaceTier; self_managed_participant_emails: boolean }[]
+          >`
+        SELECT tier, self_managed_participant_emails
         FROM spaces WHERE id = ${spaceId} FOR KEY SHARE
       `,
         );
@@ -607,7 +610,8 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
           displayTimeZone: poll.displayTimeZone,
           eventTimeZone,
         });
-        const selectedInviteUids = sendsParticipantEmails({
+        const selectedInviteUids = sendsParticipantEmail("event_invite", {
+          tier: lockedSpace.tier,
           selfManagedParticipantEmails:
             lockedSpace.self_managed_participant_emails,
         })

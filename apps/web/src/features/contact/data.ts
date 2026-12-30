@@ -4,6 +4,7 @@ import type { Prisma } from "@rallly/database";
 import { prisma } from "@rallly/database";
 import {
   getActiveSpaceForUser,
+  getSpaceSharing,
   listSpacesForUser,
 } from "@/features/space/data";
 import type { AuthorizedSpaceId } from "@/features/space/types";
@@ -55,6 +56,16 @@ export async function findContactsSpace({
   const spaces = await listSpacesForUser(userId);
   const space = spaces.find(({ id }) => id === spaceId);
   return space && canUseContacts(space) ? space : null;
+}
+
+/** Whether contacts are offered in a space, whoever asks. */
+export async function hasContactsAccess({
+  spaceId,
+}: {
+  spaceId: AuthorizedSpaceId;
+}) {
+  const sharing = await getSpaceSharing({ spaceId });
+  return sharing !== null && canUseContacts(sharing);
 }
 
 const contactSelect = {
@@ -218,6 +229,58 @@ export async function hasContacts({ spaceId }: { spaceId: AuthorizedSpaceId }) {
   return contact !== null;
 }
 
+const contactDetailSelect = {
+  ...contactSelect,
+  createdAt: true,
+  updatedAt: true,
+  groups: {
+    select: { group: { select: { id: true, name: true } } },
+    orderBy: { group: { name: "asc" } },
+  },
+} satisfies Prisma.ContactSelect;
+
+/**
+ * Contacts in a stable order, one page at a time. Contacts are deleted for
+ * good, so the page starts after the cursor's id rather than at its row: a
+ * cursor whose contact is gone still finds the rest.
+ */
+export async function listContactsAfter({
+  spaceId,
+  email,
+  groupId,
+  cursor,
+  limit,
+}: {
+  spaceId: AuthorizedSpaceId;
+  /** The whole address, ignoring case. */
+  email?: string;
+  groupId?: string;
+  /** The last id of the page before. */
+  cursor?: string;
+  limit: number;
+}) {
+  // One extra row tells whether there is a next page.
+  const rows = await prisma.contact.findMany({
+    where: {
+      ...contactsWhere({ spaceId, groupIds: groupId ? [groupId] : undefined }),
+      ...(email ? { email } : {}),
+      ...(cursor ? { id: { gt: cursor } } : {}),
+    },
+    select: contactDetailSelect,
+    orderBy: { id: "asc" },
+    take: limit + 1,
+  });
+  const page = rows.slice(0, limit);
+
+  return {
+    contacts: page.map((contact) => ({
+      ...contact,
+      groups: contact.groups.map(({ group }) => group),
+    })),
+    nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
+  };
+}
+
 export async function getContact({
   spaceId,
   id,
@@ -225,8 +288,14 @@ export async function getContact({
   spaceId: AuthorizedSpaceId;
   id: string;
 }) {
-  return prisma.contact.findFirst({
+  const contact = await prisma.contact.findFirst({
     where: { id, spaceId },
-    select: contactSelect,
+    select: contactDetailSelect,
   });
+  return (
+    contact && {
+      ...contact,
+      groups: contact.groups.map(({ group }) => group),
+    }
+  );
 }

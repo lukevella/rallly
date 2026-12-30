@@ -4,6 +4,12 @@ icon: "clock-rotate-left"
 description: "Changes to the API, newest first."
 ---
 
+<Update label="2026-12-30">
+- Space owners can turn on **Turn off participant emails** under **Settings → Advanced** to stop Rallly's participant emails and send their own. See [Self-managed emails](/api-reference/webhooks/self-managed-emails) for the events to handle. The setting only applies while the space is on Pro.
+- `GET`, `POST /contacts` and `GET`, `PATCH`, `DELETE /contacts/{contactId}` manage the [contacts](/contacts/introduction) in your space. `GET /contacts` is paginated and can be filtered by `email` or `groupId`. Each contact lists the `groups` it is in.
+- New error codes: `CONTACTS_UNAVAILABLE`, when the space has several members and collaboration is off, `CONTACT_NOT_FOUND` and `CONTACT_EMAIL_TAKEN`.
+</Update>
+
 <Update label="2026-12-23">
 - Polls carry `resultsVisibility`, which says when participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. `POST /polls` accepts it too, and it defaults to `always`. With `never`, participants see only their own response, and `hideParticipants` and `disableComments` are always `true`.
 - `hideScores` is deprecated in favor of `resultsVisibility`. It still works: on `POST /polls`, `true` means `afterResponse` and `false` means `always`, and it is ignored when `resultsVisibility` is sent. In responses it is `true` for both `afterResponse` and `never`, so read `resultsVisibility` to tell them apart.
@@ -52,7 +58,7 @@ See [Poll quota](/api-reference/rate-limits#poll-quota).
 </Update>
 
 <Update label="2026-11-10">
-The private API at `https://app.rallly.co/api/private` is removed. Every request to it returns `410 Gone` with the `GONE` error code. `/v1` is unchanged. See [Migrating from the private API](/api-reference/migrating-from-the-private-api).
+The private API at `https://app.rallly.co/api/private` is removed. Every request to it returns `410 Gone` with the `GONE` error code. `/v1` is unchanged.
 </Update>
 
 <Update label="2026-09-22">

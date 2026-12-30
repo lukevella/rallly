@@ -1,15 +1,14 @@
 import { apiError } from "../../middleware/api-error";
 
-const MIGRATION_GUIDE_URL =
-  "https://support.rallly.co/api-reference/migrating-from-the-private-api";
+const API_DOCS_URL = "https://support.rallly.co/api-reference/introduction";
 
 function gone() {
   return Response.json(
     apiError(
       "GONE",
-      `The private API has been removed. Use https://api.rallly.co/v1 instead. Migration guide: ${MIGRATION_GUIDE_URL}`,
+      `The private API has been removed. Use https://api.rallly.co/v1 instead. Documentation: ${API_DOCS_URL}`,
     ),
-    { status: 410, headers: { Link: `<${MIGRATION_GUIDE_URL}>; rel="help"` } },
+    { status: 410, headers: { Link: `<${API_DOCS_URL}>; rel="help"` } },
   );
 }
 

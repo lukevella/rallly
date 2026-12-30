@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import { decrypt, encrypt } from "@rallly/utils/encryption";
 import {
+  getSelfManagedEmailsDocsPath,
   MAX_CONSECUTIVE_FAILURES,
   WEBHOOK_VERSION,
 } from "@/features/webhook/constants";
@@ -49,6 +50,24 @@ async function createOwner(name: string, { pro }: { pro: boolean }) {
   }
 
   return { user, space, email };
+}
+
+/** A member of the space, with that space active. Returns their email. */
+async function createMember(name: string, spaceId: string) {
+  const email = `${name}-${runId}@example.com`;
+  const member = await createUserInDb({ email, name });
+  createdUserIds.push(member.id);
+  await prisma.spaceMember.create({
+    data: { spaceId, userId: member.id, role: "MEMBER" },
+  });
+  // The active space is the membership selected most recently, and both
+  // default to now — back-date the member's own space so the shared one wins
+  // deterministically.
+  await prisma.spaceMember.updateMany({
+    where: { userId: member.id, spaceId: { not: spaceId } },
+    data: { lastSelectedAt: new Date(Date.now() - 60_000) },
+  });
+  return email;
 }
 
 const WEBHOOK_SECRET = "whsec_settings_test";
@@ -527,22 +546,7 @@ test.describe("Webhooks settings", () => {
 
   test("a member of the space cannot reach the page", async ({ page }) => {
     const { space } = await createOwner("webhooks-owner", { pro: true });
-    const memberEmail = `webhooks-member-${runId}@example.com`;
-    const member = await createUserInDb({
-      email: memberEmail,
-      name: "webhooks-member",
-    });
-    createdUserIds.push(member.id);
-    await prisma.spaceMember.create({
-      data: { spaceId: space.id, userId: member.id, role: "MEMBER" },
-    });
-    // The active space is the membership selected most recently, and both
-    // default to now — back-date the member's own space so the pro one wins
-    // deterministically.
-    await prisma.spaceMember.updateMany({
-      where: { userId: member.id, spaceId: { not: space.id } },
-      data: { lastSelectedAt: new Date(Date.now() - 60_000) },
-    });
+    const memberEmail = await createMember("webhooks-member", space.id);
 
     await loginWithEmail(page, { email: memberEmail });
     // The nav entry is owner-only, so the member has to arrive by deep link.
@@ -579,5 +583,118 @@ test.describe("Webhooks settings", () => {
 
     await page.getByRole("button", { name: "Upgrade to Pro" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
+  });
+});
+
+test.describe("Advanced settings", () => {
+  test("the owner confirms turning participant emails off, and turns them back on", async ({
+    page,
+  }) => {
+    const { space, email } = await createOwner("advanced-toggle", {
+      pro: true,
+    });
+    const isSelfManaged = async () =>
+      (await prisma.space.findUniqueOrThrow({ where: { id: space.id } }))
+        .selfManagedParticipantEmails;
+
+    await loginWithEmail(page, { email });
+    await page.goto("/settings/advanced");
+
+    await expect(
+      mainContent(page).getByRole("link", {
+        name: "Learn more",
+      }),
+    ).toHaveAttribute("href", getSelfManagedEmailsDocsPath());
+
+    const toggle = mainContent(page).getByRole("switch", {
+      name: "Turn off participant emails",
+    });
+    await expect(toggle).not.toBeChecked();
+
+    // Canceling leaves the emails on.
+    const dialog = page.getByRole("alertdialog");
+    await toggle.click();
+    await dialog.getByRole("checkbox").click();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(toggle).not.toBeChecked();
+    expect(await isSelfManaged()).toBe(false);
+
+    // The acknowledgement is asked for again each time.
+    await toggle.click();
+    const confirm = dialog.getByRole("button", { name: "Turn off emails" });
+    await expect(dialog.getByRole("checkbox")).not.toBeChecked();
+    await expect(confirm).toBeDisabled();
+    await dialog.getByRole("checkbox").click();
+    await confirm.click();
+    await expect.poll(isSelfManaged).toBe(true);
+    await expect(toggle).toBeChecked();
+
+    await page.reload();
+    await expect(toggle).toBeChecked();
+    await toggle.click();
+    await expect.poll(isSelfManaged).toBe(false);
+  });
+
+  test("a hobby space gets the pay wall and stays off", async ({ page }) => {
+    const { space, email } = await createOwner("advanced-hobby", {
+      pro: false,
+    });
+    await loginWithEmail(page, { email });
+    await page.goto("/settings/advanced");
+
+    const toggle = mainContent(page).getByRole("switch", {
+      name: "Turn off participant emails",
+    });
+    await toggle.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect(
+      (await prisma.space.findUniqueOrThrow({ where: { id: space.id } }))
+        .selfManagedParticipantEmails,
+    ).toBe(false);
+  });
+
+  test("a downgraded space can clear the saved setting", async ({ page }) => {
+    const { space, email } = await createOwner("advanced-downgraded", {
+      pro: false,
+    });
+    await prisma.space.update({
+      where: { id: space.id },
+      data: { selfManagedParticipantEmails: true },
+    });
+    await loginWithEmail(page, { email });
+    await page.goto("/settings/advanced");
+
+    const toggle = mainContent(page).getByRole("switch", {
+      name: "Turn off participant emails",
+    });
+    const inactive = mainContent(page).getByText("Not active without Pro");
+    await expect(toggle).toBeChecked();
+    await expect(inactive).toBeVisible();
+
+    await toggle.click();
+    await expect
+      .poll(
+        async () =>
+          (await prisma.space.findUniqueOrThrow({ where: { id: space.id } }))
+            .selfManagedParticipantEmails,
+      )
+      .toBe(false);
+    await expect(toggle).not.toBeChecked();
+    await expect(inactive).toHaveCount(0);
+  });
+
+  test("a member is told that only the owner has access", async ({ page }) => {
+    const { space } = await createOwner("advanced-owner", { pro: true });
+    const email = await createMember("advanced-member", space.id);
+    await loginWithEmail(page, { email });
+    await page.goto("/settings/advanced");
+
+    await expect(
+      mainContent(page).getByText(
+        "Only the space owner can access advanced settings.",
+      ),
+    ).toBeVisible();
+    await expect(mainContent(page).getByRole("switch")).toHaveCount(0);
   });
 });

@@ -4,7 +4,6 @@ import type { SpaceMemberRole as DBSpaceMemberRole } from "@rallly/database";
 import { prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { cache } from "react";
-
 import { isBillingEnabled } from "@/features/billing/constants";
 import { getSpaceSubscription } from "@/features/billing/data";
 import { getInstancePolicy } from "@/features/instance-policy/data";
@@ -12,10 +11,12 @@ import { cached_getInstanceLicense } from "@/features/licensing/data";
 import type { LicenseType } from "@/features/licensing/schema";
 import type { MemberDTO } from "@/features/space/member/types";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
+import type { AuthorizedSpaceId } from "@/features/space/types";
 import {
   createSpaceDTO,
   fromDBRole,
   isSpaceBrandingActive,
+  isSpaceShared,
 } from "@/features/space/utils";
 import { AppError } from "@/lib/errors/app-error";
 
@@ -194,12 +195,47 @@ export async function getSpaceBranding(spaceId: string) {
   return space;
 }
 
+/** How a space is shared, for callers whose proof is the space (API keys). */
+export async function getSpaceSharing({
+  spaceId,
+}: {
+  spaceId: AuthorizedSpaceId;
+}) {
+  const [space, policy] = await Promise.all([
+    prisma.space.findUnique({
+      where: { id: spaceId },
+      select: { shared: true, _count: { select: { members: true } } },
+    }),
+    getInstancePolicy(),
+  ]);
+
+  return space
+    ? {
+        shared: isSpaceShared({ space, policy }),
+        memberCount: space._count.members,
+      }
+    : null;
+}
+
 export const getOwnedSpace = cache(async (userId: string) => {
   return prisma.space.findFirst({
     where: { ownerId: userId },
     select: { id: true },
   });
 });
+
+/** Whether the space has chosen to send its own participant emails. */
+export async function getSelfManagedParticipantEmails({
+  spaceId,
+}: {
+  spaceId: AuthorizedSpaceId;
+}) {
+  const space = await prisma.space.findUniqueOrThrow({
+    where: { id: spaceId },
+    select: { selfManagedParticipantEmails: true },
+  });
+  return space.selfManagedParticipantEmails;
+}
 
 export const listSpacesForUser = cache(async (userId: string) => {
   const result = await prisma.spaceMember.findMany({

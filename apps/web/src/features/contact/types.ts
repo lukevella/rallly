@@ -1,5 +1,5 @@
 /** How a contact came to exist. */
-export type ContactSource = "manual" | "import" | "response";
+export type ContactSource = "manual" | "import" | "response" | "api";
 
 export type ContactDTO = {
   id: string;
