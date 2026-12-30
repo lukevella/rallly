@@ -31,6 +31,18 @@ describe("time-slots utilities", () => {
       expect(result.duration).toBe(60);
     });
 
+    it("should round to the second, as options are stored", () => {
+      const parse = (startTime: string) =>
+        parseStartTime(startTime, "Europe/London", 30).startTime;
+
+      expect(parse("2025-01-15T09:00:00.001Z")).toEqual(
+        new Date("2025-01-15T09:00:00Z"),
+      );
+      expect(parse("2025-01-15T09:00:00.500")).toEqual(
+        new Date("2025-01-15T09:00:01Z"),
+      );
+    });
+
     it("should handle positive timezone offset", () => {
       const result = parseStartTime(
         "2025-01-15T09:00:00+05:30",
