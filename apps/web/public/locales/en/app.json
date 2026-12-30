@@ -311,6 +311,7 @@
   "copyEditLink": "Copy edit link",
   "copyInviteLink": "Copy invite link",
   "copyLink": "Copy link",
+  "copyLinkFailed": "Couldn't copy the link. Try again.",
   "create": "Create",
   "createAnAccount": "Create an account",
   "createApiKey": "Create API key",

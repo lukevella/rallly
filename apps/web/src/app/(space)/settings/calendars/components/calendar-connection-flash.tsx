@@ -2,8 +2,8 @@
 
 import { posthog } from "@rallly/posthog/client";
 import { toast } from "@rallly/ui/sonner";
+import copy from "copy-to-clipboard";
 import React from "react";
-import { useCopyToClipboard } from "react-use";
 import { useTranslation } from "@/i18n/client";
 import { useFlash } from "@/lib/flash/client";
 import { OAUTH_FLASH_KEY } from "@/lib/oauth/constants";
@@ -19,7 +19,6 @@ const outlookAdminConsentPath =
 export function CalendarConnectionFlash() {
   const { t } = useTranslation();
   const flash = useFlash(OAUTH_FLASH_KEY);
-  const [, copy] = useCopyToClipboard();
 
   React.useEffect(() => {
     if (!flash) return;
@@ -77,13 +76,24 @@ export function CalendarConnectionFlash() {
           closeButton: true,
           action: {
             label: t("copyLink", { defaultValue: "Copy link" }),
-            onClick: () => {
+            onClick: (event) => {
+              const link = new URL(
+                outlookAdminConsentPath,
+                window.location.origin,
+              );
+              if (!copy(link.href)) {
+                // Keeps this toast open, so the link can be copied again.
+                event.preventDefault();
+                toast.error(
+                  t("copyLinkFailed", {
+                    defaultValue: "Couldn't copy the link. Try again.",
+                  }),
+                );
+                return;
+              }
               posthog?.capture("calendars:admin_consent_link_copy", {
                 integration: "outlook-calendar",
               });
-              copy(
-                new URL(outlookAdminConsentPath, window.location.origin).href,
-              );
               toast.success(t("copied", { defaultValue: "Copied" }));
             },
           },
@@ -96,7 +106,7 @@ export function CalendarConnectionFlash() {
         }),
       );
     }
-  }, [flash, t, copy]);
+  }, [flash, t]);
 
   return null;
 }
