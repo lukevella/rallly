@@ -5,7 +5,7 @@ import { Clock, Data, Effect } from "effect";
 import { isOwnAvatarKey } from "@/features/user/utils";
 import { SESSION_TTL_SECONDS } from "@/lib/auth-config";
 import { fromAuthAdapter } from "@/lib/effect/auth-adapter";
-import { query } from "@/lib/effect/db";
+import { query, transaction, txQuery } from "@/lib/effect/db";
 import { deleteStoredAsset } from "@/lib/storage/asset-upload";
 
 /** Deleting an object from storage rejected; `cause` is the S3 error. */
@@ -103,6 +103,64 @@ export const unbanUser = Effect.fn("user.unbanUser")(function* ({
   );
 });
 
+/**
+ * Deletes the account and the spaces it owns with everything in them. What the
+ * user created in other people's spaces stays there without an owner.
+ */
+export const deleteUserRecord = Effect.fn("user.deleteUserRecord")(function* ({
+  userId,
+}: {
+  userId: string;
+}) {
+  // The account first and then its spaces, the order whoever creates
+  // something in a space locks them in: nothing can be added behind this.
+  yield* txQuery(
+    (tx) => tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`,
+  );
+  const spaces = yield* txQuery(
+    (tx) => tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM spaces WHERE owner_id = ${userId} ORDER BY id FOR UPDATE
+    `,
+  );
+
+  // Deleting a space only unlinks its polls.
+  yield* txQuery((tx) =>
+    tx.poll.deleteMany({
+      where: { spaceId: { in: spaces.map(({ id }) => id) } },
+    }),
+  );
+
+  // Without this they would go with the account. Polls outside a space do, and
+  // the rest in the user's own spaces goes with those. Polls before events, as
+  // when a member leaves a space.
+  yield* txQuery((tx) =>
+    tx.poll.updateMany({
+      where: { userId, spaceId: { not: null }, deleted: false },
+      data: { userId: null },
+    }),
+  );
+  yield* txQuery((tx) =>
+    tx.scheduledEvent.updateMany({
+      where: { userId, deletedAt: null },
+      data: { userId: null },
+    }),
+  );
+  yield* txQuery((tx) =>
+    tx.eventType.updateMany({
+      where: { hostId: userId, deleted: false },
+      data: { hostId: null },
+    }),
+  );
+  yield* txQuery((tx) =>
+    tx.sheet.updateMany({
+      where: { hostId: userId, deleted: false },
+      data: { hostId: null },
+    }),
+  );
+
+  yield* txQuery((tx) => tx.user.delete({ where: { id: userId } }));
+});
+
 // Sessions are revoked through Better-Auth's internal adapter for the same
 // reason as bans: with secondary storage they live in Redis, and only
 // Better-Auth's own APIs delete those keys.
@@ -132,13 +190,14 @@ export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
       });
     }
 
-    // Cascades cover content the user owns. Everything on other people's polls
+    // Cascades cover the rest of what the user owns, such as polls outside a
+    // space and private contacts. Everything on other people's polls
     // and events (participants, votes, invites, activity log) is that record's
     // data, not the account's — deletion never mutates it, so finalized
     // outcomes, attendance, and activity history can't change when an account
     // disappears. The FK SetNulls unlink participants and event invites;
     // PollActivity's soft refs persist as inert identity that resolves to nothing.
-    yield* query((db) => db.user.delete({ where: { id: userId } }));
+    yield* transaction(deleteUserRecord({ userId }), { timeout: 30_000 });
   },
   Effect.catchTag("AvatarDeleteError", (error) => Effect.die(error.cause)),
 );

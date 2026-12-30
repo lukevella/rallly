@@ -514,6 +514,12 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
         // reads and the budget's 2 second fallback always have room.
         yield* txQuery((tx) => tx.$executeRaw`SET LOCAL lock_timeout = '4s'`);
 
+        // The host's calendar entry refers to them. Locked before the poll, as
+        // when they delete their account, so the two can't deadlock.
+        yield* txQuery(
+          (tx) =>
+            tx.$queryRaw`SELECT id FROM users WHERE id = ${host.id} FOR KEY SHARE`,
+        );
         // The event is theirs, so they can't be leaving the space meanwhile.
         yield* lockMembership({ spaceId, userId }).pipe(
           Effect.catchTag("NotSpaceMemberError", () =>
