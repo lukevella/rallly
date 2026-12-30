@@ -10,10 +10,10 @@ import {
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import { UserXIcon } from "lucide-react";
-import type { PollAssignee } from "@/features/poll/components/assign-poll-dialog";
 import { AssignPollDialog } from "@/features/poll/components/assign-poll-dialog";
 import type { PollStatus } from "@/features/poll/schema";
 import { useSpace } from "@/features/space/client";
+import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
 import { Trans } from "@/i18n/client";
 import { alertBleedClassName } from "./poll-section";
 
@@ -27,7 +27,7 @@ export function UnassignedPollAlert({
   pollId: string;
   spaceId: string;
   status: PollStatus;
-  members: PollAssignee[];
+  members: Assignee[];
 }) {
   const dialog = useDialog();
   const { getMemberAbility } = useSpace();

@@ -12,6 +12,3 @@ export const emptyMemberContentSummary: MemberContentSummary = {
   finished: { polls: 0, events: 0 },
   activeEventsWithVideoCall: 0,
 };
-
-/** The value of a list's member filter for content nobody is assigned to. */
-export const UNASSIGNED_MEMBER = "unassigned";

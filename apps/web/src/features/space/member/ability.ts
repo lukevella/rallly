@@ -99,7 +99,12 @@ function defineSpaceAdminRules(
   can("read", "Subscription", {
     spaceId: ctx.space.id,
   });
+  // Nobody else can act on content without an owner
   can("assign", "Poll", { spaceId: ctx.space.id, userId: null });
+  can(["assign", "cancel"], "ScheduledEvent", {
+    spaceId: ctx.space.id,
+    userId: null,
+  });
   can("update", "Space", { id: ctx.space.id });
   can(["create", "delete"], "SpaceMemberInvite");
   can(["update", "delete"], "SpaceMember", { spaceId: ctx.space.id });

@@ -31,7 +31,6 @@ import {
   TrashIcon,
   UserPlusIcon,
   UsersIcon,
-  UserXIcon,
 } from "lucide-react";
 import React from "react";
 import { useCopyToClipboard } from "react-use";
@@ -51,7 +50,6 @@ import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { showPayWall, useIsFree } from "@/features/billing/client";
 import { ProBadge } from "@/features/billing/components/pro-badge";
 import { closePollAction, reopenPollAction } from "@/features/poll/actions";
-import type { PollAssignee } from "@/features/poll/components/assign-poll-dialog";
 import { AssignPollDialog } from "@/features/poll/components/assign-poll-dialog";
 import { DeletePollDialog } from "@/features/poll/components/delete-poll-dialog";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
@@ -62,6 +60,8 @@ import {
 } from "@/features/poll/limit/client";
 import type { PollClosedReason, PollStatus } from "@/features/poll/schema";
 import { useSpace } from "@/features/space/client";
+import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
+import { UnassignedAvatar } from "@/features/space/member/components/unassigned-avatar";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
@@ -119,7 +119,7 @@ function PollTitleLink({
 }
 
 // The columns are static, so the members reach the row menus through context.
-const AssigneesContext = React.createContext<PollAssignee[]>([]);
+const AssigneesContext = React.createContext<Assignee[]>([]);
 
 function PollRowActions({
   id,
@@ -365,17 +365,7 @@ const columns = [
           <TooltipContent>{user.name}</TooltipContent>
         </Tooltip>
       ) : (
-        <Tooltip>
-          <TooltipTrigger className="relative z-10 flex size-6 items-center justify-center rounded-full border border-dashed text-muted-foreground">
-            <UserXIcon aria-hidden className="size-3.5" />
-            <span className="sr-only">
-              <Trans i18nKey="unassigned" defaults="Unassigned" />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>
-            <Trans i18nKey="unassigned" defaults="Unassigned" />
-          </TooltipContent>
-        </Tooltip>
+        <UnassignedAvatar />
       );
     },
   }),
@@ -434,7 +424,7 @@ export function PollsList({
   emptyState,
 }: {
   polls: PollRow[];
-  members: PollAssignee[];
+  members: Assignee[];
   emptyState: React.ReactNode;
 }) {
   const table = useReactTable({

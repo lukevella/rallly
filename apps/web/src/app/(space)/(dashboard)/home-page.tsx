@@ -175,6 +175,7 @@ export function HomePage({
   subtitle,
   cards,
   members,
+  showUnassignedFilter,
   list,
   page,
   hasNextPage,
@@ -183,6 +184,8 @@ export function HomePage({
   subtitle: React.ReactNode;
   cards: React.ReactNode;
   members: { userId: string; name: string; image?: string }[];
+  /** The viewer is an admin and there are events nobody is assigned to. */
+  showUnassignedFilter: boolean;
   list: React.ReactNode;
   page: number;
   hasNextPage: boolean;
@@ -273,9 +276,10 @@ export function HomePage({
                 ]}
                 startTransition={startNavigation}
               />
-              {showMemberFilter ? (
+              {showMemberFilter || showUnassignedFilter ? (
                 <MemberSelector
-                  members={members}
+                  members={showMemberFilter ? members : undefined}
+                  showUnassigned={showUnassignedFilter}
                   className="min-w-0 sm:min-w-40"
                   startTransition={startNavigation}
                 />

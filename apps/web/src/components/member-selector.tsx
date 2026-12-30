@@ -8,15 +8,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@rallly/ui/select";
-import { UsersIcon } from "lucide-react";
+import { UserIcon, UsersIcon, UserXIcon } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type React from "react";
 import { startTransition, useOptimistic, useTransition } from "react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { Trans } from "@/i18n/client";
+import { UNASSIGNED_MEMBER } from "@/lib/tenant-scope";
 
 interface MemberSelectorProps {
-  members: { userId: string; name: string; image?: string }[];
+  // Left out where the viewer only sees their own content.
+  members?: { userId: string; name: string; image?: string }[];
+  // Offers the content nobody is assigned to.
+  showUnassigned: boolean;
   className?: string;
   // Lets the page observe the navigation, e.g. to show a loading state.
   startTransition?: React.TransitionStartFunction;
@@ -24,6 +28,7 @@ interface MemberSelectorProps {
 
 export function MemberSelector({
   members,
+  showUnassigned,
   className,
   startTransition: startNavigation = startTransition,
 }: MemberSelectorProps) {
@@ -57,14 +62,37 @@ export function MemberSelector({
       value: "all",
       label: (
         <div className="flex items-center gap-2">
-          <UsersIcon className="size-4 shrink-0 text-muted-foreground" />
+          {members ? (
+            <UsersIcon className="size-4 shrink-0 text-muted-foreground" />
+          ) : (
+            <UserIcon className="size-4 shrink-0 text-muted-foreground" />
+          )}
           <span>
-            <Trans i18nKey="allMembers" defaults="All" />
+            {members ? (
+              <Trans i18nKey="allMembers" defaults="All" />
+            ) : (
+              <Trans i18nKey="createdByMe" defaults="Me" />
+            )}
           </span>
         </div>
       ),
     },
-    ...members.map((member) => ({
+    ...(showUnassigned
+      ? [
+          {
+            value: UNASSIGNED_MEMBER,
+            label: (
+              <div className="flex items-center gap-2">
+                <UserXIcon className="size-4 shrink-0 text-muted-foreground" />
+                <span>
+                  <Trans i18nKey="unassigned" defaults="Unassigned" />
+                </span>
+              </div>
+            ),
+          },
+        ]
+      : []),
+    ...(members ?? []).map((member) => ({
       value: member.userId,
       label: (
         <div className="flex items-center gap-2">

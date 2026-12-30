@@ -3,7 +3,10 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
-import { getEventsChronological } from "@/features/scheduled-event/data";
+import {
+  getEventsChronological,
+  hasUnassignedEvents,
+} from "@/features/scheduled-event/data";
 import type { Status } from "@/features/scheduled-event/schema";
 import {
   getActiveSpaceForUser,
@@ -231,6 +234,12 @@ export const loadEvents = cache(
     });
   },
 );
+
+/** Whether the viewer is an admin and the space has events to assign. */
+export const loadHasUnassignedEvents = cache(async () => {
+  const space = await loadActiveSpace();
+  return space.role === "admin" && hasUnassignedEvents({ spaceId: space.id });
+});
 
 /**
  * Seat usage for the signed-in user's active space. Session scoped —

@@ -47,11 +47,7 @@ import {
 } from "@/features/poll/utils";
 import { scheduledEventTag } from "@/features/scheduled-event/constants";
 import { sendScheduledEventCanceledEmails } from "@/features/scheduled-event/mutations";
-import {
-  lockMembership,
-  NotSpaceMemberError,
-} from "@/features/space/member/mutations";
-import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
+import { lockAssignee } from "@/features/space/member/mutations";
 import type { SpaceTier } from "@/features/space/schema";
 import type {
   AuthorizedSpaceId,
@@ -2097,24 +2093,7 @@ export const assignPoll = Effect.fn("poll.assignPoll")(function* ({
 }) {
   const eventId = yield* transaction(
     Effect.gen(function* () {
-      // First, as when the account is deleted, so the two can't deadlock.
-      yield* txQuery(
-        (tx) =>
-          tx.$queryRaw`SELECT id FROM users WHERE id = ${toUserId} FOR KEY SHARE`,
-      );
-      yield* lockMembership({ spaceId, userId: toUserId });
-      const member = yield* txQuery((tx) =>
-        tx.spaceMember.findFirst({
-          where: {
-            spaceId,
-            ...effectiveSpaceMemberWhere({ userId: toUserId }),
-          },
-          select: { user: { select: { id: true, name: true } } },
-        }),
-      );
-      if (!member) {
-        return yield* new NotSpaceMemberError();
-      }
+      const assignee = yield* lockAssignee({ spaceId, userId: toUserId });
 
       const { count } = yield* txQuery((tx) =>
         tx.poll.updateMany({
@@ -2146,7 +2125,7 @@ export const assignPoll = Effect.fn("poll.assignPoll")(function* ({
           pollId,
           type: "poll_organizer_changed",
           userId: actorId,
-          payload: { to: member.user, reason: "assigned" },
+          payload: { to: assignee, reason: "assigned" },
         },
       ]);
 

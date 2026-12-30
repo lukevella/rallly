@@ -64,6 +64,21 @@ describe("defineAbilityForMember", () => {
       ).toBe(false);
     });
 
+    it("can assign or cancel an event of the space only while nobody is assigned", () => {
+      for (const action of ["assign", "cancel"] as const) {
+        const event = { spaceId: SPACE_ID, userId: null };
+        expect(ability.can(action, subject("ScheduledEvent", event))).toBe(
+          true,
+        );
+        expect(
+          ability.can(
+            action,
+            subject("ScheduledEvent", { spaceId: SPACE_ID, userId: MEMBER_ID }),
+          ),
+        ).toBe(false);
+      }
+    });
+
     it("cannot act on members of another space", () => {
       const otherSpaceMember = makeMember({
         id: "member-other",

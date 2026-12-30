@@ -44,7 +44,6 @@ import { isQuickCreateEnabled } from "@/features/quick-create/constants";
 import { queueReviewRequest } from "@/features/review-request/mutations";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { defineAbilityForMember } from "@/features/space/member/ability";
-import { UNASSIGNED_MEMBER } from "@/features/space/member/constants";
 import { createSpaceContentScope } from "@/features/space/utils";
 import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
@@ -53,6 +52,7 @@ import {
   anyUserActionClient,
   authActionClient,
 } from "@/lib/safe-action/server";
+import { UNASSIGNED_MEMBER } from "@/lib/tenant-scope";
 
 /**
  * The poll mutations' refusals that go to the safe-action error handler, as
