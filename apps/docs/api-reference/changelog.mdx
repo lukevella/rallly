@@ -5,6 +5,7 @@ description: "Changes to the API, newest first."
 ---
 
 <Update label="2026-12-30">
+- `PATCH /polls/{pollId}` changes a poll's details, settings and options until it is scheduled. Fields you leave out keep their value. `addOptions` adds options, and `removeOptionIds` removes options along with their votes. New error codes: `NO_OPTIONS_LEFT` and `TENTATIVE_VOTES_IN_USE`.
 - `GET`, `POST /contacts` and `GET`, `PATCH`, `DELETE /contacts/{contactId}` manage the [contacts](/contacts/introduction) in your space. `GET /contacts` is paginated and can be filtered by `email` or `groupId`. Each contact lists the `groups` it is in.
 - New error codes: `CONTACTS_UNAVAILABLE`, when the space has several members and collaboration is off, `CONTACT_NOT_FOUND` and `CONTACT_EMAIL_TAKEN`.
 </Update>

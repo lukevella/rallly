@@ -24,6 +24,7 @@ import {
 import type { PollConferencing } from "@/features/conferencing/schema";
 import { moderatedLinkText } from "@/features/conferencing/utils";
 import { moderateContent } from "@/features/moderation/mutations";
+import { MAX_POLL_OPTIONS } from "@/features/poll/constants";
 import {
   assertOpenPollCapacity,
   checkOpenPollCapacity,
@@ -51,6 +52,7 @@ import type {
   SpaceContentScope,
 } from "@/features/space/types";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
+import { dedupeTimeSlots } from "@/lib/datetime/slot-generator";
 import {
   wallTimeDiffInMinutes,
   wallTimeToInstant,
@@ -90,6 +92,16 @@ export class PollRateLimitedError extends Data.TaggedError(
 export class OpenPollLimitReachedError extends Data.TaggedError(
   "OpenPollLimitReachedError",
 )<{ usage: OpenPollUsage }> {}
+
+/** An edit names an option to delete that the poll doesn't have. */
+export class PollOptionNotFoundError extends Data.TaggedError(
+  "PollOptionNotFoundError",
+) {}
+
+/** An edit would leave the poll with more options than allowed. */
+export class TooManyPollOptionsError extends Data.TaggedError(
+  "TooManyPollOptionsError",
+) {}
 
 /**
  * A Promise dependency that is not a mutation and whose failure no caller
@@ -1072,13 +1084,26 @@ class UpdatePollRejectedError extends Data.TaggedError(
  * Records what changed as activity and reopens an auto-closed poll that gains
  * a future option. Returns null when the poll is gone, and the poll as saved
  * on success.
+ *
+ * `space` is for callers that proved only the space (API keys). It limits the
+ * edit to that space's live polls and takes the options to add as instants.
+ * Such an edit wasn't made from a form showing the options, so an unknown
+ * option to delete fails with `PollOptionNotFoundError`, a new option the
+ * poll already has is skipped, and adding past the option limit fails with
+ * `TooManyPollOptionsError`.
  */
 export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
   userId,
   input,
+  space,
 }: {
-  userId: string;
-  input: UpdatePollInput;
+  /** The actor, or null when it is unknown (API keys are not a person). */
+  userId: string | null;
+  input: Omit<UpdatePollInput, "description" | "location"> & {
+    description?: string | null;
+    location?: string | null;
+  };
+  space?: { id: AuthorizedSpaceId; optionsToAdd: PollOption[] };
 }) {
   const { pollId, conferencing } = input;
 
@@ -1098,7 +1123,10 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
       // forms always send some fields, e.g. timeZone on option-only edits).
       const prior = yield* txQuery((tx) =>
         tx.poll.findUnique({
-          where: { id: pollId },
+          where: {
+            id: pollId,
+            ...(space ? { spaceId: space.id, deleted: false } : {}),
+          },
           select: {
             title: true,
             location: true,
@@ -1158,7 +1186,7 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
         inputTimeZone: input.timeZone,
       });
 
-      const newOptions =
+      const formOptions =
         input.optionsToAdd?.map((optionValue) => {
           const [start, end] = optionValue.split("/");
 
@@ -1176,6 +1204,31 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
             };
           }
         }) ?? [];
+
+      let newOptions = formOptions;
+      if (space && space.optionsToAdd.length > 0) {
+        const kept = yield* txQuery((tx) =>
+          tx.option.findMany({
+            where: { pollId, id: { notIn: input.optionsToDelete ?? [] } },
+            select: { startTime: true, duration: true },
+          }),
+        );
+        // The kept options come first, so what follows them is new.
+        const added = dedupeTimeSlots([...kept, ...space.optionsToAdd]).slice(
+          dedupeTimeSlots(kept).length,
+        );
+        if (kept.length + added.length > MAX_POLL_OPTIONS) {
+          return yield* new TooManyPollOptionsError();
+        }
+        newOptions = [
+          ...formOptions,
+          ...added.map(({ startTime, duration }) => ({
+            startTime,
+            duration,
+            pollId,
+          })),
+        ];
+      }
 
       // Turning the tentative option off would strand votes already cast as
       // "if need be": they stay valid and visible, but their owner could no
@@ -1244,6 +1297,13 @@ export const updatePoll = Effect.fn("poll.updatePoll")(function* ({
               }),
             )
           : [];
+
+      if (
+        space &&
+        deletedOptions.length < new Set(input.optionsToDelete).size
+      ) {
+        return yield* new PollOptionNotFoundError();
+      }
 
       if (deletedOptions.length > 0) {
         yield* txQuery((tx) =>
@@ -1792,7 +1852,13 @@ export const updatePollAsUser = Effect.fn("poll.updatePollAsUser")(function* ({
     };
   }
 
-  const result = yield* updatePoll({ userId: user.id, input });
+  const result = yield* updatePoll({ userId: user.id, input }).pipe(
+    // Only an edit scoped to a space fails with these.
+    Effect.catchTags({
+      PollOptionNotFoundError: Effect.die,
+      TooManyPollOptionsError: Effect.die,
+    }),
+  );
 
   if (!result) {
     return yield* new PollNotFoundError();

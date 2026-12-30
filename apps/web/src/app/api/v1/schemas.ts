@@ -392,6 +392,87 @@ export const createPollInputSchema = z
     },
   });
 
+const addedTimeOptionInputSchema = z
+  .strictObject({
+    startTime: z.iso.datetime({ local: true, offset: true }).meta({
+      description:
+        "ISO datetime start time. A string without an offset is wall clock time in the poll's `timeZone`. A string with an offset or `Z` is an absolute instant, which a poll with `floating: true` does not accept.",
+      example: "2027-03-01T09:00:00",
+    }),
+    duration: durationSchema.meta({
+      description: "Length of this slot in minutes.",
+      example: 30,
+    }),
+  })
+  .meta({ id: "AddedTimeOptionInput", title: "Time option" });
+
+export const updatePollInputSchema = z
+  .strictObject({
+    title: pollSettingsFields.title.optional(),
+    description: pollSettingsFields.description.unwrap().nullable().optional(),
+    location: pollSettingsFields.location.unwrap().nullable().optional().meta({
+      description:
+        "Where the event takes place, as free text. `null` removes it.",
+      example: "Conference Room A",
+    }),
+    conferencing: pollConferencingSchema
+      .nullable()
+      .optional()
+      .meta({
+        description:
+          "The video call for the event, as in `POST /polls`. `null` removes it.",
+        example: { provider: "zoom" },
+      }),
+    displayTimeZone: timezoneSchema.nullable().optional().meta({
+      description:
+        "IANA time zone participants see the times in, or `null` to show every participant the times in their own time zone. Only for `time` polls with a `timeZone`. The options stay at the same instants.",
+      example: "Europe/London",
+    }),
+    requireEmail: pollSettingsFields.requireEmail,
+    hideParticipants: pollSettingsFields.hideParticipants,
+    resultsVisibility: z.optional(resultsVisibilitySchema).meta({
+      description:
+        "When participants can see how many votes each option has: `always`, `afterResponse` (once they have responded themselves) or `never`. `never` also hides the participant list and disables comments; both stay that way when you later change it, until you change them too.",
+      example: "afterResponse",
+    }),
+    disableComments: z.boolean().optional().meta({
+      description:
+        "Disable the comments section. Always true when the participant list is hidden.",
+      example: false,
+    }),
+    allowTentativeVotes: z.boolean().optional().meta({
+      description:
+        'Allow participants to answer "if need be" as well as yes and no. Cannot be turned off once a participant has answered "if need be".',
+      example: true,
+    }),
+    addOptions: z
+      .array(
+        z.union([dateOptionInputSchema, addedTimeOptionInputSchema], {
+          error:
+            "Send `{ date }` for a date poll, or `{ startTime, duration }` for a time poll.",
+        }),
+      )
+      .min(1)
+      .optional()
+      .meta({
+        description:
+          "Options to add, in the shape of the poll's `kind`. Options the poll already has are skipped, and keep their votes.",
+      }),
+    removeOptionIds: z
+      .array(z.string().min(1))
+      .min(1)
+      .optional()
+      .meta({
+        description:
+          "Ids of options to remove. **The votes on these options are deleted too.**",
+        example: ["cm5h8x2k40000q9l4f7e2d3an"],
+      }),
+  })
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: "Send at least one field to change",
+  })
+  .meta({ id: "UpdatePollInput", minProperties: 1 });
+
 export const errorResponseSchema = z
   .object({
     error: z.object({

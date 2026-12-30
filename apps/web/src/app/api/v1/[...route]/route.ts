@@ -10,6 +10,7 @@ import {
   validator,
 } from "hono-openapi";
 import { after } from "next/server";
+import type * as z from "zod";
 import {
   queueApiPollQuotaWarning,
   releaseApiPollSlot,
@@ -36,7 +37,7 @@ import {
 import { getPollInvites } from "@/features/poll/invite/data";
 import { sendPollInvite } from "@/features/poll/invite/mutations";
 import { getPollInvitePath } from "@/features/poll/invite/utils";
-import { createPoll, deletePoll } from "@/features/poll/mutations";
+import { createPoll, deletePoll, updatePoll } from "@/features/poll/mutations";
 import { schedulePoll } from "@/features/poll/schedule/mutations";
 import type { ResultsVisibility } from "@/features/poll/schema";
 import {
@@ -51,6 +52,7 @@ import type { SlotGeneratorInput } from "@/lib/datetime/slot-generator";
 import {
   dedupeTimeSlots,
   generateTimeSlots,
+  hasTzOffset,
   parseStartTime,
 } from "@/lib/datetime/slot-generator";
 import { runEffect } from "@/lib/effect/run";
@@ -84,6 +86,7 @@ import {
   pollResponseSchema,
   schedulePollInputSchema,
   schedulePollSuccessResponseSchema,
+  updatePollInputSchema,
 } from "../schemas";
 import type { Env } from "../shared";
 import {
@@ -334,6 +337,7 @@ async function buildOpenApiSpec() {
           "| 400 | `CONFERENCING_MISSING_PERMISSION` | The organizer's video call account is connected without permission to create meetings, so they need to reconnect it |",
           "| 400 | `CONFERENCING_CANNOT_HOST` | The organizer's video call account cannot host meetings |",
           "| 400 | `OPTION_NOT_FOUND` | The option is not one of the poll's options |",
+          "| 400 | `NO_OPTIONS_LEFT` | The change would remove every option of the poll |",
           "| 400 | `UNKNOWN_PARTICIPANT` | A participant id in `notifyParticipantIds` is not a participant of the poll |",
           "| 401 | `UNAUTHORIZED` | The API key is missing, invalid, expired or revoked, or its owner is banned |",
           "| 403 | `SPACE_NOT_PRO` | The space behind the key has no Pro subscription |",
@@ -346,6 +350,7 @@ async function buildOpenApiSpec() {
           "| 409 | `ALREADY_INVITED` | The address already has a pending invite to the poll |",
           "| 409 | `ALREADY_RESPONDED` | Someone with the address has already responded to the poll |",
           "| 409 | `POLL_ALREADY_SCHEDULED` | The poll has already been scheduled |",
+          '| 409 | `TENTATIVE_VOTES_IN_USE` | `allowTentativeVotes` cannot be turned off, because a participant has answered "if need be" |',
           "| 409 | `CONTACT_EMAIL_TAKEN` | Another contact in the space already has the address |",
           "| 429 | `RATE_LIMIT_EXCEEDED` | A rate limit window is exhausted |",
           "| 429 | `INVITE_LIMIT_EXCEEDED` | The space owner has sent the most invites allowed in 24 hours |",
@@ -407,6 +412,74 @@ app.get("/openapi", async (c) => {
   openApiSpec ??= await buildOpenApiSpec();
   return c.json(openApiSpec);
 });
+
+// Same gates as the app: the instance must offer the provider and the
+// organizer must have linked an account, since their account hosts the
+// meeting at finalize. A custom call needs neither.
+async function checkConferencing({
+  conferencing,
+  organizerUserId,
+}: {
+  conferencing: PollConferencing | null | undefined;
+  organizerUserId: string | undefined;
+}) {
+  if (!conferencing || conferencing.provider === "custom") {
+    return null;
+  }
+  if (!getAvailableConferencingProviders().includes(conferencing.provider)) {
+    return apiError(
+      "CONFERENCING_UNAVAILABLE",
+      `${conferencing.provider} is not available on this instance.`,
+    );
+  }
+  const connected = organizerUserId
+    ? await getConnectedConferencingProviders(organizerUserId)
+    : [];
+  if (!connected.includes(conferencing.provider)) {
+    return apiError(
+      "CONFERENCING_NOT_CONNECTED",
+      `The organizer has not connected a ${conferencing.provider} account.`,
+    );
+  }
+  return null;
+}
+
+// Same gate as the app. The strike goes to the key holder, who is the
+// paying account, whichever member the poll is organized by.
+async function checkContent({
+  spaceOwnerId,
+  content: { title, description, location, conferencing },
+}: {
+  spaceOwnerId: string;
+  content: {
+    title?: string;
+    description?: string | null;
+    location?: string | null;
+    conferencing?: PollConferencing | null;
+  };
+}) {
+  const moderation = await runEffect(
+    moderateContent({
+      userId: spaceOwnerId,
+      content: {
+        Title: title ?? "",
+        Description: description ?? "",
+        Location: location ?? "",
+        Conferencing:
+          conferencing?.provider === "custom"
+            ? `${conferencing.label} ${moderatedLinkText(conferencing.uri)}`
+            : "",
+      },
+    }).pipe(Effect.provide(ContentClassifier.layer)),
+  );
+
+  return moderation.verdict === "flagged"
+    ? apiError(
+        "INAPPROPRIATE_CONTENT",
+        "This content was flagged by moderation and cannot be published.",
+      )
+    : null;
+}
 
 app.post(
   "/polls",
@@ -543,60 +616,12 @@ app.post(
       organizerUserId = spaceMember.userId;
     }
 
-    // Same gates as the app: the instance must offer the provider and the
-    // organizer must have linked an account, since their account hosts the
-    // meeting at finalize. A custom call needs neither.
-    const conferencing = input.conferencing;
-    if (conferencing && conferencing.provider !== "custom") {
-      if (
-        !getAvailableConferencingProviders().includes(conferencing.provider)
-      ) {
-        return c.json(
-          apiError(
-            "CONFERENCING_UNAVAILABLE",
-            `${conferencing.provider} is not available on this instance.`,
-          ),
-          400,
-        );
-      }
-      const connected =
-        await getConnectedConferencingProviders(organizerUserId);
-      if (!connected.includes(conferencing.provider)) {
-        return c.json(
-          apiError(
-            "CONFERENCING_NOT_CONNECTED",
-            `The organizer has not connected a ${conferencing.provider} account.`,
-          ),
-          400,
-        );
-      }
-    }
-
-    // Same gate as the app. The strike goes to the key holder, who is the
-    // paying account, whichever member the poll is organized by.
-    const moderation = await runEffect(
-      moderateContent({
-        userId: spaceOwnerId,
-        content: {
-          Title: input.title,
-          Description: input.description ?? "",
-          Location: input.location ?? "",
-          Conferencing:
-            conferencing?.provider === "custom"
-              ? `${conferencing.label} ${moderatedLinkText(conferencing.uri)}`
-              : "",
-        },
-      }).pipe(Effect.provide(ContentClassifier.layer)),
-    );
-
-    if (moderation.verdict === "flagged") {
-      return c.json(
-        apiError(
-          "INAPPROPRIATE_CONTENT",
-          "This content was flagged by moderation and cannot be published.",
-        ),
-        400,
-      );
+    const { conferencing } = input;
+    const refusal =
+      (await checkConferencing({ conferencing, organizerUserId })) ??
+      (await checkContent({ spaceOwnerId, content: input }));
+    if (refusal) {
+      return c.json(refusal, 400);
     }
 
     const trackPollCreated = (
@@ -970,6 +995,285 @@ app.get(
         404,
       );
     }
+
+    return c.json(pollResponseSchema.parse(toPollResponseBody(poll)));
+  },
+);
+
+const updatePollErrors = {
+  notFound: {
+    status: 404,
+    code: "POLL_NOT_FOUND",
+    message: "Poll not found or does not belong to this space.",
+  },
+  optionNotFound: {
+    status: 400,
+    code: "OPTION_NOT_FOUND",
+    message:
+      "removeOptionIds contains an id that is not one of the poll's options.",
+  },
+  tooManyOptions: {
+    status: 400,
+    code: "TOO_MANY_OPTIONS",
+    message: `Too many options. A poll can have at most ${MAX_POLL_OPTIONS}.`,
+  },
+  NO_OPTIONS: {
+    status: 400,
+    code: "NO_OPTIONS_LEFT",
+    message: "A poll needs at least one option.",
+  },
+  POLL_SCHEDULED: {
+    status: 409,
+    code: "POLL_ALREADY_SCHEDULED",
+    message: "The poll has been scheduled, so it can no longer be changed.",
+  },
+  TENTATIVE_VOTES_IN_USE: {
+    status: 409,
+    code: "TENTATIVE_VOTES_IN_USE",
+    message:
+      'allowTentativeVotes cannot be turned off, because a participant has answered "if need be".',
+  },
+} as const;
+
+/**
+ * The options to add as instants, or the reason they don't fit the poll.
+ * Times without an offset are read in the zone the poll's times were entered
+ * in; a floating poll has none and stores its wall clock times as UTC.
+ */
+function parseAddedOptions(
+  poll: { kind: PollKind; timeZone: string | null; floating: boolean },
+  options: NonNullable<z.output<typeof updatePollInputSchema>["addOptions"]>,
+) {
+  const parsed: { startTime: Date; duration: number }[] = [];
+  for (const [index, option] of options.entries()) {
+    if ("date" in option) {
+      if (poll.kind !== "date") {
+        return {
+          ok: false as const,
+          message: `addOptions.${index}: This is a time poll. Send \`startTime\` and \`duration\`.`,
+        };
+      }
+      parsed.push({
+        startTime: new Date(`${option.date}T00:00:00.000Z`),
+        duration: 0,
+      });
+      continue;
+    }
+    if (poll.kind !== "time") {
+      return {
+        ok: false as const,
+        message: `addOptions.${index}: This is a date poll. Send \`date\`.`,
+      };
+    }
+    if (poll.floating && hasTzOffset(option.startTime)) {
+      return {
+        ok: false as const,
+        message: `addOptions.${index}.startTime: The poll's times have no time zone. Send the time without an offset.`,
+      };
+    }
+    parsed.push(
+      parseStartTime(
+        option.startTime,
+        poll.timeZone ?? undefined,
+        option.duration,
+      ),
+    );
+  }
+  return { ok: true as const, options: parsed };
+}
+
+app.patch(
+  "/polls/:pollId",
+  spaceApiKeyAuth,
+  rateLimit,
+  describeRoute({
+    tags: ["Polls"],
+    summary: "Update a poll",
+    description: [
+      "Changes a poll's details, settings or options and responds with the whole poll, exactly as `GET /polls/:pollId` returns it. The poll must belong to the space associated with the API key. A field you leave out keeps its value; `null` clears `description`, `location`, `conferencing` or `displayTimeZone`. The request applies as a whole or not at all.",
+      "",
+      "A poll can be changed until it is scheduled; after that the request fails with `POLL_ALREADY_SCHEDULED`. A poll's `kind`, `timeZone` and `organizer` cannot be changed.",
+      "",
+      "## Options",
+      "",
+      "`addOptions` adds options and `removeOptionIds` removes them; every other option keeps its id and votes. **Removing an option deletes the votes on it.** To move an option, remove it and add the new one in the same request. A poll keeps at least one option and has at most 100.",
+      "",
+      "```json",
+      "{",
+      '  "addOptions": [{ "startTime": "2027-03-03T14:00:00", "duration": 60 }],',
+      '  "removeOptionIds": ["cm5h8x2k40000q9l4f7e2d3an"]',
+      "}",
+      "```",
+      "",
+      "A poll that closed by itself because every option had passed opens again when you add an option in the future. A poll the organizer closed stays closed.",
+      "",
+      "Participants are not notified. A change sends the `poll.updated` webhook.",
+    ].join("\n"),
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: {
+        description: "Poll updated",
+        content: {
+          "application/json": {
+            schema: resolver(pollResponseSchema),
+          },
+        },
+      },
+      400: {
+        description:
+          "Invalid request body (`VALIDATION_ERROR`), an option to remove that is not on the poll (`OPTION_NOT_FOUND`), no options left (`NO_OPTIONS_LEFT`), too many options (`TOO_MANY_OPTIONS`), a video call provider that is not available or not connected (`CONFERENCING_UNAVAILABLE`, `CONFERENCING_NOT_CONNECTED`), or content flagged by moderation (`INAPPROPRIATE_CONTENT`)",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      401: unauthorizedResponse,
+      403: spaceNotProResponse,
+      404: {
+        description: "Poll not found",
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      409: {
+        description:
+          'The poll has been scheduled (`POLL_ALREADY_SCHEDULED`), or tentative votes cannot be turned off because a participant has answered "if need be" (`TENTATIVE_VOTES_IN_USE`)',
+        content: {
+          "application/json": {
+            schema: resolver(errorResponseSchema),
+          },
+        },
+      },
+      429: rateLimitExceededResponse,
+      503: serviceUnavailableResponse,
+    },
+  }),
+  validator("json", updatePollInputSchema, validationHook),
+  async (c) => {
+    const { pollId } = c.req.param();
+    const { spaceId, spaceOwnerId } = c.get("apiAuth");
+    const input = c.req.valid("json");
+
+    const refuse = (reason: keyof typeof updatePollErrors) => {
+      const error = updatePollErrors[reason];
+      return c.json(apiError(error.code, error.message), error.status);
+    };
+
+    const current = await getPollWithOptions({ pollId, spaceId });
+    if (!current) {
+      return refuse("notFound");
+    }
+    if (current.status === "scheduled") {
+      return refuse("POLL_SCHEDULED");
+    }
+
+    if (
+      input.displayTimeZone &&
+      (current.kind === "date" || current.floating)
+    ) {
+      return c.json(
+        apiError(
+          "VALIDATION_ERROR",
+          "displayTimeZone: Only a time poll with a time zone can have one.",
+        ),
+        400,
+      );
+    }
+
+    const added = parseAddedOptions(current, input.addOptions ?? []);
+    if (!added.ok) {
+      return c.json(apiError("VALIDATION_ERROR", added.message), 400);
+    }
+
+    const { conferencing } = input;
+    const refusal =
+      // An unchanged provider still saves after the organizer disconnects it.
+      (conferencing?.provider === current.conferencing?.provider
+        ? null
+        : await checkConferencing({
+            conferencing,
+            organizerUserId: current.user?.id,
+          })) ?? (await checkContent({ spaceOwnerId, content: input }));
+    if (refusal) {
+      return c.json(refusal, 400);
+    }
+
+    const result = await runEffect(
+      updatePoll({
+        // API keys are space credentials, not a person, so the actor is
+        // unknown.
+        userId: null,
+        input: {
+          pollId,
+          title: input.title,
+          description: input.description,
+          location: input.location,
+          conferencing,
+          displayTimeZone: input.displayTimeZone,
+          requireParticipantEmail: input.requireEmail,
+          hideParticipants: input.hideParticipants,
+          resultsVisibility: input.resultsVisibility,
+          disableComments: input.disableComments,
+          allowTentativeVotes: input.allowTentativeVotes,
+          optionsToDelete: input.removeOptionIds,
+        },
+        space: { id: spaceId, optionsToAdd: added.options },
+      }).pipe(
+        Effect.map((saved) => {
+          if (!saved) {
+            return "notFound" as const;
+          }
+          return saved.ok ? ("updated" as const) : saved.error.code;
+        }),
+        Effect.catchTags({
+          PollOptionNotFoundError: () =>
+            Effect.succeed("optionNotFound" as const),
+          TooManyPollOptionsError: () =>
+            Effect.succeed("tooManyOptions" as const),
+        }),
+      ),
+    );
+
+    if (
+      result === "TIME_ZONE_REQUIRED" ||
+      result === "TIME_ZONE_LOCKED_BY_VOTES"
+    ) {
+      // Only an edit of the entry zone is refused with these.
+      throw new Error(`Unexpected poll update refusal: ${result}`);
+    }
+    if (result !== "updated") {
+      return refuse(result);
+    }
+
+    const poll = await getPollWithOptions({ pollId, spaceId });
+    if (!poll) {
+      // Someone deleted it since.
+      return refuse("notFound");
+    }
+
+    identifyGroup({
+      groupType: "poll",
+      groupKey: pollId,
+      properties: {
+        name: poll.title,
+        status: poll.status,
+        option_count: poll.options.length,
+        has_location: !!poll.location,
+        has_description: !!poll.description,
+      },
+    });
+    track(
+      { id: spaceOwnerId, isGuest: false },
+      {
+        event: "api:poll_update",
+        properties: { fields: Object.keys(input) },
+        groups: { poll: pollId, space: spaceId },
+      },
+    );
+    after(() => flushPostHog());
 
     return c.json(pollResponseSchema.parse(toPollResponseBody(poll)));
   },
