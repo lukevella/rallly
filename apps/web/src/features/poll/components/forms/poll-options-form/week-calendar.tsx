@@ -18,6 +18,7 @@ import {
   useEventCalendarNavigation,
   useNow,
 } from "@rallly/ui/event-calendar";
+import { CheckIcon } from "lucide-react";
 import React from "react";
 import { createBreakpoint } from "react-use";
 import type { BusyTime } from "@/features/calendars/types";
@@ -60,9 +61,10 @@ const VIEW_COMPONENTS_WITH_ALL_DAY = {
 };
 
 const CLASS_NAMES = {
-  // Solid, so the poll's options stand out from the organizer's own events.
+  // An outline on all sides reads as a time that was picked. A filled block
+  // would look like a booking, and like the organizer's own events.
   event:
-    "not-data-static:bg-primary not-data-static:text-primary-foreground not-data-static:hover:bg-primary/90 dark:not-data-static:bg-primary dark:not-data-static:hover:bg-primary/90",
+    "not-data-static:bg-[color-mix(in_oklab,var(--color-primary)_8%,var(--color-card))] not-data-static:text-primary not-data-static:inset-ring-2 not-data-static:inset-ring-primary not-data-static:hover:bg-[color-mix(in_oklab,var(--color-primary)_16%,var(--color-card))] dark:not-data-static:bg-[color-mix(in_oklab,var(--color-primary)_14%,var(--color-card))] dark:not-data-static:hover:bg-[color-mix(in_oklab,var(--color-primary)_24%,var(--color-card))]",
   timeGutterLabel: "text-xs tabular-nums",
   allDayLabel: "text-xs",
 };
@@ -491,10 +493,23 @@ const WeekCalendar: React.FunctionComponent<
             "time",
             { timeZone: FLOATING_TIME_ZONE },
           );
-          if (!occurrence.event.static) {
-            return <div className="font-medium text-xs">{time}</div>;
-          }
           const minutes = (segment.endMin ?? 0) - (segment.startMin ?? 0);
+          if (!occurrence.event.static) {
+            return (
+              <div className="min-w-0 font-medium text-xs leading-4">
+                <span className="@min-[5rem]:hidden">
+                  {formatTime(occurrence.start)}
+                </span>
+                <span className="@min-[5rem]:inline hidden">{time}</span>
+                {minutes >= 45 ? (
+                  <CheckIcon
+                    className="absolute end-1.5 bottom-1.5 size-3.5"
+                    strokeWidth={3}
+                  />
+                ) : null}
+              </div>
+            );
+          }
           return (
             <div
               data-slot="busy-event"
