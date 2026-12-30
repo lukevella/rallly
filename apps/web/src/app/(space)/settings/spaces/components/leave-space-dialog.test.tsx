@@ -25,7 +25,7 @@ describe("LeaveSpaceDialog", () => {
       screen.getByRole("heading", { name: "Leave space" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Everything you created in it, including polls/),
+      screen.getByText(/Remove yourself from this space/),
     ).toBeInTheDocument();
   });
 

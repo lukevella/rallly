@@ -640,6 +640,7 @@ export const addParticipantToContactsAction = authActionClient
       }).pipe(
         Effect.map((created) => ({ ok: true, ...created }) as const),
         Effect.catchTags({
+          NotSpaceMemberError: refuseContact("space_changed"),
           ContactEmailTakenError: refuseContact("email_taken"),
           // Without a group these can't happen; kept as the values they were.
           ContactGroupNotFoundError: refuseContact("group_not_found"),
@@ -690,6 +691,7 @@ export const addParticipantToContactGroupAction = authActionClient
       }).pipe(
         Effect.map((joined) => ({ ok: true, ...joined }) as const),
         Effect.catchTags({
+          NotSpaceMemberError: refuseContact("space_changed"),
           ContactGroupNotFoundError: refuseContact("group_not_found"),
           ContactGroupFullError: refuseContact("group_full"),
         }),
@@ -735,16 +737,24 @@ export const removeParticipantFromContactGroupAction = authActionClient
       return person;
     }
 
-    const { count } = await runEffect(
+    const result = await runEffect(
       removePersonFromContactGroup({
         spaceId: person.spaceId,
         userId: ctx.user.id,
         groupId: parsedInput.groupId,
         email: person.email,
-      }),
+      }).pipe(
+        Effect.map(({ count }) => ({ ok: true, count }) as const),
+        Effect.catchTag("NotSpaceMemberError", refuseContact("space_changed")),
+      ),
     );
     refresh();
 
+    if (!result.ok) {
+      return result;
+    }
+
+    const { count } = result;
     if (count > 0) {
       track(ctx.user, {
         event: "contacts:group_contacts_remove",
@@ -782,6 +792,7 @@ export const createParticipantContactGroupAction = authActionClient
       }).pipe(
         Effect.map((created) => ({ ok: true, ...created }) as const),
         Effect.catchTags({
+          NotSpaceMemberError: refuseContact("space_changed"),
           ContactGroupNameTakenError: refuseContact("name_taken"),
           // A new group can't be full with one person in it: a bug, not an
           // outcome, so it reaches the error handler as it always did.

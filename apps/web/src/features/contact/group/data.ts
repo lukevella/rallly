@@ -11,7 +11,9 @@ export async function listContactGroups({ scope }: { scope: ContactScope }) {
     select: {
       id: true,
       name: true,
-      _count: { select: { members: true } },
+      _count: {
+        select: { members: { where: { contact: contactScopeWhere(scope) } } },
+      },
     },
     orderBy: { name: "asc" },
   });
@@ -41,7 +43,9 @@ export async function searchContactGroups({
     select: {
       id: true,
       name: true,
-      _count: { select: { members: true } },
+      _count: {
+        select: { members: { where: { contact: contactScopeWhere(scope) } } },
+      },
     },
     orderBy: { name: "asc" },
   });
@@ -69,7 +73,13 @@ export async function listContactGroupIdsByEmail({
       email: { in: emails },
       groups: { some: {} },
     },
-    select: { email: true, groups: { select: { groupId: true } } },
+    select: {
+      email: true,
+      groups: {
+        where: { group: contactScopeWhere(scope) },
+        select: { groupId: true },
+      },
+    },
   });
   return new Map(
     contacts.map(({ email, groups }) => [
@@ -91,6 +101,7 @@ export async function getContactGroupMembers({
     where: { id: groupId, ...contactScopeWhere(scope) },
     select: {
       members: {
+        where: { contact: contactScopeWhere(scope) },
         select: { contact: { select: { email: true, name: true } } },
         orderBy: [{ contact: { name: "asc" } }, { contact: { email: "asc" } }],
       },

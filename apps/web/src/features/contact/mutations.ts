@@ -241,7 +241,11 @@ export const deleteContacts = Effect.fn("contact.deleteContacts")(function* ({
     Effect.gen(function* () {
       const { count } = yield* txQuery((tx) =>
         tx.contact.deleteMany({
-          where: selectedContactsWhere({ scope, selection }),
+          where: selectedContactsWhere({
+            scope,
+            userId: member.userId,
+            selection,
+          }),
         }),
       );
       if (selection.mode === "all" && count > selection.confirmedCount) {

@@ -120,6 +120,16 @@ async function add(
   return contactId;
 }
 
+const leave = ({ spaceId, userId }: ContactMember) =>
+  run(leaveSpace({ userId, spaceId }));
+
+/** Everything `leave` deletes that a member can add at any time. */
+const createdIn = (spaceId: string) =>
+  Promise.all([
+    prisma.contact.count({ where: { spaceId } }),
+    prisma.contactGroup.count({ where: { spaceId } }),
+  ]);
+
 async function addGroup(
   member: ContactMember,
   name: string,
@@ -237,6 +247,7 @@ test.describe("collaboration off", () => {
     const everything = {
       mode: "all" as const,
       asOf: new Date(Date.now() + 60_000),
+      shared: false,
       excludedIds: [],
     };
 
@@ -297,6 +308,28 @@ test.describe("collaboration off", () => {
       people: ["zoe@example.com"],
       groups: { Choir: ["zoe@example.com"] },
     });
+  });
+
+  test("a member can't see another's rows through a group they share", async () => {
+    const { ann, ben } = await createSpace();
+    const annsId = await add(ann, "zoe@example.com");
+    const bensId = await add(ben, "yan@example.com");
+    const groupId = await addGroup(ann, "Choir", [annsId]);
+    // No write makes this link; only older data could hold it.
+    await prisma.contactGroupMember.create({
+      data: { contactId: bensId, groupId },
+    });
+
+    expect(await view(ann)).toEqual({
+      people: ["zoe@example.com"],
+      groups: { Choir: ["zoe@example.com"] },
+    });
+    expect(
+      await listContactGroups({ scope: await scopeOf(ann) }),
+    ).toMatchObject([{ contactCount: 1 }]);
+    expect(
+      await getContact({ scope: await scopeOf(ben), id: bensId }),
+    ).toMatchObject({ groups: [] });
   });
 
   test("a member can't tell that another has an address or a name", async () => {
@@ -451,7 +484,52 @@ test.describe("turning collaboration on", () => {
       add(ben, "zoe@example.com"),
     ]);
     expect(sharing.status).toBe("fulfilled");
+    expect(
+      await prisma.space.findUnique({
+        where: { id: spaceId },
+        select: { shared: true },
+      }),
+    ).toEqual({ shared: true });
     expect(await prisma.contact.count({ where: { spaceId } })).toBe(1);
+  });
+
+  test("everyone selected on a private list doesn't become everyone in the space", async () => {
+    const { spaceId, ann, ben } = await createSpace();
+    await add(ann, "anns@example.com");
+    await add(ben, "bens@example.com");
+    const groupId = await addGroup(ben, "Choir");
+    const selection = {
+      mode: "all" as const,
+      asOf: new Date(Date.now() + 60_000),
+      shared: false,
+      excludedIds: [],
+    };
+
+    await share(spaceId, true);
+
+    expect(
+      await run(addContactsToGroup({ ...ids(ann), groupId, selection })),
+    ).toEqual({ count: 1 });
+    expect(
+      await run(
+        deleteContacts({
+          ...ids(ann),
+          selection: { ...selection, confirmedCount: 1 },
+        }),
+      ),
+    ).toEqual({ count: 1 });
+    expect((await view(ann)).people).toEqual(["bens@example.com"]);
+
+    // Read again, the list is everyone's.
+    expect(
+      await run(
+        deleteContacts({
+          ...ids(ann),
+          selection: { ...selection, shared: true, confirmedCount: 1 },
+        }),
+      ),
+    ).toEqual({ count: 1 });
+    expect((await view(ann)).people).toEqual([]);
   });
 });
 
@@ -564,13 +642,7 @@ test.describe("a member who goes", () => {
 
   test("leaving deletes them", async () => {
     const { spaceId, owner, ann, ben } = await createLeaver();
-    await run(
-      leaveSpace({
-        user: { id: ben.userId, name: "Ben", email: "ben@example.com" },
-        spaceId,
-        timeZone: "UTC",
-      }),
-    );
+    await leave(ben);
 
     for (const member of [owner, ann]) {
       expect(await view(member)).toEqual({
@@ -603,19 +675,42 @@ test.describe("a member who goes", () => {
     });
   });
 
+  test("no contact can be created in the space after leaving it", async () => {
+    const { spaceId, ann } = await createSpace();
+    await leave(ann);
+
+    for (const effect of [
+      createContact({
+        ...ids(ann),
+        email: "late@example.com",
+        name: "Late",
+        source: "manual",
+      }),
+      createContactGroup({ ...ids(ann), name: "Late" }),
+    ]) {
+      await expect(run<unknown, unknown>(effect)).rejects.toMatchObject({
+        _tag: "NotSpaceMemberError",
+      });
+    }
+    expect(await createdIn(spaceId)).toEqual([0, 0]);
+  });
+
+  test("no contact created while leaving stays behind", async () => {
+    const { spaceId, ann } = await createSpace();
+    const [left] = await Promise.allSettled([
+      leave(ann),
+      ...Array.from({ length: 4 }, (_, i) => [
+        add(ann, `late-${i}@example.com`),
+        addGroup(ann, `Late ${i}`),
+      ]).flat(),
+    ]);
+    expect(left.status).toBe("fulfilled");
+    expect(await createdIn(spaceId)).toEqual([0, 0]);
+  });
+
   test("leaving twice at the same time succeeds once", async () => {
     const { spaceId, ben } = await createLeaver();
-    const results = await Promise.allSettled(
-      [1, 2].map(() =>
-        run(
-          leaveSpace({
-            user: { id: ben.userId, name: "Ben", email: "ben@example.com" },
-            spaceId,
-            timeZone: "UTC",
-          }),
-        ),
-      ),
-    );
+    const results = await Promise.allSettled([1, 2].map(() => leave(ben)));
     expect(results.filter(({ status }) => status === "fulfilled")).toHaveLength(
       1,
     );

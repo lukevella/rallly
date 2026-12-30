@@ -32,6 +32,7 @@ export function ContactsBulkActions({
   groups,
   total,
   asOf,
+  shared,
 }: {
   spaceId: string;
   query?: string;
@@ -41,6 +42,8 @@ export function ContactsBulkActions({
   groups: ContactGroupDTO[];
   total: number;
   asOf: Date;
+  /** Whether the list covers every member's contacts. */
+  shared: boolean;
 }) {
   const { t } = useTranslation();
   const { isNavigating } = useContactsNavigation();
@@ -49,6 +52,7 @@ export function ContactsBulkActions({
     query,
     groupIds,
     asOf,
+    shared,
   });
   // With several groups there is no telling which one to leave.
   const group =
@@ -151,6 +155,7 @@ export function ContactsBulkActions({
         groupIds={groupIds}
         total={total}
         asOf={asOf}
+        shared={shared}
       >
         <DropdownMenu>
           <DropdownMenuTrigger

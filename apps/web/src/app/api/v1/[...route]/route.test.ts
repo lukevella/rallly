@@ -115,6 +115,11 @@ vi.mock("@/features/space/member/data", () => ({
     mockGetSpaceMemberByEmail(...args),
 }));
 
+// Reached through the contact routes; loads the invite and event emails.
+vi.mock("@/features/space/member/mutations", () => ({
+  lockMembership: vi.fn(),
+}));
+
 // Hoisted so the tests can drive the api-key middleware's lookups without
 // importing @rallly/database, which the DAL lint bans outside data/mutations.
 const prisma = vi.hoisted(() => ({

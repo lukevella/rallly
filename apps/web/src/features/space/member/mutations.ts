@@ -30,6 +30,11 @@ export class AlreadyMemberError extends Data.TaggedError(
   "AlreadyMemberError",
 ) {}
 
+/** The user is not a member of the space, or has just left it. */
+export class NotSpaceMemberError extends Data.TaggedError(
+  "NotSpaceMemberError",
+) {}
+
 /** An invite with the same role is already waiting for the invitee. */
 export class InvitePendingError extends Data.TaggedError(
   "InvitePendingError",
@@ -63,6 +68,27 @@ export class RecipientNotAvailableError extends Data.TaggedError(
 class InviteEmailSendError extends Data.TaggedError("InviteEmailSendError")<{
   cause: unknown;
 }> {}
+
+/**
+ * Keeps a member in the space until the transaction ends, for one that creates
+ * something that is deleted when they leave. Either this waits and fails with
+ * `NotSpaceMemberError`, or leaving waits and deletes what was added too.
+ */
+export const lockMembership = Effect.fn("space.member.lockMembership")(
+  function* ({ spaceId, userId }: { spaceId: string; userId: string }) {
+    // Doesn't block other writes by the member, or updates to the membership.
+    const members = yield* txQuery(
+      (tx) => tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM space_members
+        WHERE space_id = ${spaceId} AND user_id = ${userId}
+        FOR KEY SHARE
+      `,
+    );
+    if (members.length === 0) {
+      return yield* new NotSpaceMemberError();
+    }
+  },
+);
 
 const revalidateMembersPage = Effect.sync(() =>
   revalidatePath("/(space)/(dashboard)/members", "page"),
@@ -486,67 +512,6 @@ const deleteSpaceContent = Effect.fnUntraced(function* ({
 });
 
 /**
- * Deletes everything a member created in the space, for one who leaves or is
- * removed. Call `sendCancellations` with what it returns once the transaction
- * commits.
- */
-export const deleteMemberContent = Effect.fn(
-  "space.member.deleteMemberContent",
-)(function* ({
-  spaceId,
-  userId,
-  actorId,
-  now,
-  timeZone,
-}: {
-  spaceId: string;
-  userId: string;
-  actorId: string;
-  now: Date;
-  timeZone: string;
-}) {
-  const contentIds = yield* findOwnedContentIds({ spaceId, userId });
-  const { canceledEventIds } = yield* deleteSpaceContent({
-    spaceId,
-    actorId,
-    content: contentIds,
-    now,
-    timeZone,
-  });
-  yield* deleteMemberContacts({ spaceId, userId });
-  return { contentIds, canceledEventIds };
-});
-
-/**
- * Tells the attendees of events canceled because their host is gone. The
- * member has already left: a failed notification is logged, as a database
- * error or a defect, and never fails the caller.
- */
-export const sendCancellations = Effect.fn("space.member.sendCancellations")(
-  function* ({
-    canceledEventIds,
-    organizer,
-  }: {
-    canceledEventIds: string[];
-    organizer: { name: string; email: string };
-  }) {
-    for (const eventId of canceledEventIds) {
-      const logFailure = (error: unknown) =>
-        Effect.sync(() =>
-          logger.error(
-            { error, eventId },
-            "Failed to send cancellation emails for a former member's event",
-          ),
-        );
-      yield* sendScheduledEventCanceledEmails({ eventId, organizer }).pipe(
-        Effect.catchTag("DatabaseError", (error) => logFailure(error.cause)),
-        Effect.catchDefect(logFailure),
-      );
-    }
-  },
-);
-
-/**
  * Removes the membership and settles everything the member created in the
  * space, in one transaction so a failure leaves the membership in place:
  * reassigned to a current, effective member of the space, or deleted.
@@ -580,7 +545,10 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
         }),
       );
 
-      let contentIds: SpaceContentIds;
+      const contentIds = yield* findOwnedContentIds({
+        spaceId,
+        userId,
+      });
       let canceledEventIds: string[] = [];
 
       if ("reassignToUserId" in content) {
@@ -602,7 +570,6 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
           return yield* new RecipientNotAvailableError();
         }
 
-        contentIds = yield* findOwnedContentIds({ spaceId, userId });
         yield* reassignSpaceContent({
           spaceId,
           actorId: actor.id,
@@ -616,13 +583,14 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
           toUserId: content.reassignToUserId,
         });
       } else {
-        ({ contentIds, canceledEventIds } = yield* deleteMemberContent({
+        ({ canceledEventIds } = yield* deleteSpaceContent({
           spaceId,
-          userId,
           actorId: actor.id,
+          content: contentIds,
           now,
           timeZone,
         }));
+        yield* deleteMemberContacts({ spaceId, userId });
       }
 
       const memberCount = yield* txQuery((tx) =>
@@ -641,10 +609,24 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
     }),
   );
 
-  yield* sendCancellations({
-    canceledEventIds: result.canceledEventIds,
-    organizer: { name: actor.name, email: actor.email },
-  });
+  for (const eventId of result.canceledEventIds) {
+    const logFailure = (error: unknown) =>
+      Effect.sync(() =>
+        logger.error(
+          { error, eventId },
+          "Failed to send cancellation emails for a removed member's event",
+        ),
+      );
+    // The member is already removed: a failed notification is logged, as a
+    // database error or a defect, and never fails the removal.
+    yield* sendScheduledEventCanceledEmails({
+      eventId,
+      organizer: { name: actor.name, email: actor.email },
+    }).pipe(
+      Effect.catchTag("DatabaseError", (error) => logFailure(error.cause)),
+      Effect.catchDefect(logFailure),
+    );
+  }
 
   yield* Effect.sync(() => {
     for (const eventId of result.contentIds.eventIds) {

@@ -173,6 +173,8 @@ contactRoutes.post(
         Effect.map((created) => created.contactId),
         Effect.catchTags({
           ContactEmailTakenError: () => Effect.succeed(null),
+          // The owner can't leave the space.
+          NotSpaceMemberError: Effect.die,
           // Only possible when the contact joins a group, which it doesn't.
           ContactGroupNotFoundError: Effect.die,
           ContactGroupFullError: Effect.die,
@@ -278,6 +280,7 @@ contactRoutes.patch(
       }).pipe(
         Effect.as("updated" as const),
         Effect.catchTags({
+          NotSpaceMemberError: Effect.die,
           ContactNotFoundError: () => Effect.succeed("notFound" as const),
           ContactEmailTakenError: () => Effect.succeed("emailTaken" as const),
         }),
@@ -335,7 +338,10 @@ contactRoutes.delete(
     const deleted = await runEffect(
       deleteContact({ spaceId, userId: spaceOwnerId, id: contactId }).pipe(
         Effect.as(true),
-        Effect.catchTag("ContactNotFoundError", () => Effect.succeed(false)),
+        Effect.catchTags({
+          NotSpaceMemberError: Effect.die,
+          ContactNotFoundError: () => Effect.succeed(false),
+        }),
       ),
     );
 

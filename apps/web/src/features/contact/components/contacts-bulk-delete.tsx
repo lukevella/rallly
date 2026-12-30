@@ -27,7 +27,7 @@ import type { DeleteContactsInput } from "../schema";
 
 /**
  * The bulk action bar of the contacts list, with Delete after any other
- * actions passed as children. The space, search, groups, total and time all
+ * actions passed as children. The space, search, groups, total, time and sharing all
  * come from the same server read.
  */
 export function ContactsBulkDelete({
@@ -36,6 +36,7 @@ export function ContactsBulkDelete({
   groupIds,
   total,
   asOf,
+  shared,
   children,
 }: {
   spaceId: string;
@@ -43,12 +44,18 @@ export function ContactsBulkDelete({
   groupIds?: string[];
   total: number;
   asOf: Date;
+  shared: boolean;
   children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   const { isNavigating } = useContactsNavigation();
   const { getCount, clear, areaRef } = useListSelection();
-  const getSelection = useGetContactSelection({ query, groupIds, asOf });
+  const getSelection = useGetContactSelection({
+    query,
+    groupIds,
+    asOf,
+    shared,
+  });
   const dialog = useDialog();
   // The bar stays mounted while it animates out, so the button existing
   // doesn't mean it can take focus.

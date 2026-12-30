@@ -3,6 +3,7 @@
 import { Effect } from "effect";
 import { refresh } from "next/cache";
 import { runEffect } from "@/lib/effect/run";
+import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
 import { getContactsSpaceForUser } from "./data";
@@ -20,6 +21,10 @@ import {
   importContactsSchema,
   updateContactSchema,
 } from "./schema";
+
+// The user left the space after the action read it.
+const notMember = () =>
+  Effect.fail(new AppError({ code: "NOT_FOUND", message: "Space not found" }));
 
 // Refusals are outcomes the dialogs explain, so they stay values.
 const refuse =
@@ -51,6 +56,7 @@ export const createContactAction = authActionClient
       }).pipe(
         Effect.map((created) => ({ ok: true, ...created }) as const),
         Effect.catchTags({
+          NotSpaceMemberError: notMember,
           ContactEmailTakenError: refuse("email_taken"),
           ContactGroupNotFoundError: refuse("group_not_found"),
           ContactGroupFullError: refuse("group_full"),
@@ -95,6 +101,7 @@ export const importContactsAction = authActionClient
       }).pipe(
         Effect.map((imported) => ({ ok: true, ...imported }) as const),
         Effect.catchTags({
+          NotSpaceMemberError: notMember,
           ContactGroupNotFoundError: refuse("group_not_found"),
           ContactGroupFullError: refuse("group_full"),
         }),
@@ -133,6 +140,7 @@ export const updateContactAction = authActionClient
       }).pipe(
         Effect.as({ ok: true } as const),
         Effect.catchTags({
+          NotSpaceMemberError: notMember,
           ContactNotFoundError: refuse("not_found"),
           ContactEmailTakenError: refuse("email_taken"),
         }),
@@ -164,7 +172,10 @@ export const deleteContactAction = authActionClient
         id: parsedInput.id,
       }).pipe(
         Effect.as({ ok: true } as const),
-        Effect.catchTag("ContactNotFoundError", refuse("not_found")),
+        Effect.catchTags({
+          NotSpaceMemberError: notMember,
+          ContactNotFoundError: refuse("not_found"),
+        }),
       ),
     );
 
@@ -202,6 +213,7 @@ export const deleteContactsAction = authActionClient
         selection: parsedInput,
       }).pipe(
         Effect.map(({ count }) => ({ ok: true, count }) as const),
+        Effect.catchTag("NotSpaceMemberError", notMember),
         Effect.catchTag("ContactsCountChangedError", ({ count }) =>
           Effect.succeed({
             ok: false,

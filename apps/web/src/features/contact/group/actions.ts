@@ -3,6 +3,7 @@
 import { Effect } from "effect";
 import { refresh } from "next/cache";
 import { runEffect } from "@/lib/effect/run";
+import { AppError } from "@/lib/errors/app-error";
 import { track } from "@/lib/posthog";
 import { authActionClient } from "@/lib/safe-action/server";
 import { getContactsSpaceForUser } from "../data";
@@ -19,6 +20,10 @@ import {
   deleteContactGroupSchema,
   renameContactGroupSchema,
 } from "./schema";
+
+// The user left the space after the action read it.
+const notMember = () =>
+  Effect.fail(new AppError({ code: "NOT_FOUND", message: "Space not found" }));
 
 // Refusals are outcomes the dialogs explain, so they stay values.
 const refuse =
@@ -48,6 +53,7 @@ export const createContactGroupAction = authActionClient
       }).pipe(
         Effect.map((created) => ({ ok: true, ...created }) as const),
         Effect.catchTags({
+          NotSpaceMemberError: notMember,
           ContactGroupFullError: refuse("group_full"),
           ContactGroupNameTakenError: refuse("name_taken"),
         }),
@@ -87,6 +93,7 @@ export const renameContactGroupAction = authActionClient
       }).pipe(
         Effect.as({ ok: true } as const),
         Effect.catchTags({
+          NotSpaceMemberError: notMember,
           ContactGroupNotFoundError: refuse("not_found"),
           ContactGroupNameTakenError: refuse("name_taken"),
         }),
@@ -125,7 +132,10 @@ export const deleteContactGroupAction = authActionClient
         id: parsedInput.id,
       }).pipe(
         Effect.as({ ok: true } as const),
-        Effect.catchTag("ContactGroupNotFoundError", refuse("not_found")),
+        Effect.catchTags({
+          NotSpaceMemberError: notMember,
+          ContactGroupNotFoundError: refuse("not_found"),
+        }),
       ),
     );
 
@@ -162,6 +172,7 @@ export const addContactsToGroupAction = authActionClient
       }).pipe(
         Effect.map(({ count }) => ({ ok: true, count }) as const),
         Effect.catchTags({
+          NotSpaceMemberError: notMember,
           ContactGroupNotFoundError: refuse("not_found"),
           ContactGroupFullError: refuse("group_full"),
         }),
@@ -197,7 +208,10 @@ export const removeContactsFromGroupAction = authActionClient
         userId: ctx.user.id,
         groupId: parsedInput.groupId,
         selection: parsedInput.selection,
-      }).pipe(Effect.map(({ count }) => ({ ok: true, count }) as const)),
+      }).pipe(
+        Effect.map(({ count }) => ({ ok: true, count }) as const),
+        Effect.catchTag("NotSpaceMemberError", notMember),
+      ),
     );
 
     track(ctx.user, {

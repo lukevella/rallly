@@ -51,6 +51,7 @@ describe("deleteContactsSchema", () => {
     confirmedCount: 3,
     excludedIds: [],
     asOf: new Date("2026-12-07T12:00:00Z"),
+    shared: false,
   };
   const some = { mode: "some", spaceId: "space-1" };
   const ids = (count: number) =>
@@ -72,6 +73,7 @@ describe("deleteContactsSchema", () => {
     { name: "no contacts", input: { ...some, ids: [] } },
     { name: "too many contacts", input: { ...some, ids: ids(1001) } },
     { name: "a blank search", input: { ...all, query: "" } },
+    { name: "no sharing state", input: { ...all, shared: undefined } },
     { name: "no cutoff", input: { ...all, asOf: undefined } },
     {
       name: "no confirmed count",

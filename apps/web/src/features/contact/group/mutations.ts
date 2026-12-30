@@ -3,6 +3,7 @@ import "server-only";
 import { Data, Effect } from "effect";
 import { lockSpaceContacts } from "@/features/contact-ownership/mutations";
 import { getInstancePolicy } from "@/features/instance-policy/data";
+import { lockMembership } from "@/features/space/member/mutations";
 import { isSpaceShared } from "@/features/space/utils";
 import { fromPrisma, transaction, txQuery } from "@/lib/effect/db";
 import { createContactScope, selectedContactsWhere } from "../data";
@@ -32,7 +33,8 @@ export class ContactGroupNameTakenError extends Data.TaggedError(
 /**
  * Runs a write to a member's contacts and groups in a transaction that holds
  * the space's lock. The scope is resolved under the lock, so turning
- * collaboration on or off can't come between it and the write.
+ * collaboration on or off can't come between it and the write. Fails with
+ * `NotSpaceMemberError` when the member has left since.
  */
 export const withContactScope = Effect.fn("contact.withContactScope")(
   function* <A, E, R>(
@@ -43,6 +45,7 @@ export const withContactScope = Effect.fn("contact.withContactScope")(
     return yield* transaction(
       Effect.gen(function* () {
         const space = yield* lockSpaceContacts({ spaceId });
+        yield* lockMembership({ spaceId, userId });
         return yield* write(
           createContactScope({
             space: {
@@ -150,16 +153,18 @@ export const joinContactGroup = Effect.fn("contact.joinContactGroup")(
 
 const addSelectedContacts = Effect.fnUntraced(function* ({
   scope,
+  userId,
   groupId,
   selection,
 }: {
   scope: ContactScope;
+  userId: string;
   groupId: string;
   selection: ContactSelection;
 }) {
   const contacts = yield* txQuery((tx) =>
     tx.contact.findMany({
-      where: selectedContactsWhere({ scope, selection }),
+      where: selectedContactsWhere({ scope, userId, selection }),
       select: { id: true },
     }),
   );
@@ -183,7 +188,12 @@ export const createContactGroup = Effect.fn("contact.createContactGroup")(
           name,
         });
         const count = selection
-          ? yield* addSelectedContacts({ scope, groupId: group.id, selection })
+          ? yield* addSelectedContacts({
+              scope,
+              userId: member.userId,
+              groupId: group.id,
+              selection,
+            })
           : 0;
         return { group, count };
       }),
@@ -237,7 +247,12 @@ export const addContactsToGroup = Effect.fn("contact.addContactsToGroup")(
     const count = yield* withContactScope(member, (scope) =>
       Effect.gen(function* () {
         yield* requireContactGroup({ scope, groupId });
-        return yield* addSelectedContacts({ scope, groupId, selection });
+        return yield* addSelectedContacts({
+          scope,
+          userId: member.userId,
+          groupId,
+          selection,
+        });
       }),
     );
     return { count };
@@ -256,7 +271,11 @@ export const removeContactsFromGroup = Effect.fn(
       tx.contactGroupMember.deleteMany({
         where: {
           group: { id: groupId, ...contactScopeWhere(scope) },
-          contact: selectedContactsWhere({ scope, selection }),
+          contact: selectedContactsWhere({
+            scope,
+            userId: member.userId,
+            selection,
+          }),
         },
       }),
     ),

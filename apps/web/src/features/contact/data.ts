@@ -119,13 +119,16 @@ function contactsWhere({
 /**
  * The contacts a bulk action applies to. "All" uses the list's own filter, so
  * it covers exactly what the list showed: a contact added, edited or put in
- * the group since then may never have been on it, so it is left out.
+ * the group since then may never have been on it, so it is left out. So are
+ * other members' contacts, when the space has started being shared since.
  */
 export function selectedContactsWhere({
   scope,
+  userId,
   selection,
 }: {
   scope: ContactScope;
+  userId: string;
   selection: ContactSelection;
 }): Prisma.ContactWhereInput {
   if (selection.mode === "some") {
@@ -133,7 +136,7 @@ export function selectedContactsWhere({
   }
   return {
     ...contactsWhere({
-      scope,
+      scope: selection.shared ? scope : { ...scope, createdBy: userId },
       query: selection.query,
       groupIds: selection.groupIds,
       joinedBy: selection.asOf,
@@ -168,6 +171,7 @@ export async function listContacts({
       select: {
         ...contactSelect,
         groups: {
+          where: { group: contactScopeWhere(scope) },
           select: { group: { select: { id: true, name: true } } },
           orderBy: { group: { name: "asc" } },
         },
@@ -191,6 +195,8 @@ export async function listContacts({
     total,
     /** When the list was read. */
     asOf,
+    /** Whether it covers every member's contacts. */
+    shared: scope.createdBy === undefined,
   };
 }
 
@@ -235,15 +241,17 @@ export async function hasContacts({ scope }: { scope: ContactScope }) {
   return contact !== null;
 }
 
-const contactDetailSelect = {
-  ...contactSelect,
-  createdAt: true,
-  updatedAt: true,
-  groups: {
-    select: { group: { select: { id: true, name: true } } },
-    orderBy: { group: { name: "asc" } },
-  },
-} satisfies Prisma.ContactSelect;
+const contactDetailSelect = (scope: ContactScope) =>
+  ({
+    ...contactSelect,
+    createdAt: true,
+    updatedAt: true,
+    groups: {
+      where: { group: contactScopeWhere(scope) },
+      select: { group: { select: { id: true, name: true } } },
+      orderBy: { group: { name: "asc" } },
+    },
+  }) satisfies Prisma.ContactSelect;
 
 /**
  * Contacts in a stable order, one page at a time. Contacts are deleted for
@@ -272,7 +280,7 @@ export async function listContactsAfter({
       ...(email ? { email } : {}),
       ...(cursor ? { id: { gt: cursor } } : {}),
     },
-    select: contactDetailSelect,
+    select: contactDetailSelect(scope),
     orderBy: { id: "asc" },
     take: limit + 1,
   });
@@ -296,7 +304,7 @@ export async function getContact({
 }) {
   const contact = await prisma.contact.findFirst({
     where: { id, ...contactScopeWhere(scope) },
-    select: contactDetailSelect,
+    select: contactDetailSelect(scope),
   });
   return (
     contact && {
