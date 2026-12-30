@@ -29,6 +29,18 @@ describe("mergeBusyTimes", () => {
       mergeBusyTimes([busy("13:00", "14:00"), busy("09:00", "10:00")]),
     ).toEqual([busy("09:00", "10:00"), busy("13:00", "14:00")]);
   });
+
+  it("leaves events as they are", () => {
+    const event = { title: "Standup", color: null, dates: null };
+    const times = [
+      { ...busy("09:00", "10:00"), event },
+      { ...busy("09:30", "10:30"), event },
+    ];
+    expect(mergeBusyTimes([...times, busy("09:00", "11:00")])).toEqual([
+      busy("09:00", "11:00"),
+      ...times,
+    ]);
+  });
 });
 
 describe("isBusyDuring", () => {

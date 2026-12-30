@@ -10,7 +10,12 @@ import {
 } from "@/features/calendars/google/utils";
 import { CalendarProvider } from "@/features/calendars/service";
 import type { BusyTime, BusyTimesProblem } from "@/features/calendars/types";
-import { needsReconnect } from "@/features/calendars/utils";
+import {
+  canCreateCalendarEvents,
+  getCalendarColor,
+  isOwnedCalendar,
+  needsReconnect,
+} from "@/features/calendars/utils";
 import type { CredentialsInfo } from "@/features/credentials/data";
 import { loadCredential } from "@/features/credentials/data";
 import { runEffect } from "@/lib/effect/run";
@@ -23,21 +28,34 @@ const logger = createLogger("calendars/busy-times");
  * for conflicts. An account that can't be read is left out, so one broken
  * connection doesn't hide the others. `problem` says that it was, as the user
  * would otherwise look free.
+ *
+ * With `withEvents`, a time from a calendar Rallly may read events in says what
+ * the user is busy with. The permission to create events allows it, and covers
+ * the calendars the user owns. `needsEventAccess` says that connecting an
+ * account again would add to these.
  */
 export async function getBusyTimes({
   userId,
   email,
   start,
   end,
+  withEvents,
 }: {
   userId: string;
   email: string;
   start: Date;
   end: Date;
-}): Promise<{ busyTimes: BusyTime[]; problem: BusyTimesProblem | null }> {
-  if (!getCalendarAccess(email).calendars) {
-    return { busyTimes: [], problem: null };
+  withEvents: boolean;
+}): Promise<{
+  busyTimes: BusyTime[];
+  problem: BusyTimesProblem | null;
+  needsEventAccess: boolean;
+}> {
+  const access = getCalendarAccess(email);
+  if (!access.calendars) {
+    return { busyTimes: [], problem: null, needsEventAccess: false };
   }
+  const wantsEvents = withEvents && access.calendarEvents;
 
   const selected = { isSelected: true, isDeleted: false };
   const connections = await prisma.calendarConnection.findMany({
@@ -48,12 +66,17 @@ export async function getBusyTimes({
       credential: { select: { scopes: true } },
       providerCalendars: {
         where: selected,
-        select: { providerCalendarId: true },
+        select: {
+          providerCalendarId: true,
+          isWritable: true,
+          providerData: true,
+        },
       },
     },
   });
 
   const problems = new Set<BusyTimesProblem>();
+  let needsEventAccess = false;
   const busyTimes = await Promise.all(
     connections
       .filter((connection) => {
@@ -82,10 +105,43 @@ export async function getBusyTimes({
             return [];
           }
           const service = await connectCalendar({ provider, credential });
-          const result = await service.listBusyTimes({
-            calendarIds: providerCalendars.map(
-              ({ providerCalendarId }) => providerCalendarId,
+
+          const owned = wantsEvents
+            ? providerCalendars.filter(isOwnedCalendar)
+            : [];
+          const canReadEvents = canCreateCalendarEvents({
+            provider,
+            scopes: credential.scopes,
+          });
+          if (owned.length > 0 && !canReadEvents) {
+            needsEventAccess = true;
+          }
+          const readable = canReadEvents ? owned : [];
+          const { events, failures } = await service.listBusyEvents({
+            calendarIds: readable.map(
+              (calendar) => calendar.providerCalendarId,
             ),
+            start,
+            end,
+          });
+          for (const { error } of failures) {
+            // Not a problem yet: the busy times below stand in for the events.
+            logger.warn(
+              { ...describeGoogleError(error), userId, provider },
+              "Busy events request failed",
+            );
+          }
+          const colors = new Map(
+            readable.map(({ providerCalendarId, providerData }) => [
+              providerCalendarId,
+              getCalendarColor(providerData),
+            ]),
+          );
+          const failedIds = failures.map(({ calendarId }) => calendarId);
+          const result = await service.listBusyTimes({
+            calendarIds: providerCalendars
+              .map((calendar) => calendar.providerCalendarId)
+              .filter((id) => !colors.has(id) || failedIds.includes(id)),
             start,
             end,
           });
@@ -98,7 +154,15 @@ export async function getBusyTimes({
               "Busy times missing for some calendars",
             );
           }
-          return result.busyTimes;
+          return [
+            ...result.busyTimes,
+            ...events.map(
+              ({ calendarId, title, dates, ...time }): BusyTime => ({
+                ...time,
+                event: { title, dates, color: colors.get(calendarId) ?? null },
+              }),
+            ),
+          ];
         } catch (error) {
           reportFailure(error);
           return [];
@@ -114,6 +178,7 @@ export async function getBusyTimes({
       : problems.has("unavailable")
         ? "unavailable"
         : null,
+    needsEventAccess,
   };
 }
 

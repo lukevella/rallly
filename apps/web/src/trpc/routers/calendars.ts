@@ -14,6 +14,7 @@ export const calendars = router({
         email: ctx.user.email,
         start: input.start,
         end: input.end,
+        withEvents: input.withEvents,
       }),
     ),
 });

@@ -1,4 +1,5 @@
 import type { CalendarEvent } from "@rallly/ui/event-calendar";
+import type { BusyEvent, BusyTime } from "@/features/calendars/types";
 import {
   addMinutesToWallTime,
   instantToWallTime,
@@ -82,18 +83,49 @@ export function weekPeriod(
 /**
  * Where busy times lie on a grid that runs on `timeZone`. In an hour that
  * repeats, a grid time is its first occurrence, so both ends resolve the way
- * the end of the past does.
+ * the end of the past does. All-day events keep their dates in every zone.
  */
 export function busyTimesToFloating(
-  busyTimes: { start: Date; end: Date }[],
+  busyTimes: BusyTime[],
   timeZone: string,
-) {
+): BusyTime[] {
   return busyTimes
-    .map(({ start, end }) => ({
-      start: pastEndIn(start, timeZone),
-      end: pastEndIn(end, timeZone),
+    .map(({ start, end, event }) => ({
+      ...(event?.dates
+        ? {
+            start: floatingToDate(`${event.dates.start}T00:00:00`),
+            end: floatingToDate(`${event.dates.end}T00:00:00`),
+          }
+        : {
+            start: pastEndIn(start, timeZone),
+            end: pastEndIn(end, timeZone),
+          }),
+      event,
     }))
     .filter(({ start, end }) => start < end);
+}
+
+/** The organizer's own events, for reference next to the poll's options. */
+export function busyEventsToEvents(
+  floatingBusyTimes: BusyTime[],
+): CalendarEvent<BusyEvent>[] {
+  return floatingBusyTimes.flatMap(({ start, end, event }, index) =>
+    event
+      ? [
+          {
+            id: `busy:${index}`,
+            title: event.title ?? "",
+            start,
+            end,
+            allDay: event.dates !== null,
+            color: event.color ?? "var(--color-gray-400)",
+            static: true,
+            readOnly: true,
+            data: event,
+          },
+        ]
+      : [],
+  );
 }
 
 /** The part of each time that falls on `day`, in minutes from its midnight. */
