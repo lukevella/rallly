@@ -34,7 +34,7 @@ export async function ApiPollUsage() {
         <div className="flex items-baseline justify-between gap-4 text-sm">
           <h2 className="font-medium">
             {t("apiPollUsageTitle", {
-              defaultValue: "API polls this month",
+              defaultValue: "API polls",
             })}
           </h2>
           <span
@@ -51,7 +51,7 @@ export async function ApiPollUsage() {
         <StackedProgress
           role="progressbar"
           aria-label={t("apiPollUsageTitle", {
-            defaultValue: "API polls this month",
+            defaultValue: "API polls",
           })}
           aria-valuemin={0}
           aria-valuemax={limit}

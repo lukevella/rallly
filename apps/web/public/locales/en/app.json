@@ -72,7 +72,7 @@
   "apiPollTierIncluded": "Current tier: Included with Pro",
   "apiPollUsageCount": "{used, number} of {limit, number}",
   "apiPollUsageResets": "Resets on <date /> (UTC)",
-  "apiPollUsageTitle": "API polls this month",
+  "apiPollUsageTitle": "API polls",
   "apiRateLimitLabel": "Rate limit",
   "apiRateLimitValue": "{count} requests / minute",
   "apiReference": "API reference",
