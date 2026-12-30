@@ -22,32 +22,15 @@ import {
   contactResponseSchema,
   createContactInputSchema,
   deleteContactSuccessResponseSchema,
-  errorResponseSchema,
   listContactsQuerySchema,
   listContactsSuccessResponseSchema,
   updateContactInputSchema,
 } from "./schemas";
 import type { Env } from "./shared";
-import {
-  rateLimitExceededResponse,
-  serviceUnavailableResponse,
-  spaceNotProResponse,
-  unauthorizedResponse,
-} from "./shared";
-
-const errorContent = {
-  "application/json": { schema: resolver(errorResponseSchema) },
-};
+import { commonResponses, errorContent } from "./shared";
 
 const contactContent = {
   "application/json": { schema: resolver(contactResponseSchema) },
-};
-
-const commonResponses = {
-  401: unauthorizedResponse,
-  403: spaceNotProResponse,
-  429: rateLimitExceededResponse,
-  503: serviceUnavailableResponse,
 };
 
 const notFoundResponse = {
