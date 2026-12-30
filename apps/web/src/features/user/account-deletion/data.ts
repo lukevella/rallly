@@ -26,16 +26,34 @@ export async function findUsersScheduledForRemoval({
 // dialog mentions those without numbers.
 export async function getAccountDeletionSummary({
   userId,
+  spacesAlwaysShared,
 }: {
   userId: string;
+  spacesAlwaysShared: boolean;
 }) {
-  const [activePollCount, activeSubscriptionCount] = await Promise.all([
+  // Created in someone else's shared space, where they stay.
+  const keptWhere = {
+    createdById: userId,
+    space: {
+      ownerId: { not: userId },
+      ...(!spacesAlwaysShared && { shared: true }),
+    },
+  };
+  const [
+    activePollCount,
+    activeSubscriptionCount,
+    sharedContact,
+    sharedContactGroup,
+  ] = await Promise.all([
     prisma.poll.count({ where: { userId, deleted: false, status: "open" } }),
     prisma.subscription.count({ where: { userId, active: true } }),
+    prisma.contact.findFirst({ where: keptWhere, select: { id: true } }),
+    prisma.contactGroup.findFirst({ where: keptWhere, select: { id: true } }),
   ]);
 
   return {
     activePollCount,
     hasActiveSubscription: activeSubscriptionCount > 0,
+    hasSharedContacts: Boolean(sharedContact ?? sharedContactGroup),
   };
 }

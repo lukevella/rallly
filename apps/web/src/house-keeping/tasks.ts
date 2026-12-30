@@ -10,6 +10,7 @@ import {
 import { StripeClient } from "@/features/billing/service";
 import { syncCalendarEntries } from "@/features/calendars/entry/mutations";
 import { CalendarEvents } from "@/features/calendars/entry/service";
+import { getInstancePolicy } from "@/features/instance-policy/data";
 import {
   autoClosePolls,
   deleteInactivePolls,
@@ -47,6 +48,7 @@ const REMOVE_DELETED_USERS_MAX_PER_RUN = 500;
 // lawfully retained by Stripe) and PostHog — so a failure there leaves the
 // user row in place for the next run to retry.
 async function removeDeletedUsers() {
+  const { spacesAlwaysShared } = await getInstancePolicy();
   const cutoff = getAccountDeletionCutoff();
   const failedUserIds: string[] = [];
   let deletedUsers = 0;
@@ -83,7 +85,9 @@ async function removeDeletedUsers() {
 
         await deletePostHogPerson({ distinctId: user.id });
 
-        await runEffect(hardDeleteUser({ userId: user.id }));
+        await runEffect(
+          hardDeleteUser({ userId: user.id, spacesAlwaysShared }),
+        );
 
         // Personless by design — the person this event is about was just
         // erased, so it must not create or attach to a profile.

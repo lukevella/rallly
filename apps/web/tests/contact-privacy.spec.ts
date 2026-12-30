@@ -36,11 +36,12 @@ import type { ContactMember } from "@/features/contact/types";
 import {
   deleteMemberContacts,
   reassignMemberContacts,
+  unassignContactsOfDeletedUser,
 } from "@/features/contact-ownership/mutations";
 import { listInviteSuggestions } from "@/features/poll/invite/data";
 import { leaveSpace, updateSpaceShared } from "@/features/space/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
-import { Database, transaction } from "@/lib/effect/db";
+import { Database, transaction, txQuery } from "@/lib/effect/db";
 import { createUserInDb, loginWithEmail } from "./test-utils";
 
 // Whose contacts are whose in a space with several members, against the
@@ -122,6 +123,20 @@ async function add(
 
 const leave = ({ spaceId, userId }: ContactMember) =>
   run(leaveSpace({ userId, spaceId }));
+
+/** What deleting an account does to the database. */
+const deleteAccount = ({ userId }: ContactMember) =>
+  run(
+    transaction(
+      Effect.gen(function* () {
+        yield* unassignContactsOfDeletedUser({
+          userId,
+          spacesAlwaysShared: false,
+        });
+        yield* txQuery((tx) => tx.user.delete({ where: { id: userId } }));
+      }),
+    ),
+  );
 
 /** Everything `leave` settles that a member can add at any time. */
 const createdIn = (spaceId: string) =>
@@ -657,7 +672,7 @@ test.describe("a member who goes", () => {
       await prisma.contact.findUnique({ where: { id: zoe } }),
     ).toMatchObject({ createdById: null });
     // Nothing is tied to the account any more.
-    await prisma.user.delete({ where: { id: ben.userId } });
+    await deleteAccount(ben);
     expect(await view(owner)).toEqual(all);
 
     // Off again, they are the owner's, and nobody's group loses anyone.
@@ -701,9 +716,9 @@ test.describe("a member who goes", () => {
     expect(await prisma.contactGroup.count({ where: { spaceId } })).toBe(2);
   });
 
-  test("deleting the account deletes them, shared or not", async () => {
+  test("deleting the account deletes them, except in a shared space", async () => {
     const { spaceId, owner, ann, ben } = await createLeaver();
-    await prisma.user.delete({ where: { id: ben.userId } });
+    await deleteAccount(ben);
     for (const member of [owner, ann]) {
       expect((await view(member)).people).toEqual(["zoe@example.com"]);
     }
@@ -715,11 +730,16 @@ test.describe("a member who goes", () => {
     const zoe = await add(shared.ben, "zoe@example.com");
     await addGroup(shared.ann, "Choir", [yan, zoe]);
     await addGroup(shared.ben, "Band", [yan]);
-    await prisma.user.delete({ where: { id: shared.ben.userId } });
-    expect(await view(shared.owner)).toEqual({
-      people: ["yan@example.com"],
-      groups: { Choir: ["yan@example.com"] },
-    });
+    const all = await view(shared.owner);
+    await deleteAccount(shared.ben);
+    expect(await view(shared.owner)).toEqual(all);
+    expect(
+      await prisma.contact.findUnique({ where: { id: zoe } }),
+    ).toMatchObject({ createdById: null });
+
+    // The owner's space goes with them, shared or not.
+    await deleteAccount(shared.owner);
+    expect(await createdIn(shared.spaceId)).toEqual([0, 0]);
   });
 
   test("no contact can be created in the space after leaving it", async () => {
@@ -756,11 +776,11 @@ test.describe("a member who goes", () => {
   });
 
   test("contacts added while the account is deleted don't deadlock with it", async () => {
-    const { spaceId, owner, ann, ben } = await createSpace();
+    const { spaceId, owner, ann, ben } = await createSpace({ shared: true });
     // A member in someone else's space, and an owner in their own.
     for (const member of [ann, ben, owner]) {
       const [deleted, ...added] = await Promise.allSettled([
-        prisma.user.delete({ where: { id: member.userId } }),
+        deleteAccount(member),
         ...Array.from({ length: 6 }, (_, i) =>
           i % 2
             ? addGroup(member, `Late ${i}`)

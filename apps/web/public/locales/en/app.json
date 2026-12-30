@@ -340,6 +340,7 @@
   "deleteAccountDialogTitle": "Delete account",
   "deleteAccountSendCode": "Send code",
   "deleteAccountSendCodeInstruction": "To confirm, we'll send a verification code to {email}.",
+  "deleteAccountSharedContactsNotice": "Contacts and groups you share with other members will stay in their spaces.",
   "deleteAccountSubscriptionEndsNotice": "Your Pro subscription will end immediately. The time left in your billing period will not be refunded.",
   "deleteAccountUpcomingEvents": "{count, plural, one {# upcoming event} other {# upcoming events}}",
   "deleteContact": "Delete contact",

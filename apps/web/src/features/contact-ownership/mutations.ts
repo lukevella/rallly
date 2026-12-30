@@ -165,6 +165,41 @@ export const unassignMemberContacts = Effect.fn(
   );
 });
 
+/**
+ * Leaves what a user created in other people's shared spaces there without a
+ * creator, for a transaction that goes on to delete the user. The database
+ * deletes the rest with them.
+ */
+export const unassignContactsOfDeletedUser = Effect.fn(
+  "contactOwnership.unassignContactsOfDeletedUser",
+)(function* ({
+  userId,
+  spacesAlwaysShared,
+}: {
+  userId: string;
+  /** The instance policy; importing it here would be a cycle. */
+  spacesAlwaysShared: boolean;
+}) {
+  // Every space of theirs, before the user, as when a contact is added, so the
+  // two can't deadlock. In order, so two deletions can't either.
+  const spaces = yield* txQuery(
+    (tx) => tx.$queryRaw<{ id: string; ownerId: string; shared: boolean }[]>`
+      SELECT id, owner_id AS "ownerId", shared FROM spaces
+      WHERE owner_id = ${userId}
+        OR id IN (SELECT space_id FROM space_members WHERE user_id = ${userId})
+        OR id IN (SELECT space_id FROM contacts WHERE created_by_id = ${userId})
+        OR id IN (SELECT space_id FROM contact_groups WHERE created_by_id = ${userId})
+      ORDER BY id
+      FOR NO KEY UPDATE
+    `,
+  );
+  for (const space of spaces) {
+    if (space.ownerId !== userId && (spacesAlwaysShared || space.shared)) {
+      yield* unassignMemberContacts({ spaceId: space.id, userId });
+    }
+  }
+});
+
 /** Deletes a member's contacts and groups in a space. */
 export const deleteMemberContacts = Effect.fn(
   "contactOwnership.deleteMemberContacts",

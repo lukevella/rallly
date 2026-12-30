@@ -2,11 +2,16 @@ import "server-only";
 
 import type { Prisma } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
+import { unassignContactsOfDeletedUser } from "@/features/contact-ownership/mutations";
 import { isOwnAvatarKey } from "@/features/user/utils";
 import { SESSION_TTL_SECONDS } from "@/lib/auth-config";
 import { fromAuthAdapter } from "@/lib/effect/auth-adapter";
-import { query } from "@/lib/effect/db";
+import { query, transaction, txQuery } from "@/lib/effect/db";
 import { deleteStoredAsset } from "@/lib/storage/asset-upload";
+
+// One delete cascades through everything the user owns, which can take longer
+// than the 5 seconds a transaction gets by default.
+const DELETE_USER_TIMEOUT_MS = 60_000;
 
 /** Deleting an object from storage rejected; `cause` is the S3 error. */
 class AvatarDeleteError extends Data.TaggedError("AvatarDeleteError")<{
@@ -111,7 +116,14 @@ export const unbanUser = Effect.fn("user.unbanUser")(function* ({
 // rethrows it exactly as the Promise version threw it and the user row stays
 // for the caller to retry.
 export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
-  function* ({ userId }: { userId: string }) {
+  function* ({
+    userId,
+    spacesAlwaysShared,
+  }: {
+    userId: string;
+    /** The instance policy; importing it here would be a cycle. */
+    spacesAlwaysShared: boolean;
+  }) {
     yield* fromAuthAdapter((adapter) => adapter.deleteUserSessions(userId));
 
     // The avatar lives in object storage, outside the cascade. Only an object
@@ -132,13 +144,20 @@ export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
       });
     }
 
-    // Cascades cover content the user owns. Everything on other people's polls
+    // Contacts in other people's shared spaces are theirs too, so they stay.
+    // Cascades cover the other content the user owns. Everything on other people's polls
     // and events (participants, votes, invites, activity log) is that record's
     // data, not the account's — deletion never mutates it, so finalized
     // outcomes, attendance, and activity history can't change when an account
     // disappears. The FK SetNulls unlink participants and event invites;
     // PollActivity's soft refs persist as inert identity that resolves to nothing.
-    yield* query((db) => db.user.delete({ where: { id: userId } }));
+    yield* transaction(
+      Effect.gen(function* () {
+        yield* unassignContactsOfDeletedUser({ userId, spacesAlwaysShared });
+        yield* txQuery((tx) => tx.user.delete({ where: { id: userId } }));
+      }),
+      { timeout: DELETE_USER_TIMEOUT_MS },
+    );
   },
   Effect.catchTag("AvatarDeleteError", (error) => Effect.die(error.cause)),
 );

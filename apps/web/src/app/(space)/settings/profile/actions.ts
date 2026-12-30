@@ -11,6 +11,7 @@ import {
   resumeUserSubscriptionRenewals,
 } from "@/features/billing/mutations";
 import { StripeClient } from "@/features/billing/service";
+import { getInstancePolicy } from "@/features/instance-policy/data";
 import {
   cancelAccountDeletion,
   consumeAccountDeletionCode,
@@ -109,7 +110,10 @@ export const deleteAccountAction = authActionClient
       );
     }
 
-    await runEffect(hardDeleteUser({ userId: ctx.user.id }));
+    const { spacesAlwaysShared } = await getInstancePolicy();
+    await runEffect(
+      hardDeleteUser({ userId: ctx.user.id, spacesAlwaysShared }),
+    );
 
     // Personless by design — the person this event is about was just erased.
     trackSystemEvent({ event: "account_deletion_complete" });
