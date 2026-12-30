@@ -3,8 +3,8 @@ import { prisma } from "@rallly/database";
 import { Effect } from "effect";
 import { loadCredential } from "@/features/credentials/data";
 import {
-  replaceOAuthCredentialTokens,
   saveOAuthCredentials,
+  saveRefreshedTokens,
 } from "@/features/credentials/mutations";
 import { Database } from "@/lib/effect/db";
 import { createUserInDb } from "./test-utils";
@@ -50,33 +50,46 @@ async function connect(accessToken: string) {
 }
 
 test("saves refreshed tokens", async () => {
-  const { id, updatedAt } = await connect("expired");
+  const credential = await connect("expired");
 
-  await run(
-    replaceOAuthCredentialTokens({
-      id,
-      updatedAt,
-      tokens: tokens("refreshed"),
-    }),
-  );
+  await run(saveRefreshedTokens({ credential, tokens: tokens("refreshed") }));
 
-  expect((await loadCredential(id))?.secret).toMatchObject({
+  expect((await loadCredential(credential.id))?.secret).toMatchObject({
     accessToken: "refreshed",
     refreshToken: "refresh",
   });
 });
 
 test("keeps the tokens of a connection made during the refresh", async () => {
-  const { id, updatedAt } = await connect("expired");
+  const credential = await connect("expired");
   await connect("reconnected");
 
-  await run(
-    replaceOAuthCredentialTokens({
-      id,
-      updatedAt,
-      tokens: tokens("refreshed"),
-    }),
-  );
+  await run(saveRefreshedTokens({ credential, tokens: tokens("refreshed") }));
 
-  expect((await loadCredential(id))?.secret.accessToken).toBe("reconnected");
+  expect((await loadCredential(credential.id))?.secret.accessToken).toBe(
+    "reconnected",
+  );
+});
+
+test("keeps every permission when Microsoft connections overlap", async () => {
+  const connectMicrosoft = (scope: string) =>
+    run(
+      saveOAuthCredentials({
+        userId,
+        provider: "microsoft",
+        providerAccountId: "account",
+        tokens: { ...tokens(scope), scopes: ["User.Read", scope] },
+      }),
+    );
+  const { id } = await connectMicrosoft("first");
+
+  const added = ["a", "b", "c", "d", "e"];
+  await Promise.all(added.map(connectMicrosoft));
+
+  const { scopes } = await prisma.credential.findUniqueOrThrow({
+    where: { id },
+  });
+  expect([...new Set(scopes)].sort()).toEqual(
+    ["User.Read", "first", ...added].sort(),
+  );
 });

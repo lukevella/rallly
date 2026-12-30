@@ -89,7 +89,7 @@ export const disconnectCalendarConnection = Effect.fn(
   }
 
   // A Google credential can also back a Google Meet connection on the same
-  // account, so the credential goes only once nothing references it.
+  // account, and a Microsoft one a Teams connection, so the credential goes only once nothing references it.
   yield* batch((db) => [
     db.calendarConnection.delete({ where: { id: connection.id } }),
     db.credential.deleteMany({
@@ -104,7 +104,7 @@ export const disconnectCalendarConnection = Effect.fn(
 
 /**
  * Syncs calendars from the provider, including detection of deleted calendars.
- * When a calendar is deleted on Google, it will be marked as deleted in our database.
+ * When a calendar is deleted at the provider, it will be marked as deleted in our database.
  */
 export const syncCalendars = Effect.fn("calendars.syncCalendars")(
   function* ({
@@ -150,7 +150,7 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
         const providerCalendarIds = calendars.map((cal) => cal.id);
 
         // Mark any calendars not in the response as deleted
-        // (This handles calendars deleted from Google that aren't returned even with showDeleted=true)
+        // (This handles calendars deleted at the provider that aren't returned even with showDeleted=true)
         const deletedCalendars = yield* txQuery((tx) =>
           tx.providerCalendar.findMany({
             where: {

@@ -5,7 +5,7 @@ import { createLogger } from "@rallly/logger";
 import { shareUrl } from "@rallly/utils/absolute-url";
 import { Cause, Clock, Effect } from "effect";
 import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
-import { sendsParticipantEmails } from "@/emails/participants";
+import { sendsParticipantEmail } from "@/emails/participants";
 import type { CalendarRequestFailure } from "@/features/calendars/types";
 import { parseConferencing } from "@/features/conferencing/data";
 import { getConferencingUri } from "@/features/conferencing/utils";
@@ -133,7 +133,7 @@ export const createCalendarEntry = Effect.fn(
   // As when Rallly's own queued invites go out: both can have changed since
   // the booking.
   const guests =
-    entry.user.banned || !sendsParticipantEmails(event.space)
+    entry.user.banned || !sendsParticipantEmail("event_invite", event.space)
       ? []
       : event.invites;
 
@@ -390,7 +390,9 @@ export const removeCalendarEntry = Effect.fn(
       include: {
         scheduledEvent: {
           select: {
-            space: { select: { selfManagedParticipantEmails: true } },
+            space: {
+              select: { tier: true, selfManagedParticipantEmails: true },
+            },
           },
         },
       },
@@ -398,7 +400,8 @@ export const removeCalendarEntry = Effect.fn(
   );
   // The space may have taken over its participant emails since.
   const notifyGuests =
-    entry.notifyGuests && sendsParticipantEmails(entry.scheduledEvent.space);
+    entry.notifyGuests &&
+    sendsParticipantEmail("event_cancellation", entry.scheduledEvent.space);
   // Holds only while this claim does: a create that finished late starts the
   // removal over, and its outcome is then the one that counts.
   const claim = { id: entry.id, status: "removing", claimedAt: now } as const;

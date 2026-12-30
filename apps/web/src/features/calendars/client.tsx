@@ -14,10 +14,16 @@ const NO_BUSY_TIMES: BusyTime[] = [];
 export function useBusyTimes({
   start,
   end,
+  timeZone,
   withEvents = false,
 }: {
   start: Date;
   end: Date;
+  /**
+   * The user's, for all-day events that come without one. The same zone the
+   * period is made with, or the day before or after can seem to conflict.
+   */
+  timeZone: string;
   /** Whether to say what the user is busy with, where Rallly may read it. */
   withEvents?: boolean;
 }): {
@@ -29,7 +35,7 @@ export function useBusyTimes({
   const { user } = useUser();
   const isCalendarsEnabled = useFeatureFlag("calendars");
   const { data, isError } = trpc.calendars.busyTimes.useQuery(
-    { start, end, withEvents },
+    { start, end, timeZone, withEvents },
     // Guests have no calendars.
     { enabled: isCalendarsEnabled && !!user && !user.isGuest },
   );

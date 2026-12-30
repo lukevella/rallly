@@ -131,8 +131,7 @@
               "api-reference/authentication",
               "api-reference/rate-limits",
               "api-reference/errors",
-              "api-reference/changelog",
-              "api-reference/migrating-from-the-private-api"
+              "api-reference/changelog"
             ]
           },
           {
@@ -169,6 +168,7 @@
               "api-reference/webhooks",
               "api-reference/webhooks/events",
               "api-reference/webhooks/security",
+              "api-reference/webhooks/self-managed-emails",
               {
                 "group": "Guides",
                 "pages": ["api-reference/webhooks/guides/n8n"],
@@ -299,6 +299,10 @@
     {
       "source": "/spaces/contacts",
       "destination": "/contacts/introduction"
+    },
+    {
+      "source": "/api-reference/migrating-from-the-private-api",
+      "destination": "/api-reference/introduction"
     }
   ]
 }

@@ -85,11 +85,16 @@ async function CalendarSections() {
     return (
       <PageSection variant="card">
         <PageSectionContent>
-          <CalendarProviderList />
+          <CalendarProviderList offersOutlook={access.outlookCalendar} />
         </PageSectionContent>
       </PageSection>
     );
   }
+
+  // Events can't be created in Outlook, so it gives nothing to pick from.
+  const offersDefaultCalendar =
+    access.calendarEvents &&
+    connections.some(({ provider }) => provider === "google");
 
   return (
     <>
@@ -98,7 +103,7 @@ async function CalendarSections() {
           <PageSectionTitle>
             <Trans i18nKey="connectedAccounts" defaults="Connected accounts" />
           </PageSectionTitle>
-          <ConnectCalendarButton />
+          <ConnectCalendarButton offersOutlook={access.outlookCalendar} />
         </PageSectionHeader>
         <PageSectionContent>
           <CalendarConnectionList
@@ -108,7 +113,7 @@ async function CalendarSections() {
           />
         </PageSectionContent>
       </PageSection>
-      {access.calendarEvents ? (
+      {offersDefaultCalendar ? (
         <PageSection variant="card">
           <PageSectionHeader className={rowHeaderClassName}>
             <div className="min-w-0">

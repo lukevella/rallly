@@ -3,6 +3,7 @@ import "server-only";
 import type { PollStatus, Prisma, VoteType } from "@rallly/database";
 import { prisma } from "@rallly/database";
 import { shareUrl } from "@rallly/utils/absolute-url";
+import { sendsParticipantEmail } from "@/emails/participants";
 import {
   parseConferencing,
   parsePollConferencing,
@@ -774,8 +775,8 @@ export async function getPollWithAvailability({
    * email stays on the server: callers compare it, never return it.
    */
   guestClaim: { recoveryEmail: string | null; ownerIsGuest: boolean } | null;
-  /** Whether the poll's space sends its own participant emails. */
-  selfManagedParticipantEmails: boolean;
+  /** Whether Rallly invites participants to the event the poll books. */
+  sendsEventInvites: boolean;
 } | null> {
   const poll = await prisma.poll.findUnique({
     where: { id: pollId },
@@ -864,15 +865,14 @@ export async function getPollWithAvailability({
         ownerIsGuest: poll.user?.isAnonymous ?? false,
       };
 
-  const selfManagedParticipantEmails =
-    poll.space?.selfManagedParticipantEmails ?? false;
+  const sendsEventInvites = sendsParticipantEmail("event_invite", poll.space);
 
   if (unavailable) {
     return {
       availability,
       details: null,
       guestClaim,
-      selfManagedParticipantEmails,
+      sendsEventInvites,
     };
   }
 
@@ -950,7 +950,7 @@ export async function getPollWithAvailability({
     inviteLink: shareUrl(`/invite/${poll.id}`),
   };
 
-  return { availability, details, guestClaim, selfManagedParticipantEmails };
+  return { availability, details, guestClaim, sendsEventInvites };
 }
 
 /**

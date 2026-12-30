@@ -6,6 +6,7 @@ description: "Changes to the API, newest first."
 
 <Update label="2026-12-30">
 - `PATCH /polls/{pollId}` changes a poll's details, settings and options until it is scheduled. Fields you leave out keep their value. `addOptions` adds options, and `removeOptionIds` removes options along with their votes. New error codes: `NO_OPTIONS_LEFT` and `TENTATIVE_VOTES_IN_USE`.
+- Space owners can turn on **Turn off participant emails** under **Settings → Advanced** to stop Rallly's participant emails and send their own. See [Self-managed emails](/api-reference/webhooks/self-managed-emails) for the events to handle. The setting only applies while the space is on Pro.
 - `GET`, `POST /contacts` and `GET`, `PATCH`, `DELETE /contacts/{contactId}` manage the [contacts](/contacts/introduction) in your space. `GET /contacts` is paginated and can be filtered by `email` or `groupId`. Each contact lists the `groups` it is in.
 - New error codes: `CONTACTS_UNAVAILABLE`, when the space has several members and collaboration is off, `CONTACT_NOT_FOUND` and `CONTACT_EMAIL_TAKEN`.
 </Update>
@@ -58,7 +59,7 @@ See [Poll quota](/api-reference/rate-limits#poll-quota).
 </Update>
 
 <Update label="2026-11-10">
-The private API at `https://app.rallly.co/api/private` is removed. Every request to it returns `410 Gone` with the `GONE` error code. `/v1` is unchanged. See [Migrating from the private API](/api-reference/migrating-from-the-private-api).
+The private API at `https://app.rallly.co/api/private` is removed. Every request to it returns `410 Gone` with the `GONE` error code. `/v1` is unchanged.
 </Update>
 
 <Update label="2026-09-22">

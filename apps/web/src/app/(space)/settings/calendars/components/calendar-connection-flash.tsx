@@ -19,7 +19,7 @@ export function CalendarConnectionFlash() {
       toast.success(
         t("calendarConnected", { defaultValue: "Calendar connected" }),
       );
-    } else if (flash.startsWith("error:missing_permission:")) {
+    } else if (flash === "error:missing_permission:google-calendar") {
       toast.error(
         t("calendarMissingPermission", {
           defaultValue: "Google Calendar wasn't connected",
@@ -32,6 +32,12 @@ export function CalendarConnectionFlash() {
           duration: Number.POSITIVE_INFINITY,
           closeButton: true,
         },
+      );
+    } else if (flash.startsWith("error:no_mailbox:")) {
+      toast.error(
+        t("calendarNoMailbox", {
+          defaultValue: "That Microsoft account has no Outlook calendar",
+        }),
       );
     } else if (flash.startsWith("error:")) {
       toast.error(
