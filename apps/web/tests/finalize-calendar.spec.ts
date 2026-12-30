@@ -415,6 +415,7 @@ async function stubBusyTimes(
 }
 
 const CONFLICT = "Your calendar shows that you're busy at this time";
+const CHECKING = "Checking your calendar";
 const UNAVAILABLE = "We couldn't check all of your calendars";
 
 test("the host is warned of a conflict and can still finalize", async ({
@@ -428,6 +429,48 @@ test("the host is warned of a conflict and can still finalize", async ({
   await expect(dialog.getByText(CONFLICT)).toBeVisible();
   await dialog.getByRole("button", { name: /^Finalize/ }).click();
   await expect(dialog.getByText("Date scheduled")).toBeVisible();
+});
+
+test("the host is told while their calendars are being checked", async ({
+  page,
+}) => {
+  const host = await createHost();
+  const { connectionId } = await connectCalendars(host.userId);
+  await prisma.providerCalendar.updateMany({
+    where: { calendarConnectionId: connectionId },
+    data: { isSelected: true },
+  });
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await stubBusyTimes(page, (period) => [period]);
+  // Runs before the stub, which answers once this lets the request through.
+  await page.route("**/api/trpc/calendars.busyTimes**", async (route) => {
+    await answered;
+    await route.fallback();
+  });
+  const { dialog } = await openDialog({ page, ...host });
+
+  await expect(dialog.getByText(CHECKING)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /^Finalize/ })).toBeEnabled();
+  answer();
+  await expect(dialog.getByText(CONFLICT)).toBeVisible();
+  await expect(dialog.getByText(CHECKING)).toHaveCount(0);
+});
+
+test("a host with no calendars to check is not told of a check", async ({
+  page,
+}) => {
+  const host = await createHost();
+  const requested = page.waitForRequest("**/api/trpc/calendars.busyTimes**");
+  // Never answered, so the check stays under way.
+  await page.route("**/api/trpc/calendars.busyTimes**", () => {});
+  const { dialog } = await openDialog({ page, ...host });
+
+  await requested;
+  await expect(dialog.getByRole("button", { name: /^Finalize/ })).toBeVisible();
+  await expect(dialog.getByText(CHECKING)).toHaveCount(0);
 });
 
 test("a floating time is checked on the owner's clock", async ({ page }) => {
