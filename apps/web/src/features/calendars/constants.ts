@@ -39,9 +39,9 @@ export const GOOGLE_CALENDAR_EVENTS_SCOPE =
   "https://www.googleapis.com/auth/calendar.events.owned";
 
 // `offline_access` is what makes Microsoft issue a refresh token.
-// `Calendars.ReadWrite` is for creating events (RAL-1897), before Rallly does:
-// companies leave approving any calendar permission to an administrator, who
-// would otherwise have to do it twice.
+// `Calendars.ReadWrite` is also for creating events. It is asked for even where
+// that is turned off: companies leave approving any calendar permission to an
+// administrator, who would otherwise have to do it twice.
 export const OUTLOOK_CALENDAR_SCOPES = [
   "openid",
   "profile",

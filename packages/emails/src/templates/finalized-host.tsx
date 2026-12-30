@@ -32,9 +32,9 @@ type FinalizeHostEmailProps = {
   /** Participants Rallly emailed a calendar invite. Zero when the host chose
    * not to notify, the space sends its own, or the email budget ran out. */
   invitedCount: number;
-  /** Whether the event is in the host's Google Calendar, where Google sends
+  /** Whether the event is in the host's own calendar, whose provider sends
    * the invites. Left out when the host has none connected. */
-  googleCalendar?: "created" | "failed";
+  calendarEvent?: "created" | "failed";
 };
 
 async function FinalizeHostEmail({
@@ -45,7 +45,7 @@ async function FinalizeHostEmail({
   location,
   conferencing,
   invitedCount,
-  googleCalendar,
+  calendarEvent,
   locale = "en",
   chrome,
 }: FinalizeHostEmailProps) {
@@ -54,10 +54,10 @@ async function FinalizeHostEmail({
     defaultValue: "Final date booked!",
   });
   const invitesSummary =
-    googleCalendar === "created"
-      ? t("finalizeHost_googleCalendarCreated", {
+    calendarEvent === "created"
+      ? t("finalizeHost_calendarCreated", {
           defaultValue:
-            "{count, plural, =0 {The event is in your Google Calendar. No invites were sent to participants.} one {The event is in your Google Calendar. Google has sent an invite to 1 participant.} other {The event is in your Google Calendar. Google has sent invites to # participants.}}",
+            "{count, plural, =0 {The event is in your calendar. No invites were sent to participants.} one {The event is in your calendar. An invite was sent to 1 participant.} other {The event is in your calendar. Invites were sent to # participants.}}",
           count: invitedCount,
         })
       : t("finalizeHost_invitesSent", {
@@ -99,11 +99,11 @@ async function FinalizeHostEmail({
             baseUrl={chrome.baseUrl}
             locale={locale}
           />
-          {googleCalendar === "failed" ? (
+          {calendarEvent === "failed" ? (
             <Text>
-              {t("finalizeHost_googleCalendarFailed", {
+              {t("finalizeHost_calendarFailed", {
                 defaultValue:
-                  "We couldn't add this event to your Google Calendar. Use the attached file to add it yourself.",
+                  "We couldn't add this event to your calendar. Use the attached file to add it yourself.",
               })}
             </Text>
           ) : null}

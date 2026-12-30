@@ -16,10 +16,10 @@ const baseProps = {
 // Text only: styled components put inline styles on every tag.
 async function renderText(
   invitedCount: number,
-  googleCalendar?: "created" | "failed",
+  calendarEvent?: "created" | "failed",
 ) {
   const html = await render(
-    await FinalizeHostEmail({ ...baseProps, invitedCount, googleCalendar }),
+    await FinalizeHostEmail({ ...baseProps, invitedCount, calendarEvent }),
   );
   return html.replace(/<[^>]+>/g, "").replaceAll("&#x27;", "'");
 }
@@ -40,19 +40,17 @@ describe("FinalizeHostEmail", () => {
     );
   });
 
-  it("says Google sent the invites when the event is in the host's calendar", async () => {
+  it("says that invites were sent when the event is in the host's calendar", async () => {
     const text = await renderText(2, "created");
     expect(text).toContain(
-      "The event is in your Google Calendar. Google has sent invites to 2 participants.",
+      "The event is in your calendar. Invites were sent to 2 participants.",
     );
     expect(text).not.toContain("We've sent");
   });
 
   it("tells the host when the event couldn't be added to their calendar", async () => {
     const text = await renderText(2, "failed");
-    expect(text).toContain(
-      "We couldn't add this event to your Google Calendar.",
-    );
+    expect(text).toContain("We couldn't add this event to your calendar.");
     expect(text).toContain("We've sent calendar invites to 2 participants.");
   });
 });

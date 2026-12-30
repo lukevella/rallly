@@ -12,5 +12,7 @@ export type EventRow = {
   timeZone: string | null;
   conferencing: Conferencing | null;
   attendeeCount: number;
+  /** Canceling it emails its guests, whatever the host chooses. */
+  alwaysNotifiesGuests: boolean;
   createdBy: { id: string; name: string; image?: string };
 };

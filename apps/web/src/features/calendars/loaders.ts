@@ -41,10 +41,7 @@ export const loadEventCalendars = cache(async () => {
     loadDefaultCalendarId(),
   ]);
   const accounts = getOwnedCalendarAccounts(
-    connections.filter(
-      ({ provider, needsEventAccess }) =>
-        provider === "google" && !needsEventAccess,
-    ),
+    connections.filter(({ canCreateEvents }) => canCreateEvents),
   );
   return {
     accounts,

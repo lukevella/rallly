@@ -23,6 +23,19 @@ export function getNextRemovalAttemptAt({
   return delay === undefined ? null : new Date(now.getTime() + delay);
 }
 
+/**
+ * Whether canceling the event emails its guests even when the host chose not
+ * to. Outlook always does, and has no way to remove an event quietly.
+ */
+export function alwaysNotifiesGuests(
+  entry: { provider: string; status: string } | null,
+) {
+  return (
+    entry?.provider === "microsoft" &&
+    (entry.status === "created" || entry.status === "pending")
+  );
+}
+
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 export function buildCalendarEventInput({

@@ -91,6 +91,7 @@ export default async function Page({
           status={poll.status}
           inviteLink={poll.inviteLink}
           event={poll.event}
+          alwaysNotifiesGuests={data.alwaysNotifiesGuests}
           floating={poll.floating}
           details={
             <PollDetails

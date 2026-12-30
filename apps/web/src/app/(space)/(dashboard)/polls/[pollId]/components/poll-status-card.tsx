@@ -42,6 +42,7 @@ export function PollStatusCard({
   status,
   inviteLink,
   event,
+  alwaysNotifiesGuests,
   floating,
   showInviteLink = true,
   preview,
@@ -51,6 +52,8 @@ export function PollStatusCard({
   status: PollStatus;
   inviteLink: string;
   event: { id: string; start: Date; duration: number } | null;
+  /** Canceling the event emails its guests, whatever the host chooses. */
+  alwaysNotifiesGuests: boolean;
   /** Times stored as UTC wall time: an all-day event or a floating poll. */
   floating: boolean;
   /** Off where only the closed or scheduled alert belongs, as on Results. */
@@ -105,7 +108,11 @@ export function PollStatusCard({
             />
           </AlertDescription>
           <AlertAction className="flex gap-2">
-            <ReopenScheduledButton pollId={pollId} eventId={event.id} />
+            <ReopenScheduledButton
+              pollId={pollId}
+              eventId={event.id}
+              alwaysNotifiesGuests={alwaysNotifiesGuests}
+            />
             <AddToCalendarButton eventId={event.id} />
           </AlertAction>
         </Alert>
@@ -175,9 +182,11 @@ function ReopenButton({ pollId }: { pollId: string }) {
 function ReopenScheduledButton({
   pollId,
   eventId,
+  alwaysNotifiesGuests,
 }: {
   pollId: string;
   eventId: string;
+  alwaysNotifiesGuests: boolean;
 }) {
   const dialog = useDialog();
   return (
@@ -189,6 +198,7 @@ function ReopenScheduledButton({
       <ReopenScheduledPollDialog
         pollId={pollId}
         eventId={eventId}
+        alwaysNotifiesGuests={alwaysNotifiesGuests}
         {...dialog.dialogProps}
       />
     </>

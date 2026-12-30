@@ -4,7 +4,10 @@ import { shareUrl } from "@rallly/utils/absolute-url";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { listPollActivity } from "@/features/activity/data";
-import { getCalendarDestination } from "@/features/calendars/entry/data";
+import {
+  getAlwaysNotifiesGuests,
+  getCalendarDestination,
+} from "@/features/calendars/entry/data";
 import {
   loadCalendarAccess,
   loadEventCalendars,
@@ -138,9 +141,11 @@ const resolveAdminPoll = cache(async (pollId: string) => {
     return { status: "forbidden", user } as const;
   }
 
-  const [participants, comments] = await Promise.all([
+  const [participants, comments, alwaysNotifiesGuests] = await Promise.all([
     listPollParticipants({ pollId }),
     listPollComments({ pollId }),
+    // Not on the poll itself, which guests get too.
+    poll.event ? getAlwaysNotifiesGuests(poll.event.id) : false,
   ]);
 
   return {
@@ -157,6 +162,7 @@ const resolveAdminPoll = cache(async (pollId: string) => {
         editUrl: shareUrl(getPollInvitePath({ pollId, token })),
       })),
       comments,
+      alwaysNotifiesGuests,
       user,
     },
   } as const;
@@ -299,7 +305,7 @@ export const loadPollConferencingOptions = cache(async (pollId: string) => {
   return loadConferencingOptions({ userId: host?.id ?? null });
 });
 
-/** What finalizing can do in the poll owner's Google Calendar. */
+/** What finalizing can do in the poll owner's calendar. */
 export const loadPollCalendar = cache(
   async (pollId: string): Promise<PollCalendar> => {
     const { poll, user } = await loadManagedPoll(pollId);

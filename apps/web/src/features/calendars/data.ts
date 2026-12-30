@@ -89,6 +89,10 @@ export const getCalendars = async ({
           provider: connection.provider,
           scopes: credential.scopes,
         }),
+      canCreateEvents: canCreateCalendarEvents({
+        provider: connection.provider,
+        scopes: credential.scopes,
+      }),
     }),
   );
 };

@@ -38,7 +38,11 @@ import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
 /** The poll admin header's overflow menu. Reads the poll from the poll context. */
-export function PollAdminMenu() {
+export function PollAdminMenu({
+  alwaysNotifiesGuests,
+}: {
+  alwaysNotifiesGuests: boolean;
+}) {
   const poll = usePoll();
   const { t } = useTranslation();
   const isFree = useIsFree();
@@ -174,6 +178,7 @@ export function PollAdminMenu() {
       <ReopenScheduledPollDialog
         pollId={poll.id}
         eventId={poll.event?.id ?? null}
+        alwaysNotifiesGuests={alwaysNotifiesGuests}
         {...reopenScheduledDialog.dialogProps}
       />
     </>

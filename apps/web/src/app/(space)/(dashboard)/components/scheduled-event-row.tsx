@@ -40,10 +40,12 @@ export function ScheduledEventRowActions({
   eventId,
   status,
   creatorId,
+  alwaysNotifiesGuests,
 }: {
   eventId: string;
   status: ScheduledEventStatus;
   creatorId: string;
+  alwaysNotifiesGuests: boolean;
 }) {
   const { t } = useTranslation();
   const isEventsEnabled = useFeatureFlag("events");
@@ -128,6 +130,7 @@ export function ScheduledEventRowActions({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <NotifyCancellationField
+            alwaysNotifiesGuests={alwaysNotifiesGuests}
             checked={notifyParticipants}
             onCheckedChange={setNotifyParticipants}
           />

@@ -26,8 +26,13 @@ import { useSafeAction } from "@/lib/safe-action/client";
 export function ReopenScheduledPollDialog({
   pollId,
   eventId,
+  alwaysNotifiesGuests,
   ...props
-}: AlertDialogProps & { pollId: string; eventId: string | null }) {
+}: AlertDialogProps & {
+  pollId: string;
+  eventId: string | null;
+  alwaysNotifiesGuests: boolean;
+}) {
   const { t } = useTranslation();
   const [notifyParticipants, setNotifyParticipants] = React.useState(true);
   const reopenPoll = useSafeAction(reopenPollAction, {
@@ -87,6 +92,7 @@ export function ReopenScheduledPollDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <NotifyCancellationField
+          alwaysNotifiesGuests={alwaysNotifiesGuests}
           checked={notifyParticipants}
           onCheckedChange={setNotifyParticipants}
         />

@@ -820,7 +820,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
               calendarEntry?.status === "created"
                 ? calendarEntry.guestCount
                 : budget.allowed,
-            googleCalendar:
+            calendarEvent:
               calendarEvent === "created" || calendarEvent === "failed"
                 ? calendarEvent
                 : undefined,

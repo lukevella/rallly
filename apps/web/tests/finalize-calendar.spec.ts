@@ -172,7 +172,7 @@ test("the event goes to the chosen calendar with the guest list shown", async ({
 
   await expect(dialog.getByText("Date scheduled")).toBeVisible();
   await expect(
-    dialog.getByText("We couldn't add this event to your Google Calendar."),
+    dialog.getByText("We couldn't add this event to your calendar."),
   ).toBeVisible();
   expect(await getEvent(pollId)).toEqual({
     hideAttendees: false,
@@ -251,7 +251,7 @@ test("a calendar disconnected since the page loaded does not stop the booking", 
   await dialog.getByRole("button", { name: /^Finalize/ }).click();
 
   await expect(
-    dialog.getByText("We couldn't add this event to your Google Calendar."),
+    dialog.getByText("We couldn't add this event to your calendar."),
   ).toBeVisible();
   expect((await getEvent(pollId))?.calendarEntry).toBeNull();
 });
@@ -376,7 +376,7 @@ test("the host is told when the calendar event is not confirmed", async ({
 
   await expect(
     dialog.getByText(
-      "We couldn't confirm that this event is in your Google Calendar.",
+      "We couldn't confirm that this event is in your calendar.",
     ),
   ).toBeVisible();
 });

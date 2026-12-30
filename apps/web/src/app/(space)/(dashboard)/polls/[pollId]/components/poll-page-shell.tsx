@@ -47,7 +47,7 @@ export function PollPageShell({
             <div className="max-md:hidden">
               <ViewInvitePageButton inviteLink={poll.inviteLink} />
             </div>
-            <PollAdminMenu />
+            <PollAdminMenu alwaysNotifiesGuests={data.alwaysNotifiesGuests} />
           </div>
         </PollAdminProvider>
       }
