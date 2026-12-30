@@ -15,6 +15,7 @@ import {
   PanelsTopLeftIcon,
   Settings2Icon,
   ShapesIcon,
+  SlidersHorizontalIcon,
   UserIcon,
   UsersIcon,
   VideoIcon,
@@ -440,6 +441,20 @@ export const useSettingsMenu = (): SettingsGroup[] => {
                     href: "/settings/webhooks",
                     icon: WebhookIcon,
                     sections: [],
+                  },
+                  {
+                    id: "advanced",
+                    label: t("advanced", { defaultValue: "Advanced" }),
+                    href: "/settings/advanced",
+                    icon: SlidersHorizontalIcon,
+                    sections: [
+                      {
+                        id: "self-managed-participant-emails",
+                        label: t("selfManagedEmails", {
+                          defaultValue: "Self-managed participant emails",
+                        }),
+                      },
+                    ],
                   },
                 ]
               : []),

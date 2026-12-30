@@ -201,6 +201,19 @@ export const getOwnedSpace = cache(async (userId: string) => {
   });
 });
 
+/** Whether the space has chosen to send its own participant emails. */
+export async function getSelfManagedParticipantEmails({
+  spaceId,
+}: {
+  spaceId: AuthorizedSpaceId;
+}) {
+  const space = await prisma.space.findUniqueOrThrow({
+    where: { id: spaceId },
+    select: { selfManagedParticipantEmails: true },
+  });
+  return space.selfManagedParticipantEmails;
+}
+
 export const listSpacesForUser = cache(async (userId: string) => {
   const result = await prisma.spaceMember.findMany({
     where: effectiveSpaceMemberWhere({ userId }),

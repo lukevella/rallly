@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import { decrypt, encrypt } from "@rallly/utils/encryption";
+import { SELF_MANAGED_PARTICIPANT_EMAILS } from "@/emails/participants";
 import {
   MAX_CONSECUTIVE_FAILURES,
   WEBHOOK_VERSION,
@@ -579,5 +580,60 @@ test.describe("Webhooks settings", () => {
 
     await page.getByRole("button", { name: "Upgrade to Pro" }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
+  });
+});
+
+test.describe("Advanced settings", () => {
+  test("the owner turns self-managed participant emails on and off", async ({
+    page,
+  }) => {
+    const { space, email } = await createOwner("advanced-toggle", {
+      pro: true,
+    });
+    const isSelfManaged = async () =>
+      (await prisma.space.findUniqueOrThrow({ where: { id: space.id } }))
+        .selfManagedParticipantEmails;
+
+    await loginWithEmail(page, { email });
+    await page.goto("/settings/advanced");
+
+    for (const { event } of SELF_MANAGED_PARTICIPANT_EMAILS) {
+      if (event) {
+        await expect(
+          mainContent(page).getByText(event, { exact: true }),
+        ).toBeVisible();
+      }
+    }
+
+    const toggle = mainContent(page).getByRole("switch", {
+      name: "Self-managed participant emails",
+    });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect.poll(isSelfManaged).toBe(true);
+    await expect(toggle).toBeChecked();
+
+    await page.reload();
+    await expect(toggle).toBeChecked();
+    await toggle.click();
+    await expect.poll(isSelfManaged).toBe(false);
+  });
+
+  test("a hobby space gets the pay wall and stays off", async ({ page }) => {
+    const { space, email } = await createOwner("advanced-hobby", {
+      pro: false,
+    });
+    await loginWithEmail(page, { email });
+    await page.goto("/settings/advanced");
+
+    const toggle = mainContent(page).getByRole("switch", {
+      name: "Self-managed participant emails",
+    });
+    await toggle.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect(
+      (await prisma.space.findUniqueOrThrow({ where: { id: space.id } }))
+        .selfManagedParticipantEmails,
+    ).toBe(false);
   });
 });

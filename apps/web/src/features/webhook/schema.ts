@@ -397,6 +397,10 @@ export const setWebhookEnabledSchema = z.object({
   enabled: z.boolean(),
 });
 
+export const setSelfManagedParticipantEmailsSchema = z.object({
+  enabled: z.boolean(),
+});
+
 export const deleteWebhookSchema = z.object({
   webhookId: z.string(),
 });

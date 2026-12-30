@@ -40,6 +40,24 @@ The settings page shows each endpoint's health. An endpoint is **Failing** once 
 
 Every request is signed. Verify the signature before acting on a body; [Security](/api-reference/webhooks/security) shows how.
 
+## Sending participant emails yourself
+
+By default Rallly emails participants for you. To send those emails from your own system instead, open **Settings → Advanced** as the space owner and turn on **Self-managed participant emails**. Rallly then stops emailing the participants and invitees of the space. Emails to the organizer and members still go out.
+
+<Warning>
+  Rallly does not check that you send these emails. If you miss an event, participants hear nothing. Subscribe an endpoint to every event below before you turn the setting on.
+</Warning>
+
+| Email Rallly stops sending | Event to handle |
+| --- | --- |
+| Poll invite | `poll.invite.created` |
+| Response confirmation | `poll.participant.created` |
+| Edit link | `poll.participant.edit_link_requested` |
+| Event invite | `poll.scheduled`. Email the participants in `notifyParticipantIds` |
+| Event cancellation | `poll.reopened`, sent when the organizer reopens a scheduled poll. Canceling the event any other way sends no event |
+
+The setting only applies while the space is on Pro. If the space leaves Pro, webhooks stop and Rallly emails participants again.
+
 ## Versioning
 
 The payload contract is dated. `version` in the body and the `X-Rallly-Webhook-Version` header carry the version a delivery was built against; today that is `2026-09-20`. Additive changes, such as new fields, new events or new modifiers, keep the version, so ignore fields you do not recognise. A change that could break a receiver arrives under a new date, and existing endpoints keep the version they were created with until you upgrade them.
