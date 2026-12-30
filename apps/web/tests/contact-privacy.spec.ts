@@ -843,17 +843,18 @@ test.describe("a member who goes", () => {
     ).toBe(0);
   });
 
-  test("contacts added while the account is deleted don't deadlock with it", async () => {
+  test("creating things while the account is deleted doesn't deadlock with it", async () => {
     const { spaceId, owner, ann, ben } = await createSpace();
     // A member in someone else's space, and an owner in their own.
     for (const member of [ann, ben, owner]) {
       const [deleted, ...added] = await Promise.allSettled([
         deleteAccount(member),
-        ...Array.from({ length: 6 }, (_, i) =>
-          i % 2
-            ? addGroup(member, `Late ${i}`)
-            : add(member, `late-${i}@example.com`),
-        ),
+        ...Array.from({ length: 3 }, (_, i) => [
+          add(member, `late-${i}@example.com`),
+          addGroup(member, `Late ${i}`),
+          run(poll(member)),
+          run(eventType(member)),
+        ]).flat(),
       ]);
       expect(deleted.status).toBe("fulfilled");
       for (const result of added) {
