@@ -17,6 +17,7 @@ import {
   getOpenPollLimitRefusal,
   showOpenPollLimit,
 } from "@/features/poll/limit/client";
+import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
@@ -27,6 +28,7 @@ export function ReopenScheduledPollDialog({
   ...props
 }: AlertDialogProps & { pollId: string; eventId: string | null }) {
   const { t } = useTranslation();
+  const { data: space } = useSpace();
   const reopenPoll = useSafeAction(reopenPollAction, {
     invalidates: ["search"],
   });
@@ -77,10 +79,17 @@ export function ReopenScheduledPollDialog({
             />
           </AlertDialogTitle>
           <AlertDialogDescription>
-            <Trans
-              i18nKey="reopenScheduledPollDialogDescription"
-              defaults="The event will be canceled and its guests will be notified. Participants will be able to change their responses again."
-            />
+            {space.sendsParticipantEmails ? (
+              <Trans
+                i18nKey="reopenScheduledPollDialogDescription"
+                defaults="The event will be canceled and its guests will be notified. Participants will be able to change their responses again."
+              />
+            ) : (
+              <Trans
+                i18nKey="reopenScheduledPollNoEmailsDescription"
+                defaults="The event will be canceled. Rallly won't email its guests because participant emails are turned off for this space. Participants will be able to change their responses again."
+              />
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

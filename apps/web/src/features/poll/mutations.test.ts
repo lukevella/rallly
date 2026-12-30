@@ -16,6 +16,23 @@ vi.mock("@/features/billing/constants", async (importOriginal) => ({
   },
 }));
 
+// Holds what runs after the response, for a test to run.
+const { mockAfter, mockSendCanceled } = vi.hoisted(() => ({
+  mockAfter: vi.fn<(callback: () => unknown) => void>(),
+  mockSendCanceled: vi.fn(),
+}));
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  after: mockAfter,
+}));
+vi.mock("@rallly/emails/templates/event-canceled", () => ({
+  sendEventCanceledEmail: mockSendCanceled,
+}));
+vi.mock("@/emails/branding", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getInstanceBranding: async () => ({}),
+}));
+
 import { CalendarEvents } from "@/features/calendars/entry/service";
 import {
   closePoll,
@@ -375,12 +392,28 @@ describe("reopenPoll", () => {
 
   it("cancels the event the member confirmed and notifies its guests", async () => {
     mockFindUnique.mockResolvedValue(poll("scheduled", "event-1"));
+    const guest = (inviteeName: string, status: string) => ({
+      inviteeName,
+      inviteeEmail: `${inviteeName.toLowerCase()}@example.com`,
+      inviteeTimeZone: "Europe/London",
+      inviteeLocale: "en",
+      onGuestList: true,
+      status,
+    });
     mockEventFindUniqueOrThrow.mockResolvedValue({
       id: "event-1",
+      uid: "event-1@rallly.co",
+      sequence: 1,
+      title: "Planning",
+      description: null,
+      start: new Date("2026-08-01T10:00:00Z"),
+      end: new Date("2026-08-01T11:00:00Z"),
+      allDay: false,
+      timeZone: "Europe/London",
       location: null,
       conferencing: null,
       calendarEntry: null,
-      invites: [],
+      invites: [guest("Jessie", "accepted"), guest("Sam", "declined")],
       space: { tier: "hobby", selfManagedParticipantEmails: false },
     });
 
@@ -393,8 +426,11 @@ describe("reopenPoll", () => {
       where: { id: "event-1", status: { not: "canceled" } },
       data: { status: "canceled", sequence: { increment: 1 } },
     });
-    expect(mockEventFindUniqueOrThrow).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ where: { id: "event-1" } }),
+    await Promise.allSettled(
+      mockAfter.mock.calls.map(async ([callback]) => callback()),
+    );
+    expect(mockSendCanceled).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ to: "jessie@example.com" }),
     );
   });
 

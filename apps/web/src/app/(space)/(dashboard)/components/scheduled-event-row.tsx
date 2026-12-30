@@ -118,10 +118,17 @@ export function ScheduledEventRowActions({
               <Trans i18nKey="cancelEvent" defaults="Cancel event" />
             </AlertDialogTitle>
             <AlertDialogDescription>
-              <Trans
-                i18nKey="cancelEventConfirmDescription"
-                defaults="The event will be canceled and its guests will be notified."
-              />
+              {space.sendsParticipantEmails ? (
+                <Trans
+                  i18nKey="cancelEventConfirmDescription"
+                  defaults="The event will be canceled and its guests will be notified."
+                />
+              ) : (
+                <Trans
+                  i18nKey="cancelEventNoEmailsDescription"
+                  defaults="The event will be canceled. Rallly won't email its guests because participant emails are turned off for this space."
+                />
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

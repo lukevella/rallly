@@ -20,6 +20,9 @@ export type SpaceDTO = {
   primaryColor?: string;
   showBranding: boolean;
   hideAttribution: boolean;
+  // Whether Rallly emails the participants of the space's polls and events.
+  // False when the space has chosen to send those emails itself.
+  sendsParticipantEmails: boolean;
   // A renewal payment has failed and Stripe is retrying. The space keeps Pro
   // throughout, so this drives a warning, never an access decision.
   subscriptionPastDue: boolean;

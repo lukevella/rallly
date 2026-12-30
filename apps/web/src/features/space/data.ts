@@ -252,6 +252,7 @@ export const listSpacesForUser = cache(async (userId: string) => {
           primaryColor: true,
           showBranding: true,
           hideAttribution: true,
+          selfManagedParticipantEmails: true,
           shared: true,
           subscriptions: {
             where: { active: true },
