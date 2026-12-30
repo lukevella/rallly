@@ -3,6 +3,7 @@ import { Badge } from "@rallly/ui/badge";
 import { FlaskConicalIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import {
   PageSection,
   PageSectionContent,
@@ -21,8 +22,13 @@ import { loadActiveSpace } from "@/features/space/loaders";
 import { loadUser } from "@/features/user/loaders";
 import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
+import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { ApiAccessUpgrade } from "./components/api-access-upgrade";
 import { ApiKeysEmptyState, ApiKeysList } from "./components/api-keys-list";
+import {
+  ApiPollUsage,
+  ApiPollUsageSkeleton,
+} from "./components/api-poll-usage";
 import { ApiUsageLimits } from "./components/api-usage-limits";
 import { CreateApiKeyButton } from "./components/create-api-key-button";
 
@@ -86,6 +92,11 @@ async function ApiKeysContent() {
   return (
     <PageSectionGroup>
       <ApiUsageLimits />
+      {isFeatureEnabled("apiPollQuota") ? (
+        <Suspense fallback={<ApiPollUsageSkeleton />}>
+          <ApiPollUsage />
+        </Suspense>
+      ) : null}
       {apiKeys.length === 0 ? (
         <ApiKeysEmptyState />
       ) : (
