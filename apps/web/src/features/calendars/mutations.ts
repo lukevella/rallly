@@ -10,7 +10,7 @@ import {
   txQuery,
 } from "@/lib/effect/db";
 import type { UserInfo } from "@/lib/oauth/types";
-import { CalendarProvider, CalendarProviderError } from "./service";
+import { CalendarProvider } from "./service";
 import { isOwnedCalendar } from "./utils";
 
 /** The connection is gone, belongs to another user or lost its credential. */
@@ -137,10 +137,7 @@ export const syncCalendars = Effect.fn("calendars.syncCalendars")(
       provider: connection.provider,
       credential,
     });
-    const calendars = yield* Effect.tryPromise({
-      try: () => calendarService.listCalendars(),
-      catch: (cause) => new CalendarProviderError({ cause }),
-    });
+    const calendars = yield* calendarService.listCalendars();
 
     const now = new Date(yield* Clock.currentTimeMillis);
 

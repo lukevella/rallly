@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { OutlookCalendarService, OutlookMailbox } from "./service";
+import { createOutlookCalendar, OutlookMailbox } from "./service";
 
 const fetchMock =
   vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
@@ -14,7 +14,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const service = new OutlookCalendarService({ accessToken: "token" });
+const service = createOutlookCalendar({ accessToken: "token" });
 
 const event = {
   start: { dateTime: "2026-07-01T09:00:00.0000000" },
@@ -22,12 +22,14 @@ const event = {
   showAs: "busy",
 };
 const listBusyTimes = (calendarIds: string[]) =>
-  service.listBusyTimes({
-    calendarIds,
-    start: new Date("2026-07-01T00:00:00Z"),
-    end: new Date("2026-07-02T00:00:00Z"),
-    timeZone: "UTC",
-  });
+  Effect.runPromise(
+    service.listBusyTimes({
+      calendarIds,
+      start: new Date("2026-07-01T00:00:00Z"),
+      end: new Date("2026-07-02T00:00:00Z"),
+      timeZone: "UTC",
+    }),
+  );
 
 it("lists every page of calendars and selects the main one", async () => {
   fetchMock.mockImplementation(async (url) =>
@@ -38,7 +40,7 @@ it("lists every page of calendars and selects the main one", async () => {
           "@odata.nextLink": "https://next.example.com",
         }),
   );
-  expect(await service.listCalendars()).toMatchObject([
+  expect(await Effect.runPromise(service.listCalendars())).toMatchObject([
     { id: "a", name: "Calendar", isPrimary: true, isSelected: true },
     { id: "b", name: "Family", isPrimary: false, isSelected: false },
   ]);
@@ -66,7 +68,12 @@ it("keeps the times it could read, and tells a lost calendar from a failure", as
         end: new Date("2026-07-01T10:00:00Z"),
       },
     ],
-    requestErrors: [expect.objectContaining({ status: 503 })],
+    requestErrors: [
+      expect.objectContaining({
+        reason: "unreachable",
+        details: expect.objectContaining({ status: 503 }),
+      }),
+    ],
     calendarErrorReasons: ["ErrorItemNotFound"],
   });
   expect(fetchMock.mock.calls[0]?.[0]).toContain(
@@ -89,9 +96,39 @@ it("never sends more than four requests at once", async () => {
   expect(mostOpen).toBe(4);
 });
 
+it("gives all pages together ten seconds, and stops the open request", async () => {
+  vi.useFakeTimers();
+  try {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    fetchMock.mockImplementation(async (_url, { signal }) => {
+      signals.push(signal);
+      await new Promise((resolve) => setTimeout(resolve, 6_000));
+      return Response.json({
+        value: [event],
+        "@odata.nextLink": "https://next.example.com",
+      });
+    });
+    const result = listBusyTimes(["a"]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await result).toMatchObject({
+      busyTimes: [],
+      requestErrors: [{ reason: "unreachable" }],
+    });
+    expect(signals.map((signal) => signal?.aborted)).toEqual([false, true]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("reports every calendar it is asked for events of, so busy times stand in", async () => {
   const listBusyEvents = (calendarIds: string[]) =>
-    service.listBusyEvents({ calendarIds });
+    Effect.runPromise(
+      service.listBusyEvents({
+        calendarIds,
+        start: new Date("2026-07-01T00:00:00Z"),
+        end: new Date("2026-07-02T00:00:00Z"),
+      }),
+    );
 
   expect(await listBusyEvents([])).toEqual({ events: [], failures: [] });
   expect(await listBusyEvents(["a"])).toMatchObject({

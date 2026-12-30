@@ -3,10 +3,7 @@ import "server-only";
 import { Context, Data, Effect, Layer } from "effect";
 import type * as z from "zod";
 import type {
-  BusyEventsResult,
-  BusyTime,
-  BusyTimesResult,
-  CalendarInfo,
+  CalendarProviderError,
   CalendarService,
 } from "@/features/calendars/types";
 import {
@@ -16,6 +13,7 @@ import {
   isMissingMailboxError,
   MicrosoftGraphError,
   toBusyTimes,
+  toOutlookCalendarError,
 } from "./utils";
 
 const CALENDARS_URL = "https://graph.microsoft.com/v1.0/me/calendars";
@@ -32,101 +30,67 @@ const MAX_CONCURRENT_REQUESTS = 4;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export class OutlookCalendarService implements CalendarService {
-  private readonly accessToken: string;
-  constructor({ accessToken }: { accessToken: string }) {
-    this.accessToken = accessToken;
-  }
+type Page<T> = { value: T[]; "@odata.nextLink"?: string };
 
-  async listCalendars(): Promise<CalendarInfo[]> {
-    const url = new URL(CALENDARS_URL);
-    url.searchParams.set("$select", "id,name,hexColor,isDefaultCalendar");
-    url.searchParams.set("$top", CALENDARS_PAGE_SIZE);
-    const calendars = await this.getAllPages({
-      url,
-      schema: graphCalendarsSchema,
-      timeoutMs: LIST_REQUEST_TIMEOUT_MS,
-    });
-    return calendars.map((calendar) => ({
-      id: calendar.id,
-      name: calendar.name || "No name",
-      isPrimary: Boolean(calendar.isDefaultCalendar),
-      // Outlook does not say which calendars the user has ticked.
-      isSelected: Boolean(calendar.isDefaultCalendar),
-      isDeleted: false,
-      // Rallly does not create events in Outlook yet (RAL-1897).
-      isWritable: false,
-      _rawData: calendar,
-    }));
-  }
-
-  // Microsoft's free/busy request answers only for work accounts, and only
-  // for their main calendar, so the times are read from the events.
-  async listBusyTimes({
-    calendarIds,
-    start,
-    end,
-    timeZone,
-  }: {
-    calendarIds: string[];
-    start: Date;
-    end: Date;
-    timeZone: string;
-  }): Promise<BusyTimesResult> {
-    const busyTimes: BusyTime[] = [];
-    const requestErrors: unknown[] = [];
-    const calendarErrorReasons: string[] = [];
-    for (let i = 0; i < calendarIds.length; i += MAX_CONCURRENT_REQUESTS) {
-      const results = await Promise.allSettled(
-        calendarIds
-          .slice(i, i + MAX_CONCURRENT_REQUESTS)
-          .map((calendarId) => this.listEvents({ calendarId, start, end })),
-      );
-      for (const result of results) {
-        if (result.status === "fulfilled") {
-          busyTimes.push(
-            ...toBusyTimes({ events: result.value, start, end, timeZone }),
+/** The calendars of the Microsoft account that the token is for. */
+export function createOutlookCalendar({
+  accessToken,
+}: {
+  accessToken: string;
+}): CalendarService {
+  const getPage = <T>(url: string, schema: z.ZodType<Page<T>>) =>
+    Effect.tryPromise({
+      try: async (signal) => {
+        const response = await fetch(url, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          signal,
+        });
+        if (!response.ok) {
+          const body = graphErrorSchema.safeParse(
+            await response.json().catch(() => null),
           );
-        } else if (
-          // The calendar is gone or no longer shared. The others still work.
-          result.reason instanceof MicrosoftGraphError &&
-          (result.reason.status === 403 || result.reason.status === 404)
-        ) {
-          calendarErrorReasons.push(result.reason.code ?? "unknown");
-        } else {
-          requestErrors.push(result.reason);
+          throw new MicrosoftGraphError({
+            status: response.status,
+            code: body.data?.error.code,
+          });
         }
-      }
-    }
-    return { busyTimes, requestErrors, calendarErrorReasons };
-  }
+        return schema.parse(await response.json());
+      },
+      catch: toOutlookCalendarError,
+    });
 
-  // Rallly doesn't read titles in Outlook, so a calendar asked for is reported
-  // and its busy times are used instead.
-  async listBusyEvents({
-    calendarIds,
+  const getAllPages = <T>({
+    url,
+    schema,
+    timeoutMs,
   }: {
-    calendarIds: string[];
-  }): Promise<BusyEventsResult> {
-    return {
-      events: [],
-      failures: calendarIds.map((calendarId) => ({
-        calendarId,
-        error: new Error("Reading events in Outlook is not supported"),
-      })),
-    };
-  }
+    url: URL;
+    schema: z.ZodType<Page<T>>;
+    /** For all pages together. */
+    timeoutMs: number;
+  }) =>
+    Effect.gen(function* () {
+      const items: T[] = [];
+      let nextUrl: string | undefined = url.toString();
+      while (nextUrl) {
+        const page: Page<T> = yield* getPage(nextUrl, schema);
+        items.push(...page.value);
+        nextUrl = page["@odata.nextLink"];
+      }
+      return items;
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: timeoutMs,
+        orElse: () =>
+          Effect.fail(
+            toOutlookCalendarError(
+              new Error("Microsoft Graph request timed out"),
+            ),
+          ),
+      }),
+    );
 
-  // Not reached: `canCreateCalendarEvents` is false for Microsoft (RAL-1897).
-  async createEvent(): Promise<{ url: string }> {
-    throw new Error("Creating events in Outlook is not supported");
-  }
-
-  async removeEvent(): Promise<void> {
-    throw new Error("Removing events from Outlook is not supported");
-  }
-
-  private listEvents({
+  const listEvents = ({
     calendarId,
     start,
     end,
@@ -134,7 +98,7 @@ export class OutlookCalendarService implements CalendarService {
     calendarId: string;
     start: Date;
     end: Date;
-  }) {
+  }) => {
     const url = new URL(
       `${CALENDARS_URL}/${encodeURIComponent(calendarId)}/calendarView`,
     );
@@ -150,46 +114,96 @@ export class OutlookCalendarService implements CalendarService {
     );
     url.searchParams.set("$select", "start,end,isAllDay,isCancelled,showAs");
     url.searchParams.set("$top", EVENTS_PAGE_SIZE);
-    return this.getAllPages({
+    return getAllPages({
       url,
       schema: graphCalendarViewSchema,
       timeoutMs: BUSY_REQUEST_TIMEOUT_MS,
     });
-  }
+  };
 
-  private async getAllPages<T>({
-    url,
-    schema,
-    timeoutMs,
-  }: {
-    url: URL;
-    schema: z.ZodType<{ value: T[]; "@odata.nextLink"?: string }>;
-    /** For all pages together. */
-    timeoutMs: number;
-  }) {
-    const signal = AbortSignal.timeout(timeoutMs);
-    const items: T[] = [];
-    let nextUrl: string | undefined = url.toString();
-    while (nextUrl) {
-      const response: Response = await fetch(nextUrl, {
-        headers: { Authorization: `Bearer ${this.accessToken}` },
-        signal,
+  const notSupported = (what: string) =>
+    toOutlookCalendarError(new Error(`${what} in Outlook is not supported`));
+
+  return {
+    listCalendars: Effect.fn("OutlookCalendar.listCalendars")(function* () {
+      const url = new URL(CALENDARS_URL);
+      url.searchParams.set("$select", "id,name,hexColor,isDefaultCalendar");
+      url.searchParams.set("$top", CALENDARS_PAGE_SIZE);
+      const calendars = yield* getAllPages({
+        url,
+        schema: graphCalendarsSchema,
+        timeoutMs: LIST_REQUEST_TIMEOUT_MS,
       });
-      if (!response.ok) {
-        const body = graphErrorSchema.safeParse(
-          await response.json().catch(() => null),
-        );
-        throw new MicrosoftGraphError({
-          status: response.status,
-          code: body.data?.error.code,
-        });
+      return calendars.map((calendar) => ({
+        id: calendar.id,
+        name: calendar.name || "No name",
+        isPrimary: Boolean(calendar.isDefaultCalendar),
+        // Outlook does not say which calendars the user has ticked.
+        isSelected: Boolean(calendar.isDefaultCalendar),
+        isDeleted: false,
+        // Rallly does not create events in Outlook yet (RAL-1897).
+        isWritable: false,
+        _rawData: calendar,
+      }));
+    }),
+
+    // Microsoft's free/busy request answers only for work accounts, and only
+    // for their main calendar, so the times are read from the events.
+    listBusyTimes: Effect.fn("OutlookCalendar.listBusyTimes")(function* ({
+      calendarIds,
+      start,
+      end,
+      timeZone,
+    }) {
+      const [busyTimes, errors] = yield* Effect.partition(
+        calendarIds,
+        (calendarId) =>
+          listEvents({ calendarId, start, end }).pipe(
+            Effect.flatMap((events) =>
+              Effect.try({
+                try: () => toBusyTimes({ events, start, end, timeZone }),
+                catch: toOutlookCalendarError,
+              }),
+            ),
+          ),
+        { concurrency: MAX_CONCURRENT_REQUESTS },
+      );
+      const requestErrors: CalendarProviderError[] = [];
+      const calendarErrorReasons: string[] = [];
+      for (const error of errors) {
+        const { cause } = error;
+        if (
+          // The calendar is gone or no longer shared. The others still work.
+          cause instanceof MicrosoftGraphError &&
+          (cause.status === 403 || cause.status === 404)
+        ) {
+          calendarErrorReasons.push(cause.code ?? "unknown");
+        } else {
+          requestErrors.push(error);
+        }
       }
-      const page = schema.parse(await response.json());
-      items.push(...page.value);
-      nextUrl = page["@odata.nextLink"];
-    }
-    return items;
-  }
+      return {
+        busyTimes: busyTimes.flat(),
+        requestErrors,
+        calendarErrorReasons,
+      };
+    }),
+
+    // Rallly doesn't read titles in Outlook, so a calendar asked for is
+    // reported and its busy times are used instead.
+    listBusyEvents: ({ calendarIds }) =>
+      Effect.succeed({
+        events: [],
+        failures: calendarIds.map((calendarId) => ({
+          calendarId,
+          error: notSupported("Reading events"),
+        })),
+      }),
+
+    // Not reached: `canCreateCalendarEvents` is false for Microsoft (RAL-1897).
+    createEvent: () => Effect.fail(notSupported("Creating events")),
+    removeEvent: () => Effect.fail(notSupported("Removing events")),
+  };
 }
 
 /** The account can sign in, but has no Outlook mailbox and so no calendars. */
@@ -215,14 +229,15 @@ export class OutlookMailbox extends Context.Service<
     OutlookMailbox,
     OutlookMailbox.of({
       check: Effect.fn("OutlookMailbox.check")(function* ({ accessToken }) {
-        yield* Effect.tryPromise({
-          try: () =>
-            new OutlookCalendarService({ accessToken }).listCalendars(),
-          catch: (cause) =>
-            isMissingMailboxError(cause)
-              ? new MissingMailboxError()
-              : new MailboxCheckError({ cause }),
-        });
+        yield* createOutlookCalendar({ accessToken })
+          .listCalendars()
+          .pipe(
+            Effect.mapError(({ cause }) =>
+              isMissingMailboxError(cause)
+                ? new MissingMailboxError()
+                : new MailboxCheckError({ cause }),
+            ),
+          );
       }),
     }),
   );

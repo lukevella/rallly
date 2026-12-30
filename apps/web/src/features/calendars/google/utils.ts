@@ -6,6 +6,7 @@ import type {
   CalendarEventInput,
   CalendarRequestFailure,
 } from "@/features/calendars/types";
+import { CalendarProviderError } from "@/features/calendars/types";
 import { toISODate } from "@/lib/datetime/utils";
 import { wallTimeToInstant } from "@/lib/datetime/wall-time";
 
@@ -91,6 +92,14 @@ export function getGoogleRequestFailure(
     return "unreachable";
   }
   return "refused";
+}
+
+export function toGoogleCalendarError(cause: unknown) {
+  return new CalendarProviderError({
+    reason: getGoogleRequestFailure(cause),
+    details: describeGoogleError(cause),
+    cause,
+  });
 }
 
 /** A calendar Google can't read has errors in place of times, and is left out. */

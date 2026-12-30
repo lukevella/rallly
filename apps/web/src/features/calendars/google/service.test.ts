@@ -1,6 +1,7 @@
 import { auth } from "@googleapis/oauth2";
+import { Effect } from "effect";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { GoogleCalendarService } from "./service";
+import { createGoogleCalendar } from "./service";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -45,10 +46,12 @@ function createWhenTaken(existing: unknown) {
       ? json(409, { error: { code: 409, errors: [{ reason: "duplicate" }] } })
       : json(200, existing),
   );
-  return new GoogleCalendarService({ auth: createAuth() }).createEvent({
-    calendarId: "primary",
-    event,
-  });
+  return Effect.runPromise(
+    createGoogleCalendar({ auth: createAuth() }).createEvent({
+      calendarId: "primary",
+      event,
+    }),
+  );
 }
 
 describe("createEvent when an earlier attempt took the id", () => {
@@ -61,8 +64,32 @@ describe("createEvent when an earlier attempt took the id", () => {
   it("fails when the event was deleted since", async () => {
     await expect(
       createWhenTaken({ status: "cancelled", htmlLink: "https://example.com" }),
-    ).rejects.toMatchObject({ response: { status: 409 } });
+    ).rejects.toMatchObject({
+      reason: "refused",
+      cause: { response: { status: 409 } },
+    });
   });
+});
+
+describe("removeEvent", () => {
+  const removeWhen = (status: number) => {
+    fetchMock.mockImplementation(async () => json(status, {}));
+    return Effect.runPromise(
+      createGoogleCalendar({ auth: createAuth() }).removeEvent({
+        calendarId: "primary",
+        eventId: event.id,
+        notifyGuests: true,
+      }),
+    );
+  };
+
+  it.each([
+    404, 410,
+  ])("counts an event that is gone (%i) as removed", (status) =>
+    expect(removeWhen(status)).resolves.toBeUndefined());
+
+  it("fails when Google refuses", () =>
+    expect(removeWhen(403)).rejects.toMatchObject({ reason: "refused" }));
 });
 
 describe("listBusyTimes", () => {
@@ -87,16 +114,20 @@ describe("listBusyTimes", () => {
         : json(503, {}),
     );
     await expect(
-      new GoogleCalendarService({ auth: createAuth() }).listBusyTimes({
-        calendarIds,
-        start: event.start,
-        end: event.end,
-      }),
+      Effect.runPromise(
+        createGoogleCalendar({ auth: createAuth() }).listBusyTimes({
+          calendarIds,
+          start: event.start,
+          end: event.end,
+          timeZone: "UTC",
+        }),
+      ),
     ).resolves.toEqual({
       busyTimes: [{ start: event.start, end: event.end }],
       requestErrors: [
         expect.objectContaining({
-          response: expect.objectContaining({ status: 503 }),
+          reason: "unreachable",
+          details: expect.objectContaining({ status: 503 }),
         }),
       ],
       calendarErrorReasons: ["notFound"],
@@ -122,11 +153,13 @@ describe("listBusyEvents", () => {
         : json(200, { items: [item("First")], nextPageToken: "next" });
     });
     await expect(
-      new GoogleCalendarService({ auth: createAuth() }).listBusyEvents({
-        calendarIds: ["work", "broken"],
-        start: event.start,
-        end: event.end,
-      }),
+      Effect.runPromise(
+        createGoogleCalendar({ auth: createAuth() }).listBusyEvents({
+          calendarIds: ["work", "broken"],
+          start: event.start,
+          end: event.end,
+        }),
+      ),
     ).resolves.toEqual({
       events: ["First", "Second"].map((title) => ({
         calendarId: "work",
@@ -165,9 +198,13 @@ describe("listBusyEvents", () => {
         items: includesHoliday ? items : [],
       });
     });
-    const { events } = await new GoogleCalendarService({
-      auth: createAuth(),
-    }).listBusyEvents({ calendarIds: ["work"], start, end });
+    const { events } = await Effect.runPromise(
+      createGoogleCalendar({ auth: createAuth() }).listBusyEvents({
+        calendarIds: ["work"],
+        start,
+        end,
+      }),
+    );
     expect(events.map(({ title }) => title)).toEqual(["Holiday"]);
   });
 });

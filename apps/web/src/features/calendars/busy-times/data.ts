@@ -4,19 +4,20 @@ import { prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { Effect } from "effect";
 import { getCalendarAccess } from "@/features/calendars/data";
-import {
-  CalendarProvider,
-  readCalendarError,
-} from "@/features/calendars/service";
-import type { BusyTime, BusyTimesProblem } from "@/features/calendars/types";
+import { CalendarProvider } from "@/features/calendars/service";
+import type {
+  BusyTime,
+  BusyTimesProblem,
+  CalendarProviderError,
+} from "@/features/calendars/types";
 import {
   canCreateCalendarEvents,
   getCalendarColor,
   isOwnedCalendar,
   needsReconnect,
 } from "@/features/calendars/utils";
-import type { CredentialsInfo } from "@/features/credentials/data";
 import { loadCredential } from "@/features/credentials/data";
+import { fromPrisma } from "@/lib/effect/db";
 import { runEffect } from "@/lib/effect/run";
 import { mergeBusyTimes } from "./utils";
 
@@ -88,9 +89,11 @@ export async function getBusyTimes({
         }
         return true;
       })
-      .map(async ({ provider, credentialId, providerCalendars }) => {
-        const reportFailure = (error: unknown) => {
-          const { reason, details } = readCalendarError({ provider, error });
+      .map(({ provider, credentialId, providerCalendars }) => {
+        const reportFailure = ({
+          reason,
+          details,
+        }: Pick<CalendarProviderError, "reason" | "details">) => {
           problems.add(
             reason === "access_revoked" ? "access_revoked" : "unavailable",
           );
@@ -100,13 +103,22 @@ export async function getBusyTimes({
             "Busy times request failed",
           );
         };
-        try {
-          const credential = await loadCredential(credentialId);
+        const reportUnreachable = (err: unknown) =>
+          reportFailure({ reason: "unreachable", details: { err } });
+
+        const readAccount = Effect.gen(function* () {
+          const credential = yield* fromPrisma(() =>
+            loadCredential(credentialId),
+          );
           if (!credential) {
             problems.add("access_revoked");
             return [];
           }
-          const service = await connectCalendar({ provider, credential });
+          const calendarProvider = yield* CalendarProvider;
+          const service = yield* calendarProvider.connect({
+            provider,
+            credential,
+          });
 
           const owned = wantsEvents
             ? providerCalendars.filter(isOwnedCalendar)
@@ -119,7 +131,7 @@ export async function getBusyTimes({
             needsEventAccess = true;
           }
           const readable = canReadEvents ? owned : [];
-          const { events, failures } = await service.listBusyEvents({
+          const { events, failures } = yield* service.listBusyEvents({
             calendarIds: readable.map(
               (calendar) => calendar.providerCalendarId,
             ),
@@ -129,11 +141,7 @@ export async function getBusyTimes({
           for (const { error } of failures) {
             // Not a problem yet: the busy times below stand in for the events.
             logger.warn(
-              {
-                ...readCalendarError({ provider, error }).details,
-                userId,
-                provider,
-              },
+              { ...error.details, userId, provider },
               "Busy events request failed",
             );
           }
@@ -144,7 +152,7 @@ export async function getBusyTimes({
             ]),
           );
           const failedIds = failures.map(({ calendarId }) => calendarId);
-          const result = await service.listBusyTimes({
+          const result = yield* service.listBusyTimes({
             calendarIds: providerCalendars
               .map((calendar) => calendar.providerCalendarId)
               .filter((id) => !colors.has(id) || failedIds.includes(id)),
@@ -170,10 +178,28 @@ export async function getBusyTimes({
               }),
             ),
           ];
-        } catch (error) {
-          reportFailure(error);
-          return [];
-        }
+        });
+
+        const noTimes = (report: () => void) =>
+          Effect.sync((): BusyTime[] => {
+            report();
+            return [];
+          });
+        return runEffect(
+          readAccount.pipe(
+            Effect.catchTags({
+              CalendarProviderError: (error) =>
+                noTimes(() => reportFailure(error)),
+              DatabaseError: ({ cause }) =>
+                noTimes(() => reportUnreachable(cause)),
+            }),
+            // Not even a bug in one account may hide the others.
+            Effect.catchDefect((defect) =>
+              noTimes(() => reportUnreachable(defect)),
+            ),
+            Effect.provide(CalendarProvider.layer),
+          ),
+        );
       }),
   );
 
@@ -187,22 +213,4 @@ export async function getBusyTimes({
         : null,
     needsEventAccess,
   };
-}
-
-/** Rejects with the provider's own error, which the log is read from. */
-function connectCalendar(params: {
-  provider: string;
-  credential: CredentialsInfo;
-}) {
-  return runEffect(
-    Effect.gen(function* () {
-      const calendarProvider = yield* CalendarProvider;
-      return yield* calendarProvider.connect(params);
-    }).pipe(
-      Effect.catchTag("CalendarProviderError", (error) =>
-        Effect.die(error.cause),
-      ),
-      Effect.provide(CalendarProvider.layer),
-    ),
-  );
 }
