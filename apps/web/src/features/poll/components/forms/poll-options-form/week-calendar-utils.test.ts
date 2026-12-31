@@ -17,7 +17,7 @@ import {
   skippedMinuteRanges,
   slotToTimeOption,
   startExistsIn,
-  weekPeriod,
+  weekQueryPeriod,
 } from "./week-calendar-utils";
 
 const d = floatingToDate;
@@ -218,29 +218,29 @@ describe("skippedMinuteRanges", () => {
   });
 });
 
-describe("weekPeriod", () => {
-  it("covers the grid's week in the poll's time zone", () => {
+describe("weekQueryPeriod", () => {
+  it("covers the grid's week and a day around it in the poll's time zone", () => {
     // 20:00 on Saturday in Los Angeles is Sunday in UTC.
     expect(
-      weekPeriod(new Date("2026-07-12T03:00:00Z"), {
+      weekQueryPeriod(new Date("2026-07-12T03:00:00Z"), {
         weekStart: 0,
         viewerTimeZone: "America/Los_Angeles",
         gridTimeZone: "Asia/Tokyo",
       }),
     ).toEqual({
-      start: new Date("2026-07-04T15:00:00Z"),
-      end: new Date("2026-07-11T15:00:00Z"),
+      start: new Date("2026-07-03T15:00:00Z"),
+      end: new Date("2026-07-12T15:00:00Z"),
     });
   });
 
   it("starts on the viewer's first day of the week", () => {
     expect(
-      weekPeriod(new Date("2026-07-12T12:00:00Z"), {
+      weekQueryPeriod(new Date("2026-07-12T12:00:00Z"), {
         weekStart: 1,
         viewerTimeZone: "UTC",
         gridTimeZone: "UTC",
       }).start,
-    ).toEqual(new Date("2026-07-06T00:00:00Z"));
+    ).toEqual(new Date("2026-07-05T00:00:00Z"));
   });
 });
 

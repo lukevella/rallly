@@ -55,11 +55,12 @@ export function pastEndIn(now: Date, timeZone: string) {
 }
 
 /**
- * The instants the week holding `date` starts and ends at on a grid that runs
- * on `gridTimeZone`. Which day `date` falls on is read in the viewer's zone, as
- * the grid does.
+ * The period to ask busy times for, to show the week holding `date` on a grid
+ * that runs on `gridTimeZone`. It has a day more on each side, as an option can
+ * run past midnight into the next week. Which day `date` falls on is read in
+ * the viewer's zone, as the grid does.
  */
-export function weekPeriod(
+export function weekQueryPeriod(
   date: Date,
   {
     weekStart,
@@ -72,9 +73,9 @@ export function weekPeriod(
   const daysIntoWeek = (day.getUTCDay() - weekStart + 7) % 7;
   const start = new Date(day.getTime() - daysIntoWeek * DAY_MS);
   return {
-    start: floatingToInstant(start, gridTimeZone),
+    start: floatingToInstant(new Date(start.getTime() - DAY_MS), gridTimeZone),
     end: floatingToInstant(
-      new Date(start.getTime() + 7 * DAY_MS),
+      new Date(start.getTime() + 8 * DAY_MS),
       gridTimeZone,
     ),
   };
