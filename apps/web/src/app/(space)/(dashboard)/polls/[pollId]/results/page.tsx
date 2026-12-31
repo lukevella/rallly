@@ -59,8 +59,7 @@ export default async function Page({
         pollId={poll.id}
         status={poll.status}
         inviteLink={poll.inviteLink}
-        event={poll.event}
-        floating={poll.floating}
+        eventId={poll.event?.id ?? null}
         showInviteLink={false}
       />
       <PollResults

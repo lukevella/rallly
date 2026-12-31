@@ -597,7 +597,7 @@ test.describe("cross-timezone poll admin pages", () => {
   test("pinned poll overview shows its top date in the pinned zone", async () => {
     await page.goto(`/polls/${ADMIN_PINNED_POLL_ID}`);
     // The poll's zone (Kathmandu), not the host's (17:00) or the browser's.
-    await expect(page.getByRole("region", { name: "Top dates" })).toContainText(
+    await expect(page.getByRole("region", { name: "Events" })).toContainText(
       "21:45",
     );
   });

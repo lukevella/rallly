@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { Trans } from "react-i18next/TransWithoutContext";
+import { RefreshOnFocus } from "@/components/refresh-on-focus";
 import { InvitePagePreview } from "@/features/poll/components/invite-page-preview";
 import { PollDetails } from "@/features/poll/components/poll-details";
 import {
@@ -11,9 +12,12 @@ import {
   loadManagedPoll,
   loadOptionalParticipantContactGroups,
   loadPollCalendar,
+  loadPollEvents,
+  loadUpcomingPollOptions,
 } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
 import { getTranslation } from "@/i18n/server";
+import { PollEvents } from "./components/poll-events";
 import { PollInvitees } from "./components/poll-invitees";
 import { PollAdminProvider } from "./components/poll-page-shell";
 import { PollParticipants } from "./components/poll-participants";
@@ -22,7 +26,6 @@ import { PollSpaceGate } from "./components/poll-space-gate";
 import { PollStatusCard } from "./components/poll-status-card";
 import { TableViewAlert } from "./components/table-view-alert";
 import { TABLE_VIEW_ALERT_DISMISSED_COOKIE } from "./components/table-view-alert-cookie";
-import { TopDates } from "./components/top-dates";
 import Loading from "./loading";
 
 export default async function Page({
@@ -53,6 +56,8 @@ export default async function Page({
     contactGroups,
     inviteUsage,
     calendar,
+    events,
+    upcomingOptions,
     { t, i18n },
     cookieStore,
   ] = await Promise.all([
@@ -60,6 +65,8 @@ export default async function Page({
     loadOptionalParticipantContactGroups(pollId),
     loadEmailInviteUsage(),
     loadPollCalendar(pollId),
+    loadPollEvents(pollId),
+    loadUpcomingPollOptions(pollId),
     getTranslation(),
     cookies(),
   ]);
@@ -78,6 +85,8 @@ export default async function Page({
 
   return (
     <PollAdminProvider data={data}>
+      {/* Events end and dates pass while the page stays open. */}
+      <RefreshOnFocus />
       {/* The actions sit close to the card they act on. */}
       <div className="flex flex-col gap-4">
         <PollQuickActions
@@ -90,8 +99,7 @@ export default async function Page({
           pollId={poll.id}
           status={poll.status}
           inviteLink={poll.inviteLink}
-          event={poll.event}
-          floating={poll.floating}
+          eventId={poll.event?.id ?? null}
           details={
             <PollDetails
               allowTentativeVotes={poll.allowTentativeVotes}
@@ -109,14 +117,12 @@ export default async function Page({
           preview={<InvitePagePreview inviteLink={poll.inviteLink} />}
         />
       </div>
-      {respondents.length > 0 ? (
-        <TopDates
-          options={poll.options}
-          participants={respondents}
-          floating={poll.floating}
-          calendar={calendar}
-        />
-      ) : null}
+      <PollEvents
+        events={events}
+        upcomingOptions={upcomingOptions}
+        participants={respondents}
+        calendar={calendar}
+      />
       <PollInvitees
         pollId={poll.id}
         pollStatus={poll.status}

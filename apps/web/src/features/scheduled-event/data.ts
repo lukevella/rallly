@@ -73,6 +73,29 @@ export async function getScheduledEventCalendarData(id: string) {
   return { ...rest, host: user ?? space.owner };
 }
 
+/** Every event a poll has booked, the canceled ones included. */
+export function listPollEvents({
+  pollId,
+  spaceId,
+}: {
+  pollId: string;
+  spaceId: AuthorizedSpaceId;
+}) {
+  return prisma.scheduledEvent.findMany({
+    where: { pollId, spaceId, deletedAt: null },
+    select: {
+      id: true,
+      title: true,
+      start: true,
+      end: true,
+      allDay: true,
+      timeZone: true,
+      status: true,
+      userId: true,
+    },
+  });
+}
+
 /**
  * What canceling an event needs: the fields the member ability checks and
  * the invite's organizer. Null when the event is not in the space.

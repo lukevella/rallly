@@ -7,7 +7,7 @@ import {
 } from "@/lib/datetime/utils";
 import { wallTimeToInstant } from "@/lib/datetime/wall-time";
 import type { Status } from "./schema";
-import type { EventRow } from "./types";
+import type { EventRow, PollEvent } from "./types";
 
 export interface FormattedEventDateTime {
   date: string;
@@ -251,6 +251,69 @@ export function getEventListStatus({
     ? calendarDateToUTCMidnight(getCalendarDate(now, timeZone))
     : now;
   return end > boundary ? "upcoming" : "past";
+}
+
+function getPollEventPhase({
+  event,
+  now,
+  timeZone,
+}: {
+  event: { status: ScheduledEventStatus; allDay: boolean; end: Date };
+  now: Date;
+  timeZone: string;
+}): PollEvent["phase"] {
+  if (event.status === "canceled") {
+    return "canceled";
+  }
+  // By time alone, so an unconfirmed booking counts as ahead too.
+  const status = getEventListStatus({
+    ...event,
+    status: "confirmed",
+    now,
+    timeZone,
+  });
+  return status === "past" ? "past" : "upcoming";
+}
+
+/**
+ * A poll's events in the order its page lists them: what is still ahead,
+ * soonest first, then what ended or was canceled, latest first.
+ */
+export function toPollEvents({
+  events,
+  now,
+  timeZone,
+}: {
+  events: (Omit<PollEvent, "phase" | "isThisYear"> & {
+    status: ScheduledEventStatus;
+  })[];
+  now: Date;
+  /** The viewer's zone. */
+  timeZone: string;
+}): PollEvent[] {
+  const thisYear = getCalendarDate(now, timeZone).slice(0, 4);
+  const listed = events.map((event) => {
+    const zone = event.allDay || event.timeZone === null ? "UTC" : timeZone;
+    return {
+      id: event.id,
+      title: event.title,
+      start: event.start,
+      end: event.end,
+      allDay: event.allDay,
+      timeZone: event.timeZone,
+      userId: event.userId,
+      phase: getPollEventPhase({ event, now, timeZone }),
+      isThisYear: getCalendarDate(event.start, zone).startsWith(thisYear),
+    };
+  });
+  return [
+    ...listed
+      .filter((event) => event.phase === "upcoming")
+      .sort((a, b) => a.start.getTime() - b.start.getTime()),
+    ...listed
+      .filter((event) => event.phase !== "upcoming")
+      .sort((a, b) => b.start.getTime() - a.start.getTime()),
+  ];
 }
 
 export function toEventRow(

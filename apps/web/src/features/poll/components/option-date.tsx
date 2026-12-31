@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@rallly/ui";
 import { Trans } from "@/i18n/client";
 import { useDateTime, useDateTimeConfig } from "@/lib/datetime/client";
 import { formatDateParts } from "@/lib/datetime/format";
@@ -15,9 +16,12 @@ export function optionZone(option: Option, floating: boolean) {
 export function OptionDateTile({
   option,
   floating,
+  tone = "default",
 }: {
   option: Option;
   floating: boolean;
+  /** Primary marks a date that is set, muted one that is over. */
+  tone?: "default" | "primary" | "muted";
 }) {
   const { locale, timeZone } = useDateTimeConfig();
   const { weekday, day } = formatDateParts(option.startTime, {
@@ -27,9 +31,18 @@ export function OptionDateTile({
   return (
     <div
       aria-hidden="true"
-      className="flex size-10 shrink-0 flex-col justify-center gap-1 overflow-hidden rounded-md border border-card-border bg-card text-center"
+      className={cn(
+        "flex size-10 shrink-0 flex-col justify-center gap-1 overflow-hidden rounded-md border border-card-border bg-card text-center",
+        tone === "primary" && "border-primary text-primary",
+        tone === "muted" && "text-muted-foreground",
+      )}
     >
-      <div className="text-[9px] text-muted-foreground uppercase leading-none">
+      <div
+        className={cn(
+          "text-[9px] uppercase leading-none",
+          tone !== "primary" && "text-muted-foreground",
+        )}
+      >
         {weekday}
       </div>
       <div className="font-medium text-sm tabular-nums leading-none">{day}</div>
