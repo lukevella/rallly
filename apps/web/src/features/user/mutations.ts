@@ -2,7 +2,6 @@ import "server-only";
 
 import type { Prisma } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
-import { queueContentUnassignedEmails } from "@/features/unassigned-content/mutations";
 import { isOwnAvatarKey } from "@/features/user/utils";
 import { SESSION_TTL_SECONDS } from "@/lib/auth-config";
 import { fromAuthAdapter } from "@/lib/effect/auth-adapter";
@@ -180,6 +179,9 @@ export const deleteUserRecord = Effect.fn("user.deleteUserRecord")(function* ({
 // A storage failure is a defect carrying the S3 error itself, so `runEffect`
 // rethrows it exactly as the Promise version threw it and the user row stays
 // for the caller to retry.
+//
+// Returns the spaces left with unassigned polls or events. The caller passes
+// them to `queueContentUnassignedEmails`: space imports this feature.
 export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
   function* ({ userId }: { userId: string }) {
     yield* fromAuthAdapter((adapter) => adapter.deleteUserSessions(userId));
@@ -209,10 +211,9 @@ export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
     // outcomes, attendance, and activity history can't change when an account
     // disappears. The FK SetNulls unlink participants and event invites;
     // PollActivity's soft refs persist as inert identity that resolves to nothing.
-    const { spaceIds } = yield* transaction(deleteUserRecord({ userId }), {
+    return yield* transaction(deleteUserRecord({ userId }), {
       timeout: 30_000,
     });
-    yield* queueContentUnassignedEmails({ spaceIds, actorId: userId });
   },
   Effect.catchTag("AvatarDeleteError", (error) => Effect.die(error.cause)),
 );

@@ -15,10 +15,10 @@ import { getInstancePolicy } from "@/features/instance-policy/data";
 import { scheduledEventTag } from "@/features/scheduled-event/constants";
 import {
   NotSpaceMemberError,
+  queueContentUnassignedEmails,
   unassignMemberContent,
 } from "@/features/space/member/mutations";
 import { createSpaceDTO } from "@/features/space/utils";
-import { queueContentUnassignedEmails } from "@/features/unassigned-content/mutations";
 import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
 import {
   deleteStoredAsset,

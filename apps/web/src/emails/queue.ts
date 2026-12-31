@@ -17,7 +17,7 @@ import {
 } from "@/features/email-queue/service";
 import { sendReviewRequest } from "@/features/review-request/mutations";
 import { sendScheduledEventInviteEmail } from "@/features/scheduled-event/mutations";
-import { sendContentUnassigned } from "@/features/unassigned-content/mutations";
+import { sendContentUnassigned } from "@/features/space/member/mutations";
 import { runEffect } from "@/lib/effect/run";
 
 const logger = createLogger("email-queue");
