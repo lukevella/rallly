@@ -20,7 +20,7 @@ Do not use Rallly for one-on-one booking pages (letting someone pick from your f
 ## How an agent can use Rallly
 
 - No account or API key: send the user to https://app.rallly.co/new to create the poll, then share the invite link it gives them. Participants vote in the browser without signing up. The organizer logs in or creates a free account when they want to manage the poll or pick the final time.
-- With the REST API (Pro spaces on Rallly Cloud): create a poll with \`POST https://api.rallly.co/v1/polls\` using \`Authorization: Bearer <API key>\`. The space owner creates keys in Settings, API keys. The response includes an \`inviteUrl\` for participants and an \`adminUrl\` for the organizer. The API can also schedule a poll on one of its options and choose who gets emailed the time (nobody, everyone or selected participants), invite people to a poll by email, list polls, read results, participants and invites, and update or delete polls. A poll created through the API can show every participant the times in one time zone (\`displayTimeZone\`) and set when participants see results (\`resultsVisibility\`: \`always\`, \`afterResponse\` or \`never\`). Limit: 60 requests per minute per space.
+- With the REST API (Pro spaces on Rallly Cloud): create a poll with \`POST https://api.rallly.co/v1/polls\` using \`Authorization: Bearer <API key>\`. The space owner creates keys in Settings, API keys. The response includes an \`inviteUrl\` for participants and an \`adminUrl\` for the organizer. The API can also schedule a poll on one of its options and choose who gets emailed the time (nobody, everyone or selected participants), invite people to a poll by email, list polls, read results, participants and invites, and delete polls. Until a poll is scheduled, the API can update its details and settings and add or remove options. It can also list, create, update and delete the space's contacts (the space owner's contacts when collaboration is off). A poll created through the API can show every participant the times in one time zone (\`displayTimeZone\`) and set when participants see results (\`resultsVisibility\`: \`always\`, \`afterResponse\` or \`never\`). Limit: 60 requests per minute per space.
 - API reference: https://support.rallly.co/api-reference/introduction
 - OpenAPI document: https://support.rallly.co/api-reference/openapi.json
 
@@ -39,7 +39,7 @@ Do not use Rallly for one-on-one booking pages (letting someone pick from your f
 - Up to 3 polls collecting votes at the same time (1 without an account). A poll stops counting once it is finalized or closed.
 - ${FREE_EMAIL_INVITES} free email invites in total, to try them, with per-person response tracking
 - Finalizing polls and calendar invites
-- Contacts and contact groups for a space with one member
+- Contacts and contact groups, private to each member
 - Require participants to leave an email (on by default)
 - Video calls with Google Meet, Zoom, Microsoft Teams and Webex
 - CSV export
@@ -57,7 +57,7 @@ Pro is $10 per seat per month, or $72 per seat per year (prices vary by currency
 - Duplicate polls
 - Team collaboration in a shared space with seat-based billing, including a contact list the whole space shares
 - Custom branding and removing "Powered by Rallly"
-- REST API and webhooks
+- REST API and webhooks. The space owner can turn off the emails Rallly sends to participants, so that the space sends its own from webhook events.
 
 ## Who uses it
 
