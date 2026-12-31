@@ -13,8 +13,8 @@ import {
 } from "@rallly/ui/dropdown-menu";
 import { ListFilterIcon, UserIcon, UsersIcon, UserXIcon } from "lucide-react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
-import { UNASSIGNED_MEMBER } from "@/features/space/member/constants";
 import { Trans, useTranslation } from "@/i18n/client";
+import { UNASSIGNED_MEMBER } from "@/lib/tenant-scope";
 import { PollStatusLabel } from "./poll-status-label";
 import type { PollsStatusFilter } from "./polls-active-filters";
 
@@ -98,7 +98,7 @@ export function PollsFilterMenu({
                   ) : (
                     <>
                       <UserIcon />
-                      <Trans i18nKey="pollsFilterCreatedByMe" defaults="Me" />
+                      <Trans i18nKey="createdByMe" defaults="Me" />
                     </>
                   )}
                 </DropdownMenuRadioItem>

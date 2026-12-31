@@ -33,8 +33,8 @@ import { PollsBulkDelete } from "@/features/poll/components/polls-bulk-delete";
 import { PollsFilterMenu } from "@/features/poll/components/polls-filter-menu";
 import type { PollStatus } from "@/features/poll/schema";
 import { useSpace } from "@/features/space/client";
-import { UNASSIGNED_MEMBER } from "@/features/space/member/constants";
 import { Trans, useTranslation } from "@/i18n/client";
+import { UNASSIGNED_MEMBER } from "@/lib/tenant-scope";
 import { searchParamsSchema } from "./schema";
 
 export function NoOpenPollsEmptyState({

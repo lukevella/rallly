@@ -20,7 +20,6 @@ import {
   getResultsVisibility,
   resolveHideParticipants,
 } from "@/features/poll/utils";
-import { UNASSIGNED_MEMBER } from "@/features/space/member/constants";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type {
   AuthorizedSpaceId,
@@ -30,6 +29,7 @@ import {
   isSpaceAttributionHidden,
   isSpaceBrandingActive,
 } from "@/features/space/utils";
+import { UNASSIGNED_MEMBER } from "@/lib/tenant-scope";
 import { escapeLikePattern } from "@/lib/utils/escape-like-pattern";
 
 /** The polls a member can manage, before any filter of the list. */

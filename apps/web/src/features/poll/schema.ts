@@ -184,6 +184,14 @@ export const closePollSchema = z.object({
   pollId: z.string(),
 });
 
+export const assignPollSchema = z.object({
+  pollId: z.string(),
+  /** The member who becomes the organizer. */
+  userId: z.string(),
+  /** Where to go when the assignment ends the user's access to the poll. */
+  redirectTo: z.literal("/polls").optional(),
+});
+
 export const reopenPollSchema = z.object({
   pollId: z.string(),
   /**

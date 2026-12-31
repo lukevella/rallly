@@ -9,9 +9,9 @@ import {
   loadPolls,
 } from "@/features/poll/loaders";
 import { loadActiveSpace } from "@/features/space/loaders";
-import { UNASSIGNED_MEMBER } from "@/features/space/member/constants";
 import { loadSpaceMembers } from "@/features/space/member/loaders";
 import { getTranslation } from "@/i18n/server";
+import { UNASSIGNED_MEMBER } from "@/lib/tenant-scope";
 import {
   NoMatchingPollsEmptyState,
   NoOpenPollsEmptyState,
@@ -83,7 +83,18 @@ export default async function Page(props: {
           <OpenPollUsageSlot />
         </Suspense>
       }
-      list={<PollsList polls={result.polls} emptyState={emptyState} />}
+      list={
+        <PollsList
+          polls={result.polls}
+          members={members.map(({ userId, name, image, isOwner }) => ({
+            userId,
+            name,
+            image,
+            isOwner,
+          }))}
+          emptyState={emptyState}
+        />
+      }
       page={page}
       hasNextPage={result.hasNextPage}
       selection={{

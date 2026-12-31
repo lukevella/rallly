@@ -3,8 +3,9 @@ import "server-only";
 import { Prisma } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
 import type { EventTypeInput } from "@/features/event-types/schema";
+import { lockAssignee } from "@/features/space/member/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
-import { query } from "@/lib/effect/db";
+import { query, transaction, txQuery } from "@/lib/effect/db";
 
 /**
  * No live event type in the space has this id: deleted already, from
@@ -12,6 +13,11 @@ import { query } from "@/lib/effect/db";
  */
 export class EventTypeNotFoundError extends Data.TaggedError(
   "EventTypeNotFoundError",
+) {}
+
+/** The event type has a host, or is not in the space. */
+export class EventTypeNotUnassignedError extends Data.TaggedError(
+  "EventTypeNotUnassignedError",
 ) {}
 
 export const createEventType = Effect.fn("eventTypes.createEventType")(
@@ -93,5 +99,37 @@ export const softDeleteEventType = Effect.fn("eventTypes.softDeleteEventType")(
     if (count === 0) {
       return yield* new EventTypeNotFoundError();
     }
+  },
+);
+
+/**
+ * Makes a member the host of an event type nobody is assigned to. Fails with
+ * `EventTypeNotUnassignedError` when someone else was faster, and with
+ * `NotSpaceMemberError` when the member can't take it.
+ */
+export const assignEventType = Effect.fn("eventTypes.assignEventType")(
+  function* ({
+    spaceId,
+    id,
+    toUserId,
+  }: {
+    spaceId: AuthorizedSpaceId;
+    id: string;
+    toUserId: string;
+  }) {
+    yield* transaction(
+      Effect.gen(function* () {
+        yield* lockAssignee({ spaceId, userId: toUserId });
+        const { count } = yield* txQuery((tx) =>
+          tx.eventType.updateMany({
+            where: { id, spaceId, hostId: null, deleted: false },
+            data: { hostId: toUserId },
+          }),
+        );
+        if (count === 0) {
+          return yield* new EventTypeNotUnassignedError();
+        }
+      }),
+    );
   },
 );

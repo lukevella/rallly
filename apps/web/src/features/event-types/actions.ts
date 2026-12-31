@@ -1,19 +1,23 @@
 "use server";
 
+import { subject } from "@casl/ability";
 import { Effect } from "effect";
 import { refresh } from "next/cache";
 import * as z from "zod";
 import { isEventTypesEnabled } from "@/features/event-types/constants";
 import {
+  assignEventType,
   createEventType,
   softDeleteEventType,
   updateEventType,
 } from "@/features/event-types/mutations";
 import {
+  assignEventTypeSchema,
   eventTypeInputSchema,
   updateEventTypeInputSchema,
 } from "@/features/event-types/schema";
 import { getActiveSpaceForUser } from "@/features/space/data";
+import { defineAbilityForMember } from "@/features/space/member/ability";
 import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { authActionClient } from "@/lib/safe-action/server";
@@ -80,6 +84,42 @@ export const updateEventTypeAction = authActionClient
     );
 
     refresh();
+  });
+
+export const assignEventTypeAction = authActionClient
+  .metadata({ actionName: "assign_event_type" })
+  .inputSchema(assignEventTypeSchema)
+  .action(async ({ ctx, parsedInput: { id, userId } }) => {
+    const space = await requireEventTypesSpace(ctx.user);
+
+    // The mutation only touches an unassigned event type of this space
+    if (
+      defineAbilityForMember({ user: ctx.user, space }).cannot(
+        "assign",
+        subject("EventType", { spaceId: space.id, hostId: null }),
+      )
+    ) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "You are not allowed to assign this event type",
+      });
+    }
+
+    const result = await runEffect(
+      assignEventType({ spaceId: space.id, id, toUserId: userId }).pipe(
+        Effect.as({ ok: true } as const),
+        Effect.catchTags({
+          EventTypeNotUnassignedError: () =>
+            Effect.succeed({ ok: false, reason: "notUnassigned" } as const),
+          NotSpaceMemberError: () =>
+            Effect.succeed({ ok: false, reason: "memberUnavailable" } as const),
+        }),
+      ),
+    );
+
+    refresh();
+
+    return result;
   });
 
 export const deleteEventTypeAction = authActionClient

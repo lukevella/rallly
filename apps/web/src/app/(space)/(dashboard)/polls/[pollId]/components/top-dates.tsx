@@ -80,7 +80,9 @@ export function TopDates({
     />
   ) : null;
 
-  const onPick = (option: TableOption, source: string) => {
+  // The alert above the tabs' content says why nothing can be picked.
+  const canPick = poll.userId !== null;
+  const pick = (option: TableOption, source: string) => {
     posthog?.capture("poll_finalize:dialog_open", {
       source,
       view: "overview",
@@ -89,6 +91,7 @@ export function TopDates({
     setPickedOptionId(option.id);
     finalizeDialog.trigger();
   };
+  const onPick = canPick ? pick : undefined;
 
   // Once scheduled, the status card's alert names the date. The dialog is a
   // sibling under a stable root, so its success state survives the refresh
@@ -161,7 +164,8 @@ export function TopDates({
                   />
                   <Button
                     className="max-sm:col-span-2 max-sm:col-start-2 max-sm:justify-self-start"
-                    onClick={() => onPick(leader, "overview_top_dates")}
+                    disabled={!canPick}
+                    onClick={() => pick(leader, "overview_top_dates")}
                   >
                     <CalendarCheckIcon
                       data-icon="inline-start"
@@ -179,8 +183,10 @@ export function TopDates({
                       participantsById={participantsById}
                       floating={floating}
                       highlight
-                      onPick={() =>
-                        onPick(leader, "overview_top_dates_breakdown")
+                      onPick={
+                        onPick
+                          ? () => onPick(leader, "overview_top_dates_breakdown")
+                          : undefined
                       }
                     />
                   </div>
@@ -223,7 +229,7 @@ function DateRows({
   participantsById: Map<string, { name: string; image: string | null }>;
   floating: boolean;
   highlight?: boolean;
-  onPick: (option: TableOption, source: string) => void;
+  onPick?: (option: TableOption, source: string) => void;
 }) {
   return (
     <ul className="divide-y divide-button-outline">
@@ -253,7 +259,11 @@ function DateRows({
               participants={participants}
               floating={floating}
               highlight={highlight}
-              onFinalize={() => onPick(option, "overview_top_dates_breakdown")}
+              onFinalize={
+                onPick
+                  ? () => onPick(option, "overview_top_dates_breakdown")
+                  : undefined
+              }
             />
           </div>
         </li>
@@ -276,7 +286,7 @@ function AvailabilityRow({
   participantsById: Map<string, { name: string; image: string | null }>;
   floating: boolean;
   highlight: boolean;
-  onPick: () => void;
+  onPick?: () => void;
 }) {
   return (
     <div className="flex items-center gap-4">

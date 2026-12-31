@@ -17,6 +17,12 @@ export const scheduledEventStatusSchema = z.enum([
 
 export type ScheduledEventStatus = z.infer<typeof scheduledEventStatusSchema>;
 
+export const assignScheduledEventSchema = z.object({
+  eventId: z.string(),
+  /** The member who becomes the host. */
+  userId: z.string(),
+});
+
 export const cancelScheduledEventSchema = z.object({
   eventId: z.string(),
 });

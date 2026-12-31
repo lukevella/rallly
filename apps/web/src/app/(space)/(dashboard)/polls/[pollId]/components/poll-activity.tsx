@@ -404,7 +404,7 @@ function ActivityDescription({
         <Trans i18nKey="pollActivityPollDeleted" defaults="Poll deleted" />
       );
     case "poll_organizer_changed":
-      return (
+      return event.payload.from ? (
         <Trans
           i18nKey="pollActivityOrganizerChanged"
           defaults="Organizer changed from <b>{from}</b> to <b>{to}</b>"
@@ -412,6 +412,13 @@ function ActivityDescription({
             from: event.payload.from.name,
             to: event.payload.to.name,
           }}
+          components={{ b }}
+        />
+      ) : (
+        <Trans
+          i18nKey="pollActivityAssigned"
+          defaults="Assigned to <b>{name}</b>"
+          values={{ name: event.payload.to.name }}
           components={{ b }}
         />
       );

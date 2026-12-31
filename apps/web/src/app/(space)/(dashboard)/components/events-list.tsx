@@ -15,6 +15,8 @@ import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { EventConferencingSummary } from "@/features/conferencing/components/event-conferencing-summary";
 import { EventTimeRange } from "@/features/scheduled-event/components/event-date-time";
 import type { EventRow } from "@/features/scheduled-event/types";
+import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
+import { UnassignedAvatar } from "@/features/space/member/components/unassigned-avatar";
 import { Trans } from "@/i18n/client";
 import { CalendarDate } from "@/lib/datetime/calendar-date";
 import { useDateTimeConfig } from "@/lib/datetime/client";
@@ -22,7 +24,10 @@ import {
   calendarDateToUTCMidnight,
   getCalendarDate,
 } from "@/lib/datetime/utils";
-import { ScheduledEventRowActions } from "./scheduled-event-row";
+import {
+  AssigneesContext,
+  ScheduledEventRowActions,
+} from "./scheduled-event-row";
 
 const columnHelper = createColumnHelper<EventRow>();
 
@@ -103,7 +108,9 @@ const columns = [
           </TooltipTrigger>
           <TooltipContent>{host.name}</TooltipContent>
         </Tooltip>
-      ) : null;
+      ) : (
+        <UnassignedAvatar />
+      );
     },
   }),
   columnHelper.display({
@@ -179,9 +186,11 @@ export function EventsListSkeleton() {
 
 export function EventsList({
   events,
+  members,
   emptyState,
 }: {
   events: EventRow[];
+  members: Assignee[];
   emptyState: React.ReactNode;
 }) {
   // UTC until the provider has detected the browser zone, so the server and
@@ -204,29 +213,31 @@ export function EventsList({
   }
 
   return (
-    <DataList
-      table={table}
-      getGroup={(event) => {
-        const key = dayKeyById.get(event.id) ?? "";
-        return {
-          id: key,
-          label: (
-            <>
-              <CalendarDate
-                value={calendarDateToUTCMidnight(key)}
-                preset="weekday"
-                className="font-medium text-foreground"
-              />
-              <CalendarDate
-                value={calendarDateToUTCMidnight(key)}
-                preset="dateLong"
-                className="text-muted-foreground"
-              />
-            </>
-          ),
-        };
-      }}
-      className="grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto]"
-    />
+    <AssigneesContext value={members}>
+      <DataList
+        table={table}
+        getGroup={(event) => {
+          const key = dayKeyById.get(event.id) ?? "";
+          return {
+            id: key,
+            label: (
+              <>
+                <CalendarDate
+                  value={calendarDateToUTCMidnight(key)}
+                  preset="weekday"
+                  className="font-medium text-foreground"
+                />
+                <CalendarDate
+                  value={calendarDateToUTCMidnight(key)}
+                  preset="dateLong"
+                  className="text-muted-foreground"
+                />
+              </>
+            ),
+          };
+        }}
+        className="grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] lg:grid-cols-[auto_minmax(0,1fr)_auto_auto_auto_auto]"
+      />
+    </AssigneesContext>
   );
 }

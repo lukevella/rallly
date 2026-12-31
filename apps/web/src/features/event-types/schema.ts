@@ -15,4 +15,10 @@ export const updateEventTypeInputSchema = eventTypeInputSchema.extend({
   id: z.string(),
 });
 
+export const assignEventTypeSchema = z.object({
+  id: z.string(),
+  /** The member who becomes the host. */
+  userId: z.string(),
+});
+
 export type UpdateEventTypeInput = z.infer<typeof updateEventTypeInputSchema>;

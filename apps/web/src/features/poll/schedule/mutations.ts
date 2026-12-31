@@ -252,6 +252,7 @@ export type SchedulePollResult =
         | "notFound"
         | "optionNotFound"
         | "alreadyScheduled"
+        | "unassigned"
         | "unknownParticipants";
     }
   | {
@@ -344,10 +345,6 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
 
     const { spaceId, user: host, space } = poll;
 
-    if (!host) {
-      return yield* Effect.die(new Error(`Poll ${poll.id} has no user`));
-    }
-
     if (!spaceId || !space) {
       return yield* Effect.die(new Error(`Poll ${poll.id} has no space`));
     }
@@ -357,6 +354,11 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
     // request gets the conflict whatever option it names.
     if (poll.status === "scheduled") {
       return { ok: false, reason: "alreadyScheduled" };
+    }
+
+    // The meeting, the calendar entry and the emails all need an organizer.
+    if (!host) {
+      return { ok: false, reason: "unassigned" };
     }
 
     const option = yield* query((db) =>

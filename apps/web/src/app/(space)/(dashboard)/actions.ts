@@ -6,9 +6,13 @@ import { refresh } from "next/cache";
 import { CalendarEvents } from "@/features/calendars/entry/service";
 import { getScheduledEventForCancellation } from "@/features/scheduled-event/data";
 import { cancelScheduledEvent } from "@/features/scheduled-event/mutations";
-import { cancelScheduledEventSchema } from "@/features/scheduled-event/schema";
+import {
+  assignScheduledEventSchema,
+  cancelScheduledEventSchema,
+} from "@/features/scheduled-event/schema";
 import { getActiveSpaceForUser } from "@/features/space/data";
 import { defineAbilityForMember } from "@/features/space/member/ability";
+import { assignScheduledEvent } from "@/features/space/member/mutations";
 import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { authActionClient } from "@/lib/safe-action/server";
@@ -49,10 +53,54 @@ export const cancelScheduledEventAction = authActionClient
     await runEffect(
       cancelScheduledEvent({
         eventId: event.id,
+        hostId: event.userId,
         organizer: event.organizer,
       }).pipe(Effect.provide(CalendarEvents.layer)),
     );
 
     // The events list is server rendered.
     refresh();
+  });
+
+export const assignScheduledEventAction = authActionClient
+  .metadata({ actionName: "assign_scheduled_event" })
+  .inputSchema(assignScheduledEventSchema)
+  .action(async ({ ctx, parsedInput: { eventId, userId } }) => {
+    const space = await getActiveSpaceForUser(ctx.user.id);
+
+    // The mutation only touches an unassigned event of this space
+    if (
+      !space ||
+      defineAbilityForMember({ user: ctx.user, space }).cannot(
+        "assign",
+        subject("ScheduledEvent", { spaceId: space.id, userId: null }),
+      )
+    ) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "You are not allowed to assign this event",
+      });
+    }
+
+    const result = await runEffect(
+      assignScheduledEvent({
+        eventId,
+        spaceId: space.id,
+        toUserId: userId,
+        actorId: ctx.user.id,
+      }).pipe(
+        Effect.as({ ok: true } as const),
+        Effect.catchTags({
+          EventNotUnassignedError: () =>
+            Effect.succeed({ ok: false, reason: "notUnassigned" } as const),
+          NotSpaceMemberError: () =>
+            Effect.succeed({ ok: false, reason: "memberUnavailable" } as const),
+        }),
+      ),
+    );
+
+    // The events list is server rendered.
+    refresh();
+
+    return result;
   });

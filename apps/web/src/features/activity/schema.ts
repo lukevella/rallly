@@ -89,8 +89,14 @@ export type PollChange = z.infer<typeof pollChangeSchema>;
 /** A user as they were named when the event happened. */
 const userSnapshotSchema = z.object({ id: z.string(), name: z.string() });
 
-/** Why a poll changed hands: its organizer was removed from the space. */
-export const pollOrganizerChangedReasonSchema = z.enum(["member_removed"]);
+/**
+ * Why a poll changed hands: its organizer was removed from the space, or
+ * nobody was assigned to it and an admin chose someone.
+ */
+export const pollOrganizerChangedReasonSchema = z.enum([
+  "member_removed",
+  "assigned",
+]);
 
 const inviteePayloadSchema = z.object({
   email: z.string(),
@@ -127,7 +133,8 @@ export const pollActivitySchema = z.discriminatedUnion("type", [
     type: z.literal("poll_organizer_changed"),
     ...actor,
     payload: z.object({
-      from: userSnapshotSchema,
+      // Absent when nobody was assigned.
+      from: userSnapshotSchema.optional(),
       to: userSnapshotSchema,
       reason: pollOrganizerChangedReasonSchema,
     }),
