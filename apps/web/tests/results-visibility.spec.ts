@@ -146,11 +146,11 @@ test.describe("show results setting", () => {
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("button", { name: /^Finalize/ }).click();
     await expect(dialog.getByText("Date scheduled")).toBeVisible();
-    const { scheduledEvent } = await prisma.poll.findUniqueOrThrow({
-      where: { id: pollId },
-      select: { scheduledEvent: { select: { hideAttendees: true } } },
+    const event = await prisma.scheduledEvent.findFirstOrThrow({
+      where: { pollId },
+      select: { hideAttendees: true },
     });
-    expect(scheduledEvent?.hideAttendees).toBe(true);
+    expect(event.hideAttendees).toBe(true);
   });
 
   test("never holds against a page left open and flags stored by older code", async ({
