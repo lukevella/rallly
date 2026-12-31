@@ -98,9 +98,7 @@ export const sendContentUnassigned = Effect.fn(
           pollsUrl:
             pollCount > 0 ? absoluteUrl("/polls?member=unassigned") : undefined,
           eventsUrl:
-            eventCount > 0
-              ? absoluteUrl("/events?member=unassigned")
-              : undefined,
+            eventCount > 0 ? absoluteUrl("/?member=unassigned") : undefined,
         },
       }),
     catch: failWith("Failed to send the email about unassigned content"),

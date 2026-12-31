@@ -66,7 +66,13 @@ async function createMember({
   createdUserIds.push(user.id);
 
   await prisma.spaceMember.create({
-    data: { spaceId, userId: user.id, role: "MEMBER" },
+    data: {
+      spaceId,
+      userId: user.id,
+      role: "MEMBER",
+      // Their active space, even when their own was made in the same instant.
+      lastSelectedAt: new Date(Date.now() + 60_000),
+    },
   });
 
   return { user, email };
@@ -696,7 +702,7 @@ for (const shared of [true, false]) {
     expect(email.Subject).toBe(
       `Unassigned polls and events in ${owner.space.name}`,
     );
-    expect(email.HTML).toContain("/events?member=unassigned");
+    expect(email.HTML).toContain("/?member=unassigned");
     expect(email.HTML).not.toContain(member.user.name);
     const link = email.HTML.match(/href="([^"]*\/polls\?member=unassigned)"/);
 

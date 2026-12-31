@@ -69,7 +69,7 @@ async function ContentUnassignedEmail({
           <Text>
             {t("contentUnassigned_action", {
               defaultValue:
-                "Assign them to another member, or delete the ones you don't need. Until a poll is assigned, you can't book a date for it.",
+                "Assign them to another member, or delete the polls and cancel the events you don't need. Until a poll is assigned, you can't book a date for it.",
             })}
           </Text>
           {pollsUrl ? (
@@ -104,7 +104,7 @@ ContentUnassignedEmail.PreviewProps = {
   chrome: previewChrome,
   spaceName: "My Team",
   pollsUrl: "https://app.rallly.co/polls?member=unassigned",
-  eventsUrl: "https://app.rallly.co/events?member=unassigned",
+  eventsUrl: "https://app.rallly.co/?member=unassigned",
 } as ContentUnassignedEmailProps;
 
 export default ContentUnassignedEmail;

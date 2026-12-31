@@ -29,7 +29,7 @@
   "common_poweredBy": "Powered by <a>{domain}</a>",
   "common_reviewResponse": "Review response",
   "common_viewPoll": "View poll",
-  "contentUnassigned_action": "Assign them to another member, or delete the ones you don't need. Until a poll is assigned, you can't book a date for it.",
+  "contentUnassigned_action": "Assign them to another member, or delete the polls and cancel the events you don't need. Until a poll is assigned, you can't book a date for it.",
   "contentUnassigned_content": "<b>{spaceName}</b> has polls or events that are not assigned to anyone, because the person who created them is no longer a member.",
   "contentUnassigned_heading": "Assign polls and events to a member",
   "contentUnassigned_subject": "Unassigned polls and events in {spaceName}",
