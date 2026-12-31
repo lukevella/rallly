@@ -34,13 +34,15 @@ describe("LeaveSpaceDialog", () => {
     const { rerender } = render(<LeaveSpaceDialog {...defaultProps} />);
     expect(
       screen.getByText(
-        /polls and events .* will stay .* contacts and groups will be deleted/,
+        /events will be canceled .* polls will stay .* contacts and groups will be deleted/,
       ),
     ).toBeVisible();
 
     rerender(<LeaveSpaceDialog {...defaultProps} shared />);
     expect(
-      screen.getByText(/Everything .* will stay, including contacts/),
+      screen.getByText(
+        /events will be canceled .* Everything else .* will stay, including contacts/,
+      ),
     ).toBeVisible();
   });
 

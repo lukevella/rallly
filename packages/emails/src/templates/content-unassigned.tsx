@@ -9,7 +9,6 @@ import {
   Button,
   Container,
   Heading,
-  Link,
   Strong,
   Text,
 } from "../components/styled-components";
@@ -22,10 +21,7 @@ export type ContentUnassignedEmailProps = {
   locale?: string;
   chrome: EmailChrome;
   spaceName: string;
-  /** The space's unassigned polls, left out when there are none. */
-  pollsUrl?: string;
-  /** The space's unassigned events, left out when there are none. */
-  eventsUrl?: string;
+  pollsUrl: string;
 };
 
 async function ContentUnassignedEmail({
@@ -33,14 +29,10 @@ async function ContentUnassignedEmail({
   chrome,
   spaceName,
   pollsUrl,
-  eventsUrl,
 }: ContentUnassignedEmailProps) {
   const { t, i18n } = await createEmailI18n(locale);
   const heading = t("contentUnassigned_heading", {
-    defaultValue: "Assign polls and events to a member",
-  });
-  const viewEvents = t("contentUnassigned_viewEvents", {
-    defaultValue: "View unassigned events",
+    defaultValue: "Assign polls to a member",
   });
   return (
     <Html>
@@ -61,7 +53,7 @@ async function ContentUnassignedEmail({
               i18n={i18n}
               ns="emails"
               i18nKey="contentUnassigned_content"
-              defaults="<b>{spaceName}</b> has polls or events that are not assigned to anyone, because the person who created them is no longer a member."
+              defaults="<b>{spaceName}</b> has polls that are not assigned to anyone, because the person who created them is no longer a member."
               values={{ spaceName }}
               components={{ b: <Strong /> }}
             />
@@ -69,28 +61,14 @@ async function ContentUnassignedEmail({
           <Text>
             {t("contentUnassigned_action", {
               defaultValue:
-                "Assign them to another member, or delete the polls and cancel the events you don't need. Until a poll is assigned, you can't book a date for it.",
+                "Assign them to another member, or delete the ones you don't need. Until a poll is assigned, you can't book a date for it.",
             })}
           </Text>
-          {pollsUrl ? (
-            <Button href={pollsUrl} color={chrome.primaryColor}>
-              {t("contentUnassigned_viewPolls", {
-                defaultValue: "View unassigned polls",
-              })}
-            </Button>
-          ) : null}
-          {eventsUrl && pollsUrl ? (
-            <Text>
-              <Link href={eventsUrl} color={chrome.primaryColor}>
-                {viewEvents}
-              </Link>
-            </Text>
-          ) : null}
-          {eventsUrl && !pollsUrl ? (
-            <Button href={eventsUrl} color={chrome.primaryColor}>
-              {viewEvents}
-            </Button>
-          ) : null}
+          <Button href={pollsUrl} color={chrome.primaryColor}>
+            {t("contentUnassigned_viewPolls", {
+              defaultValue: "View unassigned polls",
+            })}
+          </Button>
           <Hr style={{ margin: "16px 0" }} />
           <PoweredBy chrome={chrome} locale={locale} />
         </Container>
@@ -104,7 +82,6 @@ ContentUnassignedEmail.PreviewProps = {
   chrome: previewChrome,
   spaceName: "My Team",
   pollsUrl: "https://app.rallly.co/polls?member=unassigned",
-  eventsUrl: "https://app.rallly.co/?member=unassigned",
 } as ContentUnassignedEmailProps;
 
 export default ContentUnassignedEmail;
@@ -121,7 +98,7 @@ export async function sendContentUnassignedEmail({
   return sendRenderedEmail({
     to,
     subject: t("contentUnassigned_subject", {
-      defaultValue: "Unassigned polls and events in {spaceName}",
+      defaultValue: "Unassigned polls in {spaceName}",
       spaceName: props.spaceName,
     }),
     element: (

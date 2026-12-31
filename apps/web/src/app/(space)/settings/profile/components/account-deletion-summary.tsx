@@ -1,7 +1,7 @@
 import { Alert, AlertDescription } from "@rallly/ui/alert";
 import { Skeleton } from "@rallly/ui/skeleton";
 import { BarChart2Icon, CalendarIcon, InfoIcon } from "lucide-react";
-import { getUpcomingEventCountInOwnSpaces } from "@/features/scheduled-event/data";
+import { getUpcomingEventCountForAccountDeletion } from "@/features/scheduled-event/data";
 import { getAccountDeletionSummary } from "@/features/user/account-deletion/data";
 import { loadUser } from "@/features/user/loaders";
 import { Trans } from "@/i18n/client";
@@ -18,7 +18,7 @@ export async function AccountDeletionSummary() {
     upcomingEventCount,
   ] = await Promise.all([
     getAccountDeletionSummary({ userId: user.id }),
-    getUpcomingEventCountInOwnSpaces({
+    getUpcomingEventCountForAccountDeletion({
       userId: user.id,
       timeZone: user.timeZone ?? "UTC",
     }),
@@ -60,7 +60,7 @@ export async function AccountDeletionSummary() {
         <p>
           <Trans
             i18nKey="deleteAccountOtherSpaces"
-            defaults="Polls and events you created in other people's spaces will stay there for an admin to assign to someone else."
+            defaults="Polls you created in other people's spaces will stay there for an admin to assign to someone else. Your events will be deleted from them, and nobody will be notified."
           />
         </p>
       ) : null}

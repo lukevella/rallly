@@ -26,7 +26,6 @@ export type MemberInviteDTO = {
 export type MemberContentSummary = {
   active: {
     polls: number;
-    events: number;
     eventTypes: number;
     sheets: number;
     contacts: number;
@@ -36,6 +35,6 @@ export type MemberContentSummary = {
     polls: number;
     events: number;
   };
-  /** Active events carrying a video call link minted on the member's account. */
-  activeEventsWithVideoCall: number;
+  /** Canceled with the removal, whatever happens to the rest. */
+  upcomingEvents: number;
 };
