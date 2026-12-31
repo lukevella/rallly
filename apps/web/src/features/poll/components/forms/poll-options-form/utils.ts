@@ -128,9 +128,13 @@ export const hasConflict = (
   ...params: Parameters<typeof conflictingCalendars>
 ) => conflictingCalendars(...params).length > 0;
 
+const HOUR_MS = 60 * 60 * 1000;
+
 /**
  * The calendar months in `timeZone` that hold the time options, each once.
- * Whole months, so changing an option's time asks for nothing new.
+ * Whole months, so changing an option's time asks for nothing new. Each has an
+ * hour more, as an option ends that much later than its wall time when clocks
+ * go forward during it.
  */
 export function optionMonthPeriods(options: TimeOption[], timeZone: string) {
   const months = new Set(
@@ -141,7 +145,10 @@ export function optionMonthPeriods(options: TimeOption[], timeZone: string) {
     next.setUTCMonth(next.getUTCMonth() + 1);
     return {
       start: wallTimeToInstant(`${month}-01T00:00:00`, timeZone),
-      end: wallTimeToInstant(next.toISOString().slice(0, 19), timeZone),
+      end: new Date(
+        wallTimeToInstant(next.toISOString().slice(0, 19), timeZone).getTime() +
+          HOUR_MS,
+      ),
     };
   });
 }

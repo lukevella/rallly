@@ -193,7 +193,7 @@ describe("optionMonthPeriods", () => {
     end,
   });
 
-  it("covers each month once, in the poll's zone", () => {
+  it("covers each month and an hour more once, in the poll's zone", () => {
     expect(
       optionMonthPeriods(
         [
@@ -206,11 +206,11 @@ describe("optionMonthPeriods", () => {
     ).toEqual([
       {
         start: new Date("2026-12-01T05:00:00Z"),
-        end: new Date("2027-01-01T05:00:00Z"),
+        end: new Date("2027-01-01T06:00:00Z"),
       },
       {
         start: new Date("2027-01-01T05:00:00Z"),
-        end: new Date("2027-02-01T05:00:00Z"),
+        end: new Date("2027-02-01T06:00:00Z"),
       },
     ]);
   });
