@@ -217,13 +217,13 @@ test.describe("Self-managed participant emails", () => {
       .click();
     await expect(dialog.getByText("Date scheduled")).toBeVisible();
 
-    const { scheduledEventId } = await prisma.poll.findUniqueOrThrow({
-      where: { id: pollId },
-      select: { scheduledEventId: true },
+    const event = await prisma.scheduledEvent.findFirstOrThrow({
+      where: { pollId },
+      select: { id: true },
     });
     expect(
       await prisma.queuedEmail.count({
-        where: { batchId: scheduledEventId ?? "" },
+        where: { batchId: event.id },
       }),
     ).toBe(0);
 

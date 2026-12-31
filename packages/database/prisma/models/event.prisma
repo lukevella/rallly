@@ -50,9 +50,7 @@ model ScheduledEvent {
   sheetSlot        SheetSlot?             @relation(fields: [sheetSlotId], references: [id], onDelete: SetNull)
   rescheduledDates RescheduledEventDate[]
   invites          ScheduledEventInvite[]
-  poll             Poll?                  @relation("PollEvents", fields: [pollId], references: [id], onDelete: SetNull)
-  /// Superseded by `poll`. Goes with `Poll.scheduledEventId`
-  legacyPolls      Poll[]                 @relation("PollScheduledEvent")
+  poll             Poll?                  @relation(fields: [pollId], references: [id], onDelete: SetNull)
   calendarEntry    CalendarEntry?
 
   @@index([spaceId])
