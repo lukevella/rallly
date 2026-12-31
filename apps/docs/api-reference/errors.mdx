@@ -43,6 +43,7 @@ Every failure is `application/json` with the same shape:
 | 409 | `ALREADY_INVITED` | The address already has a pending invite to the poll |
 | 409 | `ALREADY_RESPONDED` | Someone with the address has already responded to the poll |
 | 409 | `POLL_ALREADY_SCHEDULED` | The poll has already been scheduled |
+| 409 | `POLL_UNASSIGNED` | Nobody is assigned to the poll, so it cannot be scheduled until an admin assigns it to a member |
 | 409 | `NO_OPTIONS_LEFT` | The option is the poll's only one, so it cannot be removed |
 | 409 | `TENTATIVE_VOTES_IN_USE` | `allowTentativeVotes` cannot be turned off, because a participant has answered "if need be" |
 | 409 | `CONTACT_EMAIL_TAKEN` | Another contact already has the address |

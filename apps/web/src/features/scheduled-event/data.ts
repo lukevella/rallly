@@ -9,6 +9,7 @@ import type { Location } from "@/features/location/schema";
 // From lib, not features/space: space imports this feature for its loaders,
 // so importing space back would create a feature cycle.
 import type { AuthorizedSpaceId, SpaceContentScope } from "@/lib/tenant-scope";
+import { UNASSIGNED_MEMBER } from "@/lib/tenant-scope";
 import type { Status } from "./schema";
 import { pastScheduledEventWhere, upcomingScheduledEventWhere } from "./utils";
 
@@ -358,15 +359,31 @@ function buildBaseWhere(
 
   // The scope restriction and the member filter both apply: a restricted
   // member asking for someone else's events gets an empty result.
-  const creatorIds = [scope.createdBy, member].filter((id): id is string =>
-    Boolean(id),
-  );
+  const isUnassigned = member === UNASSIGNED_MEMBER;
+  const creators = [
+    ...(scope.createdBy && !(isUnassigned && scope.managesUnassigned)
+      ? [{ userId: scope.createdBy }]
+      : []),
+    ...(member ? [{ userId: isUnassigned ? null : member }] : []),
+  ];
 
-  if (creatorIds.length > 0) {
-    baseWhere.AND = creatorIds.map((userId) => ({ userId }));
+  if (creators.length > 0) {
+    baseWhere.AND = creators;
   }
 
   return baseWhere;
+}
+
+export async function hasUnassignedEvents({
+  spaceId,
+}: {
+  spaceId: AuthorizedSpaceId;
+}) {
+  const event = await prisma.scheduledEvent.findFirst({
+    where: { spaceId, userId: null, deletedAt: null },
+    select: { id: true },
+  });
+  return event !== null;
 }
 
 // Get upcoming events (confirmed events in the future)

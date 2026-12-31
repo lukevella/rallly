@@ -24,3 +24,6 @@ export type SpaceContentScope = {
   // assigned to. Lists only show it when asked to.
   managesUnassigned?: boolean;
 };
+
+/** The value of a list's member filter for content nobody is assigned to. */
+export const UNASSIGNED_MEMBER = "unassigned";

@@ -20,6 +20,7 @@ import { activeScheduledEventWhere } from "@/features/scheduled-event/utils";
 import { getTotalSeatsForSpace } from "@/features/space/data";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type { MemberRole } from "@/features/space/schema";
+import type { AuthorizedSpaceId } from "@/features/space/types";
 import { toDBRole } from "@/features/space/utils";
 import { query, transaction, txQuery } from "@/lib/effect/db";
 
@@ -64,6 +65,11 @@ export class RecipientNotAvailableError extends Data.TaggedError(
   "RecipientNotAvailableError",
 ) {}
 
+/** The event has a host, or is not in the space. */
+export class EventNotUnassignedError extends Data.TaggedError(
+  "EventNotUnassignedError",
+) {}
+
 /** A send that failed; `cause` is the mailer's error. */
 class InviteEmailSendError extends Data.TaggedError("InviteEmailSendError")<{
   cause: unknown;
@@ -89,6 +95,32 @@ export const lockMembership = Effect.fn("space.member.lockMembership")(
     }
   },
 );
+
+/**
+ * Keeps a member who takes over content in the space until the transaction
+ * ends. Fails with `NotSpaceMemberError` when they aren't an effective member.
+ */
+export const lockAssignee = Effect.fn("space.member.lockAssignee")(function* ({
+  spaceId,
+  userId,
+}: {
+  spaceId: string;
+  userId: string;
+}) {
+  // First, as when the account is deleted, so the two can't deadlock.
+  yield* txQuery(
+    (tx) =>
+      tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR KEY SHARE`,
+  );
+  yield* lockMembership({ spaceId, userId });
+  const member = yield* txQuery((tx) =>
+    tx.spaceMember.findFirst({
+      where: { spaceId, ...effectiveSpaceMemberWhere({ userId }) },
+      select: { user: { select: { id: true, name: true } } },
+    }),
+  );
+  return member ? member.user : yield* new NotSpaceMemberError();
+});
 
 const revalidateMembersPage = Effect.sync(() =>
   revalidatePath("/(space)/(dashboard)/members", "page"),
@@ -423,6 +455,68 @@ const reassignSpaceContent = Effect.fnUntraced(function* ({
         : [],
     ),
   );
+});
+
+/**
+ * Makes a member the host of an event nobody is assigned to, and the
+ * organizer of its poll when that has none either. Fails with
+ * `EventNotUnassignedError` when someone else was faster, and with
+ * `NotSpaceMemberError` when the member can't take it.
+ */
+export const assignScheduledEvent = Effect.fn(
+  "space.member.assignScheduledEvent",
+)(function* ({
+  eventId,
+  spaceId,
+  toUserId,
+  actorId,
+}: {
+  eventId: string;
+  spaceId: AuthorizedSpaceId;
+  toUserId: string;
+  actorId: string;
+}) {
+  yield* transaction(
+    Effect.gen(function* () {
+      const assignee = yield* lockAssignee({ spaceId, userId: toUserId });
+
+      // The poll first, the order assigning a poll takes, so the two can't
+      // deadlock.
+      const polls = yield* txQuery((tx) =>
+        tx.poll.updateManyAndReturn({
+          where: {
+            scheduledEventId: eventId,
+            spaceId,
+            userId: null,
+            deleted: false,
+          },
+          data: { userId: toUserId },
+          select: { id: true },
+        }),
+      );
+
+      const { count } = yield* txQuery((tx) =>
+        tx.scheduledEvent.updateMany({
+          where: { id: eventId, spaceId, userId: null, deletedAt: null },
+          data: { userId: toUserId },
+        }),
+      );
+      if (count === 0) {
+        return yield* new EventNotUnassignedError();
+      }
+
+      yield* recordPollActivities(
+        polls.map((poll) => ({
+          pollId: poll.id,
+          type: "poll_organizer_changed",
+          userId: actorId,
+          payload: { to: assignee, reason: "assigned" },
+        })),
+      );
+    }),
+  );
+
+  yield* Effect.sync(() => updateTag(scheduledEventTag(eventId)));
 });
 
 /**

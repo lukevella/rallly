@@ -6,11 +6,16 @@ import {
   loadPollStatusCounts,
 } from "@/features/poll/loaders";
 import { toEventRow } from "@/features/scheduled-event/utils";
-import { loadActiveSpace, loadEvents } from "@/features/space/loaders";
+import {
+  loadActiveSpace,
+  loadEvents,
+  loadHasUnassignedEvents,
+} from "@/features/space/loaders";
 import { loadSpaceMembers } from "@/features/space/member/loaders";
 import { loadUser, loadUserHasNoAccounts } from "@/features/user/loaders";
 import { getTranslation } from "@/i18n/server";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
+import { UNASSIGNED_MEMBER } from "@/lib/tenant-scope";
 import { EventsList } from "./components/events-list";
 import { TodayDate } from "./components/today-date";
 import { HomeCards } from "./home-cards";
@@ -31,7 +36,9 @@ export default async function Page(props: {
   // Ignore a member URL param when the filter is hidden — a bookmarked
   // ?member= URL would otherwise show an empty list with no visible
   // control to clear it.
-  const visibleMember = space.shared ? member : undefined;
+  const isMemberVisible =
+    member === UNASSIGNED_MEMBER ? space.role === "admin" : space.shared;
+  const visibleMember = isMemberVisible ? member : undefined;
 
   // The card shows the next upcoming event and how many there are, whatever
   // the list is filtered to. On the default view the list already holds both.
@@ -40,6 +47,7 @@ export default async function Page(props: {
 
   const [
     members,
+    hasUnassigned,
     result,
     upcoming,
     pollStatusCounts,
@@ -48,6 +56,7 @@ export default async function Page(props: {
     hasNoAccounts,
   ] = await Promise.all([
     loadSpaceMembers(),
+    loadHasUnassignedEvents(),
     loadEvents({ status, q, member: visibleMember, page, pageSize }),
     listIsUpcoming
       ? null
@@ -91,8 +100,17 @@ export default async function Page(props: {
         name,
         image,
       }))}
+      showUnassignedFilter={
+        hasUnassigned || visibleMember === UNASSIGNED_MEMBER
+      }
       list={
         <EventsList
+          members={members.map(({ userId, name, image, isOwner }) => ({
+            userId,
+            name,
+            image,
+            isOwner,
+          }))}
           events={result.events.map(toEventRow)}
           emptyState={<EventsEmptyState status={status} />}
         />

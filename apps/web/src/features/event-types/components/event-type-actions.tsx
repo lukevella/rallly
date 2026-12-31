@@ -1,5 +1,6 @@
 "use client";
 
+import { subject } from "@casl/ability";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
 import {
@@ -8,16 +9,39 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
-import { MoreVerticalIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import {
+  MoreVerticalIcon,
+  PencilIcon,
+  Trash2Icon,
+  UserPlusIcon,
+} from "lucide-react";
+import { useSpace } from "@/features/space/client";
+import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
 import { Trans, useTranslation } from "@/i18n/client";
 import type { EventTypeDTO } from "../types";
+import { AssignEventTypeDialog } from "./assign-event-type-dialog";
 import { DeleteEventTypeDialog } from "./delete-event-type-dialog";
 import { EditEventTypeDialog } from "./edit-event-type-dialog";
 
-export function EventTypeActions({ eventType }: { eventType: EventTypeDTO }) {
+export function EventTypeActions({
+  eventType,
+  members,
+}: {
+  eventType: EventTypeDTO;
+  members: Assignee[];
+}) {
   const { t } = useTranslation();
   const editDialog = useDialog();
   const deleteDialog = useDialog();
+  const assignDialog = useDialog();
+  const { getMemberAbility } = useSpace();
+  const canAssign = getMemberAbility().can(
+    "assign",
+    subject("EventType", {
+      spaceId: eventType.spaceId,
+      hostId: eventType.hostId,
+    }),
+  );
   return (
     <>
       <DropdownMenu>
@@ -39,6 +63,12 @@ export function EventTypeActions({ eventType }: { eventType: EventTypeDTO }) {
             <PencilIcon className="size-4" />
             <Trans i18nKey="edit" defaults="Edit" />
           </DropdownMenuItem>
+          {canAssign ? (
+            <DropdownMenuItem onClick={() => assignDialog.trigger()}>
+              <UserPlusIcon className="size-4" />
+              <Trans i18nKey="assign" defaults="Assign" />
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
             variant="destructive"
             onClick={() => deleteDialog.trigger()}
@@ -49,6 +79,13 @@ export function EventTypeActions({ eventType }: { eventType: EventTypeDTO }) {
         </DropdownMenuContent>
       </DropdownMenu>
       <EditEventTypeDialog {...editDialog.dialogProps} eventType={eventType} />
+      {canAssign ? (
+        <AssignEventTypeDialog
+          eventTypeId={eventType.id}
+          members={members}
+          {...assignDialog.dialogProps}
+        />
+      ) : null}
       <DeleteEventTypeDialog
         {...deleteDialog.dialogProps}
         eventTypeId={eventType.id}

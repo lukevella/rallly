@@ -4,9 +4,12 @@ import {
   loadOptionalManagedPoll,
   loadOptionalPollNoAccess,
 } from "@/features/poll/loaders";
+import { loadActiveSpace } from "@/features/space/loaders";
+import { loadSpaceMembers } from "@/features/space/member/loaders";
 import { PollNoAccess } from "./components/poll-no-access";
 import { PollPageShell } from "./components/poll-page-shell";
 import { PollPageShellSkeleton } from "./components/poll-page-skeleton";
+import { UnassignedPollAlert } from "./components/unassigned-poll-alert";
 
 /**
  * The poll's header (title and tabs) stays in place while switching tabs;
@@ -47,5 +50,43 @@ async function PollLayout({
     return children;
   }
 
-  return <PollPageShell data={data}>{children}</PollPageShell>;
+  const { poll } = data;
+  return (
+    <PollPageShell data={data}>
+      {poll.spaceId && !poll.userId ? (
+        <UnassignedAlert
+          pollId={pollId}
+          spaceId={poll.spaceId}
+          status={poll.status}
+        />
+      ) : null}
+      {children}
+    </PollPageShell>
+  );
+}
+
+async function UnassignedAlert(
+  props: Omit<React.ComponentProps<typeof UnassignedPollAlert>, "members">,
+) {
+  const [space, members] = await Promise.all([
+    loadActiveSpace(),
+    loadSpaceMembers(),
+  ]);
+
+  // The page is about to switch to the poll's space
+  if (space.id !== props.spaceId) {
+    return null;
+  }
+
+  return (
+    <UnassignedPollAlert
+      {...props}
+      members={members.map(({ userId, name, image, isOwner }) => ({
+        userId,
+        name,
+        image,
+        isOwner,
+      }))}
+    />
+  );
 }

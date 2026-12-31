@@ -24,15 +24,25 @@ import {
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
 import { shareUrl } from "@rallly/utils/absolute-url";
-import { CalendarPlusIcon, MoreHorizontalIcon } from "lucide-react";
+import {
+  CalendarPlusIcon,
+  MoreHorizontalIcon,
+  UserPlusIcon,
+} from "lucide-react";
+import React from "react";
 import { CopyLinkButton } from "@/components/copy-link-button";
 import { AddToCalendarMenuItems } from "@/features/calendars/components/add-to-calendar-menu-items";
 import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
 import { useSpace } from "@/features/space/client";
+import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useFeatureFlag } from "@/lib/feature-flags/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 import { cancelScheduledEventAction } from "../actions";
+import { AssignEventDialog } from "./assign-event-dialog";
+
+// The list's columns are static, so the members reach the menus through context.
+export const AssigneesContext = React.createContext<Assignee[]>([]);
 
 export function ScheduledEventRowActions({
   eventId,
@@ -52,6 +62,12 @@ export function ScheduledEventRowActions({
       "cancel",
       subject("ScheduledEvent", { spaceId: space.id, userId: creatorId }),
     );
+  const canAssign = getMemberAbility().can(
+    "assign",
+    subject("ScheduledEvent", { spaceId: space.id, userId: creatorId }),
+  );
+  const members = React.useContext(AssigneesContext);
+  const assignDialog = useDialog();
   const dialog = useDialog();
   // The action refreshes the server rendered events list.
   const cancelEvent = useSafeAction(cancelScheduledEventAction, {
@@ -98,6 +114,12 @@ export function ScheduledEventRowActions({
               <AddToCalendarMenuItems eventId={eventId} />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
+          {canAssign ? (
+            <DropdownMenuItem onClick={() => assignDialog.trigger()}>
+              <UserPlusIcon />
+              <Trans i18nKey="assign" defaults="Assign" />
+            </DropdownMenuItem>
+          ) : null}
           {canCancel && (
             <>
               <DropdownMenuSeparator />
@@ -111,6 +133,13 @@ export function ScheduledEventRowActions({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {canAssign ? (
+        <AssignEventDialog
+          eventId={eventId}
+          members={members}
+          {...assignDialog.dialogProps}
+        />
+      ) : null}
       <AlertDialog {...dialog.dialogProps}>
         <AlertDialogContent size="sm">
           <AlertDialogHeader>

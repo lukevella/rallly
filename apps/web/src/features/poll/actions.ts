@@ -1,5 +1,6 @@
 "use server";
 
+import { subject } from "@casl/ability";
 import { Effect, Layer } from "effect";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
@@ -11,6 +12,7 @@ import { ContentClassifier } from "@/features/moderation/service";
 import { hasPollAdminAccess } from "@/features/poll/data";
 import {
   adoptOrphanedPolls,
+  assignPoll,
   claimGuestPoll,
   closeManagedPoll,
   createPollAsUser,
@@ -26,6 +28,7 @@ import {
 } from "@/features/poll/mutations";
 import { schedulePoll } from "@/features/poll/schedule/mutations";
 import {
+  assignPollSchema,
   bookPollSchema,
   claimGuestPollSchema,
   closePollSchema,
@@ -40,7 +43,7 @@ import {
 import { isQuickCreateEnabled } from "@/features/quick-create/constants";
 import { queueReviewRequest } from "@/features/review-request/mutations";
 import { getActiveSpaceForUser } from "@/features/space/data";
-import { UNASSIGNED_MEMBER } from "@/features/space/member/constants";
+import { defineAbilityForMember } from "@/features/space/member/ability";
 import { createSpaceContentScope } from "@/features/space/utils";
 import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
@@ -49,6 +52,7 @@ import {
   anyUserActionClient,
   authActionClient,
 } from "@/lib/safe-action/server";
+import { UNASSIGNED_MEMBER } from "@/lib/tenant-scope";
 
 /**
  * The poll mutations' refusals that go to the safe-action error handler, as
@@ -410,6 +414,64 @@ export const closePollAction = anyUserActionClient
     refresh();
   });
 
+export const assignPollAction = authActionClient
+  .metadata({ actionName: "assign_poll" })
+  .inputSchema(assignPollSchema)
+  .action(async ({ ctx, parsedInput }) => {
+    const { pollId, userId, redirectTo } = parsedInput;
+    const space = await getActiveSpaceForUser(ctx.user.id);
+
+    // The mutation only touches an unassigned poll of this space
+    if (
+      !space ||
+      defineAbilityForMember({ user: ctx.user, space }).cannot(
+        "assign",
+        subject("Poll", { spaceId: space.id, userId: null }),
+      )
+    ) {
+      throw new AppError({
+        code: "FORBIDDEN",
+        message: "You are not allowed to assign this poll",
+      });
+    }
+
+    const result = await runEffect(
+      assignPoll({
+        pollId,
+        spaceId: space.id,
+        toUserId: userId,
+        actorId: ctx.user.id,
+      }).pipe(
+        Effect.as({ ok: true } as const),
+        Effect.catchTags({
+          PollNotUnassignedError: () =>
+            Effect.succeed({ ok: false, reason: "notUnassigned" } as const),
+          NotSpaceMemberError: () =>
+            Effect.succeed({ ok: false, reason: "memberUnavailable" } as const),
+        }),
+      ),
+    );
+
+    if (result.ok) {
+      track(ctx.user, {
+        event: "poll_assign",
+        properties: { to_self: userId === ctx.user.id },
+        groups: { poll: pollId },
+      });
+    }
+
+    refresh();
+
+    // Someone else's poll is out of reach while collaboration is off. Leaving
+    // on the server, as after a delete: the response would otherwise render
+    // the page of a poll the user can no longer open.
+    if (result.ok && redirectTo && !space.shared && userId !== ctx.user.id) {
+      redirect(redirectTo);
+    }
+
+    return result;
+  });
+
 export const reopenPollAction = authActionClient
   .metadata({ actionName: "reopen_poll" })
   .inputSchema(reopenPollSchema)
@@ -505,9 +567,11 @@ export const bookPollAction = authActionClient
             code: "NOT_FOUND",
             message: "Option not found",
           });
-        // A stale page: another member booked it, or a participant left.
+        // A stale page: another member booked it, a participant left, or its
+        // organizer did.
         // The dialog says it failed; nothing here is a server fault.
         case "alreadyScheduled":
+        case "unassigned":
         case "unknownParticipants":
           refresh();
           return { ok: false as const, reason: result.reason };

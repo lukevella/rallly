@@ -16,6 +16,7 @@ import {
   EventTypesList,
 } from "@/features/event-types/components/event-types-list";
 import { loadEventTypes } from "@/features/event-types/loaders";
+import { loadSpaceMembers } from "@/features/space/member/loaders";
 import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
@@ -51,13 +52,26 @@ export default function EventTypesPage() {
 }
 
 async function EventTypes() {
-  const eventTypes = await loadEventTypes();
+  const [eventTypes, members] = await Promise.all([
+    loadEventTypes(),
+    loadSpaceMembers(),
+  ]);
 
   if (eventTypes.length === 0) {
     return <EventTypesEmptyState />;
   }
 
-  return <EventTypesList eventTypes={eventTypes} />;
+  return (
+    <EventTypesList
+      eventTypes={eventTypes}
+      members={members.map(({ userId, name, image, isOwner }) => ({
+        userId,
+        name,
+        image,
+        isOwner,
+      }))}
+    />
+  );
 }
 
 export async function generateMetadata(): Promise<Metadata> {
