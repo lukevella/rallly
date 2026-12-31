@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { busyTimesQuerySchema } from "@/features/calendars/busy-times/schema";
 import {
+  hasConflict,
   isPickingAllDay,
   optionMonthPeriods,
   resolvePickedTime,
@@ -231,5 +232,50 @@ describe("optionMonthPeriods", () => {
       busyTimesQuerySchema.safeParse({ ...period, timeZone: "Europe/London" })
         .success,
     ).toBe(true);
+  });
+});
+
+describe("hasConflict when clocks go back", () => {
+  const timeZone = "America/New_York";
+  const slot = (start: string, end: string) => ({
+    type: "timeSlot" as const,
+    start: `2026-11-01T${start}:00`,
+    end: `2026-11-01T${end}:00`,
+  });
+  const busy = (start: string, end: string) => [
+    {
+      start: new Date(`2026-11-01T${start}:00Z`),
+      end: new Date(`2026-11-01T${end}:00Z`),
+    },
+  ];
+
+  it("sees a busy time in the second of the repeated hours", () => {
+    expect(
+      hasConflict(slot("01:00", "02:30"), {
+        busyTimes: busy("06:15", "06:45"),
+        timeZone,
+        now: new Date("2026-10-01T00:00:00Z"),
+      }),
+    ).toBe(true);
+  });
+
+  it("ignores an option that ended the first time round", () => {
+    const option = slot("01:30", "01:45");
+    const busyTimes = busy("05:30", "05:45");
+    expect(
+      hasConflict(option, {
+        busyTimes,
+        timeZone,
+        now: new Date("2026-11-01T05:40:00Z"),
+      }),
+    ).toBe(true);
+    // Clocks read 1:15 again.
+    expect(
+      hasConflict(option, {
+        busyTimes,
+        timeZone,
+        now: new Date("2026-11-01T06:15:00Z"),
+      }),
+    ).toBe(false);
   });
 });

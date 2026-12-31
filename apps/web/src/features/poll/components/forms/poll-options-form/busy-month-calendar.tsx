@@ -1,14 +1,15 @@
 "use client";
 
-import * as React from "react";
-import { isBusyDuring } from "@/features/calendars/busy-times/utils";
+import { useNow } from "@rallly/ui/event-calendar";
 import { useBusyTimesInPeriods } from "@/features/calendars/client";
 import { BusyTimesProblemAlert } from "@/features/calendars/components/busy-times-problem-alert";
 import { useDateTimeConfig } from "@/lib/datetime/client";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import MonthCalendar from "./month-calendar/month-calendar";
 import type { DateTimePickerProps, TimeOption } from "./types";
-import { optionMonthPeriods, optionPeriod } from "./utils";
+import { hasConflict, isUpcoming, optionMonthPeriods } from "./utils";
+
+const getInstant = () => new Date();
 
 /** The month view, with the times when the organizer is busy marked. */
 export function BusyMonthCalendar(props: DateTimePickerProps) {
@@ -16,16 +17,12 @@ export function BusyMonthCalendar(props: DateTimePickerProps) {
   const viewerTimeZone = timeZone ?? getBrowserTimeZone();
   // A floating poll has no zone and uses the viewer's, as in the week view.
   const clockTimeZone = props.timeZone ?? viewerTimeZone;
-  const [now] = React.useState(() => new Date());
-
-  // An edited poll can hold past options, where a conflict no longer matters.
-  const isUpcoming = (option: TimeOption) =>
-    optionPeriod(option, clockTimeZone).end > now;
+  const now = useNow(getInstant);
   const { busyTimes, problem } = useBusyTimesInPeriods({
     periods: optionMonthPeriods(
       props.options.filter(
         (option): option is TimeOption =>
-          option.type === "timeSlot" && isUpcoming(option),
+          option.type === "timeSlot" && isUpcoming(option, clockTimeZone, now),
       ),
       clockTimeZone,
     ),
@@ -42,8 +39,7 @@ export function BusyMonthCalendar(props: DateTimePickerProps) {
       <MonthCalendar
         {...props}
         isBusy={(option) =>
-          isUpcoming(option) &&
-          isBusyDuring(busyTimes, optionPeriod(option, clockTimeZone))
+          hasConflict(option, { busyTimes, timeZone: clockTimeZone, now })
         }
       />
     </>

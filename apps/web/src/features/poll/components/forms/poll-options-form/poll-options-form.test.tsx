@@ -1,7 +1,8 @@
 import userEvent from "@testing-library/user-event";
 import { FormProvider, useForm } from "react-hook-form";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NewEventData } from "@/features/poll/components/forms/types";
+import { DateTimeProvider } from "@/lib/datetime/client";
 import { render, screen } from "@/test/test-utils";
 import PollOptionsForm from "./poll-options-form";
 
@@ -52,13 +53,11 @@ function Harness() {
 }
 
 describe("PollOptionsForm busy marker", () => {
+  const originalTimeZone = process.env.TZ;
   const originalScrollTo = Element.prototype.scrollTo;
-  afterEach(() => {
-    Element.prototype.scrollTo = originalScrollTo;
-    vi.unstubAllGlobals();
-  });
-
-  it("opens the week view at the busy option, not the earliest one", async () => {
+  const originalInnerWidth = window.innerWidth;
+  const scrollTo = vi.fn();
+  beforeEach(() => {
     // jsdom has none.
     vi.stubGlobal(
       "ResizeObserver",
@@ -68,8 +67,16 @@ describe("PollOptionsForm busy marker", () => {
         disconnect() {}
       },
     );
-    const scrollTo = vi.fn();
     Element.prototype.scrollTo = scrollTo;
+  });
+  afterEach(() => {
+    window.innerWidth = originalInnerWidth;
+    Element.prototype.scrollTo = originalScrollTo;
+    vi.unstubAllGlobals();
+    process.env.TZ = originalTimeZone;
+  });
+
+  it("opens the week view at the busy option, not the earliest one", async () => {
     const user = userEvent.setup();
     render(<Harness />);
 
@@ -81,5 +88,21 @@ describe("PollOptionsForm busy marker", () => {
     expect(screen.getByText("Wed 14")).toBeDefined();
     // 64px an hour without layout, less 12px that keep the hour label visible.
     expect(scrollTo).toHaveBeenLastCalledWith({ top: 17 * 64 - 12 });
+  });
+
+  it("opens on the option's date when the browser is a day ahead of the viewer's zone", async () => {
+    process.env.TZ = "Pacific/Kiritimati";
+    // Phones show one day.
+    window.innerWidth = 390;
+    const user = userEvent.setup();
+    render(
+      <DateTimeProvider locale="en" timeZone="America/Los_Angeles">
+        <Harness />
+      </DateTimeProvider>,
+    );
+
+    await user.click(screen.getByRole("button", { name: /Conflict/ }));
+
+    expect(screen.getByRole("button", { name: /Jan 14, 2099/ })).toBeDefined();
   });
 });

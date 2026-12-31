@@ -27,17 +27,15 @@ import { convertWallTimes } from "@/features/poll/utils";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 
+import { useDateTimeConfig } from "@/lib/datetime/client";
 import { useHydrated } from "@/lib/datetime/use-hydrated";
+import { wallTimeToInstant } from "@/lib/datetime/wall-time";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import type { NewEventData } from "../types";
 import { BusyMonthCalendar } from "./busy-month-calendar";
 import { BusyWeekCalendar } from "./busy-week-calendar";
 import type { DateTimeOption, TimeOption } from "./types";
-import {
-  hasMixedOptionTypes,
-  isPickingAllDay,
-  navigationDateOf,
-} from "./utils";
+import { hasMixedOptionTypes, isPickingAllDay, middayOf } from "./utils";
 
 function EntryTimeZone({
   floating,
@@ -174,9 +172,19 @@ const PollOptionsForm = ({
   const [scrollToTime, setScrollToTime] = React.useState<string>();
   const weekTabRef = React.useRef<HTMLButtonElement>(null);
 
+  const { timeZone: configTimeZone } = useDateTimeConfig();
+  const viewerTimeZone = configTimeZone ?? getBrowserTimeZone();
+
   const showInWeekView = (option: TimeOption) => {
     setScrollToTime(option.start);
-    setValue("navigationDate", navigationDateOf(option.start).toISOString());
+    // The week view reads the date in the viewer's zone, not the browser's.
+    setValue(
+      "navigationDate",
+      wallTimeToInstant(
+        middayOf(option.start.slice(0, 10)),
+        viewerTimeZone,
+      ).toISOString(),
+    );
     setValue("view", "week");
     // The marker that was clicked goes away with the month view.
     weekTabRef.current?.focus();

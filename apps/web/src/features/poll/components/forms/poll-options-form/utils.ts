@@ -1,3 +1,5 @@
+import { isBusyDuring } from "@/features/calendars/busy-times/utils";
+import type { BusyTime } from "@/features/calendars/types";
 import {
   addMinutesToWallTime,
   wallTimeExists,
@@ -72,6 +74,25 @@ export const optionPeriod = (option: TimeOption, timeZone: string) => ({
   start: wallTimeToInstant(option.start, timeZone),
   end: wallTimeToInstant(option.end, timeZone),
 });
+
+/** Whether an option hasn't ended. Once it has, a conflict no longer matters. */
+export const isUpcoming = (option: TimeOption, timeZone: string, now: Date) =>
+  optionPeriod(option, timeZone).end > now;
+
+/**
+ * Whether the organizer is busy during an option that is still to come. This
+ * compares instants, as wall times are ambiguous when clocks go back.
+ */
+export const hasConflict = (
+  option: TimeOption,
+  {
+    busyTimes,
+    timeZone,
+    now,
+  }: { busyTimes: BusyTime[]; timeZone: string; now: Date },
+) =>
+  isUpcoming(option, timeZone, now) &&
+  isBusyDuring(busyTimes, optionPeriod(option, timeZone));
 
 /**
  * The calendar months in `timeZone` that hold the time options, each once.

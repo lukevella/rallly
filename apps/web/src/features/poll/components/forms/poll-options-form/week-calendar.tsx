@@ -23,7 +23,6 @@ import {
 import { TriangleAlertIcon } from "lucide-react";
 import React from "react";
 import { createBreakpoint } from "react-use";
-import { isBusyDuring } from "@/features/calendars/busy-times/utils";
 import type { BusyTime } from "@/features/calendars/types";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTime, useDateTimeConfig } from "@/lib/datetime/client";
@@ -31,6 +30,7 @@ import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 
 import DateNavigationToolbar from "./date-navigation-toolbar";
 import type { DateTimePickerProps, TimeOption } from "./types";
+import { hasConflict } from "./utils";
 import {
   busyEventsToEvents,
   busyTimesToFloating,
@@ -233,20 +233,21 @@ const WeekCalendar: React.FunctionComponent<
     [floatingBusyTimes],
   );
   const untitledBusyTimes = floatingBusyTimes.filter(({ event }) => !event);
-  // As in the month view, a conflict no longer matters once the time is past.
-  const nowFloatingMs = nowFloating.getTime();
-  const hasConflict = React.useCallback(
-    (option: { start: Date; end: Date }) =>
-      option.end.getTime() > nowFloatingMs &&
-      isBusyDuring(floatingBusyTimes, option),
-    [floatingBusyTimes, nowFloatingMs],
+  const isConflict = React.useCallback(
+    ({ start, end }: { start: Date; end: Date }) =>
+      hasConflict(slotToTimeOption(start, end), {
+        busyTimes: busyTimes ?? [],
+        timeZone: clockTimeZone,
+        now,
+      }),
+    [busyTimes, clockTimeZone, now],
   );
   const events = React.useMemo(
     () => [
       ...optionEvents
         .filter((event) => !event.allDay)
         .map((event) =>
-          hasConflict(event)
+          isConflict(event)
             ? {
                 ...event,
                 color: "var(--color-amber-500)",
@@ -257,7 +258,7 @@ const WeekCalendar: React.FunctionComponent<
         ),
       ...busyEvents,
     ],
-    [optionEvents, busyEvents, hasConflict, t],
+    [optionEvents, busyEvents, isConflict, t],
   );
 
   const defaultView = useDevice() === "mobile" ? "day" : "week";
@@ -530,7 +531,7 @@ const WeekCalendar: React.FunctionComponent<
           );
           const minutes = (segment.endMin ?? 0) - (segment.startMin ?? 0);
           if (!occurrence.event.static) {
-            const conflict = hasConflict(occurrence);
+            const conflict = isConflict(occurrence);
             // The icon sits beside the time where there is no room below it.
             const isTight = conflict && minutes < 45;
             return (
