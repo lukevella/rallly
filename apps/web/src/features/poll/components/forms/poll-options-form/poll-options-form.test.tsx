@@ -16,6 +16,7 @@ vi.mock("@/features/calendars/client", () => {
       {
         start: new Date("2099-01-14T17:15:00Z"),
         end: new Date("2099-01-14T17:30:00Z"),
+        calendar: { id: "work", name: "Work", color: null },
       },
     ],
     problem: null,

@@ -32,6 +32,7 @@ import DateNavigationToolbar from "./date-navigation-toolbar";
 import type { DateTimePickerProps, TimeOption } from "./types";
 import { hasConflict } from "./utils";
 import {
+  busyBlocksOn,
   busyEventsToEvents,
   busyTimesToFloating,
   DURATION_CAP_MINUTES,
@@ -42,7 +43,6 @@ import {
   floatingToInstant,
   instantToFloating,
   isDuplicate,
-  minuteRangesOn,
   optionsToEvents,
   pastEndIn,
   skippedMinuteRanges,
@@ -485,16 +485,21 @@ const WeekCalendar: React.FunctionComponent<
                 </div>
               ))
             : null;
-          const busy = minuteRangesOn(day, untitledBusyTimes).map(
-            ([start, end]) => (
+          const busy = busyBlocksOn(day, untitledBusyTimes).map(
+            ({ start, end, calendar, lane, lanes }) => (
               <div
-                key={start}
+                key={`${calendar.id}:${start}`}
                 data-slot="busy-time"
-                className="absolute inset-x-0 overflow-hidden border-gray-400 border-l-2 bg-gray-400/20 px-1.5 text-muted-foreground text-xs dark:border-gray-500 dark:bg-gray-400/15"
-                style={{
-                  top: `calc(var(--ec-hour-height) * ${(start - boundsStartMin) / 60})`,
-                  height: `calc(var(--ec-hour-height) * ${(end - start) / 60})`,
-                }}
+                className="absolute overflow-hidden border-(--busy-color) border-l-2 bg-[color-mix(in_oklab,var(--busy-color)_20%,transparent)] px-1.5 text-muted-foreground text-xs"
+                style={
+                  {
+                    "--busy-color": calendar.color ?? "var(--color-gray-400)",
+                    left: `${(lane / lanes) * 100}%`,
+                    width: `${100 / lanes}%`,
+                    top: `calc(var(--ec-hour-height) * ${(start - boundsStartMin) / 60})`,
+                    height: `calc(var(--ec-hour-height) * ${(end - start) / 60})`,
+                  } as React.CSSProperties
+                }
               >
                 <Trans i18nKey="weekCalendarBusy" defaults="Busy" />
               </div>

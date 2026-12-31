@@ -1,5 +1,5 @@
-import { isBusyDuring } from "@/features/calendars/busy-times/utils";
-import type { BusyTime } from "@/features/calendars/types";
+import { busyTimesDuring } from "@/features/calendars/busy-times/utils";
+import type { BusyCalendar, BusyTime } from "@/features/calendars/types";
 import { getOptionPeriod } from "@/features/poll/schedule/utils";
 import {
   addMinutesToWallTime,
@@ -101,19 +101,32 @@ export const isUpcoming = (
 ) => optionPeriod(option, zones).end > now;
 
 /**
- * Whether the organizer is busy during an option that is still to come. This
- * compares instants, as wall times are ambiguous when clocks go back.
+ * The calendars, each once, that show the organizer as busy during an option
+ * that is still to come. This compares instants, as wall times are ambiguous
+ * when clocks go back.
  */
-export const hasConflict = (
+export function conflictingCalendars(
   option: TimeOption,
   {
     busyTimes,
     now,
     ...zones
   }: OptionZones & { busyTimes: BusyTime[]; now: Date },
-) =>
-  isUpcoming(option, { now, ...zones }) &&
-  isBusyDuring(busyTimes, optionPeriod(option, zones));
+): BusyCalendar[] {
+  if (!isUpcoming(option, { now, ...zones })) {
+    return [];
+  }
+  const conflicts = busyTimesDuring(busyTimes, optionPeriod(option, zones));
+  return [
+    ...new Map(
+      conflicts.map(({ calendar }) => [calendar.id, calendar]),
+    ).values(),
+  ];
+}
+
+export const hasConflict = (
+  ...params: Parameters<typeof conflictingCalendars>
+) => conflictingCalendars(...params).length > 0;
 
 /**
  * The calendar months in `timeZone` that hold the time options, each once.

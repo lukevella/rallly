@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { busyTimesQuerySchema } from "@/features/calendars/busy-times/schema";
 import {
+  conflictingCalendars,
   hasConflict,
   isPickingAllDay,
   optionMonthPeriods,
@@ -235,6 +236,8 @@ describe("optionMonthPeriods", () => {
   });
 });
 
+const calendar = { id: "work", name: "Work", color: null };
+
 describe("hasConflict when clocks go back", () => {
   const zones = {
     timeZone: "America/New_York",
@@ -249,6 +252,7 @@ describe("hasConflict when clocks go back", () => {
     {
       start: new Date(`2026-11-01T${start}:00Z`),
       end: new Date(`2026-11-01T${end}:00Z`),
+      calendar,
     },
   ];
 
@@ -296,6 +300,7 @@ describe("hasConflict when clocks spring forward", () => {
     {
       start: new Date("2027-03-14T08:00:00Z"),
       end: new Date("2027-03-14T08:15:00Z"),
+      calendar,
     },
   ];
 
@@ -319,5 +324,36 @@ describe("hasConflict when clocks spring forward", () => {
         now,
       }),
     ).toBe(false);
+  });
+});
+
+describe("conflictingCalendars", () => {
+  it("names each calendar with a time during the option once", () => {
+    const at = (time: string) => new Date(`2027-01-05T${time}:00Z`);
+    const home = { id: "home", name: "Home", color: "#0b8043" };
+    expect(
+      conflictingCalendars(
+        {
+          type: "timeSlot",
+          start: "2027-01-05T09:00:00",
+          end: "2027-01-05T10:00:00",
+        },
+        {
+          busyTimes: [
+            { start: at("09:00"), end: at("09:15"), calendar },
+            { start: at("09:30"), end: at("09:45"), calendar },
+            { start: at("09:30"), end: at("11:00"), calendar: home },
+            {
+              start: at("10:00"),
+              end: at("11:00"),
+              calendar: { ...home, id: "later" },
+            },
+          ],
+          timeZone: "UTC",
+          viewerTimeZone: "UTC",
+          now: new Date("2027-01-01T00:00:00Z"),
+        },
+      ),
+    ).toEqual([calendar, home]);
   });
 });

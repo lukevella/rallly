@@ -1,8 +1,9 @@
 import userEvent from "@testing-library/user-event";
 import { FormProvider, useForm } from "react-hook-form";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BusyCalendar } from "@/features/calendars/types";
 import type { NewEventData } from "@/features/poll/components/forms/types";
-import { render, screen } from "@/test/test-utils";
+import { render, screen, within } from "@/test/test-utils";
 import type { DateTimeOption, TimeOption } from "../types";
 import MonthCalendar from "./month-calendar";
 
@@ -17,7 +18,7 @@ function Harness({
 }: {
   options: DateTimeOption[];
   onChange?: (options: DateTimeOption[]) => void;
-  isBusy?: (option: TimeOption) => boolean;
+  conflictsOf?: (option: TimeOption) => BusyCalendar[];
   onShowInWeekView?: (option: TimeOption) => void;
 }) {
   const form = useForm<NewEventData>();
@@ -80,14 +81,29 @@ describe("MonthCalendar busy marker", () => {
     render(
       <Harness
         options={[slot("2026-12-24"), slot("2026-12-25")]}
-        isBusy={(option) => option.start.startsWith("2026-12-25")}
+        conflictsOf={(option) =>
+          option.start.startsWith("2026-12-25")
+            ? [
+                { id: "work", name: "Work", color: "#0b8043" },
+                { id: "home", name: "Home", color: null },
+              ]
+            : []
+        }
         onShowInWeekView={onShowInWeekView}
       />,
     );
 
-    await user.click(
-      screen.getByRole("button", { name: "Conflict. Show in week view" }),
-    );
+    const marker = screen.getByRole("button", {
+      name: "Conflicts with Work and Home. Show in week view",
+    });
+    await user.hover(marker);
+    const tooltip = await screen.findByText("Conflicts with");
+    const names = within(tooltip.parentElement as HTMLElement)
+      .getAllByRole("listitem", { hidden: true })
+      .map((item) => item.textContent);
+    expect(names).toEqual(["Work", "Home"]);
+
+    await user.click(marker);
 
     expect(onShowInWeekView).toHaveBeenCalledExactlyOnceWith(
       slot("2026-12-25"),

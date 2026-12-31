@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { isBusyDuring, mergeBusyTimes } from "./utils";
 
 const at = (time: string) => new Date(`2026-07-01T${time}:00Z`);
+const calendar = { id: "work", name: "Work", color: null };
 const busy = (start: string, end: string) => ({
   start: at(start),
   end: at(end),
+  calendar,
 });
 
 describe("mergeBusyTimes", () => {
@@ -30,8 +32,22 @@ describe("mergeBusyTimes", () => {
     ).toEqual([busy("09:00", "10:00"), busy("13:00", "14:00")]);
   });
 
+  it("keeps times in different calendars apart", () => {
+    const inHome = (start: string, end: string) => ({
+      ...busy(start, end),
+      calendar: { ...calendar, id: "home" },
+    });
+    expect(
+      mergeBusyTimes([
+        busy("09:00", "10:00"),
+        inHome("09:30", "10:30"),
+        busy("10:00", "11:00"),
+      ]),
+    ).toEqual([busy("09:00", "11:00"), inHome("09:30", "10:30")]);
+  });
+
   it("leaves events as they are", () => {
-    const event = { title: "Standup", color: null, dates: null };
+    const event = { title: "Standup", dates: null };
     const times = [
       { ...busy("09:00", "10:00"), event },
       { ...busy("09:30", "10:30"), event },

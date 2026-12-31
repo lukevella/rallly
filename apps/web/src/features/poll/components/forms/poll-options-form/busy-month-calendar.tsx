@@ -7,7 +7,7 @@ import { useDateTimeConfig } from "@/lib/datetime/client";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import MonthCalendar from "./month-calendar/month-calendar";
 import type { DateTimePickerProps, TimeOption } from "./types";
-import { hasConflict, isUpcoming, optionMonthPeriods } from "./utils";
+import { conflictingCalendars, isUpcoming, optionMonthPeriods } from "./utils";
 
 const getInstant = () => new Date();
 
@@ -39,7 +39,9 @@ export function BusyMonthCalendar(props: DateTimePickerProps) {
       ) : null}
       <MonthCalendar
         {...props}
-        isBusy={(option) => hasConflict(option, { ...zones, busyTimes, now })}
+        conflictsOf={(option) =>
+          conflictingCalendars(option, { ...zones, busyTimes, now })
+        }
       />
     </>
   );

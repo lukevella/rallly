@@ -30,6 +30,8 @@ import {
   EmptyStateTitle,
 } from "@/components/empty-state";
 import { useHeadlessDatePicker } from "@/components/headless-date-picker";
+import { CalendarColorDot } from "@/features/calendars/components/calendar-color-dot";
+import type { BusyCalendar } from "@/features/calendars/types";
 import type { NewEventData } from "@/features/poll/components/forms/types";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -55,26 +57,45 @@ import {
 } from "../utils";
 import TimePicker from "./time-picker";
 
-function ConflictMarker({ onClick }: { onClick: () => void }) {
-  const { t } = useTranslation();
+function ConflictMarker({
+  calendars,
+  onClick,
+}: {
+  calendars: BusyCalendar[];
+  onClick: () => void;
+}) {
+  const { locale } = useDateTimeConfig();
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label={t("monthCalendarConflictLabel", {
-              defaultValue: "Conflict. Show in week view",
-            })}
-            onClick={onClick}
-          />
+          <Button size="icon" variant="ghost" onClick={onClick}>
+            <TriangleAlertIcon className="text-amber-500" />
+            {/* Text and not a label, so session replay can mask it. */}
+            <span className="sr-only" data-replay-mask="">
+              <Trans
+                i18nKey="monthCalendarConflictLabel"
+                defaults="Conflicts with {calendars}. Show in week view"
+                values={{
+                  calendars: new Intl.ListFormat(locale).format(
+                    calendars.map(({ name }) => name),
+                  ),
+                }}
+              />
+            </span>
+          </Button>
         }
-      >
-        <TriangleAlertIcon className="text-amber-500" />
-      </TooltipTrigger>
+      />
       <TooltipContent>
-        <Trans i18nKey="monthCalendarConflict" defaults="Conflict" />
+        <Trans i18nKey="monthCalendarConflictsWith" defaults="Conflicts with" />
+        <ul data-replay-mask="">
+          {calendars.map(({ id, name, color }) => (
+            <li key={id} className="flex items-center gap-1.5">
+              <CalendarColorDot color={color} />
+              <span className="wrap-anywhere">{name}</span>
+            </li>
+          ))}
+        </ul>
       </TooltipContent>
     </Tooltip>
   );
@@ -82,8 +103,8 @@ function ConflictMarker({ onClick }: { onClick: () => void }) {
 
 const MonthCalendar: React.FunctionComponent<
   DateTimePickerProps & {
-    /** Whether to mark the option as one when the organizer is busy. */
-    isBusy?: (option: TimeOption) => boolean;
+    /** The calendars that show the organizer as busy during the option. */
+    conflictsOf?: (option: TimeOption) => BusyCalendar[];
   }
 > = ({
   options,
@@ -94,7 +115,7 @@ const MonthCalendar: React.FunctionComponent<
   onChangeDuration,
   timeZone,
   onShowInWeekView,
-  isBusy,
+  conflictsOf,
 }) => {
   const { t } = useTranslation();
   const { locale } = useDateTimeConfig();
@@ -409,6 +430,7 @@ const MonthCalendar: React.FunctionComponent<
                             if (option.type === "date") {
                               throw new Error("Expected timeSlot but got date");
                             }
+                            const conflicts = conflictsOf?.(option) ?? [];
                             return (
                               <div
                                 key={index}
@@ -477,8 +499,9 @@ const MonthCalendar: React.FunctionComponent<
                                 >
                                   <XIcon />
                                 </Button>
-                                {onShowInWeekView && isBusy?.(option) ? (
+                                {onShowInWeekView && conflicts.length > 0 ? (
                                   <ConflictMarker
+                                    calendars={conflicts}
                                     onClick={() => onShowInWeekView(option)}
                                   />
                                 ) : null}

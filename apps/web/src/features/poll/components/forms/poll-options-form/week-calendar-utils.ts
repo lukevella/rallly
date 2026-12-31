@@ -90,7 +90,7 @@ export function busyTimesToFloating(
   timeZone: string,
 ): BusyTime[] {
   return busyTimes
-    .map(({ start, end, event }) => ({
+    .map(({ start, end, calendar, event }) => ({
       ...(event?.dates
         ? {
             start: floatingToDate(`${event.dates.start}T00:00:00`),
@@ -100,6 +100,7 @@ export function busyTimesToFloating(
             start: pastEndIn(start, timeZone),
             end: pastEndIn(end, timeZone),
           }),
+      calendar,
       event,
     }))
     .filter(({ start, end }) => start < end);
@@ -109,7 +110,7 @@ export function busyTimesToFloating(
 export function busyEventsToEvents(
   floatingBusyTimes: BusyTime[],
 ): CalendarEvent<BusyEvent>[] {
-  return floatingBusyTimes.flatMap(({ start, end, event }, index) =>
+  return floatingBusyTimes.flatMap(({ start, end, calendar, event }, index) =>
     event
       ? [
           {
@@ -118,7 +119,7 @@ export function busyEventsToEvents(
             start,
             end,
             allDay: event.dates !== null,
-            color: event.color ?? "var(--color-gray-400)",
+            color: calendar.color ?? "var(--color-gray-400)",
             static: true,
             readOnly: true,
             data: event,
@@ -128,22 +129,41 @@ export function busyEventsToEvents(
   );
 }
 
-/** The part of each time that falls on `day`, in minutes from its midnight. */
-export function minuteRangesOn(
-  day: Date,
-  times: { start: Date; end: Date }[],
-): Array<[number, number]> {
+/**
+ * The part of each time that falls on `day`, in minutes from its midnight.
+ * Times that overlap, which are in different calendars, get a lane each.
+ */
+export function busyBlocksOn(day: Date, times: BusyTime[]) {
   const toMinutes = (time: Date) =>
     Math.min(
       Math.max((time.getTime() - day.getTime()) / 60_000, 0),
       DURATION_CAP_MINUTES,
     );
-  return times
-    .map(({ start, end }): [number, number] => [
-      toMinutes(start),
-      toMinutes(end),
-    ])
-    .filter(([start, end]) => start < end);
+  const ranges = times
+    .map(({ start, end, calendar }) => ({
+      start: toMinutes(start),
+      end: toMinutes(end),
+      calendar,
+    }))
+    .filter(({ start, end }) => start < end)
+    .toSorted((a, b) => a.start - b.start);
+
+  // Each group holds times that overlap, directly or through one another.
+  const groups: { end: number; laneEnds: number[] }[] = [];
+  return ranges
+    .map((range) => {
+      let group = groups.at(-1);
+      if (!group || range.start >= group.end) {
+        group = { end: range.end, laneEnds: [] };
+        groups.push(group);
+      }
+      group.end = Math.max(group.end, range.end);
+      const free = group.laneEnds.findIndex((end) => end <= range.start);
+      const lane = free === -1 ? group.laneEnds.length : free;
+      group.laneEnds[lane] = range.end;
+      return { ...range, lane, group };
+    })
+    .map(({ group, ...block }) => ({ ...block, lanes: group.laneEnds.length }));
 }
 
 /**

@@ -209,7 +209,11 @@ export function createOutlookCalendar({
           listEvents({ calendarId, start, end }).pipe(
             Effect.flatMap((events) =>
               Effect.try({
-                try: () => toBusyTimes({ events, start, end, timeZone }),
+                try: () =>
+                  toBusyTimes({ events, start, end, timeZone }).map((time) => ({
+                    ...time,
+                    calendarId,
+                  })),
                 catch: toOutlookCalendarError,
               }),
             ),

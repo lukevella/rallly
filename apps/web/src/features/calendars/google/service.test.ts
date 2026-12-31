@@ -123,7 +123,9 @@ describe("listBusyTimes", () => {
         }),
       ),
     ).resolves.toEqual({
-      busyTimes: [{ start: event.start, end: event.end }],
+      busyTimes: [
+        { calendarId: "calendar-0", start: event.start, end: event.end },
+      ],
       requestErrors: [
         expect.objectContaining({
           reason: "unreachable",

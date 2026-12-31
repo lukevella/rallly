@@ -213,7 +213,7 @@ export function toBusyTimes({
   start: Date;
   end: Date;
   timeZone: string;
-}): BusyTime[] {
+}): Pick<BusyTime, "start" | "end">[] {
   return events
     .filter(
       ({ isCancelled, showAs }) =>
