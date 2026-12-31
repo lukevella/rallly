@@ -352,37 +352,50 @@ export type SpaceContentIds = {
   sheetIds: string[];
 };
 
-/** Everything the user created in the space that hasn't been deleted. */
-const findOwnedContentIds = Effect.fnUntraced(function* ({
+/**
+ * Everything the user has in the space that hasn't been deleted. The rows stay
+ * locked until the transaction ends, so none can be reassigned after it was
+ * listed, and one that is being reassigned is waited for and left out. Polls
+ * before events, the order reassigning takes them in.
+ */
+const lockOwnedContent = Effect.fnUntraced(function* ({
   spaceId,
   userId,
 }: {
   spaceId: string;
   userId: string;
 }) {
-  const polls = yield* txQuery((tx) =>
-    tx.poll.findMany({
-      where: { spaceId, userId, deleted: false },
-      select: { id: true },
-    }),
+  const polls = yield* txQuery(
+    (tx) => tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM polls
+      WHERE space_id = ${spaceId} AND user_id = ${userId} AND NOT deleted
+      ORDER BY id
+      FOR NO KEY UPDATE
+    `,
   );
-  const events = yield* txQuery((tx) =>
-    tx.scheduledEvent.findMany({
-      where: { spaceId, userId, deletedAt: null },
-      select: { id: true },
-    }),
+  const events = yield* txQuery(
+    (tx) => tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM scheduled_events
+      WHERE space_id = ${spaceId} AND user_id = ${userId} AND deleted_at IS NULL
+      ORDER BY id
+      FOR NO KEY UPDATE
+    `,
   );
-  const eventTypes = yield* txQuery((tx) =>
-    tx.eventType.findMany({
-      where: { spaceId, hostId: userId, deleted: false },
-      select: { id: true },
-    }),
+  const eventTypes = yield* txQuery(
+    (tx) => tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM event_types
+      WHERE space_id = ${spaceId} AND host_id = ${userId} AND NOT deleted
+      ORDER BY id
+      FOR NO KEY UPDATE
+    `,
   );
-  const sheets = yield* txQuery((tx) =>
-    tx.sheet.findMany({
-      where: { spaceId, hostId: userId, deleted: false },
-      select: { id: true },
-    }),
+  const sheets = yield* txQuery(
+    (tx) => tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM sheets
+      WHERE space_id = ${spaceId} AND host_id = ${userId} AND NOT deleted
+      ORDER BY id
+      FOR NO KEY UPDATE
+    `,
   );
 
   return {
@@ -390,7 +403,7 @@ const findOwnedContentIds = Effect.fnUntraced(function* ({
     eventIds: events.map(({ id }) => id),
     eventTypeIds: eventTypes.map(({ id }) => id),
     sheetIds: sheets.map(({ id }) => id),
-  };
+  } satisfies SpaceContentIds;
 });
 
 /**
@@ -716,7 +729,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
         }),
       );
 
-      let contentIds = yield* findOwnedContentIds({
+      let contentIds = yield* lockOwnedContent({
         spaceId,
         userId,
       });

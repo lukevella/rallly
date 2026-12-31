@@ -16,11 +16,9 @@ import {
   UserPlusIcon,
 } from "lucide-react";
 import { useSpace } from "@/features/space/client";
-import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
-import {
-  AssignLabel,
-  useAssignees,
-} from "@/features/space/member/components/assign-member-dialog";
+import { useAssignees } from "@/features/space/member/client";
+import { AssignLabel } from "@/features/space/member/components/assign-member-dialog";
+import type { Assignee } from "@/features/space/member/types";
 import { Trans, useTranslation } from "@/i18n/client";
 import type { EventTypeDTO } from "../types";
 import { AssignEventTypeDialog } from "./assign-event-type-dialog";

@@ -24,12 +24,10 @@ import { toast } from "@rallly/ui/sonner";
 import { isNavigationError } from "next-safe-action";
 import React from "react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
-import { useIsFree } from "@/features/billing/client";
-import type { MemberDTO } from "@/features/space/member/types";
+import { useAssignees } from "@/features/space/member/client";
+import type { Assignee } from "@/features/space/member/types";
 import { useAuthedUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
-
-export type Assignee = Pick<MemberDTO, "userId" | "name" | "image" | "isOwner">;
 
 function AssigneeLabel({ name, image }: Assignee) {
   return (
@@ -44,23 +42,6 @@ function AssigneeLabel({ name, image }: Assignee) {
 type AssignResult =
   | { ok: true }
   | { ok: false; reason: "ownerChanged" | "memberUnavailable" };
-
-/** The members who can take over something from its current owner, if any. */
-export function useAssignees({
-  members,
-  currentUserId,
-}: {
-  members: Assignee[];
-  currentUserId: string | null;
-}) {
-  const isFree = useIsFree();
-  return members.filter(
-    (member) =>
-      member.userId !== currentUserId &&
-      // Only the owner's membership is effective in a free space
-      (!isFree || member.isOwner),
-  );
-}
 
 /** The action's name, on the menu items and the dialog's button. */
 export function AssignLabel({ isAssigned }: { isAssigned: boolean }) {

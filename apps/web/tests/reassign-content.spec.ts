@@ -252,4 +252,74 @@ test.describe("Reassigning content", () => {
       hostId: nina.id,
     });
   });
+
+  test("removing a member spares what is being reassigned", async ({
+    browser,
+  }) => {
+    const { space, owner, max, nina } = await createSpace({
+      name: "race",
+      shared: true,
+    });
+    const ids = { spaceId: space.id, organizerId: max.id, hostId: max.id };
+    const moving = await createScheduledPoll(ids);
+    const staying = await createScheduledPoll(ids);
+
+    const page = await login(browser, owner.email, "/members");
+    await page
+      .getByRole("listitem")
+      .filter({ hasText: max.email })
+      .getByRole("button", { name: "More options" })
+      .click();
+    await page.getByRole("menuitem", { name: "Remove member" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: /Delete/ }).click();
+
+    // Reassigned, but not committed until the removal waits for it
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.poll.update({
+          where: { id: moving.poll.id },
+          data: { userId: nina.id },
+        });
+        await tx.scheduledEvent.update({
+          where: { id: moving.event.id },
+          data: { userId: nina.id },
+        });
+        await dialog.getByRole("button", { name: "Remove member" }).click();
+        await expect
+          .poll(async () => {
+            const [{ count }] = await prisma.$queryRaw<{ count: number }[]>`
+              SELECT count(*)::int AS count FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock'
+            `;
+            return count;
+          })
+          .toBeGreaterThan(0);
+      },
+      { timeout: 20_000 },
+    );
+    await expect(page.getByText("Member removed successfully")).toBeVisible();
+
+    expect(await getOwners(moving)).toEqual({
+      organizerId: nina.id,
+      hostId: nina.id,
+    });
+    const getState = async ({ poll, event }: typeof moving) => {
+      const [{ deleted }, { status, deletedAt }] = await Promise.all([
+        prisma.poll.findUniqueOrThrow({ where: { id: poll.id } }),
+        prisma.scheduledEvent.findUniqueOrThrow({ where: { id: event.id } }),
+      ]);
+      return { deleted, status, isEventDeleted: deletedAt !== null };
+    };
+    expect(await getState(moving)).toEqual({
+      deleted: false,
+      status: "confirmed",
+      isEventDeleted: false,
+    });
+    expect(await getState(staying)).toEqual({
+      deleted: true,
+      status: "canceled",
+      isEventDeleted: true,
+    });
+  });
 });

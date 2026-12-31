@@ -34,11 +34,9 @@ import { CopyLinkButton } from "@/components/copy-link-button";
 import { AddToCalendarMenuItems } from "@/features/calendars/components/add-to-calendar-menu-items";
 import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
 import { useSpace } from "@/features/space/client";
-import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
-import {
-  AssignLabel,
-  useAssignees,
-} from "@/features/space/member/components/assign-member-dialog";
+import { useAssignees } from "@/features/space/member/client";
+import { AssignLabel } from "@/features/space/member/components/assign-member-dialog";
+import type { Assignee } from "@/features/space/member/types";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useFeatureFlag } from "@/lib/feature-flags/client";
 import { useSafeAction } from "@/lib/safe-action/client";

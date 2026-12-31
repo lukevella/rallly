@@ -11,7 +11,7 @@ import { PollAdminMenu } from "@/features/poll/components/poll-admin-menu";
 import { MutedPollMetadata } from "@/features/poll/components/poll-notifications";
 import { PollStatusLabel } from "@/features/poll/components/poll-status-label";
 import type { loadManagedPoll } from "@/features/poll/loaders";
-import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
+import type { Assignee } from "@/features/space/member/types";
 import { PollBreadcrumb } from "./poll-breadcrumb";
 import { PollMetadata } from "./poll-metadata";
 import { ViewInvitePageButton } from "./poll-status-card";

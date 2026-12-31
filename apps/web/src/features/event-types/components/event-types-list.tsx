@@ -16,8 +16,8 @@ import {
 } from "@/components/empty-state";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { RandomGradientBar } from "@/components/random-gradient-bar";
-import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
 import { UnassignedAvatar } from "@/features/space/member/components/unassigned-avatar";
+import type { Assignee } from "@/features/space/member/types";
 import { Trans } from "@/i18n/client";
 import { Duration } from "@/lib/datetime/duration";
 import type { EventTypeDTO } from "../types";

@@ -13,7 +13,7 @@ import { UserXIcon } from "lucide-react";
 import { AssignPollDialog } from "@/features/poll/components/assign-poll-dialog";
 import type { PollStatus } from "@/features/poll/schema";
 import { useSpace } from "@/features/space/client";
-import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
+import type { Assignee } from "@/features/space/member/types";
 import { Trans } from "@/i18n/client";
 import { alertBleedClassName } from "./poll-section";
 
