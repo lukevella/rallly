@@ -909,6 +909,44 @@ describe("getOptionChanges", () => {
     ).toEqual({ optionsToDelete: [], optionsToAdd: [] });
   });
 
+  describe("with identical stored options", () => {
+    const slot = (hour: string, nextHour: string) =>
+      ({
+        type: "timeSlot",
+        start: `2027-03-01T${hour}:00:00`,
+        end: `2027-03-01T${nextHour}:00:00`,
+      }) as const;
+    const changes = (formOptions: ReturnType<typeof slot>[]) =>
+      getOptionChanges({
+        storedOptions: [storedOptions[0], { ...storedOptions[0], id: "copy" }],
+        formOptions,
+        entryZone: "Europe/London",
+        floating: false,
+      });
+    const stored = slot("09", "10");
+
+    it("keeps both while the form has both", () => {
+      expect(changes([stored, stored])).toEqual({
+        optionsToDelete: [],
+        optionsToAdd: [],
+      });
+    });
+
+    it("deletes the later one when the form has one left", () => {
+      expect(changes([stored])).toEqual({
+        optionsToDelete: ["copy"],
+        optionsToAdd: [],
+      });
+    });
+
+    it("replaces one when the form moved it", () => {
+      expect(changes([slot("14", "15"), stored])).toEqual({
+        optionsToDelete: ["copy"],
+        optionsToAdd: ["2027-03-01T14:00:00/2027-03-01T15:00:00"],
+      });
+    });
+  });
+
   it("re-stores every option of a floating poll given a zone", () => {
     expect(
       getOptionChanges({

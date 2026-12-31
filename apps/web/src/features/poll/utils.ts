@@ -621,6 +621,9 @@ function encodeStoredOption(
  * changed by conversion keeps every option. A floating poll's wall times
  * carry no zone: giving it one reinterprets them, so every option is
  * stored again.
+ *
+ * Stored options can be identical. Each form option keeps one of them, the
+ * earliest in `storedOptions`, and the rest are deleted.
  */
 export function getOptionChanges({
   storedOptions,
@@ -651,9 +654,19 @@ export function getOptionChanges({
     encoded: encodeStoredOption(option, storedZone, pollTimeZone),
   }));
 
+  const unmatched = [...encodedOptions];
+  const isKept = (encoded: string) => {
+    const index = unmatched.indexOf(encoded);
+    if (index === -1) {
+      return false;
+    }
+    unmatched.splice(index, 1);
+    return true;
+  };
+
   return {
     optionsToDelete: encodedStored
-      .filter(({ encoded }) => !encodedOptions.includes(encoded))
+      .filter(({ encoded }) => !isKept(encoded))
       .map(({ id }) => id),
     optionsToAdd: encodedOptions.filter(
       (encoded) => !encodedStored.some((stored) => stored.encoded === encoded),

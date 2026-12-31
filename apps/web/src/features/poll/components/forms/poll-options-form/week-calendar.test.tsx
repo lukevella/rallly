@@ -8,7 +8,7 @@ import {
   vi,
 } from "vitest";
 import { act, fireEvent, render, screen, within } from "@/test/test-utils";
-import type { DateTimePickerProps } from "./types";
+import type { DateTimePickerProps, TimeOption } from "./types";
 import WeekCalendar from "./week-calendar";
 
 const props: DateTimePickerProps = {
@@ -369,21 +369,19 @@ describe("WeekCalendar clock", () => {
   });
 
   describe("resizing an option that has started", () => {
-    const resize = (edge: "start" | "end", from: number, to: number) => {
+    const evening: TimeOption = {
+      type: "timeSlot",
+      start: "2026-12-16T16:00:00",
+      end: "2026-12-16T19:00:00",
+    };
+    const resize = (
+      edge: "start" | "end",
+      from: number,
+      to: number,
+      options = [evening],
+    ) => {
       const onChange = vi.fn();
-      render(
-        <WeekCalendar
-          {...props}
-          options={[
-            {
-              type: "timeSlot",
-              start: "2026-12-16T16:00:00",
-              end: "2026-12-16T19:00:00",
-            },
-          ]}
-          onChange={onChange}
-        />,
-      );
+      render(<WeekCalendar {...props} options={options} onChange={onChange} />);
       const handle = column("2026-12-16").querySelector(
         `[data-slot="event-calendar-resize-handle"][data-edge="${edge}"]`,
       );
@@ -410,6 +408,13 @@ describe("WeekCalendar clock", () => {
           start: "2026-12-16T16:00:00",
           end: "2026-12-16T20:00:00",
         }),
+      ]);
+    });
+
+    it("changes one of two identical options", () => {
+      expect(resize("end", 19, 20, [evening, evening])).toHaveBeenCalledWith([
+        { ...evening, end: "2026-12-16T20:00:00" },
+        evening,
       ]);
     });
 

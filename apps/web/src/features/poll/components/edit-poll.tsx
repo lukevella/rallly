@@ -37,6 +37,7 @@ import {
   filterParticipantsByVote,
   getOptionChanges,
   getStoredOptionDate,
+  rankOptionsByPopularity,
 } from "@/features/poll/utils";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -104,11 +105,13 @@ function getDefaultValues({
  */
 function getDateChanges({
   poll,
+  participants,
   data,
   fallbackTimeZone,
   initialTimeZone,
 }: {
   poll: PollDetails;
+  participants: ReturnType<typeof useParticipants>["participants"];
   data: PollOptionsData;
   fallbackTimeZone: string;
   /** The entry zone the form started with. */
@@ -127,7 +130,11 @@ function getDateChanges({
     : { timeZone: null, displayTimeZone: null };
 
   const { optionsToDelete, optionsToAdd } = getOptionChanges({
-    storedOptions: poll.options,
+    // Of identical options, keep the ones with the most votes.
+    storedOptions: rankOptionsByPopularity({
+      options: poll.options,
+      participants,
+    }),
     formOptions: data.options,
     entryZone: timeZone,
     floating: poll.floating,
@@ -229,6 +236,7 @@ export function EditPoll({
 
     const dateChanges = getDateChanges({
       poll,
+      participants,
       data,
       fallbackTimeZone: organizerTimeZone,
       initialTimeZone: defaultValues.timeZone,
