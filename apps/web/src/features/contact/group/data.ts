@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Prisma } from "@rallly/database";
 import { prisma } from "@rallly/database";
 import type { ContactScope } from "../types";
 import { contactScopeWhere } from "../utils";
@@ -108,4 +109,69 @@ export async function getContactGroupMembers({
     },
   });
   return group?.members.map(({ contact }) => contact) ?? null;
+}
+
+const contactGroupDetailSelect = (scope: ContactScope) =>
+  ({
+    id: true,
+    name: true,
+    createdAt: true,
+    updatedAt: true,
+    _count: {
+      select: { members: { where: { contact: contactScopeWhere(scope) } } },
+    },
+  }) satisfies Prisma.ContactGroupSelect;
+
+/**
+ * Groups in a stable order, one page at a time. Like contacts, they are
+ * deleted for good, so the page starts after the cursor's id rather than at
+ * its row.
+ */
+export async function listContactGroupsAfter({
+  scope,
+  cursor,
+  limit,
+}: {
+  scope: ContactScope;
+  /** The last id of the page before. */
+  cursor?: string;
+  limit: number;
+}) {
+  // One extra row tells whether there is a next page.
+  const rows = await prisma.contactGroup.findMany({
+    where: {
+      ...contactScopeWhere(scope),
+      ...(cursor ? { id: { gt: cursor } } : {}),
+    },
+    select: contactGroupDetailSelect(scope),
+    orderBy: { id: "asc" },
+    take: limit + 1,
+  });
+  const page = rows.slice(0, limit);
+
+  return {
+    groups: page.map(({ _count, ...group }) => ({
+      ...group,
+      contactCount: _count.members,
+    })),
+    nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
+  };
+}
+
+export async function getContactGroup({
+  scope,
+  id,
+}: {
+  scope: ContactScope;
+  id: string;
+}) {
+  const row = await prisma.contactGroup.findFirst({
+    where: { id, ...contactScopeWhere(scope) },
+    select: contactGroupDetailSelect(scope),
+  });
+  if (!row) {
+    return null;
+  }
+  const { _count, ...group } = row;
+  return { ...group, contactCount: _count.members };
 }

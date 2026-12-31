@@ -1,5 +1,7 @@
 import * as z from "zod";
 import { pollConferencingSchema } from "@/features/conferencing/schema";
+import { CONTACT_GROUP_MAX_CONTACTS } from "@/features/contact/group/constants";
+import { contactGroupNameSchema } from "@/features/contact/group/schema";
 import {
   contactEmailSchema,
   contactNameSchema,
@@ -1070,3 +1072,89 @@ export const deleteContactSuccessResponseSchema = z
     }),
   })
   .meta({ id: "DeleteContactResponse" });
+
+const contactGroupInputSchema = z.strictObject({
+  name: contactGroupNameSchema.meta({
+    description:
+      "The group's name. Compared case insensitively: two groups cannot have the same name.",
+    example: "Committee",
+  }),
+});
+
+export const createContactGroupInputSchema = contactGroupInputSchema.meta({
+  id: "CreateContactGroupInput",
+});
+
+export const updateContactGroupInputSchema = contactGroupInputSchema.meta({
+  id: "UpdateContactGroupInput",
+});
+
+export const addContactsToGroupInputSchema = z
+  .strictObject({
+    contactIds: z
+      .array(z.string().min(1))
+      .min(1)
+      .max(CONTACT_GROUP_MAX_CONTACTS)
+      .meta({
+        description:
+          "The contacts to add. Those already in the group stay in it.",
+        example: ["cm5h8x2k40003q9l4c1d2e3f4"],
+      }),
+  })
+  .meta({ id: "AddContactsToGroupInput" });
+
+export const contactGroupSchema = z
+  .object({
+    id: z.string().meta({ example: "cm5h8x2k40004q9l4g5h6j7k8" }),
+    name: z.string().meta({ example: "Committee" }),
+    contactCount: z
+      .number()
+      .int()
+      .meta({
+        description: `How many contacts are in the group, at most ${CONTACT_GROUP_MAX_CONTACTS}.`,
+        example: 12,
+      }),
+    createdAt: z.iso.datetime().meta({ example: "2027-01-10T12:00:00.000Z" }),
+    updatedAt: z.iso.datetime().meta({
+      description:
+        "When the group's name last changed. Adding or removing contacts does not change it.",
+      example: "2027-01-10T12:00:00.000Z",
+    }),
+  })
+  .meta({ id: "ContactGroup" });
+
+export const contactGroupResponseSchema = z
+  .object({ data: contactGroupSchema })
+  .meta({ id: "ContactGroupResponse" });
+
+export const listContactGroupsQuerySchema = z.object({
+  cursor: z.string().optional().meta({
+    description:
+      "Cursor for pagination. Pass the `nextCursor` value from the previous response to fetch the next page.",
+    example: "cm5h8x2k40004q9l4g5h6j7k8",
+  }),
+  limit: z.coerce.number().int().min(1).max(100).default(20).meta({
+    description: "Number of groups to return per page (1-100).",
+    example: 20,
+  }),
+});
+
+export const listContactGroupsSuccessResponseSchema = z
+  .object({
+    data: z.array(contactGroupSchema),
+    nextCursor: z.string().nullable().meta({
+      description:
+        "Cursor to fetch the next page. `null` when there are no more results.",
+      example: "cm5h8x2k40004q9l4g5h6j7k8",
+    }),
+  })
+  .meta({ id: "ListContactGroupsResponse" });
+
+export const deleteContactGroupSuccessResponseSchema = z
+  .object({
+    data: z.object({
+      id: z.string().meta({ example: "cm5h8x2k40004q9l4g5h6j7k8" }),
+      deleted: z.literal(true).meta({ example: true }),
+    }),
+  })
+  .meta({ id: "DeleteContactGroupResponse" });

@@ -11,6 +11,8 @@ description: "Changes to the API, newest first."
 - Space owners can turn on **Turn off participant emails** under **Settings → Advanced** to stop Rallly's participant emails and send their own. See [Self-managed emails](/api-reference/webhooks/self-managed-emails) for the events to handle. The setting only applies while the space is on Pro.
 - `GET`, `POST /contacts` and `GET`, `PATCH`, `DELETE /contacts/{contactId}` manage the [contacts](/contacts/introduction) in your space. `GET /contacts` is paginated and can be filtered by `email` or `groupId`. Each contact lists the `groups` it is in. When [collaboration](/spaces/collaboration) is off, these endpoints use the space owner's contacts.
 - New error codes: `CONTACT_NOT_FOUND` and `CONTACT_EMAIL_TAKEN`. `CONTACTS_UNAVAILABLE`, which was returned for a short time, no longer exists.
+- `GET`, `POST /contact-groups` and `GET`, `PATCH`, `DELETE /contact-groups/{groupId}` manage [contact groups](/contacts/groups). `POST /contact-groups/{groupId}/contacts` adds up to 100 contacts, all or none, and `DELETE /contact-groups/{groupId}/contacts/{contactId}` takes one out of the group without deleting it. To list the contacts in a group, use `GET /contacts?groupId=`.
+- New error codes: `UNKNOWN_CONTACT`, `CONTACT_GROUP_NOT_FOUND`, `CONTACT_GROUP_NAME_TAKEN` and `CONTACT_GROUP_FULL`.
 </Update>
 
 <Update label="2026-12-23">

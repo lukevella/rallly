@@ -71,6 +71,7 @@ import {
   rateLimit,
 } from "../../middleware/rate-limit";
 import { wideEvent } from "../../middleware/wide-event";
+import { contactGroupRoutes } from "../contact-groups";
 import { contactRoutes } from "../contacts";
 import { createPollRequestExamples } from "../examples";
 import {
@@ -207,7 +208,14 @@ app.use("*", wideEvent({ service: "api-v1" }));
 
 // Every response except the public spec is scoped to an API key, so nothing
 // in between may store it.
-for (const path of ["/polls", "/polls/*", "/contacts", "/contacts/*"]) {
+for (const path of [
+  "/polls",
+  "/polls/*",
+  "/contacts",
+  "/contacts/*",
+  "/contact-groups",
+  "/contact-groups/*",
+]) {
   app.use(path, async (c, next) => {
     await next();
     c.res.headers.set("Cache-Control", "no-store");
@@ -325,7 +333,7 @@ async function buildOpenApiSpec() {
           "",
           "## Lists",
           "",
-          "List endpoints return the items in `data`. `GET /polls` and `GET /contacts` are paginated: they return a `nextCursor` beside `data`; pass it as the `cursor` query parameter to fetch the next page, and it is `null` on the last page. `GET /polls/:pollId/participants` and `GET /polls/:pollId/invites` return every item in one response.",
+          "List endpoints return the items in `data`. `GET /polls`, `GET /contacts` and `GET /contact-groups` are paginated: they return a `nextCursor` beside `data`; pass it as the `cursor` query parameter to fetch the next page, and it is `null` on the last page. `GET /polls/:pollId/participants` and `GET /polls/:pollId/invites` return every item in one response.",
           "",
           "## Errors",
           "",
@@ -342,13 +350,15 @@ async function buildOpenApiSpec() {
           "| 400 | `CONFERENCING_CANNOT_HOST` | The organizer's video call account cannot host meetings |",
           "| 400 | `OPTION_NOT_FOUND` | The option is not one of the poll's options |",
           "| 400 | `UNKNOWN_PARTICIPANT` | A participant id in `notifyParticipantIds` is not a participant of the poll |",
+          "| 400 | `UNKNOWN_CONTACT` | An id in `contactIds` is not one of the contacts the API key can use; no contact was added |",
           "| 401 | `UNAUTHORIZED` | The API key is missing, invalid, expired or revoked, or its owner is banned |",
           "| 403 | `SPACE_NOT_PRO` | The space behind the key has no Pro subscription |",
           "| 404 | `NOT_FOUND` | No route matches the method and path |",
           "| 404 | `POLL_NOT_FOUND` | The poll does not exist or belongs to another space |",
           "| 404 | `OPTION_NOT_FOUND` | The option to remove is not one of the poll's options |",
           "| 404 | `PARTICIPANT_NOT_FOUND` | The participant does not exist or belongs to another poll |",
-          "| 404 | `CONTACT_NOT_FOUND` | The contact does not exist, belongs to another space, or belongs to another member while collaboration is off |",
+          "| 404 | `CONTACT_NOT_FOUND` | The contact does not exist, belongs to another space, or belongs to another member while collaboration is off; or, when removing it from a group, is not in the group |",
+          "| 404 | `CONTACT_GROUP_NOT_FOUND` | The contact group does not exist, belongs to another space, or belongs to another member while collaboration is off |",
           "| 409 | `POLL_NOT_OPEN` | The poll is closed, scheduled or canceled, so it takes no new invites |",
           "| 409 | `ALREADY_INVITED` | The address already has a pending invite to the poll |",
           "| 409 | `ALREADY_RESPONDED` | Someone with the address has already responded to the poll |",
@@ -356,6 +366,8 @@ async function buildOpenApiSpec() {
           "| 409 | `NO_OPTIONS_LEFT` | The option is the poll's only one, so it cannot be removed |",
           '| 409 | `TENTATIVE_VOTES_IN_USE` | `allowTentativeVotes` cannot be turned off, because a participant has answered "if need be" |',
           "| 409 | `CONTACT_EMAIL_TAKEN` | Another contact already has the address |",
+          "| 409 | `CONTACT_GROUP_NAME_TAKEN` | Another contact group already has the name |",
+          "| 409 | `CONTACT_GROUP_FULL` | The contacts would take the group past 100 contacts; no contact was added |",
           "| 429 | `RATE_LIMIT_EXCEEDED` | A rate limit window is exhausted |",
           "| 429 | `INVITE_LIMIT_EXCEEDED` | The space owner has sent the most invites allowed in 24 hours |",
           ...(isPollQuotaEnabled
@@ -2173,6 +2185,7 @@ app.delete(
 );
 
 app.route("/", contactRoutes);
+app.route("/", contactGroupRoutes);
 
 export { app };
 

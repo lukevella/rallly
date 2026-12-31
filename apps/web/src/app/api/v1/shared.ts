@@ -71,3 +71,15 @@ export const serviceUnavailableResponse = {
     },
   },
 };
+
+export const errorContent = {
+  "application/json": { schema: resolver(errorResponseSchema) },
+};
+
+/** The refusals any authenticated endpoint can answer with. */
+export const commonResponses = {
+  401: unauthorizedResponse,
+  403: spaceNotProResponse,
+  429: rateLimitExceededResponse,
+  503: serviceUnavailableResponse,
+};

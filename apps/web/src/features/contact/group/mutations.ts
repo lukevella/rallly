@@ -30,6 +30,16 @@ export class ContactGroupNameTakenError extends Data.TaggedError(
   "ContactGroupNameTakenError",
 ) {}
 
+/** Some of the ids are not contacts the member sees. */
+export class UnknownContactError extends Data.TaggedError(
+  "UnknownContactError",
+) {}
+
+/** The group is the member's, but has no contact with this id. */
+export class ContactNotInGroupError extends Data.TaggedError(
+  "ContactNotInGroupError",
+) {}
+
 /**
  * Runs a write to a member's contacts and groups in a transaction that holds
  * the space's lock. The scope is resolved under the lock, so turning
@@ -277,6 +287,59 @@ export const removeContactsFromGroup = Effect.fn(
     ),
   );
   return { count };
+});
+
+/**
+ * Puts exactly these contacts in a group, or none of them. Unlike a selection,
+ * which leaves out contacts deleted since the list was read, an id that isn't
+ * a contact in the scope fails with `UnknownContactError`. Those who were in
+ * the group already stay in it.
+ */
+export const addContactsToGroupById = Effect.fn(
+  "contact.addContactsToGroupById",
+)(function* ({
+  groupId,
+  contactIds,
+  ...member
+}: ContactMember & { groupId: string; contactIds: string[] }) {
+  const ids = [...new Set(contactIds)];
+  yield* withContactScope(member, (scope) =>
+    Effect.gen(function* () {
+      yield* requireContactGroup({ scope, groupId });
+      const found = yield* txQuery((tx) =>
+        tx.contact.count({
+          where: { ...contactScopeWhere(scope), id: { in: ids } },
+        }),
+      );
+      if (found < ids.length) {
+        return yield* new UnknownContactError();
+      }
+      yield* joinContactGroup({ groupId, contactIds: ids });
+    }),
+  );
+});
+
+/** Takes one contact out of a group. They stay a contact. */
+export const removeContactFromGroup = Effect.fn(
+  "contact.removeContactFromGroup",
+)(function* ({
+  groupId,
+  contactId,
+  ...member
+}: ContactMember & { groupId: string; contactId: string }) {
+  yield* withContactScope(member, (scope) =>
+    Effect.gen(function* () {
+      yield* requireContactGroup({ scope, groupId });
+      const { count } = yield* txQuery((tx) =>
+        tx.contactGroupMember.deleteMany({
+          where: { groupId, contactId, contact: contactScopeWhere(scope) },
+        }),
+      );
+      if (count === 0) {
+        return yield* new ContactNotInGroupError();
+      }
+    }),
+  );
 });
 
 /** Takes whoever has an address out of a group. They stay a contact. */
