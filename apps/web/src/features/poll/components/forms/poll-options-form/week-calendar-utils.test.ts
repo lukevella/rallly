@@ -76,6 +76,16 @@ describe.each([
     expect(event.start).toEqual(d("2026-11-01T00:00:00"));
     expect(event.end).toEqual(d("2026-11-02T00:00:00"));
   });
+
+  it("gives identical options different ids", () => {
+    const option = {
+      type: "timeSlot",
+      start: "2026-12-24T23:00:00",
+      end: "2026-12-25T00:00:00",
+    } as const;
+    const ids = optionsToEvents([option, option, option]).map(({ id }) => id);
+    expect(new Set(ids).size).toBe(3);
+  });
 });
 
 describe("instantToFloating / floatingToInstant", () => {

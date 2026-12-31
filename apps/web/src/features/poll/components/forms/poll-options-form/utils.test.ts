@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { isPickingAllDay, resolvePickedTime, toPollTimeZones } from "./utils";
+import type { TimeOption } from "./types";
+import {
+  getNextTimeOption,
+  isPickingAllDay,
+  resolvePickedTime,
+  toPollTimeZones,
+} from "./utils";
 
 describe("resolvePickedTime", () => {
   const originalTimeZone = process.env.TZ;
@@ -175,5 +181,54 @@ describe("isPickingAllDay", () => {
         duration: 0,
       }),
     ).toBe(false);
+  });
+});
+
+describe("getNextTimeOption", () => {
+  const slot = (start: string, end: string): TimeOption => ({
+    type: "timeSlot",
+    start,
+    end,
+  });
+  const next = (options: TimeOption[], duration = 60) =>
+    getNextTimeOption({
+      options,
+      lastOption: options[options.length - 1],
+      duration,
+    });
+  const morning = slot("2026-12-24T09:00:00", "2026-12-24T10:00:00");
+  const late = slot("2026-12-24T23:00:00", "2026-12-25T00:00:00");
+  const midday = slot("2026-12-24T12:00:00", "2026-12-24T13:00:00");
+
+  it("starts where the last option ends", () => {
+    expect(next([morning])).toEqual(
+      slot("2026-12-24T10:00:00", "2026-12-24T11:00:00"),
+    );
+  });
+
+  it("skips a slot that is already an option", () => {
+    const early = slot("2026-12-24T08:00:00", "2026-12-24T09:00:00");
+    expect(next([morning, early])).toEqual(
+      slot("2026-12-24T10:00:00", "2026-12-24T11:00:00"),
+    );
+  });
+
+  it("starts again from midday when the last option reaches midnight", () => {
+    expect(next([late])).toEqual(midday);
+    expect(next([midday, late])).toEqual(
+      slot("2026-12-24T13:00:00", "2026-12-24T14:00:00"),
+    );
+  });
+
+  it("fills a day without repeating a slot, then stops", () => {
+    const options = [late];
+    for (let option = next(options); option; option = next(options)) {
+      options.push(option);
+    }
+    expect(options).toHaveLength(24);
+    expect(new Set(options.map(({ start }) => start)).size).toBe(24);
+    expect(options.every(({ start }) => start.startsWith("2026-12-24"))).toBe(
+      true,
+    );
   });
 });

@@ -68,3 +68,27 @@ describe("MonthCalendar delete date", () => {
     expect(onChange).toHaveBeenCalledWith([slot("2026-12-24")]);
   });
 });
+
+describe("MonthCalendar add time option", () => {
+  it("doesn't repeat a slot that ends at midnight", async () => {
+    const lateSlot: DateTimeOption = {
+      type: "timeSlot",
+      start: "2026-12-24T23:00:00",
+      end: "2026-12-25T00:00:00",
+    };
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness options={[lateSlot]} onChange={onChange} />);
+
+    await user.click(screen.getByRole("button", { name: "Add time option" }));
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith([
+      lateSlot,
+      {
+        type: "timeSlot",
+        start: "2026-12-24T12:00:00",
+        end: "2026-12-24T13:00:00",
+      },
+    ]);
+  });
+});

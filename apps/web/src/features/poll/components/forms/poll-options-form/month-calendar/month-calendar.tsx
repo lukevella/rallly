@@ -46,6 +46,7 @@ import {
 import type { DateTimeOption, DateTimePickerProps } from "../types";
 import {
   formatDateWithoutTime,
+  getNextTimeOption,
   isPickingAllDay,
   removeAllOptionsForDay,
 } from "../utils";
@@ -455,30 +456,17 @@ const MonthCalendar: React.FunctionComponent<DateTimePickerProps> = ({
                           <div className="flex items-center space-x-2">
                             <Button
                               onClick={() => {
-                                const lastOption = expectTimeOption(
-                                  optionsForDay[optionsForDay.length - 1]
-                                    .option,
-                                );
-
-                                const startTime =
-                                  lastOption.end.slice(0, 10) ===
-                                  lastOption.start.slice(0, 10)
-                                    ? // if the end time of the previous option is on the same day as the start time, use the end time
-                                      lastOption.end
-                                    : // otherwise use the start time
-                                      lastOption.start;
-
-                                onChange([
-                                  ...options,
-                                  {
-                                    type: "timeSlot",
-                                    start: startTime,
-                                    end: addMinutesToWallTime(
-                                      startTime,
-                                      slotDuration,
-                                    ),
-                                  },
-                                ]);
+                                const newOption = getNextTimeOption({
+                                  options,
+                                  lastOption: expectTimeOption(
+                                    optionsForDay[optionsForDay.length - 1]
+                                      .option,
+                                  ),
+                                  duration: slotDuration,
+                                });
+                                if (newOption) {
+                                  onChange([...options, newOption]);
+                                }
                               }}
                             >
                               <PlusIcon data-icon="inline-start" />

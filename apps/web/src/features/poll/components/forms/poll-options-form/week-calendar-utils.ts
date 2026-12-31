@@ -160,12 +160,20 @@ export function eventId(option: DateTimeOption): string {
 }
 
 export function optionsToEvents(options: DateTimeOption[]): CalendarEvent[] {
+  // Month view can hold identical options, and events need unique ids.
+  const seen = new Map<string, number>();
+  const uniqueId = (option: DateTimeOption) => {
+    const id = eventId(option);
+    const count = seen.get(id) ?? 0;
+    seen.set(id, count + 1);
+    return count === 0 ? id : `${id}#${count}`;
+  };
   return options.map((option) => {
     if (option.type === "date") {
       // An exclusive end at the next floating midnight, never zero-length.
       const start = floatingToDate(`${option.date}T00:00:00`);
       return {
-        id: eventId(option),
+        id: uniqueId(option),
         title: "",
         start,
         end: new Date(start.getTime() + DURATION_CAP_MINUTES * 60_000),
@@ -173,7 +181,7 @@ export function optionsToEvents(options: DateTimeOption[]): CalendarEvent[] {
       };
     }
     return {
-      id: eventId(option),
+      id: uniqueId(option),
       title: "",
       start: floatingToDate(option.start),
       end: floatingToDate(option.end),
@@ -189,16 +197,21 @@ export function slotToTimeOption(start: Date, end: Date): TimeOption {
   };
 }
 
+/** The first option with the slot's times, or -1. */
+export function indexOfSlot(options: DateTimeOption[], slot: TimeOption) {
+  return options.findIndex(
+    (option) =>
+      option.type === "timeSlot" &&
+      option.start === slot.start &&
+      option.end === slot.end,
+  );
+}
+
 export function isDuplicate(
   options: DateTimeOption[],
   candidate: TimeOption,
 ): boolean {
-  return options.some(
-    (option) =>
-      option.type === "timeSlot" &&
-      option.start === candidate.start &&
-      option.end === candidate.end,
-  );
+  return indexOfSlot(options, candidate) !== -1;
 }
 
 export function durationMinutes(start: Date, end: Date): number {

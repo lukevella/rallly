@@ -90,6 +90,34 @@ describe("WeekCalendar past times", () => {
   });
 });
 
+describe("WeekCalendar duplicate options", () => {
+  const slot = (start: string, end: string) =>
+    ({ type: "timeSlot", start, end }) as const;
+
+  it("removes one of two identical options", () => {
+    const duplicate = slot("2026-12-17T10:00:00", "2026-12-17T11:00:00");
+    const other = slot("2026-12-18T10:00:00", "2026-12-18T11:00:00");
+    const onChange = vi.fn();
+    render(
+      <WeekCalendar
+        {...props}
+        options={[duplicate, other, duplicate]}
+        onChange={onChange}
+      />,
+    );
+    const chips = document.querySelectorAll(
+      '[data-slot="event-calendar-event"]',
+    );
+    expect(chips).toHaveLength(3);
+    fireEvent.click(chips[0]);
+    expect(onChange).toHaveBeenCalledOnce();
+    expect(onChange.mock.calls[0][0]).toHaveLength(2);
+    expect(onChange.mock.calls[0][0]).toEqual(
+      expect.arrayContaining([duplicate, other]),
+    );
+  });
+});
+
 describe("WeekCalendar clock", () => {
   const originalTimeZone = process.env.TZ;
 

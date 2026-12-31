@@ -1,6 +1,7 @@
 import { addMinutesToWallTime, wallTimeExists } from "@/lib/datetime/wall-time";
 import { dayjs } from "@/lib/dayjs";
-import type { DateTimeOption } from "./types";
+import type { DateTimeOption, TimeOption } from "./types";
+import { isDuplicate } from "./week-calendar-utils";
 
 /** A poll is all-day when every option is a whole-day date. */
 export const isAllDay = (options: DateTimeOption[]) =>
@@ -56,6 +57,43 @@ export const removeAllOptionsForDay = (
 };
 
 const DAY_MINUTES = 24 * 60;
+
+/**
+ * The slot to add to a day after `lastOption`: the first one from its end that
+ * isn't already an option. When the rest of the day has no room, it starts
+ * again from midday, where a day's first slot goes, and then from midnight.
+ * `null` when the day has no slot left to add.
+ */
+export function getNextTimeOption({
+  options,
+  lastOption,
+  duration,
+}: {
+  options: DateTimeOption[];
+  lastOption: TimeOption;
+  duration: number;
+}): TimeOption | null {
+  const day = lastOption.start.slice(0, 10);
+  // Long slots still get a choice of start times.
+  const step = Math.min(duration, 60);
+  for (const from of [lastOption.end, `${day}T12:00:00`, `${day}T00:00:00`]) {
+    for (
+      let start = from;
+      start.slice(0, 10) === day;
+      start = addMinutesToWallTime(start, step)
+    ) {
+      const candidate: TimeOption = {
+        type: "timeSlot",
+        start,
+        end: addMinutesToWallTime(start, duration),
+      };
+      if (!isDuplicate(options, candidate)) {
+        return candidate;
+      }
+    }
+  }
+  return null;
+}
 
 /** Wall times may be saved without seconds; compare them in one shape. */
 const withSeconds = (wallTime: string) =>

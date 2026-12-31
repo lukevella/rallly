@@ -38,6 +38,7 @@ import {
   FLOATING_TIME_ZONE,
   floatingToDate,
   floatingToInstant,
+  indexOfSlot,
   instantToFloating,
   isDuplicate,
   minuteRangesOn,
@@ -332,17 +333,12 @@ const WeekCalendar: React.FunctionComponent<
   };
 
   const handleEventClick = (occurrence: EventCalendarOccurrence) => {
-    const clicked = slotToTimeOption(occurrence.start, occurrence.end);
-    onChange(
-      options.filter(
-        (option) =>
-          !(
-            option.type === "timeSlot" &&
-            option.start === clicked.start &&
-            option.end === clicked.end
-          ),
-      ),
+    // Identical options are interchangeable, so removing the first is enough.
+    const clicked = indexOfSlot(
+      options,
+      slotToTimeOption(occurrence.start, occurrence.end),
     );
+    onChange(options.filter((_, index) => index !== clicked));
   };
 
   const handleEventUpdate = (
@@ -375,14 +371,9 @@ const WeekCalendar: React.FunctionComponent<
       }
     }
 
+    const updated = indexOfSlot(options, oldOption);
     onChange(
-      options.map((option) =>
-        option.type === "timeSlot" &&
-        option.start === oldOption.start &&
-        option.end === oldOption.end
-          ? newOption
-          : option,
-      ),
+      options.map((option, index) => (index === updated ? newOption : option)),
     );
 
     return true;
