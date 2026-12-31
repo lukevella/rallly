@@ -17,6 +17,7 @@ import {
 } from "@/features/email-queue/service";
 import { sendReviewRequest } from "@/features/review-request/mutations";
 import { sendScheduledEventInviteEmail } from "@/features/scheduled-event/mutations";
+import { sendContentUnassigned } from "@/features/space/member/mutations";
 import { runEffect } from "@/lib/effect/run";
 
 const logger = createLogger("email-queue");
@@ -35,6 +36,7 @@ const queuedEmailLayer = Layer.mergeAll(
       subscription_feedback: sendSubscriptionFeedbackEmail,
       api_poll_quota_warning: sendApiPollQuotaWarning,
       calendar_event_not_removed: sendCalendarEventNotRemoved,
+      content_unassigned: sendContentUnassigned,
     }),
   ),
   SendRateLimiter.layer,

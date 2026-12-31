@@ -46,6 +46,7 @@ import {
   summarizeNotifySelection,
 } from "@/features/poll/utils";
 import { formatEventDateTime } from "@/features/scheduled-event/utils";
+import { lockMembership } from "@/features/space/member/mutations";
 import type { SpaceTier } from "@/features/space/schema";
 import type { AuthorizedSpaceId } from "@/features/space/types";
 import { scheduleWebhookDispatch } from "@/features/webhook/mutations";
@@ -512,6 +513,19 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
         // keeps both locks inside 8 of the transaction's 15 seconds, so the
         // reads and the budget's 2 second fallback always have room.
         yield* txQuery((tx) => tx.$executeRaw`SET LOCAL lock_timeout = '4s'`);
+
+        // The host's calendar entry refers to them. Locked before the poll, as
+        // when they delete their account, so the two can't deadlock.
+        yield* txQuery(
+          (tx) =>
+            tx.$queryRaw`SELECT id FROM users WHERE id = ${host.id} FOR KEY SHARE`,
+        );
+        // The event is theirs, so they can't be leaving the space meanwhile.
+        yield* lockMembership({ spaceId, userId }).pipe(
+          Effect.catchTag("NotSpaceMemberError", () =>
+            Effect.fail(new ScheduleRefused({ reason: "notFound" })),
+          ),
+        );
 
         // The space is locked before the poll, the order a space deletion
         // takes them in, so the two cannot deadlock. Its email setting is

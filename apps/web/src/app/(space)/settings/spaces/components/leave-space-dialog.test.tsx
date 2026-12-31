@@ -30,12 +30,18 @@ describe("LeaveSpaceDialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("says what happens to the member's contacts", () => {
+  it("says what happens to what the member created", () => {
     const { rerender } = render(<LeaveSpaceDialog {...defaultProps} />);
-    expect(screen.getByText(/contacts and groups .* be deleted/)).toBeVisible();
+    expect(
+      screen.getByText(
+        /polls and events .* will stay .* contacts and groups will be deleted/,
+      ),
+    ).toBeVisible();
 
     rerender(<LeaveSpaceDialog {...defaultProps} shared />);
-    expect(screen.getByText(/contacts and groups will stay/)).toBeVisible();
+    expect(
+      screen.getByText(/Everything .* will stay, including contacts/),
+    ).toBeVisible();
   });
 
   it("shows input field for space name confirmation", () => {

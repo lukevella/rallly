@@ -4,6 +4,7 @@ export const QUEUED_EMAIL_KINDS = [
   "subscription_feedback",
   "api_poll_quota_warning",
   "calendar_event_not_removed",
+  "content_unassigned",
 ] as const;
 
 /**

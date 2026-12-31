@@ -11,6 +11,7 @@ import {
   resumeUserSubscriptionRenewals,
 } from "@/features/billing/mutations";
 import { StripeClient } from "@/features/billing/service";
+import { queueContentUnassignedEmails } from "@/features/space/member/mutations";
 import {
   cancelAccountDeletion,
   consumeAccountDeletionCode,
@@ -109,7 +110,13 @@ export const deleteAccountAction = authActionClient
       );
     }
 
-    await runEffect(hardDeleteUser({ userId: ctx.user.id }));
+    await runEffect(
+      hardDeleteUser({ userId: ctx.user.id }).pipe(
+        Effect.flatMap(({ spaceIds }) =>
+          queueContentUnassignedEmails({ spaceIds, actorId: ctx.user.id }),
+        ),
+      ),
+    );
 
     // Personless by design — the person this event is about was just erased.
     trackSystemEvent({ event: "account_deletion_complete" });

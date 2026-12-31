@@ -12,10 +12,12 @@ export const cancelInviteSchema = z.object({
 
 /**
  * What happens to everything the member created in the space: handed to
- * another member (by member id), or deleted.
+ * another member (by member id), left without an owner for an admin to assign,
+ * or deleted.
  */
 export const removedMemberContentSchema = z.union([
   z.object({ reassignTo: z.string() }),
+  z.object({ unassign: z.literal(true) }),
   z.object({ delete: z.literal(true) }),
 ]);
 

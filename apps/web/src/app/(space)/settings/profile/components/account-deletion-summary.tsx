@@ -1,7 +1,7 @@
 import { Alert, AlertDescription } from "@rallly/ui/alert";
 import { Skeleton } from "@rallly/ui/skeleton";
 import { BarChart2Icon, CalendarIcon, InfoIcon } from "lucide-react";
-import { getUserUpcomingEventCount } from "@/features/scheduled-event/data";
+import { getUpcomingEventCountInOwnSpaces } from "@/features/scheduled-event/data";
 import { getAccountDeletionSummary } from "@/features/user/account-deletion/data";
 import { loadUser } from "@/features/user/loaders";
 import { Trans } from "@/i18n/client";
@@ -13,18 +13,20 @@ export async function AccountDeletionSummary() {
   // Composed here rather than inside the user feature so user does not
   // depend on scheduled-event (which depends on conferencing, which gates
   // its loaders on user).
-  const [{ activePollCount, hasActiveSubscription }, upcomingEventCount] =
-    await Promise.all([
-      getAccountDeletionSummary({ userId: user.id }),
-      getUserUpcomingEventCount({
-        userId: user.id,
-        timeZone: user.timeZone ?? "UTC",
-      }),
-    ]);
+  const [
+    { activePollCount, hasActiveSubscription, isInOtherSpaces },
+    upcomingEventCount,
+  ] = await Promise.all([
+    getAccountDeletionSummary({ userId: user.id }),
+    getUpcomingEventCountInOwnSpaces({
+      userId: user.id,
+      timeZone: user.timeZone ?? "UTC",
+    }),
+  ]);
 
   const hasResources = activePollCount > 0 || upcomingEventCount > 0;
 
-  if (!hasResources && !hasActiveSubscription) {
+  if (!hasResources && !hasActiveSubscription && !isInOtherSpaces) {
     return null;
   }
 
@@ -53,6 +55,14 @@ export async function AccountDeletionSummary() {
             </li>
           ) : null}
         </ul>
+      ) : null}
+      {isInOtherSpaces ? (
+        <p>
+          <Trans
+            i18nKey="deleteAccountOtherSpaces"
+            defaults="Polls and events you created in other people's spaces will stay there for an admin to assign to someone else."
+          />
+        </p>
       ) : null}
       {hasActiveSubscription ? (
         <Alert>
