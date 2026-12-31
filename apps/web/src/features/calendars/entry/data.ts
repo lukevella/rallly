@@ -13,6 +13,7 @@ const destinationSelect = {
   providerData: true,
   calendarConnection: {
     select: {
+      id: true,
       userId: true,
       provider: true,
       providerAccountId: true,
@@ -54,6 +55,7 @@ export async function getCalendarDestination({
   }
   const connection = calendar.calendarConnection;
   return {
+    connectionId: connection.id,
     provider: connection.provider,
     providerAccountId: connection.providerAccountId,
     providerCalendarId: calendar.providerCalendarId,
