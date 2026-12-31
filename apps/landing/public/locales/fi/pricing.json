@@ -11,6 +11,8 @@
   "canUseFree": "Voinko käyttää Ralllya ilmaiseksi?",
   "canUseFreeAnswer3": "Kyllä. Ilmainen tilaus ei ole kokeiluversio. Voit luoda niin monta kyselyä kuin haluat, kutsua niin monta osallistujaa kuin haluat ja käyttää sitä niin kauan kuin haluat maksamatta tai lisäämättä korttia. Maksulliset tilaukset tuovat lisäominaisuuksia, kuten kyselyiden säilyttämisen rajattomasti ja oman ilmeen, mutta sinulta ei koskaan pyydetä maksua perustoimintojen käytön jatkamisesta.",
   "canUseFreeAnswerOpenPollLimit": "Kyllä. Ilmainen tilaus ei ole kokeilu. Voit luoda niin monta kyselyä kuin haluat, jopa {count} voi olla avoinna samanaikaisesti, kutsua niin monta osallistujaa kuin haluat ja käyttää palvelua niin kauan kuin haluat ilman maksua tai kortin lisäämistä. Maksulliset tilaukset tuovat lisäominaisuuksia, kuten rajattoman määrän avoimia kyselyjä, kyselyjen säilyttämisen toistaiseksi ja oman ilmeen, mutta perustoimintojen käytöstä ei koskaan vaadita maksua.",
+  "compareContacts": "Yhteystiedot",
+  "compareContactsDescription": "Tallenna ihmiset, joiden kanssa sovit tapaamisia, ja kutsu kokonaisia ryhmiä",
   "compareEmailInvitesTotal": "Yhteensä {count, number}",
   "compareFeature": "Ominaisuus",
   "compareOpenPolls": "Avoimet kyselyt",

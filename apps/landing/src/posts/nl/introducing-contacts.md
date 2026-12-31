@@ -33,11 +33,11 @@ Rallly voegt nooit uit zichzelf iemand aan je contacten toe. De enige mensen die
 
 ## Contacten delen met je team
 
-Contacten horen bij je Ruimte, zodat iedereen in de Ruimte dezelfde lijst kan gebruiken en bewerken. Als je Ruimte meer dan één lid heeft, moet [samenwerking](https://support.rallly.co/spaces/collaboration) zijn ingeschakeld om contacten te gebruiken. Dit maakt deel uit van Rallly Pro.
+Als je Ruimte meer dan één lid heeft, zijn je contacten en groepen privé voor jou. Schakel [samenwerking](https://support.rallly.co/spaces/collaboration) in. Dit is onderdeel van Rallly Pro en zorgt ervoor dat iedereen in de Ruimte dezelfde lijst kan gebruiken en bewerken.
 
 ## Beschikbaar voor elk abonnement
 
-Als jij de enige bent in je Ruimte, zijn contacten en groepen gratis. E-mailuitnodigingen versturen werkt zoals voorheen. De eerste 10 zijn gratis en [Rallly Pro](/pricing) bevat onbeperkte e-mailuitnodigingen, met een maximum van 100 per dag.
+Contacten en groepen zijn gratis. E-mailuitnodigingen versturen werkt zoals voorheen. De eerste 10 zijn gratis en [Rallly Pro](/pricing) bevat onbeperkte e-mailuitnodigingen, met een maximum van 100 per dag.
 
 ## Meer informatie
 

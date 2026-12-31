@@ -33,11 +33,11 @@ Rallly fügt niemals selbstständig jemanden zu deinen Kontakten hinzu. Dort bef
 
 ## Kontakte mit deinem Team teilen
 
-Kontakte gehören zu deiner Gruppe, sodass alle Mitglieder dieselbe Liste verwenden und bearbeiten können. Wenn deine Gruppe mehr als ein Mitglied hat, muss [Zusammenarbeit](https://support.rallly.co/spaces/collaboration) aktiviert sein, damit du Kontakte verwenden kannst. Diese Funktion ist Teil von Rallly Pro.
+Wenn deine Gruppe mehr als ein Mitglied hat, sind deine Kontakte und Kontaktgruppen nur für dich sichtbar. Aktiviere [Zusammenarbeit](https://support.rallly.co/spaces/collaboration), das Teil von Rallly Pro ist, damit alle Mitglieder der Gruppe dieselbe Liste verwenden und bearbeiten können.
 
 ## In jedem Tarif verfügbar
 
-Wenn du allein in deiner Gruppe bist, sind Kontakte und Kontaktgruppen kostenlos. E-Mail-Einladungen funktionieren wie bisher. Die ersten 10 sind kostenlos, und [Rallly Pro](/pricing) umfasst unbegrenzt viele E-Mail-Einladungen, bis zu 100 pro Tag.
+Kontakte und Kontaktgruppen sind kostenlos. E-Mail-Einladungen funktionieren wie bisher. Die ersten 10 sind kostenlos, und [Rallly Pro](/pricing) umfasst unbegrenzt viele E-Mail-Einladungen, bis zu 100 pro Tag.
 
 ## Mehr erfahren
 

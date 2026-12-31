@@ -33,11 +33,11 @@ Rallly ei koskaan lisää ketään yhteystietoihisi itsestään. Siellä ovat va
 
 ## Yhteystietojen jakaminen tiimin kanssa
 
-Yhteystiedot kuuluvat Tilaasi, joten kaikki sen jäsenet voivat käyttää ja muokata samaa luetteloa. Jos Tilassasi on enemmän kuin yksi jäsen, [yhteistyö](https://support.rallly.co/spaces/collaboration) on otettava käyttöön, jotta voit käyttää niitä. Yhteistyö sisältyy Rallly Prohon.
+Jos Tilassasi on enemmän kuin yksi jäsen, yhteystietosi ja ryhmäsi ovat yksityisiä ja vain sinun käytettävissäsi. Ota käyttöön [yhteistyö](https://support.rallly.co/spaces/collaboration), joka kuuluu Rallly Prohon, niin kaikki Tilan jäsenet voivat käyttää ja muokata samaa luetteloa.
 
 ## Saatavilla kaikissa tilauksissa
 
-Jos olet Tilasi ainoa jäsen, yhteystiedot ja ryhmät ovat maksuttomia. Sähköpostikutsujen lähettäminen toimii kuten ennenkin. Ensimmäiset 10 kutsua ovat maksuttomia, ja [Rallly Pro](/pricing) sisältää rajattomasti sähköpostikutsuja, enintään 100 päivässä.
+Yhteystiedot ja ryhmät ovat maksuttomia. Sähköpostikutsujen lähettäminen toimii kuten ennenkin. Ensimmäiset 10 kutsua ovat maksuttomia, ja [Rallly Pro](/pricing) sisältää rajattomasti sähköpostikutsuja, enintään 100 päivässä.
 
 ## Lue lisää
 
@@ -45,7 +45,7 @@ Ohjeissa kerrotaan kaikesta tarkemmin:
 
 - [Tietoja yhteystiedoista](https://support.rallly.co/contacts/introduction)
 - [Yhteystietojen lisääminen ja muokkaaminen](https://support.rallly.co/contacts/add)
-- [Ryhmien käyttäminen](https://support.rallly.co/contacts/groups)
+- [Ryhmät](https://support.rallly.co/contacts/groups)
 - [Osallistujien kutsuminen](https://support.rallly.co/polls/invite)
 
 Jos jotain puuttuu tai jokin ei toimi odottamallasi tavalla, kerro siitä osoitteessa [feedback@rallly.co](mailto:feedback@rallly.co).

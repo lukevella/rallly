@@ -11,6 +11,8 @@
   "canUseFree": "Használhatom a Rallly-t ingyen?",
   "canUseFreeAnswer3": "Igen. Az ingyenes csomag nem próbaverzió. Annyi szavazást hozhat létre, amennyit szeretne, annyi résztvevőt hívhat meg, amennyit csak akar, és addig használhatja, ameddig kedve tartja, fizetés és bankkártya megadása nélkül. A fizetős csomagok további funkciókat adnak, például a szavazások korlátlan megőrzését és az egyedi arculatot, de soha nem kérjük, hogy fizessen az alapfunkciók további használatáért.",
   "canUseFreeAnswerOpenPollLimit": "Igen. Az ingyenes csomag nem próbaverzió. Annyi szavazást hozhat létre, amennyit csak szeretne, egyszerre legfeljebb {count} lehet nyitva, és annyi résztvevőt hívhat meg, amennyit csak szeretne. Addig használhatja, ameddig csak szeretné, fizetés és bankkártya megadása nélkül. A fizetős csomagok további funkciókat kínálnak, például korlátlan számú nyitott szavazást, a szavazások korlátlan ideig való megőrzését és egyedi arculatot, de az alapfunkciók használatáért soha nem kell fizetnie.",
+  "compareContacts": "Névjegyek",
+  "compareContactsDescription": "Mentsd el azokat, akikkel időpontot egyeztetsz, és hívj meg egész csoportokat",
   "compareEmailInvitesTotal": "Összesen: {count, number}",
   "compareFeature": "Funkció",
   "compareOpenPolls": "Nyitott szavazások",

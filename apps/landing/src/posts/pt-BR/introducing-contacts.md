@@ -33,11 +33,11 @@ O Rallly nunca adiciona ninguém aos seus contatos por conta própria. As única
 
 ## Compartilhando contatos com sua equipe
 
-Os contatos pertencem ao seu Espaço, então todas as pessoas nele podem usar e editar a mesma lista. Se houver mais de um membro no seu Espaço, você precisará ativar a [colaboração](https://support.rallly.co/spaces/collaboration) para usá-los. Esse recurso faz parte do Rallly Pro.
+Se o seu Espaço tiver mais de um membro, seus contatos e grupos serão privados para você. Ative a [colaboração](https://support.rallly.co/spaces/collaboration), que faz parte do Rallly Pro, para que todas as pessoas do Espaço possam usar e editar a mesma lista.
 
 ## Disponível em todos os planos
 
-Se só houver você no seu Espaço, os contatos e grupos são gratuitos. O envio de convites por e-mail continua funcionando como antes. Os 10 primeiros são gratuitos, e o [Rallly Pro](/pricing) inclui convites por e-mail ilimitados, com até 100 por dia.
+Contatos e grupos são gratuitos. O envio de convites por e-mail continua funcionando como antes. Os 10 primeiros são gratuitos, e o [Rallly Pro](/pricing) inclui convites por e-mail ilimitados, com até 100 por dia.
 
 ## Saiba mais
 

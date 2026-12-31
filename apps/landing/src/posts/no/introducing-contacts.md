@@ -33,11 +33,11 @@ Rallly legger aldri automatisk til noen i kontaktene dine. De eneste personene d
 
 ## Del kontakter med teamet ditt
 
-Kontakter tilhører området ditt, så alle i området kan bruke og redigere den samme listen. Hvis området ditt har mer enn ett medlem, må [samarbeid](https://support.rallly.co/spaces/collaboration) være slått på for at du skal kunne bruke dem. Dette er en del av Rallly Pro.
+Hvis området ditt har mer enn ett medlem, er kontaktene og gruppene dine private for deg. Slå på [samarbeid](https://support.rallly.co/spaces/collaboration), som er en del av Rallly Pro, så kan alle i området bruke og redigere den samme listen.
 
 ## Tilgjengelig i alle abonnementer
 
-Hvis det bare er du som er i området ditt, er kontakter og grupper gratis. E-postinvitasjoner fungerer som før. De første 10 er gratis, og [Rallly Pro](/pricing) inkluderer et ubegrenset antall e-postinvitasjoner, opptil 100 per dag.
+Kontakter og grupper er gratis. E-postinvitasjoner fungerer som før. De første 10 er gratis, og [Rallly Pro](/pricing) inkluderer et ubegrenset antall e-postinvitasjoner, opptil 100 per dag.
 
 ## Les mer
 
@@ -45,7 +45,7 @@ Dokumentasjonen går gjennom alt mer detaljert:
 
 - [Om kontakter](https://support.rallly.co/contacts/introduction)
 - [Legg til og rediger kontakter](https://support.rallly.co/contacts/add)
-- [Bruk grupper](https://support.rallly.co/contacts/groups)
+- [Grupper](https://support.rallly.co/contacts/groups)
 - [Inviter deltakere](https://support.rallly.co/polls/invite)
 
 Hvis det mangler noe, eller noe ikke fungerer slik du forventer, kan du gi meg beskjed på [feedback@rallly.co](mailto:feedback@rallly.co).

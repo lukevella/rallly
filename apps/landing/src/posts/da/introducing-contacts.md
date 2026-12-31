@@ -17,7 +17,7 @@ Opret en gruppe for personer, du ofte inviterer sammen, f.eks. et udvalg, en læ
 
 ![Dialogboksen Invitér via e-mail med "book" skrevet i feltet og gruppen Book club foreslået nedenfor](/static/images/contacts/invite-group.png)
 
-Når du vælger gruppen, føjes alle i den til listen. Der bliver ikke sendt noget, før du har gennemgået listen, så hvis nogen ikke deltager denne gang, skal du fjerne dem, før du trykker på Send.
+Når du vælger gruppen, føjes alle i den til listen. Der bliver ikke sendt noget, før du har gennemgået listen, så hvis nogen ikke deltager denne gang, skal du fjerne dem, før du sender invitationerne.
 
 ![Dialogboksen Invitér via e-mail med de fire personer i gruppen Book club klar til at blive sendt](/static/images/contacts/invite-group-added.png)
 
@@ -33,11 +33,11 @@ Rallly føjer aldrig nogen til dine kontakter af sig selv. De eneste personer, d
 
 ## Del kontakter med dit team
 
-Kontakter hører til i dit rum, så alle i det kan bruge og redigere den samme liste. Hvis der er mere end ét medlem i dit rum, skal [samarbejde](https://support.rallly.co/spaces/collaboration) være slået til, før du kan bruge kontakter. Det er en del af Rallly Pro.
+Hvis dit rum har mere end ét medlem, er dine kontakter og grupper private for dig. Slå [samarbejde](https://support.rallly.co/spaces/collaboration) til. Det er en del af Rallly Pro, og så kan alle i rummet bruge og redigere den samme liste.
 
 ## Tilgængeligt i alle abonnementer
 
-Hvis det kun er dig i dit rum, er kontakter og grupper gratis. E-mailinvitationer fungerer som før. Dine første 10 er gratis, og [Rallly Pro](/pricing) inkluderer ubegrænsede e-mailinvitationer, op til 100 om dagen.
+Kontakter og grupper er gratis. E-mailinvitationer fungerer som før. Dine første 10 er gratis, og [Rallly Pro](/pricing) inkluderer ubegrænsede e-mailinvitationer, op til 100 om dagen.
 
 ## Få mere at vide
 
@@ -45,7 +45,7 @@ Dokumentationen gennemgår det hele mere detaljeret:
 
 - [Om kontakter](https://support.rallly.co/contacts/introduction)
 - [Tilføj og rediger kontakter](https://support.rallly.co/contacts/add)
-- [Brug grupper](https://support.rallly.co/contacts/groups)
+- [Grupper](https://support.rallly.co/contacts/groups)
 - [Invitér deltagere](https://support.rallly.co/polls/invite)
 
 Hvis der mangler noget, eller noget ikke fungerer, som du forventer, så skriv til mig på [feedback@rallly.co](mailto:feedback@rallly.co).

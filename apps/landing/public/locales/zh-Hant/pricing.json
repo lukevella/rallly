@@ -11,6 +11,8 @@
   "canUseFree": "我可以免費使用 Rallly 嗎？",
   "canUseFreeAnswer3": "可以。免費方案不是試用版。您可以建立任意數量的投票、邀請任意數量的參與者，並且不需付費或新增信用卡即可無限期使用。付費方案提供額外功能，例如永久保留投票和自訂品牌，但您永遠不會因繼續使用基本功能而被要求付費。",
   "canUseFreeAnswerOpenPollLimit": "可以。免費方案不是試用版。您可以建立任意數量的投票，同時最多開啟 {count} 個投票、邀請任意數量的參與者，並且不需付費或新增信用卡即可無限期使用。付費方案提供額外功能，例如無限開放中的投票、永久保留投票和自訂品牌，但您永遠不會因繼續使用基本功能而被要求付費。",
+  "compareContacts": "聯絡人",
+  "compareContactsDescription": "儲存您一起安排活動的人員，並邀請整個群組",
   "compareEmailInvitesTotal": "共 {count, number} 個",
   "compareFeature": "功能",
   "compareOpenPolls": "開放中的投票",

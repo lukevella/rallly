@@ -11,6 +11,8 @@
   "canUseFree": "Czy mogę używać Rallly za darmo?",
   "canUseFreeAnswer3": "Tak. Plan bezpłatny nie jest wersją próbną. Możesz tworzyć dowolną liczbę ankiet, zapraszać dowolną liczbę uczestników i korzystać z niego tak długo, jak chcesz, bez płacenia i bez podawania karty. Plany płatne dodają funkcje takie jak bezterminowe przechowywanie ankiet i własna identyfikacja wizualna, ale nigdy nie poprosimy Cię o opłatę za dalsze korzystanie z podstaw.",
   "canUseFreeAnswerOpenPollLimit": "Tak. Plan bezpłatny nie jest wersją próbną. Możesz tworzyć dowolną liczbę ankiet, z czego jednocześnie otwartych może być maksymalnie {count}, zapraszać dowolną liczbę uczestników i korzystać z niego tak długo, jak chcesz, bez płacenia ani dodawania karty. Plany płatne oferują dodatkowe funkcje, takie jak nieograniczona liczba otwartych ankiet, bezterminowe przechowywanie ankiet i własna marka, ale nigdy nie poprosimy Cię o opłatę za dalsze korzystanie z podstawowych funkcji.",
+  "compareContacts": "Kontakty",
+  "compareContactsDescription": "Zapisuj osoby, z którymi planujesz spotkania, i zapraszaj całe grupy",
   "compareEmailInvitesTotal": "Łącznie: {count, number}",
   "compareFeature": "Funkcje",
   "compareOpenPolls": "Otwarte ankiety",

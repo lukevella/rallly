@@ -11,6 +11,8 @@
   "canUseFree": "Kan jeg bruge Rallly gratis?",
   "canUseFreeAnswer3": "Ja. Det gratis abonnement er ikke en prøveperiode. Du kan oprette lige så mange afstemninger, du vil, invitere lige så mange deltagere, du vil, og bruge det, så længe du vil, uden at betale eller tilføje et kort. Betalte abonnementer tilføjer ekstra funktioner som at gemme afstemninger på ubestemt tid og tilpasset brandingen, men du bliver aldrig bedt om at betale for fortsat at bruge det grundlæggende.",
   "canUseFreeAnswerOpenPollLimit": "Ja. Det gratis abonnement er ikke en prøveperiode. Du kan oprette så mange afstemninger, du vil, have op til {count} åbne ad gangen, invitere så mange deltagere, du vil, og bruge det så længe du vil uden at betale eller tilføje et kort. Betalte abonnementer tilføjer ekstra funktioner som ubegrænsede åbne afstemninger, at gemme afstemninger på ubestemt tid og tilpasset varemærkning, men du vil aldrig blive bedt om at betale for at fortsætte med at bruge det grundlæggende.",
+  "compareContacts": "Kontakter",
+  "compareContactsDescription": "Gem de personer, du planlægger med, og invitér hele grupper",
   "compareEmailInvitesTotal": "{count, number} i alt",
   "compareFeature": "Funktion ",
   "compareOpenPolls": "Åbne afstemninger",

@@ -3,8 +3,8 @@ title: Presentamos los contactos
 date: '2026-12-16'
 category: Product
 excerpt: >-
-  Guarda a las personas con las que organizas reuniones, agrúpalas e invita a
-  todo un grupo a una encuesta escribiendo un solo nombre.
+  Guarda a las personas con las que organizas reuniones, añádelas a grupos e
+  invita a todo un grupo a una encuesta escribiendo un solo nombre.
 ---
 
 Si organizas reuniones con las mismas personas una y otra vez, probablemente hayas tenido que buscar las mismas direcciones de correo electrónico cada vez. Ahora puedes guardarlas en Rallly como contactos, añadirlas a grupos e invitar a todo un grupo a una encuesta de una sola vez.
@@ -33,11 +33,11 @@ Rallly nunca añade a nadie a tus contactos por su cuenta. Las únicas personas 
 
 ## Comparte contactos con tu equipo
 
-Los contactos pertenecen a tu Espacio, así que todas las personas que forman parte de él pueden usar y editar la misma lista. Si tu Espacio tiene más de un miembro, tendrás que activar la [colaboración](https://support.rallly.co/spaces/collaboration) para poder usarlos, ya que forma parte de Rallly Pro.
+Si tu Espacio tiene más de un miembro, tus contactos y grupos son privados. Activa la [colaboración](https://support.rallly.co/spaces/collaboration), que forma parte de Rallly Pro, para que todas las personas del Espacio puedan usar y editar la misma lista.
 
 ## Disponible en todos los planes
 
-Si solo estás tú en tu Espacio, los contactos y los grupos son gratis. El envío de invitaciones por correo electrónico funciona como antes. Las 10 primeras son gratis y [Rallly Pro](/pricing) incluye invitaciones por correo electrónico ilimitadas, con un máximo de 100 al día.
+Los contactos y los grupos son gratis. El envío de invitaciones por correo electrónico funciona como antes. Las 10 primeras son gratis y [Rallly Pro](/pricing) incluye invitaciones por correo electrónico ilimitadas, con un máximo de 100 al día.
 
 ## Más información
 
