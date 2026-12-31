@@ -2276,7 +2276,6 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
           data: {
             status: "open",
             closedReason: null,
-            scheduledEventId: null,
           },
         }),
       );

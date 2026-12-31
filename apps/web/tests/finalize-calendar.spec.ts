@@ -133,22 +133,16 @@ async function openDialog({
   return { pollId, dialog: page.getByRole("dialog") };
 }
 
-const getEvent = async (pollId: string) =>
-  (
-    await prisma.poll.findUniqueOrThrow({
-      where: { id: pollId },
-      select: {
-        scheduledEvent: {
-          select: {
-            hideAttendees: true,
-            calendarEntry: {
-              select: { providerCalendarId: true, showGuestList: true },
-            },
-          },
-        },
+const getEvent = (pollId: string) =>
+  prisma.scheduledEvent.findFirst({
+    where: { pollId },
+    select: {
+      hideAttendees: true,
+      calendarEntry: {
+        select: { providerCalendarId: true, showGuestList: true },
       },
-    })
-  ).scheduledEvent;
+    },
+  });
 
 test.beforeEach(cleanup);
 test.afterAll(cleanup);

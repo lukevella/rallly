@@ -707,7 +707,6 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
             data: {
               status: "scheduled",
               closedReason: null,
-              scheduledEventId: event.id,
             },
           }),
         );

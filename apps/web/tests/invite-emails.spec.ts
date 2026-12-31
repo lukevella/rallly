@@ -307,16 +307,10 @@ test.describe("Booking a poll", () => {
   const BOB = "invite-booking-bob@example.com";
 
   async function cleanupBooking() {
-    const poll = await prisma.poll.findUnique({
-      where: { id: BOOKING_POLL_ID },
-      select: { scheduledEventId: true },
+    await prisma.scheduledEvent.deleteMany({
+      where: { pollId: BOOKING_POLL_ID },
     });
     await prisma.poll.deleteMany({ where: { id: BOOKING_POLL_ID } });
-    if (poll?.scheduledEventId) {
-      await prisma.scheduledEvent.deleteMany({
-        where: { id: poll.scheduledEventId },
-      });
-    }
     await prisma.user.deleteMany({ where: { email: BOOKING_HOST_EMAIL } });
   }
 
@@ -403,12 +397,12 @@ test.describe("Booking a poll", () => {
     expect(email.Text).toContain("Booking Host");
     expect(email.Attachments).toHaveLength(1);
 
-    const { scheduledEventId } = await prisma.poll.findUniqueOrThrow({
-      where: { id: poll.id },
-      select: { scheduledEventId: true },
+    const event = await prisma.scheduledEvent.findFirstOrThrow({
+      where: { pollId: poll.id },
+      select: { id: true },
     });
     const invites = await prisma.scheduledEventInvite.findMany({
-      where: { scheduledEventId: scheduledEventId ?? "" },
+      where: { scheduledEventId: event.id },
       orderBy: { inviteeEmail: "asc" },
     });
     expect(
@@ -427,7 +421,7 @@ test.describe("Booking a poll", () => {
     await expect
       .poll(async () => {
         const queued = await prisma.queuedEmail.findMany({
-          where: { batchId: scheduledEventId ?? "" },
+          where: { batchId: event.id },
         });
         return queued.map((q) => ({
           kind: q.kind,
