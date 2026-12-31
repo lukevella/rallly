@@ -5,7 +5,10 @@ import {
   calendarDateToUTCMidnight,
   getCalendarDate,
 } from "@/lib/datetime/utils";
-import { wallTimeToInstant } from "@/lib/datetime/wall-time";
+import {
+  anchorFloatingTime,
+  wallTimeToInstant,
+} from "@/lib/datetime/wall-time";
 import type { Status } from "./schema";
 import type { EventRow, PollEvent } from "./types";
 
@@ -258,17 +261,29 @@ function getPollEventPhase({
   now,
   timeZone,
 }: {
-  event: { status: ScheduledEventStatus; allDay: boolean; end: Date };
+  event: {
+    status: ScheduledEventStatus;
+    allDay: boolean;
+    start: Date;
+    end: Date;
+    timeZone: string | null;
+  };
   now: Date;
   timeZone: string;
 }): PollEvent["phase"] {
   if (event.status === "canceled") {
     return "canceled";
   }
+  // A timed event with no zone ends when the viewer's own clock says so.
+  const floating =
+    !event.allDay && event.timeZone === null
+      ? anchorFloatingTime({ start: event.start, end: event.end, timeZone })
+      : undefined;
   // By time alone, so an unconfirmed booking counts as ahead too.
   const status = getEventListStatus({
-    ...event,
     status: "confirmed",
+    allDay: event.allDay,
+    end: floating?.end ?? event.end,
     now,
     timeZone,
   });

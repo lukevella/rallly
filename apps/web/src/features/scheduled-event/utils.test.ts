@@ -480,6 +480,24 @@ describe("toPollEvents", () => {
     expect(list([allDay], "Pacific/Kiritimati")[0].phase).toBe("past");
   });
 
+  it("ends a timed event with no zone by the viewer's own clock", () => {
+    // 11:00 to 12:00 wherever the viewer is. It is 12:00 in UTC now, 04:00 in
+    // Los Angeles and 21:00 in Tokyo.
+    const morning = {
+      ...timed("morning", "2026-12-31T11:00:00Z"),
+      timeZone: null,
+    };
+    expect(list([morning], "UTC")[0].phase).toBe("past");
+    expect(list([morning], "America/Los_Angeles")[0].phase).toBe("upcoming");
+    // 19:00 to 20:00 is over in Tokyo, though not yet in UTC.
+    const evening = {
+      ...timed("evening", "2026-12-31T19:00:00Z"),
+      timeZone: null,
+    };
+    expect(list([evening], "UTC")[0].phase).toBe("upcoming");
+    expect(list([evening], "Asia/Tokyo")[0].phase).toBe("past");
+  });
+
   it("tells this year's events from the others", () => {
     const events = list([
       timed("next year", "2027-01-02T10:00:00Z"),
