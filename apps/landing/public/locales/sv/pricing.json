@@ -11,6 +11,8 @@
   "canUseFree": "Kan jag använda Rallly gratis?",
   "canUseFreeAnswer3": "Ja. Det kostnadsfria abonnemanget är ingen provperiod. Du kan skapa hur många omröstningar du vill, bjuda in hur många deltagare du vill och använda det så länge du vill, utan att betala eller lägga till ett kort. Betalda abonnemang lägger till extra funktioner som att spara omröstningar på obestämd tid och egen grafisk profil, men du kommer aldrig att ombes betala för att fortsätta använda grunderna.",
   "canUseFreeAnswerOpenPollLimit": "Ja. Det kostnadsfria abonnemanget är ingen provperiod. Du kan skapa hur många omröstningar du vill, ha upp till {count} öppna samtidigt, bjuda in så många deltagare du vill och använda tjänsten så länge du vill utan att betala eller ange ett kort. Betalda abonnemang lägger till funktioner som obegränsat antal öppna omröstningar, att spara omröstningar på obestämd tid och egen grafisk profil, men du kommer aldrig att bli ombedd att betala för att fortsätta använda grundfunktionerna.",
+  "compareContacts": "Kontakter",
+  "compareContactsDescription": "Spara personerna du schemalägger med och bjud in hela grupper",
   "compareEmailInvitesTotal": "{count, number} totalt",
   "compareFeature": "Funktion",
   "compareOpenPolls": "Öppna omröstningar",

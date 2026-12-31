@@ -11,6 +11,8 @@
   "canUseFree": "我能免费使用 Rallly 么？",
   "canUseFreeAnswer3": "可以。免费套餐并非试用版。您可以创建任意数量的投票、邀请任意数量的参与者，并按需长期使用，无需付费，也无需绑定银行卡。付费套餐会增加长期保留投票、自定义品牌标识等额外功能，但我们绝不会要求您为继续使用基础功能而付费。",
   "canUseFreeAnswerOpenPollLimit": "可以。免费套餐并非试用版。您可以创建任意数量的投票，同时最多开放 {count} 个投票，邀请任意数量的参与者，并按需长期使用，无需付费或绑定银行卡。付费套餐会增加无限开放投票、无限期保留投票和自定义品牌等额外功能，但我们绝不会要求您为继续使用基础功能而付费。",
+  "compareContacts": "联系人",
+  "compareContactsDescription": "保存经常一起安排日程的联系人，并邀请整个群组",
   "compareEmailInvitesTotal": "共 {count, number} 个",
   "compareFeature": "功能",
   "compareOpenPolls": "开放的投票",

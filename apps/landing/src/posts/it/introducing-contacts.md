@@ -33,11 +33,11 @@ Rallly non aggiunge mai nessuno ai tuoi contatti autonomamente. Nell'elenco ci s
 
 ## Condividere i contatti con il tuo team
 
-I contatti appartengono al tuo spazio, quindi tutte le persone che ne fanno parte possono usare e modificare lo stesso elenco. Se il tuo spazio ha più di un membro, per usarli dovrai aver attivato la [collaborazione](https://support.rallly.co/spaces/collaboration), inclusa in Rallly Pro.
+Se il tuo spazio ha più di un membro, i tuoi contatti e gruppi sono privati. Attiva la [collaborazione](https://support.rallly.co/spaces/collaboration), inclusa in Rallly Pro, e tutte le persone nello spazio potranno usare e modificare lo stesso elenco.
 
 ## Disponibili in ogni piano
 
-Se sei l'unica persona nel tuo spazio, i contatti e i gruppi sono gratuiti. L'invio degli inviti via email funziona come prima. I primi 10 sono gratuiti e [Rallly Pro](/pricing) include inviti via email illimitati, fino a 100 al giorno.
+I contatti e i gruppi sono gratuiti. L'invio degli inviti via email funziona come prima. I primi 10 sono gratuiti e [Rallly Pro](/pricing) include inviti via email illimitati, fino a 100 al giorno.
 
 ## Per saperne di più
 
@@ -45,7 +45,7 @@ La documentazione spiega tutto più dettagliatamente:
 
 - [Informazioni sui contatti](https://support.rallly.co/contacts/introduction)
 - [Aggiungere e modificare i contatti](https://support.rallly.co/contacts/add)
-- [Usare i gruppi](https://support.rallly.co/contacts/groups)
+- [Gruppi](https://support.rallly.co/contacts/groups)
 - [Invitare i partecipanti](https://support.rallly.co/polls/invite)
 
 Se manca qualcosa o qualcosa non funziona come ti aspetti, scrivimi a [feedback@rallly.co](mailto:feedback@rallly.co).

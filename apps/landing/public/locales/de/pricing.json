@@ -11,6 +11,8 @@
   "canUseFree": "Kann ich Rallly kostenlos nutzen?",
   "canUseFreeAnswer3": "Ja. Der kostenlose Tarif ist keine Testphase. Sie können so viele Umfragen erstellen, wie Sie möchten, so viele Teilnehmende einladen, wie Sie möchten, und ihn so lange nutzen, wie Sie möchten, ohne zu zahlen oder eine Karte zu hinterlegen. Kostenpflichtige Tarife bieten zusätzliche Funktionen wie das unbegrenzte Aufbewahren von Umfragen und individuelles Branding, aber Sie werden nie zur Kasse gebeten, um die Grundfunktionen weiter zu nutzen.",
   "canUseFreeAnswerOpenPollLimit": "Ja. Der kostenlose Plan ist keine Testphase. Du kannst beliebig viele Umfragen erstellen, bis zu {count} gleichzeitig offen haben, beliebig viele Teilnehmer einladen und den Dienst so lange nutzen, wie du willst – ohne zu bezahlen oder eine Karte hinzuzufügen. Kostenpflichtige Pläne bieten zusätzliche Funktionen wie unbegrenzte offene Umfragen, dauerhafte Aufbewahrung von Umfragen und individuelles Branding. Für die Grundfunktionen wirst du jedoch nie zur Zahlung aufgefordert.",
+  "compareContacts": "Kontakte",
+  "compareContactsDescription": "Speichere die Personen, mit denen du Termine planst, und lade ganze Gruppen ein",
   "compareEmailInvitesTotal": "Insgesamt {count, number}",
   "compareFeature": "Funktion",
   "compareOpenPolls": "Offene Umfragen",

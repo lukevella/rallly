@@ -11,6 +11,8 @@
   "canUseFree": "Kan ik Rallly gratis gebruiken?",
   "canUseFreeAnswer3": "Ja. Het gratis abonnement is geen proefversie. Je kunt zoveel polls maken als je wilt, zoveel deelnemers uitnodigen als je wilt en het zo lang gebruiken als je wilt, zonder te betalen of een kaart toe te voegen. Betaalde abonnementen voegen extra functies toe, zoals polls onbeperkt bewaren en een eigen huisstijl, maar er wordt je nooit gevraagd te betalen om de basis te blijven gebruiken.",
   "canUseFreeAnswerOpenPollLimit": "Ja. Het gratis abonnement is geen proefversie. Je kunt zoveel Polls maken als je wilt, met maximaal {count} tegelijk open, zoveel Deelnemers uitnodigen als je wilt, en het zo lang gebruiken als je wilt zonder te betalen of een kaart toe te voegen. Betaalde abonnementen voegen extra functies toe, zoals onbeperkt aantal open Polls, het onbeperkt bewaren van Polls en aangepaste huisstijl, maar je zult nooit gevraagd worden te betalen om de basisfuncties te blijven gebruiken.",
+  "compareContacts": "Contacten",
+  "compareContactsDescription": "Bewaar de mensen met wie je afspraken plant en nodig hele groepen uit",
   "compareEmailInvitesTotal": "{count, number} in totaal",
   "compareFeature": "Functie",
   "compareOpenPolls": "Open Polls",

@@ -11,6 +11,8 @@
   "canUseFree": "Posso usar Rallly de graça?",
   "canUseFreeAnswer3": "Sim. O plano gratuito não é um teste. Você pode criar quantas enquetes quiser, convidar quantos participantes quiser e usá-lo pelo tempo que quiser, sem pagar nem cadastrar cartão. Os planos pagos acrescentam recursos extras, como manter enquetes por tempo indeterminado e identidade visual personalizada, mas nunca vão pedir que você pague para continuar usando o básico.",
   "canUseFreeAnswerOpenPollLimit": "Sim. O plano gratuito não é um teste. Você pode criar quantas enquetes quiser, com até {count} abertas ao mesmo tempo, convidar quantos participantes quiser e usá-lo pelo tempo que quiser, sem pagar nem cadastrar um cartão. Os planos pagos acrescentam recursos extras, como enquetes abertas ilimitadas, retenção indefinida de enquetes e identidade visual personalizada, mas você nunca precisará pagar para continuar usando os recursos básicos.",
+  "compareContacts": "Contatos",
+  "compareContactsDescription": "Salve as pessoas com quem você agenda e convide grupos inteiros",
   "compareEmailInvitesTotal": "{count, number} no total",
   "compareFeature": "Recurso",
   "compareOpenPolls": "Enquetes abertas",

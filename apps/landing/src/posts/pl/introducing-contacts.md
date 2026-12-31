@@ -33,11 +33,11 @@ Rallly nigdy nie dodaje nikogo do kontaktów samodzielnie. Znajdują się tam ty
 
 ## Udostępnianie kontaktów zespołowi
 
-Kontakty należą do Przestrzeni, więc wszystkie osoby w niej mogą korzystać z tej samej listy i ją edytować. Jeśli w Przestrzeni jest więcej niż jeden członek, musisz włączyć [współpracę](https://support.rallly.co/spaces/collaboration), aby z nich korzystać. Ta funkcja jest częścią Rallly Pro.
+Jeśli w Twojej Przestrzeni jest więcej niż jeden członek, Twoje kontakty i grupy są prywatne. Włącz [współpracę](https://support.rallly.co/spaces/collaboration), która jest częścią Rallly Pro, a wszyscy członkowie Przestrzeni będą mogli korzystać z tej samej listy i ją edytować.
 
 ## Dostępne w każdym planie
 
-Jeśli w Twojej Przestrzeni jesteś tylko Ty, kontakty i grupy są bezpłatne. Wysyłanie zaproszeń e-mail działa tak jak wcześniej. Pierwsze 10 zaproszeń jest bezpłatnych, a [Rallly Pro](/pricing) obejmuje nielimitowaną liczbę zaproszeń e-mail — maksymalnie 100 dziennie.
+Kontakty i grupy są bezpłatne. Wysyłanie zaproszeń e-mail działa tak jak wcześniej. Pierwsze 10 zaproszeń jest bezpłatnych, a [Rallly Pro](/pricing) obejmuje nielimitowaną liczbę zaproszeń e-mail — maksymalnie 100 dziennie.
 
 ## Dowiedz się więcej
 

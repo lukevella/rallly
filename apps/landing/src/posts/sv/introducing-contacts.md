@@ -17,7 +17,7 @@ Skapa en grupp för personer som du ofta bjuder in tillsammans, till exempel en 
 
 ![Dialogrutan Bjud in via e-post med "book" inskrivet i fältet och gruppen Book club som förslag nedanför](/static/images/contacts/invite-group.png)
 
-När du väljer gruppen läggs alla i den till i listan. Inget skickas förrän du har kontrollerat listan, så om någon inte deltar den här gången tar du bort personen innan du klickar på Skicka.
+När du väljer gruppen läggs alla i den till i listan. Inget skickas förrän du har kontrollerat listan, så om någon inte deltar den här gången tar du bort personen innan du skickar.
 
 ![Dialogrutan Bjud in via e-post med de fyra personerna i gruppen Book club listade och redo att skickas](/static/images/contacts/invite-group-added.png)
 
@@ -33,11 +33,11 @@ Rallly lägger aldrig till någon i dina kontakter på egen hand. De enda person
 
 ## Dela kontakter med ditt team
 
-Kontakter tillhör ditt område, så alla i det kan använda och redigera samma lista. Om ditt område har mer än en medlem måste du ha [samarbete](https://support.rallly.co/spaces/collaboration) aktiverat för att kunna använda dem, vilket ingår i Rallly Pro.
+Om ditt område har mer än en medlem är dina kontakter och grupper privata för dig. Aktivera [samarbete](https://support.rallly.co/spaces/collaboration), som ingår i Rallly Pro, så kan alla i området använda och redigera samma lista.
 
 ## Tillgängligt i alla abonnemang
 
-Om det bara är du i ditt område är kontakter och grupper kostnadsfria. Att skicka e-postinbjudningar fungerar som tidigare. De första 10 är kostnadsfria, och [Rallly Pro](/pricing) inkluderar obegränsat antal e-postinbjudningar, upp till 100 per dag.
+Kontakter och grupper är kostnadsfria. Att skicka e-postinbjudningar fungerar som tidigare. De första 10 är kostnadsfria, och [Rallly Pro](/pricing) inkluderar obegränsat antal e-postinbjudningar, upp till 100 per dag.
 
 ## Läs mer
 

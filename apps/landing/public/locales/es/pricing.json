@@ -11,6 +11,8 @@
   "canUseFree": "¿Puedo usar Rallly de forma gratuita?",
   "canUseFreeAnswer3": "Sí. El plan gratuito no es una prueba. Puedes crear todas las encuestas que quieras, invitar a tantos participantes como quieras y usarlo durante el tiempo que quieras, sin pagar ni añadir una tarjeta. Los planes de pago añaden funciones extra, como conservar las encuestas indefinidamente y personalizar la identidad visual, pero nunca se te pedirá pagar para seguir usando lo básico.",
   "canUseFreeAnswerOpenPollLimit": "Sí. El plan gratuito no es una prueba. Puedes crear todas las encuestas que quieras, con hasta {count} abiertas a la vez, invitar a tantos participantes como quieras y usarlo durante el tiempo que quieras sin pagar ni añadir una tarjeta. Los planes de pago añaden funciones adicionales, como encuestas abiertas ilimitadas, conservar las encuestas indefinidamente y personalizar la identidad visual, pero nunca se te pedirá pagar para seguir usando las funciones básicas.",
+  "compareContacts": "Contactos",
+  "compareContactsDescription": "Guarda a las personas con las que organizas reuniones e invita a grupos enteros",
   "compareEmailInvitesTotal": "{count, number} en total",
   "compareFeature": "Función",
   "compareOpenPolls": "Encuestas abiertas",

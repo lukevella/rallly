@@ -11,6 +11,8 @@
   "canUseFree": "Puis-je utiliser Rallly gratuitement ?",
   "canUseFreeAnswer3": "Oui. L'offre gratuite n'est pas une période d'essai. Vous pouvez créer autant de sondages que vous le souhaitez, inviter autant de participants que vous le souhaitez et l'utiliser aussi longtemps que vous le souhaitez, sans payer ni renseigner de carte. Les offres payantes ajoutent des fonctionnalités supplémentaires, comme la conservation illimitée des sondages et la personnalisation de l'identité visuelle, mais il ne vous sera jamais demandé de payer pour continuer à utiliser les fonctions de base.",
   "canUseFreeAnswerOpenPollLimit": "Oui. L'offre gratuite n'est pas une période d'essai. Vous pouvez créer autant de Sondages que vous le souhaitez, jusqu'à {count} ouverts simultanément, inviter autant de Participants que vous le souhaitez et l'utiliser aussi longtemps que vous le souhaitez sans payer ni fournir de carte. Les offres payantes ajoutent des fonctionnalités supplémentaires, comme des Sondages ouverts illimités, la conservation indéfinie des Sondages et la personnalisation de l'identité visuelle, mais il ne vous sera jamais demandé de payer pour continuer à utiliser les fonctions de base.",
+  "compareContacts": "Contacts",
+  "compareContactsDescription": "Enregistrez les personnes avec qui vous planifiez des réunions et invitez des groupes entiers",
   "compareEmailInvitesTotal": "{count, number} au total",
   "compareFeature": "Fonctionnalité",
   "compareOpenPolls": "Sondages ouverts",

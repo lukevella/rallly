@@ -21,7 +21,7 @@ Výběrem skupiny přidáte všechny její členy do seznamu. Nic se neodešle, 
 
 ![Dialog Pozvat e-mailem se seznamem čtyř lidí ze skupiny Book club, připravený k odeslání](/static/images/contacts/invite-group-added.png)
 
-Můžete také zadat jméno jediného kontaktu a pozvat jen daného člověka. Jeden člověk může být ve více skupinách a každá skupina může mít až 100 členů.
+Můžete také zadat jméno jediného kontaktu a pozvat jen daného člověka. Jeden člověk může být ve více skupinách a každá skupina může mít až 100 lidí.
 
 ## Přidávání kontaktů
 
@@ -33,11 +33,11 @@ Rallly nikdy nikoho do vašich kontaktů nepřidá samo. Jsou v nich pouze lidé
 
 ## Sdílení kontaktů s týmem
 
-Kontakty patří do vašeho Prostoru, takže stejný seznam může používat a upravovat každý, kdo v něm je. Pokud má váš Prostor více než jednoho člena, musíte mít pro jejich používání zapnutou [spolupráci](https://support.rallly.co/spaces/collaboration), která je součástí Rallly Pro.
+Pokud má váš Prostor více než jednoho člena, jsou vaše kontakty a skupiny soukromé. Zapněte [spolupráci](https://support.rallly.co/spaces/collaboration), která je součástí Rallly Pro, a všichni v Prostoru budou moci používat a upravovat stejný seznam.
 
 ## Dostupné ve všech tarifech
 
-Pokud jste ve svém Prostoru sami, jsou kontakty a skupiny zdarma. Odesílání pozvánek e-mailem funguje jako dříve. Prvních 10 pozvánek máte zdarma a [Rallly Pro](/pricing) zahrnuje neomezené množství e-mailových pozvánek, až 100 denně.
+Kontakty a skupiny jsou zdarma. Odesílání pozvánek e-mailem funguje jako dříve. Prvních 10 pozvánek máte zdarma a [Rallly Pro](/pricing) zahrnuje neomezené množství e-mailových pozvánek, až 100 denně.
 
 ## Další informace
 

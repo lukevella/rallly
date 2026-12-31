@@ -6,7 +6,6 @@ excerpt: >-
   Mentsd el azokat, akikkel rendszeresen egyeztetsz, rendezd őket csoportokba,
   és hívj meg mindenkit egy szavazásra egyetlen név beírásával.
 ---
-
 Ha gyakran egyeztetsz ugyanazokkal az emberekkel, valószínűleg minden alkalommal újra elő kellett keresned ugyanazokat az email-címeket. Mostantól névjegyként mentheted el őket a Ralllyban, csoportokba rendezheted őket, és egyszerre egy egész csoportot is meghívhatsz egy szavazásra.
 
 ![A Névjegyek oldal kilenc személyt és email-címüket, valamint a hozzájuk tartozó csoportokat jeleníti meg](/static/images/contacts/contacts.png)
@@ -33,11 +32,11 @@ A Rallly soha nem ad hozzá automatikusan senkit a névjegyeidhez. Csak azok sze
 
 ## Névjegyek megosztása a csapatoddal
 
-A névjegyek a munkateredhez tartoznak, ezért minden tag használhatja és szerkesztheti ugyanazt a listát. Ha a munkaterednek egynél több tagja van, a használatukhoz be kell kapcsolnod az [együttműködést](https://support.rallly.co/spaces/collaboration), amely a Rallly Pro része.
+Ha a munkaterednek egynél több tagja van, a névjegyeid és a csoportjaid csak számodra láthatók. Kapcsold be az [együttműködést](https://support.rallly.co/spaces/collaboration), amely a Rallly Pro része, és a munkatérben mindenki használhatja és szerkesztheti ugyanazt a listát.
 
 ## Minden csomagban elérhető
 
-Ha csak te vagy a munkateredben, a névjegyek és a csoportok ingyenesek. Az emailes meghívók küldése ugyanúgy működik, mint korábban. Az első 10 meghívó ingyenes, a [Rallly Pro](/pricing) pedig korlátlan számú emailes meghívást tartalmaz, naponta legfeljebb 100-at.
+A névjegyek és a csoportok ingyenesek. Az emailes meghívók küldése ugyanúgy működik, mint korábban. Az első 10 meghívó ingyenes, a [Rallly Pro](/pricing) pedig korlátlan számú emailes meghívást tartalmaz, naponta legfeljebb 100-at.
 
 ## További információ
 

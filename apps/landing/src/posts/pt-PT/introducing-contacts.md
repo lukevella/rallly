@@ -6,6 +6,7 @@ excerpt: >-
   Guarde as pessoas com quem organiza reuniões, reúna-as em grupos e convide um
   grupo inteiro para uma sondagem escrevendo apenas um nome.
 ---
+
 Se organiza reuniões repetidamente com as mesmas pessoas, é provável que tenha de procurar os mesmos endereços de email todas as vezes. Agora pode guardá-las no Rallly como contactos, reuni-las em grupos e convidar um grupo inteiro para uma sondagem de uma só vez.
 
 ![A página Contactos com uma lista de nove pessoas, os respetivos endereços de email e os grupos a que pertencem](/static/images/contacts/contacts.png)
@@ -32,11 +33,11 @@ O Rallly nunca adiciona ninguém aos seus contactos por iniciativa própria. Os 
 
 ## Partilhar contactos com a sua equipa
 
-Os contactos pertencem ao seu espaço, por isso todas as pessoas que dele fazem parte podem usar e editar a mesma lista. Se o seu espaço tiver mais do que um membro, terá de ativar a [colaboração](https://support.rallly.co/spaces/collaboration) para os poder usar. Esta funcionalidade faz parte do Rallly Pro.
+Se o seu espaço tiver mais do que um membro, os seus contactos e grupos são privados. Ative a [colaboração](https://support.rallly.co/spaces/collaboration), que faz parte do Rallly Pro, e todas as pessoas do espaço poderão usar e editar a mesma lista.
 
 ## Disponível em todos os planos
 
-Se for a única pessoa no seu espaço, os contactos e os grupos são gratuitos. O envio de convites por email funciona como antes. Os primeiros 10 são gratuitos e o [Rallly Pro](/pricing) inclui convites por email ilimitados, até 100 por dia.
+Os contactos e os grupos são gratuitos. O envio de convites por email funciona como antes. Os primeiros 10 são gratuitos e o [Rallly Pro](/pricing) inclui convites por email ilimitados, até 100 por dia.
 
 ## Saiba mais
 
@@ -44,7 +45,7 @@ A documentação explica tudo em mais detalhe:
 
 - [Sobre os contactos](https://support.rallly.co/contacts/introduction)
 - [Adicionar e editar contactos](https://support.rallly.co/contacts/add)
-- [Utilizar grupos](https://support.rallly.co/contacts/groups)
+- [Grupos](https://support.rallly.co/contacts/groups)
 - [Convidar participantes](https://support.rallly.co/polls/invite)
 
 Se faltar alguma coisa ou algo não funcionar como esperado, diga-me através de [feedback@rallly.co](mailto:feedback@rallly.co).
