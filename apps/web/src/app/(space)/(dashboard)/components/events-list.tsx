@@ -94,18 +94,17 @@ const columns = [
   columnHelper.accessor("createdBy", {
     header: () => <Trans i18nKey="eventsListHost" defaults="Host" />,
     meta: { className: "hidden sm:flex" },
-    cell: ({ getValue }) => (
-      <Tooltip>
-        <TooltipTrigger className="relative z-10">
-          <OptimizedAvatarImage
-            size="sm"
-            name={getValue().name}
-            src={getValue().image}
-          />
-        </TooltipTrigger>
-        <TooltipContent>{getValue().name}</TooltipContent>
-      </Tooltip>
-    ),
+    cell: ({ getValue }) => {
+      const host = getValue();
+      return host ? (
+        <Tooltip>
+          <TooltipTrigger className="relative z-10">
+            <OptimizedAvatarImage size="sm" name={host.name} src={host.image} />
+          </TooltipTrigger>
+          <TooltipContent>{host.name}</TooltipContent>
+        </Tooltip>
+      ) : null;
+    },
   }),
   columnHelper.display({
     id: "actions",
@@ -114,7 +113,7 @@ const columns = [
       <ScheduledEventRowActions
         eventId={row.original.id}
         status={row.original.status}
-        creatorId={row.original.createdBy.id}
+        creatorId={row.original.createdBy?.id ?? null}
       />
     ),
   }),

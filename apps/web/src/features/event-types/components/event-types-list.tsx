@@ -67,16 +67,22 @@ function EventTypeCard({ eventType }: { eventType: EventTypeDTO }) {
       <RandomGradientBar />
       <div className="p-3">
         <div className="flex items-start justify-between gap-2">
-          <OptimizedAvatarImage
-            size="md"
-            src={host.image ?? undefined}
-            name={host.name}
-          />
-          <EventTypeActions eventType={eventType} />
+          {host ? (
+            <OptimizedAvatarImage
+              size="md"
+              src={host.image ?? undefined}
+              name={host.name}
+            />
+          ) : null}
+          <div className="ml-auto">
+            <EventTypeActions eventType={eventType} />
+          </div>
         </div>
-        <p className="mt-2 font-medium text-muted-foreground text-sm">
-          {host.name}
-        </p>
+        {host ? (
+          <p className="mt-2 font-medium text-muted-foreground text-sm">
+            {host.name}
+          </p>
+        ) : null}
         <CardTitle className="mt-2 truncate">{name}</CardTitle>
       </div>
       <div className="mt-auto p-3">

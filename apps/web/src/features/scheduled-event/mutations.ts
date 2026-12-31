@@ -201,7 +201,7 @@ export const sendScheduledEventInviteEmail = Effect.fn(
   });
   const event = invite?.scheduledEvent;
   const poll = event?.polls[0];
-  const host = poll?.user;
+  const host = poll?.user ?? event?.space.owner;
   if (!invite || !event || !poll || !host) {
     return yield* new QueuedEmailSkipped({ reason: "Invite no longer exists" });
   }
@@ -209,7 +209,7 @@ export const sendScheduledEventInviteEmail = Effect.fn(
     return yield* new QueuedEmailSkipped({ reason: "Event was canceled" });
   }
   if (host.banned) {
-    return yield* new QueuedEmailSkipped({ reason: "Poll owner is banned" });
+    return yield* new QueuedEmailSkipped({ reason: "Event host is banned" });
   }
   if (!sendsParticipantEmail("event_invite", event.space)) {
     return yield* new QueuedEmailSkipped({

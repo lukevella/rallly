@@ -99,8 +99,8 @@ async function sendRsvpConfirmation({
     timeZone: event.timeZone ?? undefined,
     recipientTimeZone: deviceTimeZone,
     organizer: {
-      name: event.user.name,
-      email: event.user.email,
+      name: event.host.name,
+      email: event.host.email,
     },
     attendees: [
       {
@@ -145,7 +145,7 @@ async function sendRsvpConfirmation({
       : {}),
     props: {
       title: event.title,
-      hostName: event.user.name,
+      hostName: event.host.name,
       response: status,
       date,
       time,

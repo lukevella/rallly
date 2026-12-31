@@ -154,18 +154,24 @@ export async function listMemberContentSummaries({
     }),
     prisma.scheduledEvent.groupBy({
       by: ["userId"],
-      where: { spaceId, ...activeEvent },
-      _count: { _all: true },
-    }),
-    prisma.scheduledEvent.groupBy({
-      by: ["userId"],
-      where: { spaceId, deletedAt: null, NOT: activeEvent },
+      where: { spaceId, userId: { not: null }, ...activeEvent },
       _count: { _all: true },
     }),
     prisma.scheduledEvent.groupBy({
       by: ["userId"],
       where: {
         spaceId,
+        userId: { not: null },
+        deletedAt: null,
+        NOT: activeEvent,
+      },
+      _count: { _all: true },
+    }),
+    prisma.scheduledEvent.groupBy({
+      by: ["userId"],
+      where: {
+        spaceId,
+        userId: { not: null },
         ...activeEvent,
         conferencing: { not: Prisma.AnyNull },
       },
@@ -173,12 +179,12 @@ export async function listMemberContentSummaries({
     }),
     prisma.eventType.groupBy({
       by: ["hostId"],
-      where: { spaceId, deleted: false },
+      where: { spaceId, hostId: { not: null }, deleted: false },
       _count: { _all: true },
     }),
     prisma.sheet.groupBy({
       by: ["hostId"],
-      where: { spaceId, deleted: false },
+      where: { spaceId, hostId: { not: null }, deleted: false },
       _count: { _all: true },
     }),
     prisma.contact.groupBy({
@@ -215,19 +221,29 @@ export async function listMemberContentSummaries({
     }
   }
   for (const row of activeEvents) {
-    summaryFor(row.userId).active.events = row._count._all;
+    if (row.userId) {
+      summaryFor(row.userId).active.events = row._count._all;
+    }
   }
   for (const row of finishedEvents) {
-    summaryFor(row.userId).finished.events = row._count._all;
+    if (row.userId) {
+      summaryFor(row.userId).finished.events = row._count._all;
+    }
   }
   for (const row of videoCallEvents) {
-    summaryFor(row.userId).activeEventsWithVideoCall = row._count._all;
+    if (row.userId) {
+      summaryFor(row.userId).activeEventsWithVideoCall = row._count._all;
+    }
   }
   for (const row of eventTypes) {
-    summaryFor(row.hostId).active.eventTypes = row._count._all;
+    if (row.hostId) {
+      summaryFor(row.hostId).active.eventTypes = row._count._all;
+    }
   }
   for (const row of sheets) {
-    summaryFor(row.hostId).active.sheets = row._count._all;
+    if (row.hostId) {
+      summaryFor(row.hostId).active.sheets = row._count._all;
+    }
   }
   for (const row of contacts) {
     if (row.createdById) {

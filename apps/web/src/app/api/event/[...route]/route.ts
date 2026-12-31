@@ -65,7 +65,7 @@ function toCalendarEvent(event: ScheduledEventRow): CalendarEvent {
     end: event.end,
     allDay: event.allDay,
     location,
-    organizer: { name: event.user.name, email: event.user.email },
+    organizer: { name: event.host.name, email: event.host.email },
     busy: true,
   };
 }
@@ -133,7 +133,7 @@ app.get("/:eventId/ics", async (c) => {
     end: event.end,
     allDay: event.allDay,
     timeZone: event.timeZone ?? undefined,
-    organizer: { name: event.user.name, email: event.user.email },
+    organizer: { name: event.host.name, email: event.host.email },
     method: "publish",
     status: event.status === "canceled" ? "CANCELLED" : "CONFIRMED",
   });

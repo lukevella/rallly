@@ -2153,6 +2153,9 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
             spaceId: true,
             scheduledEventId: true,
             user: { select: { name: true, email: true } },
+            space: {
+              select: { owner: { select: { name: true, email: true } } },
+            },
           },
         }),
       );
@@ -2237,13 +2240,14 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
           payload: {},
         },
       ]);
-      // The booking invite named the poll's owner as organizer, and
-      // calendars only honor a cancellation from that same organizer.
+      // Calendars only honor a cancellation from the organizer the booking
+      // invite named: the poll's owner, or the space's when nobody is
+      // assigned to the poll.
       return {
         refusal: null,
         reopened: true,
         canceledEventId,
-        organizer: target?.user ?? null,
+        organizer: target?.user ?? target?.space?.owner ?? null,
       };
     }),
   );

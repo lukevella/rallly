@@ -248,7 +248,7 @@ export const createCalendarEntry = Effect.fn(
       }
       yield* queueEmails({
         kind: "scheduled_event_invite",
-        userId: event.userId,
+        userId: event.userId ?? event.space.ownerId,
         batchId: scheduledEventId,
         subjectIds: event.invites.map((invite) => invite.uid),
       });
