@@ -68,7 +68,9 @@ model Poll {
   deletedAt               DateTime?         @map("deleted_at")
   eventId                 String?           @unique @map("event_id")
   /// Superseded by `ScheduledEvent.pollId` and only written, for code from
-  /// before it, until no such code runs. Read `events` instead.
+  /// before it, until no such code runs. Read `events` instead. The trigger
+  /// trg_link_scheduled_event_to_poll copies what such code writes here to the
+  /// event, and goes with this column.
   scheduledEventId        String?           @map("scheduled_event_id")
   hideParticipants        Boolean           @default(false) @map("hide_participants")
   /// Superseded by resultsVisibility and written alongside it until the code

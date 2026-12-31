@@ -209,7 +209,11 @@ test.describe("free organizer", () => {
       await prisma.scheduledEvent.findUniqueOrThrow({
         where: { id: event.id },
       }),
-    ).toMatchObject({ status: "confirmed", sequence: 0 });
+    ).toMatchObject({
+      status: "confirmed",
+      sequence: 0,
+      pollId: scheduledId,
+    });
   });
 
   test("is shown the limit with the open polls and an upgrade", async () => {
