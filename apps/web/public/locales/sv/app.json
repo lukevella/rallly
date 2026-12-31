@@ -1100,7 +1100,7 @@
   "removeMemberConfirmation": "Är du säker på att du vill ta bort denna medlem?",
   "removeMemberContactGroups": "{count, plural, one {# kontaktgrupp} other {# kontaktgrupper}}",
   "removeMemberContacts": "{count, plural, one {# kontakt} other {# kontakter}}",
-  "removeMemberContentDescription": "{name} förlorar åtkomsten till detta område. Välj vad som ska hända med allt som personen har skapat här.",
+  "removeMemberContentDescription": "{name} förlorar åtkomsten till detta område. Välj vad som ska hända med det som personen har skapat här.",
   "removeMemberDelete": "Radera",
   "removeMemberDeleteDescription": "Allt som listas raderas.",
   "removeMemberEventTypes": "{count, plural, one {# evenemangstyp} other {# evenemangstyper}}",

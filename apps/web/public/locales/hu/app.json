@@ -1100,7 +1100,7 @@
   "removeMemberConfirmation": "Biztosan szeretnéd eltávolítani ezt a tagot?",
   "removeMemberContactGroups": "{count, plural, one {# névjegycsoport} other {# névjegycsoport}}",
   "removeMemberContacts": "{count, plural, one {# névjegy} other {# névjegy}}",
-  "removeMemberContentDescription": "{name} elveszíti a hozzáférést ehhez a munkatérhez. Válaszd ki, mi történjen mindazzal, amit itt létrehozott.",
+  "removeMemberContentDescription": "{name} elveszíti a hozzáférést ehhez a munkatérhez. Válaszd ki, mi történjen azzal, amit itt létrehozott.",
   "removeMemberDelete": "Törlés",
   "removeMemberDeleteDescription": "Minden feltüntetett elem törölve lett.",
   "removeMemberEventTypes": "{count, plural, one {# eseménytípus} other {# eseménytípus}}",

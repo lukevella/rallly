@@ -1100,7 +1100,7 @@
   "removeMemberConfirmation": "Czy na pewno chcesz usunąć tego członka?",
   "removeMemberContactGroups": "{count, plural, one {# grupa kontaktów} few {# grupy kontaktów} many {# grup kontaktów} other {# grupy kontaktów}}",
   "removeMemberContacts": "{count, plural, one {# kontakt} few {# kontakty} many {# kontaktów} other {# kontaktu}}",
-  "removeMemberContentDescription": "{name} straci dostęp do tej przestrzeni. Wybierz, co stanie się ze wszystkim, co ta osoba tutaj utworzyła.",
+  "removeMemberContentDescription": "{name} straci dostęp do tej przestrzeni. Wybierz, co stanie się z tym, co ta osoba tutaj utworzyła.",
   "removeMemberDelete": "Usuń",
   "removeMemberDeleteDescription": "Wszystkie wymienione elementy zostaną usunięte.",
   "removeMemberEventTypes": "{count, plural, one {# typ wydarzenia} few {# typy wydarzeń} many {# typów wydarzeń} other {# typu wydarzenia}}",

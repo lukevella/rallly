@@ -1071,7 +1071,7 @@
   "quickCreateWhyCreateAnAccount": "為什麼要建立帳戶？",
   "reassign": "重新指派",
   "reassignEvent": "重新指派活動",
-  "reassignEventDescription": "訪客不會收到通知。任何日曆活動和視訊通話連結都會保留在目前主持人的帳戶中。",
+  "reassignEventDescription": "參與者不會收到通知。任何日曆活動和視訊通話連結都會保留在目前主持人的帳戶中。",
   "reassignEventType": "重新指派活動類型",
   "reassignPoll": "重新指派投票",
   "reconnectCalendar": "重新連線",

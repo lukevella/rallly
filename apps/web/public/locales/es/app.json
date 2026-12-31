@@ -1071,7 +1071,7 @@
   "quickCreateWhyCreateAnAccount": "¿Por qué crear una cuenta?",
   "reassign": "Reasignar",
   "reassignEvent": "Reasignar evento",
-  "reassignEventDescription": "Los visitantes no recibirán ninguna notificación. El evento del calendario y el enlace de videollamada seguirán en la cuenta del anfitrión actual.",
+  "reassignEventDescription": "Los invitados no recibirán ninguna notificación. El evento del calendario y el enlace de videollamada seguirán en la cuenta del anfitrión actual.",
   "reassignEventType": "Reasignar tipo de evento",
   "reassignPoll": "Reasignar encuesta",
   "reconnectCalendar": "Volver a conectar",

@@ -1100,7 +1100,7 @@
   "removeMemberConfirmation": "Opravdu chcete odebrat tohoto člena?",
   "removeMemberContactGroups": "{count, plural, one {# skupina kontaktů} few {# skupiny kontaktů} many {# skupin kontaktů} other {# skupin kontaktů}}",
   "removeMemberContacts": "{count, plural, one {# kontakt} few {# kontakty} many {# kontaktů} other {# kontaktů}}",
-  "removeMemberContentDescription": "{name} ztratí přístup k tomuto prostoru. Zvolte, co se stane se vším, co zde vytvořil(a).",
+  "removeMemberContentDescription": "{name} ztratí přístup k tomuto prostoru. Zvolte, co se stane s obsahem, který zde vytvořil(a).",
   "removeMemberDelete": "Smazat",
   "removeMemberDeleteDescription": "Vše uvedené bude smazáno.",
   "removeMemberEventTypes": "{count, plural, one {# typ události} few {# typy událostí} many {# typů událostí} other {# typů událostí}}",

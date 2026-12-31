@@ -1100,7 +1100,7 @@
   "removeMemberConfirmation": "Sei sicuro di voler rimuovere questo membro?",
   "removeMemberContactGroups": "{count, plural, one {# gruppo di contatti} other {# gruppi di contatti}}",
   "removeMemberContacts": "{count, plural, one {# contatto} other {# contatti}}",
-  "removeMemberContentDescription": "{name} perderà l'accesso a questo spazio. Scegli cosa fare di tutto ciò che ha creato qui.",
+  "removeMemberContentDescription": "{name} perderà l'accesso a questo spazio. Scegli cosa fare di ciò che ha creato qui.",
   "removeMemberDelete": "Elimina",
   "removeMemberDeleteDescription": "Tutto ciò che è elencato verrà eliminato.",
   "removeMemberEventTypes": "{count, plural, one {# tipo di evento} other {# tipi di evento}}",
