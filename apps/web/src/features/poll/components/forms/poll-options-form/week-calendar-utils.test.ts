@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { DateTimeOption } from "./types";
 import {
+  busyBlocksOn,
   busyEventsToEvents,
   busyTimesToFloating,
   DURATION_CAP_MINUTES,
@@ -11,16 +12,17 @@ import {
   floatingToInstant,
   instantToFloating,
   isDuplicate,
-  minuteRangesOn,
   optionsToEvents,
   pastEndIn,
   skippedMinuteRanges,
   slotToTimeOption,
   startExistsIn,
-  weekPeriod,
+  weekQueryPeriod,
 } from "./week-calendar-utils";
 
 const d = floatingToDate;
+
+const calendar = { id: "work", name: "Work", color: "#0b8043" };
 
 describe("eventId", () => {
   it("is stable and distinct per option identity", () => {
@@ -216,36 +218,36 @@ describe("skippedMinuteRanges", () => {
   });
 });
 
-describe("weekPeriod", () => {
-  it("covers the grid's week in the poll's time zone", () => {
+describe("weekQueryPeriod", () => {
+  it("covers the grid's week and a day around it in the poll's time zone", () => {
     // 20:00 on Saturday in Los Angeles is Sunday in UTC.
     expect(
-      weekPeriod(new Date("2026-07-12T03:00:00Z"), {
+      weekQueryPeriod(new Date("2026-07-12T03:00:00Z"), {
         weekStart: 0,
         viewerTimeZone: "America/Los_Angeles",
         gridTimeZone: "Asia/Tokyo",
       }),
     ).toEqual({
-      start: new Date("2026-07-04T15:00:00Z"),
-      end: new Date("2026-07-11T15:00:00Z"),
+      start: new Date("2026-07-03T15:00:00Z"),
+      end: new Date("2026-07-12T15:00:00Z"),
     });
   });
 
   it("starts on the viewer's first day of the week", () => {
     expect(
-      weekPeriod(new Date("2026-07-12T12:00:00Z"), {
+      weekQueryPeriod(new Date("2026-07-12T12:00:00Z"), {
         weekStart: 1,
         viewerTimeZone: "UTC",
         gridTimeZone: "UTC",
       }).start,
-    ).toEqual(new Date("2026-07-06T00:00:00Z"));
+    ).toEqual(new Date("2026-07-05T00:00:00Z"));
   });
 });
 
 describe("busyTimesToFloating", () => {
   const toFloating = (start: string, end: string) =>
     busyTimesToFloating(
-      [{ start: new Date(start), end: new Date(end) }],
+      [{ start: new Date(start), end: new Date(end), calendar }],
       "America/New_York",
     ).map((time) => [dateToFloating(time.start), dateToFloating(time.end)]);
 
@@ -272,7 +274,6 @@ describe("busyTimesToFloating", () => {
   it("keeps the dates of an all-day event", () => {
     const event = {
       title: "Holiday",
-      color: null,
       dates: { start: "2026-07-01", end: "2026-07-02" },
     };
     // Midnight to midnight in Tokyo.
@@ -281,6 +282,7 @@ describe("busyTimesToFloating", () => {
         {
           start: new Date("2026-06-30T15:00:00Z"),
           end: new Date("2026-07-01T15:00:00Z"),
+          calendar,
           event,
         },
       ],
@@ -289,6 +291,7 @@ describe("busyTimesToFloating", () => {
     expect(time).toEqual({
       start: d("2026-07-01T00:00:00"),
       end: d("2026-07-02T00:00:00"),
+      calendar,
       event,
     });
   });
@@ -298,13 +301,15 @@ describe("busyEventsToEvents", () => {
   const time = {
     start: d("2026-07-01T09:00:00"),
     end: d("2026-07-01T10:00:00"),
+    calendar,
   };
 
   it("shows only the times that carry an event", () => {
-    const event = { title: "Standup", color: "#0b8043", dates: null };
+    const event = { title: "Standup", dates: null };
     expect(busyEventsToEvents([time, { ...time, event }])).toEqual([
       expect.objectContaining({
-        ...time,
+        start: time.start,
+        end: time.end,
         title: "Standup",
         color: "#0b8043",
         allDay: false,
@@ -314,7 +319,7 @@ describe("busyEventsToEvents", () => {
   });
 
   it("gives events at the same time their own ids", () => {
-    const event = { title: null, color: null, dates: null };
+    const event = { title: null, dates: null };
     const ids = busyEventsToEvents([
       { ...time, event },
       { ...time, event },
@@ -323,20 +328,38 @@ describe("busyEventsToEvents", () => {
   });
 });
 
-describe("minuteRangesOn", () => {
+describe("busyBlocksOn", () => {
+  const day = new Date("2026-07-01T00:00:00Z");
+  const busy = (start: string, end: string, id = calendar.id) => ({
+    start: new Date(`2026-07-${start}:00Z`),
+    end: new Date(`2026-07-${end}:00Z`),
+    calendar: { ...calendar, id },
+  });
+
   it("cuts a time that crosses midnight", () => {
-    const times = [
-      {
-        start: new Date("2026-07-01T23:00:00Z"),
-        end: new Date("2026-07-02T01:00:00Z"),
-      },
-    ];
-    expect(minuteRangesOn(new Date("2026-07-01T00:00:00Z"), times)).toEqual([
-      [1380, 1440],
+    const times = [busy("01T23:00", "02T01:00")];
+    const rangesOn = (date: string) =>
+      busyBlocksOn(new Date(date), times).map(({ start, end }) => [start, end]);
+    expect(rangesOn("2026-07-01")).toEqual([[1380, 1440]]);
+    expect(rangesOn("2026-07-02")).toEqual([[0, 60]]);
+    expect(rangesOn("2026-07-03")).toEqual([]);
+  });
+
+  it("gives times that overlap a lane each, and the rest the full width", () => {
+    const blocks = busyBlocksOn(day, [
+      busy("01T13:00", "01T14:00", "a"),
+      busy("01T09:00", "01T10:00", "a"),
+      busy("01T09:30", "01T12:00", "b"),
+      // Reuses the lane that is free again, next to the time it overlaps.
+      busy("01T10:00", "01T11:00", "c"),
     ]);
-    expect(minuteRangesOn(new Date("2026-07-02T00:00:00Z"), times)).toEqual([
-      [0, 60],
+    expect(
+      blocks.map(({ calendar, lane, lanes }) => [calendar.id, lane, lanes]),
+    ).toEqual([
+      ["a", 0, 2],
+      ["b", 1, 2],
+      ["c", 0, 2],
+      ["a", 0, 1],
     ]);
-    expect(minuteRangesOn(new Date("2026-07-03T00:00:00Z"), times)).toEqual([]);
   });
 });

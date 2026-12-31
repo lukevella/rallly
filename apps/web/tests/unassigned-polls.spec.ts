@@ -324,6 +324,12 @@ test.describe("Unassigned polls", () => {
     await expect(page.getByRole("button", pick)).toBeEnabled();
     await expect(page.getByText("This poll is unassigned")).toHaveCount(0);
     await page.goto(`/polls/${unassigned.id}/activity`);
-    await expect(page.getByText("Assigned to Olive Owner")).toBeVisible();
+    // By role, which skips the second hidden copy of the streamed page content
+    // that React briefly keeps after a page load.
+    await expect(
+      page
+        .getByRole("region", { name: "Activity" })
+        .getByText("Assigned to Olive Owner"),
+    ).toBeVisible();
   });
 });

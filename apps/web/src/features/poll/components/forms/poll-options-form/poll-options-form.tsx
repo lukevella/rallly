@@ -27,13 +27,15 @@ import { convertWallTimes } from "@/features/poll/utils";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
 
+import { useDateTimeConfig } from "@/lib/datetime/client";
 import { useHydrated } from "@/lib/datetime/use-hydrated";
+import { wallTimeToInstant } from "@/lib/datetime/wall-time";
 import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 import type { NewEventData } from "../types";
+import { BusyMonthCalendar } from "./busy-month-calendar";
 import { BusyWeekCalendar } from "./busy-week-calendar";
-import MonthCalendar from "./month-calendar/month-calendar";
-import type { DateTimeOption } from "./types";
-import { hasMixedOptionTypes, isPickingAllDay } from "./utils";
+import type { DateTimeOption, TimeOption } from "./types";
+import { hasMixedOptionTypes, isPickingAllDay, middayOf } from "./utils";
 
 function EntryTimeZone({
   floating,
@@ -148,7 +150,7 @@ const PollOptionsForm = ({
       {
         label: t("monthView", { defaultValue: "Month view" }),
         value: "month",
-        Component: MonthCalendar,
+        Component: BusyMonthCalendar,
       },
       {
         label: t("weekView", { defaultValue: "Week view" }),
@@ -165,6 +167,28 @@ const PollOptionsForm = ({
     () => views.find((view) => view.value === watchView) ?? views[0],
     [views, watchView],
   );
+
+  // Where the week view opens after a jump from the month view.
+  const [scrollToTime, setScrollToTime] = React.useState<string>();
+  const weekTabRef = React.useRef<HTMLButtonElement>(null);
+
+  const { timeZone: configTimeZone } = useDateTimeConfig();
+  const viewerTimeZone = configTimeZone ?? getBrowserTimeZone();
+
+  const showInWeekView = (option: TimeOption) => {
+    setScrollToTime(option.start);
+    // The week view reads the date in the viewer's zone, not the browser's.
+    setValue(
+      "navigationDate",
+      wallTimeToInstant(
+        middayOf(option.start.slice(0, 10)),
+        viewerTimeZone,
+      ).toISOString(),
+    );
+    setValue("view", "week");
+    // The marker that was clicked goes away with the month view.
+    weekTabRef.current?.focus();
+  };
 
   const watchOptions = watch("options", []);
   const watchDuration = watch("duration");
@@ -232,13 +256,22 @@ const PollOptionsForm = ({
               control={form.control}
               name="view"
               render={({ field }) => (
-                <Tabs value={field.value} onValueChange={field.onChange}>
+                <Tabs
+                  value={field.value}
+                  onValueChange={(view) => {
+                    // Not for "week": focusing its tab selects it again.
+                    if (view === "month") {
+                      setScrollToTime(undefined);
+                    }
+                    field.onChange(view);
+                  }}
+                >
                   <TabsList className="w-full">
                     <TabsTrigger className="grow" value="month">
                       <CalendarIcon className="mr-2 size-4" />
                       <Trans i18nKey="monthView" defaults="Month view" />
                     </TabsTrigger>
-                    <TabsTrigger className="grow" value="week">
+                    <TabsTrigger ref={weekTabRef} className="grow" value="week">
                       <TableIcon className="mr-2 size-4" />
                       <Trans i18nKey="weekView" defaults="Week view" />
                     </TabsTrigger>
@@ -343,6 +376,8 @@ const PollOptionsForm = ({
                   field.onChange(options);
                 }}
                 duration={watchDuration}
+                scrollToTime={scrollToTime}
+                onShowInWeekView={showInWeekView}
                 timeZone={isFloating ? undefined : entryZone}
                 onChangeDuration={(duration) => {
                   setValue("duration", duration);

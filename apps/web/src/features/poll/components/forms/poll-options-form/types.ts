@@ -19,7 +19,10 @@ export interface DateTimePickerProps {
   onChange: (options: DateTimeOption[]) => void;
   duration: number;
   onChangeDuration: (duration: number) => void;
-  scrollToTime?: Date;
+  /** Wall time the week view opens at, instead of the earliest option's. */
+  scrollToTime?: string;
+  /** Opens the week view on an option. */
+  onShowInWeekView?: (option: TimeOption) => void;
   /** The poll's zone, when its times convert; undefined for floating polls. */
   timeZone?: string;
 }

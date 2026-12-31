@@ -1,32 +1,40 @@
 import type { BusyTime } from "@/features/calendars/types";
 
-/** Whether any of the times overlaps the period. Touching it is not enough. */
-export function isBusyDuring(
+/** The times that overlap the period. Touching it is not enough. */
+export const busyTimesDuring = (
   busyTimes: BusyTime[],
   period: { start: Date; end: Date },
-) {
-  return busyTimes.some(
+) =>
+  busyTimes.filter(
     ({ start, end }) => start < period.end && end > period.start,
   );
-}
+
+export const isBusyDuring = (
+  busyTimes: BusyTime[],
+  period: { start: Date; end: Date },
+) => busyTimesDuring(busyTimes, period).length > 0;
 
 /**
- * Joins times that overlap or touch, so each busy period is listed once. A time
- * that says what the user is busy with stays as it is.
+ * Joins times in the same calendar that overlap or touch, so each of its busy
+ * periods is listed once. A time that says what the user is busy with stays as
+ * it is.
  */
 export function mergeBusyTimes(busyTimes: BusyTime[]): BusyTime[] {
   const merged: BusyTime[] = [];
+  const lastInCalendar = new Map<string, BusyTime>();
   const sorted = busyTimes
     .filter(({ event }) => !event)
     .toSorted((a, b) => a.start.getTime() - b.start.getTime());
-  for (const { start, end } of sorted) {
-    const last = merged.at(-1);
-    if (last && start <= last.end) {
-      if (end > last.end) {
-        last.end = end;
+  for (const time of sorted) {
+    const last = lastInCalendar.get(time.calendar.id);
+    if (last && time.start <= last.end) {
+      if (time.end > last.end) {
+        last.end = time.end;
       }
     } else {
-      merged.push({ start, end });
+      const next = { ...time };
+      lastInCalendar.set(time.calendar.id, next);
+      merged.push(next);
     }
   }
   return [...merged, ...busyTimes.filter(({ event }) => event)];

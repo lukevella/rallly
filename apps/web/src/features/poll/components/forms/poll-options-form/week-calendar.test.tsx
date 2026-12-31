@@ -20,6 +20,8 @@ const props: DateTimePickerProps = {
   duration: 60,
 } as unknown as DateTimePickerProps;
 
+const calendar = { id: "work", name: "Work", color: "#0b8043" };
+
 beforeAll(() => {
   Element.prototype.scrollTo = () => {};
   globalThis.ResizeObserver = class {
@@ -144,7 +146,7 @@ describe("WeekCalendar clock", () => {
     const start = new Date(date);
     const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
     const dates = { start: date, end: end.toISOString().slice(0, 10) };
-    return { start, end, event: { title: "Holiday", color: null, dates } };
+    return { start, end, calendar, event: { title: "Holiday", dates } };
   };
 
   it("draws the now line at the edge of the past times", () => {
@@ -165,6 +167,7 @@ describe("WeekCalendar clock", () => {
           {
             start: new Date("2026-12-17T18:00:00Z"),
             end: new Date("2026-12-17T19:30:00Z"),
+            calendar,
           },
         ]}
         onChange={onChange}
@@ -177,13 +180,49 @@ describe("WeekCalendar clock", () => {
     expect(column("2026-12-17").contains(busy[0])).toBe(true);
     expect(busy[0].style.top).toMatch(/\* 10\)/);
     expect(busy[0].style.height).toMatch(/\* 1\.5\)/);
+    expect(busy[0].style.getPropertyValue("--busy-color")).toBe("#0b8043");
     clickHour("2026-12-17", 10);
     expect(onChange).toHaveBeenCalledOnce();
   });
 
+  it("marks only the options that conflict with a busy time", () => {
+    const slot = (start: string, end: string) => ({
+      type: "timeSlot" as const,
+      start: `2026-12-17T${start}:00`,
+      end: `2026-12-17T${end}:00`,
+    });
+    render(
+      <WeekCalendar
+        {...props}
+        timeZone="America/Los_Angeles"
+        options={[slot("10:00", "11:00"), slot("12:00", "13:00")]}
+        busyTimes={[
+          {
+            // 10:30 to 12:00, so the second option only touches it.
+            start: new Date("2026-12-17T18:30:00Z"),
+            end: new Date("2026-12-17T20:00:00Z"),
+            calendar,
+          },
+        ]}
+      />,
+    );
+    const day = column("2026-12-17");
+    const icons = day.querySelectorAll('[data-slot="conflict-icon"]');
+    expect(icons).toHaveLength(1);
+    expect(within(day).getByRole("button", { name: /^Conflict, 10:00/ })).toBe(
+      icons[0].closest("button"),
+    );
+    const colors = [
+      ...day.querySelectorAll<HTMLElement>(
+        '[data-slot="event-calendar-event"]',
+      ),
+    ].map((block) => block.style.getPropertyValue("--ec-event-color"));
+    expect(colors).toEqual(["var(--color-amber-500)", "var(--color-primary)"]);
+  });
+
   it("shows the organizer's events and still lets their times be picked", () => {
     const onChange = vi.fn();
-    const event = { title: "Standup", color: "#0b8043", dates: null };
+    const event = { title: "Standup", dates: null };
     render(
       <WeekCalendar
         {...props}
@@ -192,11 +231,13 @@ describe("WeekCalendar clock", () => {
           {
             start: new Date("2026-12-17T18:00:00Z"),
             end: new Date("2026-12-17T19:30:00Z"),
+            calendar,
             event,
           },
           {
             start: new Date("2026-12-17T21:00:00Z"),
             end: new Date("2026-12-17T22:00:00Z"),
+            calendar,
             event: { ...event, title: null },
           },
         ]}
@@ -225,9 +266,9 @@ describe("WeekCalendar clock", () => {
           {
             start: new Date("2026-12-17T00:00:00Z"),
             end: new Date("2026-12-18T00:00:00Z"),
+            calendar,
             event: {
               title: "Holiday",
-              color: null,
               dates: { start: "2026-12-17", end: "2026-12-18" },
             },
           },
@@ -263,7 +304,8 @@ describe("WeekCalendar clock", () => {
           {
             start: new Date("2026-12-17T09:00:00Z"),
             end: new Date("2026-12-18T09:00:01Z"),
-            event: { title: "Hackathon", color: null, dates: null },
+            calendar,
+            event: { title: "Hackathon", dates: null },
           },
         ]}
       />,

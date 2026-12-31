@@ -7,6 +7,13 @@ import type { BusyTime, BusyTimesProblem } from "./types";
 
 const NO_BUSY_TIMES: BusyTime[] = [];
 
+function useCanHaveCalendars() {
+  const { user } = useUser();
+  const isCalendarsEnabled = useFeatureFlag("calendars");
+  // Guests have no calendars.
+  return isCalendarsEnabled && !!user && !user.isGuest;
+}
+
 /**
  * When the user is busy, or nothing until that is known. With a `problem`, the
  * times are incomplete and the user must be told.
@@ -34,10 +41,7 @@ export function useBusyTimes({
   /** Connecting again would show more of what the user is busy with. */
   needsEventAccess: boolean;
 } {
-  const { user } = useUser();
-  const isCalendarsEnabled = useFeatureFlag("calendars");
-  // Guests have no calendars.
-  const enabled = isCalendarsEnabled && !!user && !user.isGuest;
+  const enabled = useCanHaveCalendars();
   const { data, isError, isPending } = trpc.calendars.busyTimes.useQuery(
     { start, end, timeZone, withEvents },
     { enabled },
@@ -47,6 +51,37 @@ export function useBusyTimes({
     problem: isError ? "unavailable" : (data?.problem ?? null),
     isChecking: enabled && isPending,
     needsEventAccess: data?.needsEventAccess ?? false,
+  };
+}
+
+/**
+ * When the user is busy in any of the periods, from one request for each. See
+ * `useBusyTimes`.
+ */
+export function useBusyTimesInPeriods({
+  periods,
+  timeZone,
+}: {
+  periods: { start: Date; end: Date }[];
+  timeZone: string;
+}): { busyTimes: BusyTime[]; problem: BusyTimesProblem | null } {
+  const enabled = useCanHaveCalendars();
+  const results = trpc.useQueries((t) =>
+    periods.map(({ start, end }) =>
+      t.calendars.busyTimes({ start, end, timeZone }, { enabled }),
+    ),
+  );
+  const problems = results.map(({ data, isError }) =>
+    isError ? "unavailable" : (data?.problem ?? null),
+  );
+  return {
+    busyTimes: results.flatMap(({ data }) => data?.busyTimes ?? []),
+    // The one the user can act on comes first.
+    problem: problems.includes("access_revoked")
+      ? "access_revoked"
+      : problems.includes("unavailable")
+        ? "unavailable"
+        : null,
   };
 }
 

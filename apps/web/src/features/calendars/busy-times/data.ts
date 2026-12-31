@@ -6,6 +6,7 @@ import { Effect } from "effect";
 import { getCalendarAccess } from "@/features/calendars/data";
 import { CalendarProvider } from "@/features/calendars/service";
 import type {
+  BusyCalendar,
   BusyTime,
   BusyTimesProblem,
   CalendarProviderError,
@@ -79,6 +80,8 @@ export async function getBusyTimes({
       providerCalendars: {
         where: selected,
         select: {
+          id: true,
+          name: true,
           providerCalendarId: true,
           isWritable: true,
           providerData: true,
@@ -155,17 +158,14 @@ export async function getBusyTimes({
               "Busy events request failed",
             );
           }
-          const colors = new Map(
-            readable.map(({ providerCalendarId, providerData }) => [
-              providerCalendarId,
-              getCalendarColor(providerData),
-            ]),
-          );
           const failedIds = failures.map(({ calendarId }) => calendarId);
+          const answeredIds = readable
+            .map((calendar) => calendar.providerCalendarId)
+            .filter((id) => !failedIds.includes(id));
           const result = yield* service.listBusyTimes({
             calendarIds: providerCalendars
               .map((calendar) => calendar.providerCalendarId)
-              .filter((id) => !colors.has(id) || failedIds.includes(id)),
+              .filter((id) => !answeredIds.includes(id)),
             start,
             end,
             timeZone,
@@ -180,12 +180,29 @@ export async function getBusyTimes({
               "Busy times missing for some calendars",
             );
           }
+          const calendars = new Map(
+            providerCalendars.map(
+              ({ providerCalendarId, id, name, providerData }) => [
+                providerCalendarId,
+                { id, name, color: getCalendarColor(providerData) },
+              ],
+            ),
+          );
+          // A time is never dropped, or the user would look free.
+          const getCalendar = (id: string): BusyCalendar =>
+            calendars.get(id) ?? { id, name: id, color: null };
           return [
-            ...result.busyTimes,
+            ...result.busyTimes.map(
+              ({ calendarId, ...time }): BusyTime => ({
+                ...time,
+                calendar: getCalendar(calendarId),
+              }),
+            ),
             ...events.map(
               ({ calendarId, title, dates, ...time }): BusyTime => ({
                 ...time,
-                event: { title, dates, color: colors.get(calendarId) ?? null },
+                calendar: getCalendar(calendarId),
+                event: { title, dates },
               }),
             ),
           ];
