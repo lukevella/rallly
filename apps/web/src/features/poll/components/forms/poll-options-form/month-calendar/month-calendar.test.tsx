@@ -3,7 +3,7 @@ import { FormProvider, useForm } from "react-hook-form";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NewEventData } from "@/features/poll/components/forms/types";
 import { render, screen } from "@/test/test-utils";
-import type { DateTimeOption } from "../types";
+import type { DateTimeOption, TimeOption } from "../types";
 import MonthCalendar from "./month-calendar";
 
 vi.mock("@/features/user/client", () => ({
@@ -12,15 +12,19 @@ vi.mock("@/features/user/client", () => ({
 
 function Harness({
   options,
-  onChange,
+  onChange = () => {},
+  ...props
 }: {
   options: DateTimeOption[];
-  onChange: (options: DateTimeOption[]) => void;
+  onChange?: (options: DateTimeOption[]) => void;
+  isBusy?: (option: TimeOption) => boolean;
+  onShowInWeekView?: (option: TimeOption) => void;
 }) {
   const form = useForm<NewEventData>();
   return (
     <FormProvider {...form}>
       <MonthCalendar
+        {...props}
         options={options}
         onNavigate={() => {}}
         onChange={onChange}
@@ -66,5 +70,27 @@ describe("MonthCalendar delete date", () => {
 
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith([slot("2026-12-24")]);
+  });
+});
+
+describe("MonthCalendar busy marker", () => {
+  it("marks only the busy option and shows it in the week view", async () => {
+    const onShowInWeekView = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Harness
+        options={[slot("2026-12-24"), slot("2026-12-25")]}
+        isBusy={(option) => option.start.startsWith("2026-12-25")}
+        onShowInWeekView={onShowInWeekView}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Conflict. Show in week view" }),
+    );
+
+    expect(onShowInWeekView).toHaveBeenCalledExactlyOnceWith(
+      slot("2026-12-25"),
+    );
   });
 });

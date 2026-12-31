@@ -759,6 +759,8 @@
   "mixedOptionsKeepDates": "Keep date options",
   "mixedOptionsKeepTimes": "Keep time options",
   "mixedOptionsTitle": "Wait a minute… 🤔",
+  "monthCalendarConflict": "Conflict",
+  "monthCalendarConflictLabel": "Conflict. Show in week view",
   "monthView": "Month view",
   "moreOptions": "More options",
   "muted": "Muted",

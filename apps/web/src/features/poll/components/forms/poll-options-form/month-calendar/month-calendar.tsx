@@ -7,6 +7,7 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { RadioCards, RadioCardsItem } from "@rallly/ui/radio-pills";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import {
   CalendarIcon,
   CalendarXIcon,
@@ -16,6 +17,7 @@ import {
   MoreVerticalIcon,
   PlusIcon,
   SparklesIcon,
+  TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
 import * as React from "react";
@@ -43,23 +45,47 @@ import {
   expectTimeOption,
   getBrowserTimeZone,
 } from "@/lib/utils/date-time-utils";
-import type { DateTimeOption, DateTimePickerProps } from "../types";
+import type { DateTimeOption, DateTimePickerProps, TimeOption } from "../types";
 import {
   formatDateWithoutTime,
   isPickingAllDay,
+  middayOf,
+  navigationDateOf,
   removeAllOptionsForDay,
 } from "../utils";
 import TimePicker from "./time-picker";
 
-// Options are floating wall-clock strings, so times are computed on the
-// strings themselves and never pass through the browser's zone.
-const middayOf = (date: string) => `${date}T12:00:00`;
+function ConflictMarker({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={t("monthCalendarConflictLabel", {
+              defaultValue: "Conflict. Show in week view",
+            })}
+            onClick={onClick}
+          />
+        }
+      >
+        <TriangleAlertIcon className="text-amber-500" />
+      </TooltipTrigger>
+      <TooltipContent>
+        <Trans i18nKey="monthCalendarConflict" defaults="Conflict" />
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
-/** Local noon of the option's calendar date, for navigating the date picker. */
-const navigationDateOf = (wallTime: string) =>
-  new Date(middayOf(wallTime.slice(0, 10)));
-
-const MonthCalendar: React.FunctionComponent<DateTimePickerProps> = ({
+const MonthCalendar: React.FunctionComponent<
+  DateTimePickerProps & {
+    /** Whether to mark the option as one when the organizer is busy. */
+    isBusy?: (option: TimeOption) => boolean;
+  }
+> = ({
   options,
   onNavigate,
   date,
@@ -67,6 +93,8 @@ const MonthCalendar: React.FunctionComponent<DateTimePickerProps> = ({
   duration,
   onChangeDuration,
   timeZone,
+  onShowInWeekView,
+  isBusy,
 }) => {
   const { t } = useTranslation();
   const { locale } = useDateTimeConfig();
@@ -384,7 +412,7 @@ const MonthCalendar: React.FunctionComponent<DateTimePickerProps> = ({
                             return (
                               <div
                                 key={index}
-                                className="flex items-center gap-2"
+                                className="flex flex-wrap items-center gap-2"
                               >
                                 <TimePicker
                                   value={option.start}
@@ -449,6 +477,11 @@ const MonthCalendar: React.FunctionComponent<DateTimePickerProps> = ({
                                 >
                                   <XIcon />
                                 </Button>
+                                {onShowInWeekView && isBusy?.(option) ? (
+                                  <ConflictMarker
+                                    onClick={() => onShowInWeekView(option)}
+                                  />
+                                ) : null}
                               </div>
                             );
                           })}

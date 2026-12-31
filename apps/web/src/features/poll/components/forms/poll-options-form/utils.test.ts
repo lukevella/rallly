@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { isPickingAllDay, resolvePickedTime, toPollTimeZones } from "./utils";
+import { busyTimesQuerySchema } from "@/features/calendars/busy-times/schema";
+import {
+  isPickingAllDay,
+  optionMonthPeriods,
+  resolvePickedTime,
+  toPollTimeZones,
+} from "./utils";
 
 describe("resolvePickedTime", () => {
   const originalTimeZone = process.env.TZ;
@@ -175,5 +181,55 @@ describe("isPickingAllDay", () => {
         duration: 0,
       }),
     ).toBe(false);
+  });
+});
+
+describe("optionMonthPeriods", () => {
+  const slot = (start: string, end: string) => ({
+    type: "timeSlot" as const,
+    start,
+    end,
+  });
+
+  it("covers each month once, in the poll's zone", () => {
+    expect(
+      optionMonthPeriods(
+        [
+          slot("2027-01-12T09:00:00", "2027-01-12T10:00:00"),
+          slot("2026-12-24T09:00:00", "2026-12-24T10:00:00"),
+          slot("2026-12-25T09:00", "2026-12-25T10:00"),
+        ],
+        "America/New_York",
+      ),
+    ).toEqual([
+      {
+        start: new Date("2026-12-01T05:00:00Z"),
+        end: new Date("2027-01-01T05:00:00Z"),
+      },
+      {
+        start: new Date("2027-01-01T05:00:00Z"),
+        end: new Date("2027-02-01T05:00:00Z"),
+      },
+    ]);
+  });
+
+  it("covers both months of a slot that runs past midnight", () => {
+    expect(
+      optionMonthPeriods(
+        [slot("2027-01-31T23:00:00", "2027-02-01T01:00:00")],
+        "UTC",
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("stays within one request when clocks go back in a long month", () => {
+    const [period] = optionMonthPeriods(
+      [slot("2027-10-12T09:00:00", "2027-10-12T10:00:00")],
+      "Europe/London",
+    );
+    expect(
+      busyTimesQuerySchema.safeParse({ ...period, timeZone: "Europe/London" })
+        .success,
+    ).toBe(true);
   });
 });

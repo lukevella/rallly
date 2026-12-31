@@ -1,6 +1,18 @@
-import { addMinutesToWallTime, wallTimeExists } from "@/lib/datetime/wall-time";
+import {
+  addMinutesToWallTime,
+  wallTimeExists,
+  wallTimeToInstant,
+} from "@/lib/datetime/wall-time";
 import { dayjs } from "@/lib/dayjs";
-import type { DateTimeOption } from "./types";
+import type { DateTimeOption, TimeOption } from "./types";
+
+// Options are floating wall-clock strings, so times are computed on the
+// strings themselves and never pass through the browser's zone.
+export const middayOf = (date: string) => `${date}T12:00:00`;
+
+/** Local noon of the option's calendar date, for navigating the date picker. */
+export const navigationDateOf = (wallTime: string) =>
+  new Date(middayOf(wallTime.slice(0, 10)));
 
 /** A poll is all-day when every option is a whole-day date. */
 export const isAllDay = (options: DateTimeOption[]) =>
@@ -54,6 +66,30 @@ export const removeAllOptionsForDay = (
     );
   });
 };
+
+/** The instants a time option starts and ends at on clocks in `timeZone`. */
+export const optionPeriod = (option: TimeOption, timeZone: string) => ({
+  start: wallTimeToInstant(option.start, timeZone),
+  end: wallTimeToInstant(option.end, timeZone),
+});
+
+/**
+ * The calendar months in `timeZone` that hold the time options, each once.
+ * Whole months, so changing an option's time asks for nothing new.
+ */
+export function optionMonthPeriods(options: TimeOption[], timeZone: string) {
+  const months = new Set(
+    options.flatMap(({ start, end }) => [start.slice(0, 7), end.slice(0, 7)]),
+  );
+  return [...months].sort().map((month) => {
+    const next = new Date(`${month}-01T00:00:00Z`);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    return {
+      start: wallTimeToInstant(`${month}-01T00:00:00`, timeZone),
+      end: wallTimeToInstant(next.toISOString().slice(0, 19), timeZone),
+    };
+  });
+}
 
 const DAY_MINUTES = 24 * 60;
 

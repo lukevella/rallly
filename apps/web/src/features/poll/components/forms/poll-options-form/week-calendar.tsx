@@ -157,6 +157,7 @@ const WeekCalendar: React.FunctionComponent<
   onChangeDuration,
   timeZone: pollTimeZone,
   busyTimes,
+  scrollToTime,
 }) => {
   const { t } = useTranslation();
   const { weekStart, timeZone } = useDateTimeConfig();
@@ -274,8 +275,8 @@ const WeekCalendar: React.FunctionComponent<
     [formatDateTimeRange, formatTime, t],
   );
 
-  // Scroll to the earliest pre-existing slot exactly once, on mount, so the
-  // calendar opens on the user's existing options. Slots the user adds
+  // Scroll to the requested time, or else the earliest pre-existing slot,
+  // exactly once, on mount, so the calendar opens on the user's options. Slots the user adds
   // interactively must NOT trigger this — otherwise the first slot they select
   // gets yanked to the top of the viewport.
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only, reads latest options
@@ -292,8 +293,9 @@ const WeekCalendar: React.FunctionComponent<
           : earliest,
       undefined,
     );
-    if (earliestSlot) {
-      apiRef.current?.scrollToTime(floatingToDate(earliestSlot.start));
+    const target = scrollToTime ?? earliestSlot?.start;
+    if (target) {
+      apiRef.current?.scrollToTime(floatingToDate(target));
     }
   }, []);
 
