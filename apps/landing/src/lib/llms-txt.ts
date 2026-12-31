@@ -57,7 +57,7 @@ Pro is $10 per seat per month, or $72 per seat per year (prices vary by currency
 - Duplicate polls
 - Team collaboration in a shared space with seat-based billing, including a contact list the whole space shares
 - Custom branding and removing "Powered by Rallly"
-- REST API and webhooks. The space owner can turn off the emails Rallly sends to participants, so that the space sends its own from webhook events.
+- REST API and webhooks. The space owner can turn off the emails Rallly sends to participants and build their own instead: https://support.rallly.co/api-reference/webhooks/self-managed-emails
 
 ## Who uses it
 

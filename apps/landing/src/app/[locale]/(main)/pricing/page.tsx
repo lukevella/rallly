@@ -675,6 +675,32 @@ export default async function Page(props: {
                   />
                 </CompareTableCell>
               </tr>
+              <tr>
+                <CompareTableFeature>
+                  <CompareTableFeatureName>
+                    <Trans
+                      t={t}
+                      ns="pricing"
+                      i18nKey="compareContacts"
+                      defaults="Contacts"
+                    />
+                  </CompareTableFeatureName>
+                  <CompareTableFeatureDescription>
+                    <Trans
+                      t={t}
+                      ns="pricing"
+                      i18nKey="compareContactsDescription"
+                      defaults="Save the people you schedule with and invite whole groups"
+                    />
+                  </CompareTableFeatureDescription>
+                </CompareTableFeature>
+                <CompareTableCell>
+                  <CompareTableCheck label={included} />
+                </CompareTableCell>
+                <CompareTableCell>
+                  <CompareTableCheck label={included} />
+                </CompareTableCell>
+              </tr>
             </tbody>
             <tbody className="divide-y">
               <CompareTableSection icon={<UsersIcon aria-hidden="true" />}>
