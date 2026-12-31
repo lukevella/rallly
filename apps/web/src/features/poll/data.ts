@@ -20,6 +20,7 @@ import {
   getResultsVisibility,
   resolveHideParticipants,
 } from "@/features/poll/utils";
+import { UNASSIGNED_MEMBER } from "@/features/space/member/constants";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type {
   AuthorizedSpaceId,
@@ -31,6 +32,17 @@ import {
 } from "@/features/space/utils";
 import { escapeLikePattern } from "@/lib/utils/escape-like-pattern";
 
+/** The polls a member can manage, before any filter of the list. */
+export function managedPollsWhere(scope: SpaceContentScope) {
+  return {
+    spaceId: scope.spaceId,
+    ...(scope.createdBy &&
+      (scope.managesUnassigned
+        ? { OR: [{ userId: scope.createdBy }, { userId: null }] }
+        : { userId: scope.createdBy })),
+  } satisfies Prisma.PollWhereInput;
+}
+
 export async function getPoll({
   pollId,
   scope,
@@ -40,9 +52,8 @@ export async function getPoll({
 }) {
   return prisma.poll.findFirst({
     where: {
+      ...managedPollsWhere(scope),
       id: pollId,
-      spaceId: scope.spaceId,
-      ...(scope.createdBy && { userId: scope.createdBy }),
       deleted: false,
     },
     select: {
@@ -345,20 +356,22 @@ export function pollsWhere({
   member,
   scope,
 }: Pick<PollFilters, "status" | "q" | "member" | "scope">) {
+  const isUnassigned = member === UNASSIGNED_MEMBER;
   // The scope restriction and the member filter both apply: a restricted
   // member asking for someone else's polls gets an empty result.
-  const creatorIds = [scope.createdBy, member].filter((id): id is string =>
-    Boolean(id),
-  );
+  const creators = [
+    ...(scope.createdBy && !(isUnassigned && scope.managesUnassigned)
+      ? [{ userId: scope.createdBy }]
+      : []),
+    ...(member ? [{ userId: isUnassigned ? null : member }] : []),
+  ];
 
   return {
     spaceId: scope.spaceId,
     deletedAt: null,
     ...(status && { status }),
     ...(q && { title: { contains: q, mode: "insensitive" } }),
-    ...(creatorIds.length > 0 && {
-      AND: creatorIds.map((userId) => ({ userId })),
-    }),
+    ...(creators.length > 0 && { AND: creators }),
   } satisfies Prisma.PollWhereInput;
 }
 
@@ -444,6 +457,18 @@ export const getPolls = async ({
     currentPage: page,
   };
 };
+
+export async function hasUnassignedPolls({
+  spaceId,
+}: {
+  spaceId: AuthorizedSpaceId;
+}) {
+  const poll = await prisma.poll.findFirst({
+    where: { spaceId, userId: null, deletedAt: null },
+    select: { id: true },
+  });
+  return poll !== null;
+}
 
 export const getPollStatusCounts = async ({
   scope,
@@ -531,6 +556,7 @@ export async function canUserManagePoll(
       ...effectiveSpaceMemberWhere({ userId: user.id }),
     },
     select: {
+      role: true,
       space: { select: { shared: true } },
     },
   });
@@ -540,6 +566,11 @@ export async function canUserManagePoll(
   }
 
   if (isCreator) {
+    return true;
+  }
+
+  if (!poll.userId && membership.role === "ADMIN") {
+    // Nobody is assigned to it, so an admin decides what happens to it.
     return true;
   }
 
@@ -574,6 +605,11 @@ const pollAdminWhere = ({
         space: { members: { some: effectiveSpaceMemberWhere({ userId }) } },
         OR: [
           { userId },
+          // Nobody is assigned to it, so an admin decides what happens to it.
+          {
+            userId: null,
+            space: { members: { some: { userId, role: "ADMIN" } } },
+          },
           // The row is not coerced the way the DTO is, so the policy has
           // to override it here
           { space: spacesAlwaysShared ? {} : { shared: true } },

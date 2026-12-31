@@ -24,6 +24,7 @@ import {
   getPollStatusCounts,
   getPolls,
   getPollWithAvailability,
+  hasUnassignedPolls,
   listParticipantIdsByToken,
   listPollComments,
   listPollParticipants,
@@ -32,7 +33,10 @@ import { getPollInvitePath } from "@/features/poll/invite/utils";
 import type { ParticipantContactGroups } from "@/features/poll/participant/types";
 import type { PollStatus } from "@/features/poll/schema";
 import type { PollCalendar } from "@/features/poll/types";
-import { loadActiveSpaceContentScope } from "@/features/space/loaders";
+import {
+  loadActiveSpace,
+  loadActiveSpaceContentScope,
+} from "@/features/space/loaders";
 import { getUser } from "@/features/user/data";
 import { getSession, getSessionState } from "@/lib/auth";
 import { getPathname } from "@/lib/pathname";
@@ -60,6 +64,12 @@ export const loadPolls = cache(
 export const loadPollStatusCounts = cache(async () => {
   const scope = await loadActiveSpaceContentScope();
   return getPollStatusCounts({ scope });
+});
+
+/** Whether the viewer is an admin and the space has polls to assign. */
+export const loadHasUnassignedPolls = cache(async () => {
+  const space = await loadActiveSpace();
+  return space.role === "admin" && hasUnassignedPolls({ spaceId: space.id });
 });
 
 export const loadLastOpenPollActivityAt = cache(async () => {

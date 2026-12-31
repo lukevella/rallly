@@ -8,7 +8,6 @@ import {
   listSpacesForUser,
 } from "@/features/space/data";
 import type { AuthorizedSpaceId, SpaceDTO } from "@/features/space/types";
-import { createSpaceContentScope } from "@/features/space/utils";
 import { AppError } from "@/lib/errors/app-error";
 import type { ContactSelection } from "./schema";
 import type { ContactListItem, ContactScope } from "./types";
@@ -26,7 +25,8 @@ export function createContactScope({
   userId: string;
 }): ContactScope {
   return {
-    ...createSpaceContentScope({ space, userId }),
+    spaceId: space.id,
+    ...(!space.shared && { createdBy: userId }),
     spaceOwnerId: space.ownerId,
   };
 }

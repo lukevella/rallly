@@ -14,7 +14,7 @@ describe("createSpaceContentScope", () => {
   it("does not restrict members of a shared space", () => {
     expect(
       createSpaceContentScope({
-        space: { id: spaceId, shared: true },
+        space: { id: spaceId, shared: true, role: "admin" },
         userId: "user-1",
       }),
     ).toEqual({ spaceId });
@@ -23,10 +23,19 @@ describe("createSpaceContentScope", () => {
   it("restricts members of an unshared space to their own content", () => {
     expect(
       createSpaceContentScope({
-        space: { id: spaceId, shared: false },
+        space: { id: spaceId, shared: false, role: "member" },
         userId: "user-1",
       }),
     ).toEqual({ spaceId, createdBy: "user-1" });
+  });
+
+  it("lets admins of an unshared space reach unassigned content", () => {
+    expect(
+      createSpaceContentScope({
+        space: { id: spaceId, shared: false, role: "admin" },
+        userId: "user-1",
+      }),
+    ).toEqual({ spaceId, createdBy: "user-1", managesUnassigned: true });
   });
 });
 

@@ -29,6 +29,7 @@ import {
   PlayIcon,
   TrashIcon,
   UsersIcon,
+  UserXIcon,
 } from "lucide-react";
 import type React from "react";
 import { useCopyToClipboard } from "react-use";
@@ -329,7 +330,19 @@ const columns = [
           </TooltipTrigger>
           <TooltipContent>{user.name}</TooltipContent>
         </Tooltip>
-      ) : null;
+      ) : (
+        <Tooltip>
+          <TooltipTrigger className="relative z-10 flex size-6 items-center justify-center rounded-full border border-dashed text-muted-foreground">
+            <UserXIcon aria-hidden className="size-3.5" />
+            <span className="sr-only">
+              <Trans i18nKey="unassigned" defaults="Unassigned" />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>
+            <Trans i18nKey="unassigned" defaults="Unassigned" />
+          </TooltipContent>
+        </Tooltip>
+      );
     },
   }),
   columnHelper.display({
