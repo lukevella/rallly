@@ -6,7 +6,10 @@ import {
   GOOGLE_CALENDAR_EVENTS_SCOPE,
   GOOGLE_CALENDAR_SCOPES,
 } from "@/features/calendars/constants";
-import { syncStaleCalendars } from "@/features/calendars/mutations";
+import {
+  syncCalendars,
+  syncStaleCalendars,
+} from "@/features/calendars/mutations";
 import { CalendarProvider } from "@/features/calendars/service";
 import type { CalendarInfo } from "@/features/calendars/types";
 import { CalendarProviderError } from "@/features/calendars/types";
@@ -41,7 +44,10 @@ const owned = (id: string, name = id): CalendarInfo => ({
 });
 
 /** A provider with these calendars, or one that doesn't answer. */
-function providerWith(calendars: CalendarInfo[] | null) {
+function providerWith(
+  calendars: CalendarInfo[] | null,
+  { beforeAnswer }: { beforeAnswer?: () => Promise<unknown> } = {},
+) {
   const requests = { count: 0 };
   const layer = Layer.succeed(
     CalendarProvider,
@@ -49,17 +55,19 @@ function providerWith(calendars: CalendarInfo[] | null) {
       connect: () =>
         Effect.succeed({
           listCalendars: () =>
-            Effect.suspend(() => {
+            Effect.gen(function* () {
               requests.count += 1;
-              return calendars
-                ? Effect.succeed(calendars)
-                : Effect.fail(
-                    new CalendarProviderError({
-                      reason: "unreachable",
-                      details: {},
-                      cause: new Error("No answer"),
-                    }),
-                  );
+              if (beforeAnswer) {
+                yield* Effect.promise(beforeAnswer);
+              }
+              if (!calendars) {
+                return yield* new CalendarProviderError({
+                  reason: "unreachable",
+                  details: {},
+                  cause: new Error("No answer"),
+                });
+              }
+              return calendars;
             }),
           listBusyTimes: () => Effect.die("unused"),
           listBusyEvents: () => Effect.die("unused"),
@@ -180,6 +188,32 @@ test("requests at the same time sync a connection once", async () => {
     [1, 2, 3].map(() => sync(provider, { connectionIds: [id] })),
   );
   expect(provider.requests.count).toBe(1);
+});
+
+test("a refresh during a background sync is not undone by its older list", async () => {
+  const id = await connect();
+  const refreshed = providerWith([owned("gone"), owned("kept"), owned("new")]);
+  const slow = providerWith([owned("kept")], {
+    beforeAnswer: () =>
+      Effect.runPromise(
+        syncCalendars({ userId, connectionId: id }).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              Database.layer(() => prisma),
+              refreshed.layer,
+            ),
+          ),
+        ),
+      ),
+  });
+
+  expect(await sync(slow, { connectionIds: [id] })).toEqual({ synced: 0 });
+  expect((await getCalendars(id)).map(({ name }) => name)).toEqual([
+    "gone",
+    "kept",
+    "new",
+  ]);
+  expect(await getDefaultCalendarId()).not.toBeNull();
 });
 
 test("a failed sync keeps the list and isn't repeated right away", async () => {

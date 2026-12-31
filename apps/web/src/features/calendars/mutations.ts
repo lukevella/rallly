@@ -115,15 +115,17 @@ export const disconnectCalendarConnection = Effect.fn(
 /**
  * Syncs calendars from the provider, including detection of deleted calendars.
  * When a calendar is deleted at the provider, it will be marked as deleted in our database.
+ * Returns whether the list was saved.
  */
 const syncCalendarList = Effect.fnUntraced(function* ({
   userId,
   connectionId,
-  listTimeoutMs,
+  background,
 }: {
   userId: string;
   connectionId: string;
-  listTimeoutMs?: number;
+  /** A sync nobody asked for, which gives way to one that started since. */
+  background?: { claimedAt: Date; listTimeoutMs: number };
 }) {
   const connection = yield* query((db) =>
     db.calendarConnection.findFirst({
@@ -147,11 +149,11 @@ const syncCalendarList = Effect.fnUntraced(function* ({
   const listCalendars = calendarProvider
     .connect({ provider: connection.provider, credential })
     .pipe(Effect.flatMap((service) => service.listCalendars()));
-  const calendars = yield* listTimeoutMs === undefined
+  const calendars = yield* !background
     ? listCalendars
     : listCalendars.pipe(
         Effect.timeoutOrElse({
-          duration: listTimeoutMs,
+          duration: background.listTimeoutMs,
           orElse: () => {
             const cause = new Error("Listing calendars timed out");
             return Effect.fail(
@@ -167,8 +169,26 @@ const syncCalendarList = Effect.fnUntraced(function* ({
 
   const now = new Date(yield* Clock.currentTimeMillis);
 
-  yield* transaction(
+  return yield* transaction(
     Effect.gen(function* () {
+      if (background) {
+        // The user may have refreshed the list while the provider answered, and
+        // this older one would undo that. The update locks the connection, so
+        // a refresh can't start until the list is saved.
+        const { count } = yield* txQuery((tx) =>
+          tx.calendarConnection.updateMany({
+            where: {
+              id: connection.id,
+              lastSyncStartedAt: background.claimedAt,
+            },
+            data: { lastSyncStartedAt: background.claimedAt },
+          }),
+        );
+        if (count === 0) {
+          return false;
+        }
+      }
+
       // Get current calendar IDs from the provider response
       const providerCalendarIds = calendars.map((cal) => cal.id);
 
@@ -247,6 +267,7 @@ const syncCalendarList = Effect.fnUntraced(function* ({
           data: { defaultDestinationCalendarId: null },
         }),
       );
+      return true;
     }),
   );
 });
@@ -326,12 +347,14 @@ export const syncStaleCalendars = Effect.fn("calendars.syncStaleCalendars")(
           if (count === 0) {
             return false;
           }
-          yield* syncCalendarList({
+          return yield* syncCalendarList({
             userId,
             connectionId: id,
-            listTimeoutMs: CALENDAR_BACKGROUND_SYNC_TIMEOUT_MS,
+            background: {
+              claimedAt: now,
+              listTimeoutMs: CALENDAR_BACKGROUND_SYNC_TIMEOUT_MS,
+            },
           });
-          return true;
         }).pipe(
           Effect.catchTags({
             // Disconnected since.
