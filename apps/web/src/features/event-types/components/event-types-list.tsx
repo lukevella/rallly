@@ -51,7 +51,7 @@ export function EventTypesList({
   members,
 }: {
   eventTypes: EventTypeDTO[];
-  /** Who can take over an event type nobody is assigned to. */
+  /** Who can take over an event type. */
   members: Assignee[];
 }) {
   return (

@@ -73,6 +73,8 @@ export function UnassignedPollAlert({
         <AssignPollDialog
           pollId={pollId}
           members={members}
+          currentUserId={null}
+          isScheduled={status === "scheduled"}
           redirectTo="/polls"
           {...dialog.dialogProps}
         />

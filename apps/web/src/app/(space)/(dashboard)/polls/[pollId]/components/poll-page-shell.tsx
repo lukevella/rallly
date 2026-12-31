@@ -11,6 +11,7 @@ import { PollAdminMenu } from "@/features/poll/components/poll-admin-menu";
 import { MutedPollMetadata } from "@/features/poll/components/poll-notifications";
 import { PollStatusLabel } from "@/features/poll/components/poll-status-label";
 import type { loadManagedPoll } from "@/features/poll/loaders";
+import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
 import { PollBreadcrumb } from "./poll-breadcrumb";
 import { PollMetadata } from "./poll-metadata";
 import { ViewInvitePageButton } from "./poll-status-card";
@@ -24,9 +25,12 @@ type AdminPollData = Awaited<ReturnType<typeof loadManagedPoll>>;
  */
 export function PollPageShell({
   data,
+  members,
   children,
 }: {
   data: AdminPollData;
+  /** Who can take over the poll. */
+  members: Assignee[];
   children: React.ReactNode;
 }) {
   const { poll } = data;
@@ -47,7 +51,7 @@ export function PollPageShell({
             <div className="max-md:hidden">
               <ViewInvitePageButton inviteLink={poll.inviteLink} />
             </div>
-            <PollAdminMenu />
+            <PollAdminMenu members={members} />
           </div>
         </PollAdminProvider>
       }

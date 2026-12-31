@@ -77,9 +77,9 @@ import type {
 /** No live poll has this id, or the caller cannot reach it. */
 export class PollNotFoundError extends Data.TaggedError("PollNotFoundError") {}
 
-/** The poll has an organizer, or is not in the space. */
-export class PollNotUnassignedError extends Data.TaggedError(
-  "PollNotUnassignedError",
+/** The poll has another organizer by now, or is not in the space. */
+export class PollOwnerChangedError extends Data.TaggedError(
+  "PollOwnerChangedError",
 ) {}
 
 /** The poll was scheduled, rebooked or reopened since the caller saw it. */
@@ -2083,34 +2083,45 @@ export const sendPollCreatedEmail = Effect.fn("poll.sendPollCreatedEmail")(
 const lifecycleLogger = createLogger("poll/mutations");
 
 /**
- * Makes a member the organizer of a poll nobody is assigned to, and the host
- * of its event when that has none either. Fails with `PollNotUnassignedError`
- * when someone else was faster, and with `NotSpaceMemberError` when the
- * member can't take it.
+ * Makes a member the organizer of a poll, whether or not it has one now, and
+ * the host of its event when the two have the same owner. Fails with
+ * `PollOwnerChangedError` when the poll is no longer `fromUserId`'s, and with
+ * `NotSpaceMemberError` when the member can't take it.
  */
 export const assignPoll = Effect.fn("poll.assignPoll")(function* ({
   pollId,
   spaceId,
+  fromUserId,
   toUserId,
   actorId,
 }: {
   pollId: string;
   spaceId: AuthorizedSpaceId;
+  /** Null for a poll nobody is assigned to. */
+  fromUserId: string | null;
   toUserId: string;
   actorId: string;
 }) {
   const eventId = yield* transaction(
     Effect.gen(function* () {
       const assignee = yield* lockAssignee({ spaceId, userId: toUserId });
+      const previous = fromUserId
+        ? yield* txQuery((tx) =>
+            tx.user.findUnique({
+              where: { id: fromUserId },
+              select: { id: true, name: true },
+            }),
+          )
+        : null;
 
       const { count } = yield* txQuery((tx) =>
         tx.poll.updateMany({
-          where: { id: pollId, spaceId, userId: null, deleted: false },
+          where: { id: pollId, spaceId, userId: fromUserId, deleted: false },
           data: { userId: toUserId },
         }),
       );
       if (count === 0) {
-        return yield* new PollNotUnassignedError();
+        return yield* new PollOwnerChangedError();
       }
 
       const { scheduledEventId } = yield* txQuery((tx) =>
@@ -2122,7 +2133,7 @@ export const assignPoll = Effect.fn("poll.assignPoll")(function* ({
       if (scheduledEventId) {
         yield* txQuery((tx) =>
           tx.scheduledEvent.updateMany({
-            where: { id: scheduledEventId, spaceId, userId: null },
+            where: { id: scheduledEventId, spaceId, userId: fromUserId },
             data: { userId: toUserId },
           }),
         );
@@ -2133,7 +2144,11 @@ export const assignPoll = Effect.fn("poll.assignPoll")(function* ({
           pollId,
           type: "poll_organizer_changed",
           userId: actorId,
-          payload: { to: assignee, reason: "assigned" },
+          payload: {
+            ...(previous && { from: previous }),
+            to: assignee,
+            reason: "assigned",
+          },
         },
       ]);
 

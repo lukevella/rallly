@@ -35,6 +35,10 @@ import { AddToCalendarMenuItems } from "@/features/calendars/components/add-to-c
 import type { ScheduledEventStatus } from "@/features/scheduled-event/schema";
 import { useSpace } from "@/features/space/client";
 import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
+import {
+  AssignLabel,
+  useAssignees,
+} from "@/features/space/member/components/assign-member-dialog";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useFeatureFlag } from "@/lib/feature-flags/client";
 import { useSafeAction } from "@/lib/safe-action/client";
@@ -62,11 +66,14 @@ export function ScheduledEventRowActions({
       "cancel",
       subject("ScheduledEvent", { spaceId: space.id, userId: creatorId }),
     );
-  const canAssign = getMemberAbility().can(
-    "assign",
-    subject("ScheduledEvent", { spaceId: space.id, userId: creatorId }),
-  );
   const members = React.useContext(AssigneesContext);
+  const assignees = useAssignees({ members, currentUserId: creatorId });
+  const canAssign =
+    assignees.length > 0 &&
+    getMemberAbility().can(
+      "assign",
+      subject("ScheduledEvent", { spaceId: space.id, userId: creatorId }),
+    );
   const assignDialog = useDialog();
   const dialog = useDialog();
   // The action refreshes the server rendered events list.
@@ -117,7 +124,7 @@ export function ScheduledEventRowActions({
           {canAssign ? (
             <DropdownMenuItem onClick={() => assignDialog.trigger()}>
               <UserPlusIcon />
-              <Trans i18nKey="assign" defaults="Assign" />
+              <AssignLabel isAssigned={creatorId !== null} />
             </DropdownMenuItem>
           ) : null}
           {canCancel && (
@@ -137,6 +144,7 @@ export function ScheduledEventRowActions({
         <AssignEventDialog
           eventId={eventId}
           members={members}
+          currentUserId={creatorId}
           {...assignDialog.dialogProps}
         />
       ) : null}

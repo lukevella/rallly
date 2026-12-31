@@ -17,6 +17,10 @@ import {
 } from "lucide-react";
 import { useSpace } from "@/features/space/client";
 import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
+import {
+  AssignLabel,
+  useAssignees,
+} from "@/features/space/member/components/assign-member-dialog";
 import { Trans, useTranslation } from "@/i18n/client";
 import type { EventTypeDTO } from "../types";
 import { AssignEventTypeDialog } from "./assign-event-type-dialog";
@@ -35,13 +39,19 @@ export function EventTypeActions({
   const deleteDialog = useDialog();
   const assignDialog = useDialog();
   const { getMemberAbility } = useSpace();
-  const canAssign = getMemberAbility().can(
-    "assign",
-    subject("EventType", {
-      spaceId: eventType.spaceId,
-      hostId: eventType.hostId,
-    }),
-  );
+  const assignees = useAssignees({
+    members,
+    currentUserId: eventType.hostId,
+  });
+  const canAssign =
+    assignees.length > 0 &&
+    getMemberAbility().can(
+      "assign",
+      subject("EventType", {
+        spaceId: eventType.spaceId,
+        hostId: eventType.hostId,
+      }),
+    );
   return (
     <>
       <DropdownMenu>
@@ -66,7 +76,7 @@ export function EventTypeActions({
           {canAssign ? (
             <DropdownMenuItem onClick={() => assignDialog.trigger()}>
               <UserPlusIcon className="size-4" />
-              <Trans i18nKey="assign" defaults="Assign" />
+              <AssignLabel isAssigned={eventType.hostId !== null} />
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuItem
@@ -83,6 +93,7 @@ export function EventTypeActions({
         <AssignEventTypeDialog
           eventTypeId={eventType.id}
           members={members}
+          currentUserId={eventType.hostId}
           {...assignDialog.dialogProps}
         />
       ) : null}

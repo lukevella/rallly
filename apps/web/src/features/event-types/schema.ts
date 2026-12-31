@@ -19,6 +19,8 @@ export const assignEventTypeSchema = z.object({
   id: z.string(),
   /** The member who becomes the host. */
   userId: z.string(),
+  /** The host the user saw, null for nobody. Refused if it changed since. */
+  currentUserId: z.string().nullable(),
 });
 
 export type UpdateEventTypeInput = z.infer<typeof updateEventTypeInputSchema>;

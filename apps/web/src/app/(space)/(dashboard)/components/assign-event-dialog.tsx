@@ -5,13 +5,13 @@ import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 import { assignScheduledEventAction } from "../actions";
 
-/** Makes a member of the space the host of an event nobody is assigned to. */
+/** Makes a member of the space the host of an event. */
 export function AssignEventDialog({
   eventId,
   ...props
 }: { eventId: string } & Pick<
   React.ComponentProps<typeof AssignMemberDialog>,
-  "members" | "open" | "onOpenChange"
+  "members" | "currentUserId" | "open" | "onOpenChange"
 >) {
   const { t } = useTranslation();
   const assignEvent = useSafeAction(assignScheduledEventAction, {
@@ -20,13 +20,30 @@ export function AssignEventDialog({
 
   return (
     <AssignMemberDialog
-      title={<Trans i18nKey="assignEvent" defaults="Assign event" />}
-      assign={(userId) => assignEvent.executeOrThrow({ eventId, userId })}
+      title={
+        props.currentUserId ? (
+          <Trans i18nKey="reassignEvent" defaults="Reassign event" />
+        ) : (
+          <Trans i18nKey="assignEvent" defaults="Assign event" />
+        )
+      }
+      description={
+        props.currentUserId ? (
+          <Trans
+            i18nKey="reassignEventDescription"
+            defaults="Guests won't be notified. Any calendar event and video call link stay on the current host's account."
+          />
+        ) : null
+      }
+      assign={(userId) =>
+        assignEvent.executeOrThrow({
+          eventId,
+          userId,
+          currentUserId: props.currentUserId,
+        })
+      }
       isPending={assignEvent.isPending}
       assignedMessage={t("eventAssigned", { defaultValue: "Event assigned" })}
-      notUnassignedMessage={t("assignEventNotUnassigned", {
-        defaultValue: "This event is no longer unassigned.",
-      })}
       {...props}
     />
   );

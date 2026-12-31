@@ -72,9 +72,9 @@ export class RecipientNotAvailableError extends Data.TaggedError(
   "RecipientNotAvailableError",
 ) {}
 
-/** The event has a host, or is not in the space. */
-export class EventNotUnassignedError extends Data.TaggedError(
-  "EventNotUnassignedError",
+/** The event has another host by now, or is not in the space. */
+export class EventHostChangedError extends Data.TaggedError(
+  "EventHostChangedError",
 ) {}
 
 /** A send that failed; `cause` is the mailer's error. */
@@ -517,27 +517,41 @@ export const unassignMemberContent = Effect.fn(
 });
 
 /**
- * Makes a member the host of an event nobody is assigned to, and the
- * organizer of its poll when that has none either. Fails with
- * `EventNotUnassignedError` when someone else was faster, and with
+ * Makes a member the host of an event, whether or not it has one now, and the
+ * organizer of its poll when the two have the same owner. Fails with
+ * `EventHostChangedError` when the event is no longer `fromUserId`'s, and with
  * `NotSpaceMemberError` when the member can't take it.
+ *
+ * Only Rallly's record changes. An event in the previous host's calendar stays
+ * there, with its video call, and is still removed from there on cancellation.
  */
 export const assignScheduledEvent = Effect.fn(
   "space.member.assignScheduledEvent",
 )(function* ({
   eventId,
   spaceId,
+  fromUserId,
   toUserId,
   actorId,
 }: {
   eventId: string;
   spaceId: AuthorizedSpaceId;
+  /** Null for an event nobody is assigned to. */
+  fromUserId: string | null;
   toUserId: string;
   actorId: string;
 }) {
   yield* transaction(
     Effect.gen(function* () {
       const assignee = yield* lockAssignee({ spaceId, userId: toUserId });
+      const previous = fromUserId
+        ? yield* txQuery((tx) =>
+            tx.user.findUnique({
+              where: { id: fromUserId },
+              select: { id: true, name: true },
+            }),
+          )
+        : null;
 
       // The poll first, the order assigning a poll takes, so the two can't
       // deadlock.
@@ -546,7 +560,7 @@ export const assignScheduledEvent = Effect.fn(
           where: {
             scheduledEventId: eventId,
             spaceId,
-            userId: null,
+            userId: fromUserId,
             deleted: false,
           },
           data: { userId: toUserId },
@@ -556,12 +570,12 @@ export const assignScheduledEvent = Effect.fn(
 
       const { count } = yield* txQuery((tx) =>
         tx.scheduledEvent.updateMany({
-          where: { id: eventId, spaceId, userId: null, deletedAt: null },
+          where: { id: eventId, spaceId, userId: fromUserId, deletedAt: null },
           data: { userId: toUserId },
         }),
       );
       if (count === 0) {
-        return yield* new EventNotUnassignedError();
+        return yield* new EventHostChangedError();
       }
 
       yield* recordPollActivities(
@@ -569,7 +583,11 @@ export const assignScheduledEvent = Effect.fn(
           pollId: poll.id,
           type: "poll_organizer_changed",
           userId: actorId,
-          payload: { to: assignee, reason: "assigned" },
+          payload: {
+            ...(previous && { from: previous }),
+            to: assignee,
+            reason: "assigned",
+          },
         })),
       );
     }),
