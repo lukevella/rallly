@@ -4,15 +4,13 @@ import { DropdownMenuItem } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
 import { ContactRoundIcon } from "lucide-react";
 import { contactEmailSchema } from "@/features/contact/schema";
-import { canUseContacts } from "@/features/contact/utils";
 import { addParticipantToContactsAction } from "@/features/poll/participant/actions";
-import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
 /**
- * Saves someone who responded to a poll as a contact. Left out where the
- * space can't use contacts, and for a response without an email address.
+ * Saves someone who responded to a poll as a contact. Left out for
+ * a response without an email address.
  */
 export function AddToContactsMenuItem({
   participantId,
@@ -22,8 +20,6 @@ export function AddToContactsMenuItem({
   email: string | null;
 }) {
   const { t } = useTranslation();
-  const { data: space } = useSpace();
-  const isContactsEnabled = canUseContacts(space);
   // The menu unmounts this item as it closes, so the result is handled at
   // the call site: a hook callback would no longer run.
   const addToContacts = useSafeAction(addParticipantToContactsAction, {
@@ -72,7 +68,7 @@ export function AddToContactsMenuItem({
     );
   };
 
-  if (!isContactsEnabled || !contactEmailSchema.safeParse(email).success) {
+  if (!contactEmailSchema.safeParse(email).success) {
     return null;
   }
 

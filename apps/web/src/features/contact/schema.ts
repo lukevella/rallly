@@ -69,6 +69,8 @@ const matchingContactsSchema = z.object({
   groupIds: z.array(z.string().min(1)).min(1).max(500).optional(),
   /** When the list was read; contacts added or edited since are left out. */
   asOf: z.date(),
+  /** Whether the list covered every member's contacts, or only their own. */
+  shared: z.boolean(),
 });
 
 /**

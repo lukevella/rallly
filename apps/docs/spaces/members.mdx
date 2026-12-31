@@ -68,13 +68,15 @@ The member loses access to the space immediately, and their seat becomes free.
 
 If the member created anything in the space, the dialog lists it in two groups:
 
-- **Active**: open polls and upcoming events
+- **Active**: open polls, upcoming events, contacts and contact groups
 - **Finished**: closed polls and past or canceled events
+
+Contacts and contact groups are only listed while [collaboration](/spaces/collaboration) is off. While it is on, they belong to the space and stay in it.
 
 You then choose one outcome for all of it:
 
-- **Reassign**: everything moves to another member, active and finished alike. They become its organizer: they get its notifications, can manage it, and appear as the organizer in calendar invites. Each reassigned poll records the change in its activity.
-- **Delete**: polls are deleted. Upcoming events are canceled and their attendees get a cancellation email; past events are deleted without notifying anyone.
+- **Reassign**: everything moves to another member, active and finished alike. They become its organizer: they get its notifications, can manage it, and appear as the organizer in calendar invites. Each reassigned poll records the change in its activity. If the recipient already has a contact with the same email address, theirs is kept.
+- **Delete**: polls, contacts and contact groups are deleted. Upcoming events are canceled and their attendees get a cancellation email; past events are deleted without notifying anyone.
 
 Reassign is selected by default when the member has anything active, with you as the recipient; you can pick any other current member instead. When nothing is active, delete is selected by default.
 

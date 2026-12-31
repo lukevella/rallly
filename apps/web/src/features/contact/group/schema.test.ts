@@ -25,9 +25,27 @@ describe("contactGroupMembersSchema", () => {
   it.each([
     { mode: "some", ids: [] },
     // A filter that can't be read must not widen to every contact.
-    { mode: "all", excludedIds: [], asOf: new Date(), query: "" },
-    { mode: "all", excludedIds: [], asOf: new Date(), groupIds: [] },
-    { mode: "all", excludedIds: [], asOf: new Date(), groupIds: [""] },
+    {
+      mode: "all",
+      excludedIds: [],
+      asOf: new Date(),
+      shared: false,
+      query: "",
+    },
+    {
+      mode: "all",
+      excludedIds: [],
+      asOf: new Date(),
+      shared: false,
+      groupIds: [],
+    },
+    {
+      mode: "all",
+      excludedIds: [],
+      asOf: new Date(),
+      shared: false,
+      groupIds: [""],
+    },
     { mode: "all", excludedIds: [] },
   ])("rejects the selection %j", (selection) => {
     expect(

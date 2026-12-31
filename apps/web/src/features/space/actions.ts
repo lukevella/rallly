@@ -460,12 +460,25 @@ export const updateSpaceSharedAction = authActionClient
       });
     }
 
-    await runEffect(
+    const result = await runEffect(
       updateSpaceShared({
         spaceId: space.id,
         shared: parsedInput.shared,
-      }),
+        contactsConfirmed: parsedInput.contactsConfirmed,
+      }).pipe(
+        Effect.as({ ok: true as const }),
+        Effect.catchTags({
+          SharingContactsUnconfirmedError: () =>
+            Effect.succeed({
+              ok: false as const,
+              reason: "contactsUnconfirmed" as const,
+            }),
+        }),
+      ),
     );
+    if (!result.ok) {
+      return result;
+    }
 
     identifyGroup({
       groupType: "space",
@@ -486,6 +499,8 @@ export const updateSpaceSharedAction = authActionClient
     });
 
     refresh();
+
+    return result;
   });
 
 export const getSpaceImageUploadUrlAction = authActionClient

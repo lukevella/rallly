@@ -31,6 +31,7 @@ import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
 interface LeaveSpaceDialogProps extends DialogProps {
+  shared: boolean;
   spaceName: string;
   spaceId: string;
 }
@@ -38,6 +39,7 @@ interface LeaveSpaceDialogProps extends DialogProps {
 const formName = "leave-space-form";
 
 function LeaveSpaceDialog({
+  shared,
   spaceName,
   spaceId,
   children,
@@ -65,10 +67,17 @@ function LeaveSpaceDialog({
               <Trans i18nKey="leaveSpaceDialogTitle" defaults="Leave space" />
             </DialogTitle>
             <DialogDescription>
-              <Trans
-                i18nKey="leaveSpaceDialogDescription"
-                defaults="Are you sure you want to leave this space?"
-              />
+              {shared ? (
+                <Trans
+                  i18nKey="leaveSpaceDialogDescriptionShared"
+                  defaults="Are you sure you want to leave this space? Its contacts and groups will stay for the other members."
+                />
+              ) : (
+                <Trans
+                  i18nKey="leaveSpaceDialogDescription"
+                  defaults="Are you sure you want to leave this space? The contacts and groups you created in it will be deleted."
+                />
+              )}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -146,16 +155,18 @@ function LeaveSpaceDialog({
 }
 
 interface LeaveSpaceButtonProps {
+  shared: boolean;
   spaceName: string;
   spaceId: string;
 }
 
 export function LeaveSpaceButton({
+  shared,
   spaceName,
   spaceId,
 }: LeaveSpaceButtonProps) {
   return (
-    <LeaveSpaceDialog spaceName={spaceName} spaceId={spaceId}>
+    <LeaveSpaceDialog shared={shared} spaceName={spaceName} spaceId={spaceId}>
       <DialogTrigger render={<Button className="text-destructive" />}>
         <Trans i18nKey="leaveSpace" defaults="Leave space" />
       </DialogTrigger>

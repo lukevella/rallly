@@ -56,8 +56,7 @@ export type RemovalRecipient = {
 export type RemovedMemberContent = { reassignTo: string } | { delete: true };
 
 function hasActiveContent(summary: MemberContentSummary) {
-  const { polls, events, eventTypes, sheets } = summary.active;
-  return polls + events + eventTypes + sheets > 0;
+  return Object.values(summary.active).some((count) => count > 0);
 }
 
 function hasAnyContent(summary: MemberContentSummary) {
@@ -138,6 +137,24 @@ function ContentSummary({ summary }: { summary: MemberContentSummary }) {
                   i18nKey="removeMemberSheets"
                   defaults="{count, plural, one {# sheet} other {# sheets}}"
                   values={{ count: active.sheets }}
+                />
+              </li>
+            ) : null}
+            {active.contacts > 0 ? (
+              <li>
+                <Trans
+                  i18nKey="removeMemberContacts"
+                  defaults="{count, plural, one {# contact} other {# contacts}}"
+                  values={{ count: active.contacts }}
+                />
+              </li>
+            ) : null}
+            {active.contactGroups > 0 ? (
+              <li>
+                <Trans
+                  i18nKey="removeMemberContactGroups"
+                  defaults="{count, plural, one {# contact group} other {# contact groups}}"
+                  values={{ count: active.contactGroups }}
                 />
               </li>
             ) : null}

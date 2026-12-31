@@ -199,7 +199,8 @@ test.describe("Member removal", () => {
   test("reassigns everything to the admin by default when anything is active", async ({
     browser,
   }) => {
-    const owner = await createOwner({ name: "Reassign Owner" });
+    // Not shared, because contacts belong to nobody in a shared space.
+    const owner = await createOwner({ name: "Reassign Owner", shared: false });
     const member = await createMember({
       spaceId: owner.space.id,
       name: "Reassign Leaver",
@@ -219,9 +220,29 @@ test.describe("Member removal", () => {
       spaceId: owner.space.id,
     });
 
+    const contact = await prisma.contact.create({
+      data: {
+        spaceId: owner.space.id,
+        createdById: member.user.id,
+        name: "Zoe",
+        email: "zoe@example.com",
+        source: "manual",
+      },
+    });
+    const group = await prisma.contactGroup.create({
+      data: {
+        spaceId: owner.space.id,
+        createdById: member.user.id,
+        name: "Choir",
+        members: { create: { contactId: contact.id } },
+      },
+    });
+
     const page = await loginAs(browser, owner.email);
     const dialog = await openRemoveDialog(page, member.email);
     await expect(dialog.getByText("1 open poll")).toBeVisible();
+    await expect(dialog.getByText("1 contact", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("1 contact group")).toBeVisible();
     await expect(dialog.getByText("1 upcoming event")).toBeVisible();
     await expect(dialog.getByText("1 closed poll")).toBeVisible();
     await expect(dialog.getByText("1 past event")).toBeVisible();
@@ -264,6 +285,19 @@ test.describe("Member removal", () => {
       (await prisma.sheet.findUniqueOrThrow({ where: { id: sheet.id } }))
         .hostId,
     ).toBe(owner.user.id);
+
+    expect(
+      await prisma.contactGroup.findUniqueOrThrow({
+        where: { id: group.id },
+        select: {
+          createdById: true,
+          members: { select: { contact: { select: { createdById: true } } } },
+        },
+      }),
+    ).toEqual({
+      createdById: owner.user.id,
+      members: [{ contact: { createdById: owner.user.id } }],
+    });
 
     const activities = await prisma.pollActivity.findMany({
       where: {

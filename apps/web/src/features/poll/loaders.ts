@@ -15,8 +15,8 @@ import {
   listContactGroupIdsByEmail,
   listContactGroups,
 } from "@/features/contact/group/data";
+import { loadContactScope } from "@/features/contact/loaders";
 import { contactEmailSchema } from "@/features/contact/schema";
-import { canUseContacts } from "@/features/contact/utils";
 import {
   canUserManagePoll,
   getLastOpenPollActivityAt,
@@ -32,10 +32,7 @@ import { getPollInvitePath } from "@/features/poll/invite/utils";
 import type { ParticipantContactGroups } from "@/features/poll/participant/types";
 import type { PollStatus } from "@/features/poll/schema";
 import type { PollCalendar } from "@/features/poll/types";
-import {
-  loadActiveSpace,
-  loadActiveSpaceContentScope,
-} from "@/features/space/loaders";
+import { loadActiveSpaceContentScope } from "@/features/space/loaders";
 import { getUser } from "@/features/user/data";
 import { getSession, getSessionState } from "@/lib/auth";
 import { getPathname } from "@/lib/pathname";
@@ -256,17 +253,17 @@ export const loadOptionalPollNoAccess = cache(async (pollId: string) => {
 });
 
 /**
- * The space's contact groups and which of them the poll's participants are
- * in. Null where contacts aren't offered, or the poll is in another space.
+ * The viewer's contact groups and which of them the poll's participants are
+ * in. Null when the poll is in another space.
  */
 export const loadOptionalParticipantContactGroups = cache(
   async (pollId: string): Promise<ParticipantContactGroups | null> => {
-    const [{ poll, participants }, space] = await Promise.all([
+    const [{ poll, participants }, scope] = await Promise.all([
       loadManagedPoll(pollId),
-      loadActiveSpace(),
+      loadContactScope(),
     ]);
 
-    if (poll.spaceId !== space.id || !canUseContacts(space)) {
+    if (poll.spaceId !== scope.spaceId) {
       return null;
     }
 
@@ -275,9 +272,9 @@ export const loadOptionalParticipantContactGroups = cache(
       return parsed.success ? [{ id, email: parsed.data }] : [];
     });
     const [groups, groupIdsByEmail] = await Promise.all([
-      listContactGroups({ spaceId: space.id }),
+      listContactGroups({ scope }),
       listContactGroupIdsByEmail({
-        spaceId: space.id,
+        scope,
         emails: people.map(({ email }) => email),
       }),
     ]);

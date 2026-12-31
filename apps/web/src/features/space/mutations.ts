@@ -4,9 +4,15 @@ import type { SpaceTier, SpaceType } from "@rallly/database";
 import { Clock, Data, Effect } from "effect";
 import { after } from "next/server";
 import { resolveSpaceTier } from "@/features/billing/utils";
+import {
+  deleteMemberContacts,
+  lockSpaceContacts,
+  mergeMemberContacts,
+} from "@/features/contact-ownership/mutations";
 import { getInstancePolicy } from "@/features/instance-policy/data";
+import { NotSpaceMemberError } from "@/features/space/member/mutations";
 import { createSpaceDTO } from "@/features/space/utils";
-import { batch, fromPrisma, query } from "@/lib/effect/db";
+import { fromPrisma, query, transaction, txQuery } from "@/lib/effect/db";
 import {
   deleteStoredAsset,
   replaceStoredAsset,
@@ -22,9 +28,9 @@ export class SpaceOwnerCannotLeaveError extends Data.TaggedError(
   "SpaceOwnerCannotLeaveError",
 ) {}
 
-/** The user is not a member of the space they tried to leave. */
-export class NotSpaceMemberError extends Data.TaggedError(
-  "NotSpaceMemberError",
+/** Sharing the space would take members' contacts from them, unconfirmed. */
+export class SharingContactsUnconfirmedError extends Data.TaggedError(
+  "SharingContactsUnconfirmedError",
 ) {}
 
 /** The user has no other space to make active, so cannot leave this one. */
@@ -148,12 +154,55 @@ export const updateSpaceSelfManagedParticipantEmails = Effect.fn(
   );
 });
 
+/**
+ * Turns collaboration on or off. On, members' contacts become one address book
+ * that is the space's, which can't be undone: with other members and any
+ * contacts or groups, it fails with `SharingContactsUnconfirmedError` unless
+ * the user has confirmed. Off, the address book is the owner's without a write.
+ */
 export const updateSpaceShared = Effect.fn("space.updateSpaceShared")(
-  function* ({ spaceId, shared }: { spaceId: string; shared: boolean }) {
-    yield* query((db) =>
-      db.space.update({
-        where: { id: spaceId },
-        data: { shared },
+  function* ({
+    spaceId,
+    shared,
+    contactsConfirmed,
+  }: {
+    spaceId: string;
+    shared: boolean;
+    contactsConfirmed: boolean;
+  }) {
+    yield* transaction(
+      Effect.gen(function* () {
+        const space = yield* lockSpaceContacts({ spaceId });
+        if (space.shared === shared) {
+          return;
+        }
+        if (shared && !contactsConfirmed) {
+          const affected = yield* txQuery((tx) =>
+            tx.space.findFirst({
+              where: {
+                id: spaceId,
+                members: { some: { userId: { not: space.ownerId } } },
+                OR: [
+                  { contacts: { some: {} } },
+                  { contactGroups: { some: {} } },
+                ],
+              },
+              select: { id: true },
+            }),
+          );
+          if (affected) {
+            return yield* new SharingContactsUnconfirmedError();
+          }
+        }
+        yield* txQuery((tx) =>
+          tx.space.update({
+            where: { id: spaceId },
+            data: { shared },
+          }),
+        );
+        if (shared) {
+          yield* mergeMemberContacts({ spaceId });
+        }
       }),
     );
   },
@@ -211,6 +260,7 @@ export const deleteSpace = Effect.fn("space.deleteSpace")(function* ({
  * Removes the user's membership of a space and makes their most recently
  * selected remaining space the active one. The owner cannot leave (ownership
  * must be transferred first), and neither can a user with no other space.
+ * Their own contacts and groups are deleted; those of a shared space stay.
  * Returns the space's member count after the user has left.
  */
 export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
@@ -260,13 +310,21 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
 
   const now = new Date(yield* Clock.currentTimeMillis);
 
-  yield* batch((db) => [
-    db.spaceMember.delete({ where: { id: member.id } }),
-    db.spaceMember.update({
-      where: { id: nextActiveMember.id },
-      data: { lastSelectedAt: now },
+  yield* transaction(
+    Effect.gen(function* () {
+      yield* lockSpaceContacts({ spaceId });
+      yield* txQuery((tx) =>
+        tx.spaceMember.delete({ where: { id: member.id } }),
+      );
+      yield* deleteMemberContacts({ spaceId, userId });
+      yield* txQuery((tx) =>
+        tx.spaceMember.update({
+          where: { id: nextActiveMember.id },
+          data: { lastSelectedAt: now },
+        }),
+      );
     }),
-  ]);
+  );
 
   const memberCount = yield* query((db) =>
     db.spaceMember.count({ where: { spaceId } }),

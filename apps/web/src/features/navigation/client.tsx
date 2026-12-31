@@ -23,7 +23,6 @@ import {
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import React from "react";
-import { canUseContacts } from "@/features/contact/utils";
 import { useInstancePolicy } from "@/features/instance-policy/client";
 import { SEARCH_INDEX_STALE_TIME } from "@/features/navigation/constants";
 import { useSpace } from "@/features/space/client";
@@ -61,7 +60,6 @@ export const useSpaceMenu = () => {
   // collaboration setting); members meet the roster through in-context
   // pickers instead.
   const isAdmin = space.role === "admin";
-  const isContactsEnabled = canUseContacts(space);
   const config = React.useMemo<NavigationConfig>(
     () => ({
       sections: [
@@ -82,19 +80,14 @@ export const useSpaceMenu = () => {
               icon: BarChart2Icon,
               isActive: pathname === "/polls",
             },
-            ...(isContactsEnabled
-              ? [
-                  {
-                    id: "contacts",
-                    label: t("contacts", { defaultValue: "Contacts" }),
-                    href: "/contacts",
-                    icon: ContactRoundIcon,
-                    isActive:
-                      pathname === "/contacts" ||
-                      pathname.startsWith("/contacts/"),
-                  },
-                ]
-              : []),
+            {
+              id: "contacts",
+              label: t("contacts", { defaultValue: "Contacts" }),
+              href: "/contacts",
+              icon: ContactRoundIcon,
+              isActive:
+                pathname === "/contacts" || pathname.startsWith("/contacts/"),
+            },
             ...(isAdmin
               ? [
                   {
@@ -110,7 +103,7 @@ export const useSpaceMenu = () => {
         },
       ],
     }),
-    [pathname, t, isAdmin, isContactsEnabled],
+    [pathname, t, isAdmin],
   );
 
   return React.useMemo(

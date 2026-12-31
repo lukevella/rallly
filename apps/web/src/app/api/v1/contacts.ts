@@ -1,12 +1,11 @@
 import { Effect } from "effect";
 import type { Context } from "hono";
 import { Hono } from "hono";
-import { createMiddleware } from "hono/factory";
 import { describeRoute, resolver, validator } from "hono-openapi";
 import { after } from "next/server";
 import {
+  getApiContactScope,
   getContact,
-  hasContactsAccess,
   listContactsAfter,
 } from "@/features/contact/data";
 import {
@@ -46,11 +45,7 @@ const contactContent = {
 
 const commonResponses = {
   401: unauthorizedResponse,
-  403: {
-    ...spaceNotProResponse,
-    description:
-      "The space associated with the API key does not have a Pro subscription (`SPACE_NOT_PRO`), or it has several members and collaboration is off, so contacts are not available (`CONTACTS_UNAVAILABLE`)",
-  },
+  403: spaceNotProResponse,
   429: rateLimitExceededResponse,
   503: serviceUnavailableResponse,
 };
@@ -62,32 +57,15 @@ const notFoundResponse = {
 
 const emailTakenResponse = {
   description:
-    "Another contact in the space already has the address (`CONTACT_EMAIL_TAKEN`)",
+    "Another of these contacts already has the address (`CONTACT_EMAIL_TAKEN`)",
   content: errorContent,
 };
-
-/**
- * Contacts are shared by the whole space, so a space whose members work
- * independently has none, through the API as in the app.
- */
-const requireContacts = createMiddleware<Env>(async (c, next) => {
-  if (!(await hasContactsAccess({ spaceId: c.get("apiAuth").spaceId }))) {
-    return c.json(
-      apiError(
-        "CONTACTS_UNAVAILABLE",
-        "Contacts are shared by everyone in a space. Turn on collaboration to use them in a space with several members.",
-      ),
-      403,
-    );
-  }
-  await next();
-});
 
 const contactNotFound = (c: Context) =>
   c.json(
     apiError(
       "CONTACT_NOT_FOUND",
-      "Contact not found or does not belong to this space.",
+      "Contact not found or not available to this API key.",
     ),
     404,
   );
@@ -96,7 +74,7 @@ const contactEmailTaken = (c: Context) =>
   c.json(
     apiError(
       "CONTACT_EMAIL_TAKEN",
-      "Another contact in this space already has this email address.",
+      "Another contact already has this email address.",
     ),
     409,
   );
@@ -118,12 +96,11 @@ contactRoutes.get(
   "/contacts",
   spaceApiKeyAuth,
   rateLimit,
-  requireContacts,
   describeRoute({
     tags: ["Contacts"],
     summary: "List contacts",
     description: [
-      "Lists the contacts in the space associated with the API key. The order is stable but not alphabetical, so reading every page returns each contact once, even when contacts are edited or deleted in between.",
+      "Lists the contacts in the space associated with the API key. When collaboration is off, these are the space owner's contacts, and other members' contacts are never returned. The order is stable but not alphabetical, so reading every page returns each contact once, even when contacts are edited or deleted in between.",
       "",
       "Use `email` to look up one person by address, and `groupId` to list the contacts in a group. Results are paginated with a cursor: pass the `nextCursor` value from the previous response to fetch the next page.",
     ].join("\n"),
@@ -147,7 +124,7 @@ contactRoutes.get(
     const { spaceId } = c.get("apiAuth");
 
     const { contacts, nextCursor } = await listContactsAfter({
-      spaceId,
+      scope: await getApiContactScope({ spaceId }),
       email,
       groupId,
       cursor,
@@ -167,12 +144,11 @@ contactRoutes.post(
   "/contacts",
   spaceApiKeyAuth,
   rateLimit,
-  requireContacts,
   describeRoute({
     tags: ["Contacts"],
     summary: "Create a contact",
     description:
-      "Adds a person to the contacts of the space associated with the API key and responds with `201 Created` and the contact. Everyone in the space can see it. An address that is already a contact is refused with `CONTACT_EMAIL_TAKEN`; find that contact with `GET /contacts?email=`.",
+      "Adds a person to the contacts of the space associated with the API key and responds with `201 Created` and the contact. Everyone in the space can see it when collaboration is on, and only the space owner when it is off. An address that is already a contact is refused with `CONTACT_EMAIL_TAKEN`; find that contact with `GET /contacts?email=`.",
     security: [{ bearerAuth: [] }],
     responses: {
       201: { description: "Contact created", content: contactContent },
@@ -189,16 +165,16 @@ contactRoutes.post(
     const contactId = await runEffect(
       createContact({
         spaceId,
+        userId: spaceOwnerId,
         email,
         name,
         source: "api",
-        // An API key is the space's credential, not a person's, so the owner
-        // stands in: no contact starts out belonging to nobody.
-        createdById: spaceOwnerId,
       }).pipe(
         Effect.map((created) => created.contactId),
         Effect.catchTags({
           ContactEmailTakenError: () => Effect.succeed(null),
+          // The owner can't leave the space.
+          NotSpaceMemberError: Effect.die,
           // Only possible when the contact joins a group, which it doesn't.
           ContactGroupNotFoundError: Effect.die,
           ContactGroupFullError: Effect.die,
@@ -220,7 +196,10 @@ contactRoutes.post(
     );
     after(() => flushPostHog());
 
-    const contact = await getContact({ spaceId, id: contactId });
+    const contact = await getContact({
+      scope: await getApiContactScope({ spaceId }),
+      id: contactId,
+    });
     if (!contact) {
       // Someone deleted it since.
       return contactNotFound(c);
@@ -237,12 +216,11 @@ contactRoutes.get(
   "/contacts/:contactId",
   spaceApiKeyAuth,
   rateLimit,
-  requireContacts,
   describeRoute({
     tags: ["Contacts"],
     summary: "Get a contact",
     description:
-      "Returns one contact by ID. The contact must belong to the space associated with the API key.",
+      "Returns one contact by ID. The contact must be one that `GET /contacts` lists.",
     security: [{ bearerAuth: [] }],
     responses: {
       200: { description: "Successful response", content: contactContent },
@@ -254,7 +232,10 @@ contactRoutes.get(
     const { contactId } = c.req.param();
     const { spaceId } = c.get("apiAuth");
 
-    const contact = await getContact({ spaceId, id: contactId });
+    const contact = await getContact({
+      scope: await getApiContactScope({ spaceId }),
+      id: contactId,
+    });
     if (!contact) {
       return contactNotFound(c);
     }
@@ -269,7 +250,6 @@ contactRoutes.patch(
   "/contacts/:contactId",
   spaceApiKeyAuth,
   rateLimit,
-  requireContacts,
   describeRoute({
     tags: ["Contacts"],
     summary: "Update a contact",
@@ -288,12 +268,19 @@ contactRoutes.patch(
   async (c) => {
     const { contactId } = c.req.param();
     const { email, name } = c.req.valid("json");
-    const { spaceId } = c.get("apiAuth");
+    const { spaceId, spaceOwnerId } = c.get("apiAuth");
 
     const outcome = await runEffect(
-      updateContact({ spaceId, id: contactId, email, name }).pipe(
+      updateContact({
+        spaceId,
+        userId: spaceOwnerId,
+        id: contactId,
+        email,
+        name,
+      }).pipe(
         Effect.as("updated" as const),
         Effect.catchTags({
+          NotSpaceMemberError: Effect.die,
           ContactNotFoundError: () => Effect.succeed("notFound" as const),
           ContactEmailTakenError: () => Effect.succeed("emailTaken" as const),
         }),
@@ -306,7 +293,10 @@ contactRoutes.patch(
 
     const contact =
       outcome === "updated"
-        ? await getContact({ spaceId, id: contactId })
+        ? await getContact({
+            scope: await getApiContactScope({ spaceId }),
+            id: contactId,
+          })
         : null;
     if (!contact) {
       return contactNotFound(c);
@@ -322,7 +312,6 @@ contactRoutes.delete(
   "/contacts/:contactId",
   spaceApiKeyAuth,
   rateLimit,
-  requireContacts,
   describeRoute({
     tags: ["Contacts"],
     summary: "Delete a contact",
@@ -344,12 +333,15 @@ contactRoutes.delete(
   }),
   async (c) => {
     const { contactId } = c.req.param();
-    const { spaceId } = c.get("apiAuth");
+    const { spaceId, spaceOwnerId } = c.get("apiAuth");
 
     const deleted = await runEffect(
-      deleteContact({ spaceId, id: contactId }).pipe(
+      deleteContact({ spaceId, userId: spaceOwnerId, id: contactId }).pipe(
         Effect.as(true),
-        Effect.catchTag("ContactNotFoundError", () => Effect.succeed(false)),
+        Effect.catchTags({
+          NotSpaceMemberError: Effect.die,
+          ContactNotFoundError: () => Effect.succeed(false),
+        }),
       ),
     );
 

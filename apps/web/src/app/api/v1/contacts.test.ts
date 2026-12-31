@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 const mocks = vi.hoisted(() => ({
-  hasContactsAccess: vi.fn(),
+  getApiContactScope: vi.fn(),
   listContactsAfter: vi.fn(),
   getContact: vi.fn(),
   createContact: vi.fn(),
@@ -26,10 +26,11 @@ vi.mock("@/lib/posthog", () => ({
   flushPostHog: vi.fn(),
 }));
 vi.mock("@/features/contact/data", () => ({
-  hasContactsAccess: mocks.hasContactsAccess,
+  getApiContactScope: mocks.getApiContactScope,
   listContactsAfter: mocks.listContactsAfter,
   getContact: mocks.getContact,
   selectedContactsWhere: vi.fn(),
+  createContactScope: vi.fn(),
 }));
 vi.mock("@/features/contact/mutations", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/contact/mutations")>()),
@@ -63,6 +64,12 @@ const apiKey = {
   expiresAt: null,
   revokedAt: null,
   space: { ownerId: "owner-id", tier: "pro", owner: { banned: false } },
+};
+
+const scope = {
+  spaceId: "space-id",
+  createdBy: "owner-id",
+  spaceOwnerId: "owner-id",
 };
 
 const contact = {
@@ -102,7 +109,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   (redis as unknown as FakeRedis).reset();
   mocks.prisma.spaceApiKey.findMany.mockResolvedValue([apiKey]);
-  mocks.hasContactsAccess.mockResolvedValue(true);
+  mocks.getApiContactScope.mockResolvedValue(scope);
   mocks.getContact.mockResolvedValue(contact);
 });
 
@@ -126,27 +133,6 @@ describe.each(endpoints)("%s %s", (method, path, body) => {
     ]);
     await expectError(await request(method, path, body), 403, "SPACE_NOT_PRO");
   });
-
-  it("refuses a space without contacts, before touching any", async () => {
-    mocks.hasContactsAccess.mockResolvedValue(false);
-    const res = await request(method, path, body);
-
-    await expectError(res, 403, "CONTACTS_UNAVAILABLE");
-    expect(mocks.hasContactsAccess).toHaveBeenCalledWith({
-      spaceId: "space-id",
-    });
-    expect(res.headers.get("Cache-Control")).toBe("no-store");
-    expect(res.headers.get("RateLimit-Limit")).not.toBeNull();
-    for (const call of [
-      mocks.listContactsAfter,
-      mocks.getContact,
-      mocks.createContact,
-      mocks.updateContact,
-      mocks.deleteContact,
-    ]) {
-      expect(call).not.toHaveBeenCalled();
-    }
-  });
 });
 
 describe("list contacts", () => {
@@ -163,7 +149,7 @@ describe("list contacts", () => {
     expect(json).toEqual({ data: [contactBody], nextCursor: "contact-id" });
     listContactsSuccessResponseSchema.parse(json);
     expect(mocks.listContactsAfter).toHaveBeenCalledWith({
-      spaceId: "space-id",
+      scope,
       email: undefined,
       groupId: undefined,
       cursor: undefined,
@@ -182,7 +168,7 @@ describe("list contacts", () => {
     );
 
     expect(mocks.listContactsAfter).toHaveBeenCalledWith({
-      spaceId: "space-id",
+      scope,
       email: "alex+work@example.com",
       groupId: "g1",
       cursor: "c1",
@@ -217,10 +203,10 @@ describe("create a contact", () => {
     contactResponseSchema.parse(json);
     expect(mocks.createContact).toHaveBeenCalledWith({
       spaceId: "space-id",
+      userId: "owner-id",
       email: "alex@example.com",
       name: "Alex Kim",
       source: "api",
-      createdById: "owner-id",
     });
     expect(mocks.track).toHaveBeenCalledWith(
       { id: "owner-id", isGuest: false },
@@ -264,7 +250,7 @@ describe("get a contact", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ data: contactBody });
     expect(mocks.getContact).toHaveBeenCalledWith({
-      spaceId: "space-id",
+      scope,
       id: "contact-id",
     });
   });
@@ -286,6 +272,7 @@ describe("update a contact", () => {
     expect(await res.json()).toEqual({ data: contactBody });
     expect(mocks.updateContact).toHaveBeenCalledWith({
       spaceId: "space-id",
+      userId: "owner-id",
       id: "contact-id",
       email: undefined,
       name: "Alex Kim",
@@ -333,6 +320,7 @@ describe("delete a contact", () => {
     });
     expect(mocks.deleteContact).toHaveBeenCalledWith({
       spaceId: "space-id",
+      userId: "owner-id",
       id: "contact-id",
     });
   });
@@ -355,11 +343,7 @@ it("documents every contact endpoint, with required bodies", async () => {
   const one = spec.paths["/v1/contacts/{contactId}"];
   expect(Object.keys(one).sort()).toEqual(["delete", "get", "patch"]);
   expect(one.patch.requestBody.required).toBe(true);
-  for (const code of [
-    "CONTACTS_UNAVAILABLE",
-    "CONTACT_NOT_FOUND",
-    "CONTACT_EMAIL_TAKEN",
-  ]) {
+  for (const code of ["CONTACT_NOT_FOUND", "CONTACT_EMAIL_TAKEN"]) {
     expect(spec.info.description).toContain(`\`${code}\``);
   }
 });

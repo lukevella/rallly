@@ -134,7 +134,7 @@ async function ContactsPageContent({
     redirect(listHref({ query, groupIds }));
   }
 
-  const { contacts, hasNextPage, total, asOf } = await loadContacts(
+  const { contacts, hasNextPage, total, asOf, shared } = await loadContacts(
     query,
     page,
     groupIds.length > 0 ? groupIds : undefined,
@@ -153,6 +153,7 @@ async function ContactsPageContent({
             groups={groups}
             total={total}
             asOf={asOf}
+            shared={shared}
           />
         }
       >

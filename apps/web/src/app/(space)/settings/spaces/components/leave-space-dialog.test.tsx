@@ -7,6 +7,7 @@ import { LeaveSpaceDialog } from "./leave-space-dialog";
 
 describe("LeaveSpaceDialog", () => {
   const defaultProps = {
+    shared: false,
     spaceName: "Test Space",
     onConfirm: vi.fn(),
     open: true,
@@ -27,6 +28,14 @@ describe("LeaveSpaceDialog", () => {
     expect(
       screen.getByText(/Remove yourself from this space/),
     ).toBeInTheDocument();
+  });
+
+  it("says what happens to the member's contacts", () => {
+    const { rerender } = render(<LeaveSpaceDialog {...defaultProps} />);
+    expect(screen.getByText(/contacts and groups .* be deleted/)).toBeVisible();
+
+    rerender(<LeaveSpaceDialog {...defaultProps} shared />);
+    expect(screen.getByText(/contacts and groups will stay/)).toBeVisible();
   });
 
   it("shows input field for space name confirmation", () => {

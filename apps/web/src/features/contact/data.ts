@@ -7,29 +7,31 @@ import {
   getSpaceSharing,
   listSpacesForUser,
 } from "@/features/space/data";
-import type { AuthorizedSpaceId } from "@/features/space/types";
+import type { AuthorizedSpaceId, SpaceDTO } from "@/features/space/types";
+import { createSpaceContentScope } from "@/features/space/utils";
 import { AppError } from "@/lib/errors/app-error";
 import type { ContactSelection } from "./schema";
-import type { ContactListItem } from "./types";
-import { canUseContacts } from "./utils";
+import type { ContactListItem, ContactScope } from "./types";
+import { contactScopeWhere } from "./utils";
 
 /**
- * The UI never offers contacts where they aren't available, so a failed gate
- * is unexpected and throws for the global error handler.
+ * Which contacts and groups a member sees: every one in a shared space, and
+ * otherwise only their own.
  */
-export function assertContactsAvailable(space: {
-  shared: boolean;
-  memberCount: number;
-}) {
-  if (!canUseContacts(space)) {
-    throw new AppError({
-      code: "FORBIDDEN",
-      message: "Contacts are not available in this space",
-    });
-  }
+export function createContactScope({
+  space,
+  userId,
+}: {
+  space: Pick<SpaceDTO, "id" | "ownerId" | "shared">;
+  userId: string;
+}): ContactScope {
+  return {
+    ...createSpaceContentScope({ space, userId }),
+    spaceOwnerId: space.ownerId,
+  };
 }
 
-/** The active space, for actions, which can use contacts. */
+/** The active space, for actions. */
 export async function getContactsSpaceForUser(userId: string) {
   const space = await getActiveSpaceForUser(userId);
 
@@ -37,16 +39,14 @@ export async function getContactsSpaceForUser(userId: string) {
     throw new AppError({ code: "NOT_FOUND", message: "Space not found" });
   }
 
-  assertContactsAvailable(space);
-
   return space;
 }
 
 /**
- * One of the user's spaces, or null where contacts aren't offered to them.
+ * The user's contacts in one of their spaces, or null when it isn't theirs.
  * For content that belongs to a space which may not be the active one.
  */
-export async function findContactsSpace({
+export async function findContactScope({
   spaceId,
   userId,
 }: {
@@ -55,17 +55,23 @@ export async function findContactsSpace({
 }) {
   const spaces = await listSpacesForUser(userId);
   const space = spaces.find(({ id }) => id === spaceId);
-  return space && canUseContacts(space) ? space : null;
+  return space ? createContactScope({ space, userId }) : null;
 }
 
-/** Whether contacts are offered in a space, whoever asks. */
-export async function hasContactsAccess({
+/**
+ * The contacts an API key reaches. The key is the space's credential and only
+ * its owner can create one, so it sees what the owner sees.
+ */
+export async function getApiContactScope({
   spaceId,
 }: {
   spaceId: AuthorizedSpaceId;
 }) {
-  const sharing = await getSpaceSharing({ spaceId });
-  return sharing !== null && canUseContacts(sharing);
+  const { ownerId, shared } = await getSpaceSharing({ spaceId });
+  return createContactScope({
+    space: { id: spaceId, ownerId, shared },
+    userId: ownerId,
+  });
 }
 
 const contactSelect = {
@@ -76,19 +82,19 @@ const contactSelect = {
 
 /** The contacts a search and group filter match. */
 function contactsWhere({
-  spaceId,
+  scope,
   query,
   groupIds,
   joinedBy,
 }: {
-  spaceId: string;
+  scope: ContactScope;
   query?: string;
   groupIds?: string[];
   /** Leaves out contacts who joined the groups later. */
   joinedBy?: Date;
 }): Prisma.ContactWhereInput {
   return {
-    spaceId,
+    ...contactScopeWhere(scope),
     ...(groupIds
       ? {
           groups: {
@@ -113,21 +119,26 @@ function contactsWhere({
 /**
  * The contacts a bulk action applies to. "All" uses the list's own filter, so
  * it covers exactly what the list showed: a contact added, edited or put in
- * the group since then may never have been on it, so it is left out.
+ * the group since then may never have been on it, so it is left out. Nothing
+ * is selected when the list was the member's own and has since become the
+ * space's, because it no longer says which contacts were theirs.
  */
 export function selectedContactsWhere({
-  spaceId,
+  scope,
   selection,
 }: {
-  spaceId: string;
+  scope: ContactScope;
   selection: ContactSelection;
 }): Prisma.ContactWhereInput {
   if (selection.mode === "some") {
-    return { spaceId, id: { in: selection.ids } };
+    return { ...contactScopeWhere(scope), id: { in: selection.ids } };
+  }
+  if (scope.createdBy === undefined && !selection.shared) {
+    return { id: { in: [] } };
   }
   return {
     ...contactsWhere({
-      spaceId,
+      scope,
       query: selection.query,
       groupIds: selection.groupIds,
       joinedBy: selection.asOf,
@@ -138,13 +149,13 @@ export function selectedContactsWhere({
 }
 
 export async function listContacts({
-  spaceId,
+  scope,
   query,
   groupIds,
   page,
   pageSize,
 }: {
-  spaceId: AuthorizedSpaceId;
+  scope: ContactScope;
   /** Matches any part of the name or the address, ignoring case. */
   query?: string;
   /** Only contacts in at least one of these groups. */
@@ -153,7 +164,7 @@ export async function listContacts({
   page: number;
   pageSize: number;
 }) {
-  const where = contactsWhere({ spaceId, query, groupIds });
+  const where = contactsWhere({ scope, query, groupIds });
   // Taken before the count, so a contact the count missed is never older.
   const asOf = new Date();
   const [contacts, total] = await Promise.all([
@@ -162,11 +173,12 @@ export async function listContacts({
       select: {
         ...contactSelect,
         groups: {
+          where: { group: contactScopeWhere(scope) },
           select: { group: { select: { id: true, name: true } } },
           orderBy: { group: { name: "asc" } },
         },
       },
-      // The address is unique within the space, so the order is total and
+      // The address is unique within the scope, so the order is total and
       // pages never overlap.
       orderBy: [{ name: "asc" }, { email: "asc" }],
       skip: (page - 1) * pageSize,
@@ -185,22 +197,24 @@ export async function listContacts({
     total,
     /** When the list was read. */
     asOf,
+    /** Whether it covers every member's contacts. */
+    shared: scope.createdBy === undefined,
   };
 }
 
 /** The contacts matching a search, up to a limit. */
 export async function searchContacts({
-  spaceId,
+  scope,
   query,
   limit,
 }: {
-  spaceId: AuthorizedSpaceId;
+  scope: ContactScope;
   /** Escaped for LIKE. Matches any part of the name or the address. */
   query: string;
   limit: number;
 }) {
   return prisma.contact.findMany({
-    where: contactsWhere({ spaceId, query }),
+    where: contactsWhere({ scope, query }),
     select: contactSelect,
     orderBy: [{ name: "asc" }, { email: "asc" }],
     take: limit,
@@ -209,35 +223,37 @@ export async function searchContacts({
 
 /** The contacts who have one of these addresses, ignoring case. */
 export async function listContactsByEmail({
-  spaceId,
+  scope,
   emails,
 }: {
-  spaceId: AuthorizedSpaceId;
+  scope: ContactScope;
   emails: string[];
 }) {
   return prisma.contact.findMany({
-    where: { spaceId, email: { in: emails } },
+    where: { ...contactScopeWhere(scope), email: { in: emails } },
     select: contactSelect,
   });
 }
 
-export async function hasContacts({ spaceId }: { spaceId: AuthorizedSpaceId }) {
+export async function hasContacts({ scope }: { scope: ContactScope }) {
   const contact = await prisma.contact.findFirst({
-    where: { spaceId },
+    where: contactScopeWhere(scope),
     select: { id: true },
   });
   return contact !== null;
 }
 
-const contactDetailSelect = {
-  ...contactSelect,
-  createdAt: true,
-  updatedAt: true,
-  groups: {
-    select: { group: { select: { id: true, name: true } } },
-    orderBy: { group: { name: "asc" } },
-  },
-} satisfies Prisma.ContactSelect;
+const contactDetailSelect = (scope: ContactScope) =>
+  ({
+    ...contactSelect,
+    createdAt: true,
+    updatedAt: true,
+    groups: {
+      where: { group: contactScopeWhere(scope) },
+      select: { group: { select: { id: true, name: true } } },
+      orderBy: { group: { name: "asc" } },
+    },
+  }) satisfies Prisma.ContactSelect;
 
 /**
  * Contacts in a stable order, one page at a time. Contacts are deleted for
@@ -245,13 +261,13 @@ const contactDetailSelect = {
  * cursor whose contact is gone still finds the rest.
  */
 export async function listContactsAfter({
-  spaceId,
+  scope,
   email,
   groupId,
   cursor,
   limit,
 }: {
-  spaceId: AuthorizedSpaceId;
+  scope: ContactScope;
   /** The whole address, ignoring case. */
   email?: string;
   groupId?: string;
@@ -262,11 +278,11 @@ export async function listContactsAfter({
   // One extra row tells whether there is a next page.
   const rows = await prisma.contact.findMany({
     where: {
-      ...contactsWhere({ spaceId, groupIds: groupId ? [groupId] : undefined }),
+      ...contactsWhere({ scope, groupIds: groupId ? [groupId] : undefined }),
       ...(email ? { email } : {}),
       ...(cursor ? { id: { gt: cursor } } : {}),
     },
-    select: contactDetailSelect,
+    select: contactDetailSelect(scope),
     orderBy: { id: "asc" },
     take: limit + 1,
   });
@@ -282,15 +298,15 @@ export async function listContactsAfter({
 }
 
 export async function getContact({
-  spaceId,
+  scope,
   id,
 }: {
-  spaceId: AuthorizedSpaceId;
+  scope: ContactScope;
   id: string;
 }) {
   const contact = await prisma.contact.findFirst({
-    where: { id, spaceId },
-    select: contactDetailSelect,
+    where: { id, ...contactScopeWhere(scope) },
+    select: contactDetailSelect(scope),
   });
   return (
     contact && {

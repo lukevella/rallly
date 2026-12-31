@@ -12,11 +12,7 @@ import { getInstanceBranding, getSpaceBranding } from "@/emails/branding";
 import { sendsParticipantEmail } from "@/emails/participants";
 import { env } from "@/env";
 import { resolveSpaceTier } from "@/features/billing/utils";
-import {
-  assertContactsAvailable,
-  listContactsByEmail,
-} from "@/features/contact/data";
-import { removeContactsFromGroup } from "@/features/contact/group/mutations";
+import { removePersonFromContactGroup } from "@/features/contact/group/mutations";
 import {
   addPersonToContactGroup,
   createContact,
@@ -590,13 +586,10 @@ async function resolveParticipantContact({
   }
 
   // The active space is shared by every tab, so it can change while the
-  // poll is open; its participants must not land in the other space. Checked
-  // before the gate below, which throws if that space can't use contacts.
+  // poll is open; its participants must not land in the other space.
   if (!space || participant.poll.spaceId !== space.id) {
     return { ok: false, reason: "space_changed" } as const;
   }
-
-  assertContactsAvailable(space);
 
   const email = contactEmailSchema.safeParse(participant.email);
   if (!email.success) {
@@ -643,10 +636,11 @@ export const addParticipantToContactsAction = authActionClient
         email: person.email,
         name: person.name,
         source: "response",
-        createdById: ctx.user.id,
+        userId: ctx.user.id,
       }).pipe(
         Effect.map((created) => ({ ok: true, ...created }) as const),
         Effect.catchTags({
+          NotSpaceMemberError: refuseContact("space_changed"),
           ContactEmailTakenError: refuseContact("email_taken"),
           // Without a group these can't happen; kept as the values they were.
           ContactGroupNotFoundError: refuseContact("group_not_found"),
@@ -692,11 +686,12 @@ export const addParticipantToContactGroupAction = authActionClient
         email: person.email,
         name: person.name,
         source: "response",
-        createdById: ctx.user.id,
+        userId: ctx.user.id,
         groupId: parsedInput.groupId,
       }).pipe(
         Effect.map((joined) => ({ ok: true, ...joined }) as const),
         Effect.catchTags({
+          NotSpaceMemberError: refuseContact("space_changed"),
           ContactGroupNotFoundError: refuseContact("group_not_found"),
           ContactGroupFullError: refuseContact("group_full"),
         }),
@@ -742,19 +737,24 @@ export const removeParticipantFromContactGroupAction = authActionClient
       return person;
     }
 
-    const contacts = await listContactsByEmail({
-      spaceId: person.spaceId,
-      emails: [person.email],
-    });
-    const { count } = await runEffect(
-      removeContactsFromGroup({
+    const result = await runEffect(
+      removePersonFromContactGroup({
         spaceId: person.spaceId,
+        userId: ctx.user.id,
         groupId: parsedInput.groupId,
-        selection: { mode: "some", ids: contacts.map(({ id }) => id) },
-      }),
+        email: person.email,
+      }).pipe(
+        Effect.map(({ count }) => ({ ok: true, count }) as const),
+        Effect.catchTag("NotSpaceMemberError", refuseContact("space_changed")),
+      ),
     );
     refresh();
 
+    if (!result.ok) {
+      return result;
+    }
+
+    const { count } = result;
     if (count > 0) {
       track(ctx.user, {
         event: "contacts:group_contacts_remove",
@@ -788,10 +788,11 @@ export const createParticipantContactGroupAction = authActionClient
         email: person.email,
         name: person.name,
         source: "response",
-        createdById: ctx.user.id,
+        userId: ctx.user.id,
       }).pipe(
         Effect.map((created) => ({ ok: true, ...created }) as const),
         Effect.catchTags({
+          NotSpaceMemberError: refuseContact("space_changed"),
           ContactGroupNameTakenError: refuseContact("name_taken"),
           // A new group can't be full with one person in it: a bug, not an
           // outcome, so it reaches the error handler as it always did.

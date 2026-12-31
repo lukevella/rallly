@@ -1,7 +1,17 @@
 "use client";
 
 import { cn } from "@rallly/ui";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@rallly/ui/alert-dialog";
 import { Button } from "@rallly/ui/button";
+import { useDialog } from "@rallly/ui/dialog";
 import {
   Field,
   FieldContent,
@@ -36,6 +46,7 @@ export function CollaborationSection({
   const { data: space } = useSpace();
   const { t } = useTranslation();
   const isFree = useIsFree();
+  const contactsDialog = useDialog();
 
   const updateShared = useSafeAction(updateSpaceSharedAction, {
     invalidates: ["search", "polls.invites.suggestions"],
@@ -66,7 +77,7 @@ export function CollaborationSection({
     setPendingShared(nextShared === optimisticShared ? null : nextShared);
   };
 
-  const handleSave = () => {
+  const save = ({ contactsConfirmed }: { contactsConfirmed: boolean }) => {
     if (pendingShared === null) {
       return;
     }
@@ -75,11 +86,19 @@ export function CollaborationSection({
 
     React.startTransition(async () => {
       setOptimisticShared(next);
-      setPendingShared(null);
       try {
-        await updateShared.executeOrThrow({ shared: next });
+        const result = await updateShared.executeOrThrow({
+          shared: next,
+          contactsConfirmed,
+        });
+        if (!result.ok) {
+          // Nothing is saved yet, so the change stays staged.
+          contactsDialog.trigger();
+          return;
+        }
         toast.success(t("saved", { defaultValue: "Saved" }));
       } catch {}
+      setPendingShared(null);
     });
   };
 
@@ -113,7 +132,7 @@ export function CollaborationSection({
               <FieldDescription>
                 <Trans
                   i18nKey="teamCollaborationSettingDescription"
-                  defaults="Allow all members of this space to see and manage each other's polls, events and other content."
+                  defaults="Allow all members of this space to see and manage each other's polls, events, contacts and other content."
                 />
               </FieldDescription>
             </FieldContent>
@@ -123,7 +142,7 @@ export function CollaborationSection({
               <Button
                 size="sm"
                 variant="primary"
-                onClick={handleSave}
+                onClick={() => save({ contactsConfirmed: false })}
                 loading={updateShared.isPending}
                 className={cn(!showSaveButton && "invisible")}
               >
@@ -139,6 +158,38 @@ export function CollaborationSection({
           </Field>
         </FieldGroup>
       </PageSectionContent>
+      <AlertDialog {...contactsDialog.dialogProps}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              <Trans
+                i18nKey="shareContactsDialogTitle"
+                defaults="Share everyone's contacts?"
+              />
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              <Trans
+                i18nKey="shareContactsDialogDescription"
+                defaults="Everyone's contacts and groups become one shared list, and contacts with the same email address are merged. This can't be undone. If you turn collaboration off later, the whole list goes to the space owner."
+              />
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogClose render={<Button />}>
+              <Trans i18nKey="cancel" defaults="Cancel" />
+            </AlertDialogClose>
+            <AlertDialogClose
+              render={<Button variant="primary" />}
+              onClick={() => save({ contactsConfirmed: true })}
+            >
+              <Trans
+                i18nKey="turnOnCollaboration"
+                defaults="Turn on collaboration"
+              />
+            </AlertDialogClose>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageSection>
   );
 }

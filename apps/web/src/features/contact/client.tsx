@@ -88,8 +88,8 @@ export function useContactsNavigation() {
 }
 
 /**
- * Turns what is ticked into what a bulk action needs. The search, groups and
- * time come from the server read behind the list, never from the URL, which
+ * Turns what is ticked into what a bulk action needs. The search, groups,
+ * time and sharing come from the server read behind the list, never from the URL, which
  * can be ahead of the list on screen. Null, with a toast, when too many
  * contacts are ticked one by one.
  */
@@ -97,10 +97,12 @@ export function useGetContactSelection({
   query,
   groupIds,
   asOf,
+  shared,
 }: {
   query?: string;
   groupIds?: string[];
   asOf: Date;
+  shared: boolean;
 }) {
   const { t } = useTranslation();
   const { selection } = useListSelection();
@@ -119,7 +121,13 @@ export function useGetContactSelection({
       return null;
     }
     return selection.mode === "all"
-      ? ({ ...selection, query, groupIds, asOf } satisfies ContactSelection)
+      ? ({
+          ...selection,
+          query,
+          groupIds,
+          asOf,
+          shared,
+        } satisfies ContactSelection)
       : selection;
   };
 }

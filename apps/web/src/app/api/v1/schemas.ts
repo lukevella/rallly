@@ -980,7 +980,7 @@ export const schedulePollSuccessResponseSchema = z
 
 const contactEmailField = contactEmailSchema.meta({
   description:
-    "The contact's email address. Compared case insensitively and stored in lowercase, so a space has at most one contact per address.",
+    "The contact's email address. Compared case insensitively and stored in lowercase. `GET /contacts` never lists two contacts with the same address.",
   example: "alex@example.com",
 });
 

@@ -1,22 +1,16 @@
 import "server-only";
 
-import { notFound } from "next/navigation";
 import { cache } from "react";
 import { loadActiveSpace } from "@/features/space/loaders";
+import { loadUser } from "@/features/user/loaders";
 import { CONTACTS_PAGE_SIZE } from "./constants";
-import { listContacts } from "./data";
+import { createContactScope, listContacts } from "./data";
 import { listContactGroups } from "./group/data";
-import { canUseContacts } from "./utils";
 
-/** The active space, or a 404 where contacts aren't offered. */
-export const loadContactsSpace = cache(async () => {
-  const space = await loadActiveSpace();
-
-  if (!canUseContacts(space)) {
-    notFound();
-  }
-
-  return space;
+/** The signed-in user's contacts in their active space. */
+export const loadContactScope = cache(async () => {
+  const [space, user] = await Promise.all([loadActiveSpace(), loadUser()]);
+  return createContactScope({ space, userId: user.id });
 });
 
 export const loadContacts = cache(
@@ -25,20 +19,20 @@ export const loadContacts = cache(
     page: number,
     groupIds: string[] | undefined,
   ) => {
-    const space = await loadContactsSpace();
+    const scope = await loadContactScope();
     const result = await listContacts({
-      spaceId: space.id,
+      scope,
       query,
       groupIds,
       page,
       pageSize: CONTACTS_PAGE_SIZE,
     });
-    return { ...result, spaceId: space.id };
+    return { ...result, spaceId: scope.spaceId };
   },
 );
 
 export const loadContactGroups = cache(async () => {
-  const space = await loadContactsSpace();
-  const groups = await listContactGroups({ spaceId: space.id });
-  return { groups, spaceId: space.id };
+  const scope = await loadContactScope();
+  const groups = await listContactGroups({ scope });
+  return { groups, spaceId: scope.spaceId };
 });

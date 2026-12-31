@@ -30,11 +30,13 @@ import * as z from "zod";
 import { Trans, useTranslation } from "@/i18n/client";
 
 interface LeaveSpaceDialogProps extends DialogProps {
+  shared: boolean;
   spaceName: string;
   onConfirm: () => Promise<void> | void;
 }
 
 export function LeaveSpaceDialog({
+  shared,
   spaceName,
   onConfirm,
   children,
@@ -72,10 +74,17 @@ export function LeaveSpaceDialog({
               <Trans i18nKey="leaveSpace" defaults="Leave space" />
             </DialogTitle>
             <DialogDescription>
-              <Trans
-                i18nKey="leaveSpaceDescription"
-                defaults="Remove yourself from this space."
-              />
+              {shared ? (
+                <Trans
+                  i18nKey="leaveSpaceDescriptionShared"
+                  defaults="Remove yourself from this space. Its contacts and groups will stay for the other members."
+                />
+              ) : (
+                <Trans
+                  i18nKey="leaveSpaceDescription"
+                  defaults="Remove yourself from this space. The contacts and groups you created in it will be deleted."
+                />
+              )}
             </DialogDescription>
           </DialogHeader>
           <form

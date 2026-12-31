@@ -9,8 +9,8 @@ description: "Changes to the API, newest first."
 - `POST /polls/{pollId}/options` adds options to a poll, and `DELETE /polls/{pollId}/options/{optionId}` removes one along with its votes. New error code: `NO_OPTIONS_LEFT`.
 - The `poll.updated` webhook is now also sent when only a poll's options change, in the app or through the API. One edit in the app can send more than one `poll.updated` event.
 - Space owners can turn on **Turn off participant emails** under **Settings → Advanced** to stop Rallly's participant emails and send their own. See [Self-managed emails](/api-reference/webhooks/self-managed-emails) for the events to handle. The setting only applies while the space is on Pro.
-- `GET`, `POST /contacts` and `GET`, `PATCH`, `DELETE /contacts/{contactId}` manage the [contacts](/contacts/introduction) in your space. `GET /contacts` is paginated and can be filtered by `email` or `groupId`. Each contact lists the `groups` it is in.
-- New error codes: `CONTACTS_UNAVAILABLE`, when the space has several members and collaboration is off, `CONTACT_NOT_FOUND` and `CONTACT_EMAIL_TAKEN`.
+- `GET`, `POST /contacts` and `GET`, `PATCH`, `DELETE /contacts/{contactId}` manage the [contacts](/contacts/introduction) in your space. `GET /contacts` is paginated and can be filtered by `email` or `groupId`. Each contact lists the `groups` it is in. When [collaboration](/spaces/collaboration) is off, these endpoints use the space owner's contacts.
+- New error codes: `CONTACT_NOT_FOUND` and `CONTACT_EMAIL_TAKEN`. `CONTACTS_UNAVAILABLE`, which was returned for a short time, no longer exists.
 </Update>
 
 <Update label="2026-12-23">

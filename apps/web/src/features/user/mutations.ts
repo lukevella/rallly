@@ -220,6 +220,8 @@ export const deleteOrphanedAnonymousUsers = Effect.fn(
     calendarConnections: { none: {} },
     conferencingConnections: { none: {} },
     credentials: { none: {} },
+    createdContacts: { none: {} },
+    createdContactGroups: { none: {} },
   } satisfies Prisma.UserWhereInput;
 
   let deleted = 0;

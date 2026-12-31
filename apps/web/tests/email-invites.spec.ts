@@ -906,13 +906,33 @@ test.describe("Email invites", () => {
       dialog.getByRole("button", { name: "Send 1 invite" }),
     ).toBeEnabled();
 
-    // Contacts aren't offered where members work independently.
+    // Where members work independently, only the host's own are offered.
     await prisma.spaceMember.create({
       data: { spaceId: space.id, userId: member.id, role: "MEMBER" },
     });
     await prisma.space.update({
       where: { id: space.id },
       data: { shared: false },
+    });
+    await prisma.contactGroup.create({
+      data: {
+        spaceId: space.id,
+        name: "Member committee",
+        createdById: member.id,
+        members: {
+          create: {
+            contact: {
+              create: {
+                spaceId: space.id,
+                name: "Committee Chair",
+                email: "group-chair@rallly.co",
+                source: "manual",
+                createdById: member.id,
+              },
+            },
+          },
+        },
+      },
     });
     await reopenInviteDialog(page);
     const search = page.waitForResponse(
@@ -922,7 +942,7 @@ test.describe("Email invites", () => {
     );
     await field.fill("committee");
     await search;
-    await expect(options).toHaveCount(0);
+    await expect(options).toHaveText([/^Committee.*3 people/]);
   });
 
   test("free host sends from the free allowance until it runs out", async ({

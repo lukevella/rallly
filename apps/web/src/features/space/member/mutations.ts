@@ -9,6 +9,11 @@ import { getInstanceBranding } from "@/emails/branding";
 import type { PollActivityWrite } from "@/features/activity/mutations";
 import { recordPollActivities } from "@/features/activity/mutations";
 import { requestCalendarEntryRemoval } from "@/features/calendars/entry/mutations";
+import {
+  deleteMemberContacts,
+  lockSpaceContacts,
+  reassignMemberContacts,
+} from "@/features/contact-ownership/mutations";
 import { scheduledEventTag } from "@/features/scheduled-event/constants";
 import { sendScheduledEventCanceledEmails } from "@/features/scheduled-event/mutations";
 import { activeScheduledEventWhere } from "@/features/scheduled-event/utils";
@@ -23,6 +28,11 @@ const logger = createLogger("space/member/mutations");
 /** The invitee is already a member of the space. */
 export class AlreadyMemberError extends Data.TaggedError(
   "AlreadyMemberError",
+) {}
+
+/** The user is not a member of the space, or has just left it. */
+export class NotSpaceMemberError extends Data.TaggedError(
+  "NotSpaceMemberError",
 ) {}
 
 /** An invite with the same role is already waiting for the invitee. */
@@ -58,6 +68,27 @@ export class RecipientNotAvailableError extends Data.TaggedError(
 class InviteEmailSendError extends Data.TaggedError("InviteEmailSendError")<{
   cause: unknown;
 }> {}
+
+/**
+ * Keeps a member in the space until the transaction ends, for one that creates
+ * something that is deleted when they leave. Either this waits and fails with
+ * `NotSpaceMemberError`, or leaving waits and deletes what was added too.
+ */
+export const lockMembership = Effect.fn("space.member.lockMembership")(
+  function* ({ spaceId, userId }: { spaceId: string; userId: string }) {
+    // Doesn't block other writes by the member, or updates to the membership.
+    const members = yield* txQuery(
+      (tx) => tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM space_members
+        WHERE space_id = ${spaceId} AND user_id = ${userId}
+        FOR KEY SHARE
+      `,
+    );
+    if (members.length === 0) {
+      return yield* new NotSpaceMemberError();
+    }
+  },
+);
 
 const revalidateMembersPage = Effect.sync(() =>
   revalidatePath("/(space)/(dashboard)/members", "page"),
@@ -499,12 +530,19 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
 
   const result = yield* transaction(
     Effect.gen(function* () {
-      const removedMember = yield* txQuery((tx) =>
+      const { spaceId, userId } = yield* txQuery((tx) =>
+        tx.spaceMember.findUniqueOrThrow({
+          where: { id: memberId },
+          select: { spaceId: true, userId: true },
+        }),
+      );
+      // Before the delete, as when leaving, so the two can't deadlock.
+      yield* lockSpaceContacts({ spaceId });
+      yield* txQuery((tx) =>
         tx.spaceMember.delete({
           where: { id: memberId },
         }),
       );
-      const { spaceId, userId } = removedMember;
 
       const contentIds = yield* findOwnedContentIds({
         spaceId,
@@ -538,6 +576,11 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
           reason: "member_removed",
           content: contentIds,
         });
+        yield* reassignMemberContacts({
+          spaceId,
+          fromUserId: userId,
+          toUserId: content.reassignToUserId,
+        });
       } else {
         ({ canceledEventIds } = yield* deleteSpaceContent({
           spaceId,
@@ -546,6 +589,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
           now,
           timeZone,
         }));
+        yield* deleteMemberContacts({ spaceId, userId });
       }
 
       const memberCount = yield* txQuery((tx) =>
