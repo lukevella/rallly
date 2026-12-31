@@ -38,7 +38,7 @@ import {
   SelectValue,
 } from "@rallly/ui/select";
 import { toast } from "@rallly/ui/sonner";
-import { VideoOffIcon } from "lucide-react";
+import { CalendarX2Icon } from "lucide-react";
 import React from "react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
 import { removeMemberAction } from "@/features/space/member/actions";
@@ -118,15 +118,6 @@ function ContentSummary({ summary }: { summary: MemberContentSummary }) {
                 />
               </li>
             ) : null}
-            {active.events > 0 ? (
-              <li>
-                <Trans
-                  i18nKey="removeMemberUpcomingEvents"
-                  defaults="{count, plural, one {# upcoming event} other {# upcoming events}}"
-                  values={{ count: active.events }}
-                />
-              </li>
-            ) : null}
             {active.eventTypes > 0 ? (
               <li>
                 <Trans
@@ -166,10 +157,7 @@ function ContentSummary({ summary }: { summary: MemberContentSummary }) {
           </>
         ) : (
           <li>
-            <Trans
-              i18nKey="removeMemberNoActiveContent"
-              defaults="No open polls or upcoming events"
-            />
+            <Trans i18nKey="removeMemberNoOpenPolls" defaults="No open polls" />
           </li>
         )}
       </ContentGroup>
@@ -207,6 +195,24 @@ function ContentSummary({ summary }: { summary: MemberContentSummary }) {
         )}
       </ContentGroup>
     </div>
+  );
+}
+
+function CanceledEventsAlert({ count }: { count: number }) {
+  if (count === 0) {
+    return null;
+  }
+  return (
+    <Alert variant="warning">
+      <CalendarX2Icon />
+      <AlertDescription>
+        <Trans
+          i18nKey="removeMemberCanceledEvents"
+          defaults="{count, plural, one {# upcoming event will be canceled and its attendees notified.} other {# upcoming events will be canceled and their attendees notified.}}"
+          values={{ count }}
+        />
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -307,6 +313,7 @@ export function RemoveMemberDialog({
               />
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <CanceledEventsAlert count={summary.upcomingEvents} />
           <AlertDialogFooter>
             <AlertDialogClose render={<Button />}>
               <Trans i18nKey="cancel" defaults="Cancel" />
@@ -348,11 +355,12 @@ export function RemoveMemberDialog({
           <DialogDescription>
             <Trans
               i18nKey="removeMemberContentDescription"
-              defaults="{name} will lose access to this space. Choose what happens to everything they created here."
+              defaults="{name} will lose access to this space. Choose what happens to what they created here."
               values={{ name: memberName }}
             />
           </DialogDescription>
         </DialogHeader>
+        <CanceledEventsAlert count={summary.upcomingEvents} />
         <ContentSummary summary={summary} />
         <RadioGroup
           aria-label={t("removeMemberOutcome", {
@@ -395,7 +403,7 @@ export function RemoveMemberDialog({
               summary.active.contacts + summary.active.contactGroups > 0 ? (
                 <Trans
                   i18nKey="removeMemberUnassignWithContactsDescription"
-                  defaults="Polls and events stay in the space for an admin to assign later. Contacts and groups are deleted."
+                  defaults="Polls and past events stay in the space for an admin to assign later. Contacts and groups are deleted."
                 />
               ) : (
                 <Trans
@@ -409,17 +417,10 @@ export function RemoveMemberDialog({
             value="delete"
             title={<Trans i18nKey="removeMemberDelete" defaults="Delete" />}
             description={
-              summary.active.events > 0 ? (
-                <Trans
-                  i18nKey="removeMemberDeleteWithEventsDescription"
-                  defaults="Everything listed is deleted. Attendees of upcoming events are told they are canceled."
-                />
-              ) : (
-                <Trans
-                  i18nKey="removeMemberDeleteDescription"
-                  defaults="Everything listed is deleted."
-                />
-              )
+              <Trans
+                i18nKey="removeMemberDeleteDescription"
+                defaults="Everything listed is deleted."
+              />
             }
           />
         </RadioGroup>
@@ -454,18 +455,6 @@ export function RemoveMemberDialog({
               </SelectContent>
             </Select>
           </Field>
-        ) : null}
-        {reassigning && summary.activeEventsWithVideoCall > 0 ? (
-          <Alert variant="warning">
-            <VideoOffIcon />
-            <AlertDescription>
-              <Trans
-                i18nKey="removeMemberVideoCallWarning"
-                defaults="Video call links created by {name} may stop working."
-                values={{ name: memberName }}
-              />
-            </AlertDescription>
-          </Alert>
         ) : null}
         <DialogPending when={removeMember.isPending} />
         <DialogFooter>

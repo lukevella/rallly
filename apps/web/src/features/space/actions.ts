@@ -31,6 +31,8 @@ import {
   updateSpaceSharedSchema,
   updateSpaceShowBrandingSchema,
 } from "@/features/space/schema";
+import { getDeviceTimeZone } from "@/lib/datetime/server";
+import { normalizeTimeZone } from "@/lib/datetime/utils";
 import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { identifyGroup, track } from "@/lib/posthog";
@@ -73,13 +75,16 @@ async function leaveSpaceAndTrack({
   user,
   spaceId,
 }: {
-  user: { id: string; isGuest: boolean };
+  user: { id: string; isGuest: boolean; timeZone?: string | null };
   spaceId: string;
 }) {
+  const timeZone =
+    (await getDeviceTimeZone()) ?? normalizeTimeZone(user.timeZone) ?? "UTC";
+
   // Every refusal is a state the UI does not offer the action in, so all of
   // them go to the safe-action error handler.
   const { memberCount } = await runEffect(
-    leaveSpace({ userId: user.id, spaceId }).pipe(
+    leaveSpace({ userId: user.id, spaceId, timeZone }).pipe(
       Effect.catchTags({
         SpaceNotFoundError: () =>
           Effect.fail(

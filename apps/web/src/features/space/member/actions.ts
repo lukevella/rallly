@@ -250,7 +250,7 @@ export const removeMemberAction = authActionClient
     const result = await runEffect(
       removeMember({
         memberId: parsedInput.memberId,
-        actor: { id: ctx.user.id, name: ctx.user.name, email: ctx.user.email },
+        actor: { id: ctx.user.id },
         content,
         timeZone,
       }).pipe(
