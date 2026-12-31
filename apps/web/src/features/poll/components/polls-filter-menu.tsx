@@ -11,8 +11,9 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
-import { ListFilterIcon, UsersIcon } from "lucide-react";
+import { ListFilterIcon, UserIcon, UsersIcon, UserXIcon } from "lucide-react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
+import { UNASSIGNED_MEMBER } from "@/features/space/member/constants";
 import { Trans, useTranslation } from "@/i18n/client";
 import { PollStatusLabel } from "./poll-status-label";
 import type { PollsStatusFilter } from "./polls-active-filters";
@@ -29,12 +30,15 @@ export function PollsFilterMenu({
   member,
   onMemberChange,
   members,
+  showUnassigned,
 }: {
   status: PollsStatusFilter;
   onStatusChange: (status: PollsStatusFilter) => void;
   member?: string;
   onMemberChange: (member: string | undefined) => void;
   members?: { userId: string; name: string; image?: string }[];
+  /** Offers the polls nobody is assigned to. */
+  showUnassigned: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -73,7 +77,7 @@ export function PollsFilterMenu({
             </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
-        {members ? (
+        {members || showUnassigned ? (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <Trans i18nKey="pollsFilterCreatedBy" defaults="Created by" />
@@ -86,10 +90,25 @@ export function PollsFilterMenu({
                 }
               >
                 <DropdownMenuRadioItem value="all">
-                  <UsersIcon />
-                  <Trans i18nKey="allMembers" defaults="All" />
+                  {members ? (
+                    <>
+                      <UsersIcon />
+                      <Trans i18nKey="allMembers" defaults="All" />
+                    </>
+                  ) : (
+                    <>
+                      <UserIcon />
+                      <Trans i18nKey="pollsFilterCreatedByMe" defaults="Me" />
+                    </>
+                  )}
                 </DropdownMenuRadioItem>
-                {members.map(({ userId, name, image }) => (
+                {showUnassigned ? (
+                  <DropdownMenuRadioItem value={UNASSIGNED_MEMBER}>
+                    <UserXIcon />
+                    <Trans i18nKey="unassigned" defaults="Unassigned" />
+                  </DropdownMenuRadioItem>
+                ) : null}
+                {members?.map(({ userId, name, image }) => (
                   <DropdownMenuRadioItem key={userId} value={userId}>
                     <OptimizedAvatarImage size="sm" name={name} src={image} />
                     {name}

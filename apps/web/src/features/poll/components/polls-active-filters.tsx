@@ -16,16 +16,19 @@ export function PollsActiveFilters({
   status,
   onStatusClear,
   member,
+  isUnassigned,
   onMemberClear,
 }: {
   status: PollsStatusFilter;
   onStatusClear: () => void;
   member?: { name: string; image?: string };
+  /** Shows only the polls nobody is assigned to. */
+  isUnassigned: boolean;
   onMemberClear: () => void;
 }) {
   const { t } = useTranslation();
 
-  if (status === "all" && !member) {
+  if (status === "all" && !member && !isUnassigned) {
     return null;
   }
 
@@ -45,7 +48,7 @@ export function PollsActiveFilters({
           <PollStatusLabel status={status} />
         </FilterPill>
       )}
-      {member ? (
+      {member || isUnassigned ? (
         <FilterPill
           label={<Trans i18nKey="pollsFilterCreatedBy" defaults="Created by" />}
           removeLabel={t("pollsRemoveCreatedByFilter", {
@@ -53,12 +56,18 @@ export function PollsActiveFilters({
           })}
           onRemove={onMemberClear}
         >
-          <OptimizedAvatarImage
-            size="sm"
-            name={member.name}
-            src={member.image}
-          />
-          <span>{member.name}</span>
+          {member ? (
+            <>
+              <OptimizedAvatarImage
+                size="sm"
+                name={member.name}
+                src={member.image}
+              />
+              <span>{member.name}</span>
+            </>
+          ) : (
+            <Trans i18nKey="unassigned" defaults="Unassigned" />
+          )}
         </FilterPill>
       ) : null}
     </ul>

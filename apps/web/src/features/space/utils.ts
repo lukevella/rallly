@@ -139,18 +139,23 @@ export function isSpaceAttributionHidden({
  * visibility is a property of the space, while roles only grant
  * administrative capabilities (members, billing). Admins can still reach
  * everything by making the space shared, which every member can see on
- * the members page.
+ * the members page. Content nobody is assigned to is the exception: nobody
+ * could reach it otherwise, so admins can.
  */
 export function createSpaceContentScope({
   space,
   userId,
 }: {
-  space: Pick<SpaceDTO, "id" | "shared">;
+  space: Pick<SpaceDTO, "id" | "shared" | "role">;
   userId: string;
 }): SpaceContentScope {
   return space.shared
     ? { spaceId: space.id }
-    : { spaceId: space.id, createdBy: userId };
+    : {
+        spaceId: space.id,
+        createdBy: userId,
+        ...(space.role === "admin" && { managesUnassigned: true }),
+      };
 }
 
 /**
