@@ -1,11 +1,12 @@
 ---
-title: Bemutatkoznak a névjegyek
+title: Névjegyek bemutatása
 date: '2026-12-16'
 category: Product
 excerpt: >-
   Mentsd el azokat, akikkel rendszeresen egyeztetsz, rendezd őket csoportokba,
   és hívj meg mindenkit egy szavazásra egyetlen név beírásával.
 ---
+
 Ha gyakran egyeztetsz ugyanazokkal az emberekkel, valószínűleg minden alkalommal újra elő kellett keresned ugyanazokat az email-címeket. Mostantól névjegyként mentheted el őket a Ralllyban, csoportokba rendezheted őket, és egyszerre egy egész csoportot is meghívhatsz egy szavazásra.
 
 ![A Névjegyek oldal kilenc személyt és email-címüket, valamint a hozzájuk tartozó csoportokat jeleníti meg](/static/images/contacts/contacts.png)
@@ -32,7 +33,7 @@ A Rallly soha nem ad hozzá automatikusan senkit a névjegyeidhez. Csak azok sze
 
 ## Névjegyek megosztása a csapatoddal
 
-Ha a munkaterednek egynél több tagja van, a névjegyeid és a csoportjaid csak számodra láthatók. Kapcsold be az [együttműködést](https://support.rallly.co/spaces/collaboration), amely a Rallly Pro része, és a munkatérben mindenki használhatja és szerkesztheti ugyanazt a listát.
+Amíg az együttműködés ki van kapcsolva, a névjegyeid és a csoportjaid csak számodra láthatók. Kapcsold be az [együttműködést](https://support.rallly.co/spaces/collaboration), amely a Rallly Pro része, és a munkatérben mindenki használhatja és szerkesztheti ugyanazt a listát.
 
 ## Minden csomagban elérhető
 

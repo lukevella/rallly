@@ -33,7 +33,7 @@ Rallly ei koskaan lisää ketään yhteystietoihisi itsestään. Siellä ovat va
 
 ## Yhteystietojen jakaminen tiimin kanssa
 
-Jos Tilassasi on enemmän kuin yksi jäsen, yhteystietosi ja ryhmäsi ovat yksityisiä ja vain sinun käytettävissäsi. Ota käyttöön [yhteistyö](https://support.rallly.co/spaces/collaboration), joka kuuluu Rallly Prohon, niin kaikki Tilan jäsenet voivat käyttää ja muokata samaa luetteloa.
+Kun yhteistyö ei ole käytössä, yhteystietosi ja ryhmäsi ovat yksityisiä ja vain sinun käytettävissäsi. Ota käyttöön [yhteistyö](https://support.rallly.co/spaces/collaboration), joka kuuluu Rallly Prohon, niin kaikki Tilan jäsenet voivat käyttää ja muokata samaa luetteloa.
 
 ## Saatavilla kaikissa tilauksissa
 

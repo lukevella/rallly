@@ -31,7 +31,7 @@ Rallly 绝不会自行将任何人添加到你的联系人中。其中只有你�
 
 ## 与团队共享联系人
 
-如果你的空间中有多个成员，你的联系人和群组仅对你可见。启用[协作功能](https://support.rallly.co/spaces/collaboration)后，空间中的所有人都可以使用和编辑同一份列表。该功能包含在 Rallly Pro 中。
+在关闭协作功能时，你的联系人和群组仅对你可见。启用[协作功能](https://support.rallly.co/spaces/collaboration)后，空间中的所有人都可以使用和编辑同一份列表。该功能包含在 Rallly Pro 中。
 
 ## 所有套餐均可使用
 

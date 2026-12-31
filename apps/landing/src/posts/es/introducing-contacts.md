@@ -17,7 +17,7 @@ Crea un grupo para las personas a las que sueles invitar juntas, como un comité
 
 ![El cuadro de diálogo Invitar por correo electrónico con «book» escrito en el campo y el grupo Book club sugerido debajo](/static/images/contacts/invite-group.png)
 
-Al elegir el grupo, se añade a todo el mundo a la lista. No se envía nada hasta que lo hayas comprobado, así que, si alguien no participa esta vez, elimínalo antes de pulsar el botón de envío.
+Al elegir el grupo, se añade a todo el mundo a la lista. No se envía nada hasta que hayas comprobado la lista, así que, si alguien no participa esta vez, elimínalo antes de pulsar el botón de envío.
 
 ![El cuadro de diálogo Invitar por correo electrónico muestra a las cuatro personas del grupo Book club, listas para recibir la invitación](/static/images/contacts/invite-group-added.png)
 
@@ -33,7 +33,7 @@ Rallly nunca añade a nadie a tus contactos por su cuenta. Las únicas personas 
 
 ## Comparte contactos con tu equipo
 
-Si tu Espacio tiene más de un miembro, tus contactos y grupos son privados. Activa la [colaboración](https://support.rallly.co/spaces/collaboration), que forma parte de Rallly Pro, para que todas las personas del Espacio puedan usar y editar la misma lista.
+Mientras la colaboración esté desactivada, tus contactos y grupos son privados. Activa la [colaboración](https://support.rallly.co/spaces/collaboration), que forma parte de Rallly Pro, para que todas las personas del Espacio puedan usar y editar la misma lista.
 
 ## Disponible en todos los planes
 

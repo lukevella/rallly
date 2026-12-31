@@ -33,7 +33,7 @@ Rallly nikdy nikoho do vašich kontaktů nepřidá samo. Jsou v nich pouze lidé
 
 ## Sdílení kontaktů s týmem
 
-Pokud má váš Prostor více než jednoho člena, jsou vaše kontakty a skupiny soukromé. Zapněte [spolupráci](https://support.rallly.co/spaces/collaboration), která je součástí Rallly Pro, a všichni v Prostoru budou moci používat a upravovat stejný seznam.
+Dokud je spolupráce vypnutá, jsou vaše kontakty a skupiny soukromé. Zapněte [spolupráci](https://support.rallly.co/spaces/collaboration), která je součástí Rallly Pro, a všichni v Prostoru budou moci používat a upravovat stejný seznam.
 
 ## Dostupné ve všech tarifech
 

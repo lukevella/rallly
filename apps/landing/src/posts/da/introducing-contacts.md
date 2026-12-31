@@ -33,7 +33,7 @@ Rallly føjer aldrig nogen til dine kontakter af sig selv. De eneste personer, d
 
 ## Del kontakter med dit team
 
-Hvis dit rum har mere end ét medlem, er dine kontakter og grupper private for dig. Slå [samarbejde](https://support.rallly.co/spaces/collaboration) til. Det er en del af Rallly Pro, og så kan alle i rummet bruge og redigere den samme liste.
+Når samarbejde er slået fra, er dine kontakter og grupper kun synlige for dig. Slå [samarbejde](https://support.rallly.co/spaces/collaboration) til. Det er en del af Rallly Pro, og så kan alle i rummet bruge og redigere den samme liste.
 
 ## Tilgængeligt i alle abonnementer
 

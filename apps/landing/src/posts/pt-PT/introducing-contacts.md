@@ -33,7 +33,7 @@ O Rallly nunca adiciona ninguém aos seus contactos por iniciativa própria. Os 
 
 ## Partilhar contactos com a sua equipa
 
-Se o seu espaço tiver mais do que um membro, os seus contactos e grupos são privados. Ative a [colaboração](https://support.rallly.co/spaces/collaboration), que faz parte do Rallly Pro, e todas as pessoas do espaço poderão usar e editar a mesma lista.
+Enquanto a colaboração estiver desativada, os seus contactos e grupos são privados. Ative a [colaboração](https://support.rallly.co/spaces/collaboration), que faz parte do Rallly Pro, e todas as pessoas do espaço poderão usar e editar a mesma lista.
 
 ## Disponível em todos os planos
 
