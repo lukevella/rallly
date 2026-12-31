@@ -154,6 +154,36 @@ export const deleteUserRecord = Effect.fn("user.deleteUserRecord")(function* ({
     }),
   );
 
+  // A poll booked as one of the events that go, whoever owns it, has no date
+  // any more. Closed, it can be reopened.
+  const closedPolls = yield* txQuery((tx) =>
+    tx.poll.updateManyAndReturn({
+      where: {
+        status: "scheduled",
+        deleted: false,
+        spaceId: { not: null },
+        scheduledEvent: { userId },
+      },
+      data: {
+        status: "closed",
+        closedReason: "manual",
+        scheduledEventId: null,
+      },
+      select: { id: true },
+    }),
+  );
+  // Written here rather than with `recordPollActivities`: the activity feature
+  // depends on this one. The scheduled delivery run sends poll.closed.
+  yield* txQuery((tx) =>
+    tx.pollActivity.createMany({
+      data: closedPolls.map(({ id }) => ({
+        pollId: id,
+        type: "poll_closed" as const,
+        payload: { reason: "manual" },
+      })),
+    }),
+  );
+
   yield* txQuery((tx) => tx.user.delete({ where: { id: userId } }));
 
   const ownSpaceIds = new Set(spaces.map(({ id }) => id));
