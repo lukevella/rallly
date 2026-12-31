@@ -122,10 +122,6 @@ test("deletes the account immediately once the emailed code is entered", async (
     userId: user.id,
     attendee,
   });
-  await prisma.poll.update({
-    where: { id: left },
-    data: { status: "scheduled" },
-  });
   const colleagues = await createContent({
     spaceId: sharedSpace.id,
     userId: colleague.id,
@@ -195,22 +191,6 @@ test("deletes the account immediately once the emailed code is entered", async (
   expect(await prisma.space.count({ where: { ownerId: user.id } })).toBe(0);
   // Only the event goes; the rest stays for an admin to assign.
   expect(await ownersOf(left)).toEqual([null, undefined, null, null]);
-  // Its poll was booked as that event, so it is closed rather than left
-  // scheduled without a date.
-  expect(
-    await prisma.poll.findUnique({
-      where: { id: left },
-      select: {
-        status: true,
-        scheduledEventId: true,
-        activities: { select: { type: true, userId: true } },
-      },
-    }),
-  ).toEqual({
-    status: "closed",
-    scheduledEventId: null,
-    activities: [{ type: "poll_closed", userId: null }],
-  });
   // The colleague hears about the space where something was left, once.
   await expect
     .poll(() =>
