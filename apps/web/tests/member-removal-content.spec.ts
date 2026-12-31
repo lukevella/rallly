@@ -487,7 +487,9 @@ test.describe("Member removal", () => {
       expect(await toldAbout(owner.user.id)).toEqual([]);
 
       await page.goto("/polls?member=unassigned");
-      await expect(page.getByText(poll.title)).toBeVisible();
+      // By role, which skips the second hidden copy of the streamed page
+      // content that React briefly keeps after a page load.
+      await expect(page.getByRole("link", { name: poll.title })).toBeVisible();
     });
   }
 
@@ -747,7 +749,9 @@ for (const shared of [true, false]) {
 
     const ownerPage = await loginAs(browser, owner.email);
     await ownerPage.goto(link?.[1] ?? "");
-    await expect(ownerPage.getByText(poll.title)).toBeVisible();
+    await expect(
+      ownerPage.getByRole("link", { name: poll.title }),
+    ).toBeVisible();
     await expect(ownerPage.getByText(owned.title)).toBeHidden();
   });
 }

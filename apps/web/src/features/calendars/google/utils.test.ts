@@ -141,6 +141,7 @@ describe("toBusyTimes", () => {
       }),
     ).toEqual([
       {
+        calendarId: "ada@example.com",
         start: new Date("2026-07-01T09:00:00Z"),
         end: new Date("2026-07-01T10:00:00Z"),
       },

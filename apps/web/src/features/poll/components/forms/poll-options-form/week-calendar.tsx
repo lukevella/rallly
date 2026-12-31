@@ -20,6 +20,7 @@ import {
   useEventCalendarSelector,
   useNow,
 } from "@rallly/ui/event-calendar";
+import { TriangleAlertIcon } from "lucide-react";
 import React from "react";
 import { createBreakpoint } from "react-use";
 import type { BusyTime } from "@/features/calendars/types";
@@ -29,7 +30,9 @@ import { getBrowserTimeZone } from "@/lib/utils/date-time-utils";
 
 import DateNavigationToolbar from "./date-navigation-toolbar";
 import type { DateTimePickerProps, TimeOption } from "./types";
+import { hasConflict } from "./utils";
 import {
+  busyBlocksOn,
   busyEventsToEvents,
   busyTimesToFloating,
   DURATION_CAP_MINUTES,
@@ -40,7 +43,6 @@ import {
   floatingToInstant,
   instantToFloating,
   isDuplicate,
-  minuteRangesOn,
   optionsToEvents,
   pastEndIn,
   skippedMinuteRanges,
@@ -75,9 +77,10 @@ const VIEW_COMPONENTS = { week: WeekView, day: DayView };
 
 const CLASS_NAMES = {
   // An outline on all sides reads as a time that was picked. A filled block
-  // would look like a booking, and like the organizer's own events.
+  // would look like a booking, and like the organizer's own events. The color
+  // is the primary one unless the event has its own.
   event:
-    "not-data-static:bg-[color-mix(in_oklab,var(--color-primary)_8%,var(--color-card))] not-data-static:text-primary not-data-static:inset-ring not-data-static:inset-ring-primary not-data-static:hover:bg-[color-mix(in_oklab,var(--color-primary)_16%,var(--color-card))] dark:not-data-static:bg-[color-mix(in_oklab,var(--color-primary)_14%,var(--color-card))] dark:not-data-static:hover:bg-[color-mix(in_oklab,var(--color-primary)_24%,var(--color-card))]",
+    "not-data-static:bg-[color-mix(in_oklab,var(--ec-event-color)_8%,var(--color-card))] not-data-static:text-(--ec-event-color) not-data-static:inset-ring not-data-static:inset-ring-(--ec-event-color) not-data-static:hover:bg-[color-mix(in_oklab,var(--ec-event-color)_16%,var(--color-card))] dark:not-data-static:bg-[color-mix(in_oklab,var(--ec-event-color)_14%,var(--color-card))] dark:not-data-static:hover:bg-[color-mix(in_oklab,var(--ec-event-color)_24%,var(--color-card))]",
   timeGutterLabel: "text-xs tabular-nums",
   allDayLabel: "text-xs",
 };
@@ -157,6 +160,7 @@ const WeekCalendar: React.FunctionComponent<
   onChangeDuration,
   timeZone: pollTimeZone,
   busyTimes,
+  scrollToTime,
 }) => {
   const { t } = useTranslation();
   const { weekStart, timeZone } = useDateTimeConfig();
@@ -229,9 +233,33 @@ const WeekCalendar: React.FunctionComponent<
     [floatingBusyTimes],
   );
   const untitledBusyTimes = floatingBusyTimes.filter(({ event }) => !event);
+  const isConflict = React.useCallback(
+    ({ start, end }: { start: Date; end: Date }) =>
+      hasConflict(slotToTimeOption(start, end), {
+        busyTimes: busyTimes ?? [],
+        timeZone: pollTimeZone,
+        viewerTimeZone,
+        now,
+      }),
+    [busyTimes, pollTimeZone, viewerTimeZone, now],
+  );
   const events = React.useMemo(
-    () => [...optionEvents.filter((event) => !event.allDay), ...busyEvents],
-    [optionEvents, busyEvents],
+    () => [
+      ...optionEvents
+        .filter((event) => !event.allDay)
+        .map((event) =>
+          isConflict(event)
+            ? {
+                ...event,
+                color: "var(--color-amber-500)",
+                // Names the block, which only shows a color and an icon for it.
+                title: t("weekCalendarConflict", { defaultValue: "Conflict" }),
+              }
+            : event,
+        ),
+      ...busyEvents,
+    ],
+    [optionEvents, busyEvents, isConflict, t],
   );
 
   const defaultView = useDevice() === "mobile" ? "day" : "week";
@@ -274,8 +302,8 @@ const WeekCalendar: React.FunctionComponent<
     [formatDateTimeRange, formatTime, t],
   );
 
-  // Scroll to the earliest pre-existing slot exactly once, on mount, so the
-  // calendar opens on the user's existing options. Slots the user adds
+  // Scroll to the requested time, or else the earliest pre-existing slot,
+  // exactly once, on mount, so the calendar opens on the user's options. Slots the user adds
   // interactively must NOT trigger this — otherwise the first slot they select
   // gets yanked to the top of the viewport.
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only, reads latest options
@@ -292,8 +320,9 @@ const WeekCalendar: React.FunctionComponent<
           : earliest,
       undefined,
     );
-    if (earliestSlot) {
-      apiRef.current?.scrollToTime(floatingToDate(earliestSlot.start));
+    const target = scrollToTime ?? earliestSlot?.start;
+    if (target) {
+      apiRef.current?.scrollToTime(floatingToDate(target));
     }
   }, []);
 
@@ -456,16 +485,21 @@ const WeekCalendar: React.FunctionComponent<
                 </div>
               ))
             : null;
-          const busy = minuteRangesOn(day, untitledBusyTimes).map(
-            ([start, end]) => (
+          const busy = busyBlocksOn(day, untitledBusyTimes).map(
+            ({ start, end, calendar, lane, lanes }) => (
               <div
-                key={start}
+                key={`${calendar.id}:${start}`}
                 data-slot="busy-time"
-                className="absolute inset-x-0 overflow-hidden border-gray-400 border-l-2 bg-gray-400/20 px-1.5 text-muted-foreground text-xs dark:border-gray-500 dark:bg-gray-400/15"
-                style={{
-                  top: `calc(var(--ec-hour-height) * ${(start - boundsStartMin) / 60})`,
-                  height: `calc(var(--ec-hour-height) * ${(end - start) / 60})`,
-                }}
+                className="absolute overflow-hidden border-(--busy-color) border-l-2 bg-[color-mix(in_oklab,var(--busy-color)_20%,transparent)] px-1.5 text-muted-foreground text-xs"
+                style={
+                  {
+                    "--busy-color": calendar.color ?? "var(--color-gray-400)",
+                    left: `${(lane / lanes) * 100}%`,
+                    width: `${100 / lanes}%`,
+                    top: `calc(var(--ec-hour-height) * ${(start - boundsStartMin) / 60})`,
+                    height: `calc(var(--ec-hour-height) * ${(end - start) / 60})`,
+                  } as React.CSSProperties
+                }
               >
                 <Trans i18nKey="weekCalendarBusy" defaults="Busy" />
               </div>
@@ -501,17 +535,44 @@ const WeekCalendar: React.FunctionComponent<
             "time",
             { timeZone: FLOATING_TIME_ZONE },
           );
+          const minutes = (segment.endMin ?? 0) - (segment.startMin ?? 0);
           if (!occurrence.event.static) {
+            const conflict = isConflict(occurrence);
+            // The icon sits beside the time where there is no room below it.
+            const isTight = conflict && minutes < 45;
             return (
-              <div className="min-w-0 font-medium text-xs leading-4">
-                <span className="@min-[5rem]:hidden">
+              <div
+                className={cn(
+                  "min-w-0 font-medium text-xs leading-4",
+                  // The outline's amber is too light to read as text.
+                  conflict && "text-amber-700 dark:text-amber-400",
+                )}
+              >
+                <span
+                  className={
+                    isTight ? "@min-[8rem]:hidden" : "@min-[5rem]:hidden"
+                  }
+                >
                   {formatTime(occurrence.start)}
                 </span>
-                <span className="@min-[5rem]:inline hidden">{time}</span>
+                <span
+                  className={cn(
+                    "hidden",
+                    isTight ? "@min-[8rem]:inline" : "@min-[5rem]:inline",
+                  )}
+                >
+                  {time}
+                </span>
+                {conflict ? (
+                  <TriangleAlertIcon
+                    data-slot="conflict-icon"
+                    aria-hidden
+                    className="pointer-events-none absolute right-1 bottom-1 size-3.5 text-amber-500"
+                  />
+                ) : null}
               </div>
             );
           }
-          const minutes = (segment.endMin ?? 0) - (segment.startMin ?? 0);
           return (
             <div
               data-slot="busy-event"

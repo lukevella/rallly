@@ -227,6 +227,7 @@ it("keeps the times it could read, and tells a lost calendar from a failure", as
   expect(await listBusyTimes(["a/b", "gone", "down"])).toEqual({
     busyTimes: [
       {
+        calendarId: "a/b",
         start: new Date("2026-07-01T09:00:00Z"),
         end: new Date("2026-07-01T10:00:00Z"),
       },

@@ -58,14 +58,16 @@ export type BusyTime = {
   start: Date;
   /** Exclusive. */
   end: Date;
+  /** The calendar that shows the user as busy. */
+  calendar: BusyCalendar;
   /** What the user is busy with, where Rallly may read it. */
   event?: BusyEvent;
 };
 
+export type BusyCalendar = { id: string; name: string; color: string | null };
+
 export type BusyEvent = {
   title: string | null;
-  /** The color of the calendar it is in. */
-  color: string | null;
   /**
    * The calendar dates (YYYY-MM-DD) an all-day event covers, `end` exclusive.
    * They are the same dates in every time zone.
@@ -75,12 +77,12 @@ export type BusyEvent = {
 
 export type BusyEventsResult = {
   events: (Pick<BusyTime, "start" | "end"> &
-    Omit<BusyEvent, "color"> & { calendarId: string })[];
+    BusyEvent & { calendarId: string })[];
   failures: { calendarId: string; error: CalendarProviderError }[];
 };
 
 export type BusyTimesResult = {
-  busyTimes: BusyTime[];
+  busyTimes: (Pick<BusyTime, "start" | "end"> & { calendarId: string })[];
   /** The errors of the requests that failed. */
   requestErrors: CalendarProviderError[];
   /** Why the provider could not read some of the calendars. */
