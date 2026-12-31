@@ -10,7 +10,7 @@ export default async function PrivacyPolicy() {
   cacheLife("max");
   return (
     <Section>
-      <LegalPageLayout title="Privacy policy" lastUpdated="2026-12-29">
+      <LegalPageLayout title="Privacy policy" lastUpdated="2026-12-30">
         <p>
           At rallly.co, we take your privacy seriously. This privacy policy
           explains how we collect, use, and disclose your personal data, and
@@ -124,28 +124,45 @@ export default async function PrivacyPolicy() {
           it. It reads busy times only from the calendars selected in your
           settings. When you first connect, these are the calendars you have
           visible in Google Calendar, and you can change the selection at any
-          time. Google gives us only the start and end of each busy time, not
+          time. Unless you also allow Rallly to manage events, as described
+          below, Google gives us only the start and end of each busy time, not
           event details such as titles, descriptions, locations or guests.
         </p>
 
         <p>
-          Only you can see your busy times. We do not show them to your
-          participants or to other members of your space, and we do not store
-          them: Rallly requests them from Google when it needs to show them to
-          you.
+          If you also allow Rallly to manage events on the calendars you own (
+          <code>calendar.events.owned</code>), Rallly uses this permission for
+          two things: to show you your events when you choose the options for a
+          poll, and to create and remove the events of your finalized polls.
         </p>
 
         <p>
-          If you also allow Rallly to manage events on the calendars you own (
-          <code>calendar.events.owned</code>), Rallly uses this permission only
-          for events that it creates. When a poll you own is finalized, Rallly
-          creates an event in the calendar selected for it. The event contains
-          the title, description, location or video call link, and time of the
-          meeting, and the names and email addresses of the participants to
-          invite. Google sends them the invitations. If the event is canceled in
-          Rallly, or its poll is reopened, Rallly deletes it from your calendar,
-          and Google can notify the guests. Rallly does not read, change or
-          delete your other events.
+          To show you your events, Rallly reads them from the calendars you own
+          that are selected in your settings, for the week you are looking at
+          and about a day on either side. It asks Google only for the title,
+          start and end of each event, and for what tells it whether the event
+          makes you busy: the type of event, whether it is canceled, whether it
+          is shown as free or busy, and whether you declined it. It does not ask
+          for descriptions, locations, or the names or email addresses of
+          guests. For calendars that you do not own, and when you finalize a
+          poll, Rallly still reads only your busy times.
+        </p>
+
+        <p>
+          Only you can see your busy times and the events Rallly reads from your
+          calendar. We do not show them to your participants or to other members
+          of your space, and we do not store them: Rallly requests them from
+          Google when it needs to show them to you.
+        </p>
+
+        <p>
+          When a poll you own is finalized, Rallly creates an event in the
+          calendar selected for it. The event contains the title, description,
+          location or video call link, and time of the meeting, and the names
+          and email addresses of the participants to invite. Google sends them
+          the invitations. If the event is canceled in Rallly, or its poll is
+          reopened, Rallly deletes it from your calendar, and Google can notify
+          the guests. Rallly does not change or delete your other events.
         </p>
 
         <p>
@@ -153,9 +170,9 @@ export default async function PrivacyPolicy() {
           and calendar it is in, its Google event id, the link to open it, and
           whether it was created or removed. We use this to show you the link
           and to delete the event if it is canceled, and we keep it with the
-          event in Rallly, also after you disconnect Google Calendar. This
-          permission is optional: without it, you can still connect Google
-          Calendar to check for conflicts.
+          event in Rallly, also after you disconnect Google Calendar. The
+          permission to manage events is optional: without it, you can still
+          connect Google Calendar to check for conflicts.
         </p>
 
         <p>
@@ -180,21 +197,21 @@ export default async function PrivacyPolicy() {
           act for you without asking you to sign in each time. If you connect
           the same Google account for both, the two connections share one set of
           tokens. We use this data only to identify the connected account, to
-          show your calendars and conflicts, and to create and remove events and
-          meetings for you as the organizer. We do not sell Google user data,
-          use it for advertising, use it to train AI models, or share it with
-          third parties except as needed to provide the service.
+          show your calendars, events and conflicts, and to create and remove
+          events and meetings for you as the organizer. We do not sell Google
+          user data, use it for advertising, use it to train AI models, or share
+          it with third parties except as needed to provide the service.
         </p>
 
         <p>
           When you disconnect Google Calendar in your settings, we stop reading
-          your busy times and delete the connection and the list of calendars we
-          stored. When you disconnect Google Meet, we delete the connection. In
-          both cases we also delete the stored tokens, unless your other
-          connection on the same Google account still uses them. When you delete
-          your Rallly account, we delete all of it along with your events,
-          including the details of meetings Rallly created. You can also revoke
-          Rallly&apos;s access at any time at{" "}
+          your busy times and events and delete the connection and the list of
+          calendars we stored. When you disconnect Google Meet, we delete the
+          connection. In both cases we also delete the stored tokens, unless
+          your other connection on the same Google account still uses them. When
+          you delete your Rallly account, we delete all of it along with your
+          events, including the details of meetings Rallly created. You can also
+          revoke Rallly&apos;s access at any time at{" "}
           <a href="https://myaccount.google.com/permissions">
             myaccount.google.com/permissions
           </a>
