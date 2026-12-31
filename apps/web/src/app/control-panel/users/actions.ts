@@ -10,6 +10,7 @@ import {
 } from "@/features/billing/mutations";
 import { StripeClient } from "@/features/billing/service";
 import { banUserForAbuse } from "@/features/moderation/mutations";
+import { queueContentUnassignedEmails } from "@/features/space/member/mutations";
 import { getUser, getUserDeletionDetails } from "@/features/user/data";
 import { hardDeleteUser } from "@/features/user/mutations";
 import { runEffect } from "@/lib/effect/run";
@@ -63,7 +64,13 @@ export const deleteUserAction = adminActionClient
 
     await deletePostHogPerson({ distinctId: userId });
 
-    await runEffect(hardDeleteUser({ userId }));
+    await runEffect(
+      hardDeleteUser({ userId }).pipe(
+        Effect.flatMap(({ spaceIds }) =>
+          queueContentUnassignedEmails({ spaceIds, actorId: userId }),
+        ),
+      ),
+    );
 
     refresh();
 

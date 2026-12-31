@@ -1,5 +1,6 @@
 import "server-only";
 
+import { sendContentUnassignedEmail } from "@rallly/emails/templates/content-unassigned";
 import { sendSpaceInviteEmail } from "@rallly/emails/templates/space-invite";
 import { createLogger } from "@rallly/logger";
 import { absoluteUrl } from "@rallly/utils/absolute-url";
@@ -14,10 +15,16 @@ import {
   lockSpaceContacts,
   reassignMemberContacts,
 } from "@/features/contact-ownership/mutations";
+import { queueEmails } from "@/features/email-queue/mutations";
+import {
+  QueuedEmailFailed,
+  QueuedEmailSkipped,
+} from "@/features/email-queue/service";
 import { scheduledEventTag } from "@/features/scheduled-event/constants";
 import { sendScheduledEventCanceledEmails } from "@/features/scheduled-event/mutations";
 import { activeScheduledEventWhere } from "@/features/scheduled-event/utils";
 import { getTotalSeatsForSpace } from "@/features/space/data";
+import { getUnassignedContentNotice } from "@/features/space/member/data";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type { MemberRole } from "@/features/space/schema";
 import type { AuthorizedSpaceId } from "@/features/space/types";
@@ -77,12 +84,23 @@ class InviteEmailSendError extends Data.TaggedError("InviteEmailSendError")<{
 
 /**
  * Keeps a member in the space until the transaction ends, for one that creates
- * something that is deleted when they leave. Either this waits and fails with
- * `NotSpaceMemberError`, or leaving waits and deletes what was added too.
+ * something there. Leaving settles what the member created, so nothing may be
+ * added behind it: either this waits and fails with `NotSpaceMemberError`, or
+ * leaving waits and settles what was added too.
  */
 export const lockMembership = Effect.fn("space.member.lockMembership")(
   function* ({ spaceId, userId }: { spaceId: string; userId: string }) {
-    // Doesn't block other writes by the member, or updates to the membership.
+    // In the order deleting an account or a space takes them, so neither can
+    // deadlock with this. Whatever is created would otherwise lock them last,
+    // for its foreign keys. Other writes to the rows aren't blocked.
+    yield* txQuery(
+      (tx) =>
+        tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR KEY SHARE`,
+    );
+    yield* txQuery(
+      (tx) =>
+        tx.$queryRaw`SELECT id FROM spaces WHERE id = ${spaceId} FOR KEY SHARE`,
+    );
     const members = yield* txQuery(
       (tx) => tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM space_members
@@ -107,11 +125,6 @@ export const lockAssignee = Effect.fn("space.member.lockAssignee")(function* ({
   spaceId: string;
   userId: string;
 }) {
-  // First, as when the account is deleted, so the two can't deadlock.
-  yield* txQuery(
-    (tx) =>
-      tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR KEY SHARE`,
-  );
   yield* lockMembership({ spaceId, userId });
   const member = yield* txQuery((tx) =>
     tx.spaceMember.findFirst({
@@ -458,6 +471,52 @@ const reassignSpaceContent = Effect.fnUntraced(function* ({
 });
 
 /**
+ * Leaves everything a member created in the space without an owner, for an
+ * admin to assign. Returns what changed. Their contacts are not included.
+ */
+export const unassignMemberContent = Effect.fn(
+  "space.member.unassignMemberContent",
+)(function* ({ spaceId, userId }: { spaceId: string; userId: string }) {
+  // Matched by owner, not by ids read earlier, and polls before events: a
+  // poll that is being booked is waited for, and its new event found.
+  const polls = yield* txQuery((tx) =>
+    tx.poll.updateManyAndReturn({
+      where: { spaceId, userId, deleted: false },
+      data: { userId: null },
+      select: { id: true },
+    }),
+  );
+  const events = yield* txQuery((tx) =>
+    tx.scheduledEvent.updateManyAndReturn({
+      where: { spaceId, userId, deletedAt: null },
+      data: { userId: null },
+      select: { id: true },
+    }),
+  );
+  const eventTypes = yield* txQuery((tx) =>
+    tx.eventType.updateManyAndReturn({
+      where: { spaceId, hostId: userId, deleted: false },
+      data: { hostId: null },
+      select: { id: true },
+    }),
+  );
+  const sheets = yield* txQuery((tx) =>
+    tx.sheet.updateManyAndReturn({
+      where: { spaceId, hostId: userId, deleted: false },
+      data: { hostId: null },
+      select: { id: true },
+    }),
+  );
+
+  return {
+    pollIds: polls.map(({ id }) => id),
+    eventIds: events.map(({ id }) => id),
+    eventTypeIds: eventTypes.map(({ id }) => id),
+    sheetIds: sheets.map(({ id }) => id),
+  } satisfies SpaceContentIds;
+});
+
+/**
  * Makes a member the host of an event nobody is assigned to, and the
  * organizer of its poll when that has none either. Fails with
  * `EventNotUnassignedError` when someone else was faster, and with
@@ -607,7 +666,8 @@ const deleteSpaceContent = Effect.fnUntraced(function* ({
 /**
  * Removes the membership and settles everything the member created in the
  * space, in one transaction so a failure leaves the membership in place:
- * reassigned to a current, effective member of the space, or deleted.
+ * reassigned to a current, effective member of the space, left without an owner,
+ * or deleted.
  */
 export const removeMember = Effect.fn("space.member.removeMember")(function* ({
   memberId,
@@ -617,7 +677,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
 }: {
   memberId: string;
   actor: { id: string; name: string; email: string };
-  content: { reassignToUserId: string } | { delete: true };
+  content: { reassignToUserId: string } | { unassign: true } | { delete: true };
   timeZone: string;
 }) {
   const now = new Date(yield* Clock.currentTimeMillis);
@@ -638,7 +698,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
         }),
       );
 
-      const contentIds = yield* findOwnedContentIds({
+      let contentIds = yield* findOwnedContentIds({
         spaceId,
         userId,
       });
@@ -675,6 +735,9 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
           fromUserId: userId,
           toUserId: content.reassignToUserId,
         });
+      } else if ("unassign" in content) {
+        contentIds = yield* unassignMemberContent({ spaceId, userId });
+        yield* deleteMemberContacts({ spaceId, userId });
       } else {
         ({ canceledEventIds } = yield* deleteSpaceContent({
           spaceId,
@@ -732,7 +795,12 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
         actorId: actor.id,
         removedUserId: result.removedUserId,
         memberCount: result.memberCount,
-        outcome: "reassignToUserId" in content ? "reassign" : "delete",
+        outcome:
+          "reassignToUserId" in content
+            ? "reassign"
+            : "unassign" in content
+              ? "unassign"
+              : "delete",
         recipientUserId:
           "reassignToUserId" in content ? content.reassignToUserId : null,
         pollCount: result.contentIds.pollIds.length,
@@ -746,6 +814,16 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
       "Space member removed",
     );
   });
+
+  if (
+    "unassign" in content &&
+    result.contentIds.pollIds.length + result.contentIds.eventIds.length > 0
+  ) {
+    yield* queueContentUnassignedEmails({
+      spaceIds: [result.spaceId],
+      actorId: actor.id,
+    });
+  }
 
   yield* revalidateMembersPage;
 
@@ -767,3 +845,94 @@ export const changeMemberRole = Effect.fn("space.member.changeMemberRole")(
     yield* revalidateMembersPage;
   },
 );
+
+/**
+ * Queues one email per space to its owner, unless the owner is the one who
+ * left the content unassigned. Call it after the change commits: the emails
+ * refer to the owners, whose accounts would otherwise be locked last. The
+ * content is unassigned either way, so a failure is only logged.
+ */
+export const queueContentUnassignedEmails = Effect.fn(
+  "space.member.queueContentUnassignedEmails",
+)(
+  function* ({ spaceIds, actorId }: { spaceIds: string[]; actorId: string }) {
+    if (spaceIds.length === 0) {
+      return;
+    }
+    const spaces = yield* query((db) =>
+      db.space.findMany({
+        where: { id: { in: spaceIds }, ownerId: { not: actorId } },
+        select: { id: true, ownerId: true },
+      }),
+    );
+    for (const { id, ownerId } of spaces) {
+      yield* transaction(
+        queueEmails({
+          kind: "content_unassigned",
+          userId: ownerId,
+          batchId: id,
+          subjectIds: [id],
+        }),
+      );
+    }
+  },
+  Effect.catchTag("DatabaseError", ({ cause }) =>
+    Effect.sync(() =>
+      logger.error(
+        { error: cause },
+        "Failed to queue the email about unassigned content",
+      ),
+    ),
+  ),
+);
+
+const failWith = (message: string) => () => new QueuedEmailFailed({ message });
+
+/**
+ * The queue handler for `content_unassigned`. The subject is the space, whose
+ * content is read again now: once it is all assigned or deleted, the owner has
+ * nothing to do.
+ */
+export const sendContentUnassigned = Effect.fn(
+  "space.member.sendContentUnassigned",
+)(function* ({ subjectId }: { id: string; subjectId: string }) {
+  const notice = yield* Effect.tryPromise({
+    try: () => getUnassignedContentNotice({ spaceId: subjectId }),
+    catch: failWith("Failed to load the space"),
+  });
+  if (!notice) {
+    return yield* new QueuedEmailSkipped({ reason: "Space no longer exists" });
+  }
+  const { owner, pollCount, eventCount } = notice;
+  if (owner.deletedAt || owner.banned) {
+    return yield* new QueuedEmailSkipped({ reason: "Owner is not active" });
+  }
+  if (pollCount + eventCount === 0) {
+    return yield* new QueuedEmailSkipped({ reason: "Nothing is unassigned" });
+  }
+
+  const branding = yield* Effect.tryPromise({
+    try: () => getInstanceBranding(),
+    catch: failWith("Failed to load branding"),
+  });
+  const sent = yield* Effect.tryPromise({
+    try: () =>
+      sendContentUnassignedEmail({
+        to: owner.email,
+        locale: owner.locale ?? "en",
+        branding,
+        props: {
+          spaceName: notice.name,
+          pollsUrl:
+            pollCount > 0 ? absoluteUrl("/polls?member=unassigned") : undefined,
+          eventsUrl:
+            eventCount > 0 ? absoluteUrl("/?member=unassigned") : undefined,
+        },
+      }),
+    catch: failWith("Failed to send the email about unassigned content"),
+  });
+  // The mailer logs and swallows transport failures.
+  if (!sent) {
+    return yield* new QueuedEmailFailed({ message: "Transport failed" });
+  }
+});

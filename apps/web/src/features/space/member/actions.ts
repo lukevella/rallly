@@ -217,7 +217,10 @@ export const removeMemberAction = authActionClient
       });
     }
 
-    let content: { reassignToUserId: string } | { delete: true };
+    let content:
+      | { reassignToUserId: string }
+      | { unassign: true }
+      | { delete: true };
 
     if ("reassignTo" in parsedInput.content) {
       const recipient = await getMember(parsedInput.content.reassignTo);
@@ -235,7 +238,7 @@ export const removeMemberAction = authActionClient
 
       content = { reassignToUserId: recipient.userId };
     } else {
-      content = { delete: true };
+      content = parsedInput.content;
     }
 
     const timeZone =
@@ -283,7 +286,12 @@ export const removeMemberAction = authActionClient
       properties: {
         member_count: memberCount,
         deleted_member_user_id: removedUserId,
-        content_outcome: "delete" in content ? "delete" : "reassign",
+        content_outcome:
+          "delete" in content
+            ? "delete"
+            : "unassign" in content
+              ? "unassign"
+              : "reassign",
       },
       groups: {
         space: member.spaceId,

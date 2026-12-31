@@ -15,6 +15,7 @@ import {
   deleteInactivePolls,
   removeDeletedPolls,
 } from "@/features/poll/mutations";
+import { queueContentUnassignedEmails } from "@/features/space/member/mutations";
 import { findUsersScheduledForRemoval } from "@/features/user/account-deletion/data";
 import { getAccountDeletionCutoff } from "@/features/user/account-deletion/utils";
 import {
@@ -83,7 +84,13 @@ async function removeDeletedUsers() {
 
         await deletePostHogPerson({ distinctId: user.id });
 
-        await runEffect(hardDeleteUser({ userId: user.id }));
+        await runEffect(
+          hardDeleteUser({ userId: user.id }).pipe(
+            Effect.flatMap(({ spaceIds }) =>
+              queueContentUnassignedEmails({ spaceIds, actorId: user.id }),
+            ),
+          ),
+        );
 
         // Personless by design — the person this event is about was just
         // erased, so it must not create or attach to a profile.

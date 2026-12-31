@@ -81,7 +81,7 @@ function ReviewDeletionStep({
         <p>
           <Trans
             i18nKey="deleteAccountDialogDataWarning"
-            defaults="All data associated with your account will be permanently deleted."
+            defaults="Your account, your spaces and everything in them will be permanently deleted."
           />
         </p>
         {summary}

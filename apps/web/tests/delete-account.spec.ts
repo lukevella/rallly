@@ -1,6 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
 import { getCode } from "@rallly/test-helpers";
+import { Effect } from "effect";
+import { deleteSpace } from "@/features/space/mutations";
+import { Database } from "@/lib/effect/db";
 import { createUserInDb, loginWithEmail } from "./test-utils";
 
 const runId = Date.now().toString(36);
@@ -12,6 +16,50 @@ async function createUser(name: string) {
   createdUserIds.push(user.id);
   return { id: user.id, email };
 }
+
+/** One of everything a member can create in a space. */
+async function createContent({
+  spaceId,
+  userId,
+}: {
+  spaceId: string;
+  userId: string | null;
+}) {
+  const id = randomUUID();
+  await prisma.poll.create({ data: { id, title: "Poll", spaceId, userId } });
+  await prisma.scheduledEvent.create({
+    data: {
+      id,
+      uid: id,
+      title: "Event",
+      start: new Date("2030-01-01T10:00:00Z"),
+      end: new Date("2030-01-01T11:00:00Z"),
+      spaceId,
+      userId,
+    },
+  });
+  await prisma.eventType.create({
+    data: { id, name: "Event type", duration: 30, spaceId, hostId: userId },
+  });
+  await prisma.sheet.create({
+    data: { id, title: "Sheet", urlId: id, spaceId, hostId: userId },
+  });
+  return id;
+}
+
+/** Who each of them belongs to, undefined for one that is gone. */
+async function ownersOf(id: string) {
+  const [poll, event, eventType, sheet] = await Promise.all([
+    prisma.poll.findUnique({ where: { id } }),
+    prisma.scheduledEvent.findUnique({ where: { id } }),
+    prisma.eventType.findUnique({ where: { id } }),
+    prisma.sheet.findUnique({ where: { id } }),
+  ]);
+  return [poll?.userId, event?.userId, eventType?.hostId, sheet?.hostId];
+}
+
+const gone = Array(4).fill(undefined);
+const unassigned = Array(4).fill(null);
 
 test.afterAll(async () => {
   await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
@@ -49,11 +97,37 @@ test("deletes the account immediately once the emailed code is entered", async (
       }),
     ),
   );
+  const ownSpace = await prisma.space.findFirstOrThrow({
+    where: { ownerId: user.id },
+  });
+  const left = await createContent({
+    spaceId: privateSpace.id,
+    userId: user.id,
+  });
+  const colleagues = await createContent({
+    spaceId: sharedSpace.id,
+    userId: colleague.id,
+  });
+  // In the user's space: their own, a member's and nobody's.
+  const lost = await Promise.all(
+    [user.id, colleague.id, null].map((userId) =>
+      createContent({ spaceId: ownSpace.id, userId }),
+    ),
+  );
+  const outside = randomUUID();
+  await prisma.poll.create({
+    data: { id: outside, title: "Outside a space", userId: user.id },
+  });
+
   await loginWithEmail(page, { email: user.email });
   await page.goto("/settings/profile");
   await page.getByRole("button", { name: "Delete account" }).click();
 
   const dialog = page.getByRole("dialog");
+  // What goes: everyone's in the user's space, and the poll outside one.
+  await expect(dialog.getByText("4 active polls")).toBeVisible();
+  await expect(dialog.getByText("3 upcoming events")).toBeVisible();
+  await expect(dialog.getByText("will stay there")).toBeVisible();
   const sendCode = dialog.getByRole("button", { name: "Send code" });
   const input = dialog.getByRole("textbox", { name: "Verification code" });
   const confirm = dialog.getByRole("button", { name: "Delete account" });
@@ -96,6 +170,21 @@ test("deletes the account immediately once the emailed code is entered", async (
     .poll(() => prisma.user.count({ where: { id: user.id } }))
     .toBe(0);
   expect(await prisma.space.count({ where: { ownerId: user.id } })).toBe(0);
+  expect(await ownersOf(left)).toEqual(unassigned);
+  // The colleague hears about the space where something was left, once.
+  await expect
+    .poll(() =>
+      prisma.queuedEmail.findMany({
+        where: { kind: "content_unassigned", userId: colleague.id },
+        select: { subjectId: true },
+      }),
+    )
+    .toEqual([{ subjectId: privateSpace.id }]);
+  expect(await ownersOf(colleagues)).toEqual(Array(4).fill(colleague.id));
+  for (const id of lost) {
+    expect(await ownersOf(id)).toEqual(gone);
+  }
+  expect(await prisma.poll.count({ where: { id: outside } })).toBe(0);
   // The shared space's contacts stay; the user's own go.
   expect(
     await prisma.contact.findMany({
@@ -104,6 +193,22 @@ test("deletes the account immediately once the emailed code is entered", async (
     }),
   ).toEqual([{ spaceId: sharedSpace.id, createdById: null }]);
   await page.waitForURL(/\/login/);
+});
+
+test("deletes everything in a space along with it", async () => {
+  const user = await createUser("space-owner");
+  const { id: spaceId } = await prisma.space.create({
+    data: { name: "Doomed", ownerId: user.id },
+  });
+  const content = await Promise.all(
+    [user.id, null].map((userId) => createContent({ spaceId, userId })),
+  );
+  await Effect.runPromise(
+    deleteSpace({ spaceId }).pipe(Effect.provide(Database.layer(() => prisma))),
+  );
+  for (const id of content) {
+    expect(await ownersOf(id)).toEqual(gone);
+  }
 });
 
 test("lets an account that was already scheduled cancel its deletion", async ({

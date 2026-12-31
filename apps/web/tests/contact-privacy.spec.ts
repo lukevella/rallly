@@ -38,9 +38,12 @@ import {
   deleteMemberContacts,
   reassignMemberContacts,
 } from "@/features/contact-ownership/mutations";
+import { createEventType } from "@/features/event-types/mutations";
 import { listInviteSuggestions } from "@/features/poll/invite/data";
+import { createPoll } from "@/features/poll/mutations";
 import { leaveSpace, updateSpaceShared } from "@/features/space/mutations";
 import type { AuthorizedSpaceId } from "@/features/space/types";
+import { deleteUserRecord } from "@/features/user/mutations";
 import { Database, transaction } from "@/lib/effect/db";
 import { createUserInDb, loginWithEmail } from "./test-utils";
 
@@ -124,9 +127,23 @@ async function add(
 const leave = ({ spaceId, userId }: ContactMember) =>
   run(leaveSpace({ userId, spaceId }));
 
+const poll = (member: ContactMember) =>
+  createPoll({
+    ...ids(member),
+    title: "Late",
+    options: [{ startTime: new Date("2030-01-01T00:00:00Z"), duration: 0 }],
+  });
+
+const eventType = ({ spaceId, userId }: ContactMember) =>
+  createEventType({
+    spaceId,
+    hostId: userId,
+    input: { name: "Late", duration: 30, capacity: 1 },
+  });
+
 /** What deleting an account does to the database. */
 const deleteAccount = ({ userId }: ContactMember) =>
-  prisma.user.delete({ where: { id: userId } });
+  run(transaction(deleteUserRecord({ userId })));
 
 /** How many contacts and groups the space has. */
 const createdIn = (spaceId: string) =>
@@ -780,7 +797,7 @@ test.describe("a member who goes", () => {
     expect(await prisma.contactGroup.count({ where: { spaceId } })).toBe(2);
   });
 
-  test("no contact can be created in the space after leaving it", async () => {
+  test("nothing can be created in the space after leaving it", async () => {
     const { spaceId, ann } = await createSpace();
     await leave(ann);
 
@@ -792,38 +809,53 @@ test.describe("a member who goes", () => {
         source: "manual",
       }),
       createContactGroup({ ...ids(ann), name: "Late" }),
+      poll(ann),
+      eventType(ann),
     ]) {
       await expect(run<unknown, unknown>(effect)).rejects.toMatchObject({
         _tag: "NotSpaceMemberError",
       });
     }
     expect(await createdIn(spaceId)).toEqual([0, 0]);
+    expect(await prisma.poll.count({ where: { spaceId } })).toBe(0);
+    expect(await prisma.eventType.count({ where: { spaceId } })).toBe(0);
   });
 
-  test("no contact created while leaving stays behind", async () => {
+  test("nothing created while leaving stays theirs", async () => {
     const { spaceId, ann } = await createSpace();
     const [left] = await Promise.allSettled([
       leave(ann),
       ...Array.from({ length: 4 }, (_, i) => [
         add(ann, `late-${i}@example.com`),
         addGroup(ann, `Late ${i}`),
+        run(poll(ann)),
+        run(eventType(ann)),
       ]).flat(),
     ]);
     expect(left.status).toBe("fulfilled");
     expect(await createdIn(spaceId)).toEqual([0, 0]);
+    expect(
+      await prisma.poll.count({ where: { spaceId, userId: { not: null } } }),
+    ).toBe(0);
+    expect(
+      await prisma.eventType.count({
+        where: { spaceId, hostId: { not: null } },
+      }),
+    ).toBe(0);
   });
 
-  test("contacts added while the account is deleted don't deadlock with it", async () => {
+  test("creating things while the account is deleted doesn't deadlock with it", async () => {
     const { spaceId, owner, ann, ben } = await createSpace();
     // A member in someone else's space, and an owner in their own.
     for (const member of [ann, ben, owner]) {
       const [deleted, ...added] = await Promise.allSettled([
         deleteAccount(member),
-        ...Array.from({ length: 6 }, (_, i) =>
-          i % 2
-            ? addGroup(member, `Late ${i}`)
-            : add(member, `late-${i}@example.com`),
-        ),
+        ...Array.from({ length: 3 }, (_, i) => [
+          add(member, `late-${i}@example.com`),
+          addGroup(member, `Late ${i}`),
+          run(poll(member)),
+          run(eventType(member)),
+        ]).flat(),
       ]);
       expect(deleted.status).toBe("fulfilled");
       for (const result of added) {
@@ -838,6 +870,13 @@ test.describe("a member who goes", () => {
           where: { spaceId, createdById: member.userId },
         }),
       ).toBe(0);
+      // Those in the space of someone else stay. An owner's go with the space.
+      const polls = await prisma.poll.findMany({ where: { title: "Late" } });
+      expect(polls.map(({ userId }) => userId)).not.toContain(member.userId);
+      if (member === owner) {
+        expect(polls.filter((poll) => poll.spaceId === null)).toEqual([]);
+        expect(polls.filter((poll) => poll.spaceId === spaceId)).toEqual([]);
+      }
     }
   });
 

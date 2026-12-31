@@ -31,6 +31,7 @@ function attemptWith(handler: QueuedEmailHandler, banned = false) {
             subscription_feedback: handler,
             api_poll_quota_warning: handler,
             calendar_event_not_removed: handler,
+            content_unassigned: handler,
           }),
         ),
       ),

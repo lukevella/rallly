@@ -66,7 +66,13 @@ async function createMember({
   createdUserIds.push(user.id);
 
   await prisma.spaceMember.create({
-    data: { spaceId, userId: user.id, role: "MEMBER" },
+    data: {
+      spaceId,
+      userId: user.id,
+      role: "MEMBER",
+      // Their active space, even when their own was made in the same instant.
+      lastSelectedAt: new Date(Date.now() + 60_000),
+    },
   });
 
   return { user, email };
@@ -176,6 +182,15 @@ async function openRemoveDialog(page: Page, memberEmail: string) {
   await row.getByRole("button", { name: "More options" }).click();
   await page.getByRole("menuitem", { name: "Remove member" }).click();
   return page.getByRole("dialog");
+}
+
+/** The spaces an owner has been told about, or is about to be. */
+async function toldAbout(userId: string) {
+  const emails = await prisma.queuedEmail.findMany({
+    where: { userId, kind: "content_unassigned" },
+    select: { subjectId: true },
+  });
+  return emails.map(({ subjectId }) => subjectId);
 }
 
 async function isMember({
@@ -370,6 +385,85 @@ test.describe("Member removal", () => {
     ).toHaveCount(0);
   });
 
+  for (const hasContact of [true, false]) {
+    test(`leaves polls and events unassigned ${hasContact ? "and deletes private contacts" : "without emailing anyone"}`, async ({
+      browser,
+    }) => {
+      const suffix = hasContact ? "Contact" : "Quiet";
+      const owner = await createOwner({
+        name: `Unassign Owner ${suffix}`,
+        shared: false,
+      });
+      const member = await createMember({
+        spaceId: owner.space.id,
+        name: `Unassign Leaver ${suffix}`,
+      });
+      const ids = { userId: member.user.id, spaceId: owner.space.id };
+      const attendee = {
+        name: "Unassign Attendee",
+        email: emailFor(`Unassign Attendee ${suffix}`),
+      };
+      const poll = await createPoll(ids);
+      const event = await createEvent({
+        ...ids,
+        when: "upcoming",
+        attendees: [attendee],
+      });
+      if (hasContact) {
+        await prisma.contact.create({
+          data: {
+            spaceId: owner.space.id,
+            createdById: member.user.id,
+            email: "zoe@example.com",
+            name: "Zoe",
+            source: "manual",
+          },
+        });
+      }
+
+      const page = await loginAs(browser, owner.email);
+      await deleteAllMessages();
+      const dialog = await openRemoveDialog(page, member.email);
+      await dialog.getByRole("radio", { name: "Leave unassigned" }).click();
+      await expect(
+        dialog.getByText("Contacts and groups are deleted"),
+      ).toBeVisible({ visible: hasContact });
+      await expect(
+        dialog.getByRole("combobox", { name: "Reassign to" }),
+      ).toBeHidden();
+      await dialog.getByRole("button", { name: "Remove member" }).click();
+      await expect(page.getByText("Member removed successfully")).toBeVisible();
+
+      expect(await isMember(ids)).toBe(false);
+      expect(
+        await prisma.poll.findUnique({
+          where: { id: poll.id },
+          select: { userId: true, deleted: true },
+        }),
+      ).toEqual({ userId: null, deleted: false });
+      expect(
+        await prisma.scheduledEvent.findUnique({
+          where: { id: event.id },
+          select: { userId: true, status: true, deletedAt: true },
+        }),
+      ).toEqual({ userId: null, status: "confirmed", deletedAt: null });
+      expect(
+        await prisma.contact.count({ where: { spaceId: owner.space.id } }),
+      ).toBe(0);
+      const { messages } = await getMessages();
+      expect(
+        messages.filter(({ To }) =>
+          To.some(({ Address }) => Address === attendee.email),
+        ),
+      ).toEqual([]);
+      // The owner did this, so they know.
+      expect(await toldAbout(owner.user.id)).toEqual([]);
+
+      await page.goto("/polls?member=unassigned");
+      await expect(page.getByText(poll.title)).toBeVisible();
+    });
+  }
+
   test("deletes by default when nothing is active, without emailing anyone", async ({
     browser,
   }) => {
@@ -494,3 +588,127 @@ test.describe("Member removal", () => {
     }
   });
 });
+
+for (const shared of [true, false]) {
+  test(`leaving a space ${shared ? "with" : "without"} collaboration leaves the content unassigned`, async ({
+    browser,
+    request,
+  }) => {
+    const suffix = shared ? "Shared" : "Private";
+    const owner = await createOwner({ name: `Left Owner ${suffix}`, shared });
+    const member = await createMember({
+      spaceId: owner.space.id,
+      name: `Leaver ${suffix}`,
+    });
+    const ids = { userId: member.user.id, spaceId: owner.space.id };
+    const attendee = {
+      name: "Left Attendee",
+      email: emailFor(`Left Attendee ${suffix}`),
+    };
+    const poll = await createPoll(ids);
+    const upcoming = await createEvent({
+      ...ids,
+      when: "upcoming",
+      attendees: [attendee],
+    });
+    const past = await createEvent({ ...ids, when: "past" });
+    const { eventType, sheet } = await createBookingPage({
+      hostId: member.user.id,
+      spaceId: owner.space.id,
+    });
+    const deletedPoll = await createPoll(ids);
+    await prisma.poll.update({
+      where: { id: deletedPoll.id },
+      data: { deleted: true, deletedAt: new Date() },
+    });
+    const owned = await createPoll({
+      userId: owner.user.id,
+      spaceId: owner.space.id,
+    });
+    const elsewhere = await createPoll({
+      userId: member.user.id,
+      spaceId: (
+        await prisma.space.findFirstOrThrow({
+          where: { ownerId: member.user.id },
+        })
+      ).id,
+    });
+
+    const page = await loginAs(browser, member.email);
+    await deleteAllMessages();
+    await page.goto("/settings/spaces");
+    await page
+      .getByRole("listitem")
+      .filter({ hasText: "Member" })
+      .getByRole("button", { name: "More options" })
+      .click();
+    await page.getByRole("menuitem", { name: "Leave space" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(
+      shared ? "Everything you created" : "for an admin to assign",
+    );
+    await dialog.getByRole("textbox").fill(owner.space.name);
+    await dialog.getByRole("button", { name: "Leave space" }).click();
+    await expect(dialog).toBeHidden();
+
+    expect(await isMember(ids)).toBe(false);
+    expect(
+      await prisma.poll.findMany({
+        where: { id: { in: [poll.id, owned.id, elsewhere.id] } },
+        select: { id: true, userId: true, deleted: true },
+        orderBy: { createdAt: "asc" },
+      }),
+    ).toEqual([
+      { id: poll.id, userId: null, deleted: false },
+      { id: owned.id, userId: owner.user.id, deleted: false },
+      { id: elsewhere.id, userId: member.user.id, deleted: false },
+    ]);
+    for (const { id } of [upcoming, past]) {
+      expect(
+        await prisma.scheduledEvent.findUnique({
+          where: { id },
+          select: { userId: true, status: true, deletedAt: true },
+        }),
+      ).toEqual({ userId: null, status: "confirmed", deletedAt: null });
+    }
+    expect(
+      await prisma.eventType.findUnique({
+        where: { id: eventType.id },
+        select: { hostId: true, deleted: true },
+      }),
+    ).toEqual({ hostId: null, deleted: false });
+    expect(
+      await prisma.sheet.findUnique({
+        where: { id: sheet.id },
+        select: { hostId: true, deleted: true },
+      }),
+    ).toEqual({ hostId: null, deleted: false });
+    // Nothing changed for the attendees.
+    expect(
+      (await getMessages()).messages.filter(({ To }) =>
+        To.some(({ Address }) => Address === attendee.email),
+      ),
+    ).toEqual([]);
+
+    expect(await toldAbout(owner.user.id)).toEqual([owner.space.id]);
+    const response = await request.get(
+      "/api/house-keeping/send-queued-emails",
+      {
+        headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` },
+      },
+    );
+    expect(response.ok()).toBe(true);
+    const { email } = await captureOne(owner.email);
+    expect(email.Subject).toBe(
+      `Unassigned polls and events in ${owner.space.name}`,
+    );
+    expect(email.HTML).toContain("/?member=unassigned");
+    expect(email.HTML).not.toContain(member.user.name);
+    const link = email.HTML.match(/href="([^"]*\/polls\?member=unassigned)"/);
+
+    const ownerPage = await loginAs(browser, owner.email);
+    await ownerPage.goto(link?.[1] ?? "");
+    await expect(ownerPage.getByText(poll.title)).toBeVisible();
+    await expect(ownerPage.getByText(owned.title)).toBeHidden();
+  });
+}

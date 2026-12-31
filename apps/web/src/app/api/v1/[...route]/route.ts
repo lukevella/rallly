@@ -599,6 +599,15 @@ app.post(
     const input = c.req.valid("json");
     const { spaceId, spaceOwnerId } = c.get("apiAuth");
 
+    const organizerNotMember = () =>
+      c.json(
+        apiError(
+          "ORGANIZER_NOT_MEMBER",
+          "The specified organizer is not a member of this space.",
+        ),
+        400,
+      );
+
     // Determine the organizer userId
     let organizerUserId = spaceOwnerId;
 
@@ -609,13 +618,7 @@ app.post(
       });
 
       if (!spaceMember) {
-        return c.json(
-          apiError(
-            "ORGANIZER_NOT_MEMBER",
-            "The specified organizer is not a member of this space.",
-          ),
-          400,
-        );
+        return organizerNotMember();
       }
 
       organizerUserId = spaceMember.userId;
@@ -698,30 +701,41 @@ app.post(
       if (!slot.reserved) {
         return {
           ok: false as const,
+          reason: "quota" as const,
           limit,
           resetAt: startOfNextUtcMonth(now),
           now,
         };
       }
 
-      let poll: Effect.Success<ReturnType<typeof createPoll>>;
+      const releaseSlot = () =>
+        runEffect(
+          releaseApiPollSlot({ spaceId, period: slot.period }).pipe(
+            Effect.ignore,
+          ),
+        );
+
+      let poll: Effect.Success<ReturnType<typeof createPoll>> | null;
       try {
         poll = await runEffect(
           createPoll(params).pipe(
             // API keys belong to Pro spaces, which have no open poll limit,
             // so this is never expected; it fails the request as before.
-            Effect.catchTag("OpenPollLimitReachedError", (error) =>
-              Effect.die(error),
-            ),
+            Effect.catchTags({
+              OpenPollLimitReachedError: (error) => Effect.die(error),
+              // The organizer left the space since the check above.
+              NotSpaceMemberError: () => Effect.succeed(null),
+            }),
           ),
         );
       } catch (error) {
-        await runEffect(
-          releaseApiPollSlot({ spaceId, period: slot.period }).pipe(
-            Effect.ignore,
-          ),
-        );
+        await releaseSlot();
         throw error;
+      }
+
+      if (!poll) {
+        await releaseSlot();
+        return { ok: false as const, reason: "organizer" as const };
       }
 
       if (limit !== null) {
@@ -807,7 +821,9 @@ app.post(
       });
 
       if (!created.ok) {
-        return pollQuotaExceeded(created);
+        return created.reason === "quota"
+          ? pollQuotaExceeded(created)
+          : organizerNotMember();
       }
       const { poll } = created;
 
@@ -885,7 +901,9 @@ app.post(
     });
 
     if (!created.ok) {
-      return pollQuotaExceeded(created);
+      return created.reason === "quota"
+        ? pollQuotaExceeded(created)
+        : organizerNotMember();
     }
     const { poll } = created;
 

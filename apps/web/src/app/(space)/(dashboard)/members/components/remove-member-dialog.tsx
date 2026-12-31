@@ -53,7 +53,12 @@ export type RemovalRecipient = {
   isActor: boolean;
 };
 
-export type RemovedMemberContent = { reassignTo: string } | { delete: true };
+type Outcome = "reassign" | "unassign" | "delete";
+
+export type RemovedMemberContent =
+  | { reassignTo: string }
+  | { unassign: true }
+  | { delete: true };
 
 function hasActiveContent(summary: MemberContentSummary) {
   return Object.values(summary.active).some((count) => count > 0);
@@ -210,7 +215,7 @@ function OutcomeOption({
   title,
   description,
 }: {
-  value: "reassign" | "delete";
+  value: Outcome;
   title: React.ReactNode;
   description: React.ReactNode;
 }) {
@@ -254,7 +259,7 @@ export function RemoveMemberDialog({
     recipients[0]?.id ??
     "";
   const canReassign = recipients.length > 0;
-  const [outcome, setOutcome] = React.useState<"reassign" | "delete">(
+  const [outcome, setOutcome] = React.useState<Outcome>(
     hasActiveContent(summary) && canReassign ? "reassign" : "delete",
   );
   const [recipientId, setRecipientId] = React.useState(defaultRecipientId);
@@ -313,7 +318,8 @@ export function RemoveMemberDialog({
                 toast.promise(
                   removeMember.executeOrThrow({
                     memberId,
-                    content: { delete: true },
+                    // Keeps what they may have created since the page loaded.
+                    content: { unassign: true },
                   }),
                   {
                     loading: t("loading", { defaultValue: "Loading..." }),
@@ -354,7 +360,11 @@ export function RemoveMemberDialog({
           })}
           value={outcome}
           onValueChange={(value) => {
-            if (value === "reassign" || value === "delete") {
+            if (
+              value === "reassign" ||
+              value === "unassign" ||
+              value === "delete"
+            ) {
               setOutcome(value);
             }
           }}
@@ -373,6 +383,28 @@ export function RemoveMemberDialog({
               }
             />
           ) : null}
+          <OutcomeOption
+            value="unassign"
+            title={
+              <Trans
+                i18nKey="removeMemberUnassign"
+                defaults="Leave unassigned"
+              />
+            }
+            description={
+              summary.active.contacts + summary.active.contactGroups > 0 ? (
+                <Trans
+                  i18nKey="removeMemberUnassignWithContactsDescription"
+                  defaults="Polls and events stay in the space for an admin to assign later. Contacts and groups are deleted."
+                />
+              ) : (
+                <Trans
+                  i18nKey="removeMemberUnassignDescription"
+                  defaults="Everything listed stays in the space for an admin to assign later."
+                />
+              )
+            }
+          />
           <OutcomeOption
             value="delete"
             title={<Trans i18nKey="removeMemberDelete" defaults="Delete" />}
@@ -441,12 +473,16 @@ export function RemoveMemberDialog({
             <Trans i18nKey="cancel" defaults="Cancel" />
           </DialogClose>
           <Button
-            variant={reassigning ? "primary" : "destructive"}
+            variant={outcome === "delete" ? "destructive" : "primary"}
             loading={removeMember.isPending}
             disabled={reassigning && !recipientId}
             onClick={() =>
               handleRemove(
-                reassigning ? { reassignTo: recipientId } : { delete: true },
+                reassigning
+                  ? { reassignTo: recipientId }
+                  : outcome === "unassign"
+                    ? { unassign: true }
+                    : { delete: true },
               )
             }
           >
