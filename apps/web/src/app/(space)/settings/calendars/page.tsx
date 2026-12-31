@@ -10,6 +10,7 @@ import {
 } from "@/components/page-layout";
 import {
   SettingsPage,
+  SettingsPageAction,
   SettingsPageContent,
   SettingsPageDescription,
   SettingsPageHeader,
@@ -66,6 +67,9 @@ async function CalendarSettings() {
             defaults="Manage your calendar connections"
           />
         </SettingsPageDescription>
+        <Suspense fallback={null}>
+          <ConnectCalendarAction />
+        </Suspense>
       </SettingsPageHeader>
       <SettingsPageContent>
         <Suspense fallback={<Spinner />}>
@@ -73,6 +77,24 @@ async function CalendarSettings() {
         </Suspense>
       </SettingsPageContent>
     </SettingsPage>
+  );
+}
+
+async function ConnectCalendarAction() {
+  const [access, connections] = await Promise.all([
+    loadCalendarAccess(),
+    loadCalendarConnections(),
+  ]);
+
+  // With no connections, the page content already lists the providers.
+  if (connections.length === 0) {
+    return null;
+  }
+
+  return (
+    <SettingsPageAction>
+      <ConnectCalendarButton offersOutlook={access.outlookCalendar} />
+    </SettingsPageAction>
   );
 }
 
@@ -96,11 +118,10 @@ async function CalendarSections() {
     <>
       <CalendarListSync />
       <PageSection variant="card">
-        <PageSectionHeader className={rowHeaderClassName}>
+        <PageSectionHeader>
           <PageSectionTitle>
             <Trans i18nKey="connectedAccounts" defaults="Connected accounts" />
           </PageSectionTitle>
-          <ConnectCalendarButton offersOutlook={access.outlookCalendar} />
         </PageSectionHeader>
         <PageSectionContent>
           <CalendarConnectionList
