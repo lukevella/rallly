@@ -214,6 +214,7 @@ export function RsvpVerifyEmail({
                   <FormItem>
                     <FormControl>
                       <InputOTP
+                        fullWidth
                         autoFocus
                         disabled={
                           form.formState.isSubmitting ||
