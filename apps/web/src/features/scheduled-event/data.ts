@@ -92,10 +92,7 @@ export async function getScheduledEventForCancellation({
       userId: true,
       user: { select: { name: true, email: true } },
       space: { select: { owner: { select: { name: true, email: true } } } },
-      polls: {
-        select: { user: { select: { name: true, email: true } } },
-        take: 1,
-      },
+      poll: { select: { user: { select: { name: true, email: true } } } },
     },
   });
 
@@ -105,7 +102,7 @@ export async function getScheduledEventForCancellation({
 
   // Calendars only honor a cancellation from the invite's organizer:
   // the poll's owner, as the invite names them, whoever cancels it.
-  const organizer = event.polls[0]?.user ?? event.user ?? event.space.owner;
+  const organizer = event.poll?.user ?? event.user ?? event.space.owner;
 
   return {
     id: event.id,
@@ -658,8 +655,7 @@ export function getInviteEmailData({ uid }: { uid: string }) {
               owner: { select: { name: true, email: true, banned: true } },
             },
           },
-          polls: {
-            take: 1,
+          poll: {
             select: {
               id: true,
               user: { select: { name: true, email: true, banned: true } },

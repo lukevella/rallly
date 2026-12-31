@@ -571,7 +571,7 @@ export const assignScheduledEvent = Effect.fn(
       const polls = yield* txQuery((tx) =>
         tx.poll.updateManyAndReturn({
           where: {
-            scheduledEventId: eventId,
+            events: { some: { id: eventId } },
             spaceId,
             userId: fromUserId,
             deleted: false,

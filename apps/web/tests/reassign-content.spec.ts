@@ -77,7 +77,7 @@ async function createScheduledPoll({
       userId: organizerId,
       kind: "time",
       status: "scheduled",
-      scheduledEventId: event.id,
+      events: { connect: { id: event.id } },
     },
   });
   return { event, poll };

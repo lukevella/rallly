@@ -1,0 +1,99 @@
+---
+icon: calendar
+title: Outlook Calendar
+description: Connect Outlook Calendar to see when you are busy while you schedule
+---
+
+When you connect Outlook Calendar, Rallly shows when you are busy as you choose times for a poll, and warns you about a conflict when you finalize it.
+
+Conflicts are for your information. You can still choose a busy time or finalize a poll on one. Only you see your busy times. Participants and other members of your space don't.
+
+## Requirements
+
+- A Microsoft account with an Outlook calendar. Microsoft 365 work or school accounts and personal accounts (Outlook.com, Hotmail, Live) both work.
+- On a work or school account, your organization must let you approve Rallly, or an administrator must approve it. See [Admin approval](#admin-approval).
+
+## Connecting your calendar
+
+<Steps>
+  <Step title="Open Calendars settings">
+    In Rallly, open **Settings** from the sidebar and choose **Calendars**.
+  </Step>
+  <Step title="Connect your account">
+    Next to **Outlook Calendar**, click **Connect**. If you already have a connected calendar, click **Connect calendar** and choose **Outlook Calendar**. You are sent to Microsoft to choose an account.
+  </Step>
+  <Step title="Approve the permissions">
+    Microsoft shows what Rallly is asking for (listed under [Permissions](#permissions)). Click **Accept**.
+  </Step>
+  <Step title="Choose the calendars to check">
+    Under **Check for conflicts**, select the calendars that show when you are busy. Your main calendar is selected to begin with.
+  </Step>
+</Steps>
+
+You can connect more than one account. Rallly checks the selected calendars of every connected account.
+
+### Admin approval
+
+Many organizations do not let their users approve apps themselves. If yours is one of them, Microsoft shows "Need admin approval" instead of the permissions. Only an administrator of your organization can resolve this. Send your administrator this link:
+
+```
+https://app.rallly.co/api/integrations/admin-consent/outlook-calendar?redirect=/settings/calendars
+```
+
+The administrator signs in with their administrator account and approves Rallly for the whole organization. They do not need a Rallly account. After the administrator approves, connect Outlook Calendar again.
+
+## Seeing your conflicts
+
+- **When you choose times**: choose **Week view** in the calendar of the poll form. The times when you are busy are marked **Busy**. The month view does not show busy times.
+- **When you finalize**: when you pick a date for a poll that you organize, Rallly checks your calendars again and tells you if you are busy. If another member of your space finalizes your poll, they do not see this warning.
+
+An event counts as busy unless Outlook shows it as **Free** or **Working elsewhere**. **Tentative** and **Out of office** events count.
+
+## Permissions
+
+When you connect, Rallly asks Microsoft for these permissions:
+
+| Permission | Why |
+| --- | --- |
+| Have full access to your calendars (`Calendars.ReadWrite`) | To list your calendars, find when you are busy, and create and remove the events of polls you finalize. |
+| Sign you in and read your profile (`User.Read`) | To identify the connection and show which account is connected. |
+| Maintain access to data you have given it access to (`offline_access`) | So Rallly can check your calendars without asking you to sign in each time. |
+| View your basic profile and email address (`openid`, `profile`, `email`) | Requested with the sign in to identify the account. Rallly does not store your name. |
+
+Microsoft does not offer a narrower permission for creating events. Rallly does not change or delete events that it did not create. To find when you are busy, Rallly does not ask Microsoft for the title, description, location or guests of your events.
+
+## Data Rallly stores
+
+For a connected Microsoft account, Rallly stores:
+
+- Your Microsoft account id and email address.
+- The list of your calendars, with details such as their name and color, and which ones you selected.
+- The access token and refresh token Microsoft issues, encrypted at rest. If the same Microsoft account is also connected for [Microsoft Teams](/integrations/microsoft-teams), both connections share these tokens.
+
+Rallly does not store your busy times. It asks Microsoft for them each time it shows them to you.
+
+## Disconnecting
+
+1. Open **Settings**, then **Calendars**.
+2. Next to the account, click the **More options** button and choose **Disconnect calendar**.
+
+Rallly stops reading your busy times and deletes the connection and the list of calendars. It also deletes the tokens, unless Microsoft Teams on the same Microsoft account still uses them.
+
+Microsoft does not let apps revoke their own access. To remove the permission yourself:
+
+- **Work or school account**: open [My Apps](https://myapps.microsoft.com), find **Rallly**, choose **Manage your application** and then **Revoke permissions**. This also removes the access that Microsoft Teams uses.
+- **Personal account**: open [App access](https://account.microsoft.com/privacy/app-access), find **Rallly** and remove its access.
+
+## Troubleshooting
+
+**"That Microsoft account has no Outlook calendar".** The account can sign in to Microsoft but has no Outlook mailbox. Connect an account that you use with Outlook.
+
+**"We can't access one of your calendar accounts".** Rallly's access was removed or has expired. In Calendars settings, click **Connect calendar** and choose the same Microsoft account.
+
+**"We couldn't check all of your calendars".** Microsoft did not answer for at least one calendar. Try again in a few minutes. If the message stays, a calendar may no longer be shared with you: in Calendars settings, click the **Sync calendar** button next to the account, or stop checking that calendar.
+
+**A calendar is missing from the list.** Click the **Sync calendar** button next to the account to load your calendars again.
+
+**An event does not show as busy.** Check that its calendar is selected under **Check for conflicts**, and that the event is not shown as **Free** or **Working elsewhere** in Outlook.
+
+Still stuck? [Contact support](/contact/support).

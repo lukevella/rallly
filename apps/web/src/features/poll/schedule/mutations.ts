@@ -683,6 +683,7 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
               timeZone: eventTimes.timeZone,
               userId,
               spaceId,
+              pollId: poll.id,
               allDay: eventTimes.allDay,
               status: "confirmed",
               hideAttendees: !showsGuestList,
@@ -706,7 +707,6 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
             data: {
               status: "scheduled",
               closedReason: null,
-              scheduledEventId: event.id,
             },
           }),
         );

@@ -2,13 +2,10 @@ import "server-only";
 
 import { prisma } from "@rallly/database";
 
-/**
- * Polls whose current scheduled event this user finalized. A poll that was
- * reopened has no scheduled event, so it no longer counts.
- */
+/** Polls with an event this user created that wasn't canceled. */
 export async function countFinalizedPolls(userId: string) {
   return prisma.poll.count({
-    where: { scheduledEvent: { userId } },
+    where: { events: { some: { userId, status: { not: "canceled" } } } },
   });
 }
 

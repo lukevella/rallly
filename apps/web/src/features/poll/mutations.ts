@@ -47,6 +47,7 @@ import {
 } from "@/features/poll/utils";
 import { scheduledEventTag } from "@/features/scheduled-event/constants";
 import { sendScheduledEventCanceledEmails } from "@/features/scheduled-event/mutations";
+import { currentPollEvent } from "@/features/scheduled-event/utils";
 import {
   lockAssignee,
   lockMembership,
@@ -2102,7 +2103,7 @@ export const assignPoll = Effect.fn("poll.assignPoll")(function* ({
   toUserId: string;
   actorId: string;
 }) {
-  const eventId = yield* transaction(
+  const events = yield* transaction(
     Effect.gen(function* () {
       const assignee = yield* lockAssignee({ spaceId, userId: toUserId });
       const previous = fromUserId
@@ -2124,20 +2125,13 @@ export const assignPoll = Effect.fn("poll.assignPoll")(function* ({
         return yield* new PollOwnerChangedError();
       }
 
-      const { scheduledEventId } = yield* txQuery((tx) =>
-        tx.poll.findUniqueOrThrow({
-          where: { id: pollId },
-          select: { scheduledEventId: true },
+      const assignedEvents = yield* txQuery((tx) =>
+        tx.scheduledEvent.updateManyAndReturn({
+          where: { pollId, spaceId, userId: fromUserId, deletedAt: null },
+          data: { userId: toUserId },
+          select: { id: true },
         }),
       );
-      if (scheduledEventId) {
-        yield* txQuery((tx) =>
-          tx.scheduledEvent.updateMany({
-            where: { id: scheduledEventId, spaceId, userId: fromUserId },
-            data: { userId: toUserId },
-          }),
-        );
-      }
 
       yield* recordPollActivities([
         {
@@ -2152,13 +2146,15 @@ export const assignPoll = Effect.fn("poll.assignPoll")(function* ({
         },
       ]);
 
-      return scheduledEventId;
+      return assignedEvents;
     }),
   );
 
-  if (eventId) {
-    yield* Effect.sync(() => updateTag(scheduledEventTag(eventId)));
-  }
+  yield* Effect.sync(() => {
+    for (const { id } of events) {
+      updateTag(scheduledEventTag(id));
+    }
+  });
 });
 
 /**
@@ -2249,7 +2245,7 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
             status: true,
             userId: true,
             spaceId: true,
-            scheduledEventId: true,
+            events: { ...currentPollEvent, select: { id: true } },
             user: { select: { name: true, email: true } },
             space: {
               select: { owner: { select: { name: true, email: true } } },
@@ -2259,10 +2255,11 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
       );
 
       const isScheduled = target?.status === "scheduled";
+      const scheduledEventId = target?.events[0]?.id ?? null;
       if (
         eventId === undefined
           ? isScheduled
-          : !isScheduled || target.scheduledEventId !== eventId
+          : !isScheduled || scheduledEventId !== eventId
       ) {
         return yield* new PollChangedError();
       }
@@ -2294,7 +2291,6 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
           data: {
             status: "open",
             closedReason: null,
-            scheduledEventId: null,
           },
         }),
       );
@@ -2311,7 +2307,6 @@ export const reopenPoll = Effect.fn("poll.reopenPoll")(function* ({
       // The event is canceled, not deleted: attendees may already hold it
       // in their calendars, and a cancellation is what removes it there.
       let canceledEventId: string | null = null;
-      const scheduledEventId = target?.scheduledEventId;
       if (scheduledEventId) {
         const canceled = yield* txQuery((tx) =>
           tx.scheduledEvent.updateMany({
