@@ -20,8 +20,10 @@ import {
   useEventCalendarSelector,
   useNow,
 } from "@rallly/ui/event-calendar";
+import { TriangleAlertIcon } from "lucide-react";
 import React from "react";
 import { createBreakpoint } from "react-use";
+import { isBusyDuring } from "@/features/calendars/busy-times/utils";
 import type { BusyTime } from "@/features/calendars/types";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useDateTime, useDateTimeConfig } from "@/lib/datetime/client";
@@ -230,9 +232,30 @@ const WeekCalendar: React.FunctionComponent<
     [floatingBusyTimes],
   );
   const untitledBusyTimes = floatingBusyTimes.filter(({ event }) => !event);
+  // As in the month view, a conflict no longer matters once the time is past.
+  const nowFloatingMs = nowFloating.getTime();
+  const hasConflict = React.useCallback(
+    (option: { start: Date; end: Date }) =>
+      option.end.getTime() > nowFloatingMs &&
+      isBusyDuring(floatingBusyTimes, option),
+    [floatingBusyTimes, nowFloatingMs],
+  );
   const events = React.useMemo(
-    () => [...optionEvents.filter((event) => !event.allDay), ...busyEvents],
-    [optionEvents, busyEvents],
+    () => [
+      ...optionEvents
+        .filter((event) => !event.allDay)
+        .map((event) =>
+          hasConflict(event)
+            ? {
+                ...event,
+                // Names the block, which only shows an icon for it.
+                title: t("weekCalendarConflict", { defaultValue: "Conflict" }),
+              }
+            : event,
+        ),
+      ...busyEvents,
+    ],
+    [optionEvents, busyEvents, hasConflict, t],
   );
 
   const defaultView = useDevice() === "mobile" ? "day" : "week";
@@ -503,17 +526,38 @@ const WeekCalendar: React.FunctionComponent<
             "time",
             { timeZone: FLOATING_TIME_ZONE },
           );
+          const minutes = (segment.endMin ?? 0) - (segment.startMin ?? 0);
           if (!occurrence.event.static) {
+            const conflict = hasConflict(occurrence);
+            // The icon sits beside the time where there is no room below it.
+            const isTight = conflict && minutes < 45;
             return (
               <div className="min-w-0 font-medium text-xs leading-4">
-                <span className="@min-[5rem]:hidden">
+                <span
+                  className={
+                    isTight ? "@min-[8rem]:hidden" : "@min-[5rem]:hidden"
+                  }
+                >
                   {formatTime(occurrence.start)}
                 </span>
-                <span className="@min-[5rem]:inline hidden">{time}</span>
+                <span
+                  className={cn(
+                    "hidden",
+                    isTight ? "@min-[8rem]:inline" : "@min-[5rem]:inline",
+                  )}
+                >
+                  {time}
+                </span>
+                {conflict ? (
+                  <TriangleAlertIcon
+                    data-slot="conflict-icon"
+                    aria-hidden
+                    className="pointer-events-none absolute right-1 bottom-1 size-3.5 text-amber-500"
+                  />
+                ) : null}
               </div>
             );
           }
-          const minutes = (segment.endMin ?? 0) - (segment.startMin ?? 0);
           return (
             <div
               data-slot="busy-event"

@@ -1419,6 +1419,7 @@
   "weekCalendarBusy": "Busy",
   "weekCalendarClocksGoForward": "Clocks go forward",
   "weekCalendarClocksGoForwardHelp": "Clocks in {timeZone} skip this time when they go forward",
+  "weekCalendarConflict": "Conflict",
   "weekCalendarNeedsEventAccess": "To see your event titles here, <a>reconnect your calendar</a>",
   "weekView": "Week view",
   "whiteLabelAddon": "White Label Add-on",
