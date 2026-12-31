@@ -29,6 +29,7 @@ import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
 import { CalendarConnectionFlash } from "./components/calendar-connection-flash";
 import { CalendarConnectionList } from "./components/calendar-connection-list";
+import { CalendarListSync } from "./components/calendar-list-sync";
 import { CalendarProviderList } from "./components/calendar-provider-list";
 import { ConflictCalendars } from "./components/conflict-calendars";
 import { ConnectCalendarButton } from "./components/connect-calendar-button";
@@ -93,6 +94,7 @@ async function CalendarSections() {
 
   return (
     <>
+      <CalendarListSync />
       <PageSection variant="card">
         <PageSectionHeader className={rowHeaderClassName}>
           <PageSectionTitle>

@@ -18,6 +18,7 @@ import {
   recordCalendarEntry,
 } from "@/features/calendars/entry/mutations";
 import type { CalendarEvents } from "@/features/calendars/entry/service";
+import { scheduleCalendarErrorSync } from "@/features/calendars/mutations";
 import { parsePollConferencing } from "@/features/conferencing/data";
 import type {
   Conferencing,
@@ -787,6 +788,17 @@ export const schedulePoll = Effect.fn("pollSchedule.schedulePoll")(
           scheduledEventId: scheduledEvent.id,
         })
       : null;
+
+    if (
+      calendarDestination &&
+      calendarEntry?.status === "failed" &&
+      calendarEntry.reason === "refused"
+    ) {
+      yield* scheduleCalendarErrorSync({
+        userId: host.id,
+        connectionIds: [calendarDestination.connectionId],
+      });
+    }
 
     const calendarEvent = isCalendarUnavailable
       ? "failed"
