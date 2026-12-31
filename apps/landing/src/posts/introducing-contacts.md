@@ -31,11 +31,11 @@ Rallly never adds anyone to your contacts on its own. The only people in there a
 
 ## Sharing contacts with your team
 
-Contacts belong to your space, so everyone in it can use and edit the same list. If your space has more than one member, you'll need to have [collaboration](https://support.rallly.co/spaces/collaboration) turned on to use them, which is part of Rallly Pro.
+If your space has more than one member, your contacts and groups are private to you. Turn on [collaboration](https://support.rallly.co/spaces/collaboration), which is part of Rallly Pro, and everyone in the space can use and edit the same list.
 
 ## Available on every plan
 
-If it's just you in your space, contacts and groups are free. Sending email invites works as before. Your first 10 are free, and [Rallly Pro](/pricing) includes unlimited email invites, up to 100 per day.
+Contacts and groups are free. Sending email invites works as before. Your first 10 are free, and [Rallly Pro](/pricing) includes unlimited email invites, up to 100 per day.
 
 ## Learn more
 
