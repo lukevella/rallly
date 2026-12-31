@@ -6,6 +6,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogPending,
@@ -23,12 +24,10 @@ import { toast } from "@rallly/ui/sonner";
 import { isNavigationError } from "next-safe-action";
 import React from "react";
 import { OptimizedAvatarImage } from "@/components/optimized-avatar-image";
-import { useIsFree } from "@/features/billing/client";
-import type { MemberDTO } from "@/features/space/member/types";
+import { useAssignees } from "@/features/space/member/client";
+import type { Assignee } from "@/features/space/member/types";
 import { useAuthedUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
-
-export type Assignee = Pick<MemberDTO, "userId" | "name" | "image" | "isOwner">;
 
 function AssigneeLabel({ name, image }: Assignee) {
   return (
@@ -42,38 +41,55 @@ function AssigneeLabel({ name, image }: Assignee) {
 /** What the assign actions return. */
 type AssignResult =
   | { ok: true }
-  | { ok: false; reason: "notUnassigned" | "memberUnavailable" };
+  | { ok: false; reason: "ownerChanged" | "memberUnavailable" };
 
-/** Picks the member who takes over something nobody is assigned to. */
+/** The action's name, on the menu items and the dialog's button. */
+export function AssignLabel({ isAssigned }: { isAssigned: boolean }) {
+  return isAssigned ? (
+    <Trans i18nKey="reassign" defaults="Reassign" />
+  ) : (
+    <Trans i18nKey="assign" defaults="Assign" />
+  );
+}
+
+/** Picks the member who takes over something, from its owner if it has one. */
 export function AssignMemberDialog({
   title,
+  description,
   members,
+  currentUserId,
   assign,
   isPending,
   assignedMessage,
-  notUnassignedMessage,
   onAssigned,
   ...dialogProps
 }: {
   title: React.ReactNode;
+  description?: React.ReactNode;
   members: Assignee[];
+  /** Who it is assigned to now, null for nobody. */
+  currentUserId: string | null;
   /** Runs the action. A rejection has been reported already. */
   assign: (userId: string) => Promise<AssignResult | undefined>;
   isPending: boolean;
   assignedMessage: string;
-  notUnassignedMessage: string;
   onAssigned?: () => void;
 } & Pick<DialogProps, "open" | "onOpenChange">) {
   const { t } = useTranslation();
   const user = useAuthedUser();
-  const isFree = useIsFree();
-  // Only the owner's membership is effective in a free space
-  const assignees = members.filter((member) => !isFree || member.isOwner);
-  const [userId, setUserId] = React.useState(user.id);
+  const assignees = useAssignees({ members, currentUserId });
+  const [selectedUserId, setUserId] = React.useState(user.id);
+  // The choice stops being one when it becomes the owner behind the dialog
+  const userId = (
+    assignees.find((member) => member.userId === selectedUserId) ?? assignees[0]
+  )?.userId;
 
   // Settled here, not in a hook callback: the action refreshes the list,
   // which can unmount this dialog before a callback would run.
   const handleAssign = async () => {
+    if (!userId) {
+      return;
+    }
     const assigned = () => {
       dialogProps.onOpenChange?.(false);
       onAssigned?.();
@@ -86,8 +102,11 @@ export function AssignMemberDialog({
         return;
       }
       toast.error(
-        result?.reason === "notUnassigned"
-          ? notUnassignedMessage
+        result?.reason === "ownerChanged"
+          ? t("assignOwnerChanged", {
+              defaultValue:
+                "Someone else has just reassigned this. Check who has it now.",
+            })
           : t("assignMemberUnavailable", {
               defaultValue:
                 "This person is no longer a member of the space. Choose someone else.",
@@ -106,6 +125,9 @@ export function AssignMemberDialog({
       <DialogContent size="sm">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
+          {description ? (
+            <DialogDescription>{description}</DialogDescription>
+          ) : null}
         </DialogHeader>
         <Field>
           <FieldLabel htmlFor="assign-member">
@@ -143,7 +165,7 @@ export function AssignMemberDialog({
             <Trans i18nKey="cancel" defaults="Cancel" />
           </DialogClose>
           <Button variant="primary" loading={isPending} onClick={handleAssign}>
-            <Trans i18nKey="assign" defaults="Assign" />
+            <AssignLabel isAssigned={currentUserId !== null} />
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -188,6 +188,8 @@ export const assignPollSchema = z.object({
   pollId: z.string(),
   /** The member who becomes the organizer. */
   userId: z.string(),
+  /** The organizer the user saw, null for nobody. Refused if it changed since. */
+  currentUserId: z.string().nullable(),
   /** Where to go when the assignment ends the user's access to the poll. */
   redirectTo: z.literal("/polls").optional(),
 });

@@ -51,13 +51,16 @@ async function PollLayout({
   }
 
   const { poll } = data;
+  const members = poll.spaceId ? await loadAssignees(poll.spaceId) : null;
+
   return (
-    <PollPageShell data={data}>
-      {poll.spaceId && !poll.userId ? (
-        <UnassignedAlert
+    <PollPageShell data={data} members={members ?? []}>
+      {poll.spaceId && !poll.userId && members ? (
+        <UnassignedPollAlert
           pollId={pollId}
           spaceId={poll.spaceId}
           status={poll.status}
+          members={members}
         />
       ) : null}
       {children}
@@ -65,28 +68,19 @@ async function PollLayout({
   );
 }
 
-async function UnassignedAlert(
-  props: Omit<React.ComponentProps<typeof UnassignedPollAlert>, "members">,
-) {
+/** Null when the page is about to switch to the poll's space. */
+async function loadAssignees(spaceId: string) {
   const [space, members] = await Promise.all([
     loadActiveSpace(),
     loadSpaceMembers(),
   ]);
 
-  // The page is about to switch to the poll's space
-  if (space.id !== props.spaceId) {
-    return null;
-  }
-
-  return (
-    <UnassignedPollAlert
-      {...props}
-      members={members.map(({ userId, name, image, isOwner }) => ({
+  return space.id === spaceId
+    ? members.map(({ userId, name, image, isOwner }) => ({
         userId,
         name,
         image,
         isOwner,
-      }))}
-    />
-  );
+      }))
+    : null;
 }

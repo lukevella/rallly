@@ -426,15 +426,15 @@ export const assignPollAction = authActionClient
   .metadata({ actionName: "assign_poll" })
   .inputSchema(assignPollSchema)
   .action(async ({ ctx, parsedInput }) => {
-    const { pollId, userId, redirectTo } = parsedInput;
+    const { pollId, userId, currentUserId, redirectTo } = parsedInput;
     const space = await getActiveSpaceForUser(ctx.user.id);
 
-    // The mutation only touches an unassigned poll of this space
+    // The mutation compares the owner again, so a wrong one changes nothing
     if (
       !space ||
       defineAbilityForMember({ user: ctx.user, space }).cannot(
         "assign",
-        subject("Poll", { spaceId: space.id, userId: null }),
+        subject("Poll", { spaceId: space.id, userId: currentUserId }),
       )
     ) {
       throw new AppError({
@@ -447,13 +447,14 @@ export const assignPollAction = authActionClient
       assignPoll({
         pollId,
         spaceId: space.id,
+        fromUserId: currentUserId,
         toUserId: userId,
         actorId: ctx.user.id,
       }).pipe(
         Effect.as({ ok: true } as const),
         Effect.catchTags({
-          PollNotUnassignedError: () =>
-            Effect.succeed({ ok: false, reason: "notUnassigned" } as const),
+          PollOwnerChangedError: () =>
+            Effect.succeed({ ok: false, reason: "ownerChanged" } as const),
           NotSpaceMemberError: () =>
             Effect.succeed({ ok: false, reason: "memberUnavailable" } as const),
         }),
