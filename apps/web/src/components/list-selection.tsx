@@ -146,7 +146,7 @@ export function ListSelectionArea({
 /**
  * A `DataListRow`'s checkbox. Sits above a link that covers the whole row.
  * Hidden until the row is hovered, unless it is ticked or has keyboard focus.
- * Always shown on touch screens, which have no hover.
+ * Always shown on devices with a touch screen, where a tap has no hover.
  */
 export function ListSelectionCheckbox({
   id,
@@ -162,7 +162,7 @@ export function ListSelectionCheckbox({
       aria-label={label}
       checked={isSelected(id)}
       onCheckedChange={(checked) => toggle(id, checked)}
-      className="relative z-10 opacity-0 pointer-coarse:opacity-100 after:absolute after:-inset-3 focus-visible:opacity-100 group-hover/data-list-row:opacity-100 data-checked:opacity-100"
+      className="relative z-10 any-pointer-coarse:opacity-100 opacity-0 after:absolute after:-inset-3 focus-visible:opacity-100 group-hover/data-list-row:opacity-100 data-checked:opacity-100"
     />
   );
 }
