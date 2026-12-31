@@ -433,7 +433,7 @@
     },
     {
       "en": "Guest",
-      "note": "someone using Rallly without an account",
+      "note": "someone using Rallly without an account; not a person invited to an event",
       "translations": {
         "cs": "Host",
         "da": "Gæst",
@@ -453,6 +453,30 @@
         "pt-PT": "Convidado",
         "zh-Hant": "訪客",
         "el": "Επισκέπτης"
+      }
+    },
+    {
+      "en": "Event guest",
+      "note": "a person invited to an event, usually written as just \"guest\" in text about an event; not someone using Rallly without an account",
+      "translations": {
+        "cs": "Host",
+        "da": "Gæst",
+        "de": "Gast",
+        "es": "Invitado",
+        "fi": "Vieras",
+        "fr": "Invité",
+        "hu": "Vendég",
+        "it": "Ospite",
+        "nl": "Gast",
+        "no": "Gjest",
+        "pl": "Gość",
+        "pt-BR": "Convidado",
+        "ru": "Гость",
+        "sv": "Gäst",
+        "zh": "参与者",
+        "pt-PT": "Convidado",
+        "zh-Hant": "參與者",
+        "el": "Προσκεκλημένος"
       }
     },
     {

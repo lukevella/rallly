@@ -31,7 +31,7 @@ Rallly never adds anyone to your contacts on its own. The only people in there a
 
 ## Sharing contacts with your team
 
-If your space has more than one member, your contacts and groups are private to you. Turn on [collaboration](https://support.rallly.co/spaces/collaboration), which is part of Rallly Pro, and everyone in the space can use and edit the same list.
+While collaboration is off, your contacts and groups are private to you. Turn on [collaboration](https://support.rallly.co/spaces/collaboration), which is part of Rallly Pro, and everyone in the space can use and edit the same list.
 
 ## Available on every plan
 
