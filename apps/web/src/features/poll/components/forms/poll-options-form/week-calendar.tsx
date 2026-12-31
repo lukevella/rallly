@@ -237,10 +237,11 @@ const WeekCalendar: React.FunctionComponent<
     ({ start, end }: { start: Date; end: Date }) =>
       hasConflict(slotToTimeOption(start, end), {
         busyTimes: busyTimes ?? [],
-        timeZone: clockTimeZone,
+        timeZone: pollTimeZone,
+        viewerTimeZone,
         now,
       }),
-    [busyTimes, clockTimeZone, now],
+    [busyTimes, pollTimeZone, viewerTimeZone, now],
   );
   const events = React.useMemo(
     () => [

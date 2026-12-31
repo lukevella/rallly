@@ -18,11 +18,12 @@ export function BusyMonthCalendar(props: DateTimePickerProps) {
   // A floating poll has no zone and uses the viewer's, as in the week view.
   const clockTimeZone = props.timeZone ?? viewerTimeZone;
   const now = useNow(getInstant);
+  const zones = { timeZone: props.timeZone, viewerTimeZone };
   const { busyTimes, problem } = useBusyTimesInPeriods({
     periods: optionMonthPeriods(
       props.options.filter(
         (option): option is TimeOption =>
-          option.type === "timeSlot" && isUpcoming(option, clockTimeZone, now),
+          option.type === "timeSlot" && isUpcoming(option, { ...zones, now }),
       ),
       clockTimeZone,
     ),
@@ -38,9 +39,7 @@ export function BusyMonthCalendar(props: DateTimePickerProps) {
       ) : null}
       <MonthCalendar
         {...props}
-        isBusy={(option) =>
-          hasConflict(option, { busyTimes, timeZone: clockTimeZone, now })
-        }
+        isBusy={(option) => hasConflict(option, { ...zones, busyTimes, now })}
       />
     </>
   );

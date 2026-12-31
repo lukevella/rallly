@@ -1,7 +1,9 @@
 import { isBusyDuring } from "@/features/calendars/busy-times/utils";
 import type { BusyTime } from "@/features/calendars/types";
+import { getOptionPeriod } from "@/features/poll/schedule/utils";
 import {
   addMinutesToWallTime,
+  wallTimeDiffInMinutes,
   wallTimeExists,
   wallTimeToInstant,
 } from "@/lib/datetime/wall-time";
@@ -69,15 +71,34 @@ export const removeAllOptionsForDay = (
   });
 };
 
-/** The instants a time option starts and ends at on clocks in `timeZone`. */
-export const optionPeriod = (option: TimeOption, timeZone: string) => ({
-  start: wallTimeToInstant(option.start, timeZone),
-  end: wallTimeToInstant(option.end, timeZone),
-});
+/** The zones that place an option in time. */
+type OptionZones = {
+  /** The poll's zone. A floating poll has none. */
+  timeZone: string | undefined;
+  viewerTimeZone: string;
+};
+
+/**
+ * The instants a time option starts and ends at once the poll is saved and
+ * finalized. A poll with a zone stores a duration, so its end can differ from
+ * the wall time picked here when the clocks change during the option.
+ */
+const optionPeriod = (
+  option: TimeOption,
+  { timeZone, viewerTimeZone }: OptionZones,
+) =>
+  getOptionPeriod({
+    startTime: wallTimeToInstant(option.start, timeZone ?? "UTC"),
+    duration: wallTimeDiffInMinutes(option.start, option.end),
+    timeZone: timeZone ?? null,
+    viewerTimeZone,
+  });
 
 /** Whether an option hasn't ended. Once it has, a conflict no longer matters. */
-export const isUpcoming = (option: TimeOption, timeZone: string, now: Date) =>
-  optionPeriod(option, timeZone).end > now;
+export const isUpcoming = (
+  option: TimeOption,
+  { now, ...zones }: OptionZones & { now: Date },
+) => optionPeriod(option, zones).end > now;
 
 /**
  * Whether the organizer is busy during an option that is still to come. This
@@ -87,12 +108,12 @@ export const hasConflict = (
   option: TimeOption,
   {
     busyTimes,
-    timeZone,
     now,
-  }: { busyTimes: BusyTime[]; timeZone: string; now: Date },
+    ...zones
+  }: OptionZones & { busyTimes: BusyTime[]; now: Date },
 ) =>
-  isUpcoming(option, timeZone, now) &&
-  isBusyDuring(busyTimes, optionPeriod(option, timeZone));
+  isUpcoming(option, { now, ...zones }) &&
+  isBusyDuring(busyTimes, optionPeriod(option, zones));
 
 /**
  * The calendar months in `timeZone` that hold the time options, each once.

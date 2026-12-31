@@ -236,7 +236,10 @@ describe("optionMonthPeriods", () => {
 });
 
 describe("hasConflict when clocks go back", () => {
-  const timeZone = "America/New_York";
+  const zones = {
+    timeZone: "America/New_York",
+    viewerTimeZone: "America/New_York",
+  };
   const slot = (start: string, end: string) => ({
     type: "timeSlot" as const,
     start: `2026-11-01T${start}:00`,
@@ -253,7 +256,7 @@ describe("hasConflict when clocks go back", () => {
     expect(
       hasConflict(slot("01:00", "02:30"), {
         busyTimes: busy("06:15", "06:45"),
-        timeZone,
+        ...zones,
         now: new Date("2026-10-01T00:00:00Z"),
       }),
     ).toBe(true);
@@ -265,7 +268,7 @@ describe("hasConflict when clocks go back", () => {
     expect(
       hasConflict(option, {
         busyTimes,
-        timeZone,
+        ...zones,
         now: new Date("2026-11-01T05:40:00Z"),
       }),
     ).toBe(true);
@@ -273,8 +276,47 @@ describe("hasConflict when clocks go back", () => {
     expect(
       hasConflict(option, {
         busyTimes,
-        timeZone,
+        ...zones,
         now: new Date("2026-11-01T06:15:00Z"),
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("hasConflict when clocks spring forward", () => {
+  // 1:30 to 3:30 on the clock is an hour long, but is saved as two hours.
+  const option = {
+    type: "timeSlot" as const,
+    start: "2027-03-14T01:30:00",
+    end: "2027-03-14T03:30:00",
+  };
+  const viewerTimeZone = "America/New_York";
+  const now = new Date("2027-03-01T00:00:00Z");
+  const busyTimes = [
+    {
+      start: new Date("2027-03-14T08:00:00Z"),
+      end: new Date("2027-03-14T08:15:00Z"),
+    },
+  ];
+
+  it("covers the whole duration a poll with a zone is saved with", () => {
+    expect(
+      hasConflict(option, {
+        busyTimes,
+        timeZone: "America/New_York",
+        viewerTimeZone,
+        now,
+      }),
+    ).toBe(true);
+  });
+
+  it("ends a floating poll's option at the time on the clock", () => {
+    expect(
+      hasConflict(option, {
+        busyTimes,
+        timeZone: undefined,
+        viewerTimeZone,
+        now,
       }),
     ).toBe(false);
   });
