@@ -33,6 +33,7 @@ async function createContent({
     data: {
       id,
       uid: id,
+      pollId: id,
       title: "Event",
       start: new Date("2030-01-01T10:00:00Z"),
       end: new Date("2030-01-01T11:00:00Z"),
@@ -50,10 +51,6 @@ async function createContent({
         },
       }),
     },
-  });
-  await prisma.poll.update({
-    where: { id },
-    data: { scheduledEventId: id },
   });
   await prisma.eventType.create({
     data: { id, name: "Event type", duration: 30, spaceId, hostId: userId },

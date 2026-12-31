@@ -99,7 +99,6 @@ model Poll {
 
   @@index([spaceId])
   @@index([userId])
-  @@index([scheduledEventId])
   @@map("polls")
 }
 
