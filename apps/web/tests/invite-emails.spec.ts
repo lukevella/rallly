@@ -107,7 +107,7 @@ async function seed({
       userId: user.id,
       spaceId: space.id,
       status: "scheduled",
-      scheduledEventId: EVENT_ID,
+      events: { connect: { id: EVENT_ID } },
     },
   });
   return prisma.queuedEmail.create({

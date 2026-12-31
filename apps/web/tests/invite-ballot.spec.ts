@@ -915,7 +915,7 @@ test.describe("invite ballot", () => {
         userId: host.id,
         spaceId: space.id,
         status: "scheduled",
-        scheduledEventId: eventId,
+        events: { connect: { id: eventId } },
       },
     });
 
@@ -1071,7 +1071,7 @@ test.describe("invite ballot", () => {
     });
     await prisma.poll.update({
       where: { id: "ballot-spec-comment-scheduled" },
-      data: { status: "scheduled", scheduledEventId: eventId },
+      data: { status: "scheduled", events: { connect: { id: eventId } } },
     });
     await seedComment({
       pollId: "ballot-spec-comment-scheduled",
@@ -1082,12 +1082,23 @@ test.describe("invite ballot", () => {
     const { context, page } = await freshPage(browser);
     await page.goto("/invite/ballot-spec-comment-scheduled");
 
-    const sheet = await openComments(page);
-    await expect(sheet.getByTestId("comment")).toContainText("See you there");
-    await expect(sheet.getByRole("textbox")).toHaveCount(0);
-    await expect(
-      sheet.getByRole("button", { name: "Add comment" }),
-    ).toHaveCount(0);
+    const expectClosedComments = async () => {
+      const sheet = await openComments(page);
+      await expect(sheet.getByTestId("comment")).toContainText("See you there");
+      await expect(sheet.getByRole("textbox")).toHaveCount(0);
+      await expect(
+        sheet.getByRole("button", { name: "Add comment" }),
+      ).toHaveCount(0);
+    };
+    await expectClosedComments();
+
+    // Canceling the event leaves the poll scheduled, so they stay closed.
+    await prisma.scheduledEvent.update({
+      where: { id: eventId },
+      data: { status: "canceled" },
+    });
+    await page.reload();
+    await expectClosedComments();
     await context.close();
     await prisma.user.deleteMany({ where: { email } });
   });

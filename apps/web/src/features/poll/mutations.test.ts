@@ -375,9 +375,9 @@ describe("reopenPoll", () => {
       }).pipe(Effect.provide(noCalendar)),
     );
   // No owner, so the open poll limit does not apply.
-  const poll = (status: string, scheduledEventId: string | null) => ({
+  const poll = (status: string, liveEventId: string | null) => ({
     status,
-    scheduledEventId,
+    events: liveEventId ? [{ id: liveEventId }] : [],
     userId: null,
     spaceId: null,
     user: null,

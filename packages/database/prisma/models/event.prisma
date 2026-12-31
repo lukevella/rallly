@@ -20,6 +20,8 @@ model ScheduledEvent {
   /// Null while nobody is assigned to it. The space owner stands in as the host
   userId           String?              @map("user_id")
   spaceId          String               @map("space_id")
+  /// The poll it was created from. A poll can have any number of events, and neither one controls the other
+  pollId           String?              @map("poll_id")
   eventTypeId      String?              @map("event_type_id")
   sheetSlotId      String?              @unique @map("sheet_slot_id")
   title            String
@@ -48,11 +50,14 @@ model ScheduledEvent {
   sheetSlot        SheetSlot?             @relation(fields: [sheetSlotId], references: [id], onDelete: SetNull)
   rescheduledDates RescheduledEventDate[]
   invites          ScheduledEventInvite[]
-  polls            Poll[]
+  poll             Poll?                  @relation("PollEvents", fields: [pollId], references: [id], onDelete: SetNull)
+  /// Superseded by `poll`. Goes with `Poll.scheduledEventId`
+  legacyPolls      Poll[]                 @relation("PollScheduledEvent")
   calendarEntry    CalendarEntry?
 
   @@index([spaceId])
   @@index([userId])
+  @@index([pollId])
   @@index([eventTypeId])
   @@index([spaceId, status, start])
   @@map("scheduled_events")

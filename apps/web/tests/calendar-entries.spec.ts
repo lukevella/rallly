@@ -543,7 +543,7 @@ test("a poll handed over since the booking stays out of the previous owner's cal
         title: "Team offsite",
         userId: newOwner.id,
         spaceId,
-        scheduledEventId,
+        events: { connect: { id: scheduledEventId } },
         status: "scheduled",
       },
     });
