@@ -1,0 +1,122 @@
+---
+icon: calendar
+title: Google Calendar
+description: Connect Google Calendar to see when you are busy while you schedule
+---
+
+When you connect Google Calendar, Rallly shows when you are busy as you choose times for a poll, and warns you about a conflict when you finalize it.
+
+## How it works
+
+1. You connect your Google account once, from your settings.
+2. You choose which calendars Rallly checks for conflicts.
+3. When you add times to a poll, the week view marks the times when you are busy.
+4. When you finalize your poll, Rallly warns you if you are busy at the chosen time.
+
+Conflicts are for your information. You can still choose a busy time or finalize a poll on one.
+
+Only you see your busy times. Participants and other members of your space don't.
+
+## Requirements
+
+- A Google account. A personal Google account or a Google Workspace account both work. A Google Workspace administrator can block the connection. If that happens, ask them to allow Rallly.
+- Google Calendar works on every plan.
+
+## Connecting your calendar
+
+<Steps>
+  <Step title="Open Calendars settings">
+    In Rallly, open **Settings** from the sidebar and choose **Calendars**.
+  </Step>
+  <Step title="Connect your account">
+    Next to **Google Calendar**, click **Connect**. You are sent to Google to choose an account.
+
+<Frame>
+  <img src="/images/integrations/google-calendar/connect-account.png" alt="The Calendars settings page listing Google Calendar with a Connect button" />
+</Frame>
+  </Step>
+  <Step title="Approve the permissions">
+    Google shows what Rallly is asking for (listed under [Permissions](#permissions)). Select all the calendar permissions, then click **Continue**. Without them, Rallly does not connect the account and asks you to try again.
+  </Step>
+  <Step title="Choose the calendars to check">
+    Under **Check for conflicts**, select the calendars that show when you are busy. The calendars that are visible in your Google Calendar are selected to begin with.
+
+<Frame>
+  <img src="/images/integrations/google-calendar/check-for-conflicts.png" alt="The Calendars settings page showing a connected account and the calendars selected under Check for conflicts" />
+</Frame>
+  </Step>
+</Steps>
+
+To connect another Google account, click **Connect calendar**. Rallly checks the selected calendars of every connected account.
+
+## Seeing your conflicts
+
+### When you choose times
+
+When you create or edit a poll, choose **Week view** in the calendar. The times when you are busy are marked **Busy**, in the time zone of the poll. The month view does not show busy times.
+
+<Frame>
+  <img src="/images/integrations/google-calendar/week-view.png" alt="The week view of the poll form with busy times marked" />
+</Frame>
+
+### When you finalize
+
+When you pick a date for a poll that you organize, Rallly checks your calendars again and tells you if you are busy.
+
+<Frame>
+  <img src="/images/integrations/google-calendar/finalize-conflict.png" alt="The Finalize poll dialog warning that your calendar shows you're busy at this time" />
+</Frame>
+
+If another member of your space finalizes your poll, they do not see this warning.
+
+### What counts as busy
+
+Google Calendar decides which events make you busy. An event set to **Free** in Google Calendar does not count. All-day events count only if they are set to **Busy**.
+
+## Permissions
+
+When you connect, Rallly asks Google for these permissions:
+
+| Permission | Why |
+| --- | --- |
+| See the list of your calendars (`calendar.calendarlist.readonly`) | To let you choose which calendars to check. |
+| See when you are busy (`calendar.freebusy`) | To show your conflicts. |
+| See your primary Google Account email address (`userinfo.email`) | To identify the connection and show which account is connected. |
+| See your personal info (`userinfo.profile`) | Requested with the email address to identify the account. Rallly does not store your name or profile picture. |
+
+Google gives Rallly only the start and end of each busy time. Rallly does not receive the title, description, location or guests of your events.
+
+## Data Rallly stores
+
+For a connected Google account, Rallly stores:
+
+- Your Google account id and email address.
+- The list of your calendars, with details such as their name and color, and which ones you selected.
+- The access token and refresh token Google issues, encrypted at rest. If the same Google account is also connected for [Google Meet](/integrations/google-meet), both connections share these tokens.
+
+Rallly does not store your busy times. It asks Google for them each time it shows them to you.
+
+## Disconnecting
+
+1. Open **Settings**, then **Calendars**.
+2. Next to the account, click the **More options** button and choose **Disconnect calendar**.
+
+Rallly stops reading your busy times and deletes the connection and the list of calendars. It also deletes the tokens, unless Google Meet on the same Google account still uses them.
+
+To revoke Rallly's access on the Google side as well, open the [third party apps and services](https://myaccount.google.com/connections) page of your Google account and remove Rallly. This also removes the access that Google Meet uses.
+
+## Troubleshooting
+
+**"Google Calendar wasn't connected" after approving on Google.** Some calendar permissions were not selected on Google's screen. Connect again and select all of them.
+
+**"We can't access one of your calendar accounts".** Rallly's access was removed or has expired. In Calendars settings, click **Connect calendar** and choose the same Google account.
+
+**"We couldn't check all of your calendars".** Google did not answer for at least one calendar. Try again in a few minutes. If the message stays, a calendar may no longer be shared with you: in Calendars settings, click the **Sync calendar** button next to the account, or stop checking that calendar.
+
+**A calendar is missing from the list.** Click the **Sync calendar** button next to the account to load your calendars again.
+
+**An event does not show as busy.** Check that its calendar is selected under **Check for conflicts**, and that the event is set to **Busy** in Google Calendar.
+
+**Google blocks the connection.** On a Google Workspace account, your administrator may not allow third party apps. Ask your administrator to allow Rallly, or connect a different Google account.
+
+Still stuck? [Contact support](/contact/support).
