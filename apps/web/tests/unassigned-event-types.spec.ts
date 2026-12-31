@@ -57,17 +57,34 @@ test("an unassigned event type is listed for admins and goes to one member", asy
   expect(await getEventTypes({ spaceId, createdBy: member.id })).toEqual([]);
 
   await expect(
-    run(assignEventType({ spaceId, id, toUserId: outsider.id })),
+    run(
+      assignEventType({ spaceId, id, fromUserId: null, toUserId: outsider.id }),
+    ),
   ).rejects.toMatchObject({ _tag: "NotSpaceMemberError" });
 
-  await run(assignEventType({ spaceId, id, toUserId: member.id }));
+  await run(
+    assignEventType({ spaceId, id, fromUserId: null, toUserId: member.id }),
+  );
   expect(names(await getEventTypes({ spaceId, createdBy: member.id }))).toEqual(
     ["Orphan type"],
   );
   expect(await getEventTypes(adminScope)).toEqual([]);
 
-  // Only the first one to assign it does
+  // Refused for who still sees it unassigned
   await expect(
-    run(assignEventType({ spaceId, id, toUserId: owner.id })),
-  ).rejects.toMatchObject({ _tag: "EventTypeNotUnassignedError" });
+    run(assignEventType({ spaceId, id, fromUserId: null, toUserId: owner.id })),
+  ).rejects.toMatchObject({ _tag: "EventTypeHostChangedError" });
+
+  // From its host to someone else
+  await run(
+    assignEventType({
+      spaceId,
+      id,
+      fromUserId: member.id,
+      toUserId: owner.id,
+    }),
+  );
+  expect(names(await getEventTypes({ spaceId, createdBy: owner.id }))).toEqual([
+    "Orphan type",
+  ]);
 });

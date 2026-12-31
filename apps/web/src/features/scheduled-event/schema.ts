@@ -21,6 +21,8 @@ export const assignScheduledEventSchema = z.object({
   eventId: z.string(),
   /** The member who becomes the host. */
   userId: z.string(),
+  /** The host the user saw, null for nobody. Refused if it changed since. */
+  currentUserId: z.string().nullable(),
 });
 
 export const cancelScheduledEventSchema = z.object({

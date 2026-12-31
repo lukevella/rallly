@@ -36,6 +36,7 @@ export const useSpace = () => {
             id: space.id,
             ownerId: space.ownerId,
             role: space.role,
+            shared: space.shared,
           },
         }),
     }),

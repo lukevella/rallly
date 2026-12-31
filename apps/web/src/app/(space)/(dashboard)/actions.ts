@@ -65,15 +65,15 @@ export const cancelScheduledEventAction = authActionClient
 export const assignScheduledEventAction = authActionClient
   .metadata({ actionName: "assign_scheduled_event" })
   .inputSchema(assignScheduledEventSchema)
-  .action(async ({ ctx, parsedInput: { eventId, userId } }) => {
+  .action(async ({ ctx, parsedInput: { eventId, userId, currentUserId } }) => {
     const space = await getActiveSpaceForUser(ctx.user.id);
 
-    // The mutation only touches an unassigned event of this space
+    // The mutation compares the owner again, so a wrong one changes nothing
     if (
       !space ||
       defineAbilityForMember({ user: ctx.user, space }).cannot(
         "assign",
-        subject("ScheduledEvent", { spaceId: space.id, userId: null }),
+        subject("ScheduledEvent", { spaceId: space.id, userId: currentUserId }),
       )
     ) {
       throw new AppError({
@@ -86,13 +86,14 @@ export const assignScheduledEventAction = authActionClient
       assignScheduledEvent({
         eventId,
         spaceId: space.id,
+        fromUserId: currentUserId,
         toUserId: userId,
         actorId: ctx.user.id,
       }).pipe(
         Effect.as({ ok: true } as const),
         Effect.catchTags({
-          EventNotUnassignedError: () =>
-            Effect.succeed({ ok: false, reason: "notUnassigned" } as const),
+          EventHostChangedError: () =>
+            Effect.succeed({ ok: false, reason: "ownerChanged" } as const),
           NotSpaceMemberError: () =>
             Effect.succeed({ ok: false, reason: "memberUnavailable" } as const),
         }),

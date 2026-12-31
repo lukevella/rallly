@@ -60,8 +60,10 @@ import {
 } from "@/features/poll/limit/client";
 import type { PollClosedReason, PollStatus } from "@/features/poll/schema";
 import { useSpace } from "@/features/space/client";
-import type { Assignee } from "@/features/space/member/components/assign-member-dialog";
+import { useAssignees } from "@/features/space/member/client";
+import { AssignLabel } from "@/features/space/member/components/assign-member-dialog";
 import { UnassignedAvatar } from "@/features/space/member/components/unassigned-avatar";
+import type { Assignee } from "@/features/space/member/types";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
@@ -71,7 +73,7 @@ type PollRow = {
   status: PollStatus;
   closedReason: PollClosedReason | null;
   participantCount: number;
-  user: { name: string; image: string | null } | null;
+  user: { id: string; name: string; image: string | null } | null;
 };
 
 function PollTitleLink({
@@ -125,12 +127,12 @@ function PollRowActions({
   id,
   title,
   status,
-  isUnassigned,
+  organizerId,
 }: {
   id: string;
   title: string;
   status: PollStatus;
-  isUnassigned: boolean;
+  organizerId: string | null;
 }) {
   const { t } = useTranslation();
   const isFree = useIsFree();
@@ -140,11 +142,12 @@ function PollRowActions({
   const assignDialog = useDialog();
   const members = React.useContext(AssigneesContext);
   const { data: space, getMemberAbility } = useSpace();
+  const assignees = useAssignees({ members, currentUserId: organizerId });
   const canAssign =
-    isUnassigned &&
+    assignees.length > 0 &&
     getMemberAbility().can(
       "assign",
-      subject("Poll", { spaceId: space.id, userId: null }),
+      subject("Poll", { spaceId: space.id, userId: organizerId }),
     );
   const duplicateDialog = useDialog();
   // The actions refresh the server rendered list and status counts.
@@ -183,7 +186,7 @@ function PollRowActions({
           {canAssign ? (
             <DropdownMenuItem onClick={() => assignDialog.trigger()}>
               <UserPlusIcon />
-              <Trans i18nKey="assign" defaults="Assign" />
+              <AssignLabel isAssigned={organizerId !== null} />
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuItem
@@ -271,6 +274,8 @@ function PollRowActions({
         <AssignPollDialog
           pollId={id}
           members={members}
+          currentUserId={organizerId}
+          isScheduled={status === "scheduled"}
           // It can leave the list, and must not stay selected out of sight
           onAssigned={() => forget(id)}
           {...assignDialog.dialogProps}
@@ -377,7 +382,7 @@ const columns = [
         id={row.original.id}
         title={row.original.title}
         status={row.original.status}
-        isUnassigned={row.original.user === null}
+        organizerId={row.original.user?.id ?? null}
       />
     ),
   }),

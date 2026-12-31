@@ -1,5 +1,6 @@
 "use client";
 
+import { subject } from "@casl/ability";
 import { posthog } from "@rallly/posthog/client";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
@@ -18,12 +19,14 @@ import {
   PencilIcon,
   PlayIcon,
   TrashIcon,
+  UserPlusIcon,
 } from "lucide-react";
 import { Link } from "@/components/link";
 import { showPayWall, useIsFree } from "@/features/billing/client";
 import { ProBadge } from "@/features/billing/components/pro-badge";
 import { reopenPollAction } from "@/features/poll/actions";
 import { usePoll } from "@/features/poll/client";
+import { AssignPollDialog } from "@/features/poll/components/assign-poll-dialog";
 import { ClosePollDialog } from "@/features/poll/components/close-poll-dialog";
 import { DeletePollDialog } from "@/features/poll/components/delete-poll-dialog";
 import { DuplicateDialog } from "@/features/poll/components/duplicate-dialog";
@@ -34,11 +37,20 @@ import {
   showOpenPollLimit,
 } from "@/features/poll/limit/client";
 import { pollEventProperties } from "@/features/poll/utils";
+import { useSpace } from "@/features/space/client";
+import { useAssignees } from "@/features/space/member/client";
+import { AssignLabel } from "@/features/space/member/components/assign-member-dialog";
+import type { Assignee } from "@/features/space/member/types";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
 /** The poll admin header's overflow menu. Reads the poll from the poll context. */
-export function PollAdminMenu() {
+export function PollAdminMenu({
+  members,
+}: {
+  /** Who can take over the poll. Empty when it is outside the active space. */
+  members: Assignee[];
+}) {
   const poll = usePoll();
   const { t } = useTranslation();
   const isFree = useIsFree();
@@ -46,6 +58,16 @@ export function PollAdminMenu() {
   const deleteDialog = useDialog();
   const closeDialog = useDialog();
   const reopenScheduledDialog = useDialog();
+  const assignDialog = useDialog();
+  const { getMemberAbility } = useSpace();
+  const organizerId = poll.user?.id ?? null;
+  const assignees = useAssignees({ members, currentUserId: organizerId });
+  const canAssign =
+    assignees.length > 0 &&
+    getMemberAbility().can(
+      "assign",
+      subject("Poll", { spaceId: poll.spaceId, userId: organizerId }),
+    );
   // These pages are server rendered; the action refreshes them, so a
   // status change shows.
   const reopenPoll = useSafeAction(reopenPollAction, {
@@ -113,6 +135,12 @@ export function PollAdminMenu() {
               <DropdownMenuSeparator />
             </>
           )}
+          {canAssign ? (
+            <DropdownMenuItem onClick={() => assignDialog.trigger()}>
+              <UserPlusIcon />
+              <AssignLabel isAssigned={organizerId !== null} />
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
             onClick={() => {
               if (isFree) {
@@ -159,6 +187,16 @@ export function PollAdminMenu() {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {canAssign ? (
+        <AssignPollDialog
+          pollId={poll.id}
+          members={members}
+          currentUserId={organizerId}
+          isScheduled={poll.status === "scheduled"}
+          redirectTo="/polls"
+          {...assignDialog.dialogProps}
+        />
+      ) : null}
       <DuplicateDialog
         pollId={poll.id}
         pollTitle={poll.title}

@@ -11,6 +11,9 @@ export type MemberDTO = {
   isOwner: boolean;
 };
 
+/** A member someone can assign a poll, event or event type to. */
+export type Assignee = Pick<MemberDTO, "userId" | "name" | "image" | "isOwner">;
+
 export type MemberInviteDTO = {
   id: string;
   email: string;

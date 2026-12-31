@@ -18,9 +18,9 @@ export class EventTypeNotFoundError extends Data.TaggedError(
   "EventTypeNotFoundError",
 ) {}
 
-/** The event type has a host, or is not in the space. */
-export class EventTypeNotUnassignedError extends Data.TaggedError(
-  "EventTypeNotUnassignedError",
+/** The event type has another host by now, or is not in the space. */
+export class EventTypeHostChangedError extends Data.TaggedError(
+  "EventTypeHostChangedError",
 ) {}
 
 export const createEventType = Effect.fn("eventTypes.createEventType")(
@@ -111,18 +111,21 @@ export const softDeleteEventType = Effect.fn("eventTypes.softDeleteEventType")(
 );
 
 /**
- * Makes a member the host of an event type nobody is assigned to. Fails with
- * `EventTypeNotUnassignedError` when someone else was faster, and with
- * `NotSpaceMemberError` when the member can't take it.
+ * Makes a member the host of an event type, whether or not it has one now.
+ * Fails with `EventTypeHostChangedError` when it is no longer `fromUserId`'s,
+ * and with `NotSpaceMemberError` when the member can't take it.
  */
 export const assignEventType = Effect.fn("eventTypes.assignEventType")(
   function* ({
     spaceId,
     id,
+    fromUserId,
     toUserId,
   }: {
     spaceId: AuthorizedSpaceId;
     id: string;
+    /** Null for an event type nobody is assigned to. */
+    fromUserId: string | null;
     toUserId: string;
   }) {
     yield* transaction(
@@ -130,12 +133,12 @@ export const assignEventType = Effect.fn("eventTypes.assignEventType")(
         yield* lockAssignee({ spaceId, userId: toUserId });
         const { count } = yield* txQuery((tx) =>
           tx.eventType.updateMany({
-            where: { id, spaceId, hostId: null, deleted: false },
+            where: { id, spaceId, hostId: fromUserId, deleted: false },
             data: { hostId: toUserId },
           }),
         );
         if (count === 0) {
-          return yield* new EventTypeNotUnassignedError();
+          return yield* new EventTypeHostChangedError();
         }
       }),
     );

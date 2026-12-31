@@ -53,45 +53,57 @@ describe("defineAbilityForMember", () => {
       expect(ability.can("update", subject("SpaceMember", self))).toBe(false);
     });
 
-    it("can assign a poll of the space only while nobody is", () => {
-      const poll = { spaceId: SPACE_ID, userId: null };
-      expect(ability.can("assign", subject("Poll", { ...poll }))).toBe(true);
-      expect(
-        ability.can("assign", subject("Poll", { ...poll, userId: MEMBER_ID })),
-      ).toBe(false);
-      expect(
-        ability.can("assign", subject("Poll", { ...poll, spaceId: "space-2" })),
-      ).toBe(false);
-    });
+    // Only content they can open: their own, and what nobody is assigned to
+    describe.each([
+      { shared: false, others: false },
+      { shared: true, others: true },
+    ])("with shared: $shared", ({ shared, others }) => {
+      const admin = defineAbilityForMember({
+        user: { id: ADMIN_ID },
+        space: { id: SPACE_ID, ownerId: OWNER_ID, role: "admin", shared },
+      });
 
-    it("can assign an event type of the space only while nobody is", () => {
-      expect(
-        ability.can(
-          "assign",
-          subject("EventType", { spaceId: SPACE_ID, hostId: null }),
-        ),
-      ).toBe(true);
-      expect(
-        ability.can(
-          "assign",
-          subject("EventType", { spaceId: SPACE_ID, hostId: MEMBER_ID }),
-        ),
-      ).toBe(false);
-    });
+      it.each([
+        { ownerId: null, allowed: true },
+        { ownerId: ADMIN_ID, allowed: true },
+        { ownerId: MEMBER_ID, allowed: others },
+      ])("assigning content of $ownerId is $allowed", ({
+        ownerId,
+        allowed,
+      }) => {
+        for (const [spaceId, expected] of [
+          [SPACE_ID, allowed],
+          ["space-2", false],
+        ] as const) {
+          const content = { spaceId, userId: ownerId };
+          expect(admin.can("assign", subject("Poll", { ...content }))).toBe(
+            expected,
+          );
+          expect(
+            admin.can("assign", subject("ScheduledEvent", { ...content })),
+          ).toBe(expected);
+          expect(
+            admin.can(
+              "assign",
+              subject("EventType", { spaceId, hostId: ownerId }),
+            ),
+          ).toBe(expected);
+        }
+      });
 
-    it("can assign or cancel an event of the space only while nobody is assigned", () => {
-      for (const action of ["assign", "cancel"] as const) {
-        const event = { spaceId: SPACE_ID, userId: null };
-        expect(ability.can(action, subject("ScheduledEvent", event))).toBe(
-          true,
-        );
-        expect(
-          ability.can(
-            action,
-            subject("ScheduledEvent", { spaceId: SPACE_ID, userId: MEMBER_ID }),
-          ),
-        ).toBe(false);
-      }
+      it("can cancel someone's event only while nobody is assigned", () => {
+        for (const [userId, expected] of [
+          [null, true],
+          [MEMBER_ID, false],
+        ] as const) {
+          expect(
+            admin.can(
+              "cancel",
+              subject("ScheduledEvent", { spaceId: SPACE_ID, userId }),
+            ),
+          ).toBe(expected);
+        }
+      });
     });
 
     it("cannot act on members of another space", () => {
@@ -167,16 +179,20 @@ describe("defineAbilityForMember", () => {
     });
   });
 
-  it("does not let a member assign a poll", () => {
+  it("does not let a member assign a poll, not even their own", () => {
     const ability = defineAbilityForMember({
       user: { id: MEMBER_ID },
-      space: { id: SPACE_ID, ownerId: OWNER_ID, role: "member" },
+      space: {
+        id: SPACE_ID,
+        ownerId: OWNER_ID,
+        role: "member",
+        shared: true,
+      },
     });
-    expect(
-      ability.can(
-        "assign",
-        subject("Poll", { spaceId: SPACE_ID, userId: null }),
-      ),
-    ).toBe(false);
+    for (const userId of [null, MEMBER_ID]) {
+      expect(
+        ability.can("assign", subject("Poll", { spaceId: SPACE_ID, userId })),
+      ).toBe(false);
+    }
   });
 });
