@@ -200,7 +200,7 @@ export const sendScheduledEventInviteEmail = Effect.fn(
     catch: failWith("Failed to load the invite"),
   });
   const event = invite?.scheduledEvent;
-  const poll = event?.polls[0];
+  const poll = event?.poll;
   const host = poll?.user ?? event?.space.owner;
   if (!invite || !event || !poll || !host) {
     return yield* new QueuedEmailSkipped({ reason: "Invite no longer exists" });

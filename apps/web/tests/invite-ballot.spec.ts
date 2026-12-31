@@ -915,7 +915,7 @@ test.describe("invite ballot", () => {
         userId: host.id,
         spaceId: space.id,
         status: "scheduled",
-        scheduledEventId: eventId,
+        events: { connect: { id: eventId } },
       },
     });
 
@@ -1071,7 +1071,7 @@ test.describe("invite ballot", () => {
     });
     await prisma.poll.update({
       where: { id: "ballot-spec-comment-scheduled" },
-      data: { status: "scheduled", scheduledEventId: eventId },
+      data: { status: "scheduled", events: { connect: { id: eventId } } },
     });
     await seedComment({
       pollId: "ballot-spec-comment-scheduled",

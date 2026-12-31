@@ -120,7 +120,7 @@ test.describe("Unassigned events", () => {
         userId: null,
         kind: "time",
         status: "scheduled",
-        scheduledEventId: unassigned.id,
+        events: { connect: { id: unassigned.id } },
       },
     });
 
@@ -144,11 +144,11 @@ test.describe("Unassigned events", () => {
 
     const event = await prisma.scheduledEvent.findUniqueOrThrow({
       where: { id: unassigned.id },
-      select: { userId: true, polls: { select: { userId: true } } },
+      select: { userId: true, poll: { select: { userId: true } } },
     });
     expect(event).toEqual({
       userId: member.id,
-      polls: [{ userId: member.id }],
+      poll: { userId: member.id },
     });
     const activity = await prisma.pollActivity.findFirstOrThrow({
       where: { pollId: poll.id, type: "poll_organizer_changed" },

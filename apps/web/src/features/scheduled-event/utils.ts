@@ -126,6 +126,16 @@ export function activeScheduledEventWhere(args: {
   } satisfies Prisma.ScheduledEventWhereInput;
 }
 
+/**
+ * The one event a poll shows as its own: the latest that isn't canceled. A
+ * poll keeps the events that were canceled when it was reopened.
+ */
+export const currentPollEvent = {
+  where: { status: { not: "canceled" } },
+  orderBy: { createdAt: "desc" },
+  take: 1,
+} satisfies Prisma.Poll$eventsArgs;
+
 export type EventPhase = "canceled" | "ended" | "inProgress" | "upcoming";
 
 /**

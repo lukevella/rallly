@@ -196,7 +196,7 @@ test.describe("free organizer", () => {
         userId,
         spaceId,
         status: "scheduled",
-        scheduledEventId: event.id,
+        events: { connect: { id: event.id } },
       },
     });
 
@@ -204,7 +204,7 @@ test.describe("free organizer", () => {
     // A refused reopen leaves the booking alone: the event is not canceled.
     expect(
       await prisma.poll.findUniqueOrThrow({ where: { id: scheduledId } }),
-    ).toMatchObject({ status: "scheduled", scheduledEventId: event.id });
+    ).toMatchObject({ status: "scheduled" });
     expect(
       await prisma.scheduledEvent.findUniqueOrThrow({
         where: { id: event.id },

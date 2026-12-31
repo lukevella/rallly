@@ -20,6 +20,7 @@ import {
   getResultsVisibility,
   resolveHideParticipants,
 } from "@/features/poll/utils";
+import { currentPollEvent } from "@/features/scheduled-event/utils";
 import { effectiveSpaceMemberWhere } from "@/features/space/member/utils";
 import type {
   AuthorizedSpaceId,
@@ -864,7 +865,8 @@ export async function getPollWithAvailability({
           owner: { select: { banned: true } },
         },
       },
-      scheduledEvent: {
+      events: {
+        ...currentPollEvent,
         select: {
           id: true,
           start: true,
@@ -919,7 +921,7 @@ export async function getPollWithAvailability({
     : false;
 
   const {
-    scheduledEvent,
+    events: [event],
     deleted: _deleted,
     recoveryEmail: _recoveryEmail,
     user,
@@ -937,12 +939,9 @@ export async function getPollWithAvailability({
 
   // The minted meeting is already public through the event's calendar
   // links, which this page offers to anyone holding the poll link.
-  const eventConferencing =
-    scheduledEvent && scheduledEvent.status !== "canceled"
-      ? parseConferencing(scheduledEvent.conferencing, {
-          scheduledEventId: scheduledEvent.id,
-        })
-      : null;
+  const eventConferencing = event
+    ? parseConferencing(event.conferencing, { scheduledEventId: event.id })
+    : null;
 
   const details = {
     ...pollFields,
@@ -966,18 +965,16 @@ export async function getPollWithAvailability({
           }),
         }
       : null,
-    event: scheduledEvent
+    event: event
       ? {
-          id: scheduledEvent.id,
-          start: scheduledEvent.start,
-          duration: scheduledEvent.allDay
+          id: event.id,
+          start: event.start,
+          duration: event.allDay
             ? 0
             : Math.round(
-                (scheduledEvent.end.getTime() -
-                  scheduledEvent.start.getTime()) /
-                  60_000,
+                (event.end.getTime() - event.start.getTime()) / 60_000,
               ),
-          status: scheduledEvent.status,
+          status: event.status,
           conferencingUri: eventConferencing
             ? getConferencingUri(eventConferencing)
             : null,

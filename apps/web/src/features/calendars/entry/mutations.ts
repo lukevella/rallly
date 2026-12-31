@@ -124,7 +124,7 @@ export const createCalendarEntry = Effect.fn(
     return { status: "none" };
   }
   const { scheduledEvent: event } = entry;
-  const poll = event.polls[0];
+  const { poll } = event;
   const calendarEvents = yield* CalendarEvents;
   const allowsCreation = yield* AllowCalendarEventCreation;
   // Any request without an answer may have created the event, whatever a
@@ -138,7 +138,7 @@ export const createCalendarEntry = Effect.fn(
       : event.invites;
 
   // Handed to another member since the booking, whose calendar this isn't.
-  const hasNewOwner = poll !== undefined && poll.userId !== entry.userId;
+  const hasNewOwner = poll !== null && poll.userId !== entry.userId;
 
   const outcome = yield* Effect.gen(function* () {
     if (
