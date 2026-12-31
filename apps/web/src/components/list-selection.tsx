@@ -143,7 +143,11 @@ export function ListSelectionArea({
   );
 }
 
-/** A row's checkbox. Sits above a link that covers the whole row. */
+/**
+ * A `DataListRow`'s checkbox. Sits above a link that covers the whole row.
+ * Hidden until the row is hovered, unless it is ticked or has keyboard focus.
+ * Always shown on devices with a touch screen, where a tap has no hover.
+ */
 export function ListSelectionCheckbox({
   id,
   label,
@@ -158,7 +162,7 @@ export function ListSelectionCheckbox({
       aria-label={label}
       checked={isSelected(id)}
       onCheckedChange={(checked) => toggle(id, checked)}
-      className="relative z-10 after:absolute after:-inset-3"
+      className="relative z-10 any-pointer-coarse:opacity-100 opacity-0 after:absolute after:-inset-3 focus-visible:opacity-100 group-hover/data-list-row:opacity-100 data-checked:opacity-100"
     />
   );
 }

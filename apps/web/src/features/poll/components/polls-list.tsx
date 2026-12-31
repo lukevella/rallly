@@ -394,7 +394,7 @@ export function PollsListSkeleton() {
       {skeletonTitleWidths.map((width) => (
         <DataListRow key={width} className="hover:bg-transparent">
           <DataListCell>
-            <Skeleton className="size-4 rounded-[4px]" />
+            <Skeleton className="any-pointer-coarse:visible invisible size-4 rounded-[4px]" />
           </DataListCell>
           <DataListCell>
             <Skeleton className={cn("h-4 max-w-full", width)} />
