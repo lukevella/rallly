@@ -61,32 +61,30 @@ Open the menu next to the member and select **Make admin** or **Make member**. T
 ## Remove a member
 
 1. Open the menu next to the member and select **Remove member**.
-2. Choose what happens to their content, then confirm.
+2. If they created anything, choose what happens to it, then confirm.
 
 The member loses access to the space immediately, and their seat becomes free.
 
 ### What happens to their content
 
-If the member created anything in the space, the dialog lists it in two groups:
+Their upcoming events are always canceled, and the attendees are notified. To keep an event, [reassign it](#reassign-a-poll-or-event) before you remove the member.
 
-- **Active**: open polls, upcoming events, contacts and contact groups
+If the member created anything else in the space, the dialog lists it in two groups:
+
+- **Active**: open polls, contacts and contact groups
 - **Finished**: closed polls and past or canceled events
 
 Contacts and contact groups are only listed while [collaboration](/spaces/collaboration) is off. While it is on, they belong to the space and stay in it.
 
-You then choose one outcome for all of it:
+You then choose one outcome for everything listed:
 
-- **Reassign**: everything moves to another member, active and finished alike. They become its organizer: they get its notifications, can manage it, and appear as the organizer in calendar invites. Each reassigned poll records the change in its activity. If the recipient already has a contact with the same email address, theirs is kept.
-- **Leave unassigned**: polls and events stay in the space as [unassigned](#unassigned-polls-and-events), so an admin can assign them later. Contacts and contact groups are deleted.
-- **Delete**: polls, contacts and contact groups are deleted. Upcoming events are canceled and their attendees get a cancellation email; past events are deleted without notifying anyone.
+- **Reassign**: everything moves to another member, active and finished alike. They become its organizer: they get its notifications and can manage it. Each reassigned poll records the change in its activity. If the recipient already has a contact with the same email address, theirs is kept.
+- **Leave unassigned**: polls and past events stay in the space as [unassigned](#unassigned-polls-and-events), so an admin can assign them later. Contacts and contact groups are deleted.
+- **Delete**: polls, past events, contacts and contact groups are deleted without notifying anyone.
 
 Reassign is selected by default when the member has anything active, with you as the recipient; you can pick any other current member instead. When nothing is active, delete is selected by default.
 
-<Warning>
-Video call links on upcoming events were created on the removed member's account. After reassigning, those links may stop working, so check them and share new ones with attendees if needed.
-</Warning>
-
-A member who created nothing in the space is removed with a simple confirmation.
+A member who has nothing to choose about is removed with a simple confirmation.
 
 ## Leave a space
 
@@ -94,19 +92,23 @@ A member who created nothing in the space is removed with a simple confirmation.
 2. Open the menu next to the space and select **Leave space**.
 3. Type the name of the space, then confirm.
 
-The polls and events assigned to you stay in the space as [unassigned](#unassigned-polls-and-events). They don't come back to you if you rejoin. While [collaboration](/spaces/collaboration) is off, your contacts and contact groups are deleted. While it is on, they stay in the space.
+Your upcoming events are canceled, and the attendees are notified. Your polls and past events stay in the space as [unassigned](#unassigned-polls-and-events). They don't come back to you if you rejoin. While [collaboration](/spaces/collaboration) is off, your contacts and contact groups are deleted. While it is on, they stay in the space.
 
 The owner can't leave their own space. Nobody can leave the only space they belong to: create or join another one first.
 
 ### Delete your account
 
-Deleting your account deletes the spaces you own and everything in them, including the polls and events of other members. In spaces owned by someone else, the same happens as when you leave: the polls and events assigned to you stay as unassigned.
+Deleting your account deletes the spaces you own and everything in them, including the polls and events of other members. In spaces owned by someone else, your polls stay as [unassigned](#unassigned-polls-and-events). Your events are deleted, past and upcoming.
+
+<Warning>
+Nobody is notified when your events are deleted with your account. To tell the attendees of an upcoming event, [cancel it](/events/manage) first.
+</Warning>
 
 ## Unassigned polls and events
 
-When a member leaves or deletes their account, the polls and events assigned to them become unassigned. The same happens when an admin removes a member and leaves their content unassigned. Participants can still use them. An event shows the space owner as its host. A poll shows no organizer.
+When a member leaves, their polls and past events become unassigned. The same happens when an admin removes a member and leaves their content unassigned. When a member deletes their account, only their polls do. Participants can still use them. An event shows the space owner as its host. A poll shows no organizer.
 
-The owner gets an email about them. Admins and the owner can find the polls on the **Polls** page and the events on **Home**: open the member filter and select **Unassigned**. Change the status filter to see closed polls and past events. From there, assign each one to a member, delete the poll or cancel the event. A poll has to be assigned before you can book a date.
+The owner gets an email when polls become unassigned. Admins and the owner can find the polls on the **Polls** page and the events on **Home**: open the member filter and select **Unassigned**. Change the status filter to see closed polls and past events. From there, assign each one to a member, delete the poll or cancel the event. A poll has to be assigned before you can book a date.
 
 ## Reassign a poll or event
 

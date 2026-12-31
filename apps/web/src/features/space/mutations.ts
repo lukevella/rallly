@@ -16,6 +16,7 @@ import { scheduledEventTag } from "@/features/scheduled-event/constants";
 import {
   NotSpaceMemberError,
   queueContentUnassignedEmails,
+  sendMemberEventsCanceledEmails,
   unassignMemberContent,
 } from "@/features/space/member/mutations";
 import { createSpaceDTO } from "@/features/space/utils";
@@ -287,9 +288,12 @@ export const deleteSpace = Effect.fn("space.deleteSpace")(function* ({
 export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
   userId,
   spaceId,
+  timeZone,
 }: {
   userId: string;
   spaceId: string;
+  /** Decides which of their all-day events are still ahead. */
+  timeZone: string;
 }) {
   const space = yield* query((db) =>
     db.space.findUnique({
@@ -309,7 +313,7 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
   const member = yield* query((db) =>
     db.spaceMember.findFirst({
       where: { spaceId, userId },
-      select: { id: true },
+      select: { id: true, user: { select: { name: true, email: true } } },
     }),
   );
 
@@ -331,13 +335,18 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
 
   const now = new Date(yield* Clock.currentTimeMillis);
 
-  const unassigned = yield* transaction(
+  const { contentIds, canceledEventIds } = yield* transaction(
     Effect.gen(function* () {
       yield* lockSpaceContacts({ spaceId });
       yield* txQuery((tx) =>
         tx.spaceMember.delete({ where: { id: member.id } }),
       );
-      const contentIds = yield* unassignMemberContent({ spaceId, userId });
+      const unassigned = yield* unassignMemberContent({
+        spaceId,
+        userId,
+        now,
+        timeZone,
+      });
       yield* deleteMemberContacts({ spaceId, userId });
       yield* txQuery((tx) =>
         tx.spaceMember.update({
@@ -345,19 +354,27 @@ export const leaveSpace = Effect.fn("space.leaveSpace")(function* ({
           data: { lastSelectedAt: now },
         }),
       );
-      return contentIds;
+      return unassigned;
     }),
   );
 
+  yield* sendMemberEventsCanceledEmails({
+    eventIds: canceledEventIds,
+    host: member.user,
+  });
+
   yield* Effect.sync(() => {
-    for (const eventId of unassigned.eventIds) {
+    for (const eventId of contentIds.eventIds) {
       updateTag(scheduledEventTag(eventId));
     }
     // The only record of whose content it was.
-    logger.info({ spaceId, userId, ...unassigned }, "Member left space");
+    logger.info(
+      { spaceId, userId, ...contentIds, canceledEventIds },
+      "Member left space",
+    );
   });
 
-  if (unassigned.pollIds.length + unassigned.eventIds.length > 0) {
+  if (contentIds.pollIds.length > 0) {
     yield* queueContentUnassignedEmails({
       spaceIds: [spaceId],
       actorId: userId,

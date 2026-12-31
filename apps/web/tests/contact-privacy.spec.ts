@@ -125,7 +125,7 @@ async function add(
 }
 
 const leave = ({ spaceId, userId }: ContactMember) =>
-  run(leaveSpace({ userId, spaceId }));
+  run(leaveSpace({ userId, spaceId, timeZone: "UTC" }));
 
 const poll = (member: ContactMember) =>
   createPoll({
