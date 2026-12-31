@@ -108,7 +108,7 @@ https://<YOUR_DOMAIN>/api/integrations/zoom/deauthorize
 
 ## Microsoft Teams
 
-Microsoft Teams uses the same Microsoft Entra ID registration as Microsoft sign in, with an extra redirect URI and Graph permissions. Setting the Microsoft variables for sign in does not turn on Teams: finish the steps below, then add `microsoft-teams` to `CONFERENCING_PROVIDERS`. To use the registration for Teams only, set `MICROSOFT_LOGIN_ENABLED=false` so the Microsoft sign in button is hidden.
+Microsoft Teams uses the same Microsoft Entra ID registration as Microsoft sign in and Outlook Calendar, with an extra redirect URI and Graph permissions. Setting the Microsoft variables for sign in does not turn on Teams: finish the steps below, then add `microsoft-teams` to `CONFERENCING_PROVIDERS`. To use the registration without Microsoft sign in, set `MICROSOFT_LOGIN_ENABLED=false` so the sign in button is hidden.
 
 <Accordion title="Setup">
 1. Register an application in the [Microsoft Entra admin center](https://entra.microsoft.com/), or open your existing one. See [Single Sign-On](/self-hosting/single-sign-on#microsoft) for sign in.
@@ -127,7 +127,7 @@ Administrators of other organizations can approve the app for their whole organi
 </Accordion>
 
 <ParamField path="MICROSOFT_CLIENT_ID">
-  The client ID of your Microsoft registration. Shared with Microsoft sign in.
+  The client ID of your Microsoft registration. Shared with Microsoft sign in and Outlook Calendar.
 </ParamField>
 
 <ParamField path="MICROSOFT_CLIENT_SECRET">
