@@ -207,6 +207,12 @@ describe("WeekCalendar clock", () => {
     expect(within(day).getByRole("button", { name: /^Conflict, 10:00/ })).toBe(
       icons[0].closest("button"),
     );
+    const colors = [
+      ...day.querySelectorAll<HTMLElement>(
+        '[data-slot="event-calendar-event"]',
+      ),
+    ].map((block) => block.style.getPropertyValue("--ec-event-color"));
+    expect(colors).toEqual(["var(--color-amber-500)", "var(--color-primary)"]);
   });
 
   it("shows the organizer's events and still lets their times be picked", () => {

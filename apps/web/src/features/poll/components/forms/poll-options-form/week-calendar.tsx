@@ -77,9 +77,10 @@ const VIEW_COMPONENTS = { week: WeekView, day: DayView };
 
 const CLASS_NAMES = {
   // An outline on all sides reads as a time that was picked. A filled block
-  // would look like a booking, and like the organizer's own events.
+  // would look like a booking, and like the organizer's own events. The color
+  // is the primary one unless the event has its own.
   event:
-    "not-data-static:bg-[color-mix(in_oklab,var(--color-primary)_8%,var(--color-card))] not-data-static:text-primary not-data-static:inset-ring not-data-static:inset-ring-primary not-data-static:hover:bg-[color-mix(in_oklab,var(--color-primary)_16%,var(--color-card))] dark:not-data-static:bg-[color-mix(in_oklab,var(--color-primary)_14%,var(--color-card))] dark:not-data-static:hover:bg-[color-mix(in_oklab,var(--color-primary)_24%,var(--color-card))]",
+    "not-data-static:bg-[color-mix(in_oklab,var(--ec-event-color)_8%,var(--color-card))] not-data-static:text-(--ec-event-color) not-data-static:inset-ring not-data-static:inset-ring-(--ec-event-color) not-data-static:hover:bg-[color-mix(in_oklab,var(--ec-event-color)_16%,var(--color-card))] dark:not-data-static:bg-[color-mix(in_oklab,var(--ec-event-color)_14%,var(--color-card))] dark:not-data-static:hover:bg-[color-mix(in_oklab,var(--ec-event-color)_24%,var(--color-card))]",
   timeGutterLabel: "text-xs tabular-nums",
   allDayLabel: "text-xs",
 };
@@ -248,7 +249,8 @@ const WeekCalendar: React.FunctionComponent<
           hasConflict(event)
             ? {
                 ...event,
-                // Names the block, which only shows an icon for it.
+                color: "var(--color-amber-500)",
+                // Names the block, which only shows a color and an icon for it.
                 title: t("weekCalendarConflict", { defaultValue: "Conflict" }),
               }
             : event,
@@ -532,7 +534,13 @@ const WeekCalendar: React.FunctionComponent<
             // The icon sits beside the time where there is no room below it.
             const isTight = conflict && minutes < 45;
             return (
-              <div className="min-w-0 font-medium text-xs leading-4">
+              <div
+                className={cn(
+                  "min-w-0 font-medium text-xs leading-4",
+                  // The outline's amber is too light to read as text.
+                  conflict && "text-amber-700 dark:text-amber-400",
+                )}
+              >
                 <span
                   className={
                     isTight ? "@min-[8rem]:hidden" : "@min-[5rem]:hidden"
