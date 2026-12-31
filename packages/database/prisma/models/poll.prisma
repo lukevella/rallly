@@ -67,10 +67,6 @@ model Poll {
   deleted                 Boolean           @default(false)
   deletedAt               DateTime?         @map("deleted_at")
   eventId                 String?           @unique @map("event_id")
-  /// Superseded by `ScheduledEvent.pollId`. Ignored so that no query names the
-  /// column: the release that drops it migrates while this one still runs. The
-  /// trigger trg_link_scheduled_event_to_poll and its function go with it.
-  scheduledEventId        String?           @ignore @map("scheduled_event_id")
   hideParticipants        Boolean           @default(false) @map("hide_participants")
   /// Superseded by resultsVisibility and written alongside it until the code
   /// that reads only this column is gone. Always true unless results are
