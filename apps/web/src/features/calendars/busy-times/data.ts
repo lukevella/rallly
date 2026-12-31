@@ -32,7 +32,9 @@ const logger = createLogger("calendars/busy-times");
  * With `withEvents`, a time from a calendar Rallly may read events in says what
  * the user is busy with. The permission to create events allows it, and covers
  * the calendars the user owns. `needsEventAccess` says that connecting an
- * account again would add to these.
+ * account again would add to these. `unreadableConnectionIds` are the accounts
+ * the provider answered for, but not for every calendar: one may be gone, which
+ * a sync finds.
  */
 export async function getBusyTimes({
   userId,
@@ -53,10 +55,16 @@ export async function getBusyTimes({
   busyTimes: BusyTime[];
   problem: BusyTimesProblem | null;
   needsEventAccess: boolean;
+  unreadableConnectionIds: string[];
 }> {
   const access = getCalendarAccess(email);
   if (!access.calendars) {
-    return { busyTimes: [], problem: null, needsEventAccess: false };
+    return {
+      busyTimes: [],
+      problem: null,
+      needsEventAccess: false,
+      unreadableConnectionIds: [],
+    };
   }
   const wantsEvents = withEvents && access.calendarEvents;
 
@@ -64,6 +72,7 @@ export async function getBusyTimes({
   const connections = await prisma.calendarConnection.findMany({
     where: { userId, providerCalendars: { some: selected } },
     select: {
+      id: true,
       provider: true,
       credentialId: true,
       credential: { select: { scopes: true } },
@@ -79,6 +88,7 @@ export async function getBusyTimes({
   });
 
   const problems = new Set<BusyTimesProblem>();
+  const unreadableConnectionIds: string[] = [];
   let needsEventAccess = false;
   const busyTimes = await Promise.all(
     connections
@@ -89,7 +99,7 @@ export async function getBusyTimes({
         }
         return true;
       })
-      .map(({ provider, credentialId, providerCalendars }) => {
+      .map(({ id, provider, credentialId, providerCalendars }) => {
         const reportFailure = ({
           reason,
           details,
@@ -163,6 +173,7 @@ export async function getBusyTimes({
           result.requestErrors.forEach(reportFailure);
           if (result.calendarErrorReasons.length > 0) {
             problems.add("unavailable");
+            unreadableConnectionIds.push(id);
             // Often a calendar that is no longer shared with the user.
             logger.warn(
               { userId, provider, reasons: result.calendarErrorReasons },
@@ -212,5 +223,6 @@ export async function getBusyTimes({
         ? "unavailable"
         : null,
     needsEventAccess,
+    unreadableConnectionIds,
   };
 }

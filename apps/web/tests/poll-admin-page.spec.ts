@@ -19,16 +19,8 @@ const BOB = "poll-admin-page-bob@example.com";
 const YEAR = new Date().getFullYear() + 1;
 
 async function cleanup() {
-  const poll = await prisma.poll.findUnique({
-    where: { id: POLL_ID },
-    select: { scheduledEventId: true },
-  });
+  await prisma.scheduledEvent.deleteMany({ where: { pollId: POLL_ID } });
   await prisma.poll.deleteMany({ where: { id: POLL_ID } });
-  if (poll?.scheduledEventId) {
-    await prisma.scheduledEvent.deleteMany({
-      where: { id: poll.scheduledEventId },
-    });
-  }
   await prisma.user.deleteMany({ where: { email: HOST_EMAIL } });
 }
 
@@ -145,10 +137,10 @@ test.describe("poll admin page", () => {
 
     const scheduled = await prisma.poll.findUniqueOrThrow({
       where: { id: poll.id },
-      select: { status: true, scheduledEventId: true },
+      select: { status: true, events: { select: { id: true } } },
     });
     expect(scheduled.status).toBe("scheduled");
-    expect(scheduled.scheduledEventId).not.toBeNull();
+    expect(scheduled.events).toHaveLength(1);
 
     const { messages } = await getMessages();
     expect(messages.some((m) => m.To.some((to) => to.Address === BOB))).toBe(
@@ -212,20 +204,16 @@ test.describe("poll admin page", () => {
       .click();
     await expect(dialog.getByText("Date scheduled")).toBeVisible();
 
-    const { scheduledEvent } = await prisma.poll.findUniqueOrThrow({
-      where: { id: poll.id },
+    const event = await prisma.scheduledEvent.findFirstOrThrow({
+      where: { pollId: poll.id },
       select: {
-        scheduledEvent: {
-          select: {
-            timeZone: true,
-            invites: { select: { inviteeTimeZone: true, token: true } },
-          },
-        },
+        timeZone: true,
+        invites: { select: { inviteeTimeZone: true, token: true } },
       },
     });
-    expect(scheduledEvent?.timeZone).toBe("America/St_Johns");
+    expect(event.timeZone).toBe("America/St_Johns");
     // Alice has no zone of her own, so her email falls back to the event's.
-    expect(scheduledEvent?.invites).toEqual([
+    expect(event.invites).toEqual([
       {
         inviteeTimeZone: "America/St_Johns",
         token: expect.stringMatching(/^[0-9A-Za-z]{32}$/),

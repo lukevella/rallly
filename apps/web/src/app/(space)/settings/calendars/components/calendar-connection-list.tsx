@@ -9,7 +9,6 @@ import {
   DropdownMenuTrigger,
 } from "@rallly/ui/dropdown-menu";
 import { toast } from "@rallly/ui/sonner";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@rallly/ui/tooltip";
 import { MoreVerticalIcon, RefreshCcwIcon, UnplugIcon } from "lucide-react";
 import { StackedList, StackedListItem } from "@/components/stacked-list";
 import {
@@ -70,38 +69,6 @@ function CalendarConnection({ connection }: { connection: Connection }) {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  aria-label={t("syncCalendar", {
-                    defaultValue: "Sync calendar",
-                  })}
-                  loading={syncCalendar.isPending}
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => {
-                    toast.promise(
-                      syncCalendar.executeOrThrow({ id: connection.id }),
-                      {
-                        loading: t("syncCalendarLoading", {
-                          defaultValue: "Syncing calendar…",
-                        }),
-                        success: t("syncCalendarSuccess", {
-                          defaultValue: "Calendar synced",
-                        }),
-                      },
-                    );
-                  }}
-                >
-                  <RefreshCcwIcon className="text-muted-foreground" />
-                </Button>
-              }
-            />
-            <TooltipContent>
-              <Trans i18nKey="syncCalendar" defaults="Sync calendar" />
-            </TooltipContent>
-          </Tooltip>
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -117,6 +84,28 @@ function CalendarConnection({ connection }: { connection: Connection }) {
               <MoreVerticalIcon className="text-muted-foreground" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                disabled={syncCalendar.isPending}
+                onClick={() => {
+                  toast.promise(
+                    syncCalendar.executeOrThrow({ id: connection.id }),
+                    {
+                      loading: t("refreshCalendarListLoading", {
+                        defaultValue: "Refreshing calendar list…",
+                      }),
+                      success: t("refreshCalendarListSuccess", {
+                        defaultValue: "Calendar list refreshed",
+                      }),
+                    },
+                  );
+                }}
+              >
+                <RefreshCcwIcon />
+                <Trans
+                  i18nKey="refreshCalendarList"
+                  defaults="Refresh calendar list"
+                />
+              </DropdownMenuItem>
               <DropdownMenuItem
                 variant="destructive"
                 disabled={disconnectCalendar.isPending}

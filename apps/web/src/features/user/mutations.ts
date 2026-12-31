@@ -104,9 +104,9 @@ export const unbanUser = Effect.fn("user.unbanUser")(function* ({
 });
 
 /**
- * Deletes the account and the spaces it owns with everything in them. What the
- * user created in other people's spaces stays there without an owner. Returns
- * the spaces with polls or events left like that.
+ * Deletes the account, the events it hosts and the spaces it owns with
+ * everything in them. The user's polls in other people's spaces stay there
+ * without an owner. Returns the spaces with polls left like that.
  */
 export const deleteUserRecord = Effect.fn("user.deleteUserRecord")(function* ({
   userId,
@@ -131,19 +131,12 @@ export const deleteUserRecord = Effect.fn("user.deleteUserRecord")(function* ({
     }),
   );
 
-  // Without this they would go with the account. Polls outside a space do, and
-  // the rest in the user's own spaces goes with those. Polls before events, as
-  // when a member leaves a space.
+  // Without this they would go with the account, as the user's events do,
+  // wherever they are. Nobody is told about those. Polls outside a space go
+  // too, and the rest in the user's own spaces goes with those.
   const polls = yield* txQuery((tx) =>
     tx.poll.updateManyAndReturn({
       where: { userId, spaceId: { not: null }, deleted: false },
-      data: { userId: null },
-      select: { spaceId: true },
-    }),
-  );
-  const events = yield* txQuery((tx) =>
-    tx.scheduledEvent.updateManyAndReturn({
-      where: { userId, deletedAt: null },
       data: { userId: null },
       select: { spaceId: true },
     }),
@@ -165,7 +158,7 @@ export const deleteUserRecord = Effect.fn("user.deleteUserRecord")(function* ({
 
   const ownSpaceIds = new Set(spaces.map(({ id }) => id));
   const spaceIds = new Set(
-    [...polls, ...events].flatMap(({ spaceId }) =>
+    polls.flatMap(({ spaceId }) =>
       spaceId && !ownSpaceIds.has(spaceId) ? [spaceId] : [],
     ),
   );
@@ -180,7 +173,7 @@ export const deleteUserRecord = Effect.fn("user.deleteUserRecord")(function* ({
 // rethrows it exactly as the Promise version threw it and the user row stays
 // for the caller to retry.
 //
-// Returns the spaces left with unassigned polls or events. The caller passes
+// Returns the spaces left with unassigned polls. The caller passes
 // them to `queueContentUnassignedEmails`: space imports this feature.
 export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
   function* ({ userId }: { userId: string }) {
@@ -204,8 +197,8 @@ export const hardDeleteUser = Effect.fn("user.hardDeleteUser")(
       });
     }
 
-    // Cascades cover the rest of what the user owns, such as polls outside a
-    // space and private contacts. Everything on other people's polls
+    // Cascades cover the rest of what the user owns, such as their events,
+    // polls outside a space and private contacts. Everything on other people's polls
     // and events (participants, votes, invites, activity log) is that record's
     // data, not the account's — deletion never mutates it, so finalized
     // outcomes, attendance, and activity history can't change when an account

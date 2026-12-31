@@ -192,7 +192,7 @@ async function PageContent({ params, searchParams }: PageProps) {
                 <VoteComments
                   pollId={poll.id}
                   comments={comments}
-                  canComment={!poll.event}
+                  canComment={poll.status !== "scheduled"}
                   signedInName={responder?.name}
                   defaultName={ballot.ownResponses[0]?.name}
                 />

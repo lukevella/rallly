@@ -15,9 +15,10 @@ import {
   upgradeSpaceToPro,
 } from "./test-utils";
 
-// Removing a member settles everything they created in the space: it is
-// reassigned to a current member, or deleted. Reassign is the default when
-// anything is active, delete when nothing is.
+// Removing a member cancels their upcoming events and settles the rest of what
+// they created in the space: it is reassigned to a current member, left
+// unassigned, or deleted. Reassign is the default when anything is active,
+// delete when nothing is.
 
 test.describe.configure({ mode: "serial" });
 
@@ -112,13 +113,11 @@ async function createEvent({
   spaceId,
   when,
   attendees = [],
-  conferencing,
 }: {
   userId: string;
   spaceId: string;
   when: "upcoming" | "past";
   attendees?: { name: string; email: string }[];
-  conferencing?: object;
 }) {
   const start =
     when === "upcoming"
@@ -134,7 +133,6 @@ async function createEvent({
       title: `Event ${id}`,
       start: start.toDate(),
       end: start.add(1, "hour").toDate(),
-      conferencing,
       invites: {
         create: attendees.map((attendee) => ({
           uid: randomUUID(),
@@ -193,6 +191,34 @@ async function toldAbout(userId: string) {
   return emails.map(({ subjectId }) => subjectId);
 }
 
+/** Each attendee is told once, by the member who hosted the event. */
+async function expectCanceledBy(
+  host: { name: string; email: string },
+  attendees: { email: string }[],
+) {
+  for (const attendee of attendees) {
+    const { email } = await captureOne(attendee.email);
+    const ics = (
+      await getAttachmentText(email.ID, email.Attachments[0].PartID)
+    ).replace(/\r?\n[ \t]/g, "");
+    expect(ics).toContain("METHOD:CANCEL");
+    expect(ics).toMatch(new RegExp(`ORGANIZER.*mailto:${host.email}`, "i"));
+    expect(ics).toContain(attendee.email);
+    // Each copy names its own recipient and nobody else.
+    for (const other of attendees) {
+      if (other.email !== attendee.email) {
+        expect(ics).not.toContain(other.email);
+      }
+    }
+    const { messages } = await getMessages();
+    expect(
+      messages.filter(({ To }) =>
+        To.some(({ Address }) => Address === attendee.email),
+      ),
+    ).toHaveLength(1);
+  }
+}
+
 async function isMember({
   spaceId,
   userId,
@@ -222,12 +248,16 @@ test.describe("Member removal", () => {
     });
     const ids = { userId: member.user.id, spaceId: owner.space.id };
 
+    const attendee = {
+      name: "Reassign Attendee",
+      email: emailFor("Reassign Attendee"),
+    };
     const openPoll = await createPoll(ids);
     const closedPoll = await createPoll({ ...ids, status: "closed" });
     const upcomingEvent = await createEvent({
       ...ids,
       when: "upcoming",
-      conferencing: { type: "custom", url: "https://meet.example.com/abc" },
+      attendees: [attendee],
     });
     const pastEvent = await createEvent({ ...ids, when: "past" });
     const { eventType, sheet } = await createBookingPage({
@@ -254,20 +284,20 @@ test.describe("Member removal", () => {
     });
 
     const page = await loginAs(browser, owner.email);
+    await deleteAllMessages();
     const dialog = await openRemoveDialog(page, member.email);
     await expect(dialog.getByText("1 open poll")).toBeVisible();
     await expect(dialog.getByText("1 contact", { exact: true })).toBeVisible();
     await expect(dialog.getByText("1 contact group")).toBeVisible();
-    await expect(dialog.getByText("1 upcoming event")).toBeVisible();
+    await expect(
+      dialog.getByText("1 upcoming event will be canceled"),
+    ).toBeVisible();
     await expect(dialog.getByText("1 closed poll")).toBeVisible();
     await expect(dialog.getByText("1 past event")).toBeVisible();
     await expect(dialog.getByRole("radio", { name: /Reassign/ })).toBeChecked();
     await expect(
       dialog.getByRole("combobox", { name: "Reassign to" }),
     ).toContainText(owner.user.name);
-    await expect(
-      dialog.getByText("Video call links created by Reassign Leaver"),
-    ).toBeVisible();
     await dialog.getByRole("button", { name: "Remove member" }).click();
     await expect(page.getByText("Member removed successfully")).toBeVisible();
 
@@ -284,11 +314,13 @@ test.describe("Member removal", () => {
     const events = await prisma.scheduledEvent.findMany({
       where: { id: { in: [upcomingEvent.id, pastEvent.id] } },
       select: { userId: true, status: true, deletedAt: true },
+      orderBy: { start: "asc" },
     });
     expect(events).toEqual([
       { userId: owner.user.id, status: "confirmed", deletedAt: null },
-      { userId: owner.user.id, status: "confirmed", deletedAt: null },
+      { userId: owner.user.id, status: "canceled", deletedAt: null },
     ]);
+    await expectCanceledBy(member.user, [attendee]);
     expect(
       (
         await prisma.eventType.findUniqueOrThrow({
@@ -386,7 +418,7 @@ test.describe("Member removal", () => {
   });
 
   for (const hasContact of [true, false]) {
-    test(`leaves polls and events unassigned ${hasContact ? "and deletes private contacts" : "without emailing anyone"}`, async ({
+    test(`leaves polls unassigned ${hasContact ? "and deletes private contacts" : "without emailing the owner"}`, async ({
       browser,
     }) => {
       const suffix = hasContact ? "Contact" : "Quiet";
@@ -446,16 +478,11 @@ test.describe("Member removal", () => {
           where: { id: event.id },
           select: { userId: true, status: true, deletedAt: true },
         }),
-      ).toEqual({ userId: null, status: "confirmed", deletedAt: null });
+      ).toEqual({ userId: null, status: "canceled", deletedAt: null });
       expect(
         await prisma.contact.count({ where: { spaceId: owner.space.id } }),
       ).toBe(0);
-      const { messages } = await getMessages();
-      expect(
-        messages.filter(({ To }) =>
-          To.some(({ Address }) => Address === attendee.email),
-        ),
-      ).toEqual([]);
+      await expectCanceledBy(member.user, [attendee]);
       // The owner did this, so they know.
       expect(await toldAbout(owner.user.id)).toEqual([]);
 
@@ -488,8 +515,9 @@ test.describe("Member removal", () => {
     await deleteAllMessages();
     const dialog = await openRemoveDialog(page, member.email);
     await expect(
-      dialog.getByText("No open polls or upcoming events"),
+      dialog.getByText("No open polls", { exact: true }),
     ).toBeVisible();
+    await expect(dialog.getByText("will be canceled")).toBeHidden();
     await expect(dialog.getByRole("radio", { name: /Delete/ })).toBeChecked();
     await dialog.getByRole("button", { name: "Remove member" }).click();
     await expect(page.getByText("Member removed successfully")).toBeVisible();
@@ -516,6 +544,46 @@ test.describe("Member removal", () => {
         ),
       ),
     ).toHaveLength(0);
+  });
+
+  test("only confirms when all there is are upcoming events", async ({
+    browser,
+  }) => {
+    const owner = await createOwner({ name: "Events Owner" });
+    const member = await createMember({
+      spaceId: owner.space.id,
+      name: "Events Leaver",
+    });
+    const ids = { userId: member.user.id, spaceId: owner.space.id };
+    const attendee = {
+      name: "Events Attendee",
+      email: emailFor("Events Attendee"),
+    };
+    const event = await createEvent({
+      ...ids,
+      when: "upcoming",
+      attendees: [attendee],
+    });
+
+    const page = await loginAs(browser, owner.email);
+    await deleteAllMessages();
+    await openRemoveDialog(page, member.email);
+    const dialog = page.getByRole("alertdialog");
+    await expect(
+      dialog.getByText("1 upcoming event will be canceled"),
+    ).toBeVisible();
+    await expect(dialog.getByRole("radio")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Confirm" }).click();
+    await expect(page.getByText("Member removed successfully")).toBeVisible();
+
+    expect(await isMember(ids)).toBe(false);
+    expect(
+      await prisma.scheduledEvent.findUnique({
+        where: { id: event.id },
+        select: { userId: true, status: true, deletedAt: true },
+      }),
+    ).toEqual({ userId: null, status: "canceled", deletedAt: null });
+    await expectCanceledBy(member.user, [attendee]);
   });
 
   test("deleting cancels upcoming events and emails each attendee", async ({
@@ -563,36 +631,12 @@ test.describe("Member removal", () => {
     expect(event.deletedAt).not.toBeNull();
     expect(event.sequence).toBe(1);
 
-    for (const attendee of attendees) {
-      await expect
-        .poll(async () => {
-          const { messages } = await getMessages();
-          return messages.filter((message) =>
-            message.To.some((to) => to.Address === attendee.email),
-          ).length;
-        })
-        .toBe(1);
-    }
-
-    // Each copy names its own recipient and nobody else.
-    for (const attendee of attendees) {
-      const { email } = await captureOne(attendee.email);
-      const ics = (
-        await getAttachmentText(email.ID, email.Attachments[0].PartID)
-      ).replace(/\r?\n[ \t]/g, "");
-      expect(ics).toContain("METHOD:CANCEL");
-      expect(ics).toContain(attendee.email);
-      for (const other of attendees) {
-        if (other.email !== attendee.email) {
-          expect(ics).not.toContain(other.email);
-        }
-      }
-    }
+    await expectCanceledBy(member.user, attendees);
   });
 });
 
 for (const shared of [true, false]) {
-  test(`leaving a space ${shared ? "with" : "without"} collaboration leaves the content unassigned`, async ({
+  test(`leaving a space ${shared ? "with" : "without"} collaboration cancels upcoming events and leaves the rest unassigned`, async ({
     browser,
     request,
   }) => {
@@ -647,7 +691,7 @@ for (const shared of [true, false]) {
     await page.getByRole("menuitem", { name: "Leave space" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText(
-      shared ? "Everything you created" : "for an admin to assign",
+      shared ? "Everything else you created" : "for an admin to assign",
     );
     await dialog.getByRole("textbox").fill(owner.space.name);
     await dialog.getByRole("button", { name: "Leave space" }).click();
@@ -665,13 +709,16 @@ for (const shared of [true, false]) {
       { id: owned.id, userId: owner.user.id, deleted: false },
       { id: elsewhere.id, userId: member.user.id, deleted: false },
     ]);
-    for (const { id } of [upcoming, past]) {
+    for (const { id, status } of [
+      { id: upcoming.id, status: "canceled" },
+      { id: past.id, status: "confirmed" },
+    ]) {
       expect(
         await prisma.scheduledEvent.findUnique({
           where: { id },
           select: { userId: true, status: true, deletedAt: true },
         }),
-      ).toEqual({ userId: null, status: "confirmed", deletedAt: null });
+      ).toEqual({ userId: null, status, deletedAt: null });
     }
     expect(
       await prisma.eventType.findUnique({
@@ -685,12 +732,7 @@ for (const shared of [true, false]) {
         select: { hostId: true, deleted: true },
       }),
     ).toEqual({ hostId: null, deleted: false });
-    // Nothing changed for the attendees.
-    expect(
-      (await getMessages()).messages.filter(({ To }) =>
-        To.some(({ Address }) => Address === attendee.email),
-      ),
-    ).toEqual([]);
+    await expectCanceledBy(member.user, [attendee]);
 
     expect(await toldAbout(owner.user.id)).toEqual([owner.space.id]);
     const response = await request.get(
@@ -701,10 +743,7 @@ for (const shared of [true, false]) {
     );
     expect(response.ok()).toBe(true);
     const { email } = await captureOne(owner.email);
-    expect(email.Subject).toBe(
-      `Unassigned polls and events in ${owner.space.name}`,
-    );
-    expect(email.HTML).toContain("/?member=unassigned");
+    expect(email.Subject).toBe(`Unassigned polls in ${owner.space.name}`);
     expect(email.HTML).not.toContain(member.user.name);
     const link = email.HTML.match(/href="([^"]*\/polls\?member=unassigned)"/);
 

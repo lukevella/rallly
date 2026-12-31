@@ -7,7 +7,13 @@ import type { MemberRole } from "@/features/space/schema";
 
 export type MemberAbilityContext = {
   user: { id: string };
-  space: { id: string; ownerId: string; role: MemberRole };
+  space: {
+    id: string;
+    ownerId: string;
+    role: MemberRole;
+    /** Whether members work together. Without it, they only see their own. */
+    shared?: boolean;
+  };
 };
 
 type Action =
@@ -103,13 +109,22 @@ function defineSpaceAdminRules(
   can("read", "Subscription", {
     spaceId: ctx.space.id,
   });
-  // Nobody else can act on content without an owner
-  can("assign", "Poll", { spaceId: ctx.space.id, userId: null });
-  can("assign", "EventType", { spaceId: ctx.space.id, hostId: null });
-  can(["assign", "cancel"], "ScheduledEvent", {
-    spaceId: ctx.space.id,
-    userId: null,
-  });
+  if (ctx.space.shared) {
+    can("assign", ["Poll", "EventType", "ScheduledEvent"], {
+      spaceId: ctx.space.id,
+    });
+  } else {
+    // Only what they can open: their own, and what nobody is assigned to
+    for (const ownerId of [ctx.user.id, null]) {
+      can("assign", ["Poll", "ScheduledEvent"], {
+        spaceId: ctx.space.id,
+        userId: ownerId,
+      });
+      can("assign", "EventType", { spaceId: ctx.space.id, hostId: ownerId });
+    }
+  }
+  // Nobody else can cancel an event without a host
+  can("cancel", "ScheduledEvent", { spaceId: ctx.space.id, userId: null });
   can("update", "Space", { id: ctx.space.id });
   can(["create", "delete"], "SpaceMemberInvite");
   can(["update", "delete"], "SpaceMember", { spaceId: ctx.space.id });

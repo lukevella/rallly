@@ -72,9 +72,9 @@ export class RecipientNotAvailableError extends Data.TaggedError(
   "RecipientNotAvailableError",
 ) {}
 
-/** The event has a host, or is not in the space. */
-export class EventNotUnassignedError extends Data.TaggedError(
-  "EventNotUnassignedError",
+/** The event has another host by now, or is not in the space. */
+export class EventHostChangedError extends Data.TaggedError(
+  "EventHostChangedError",
 ) {}
 
 /** A send that failed; `cause` is the mailer's error. */
@@ -352,37 +352,50 @@ export type SpaceContentIds = {
   sheetIds: string[];
 };
 
-/** Everything the user created in the space that hasn't been deleted. */
-const findOwnedContentIds = Effect.fnUntraced(function* ({
+/**
+ * Everything the user has in the space that hasn't been deleted. The rows stay
+ * locked until the transaction ends, so none can be reassigned after it was
+ * listed, and one that is being reassigned is waited for and left out. Polls
+ * before events, the order reassigning takes them in.
+ */
+const lockOwnedContent = Effect.fnUntraced(function* ({
   spaceId,
   userId,
 }: {
   spaceId: string;
   userId: string;
 }) {
-  const polls = yield* txQuery((tx) =>
-    tx.poll.findMany({
-      where: { spaceId, userId, deleted: false },
-      select: { id: true },
-    }),
+  const polls = yield* txQuery(
+    (tx) => tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM polls
+      WHERE space_id = ${spaceId} AND user_id = ${userId} AND NOT deleted
+      ORDER BY id
+      FOR NO KEY UPDATE
+    `,
   );
-  const events = yield* txQuery((tx) =>
-    tx.scheduledEvent.findMany({
-      where: { spaceId, userId, deletedAt: null },
-      select: { id: true },
-    }),
+  const events = yield* txQuery(
+    (tx) => tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM scheduled_events
+      WHERE space_id = ${spaceId} AND user_id = ${userId} AND deleted_at IS NULL
+      ORDER BY id
+      FOR NO KEY UPDATE
+    `,
   );
-  const eventTypes = yield* txQuery((tx) =>
-    tx.eventType.findMany({
-      where: { spaceId, hostId: userId, deleted: false },
-      select: { id: true },
-    }),
+  const eventTypes = yield* txQuery(
+    (tx) => tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM event_types
+      WHERE space_id = ${spaceId} AND host_id = ${userId} AND NOT deleted
+      ORDER BY id
+      FOR NO KEY UPDATE
+    `,
   );
-  const sheets = yield* txQuery((tx) =>
-    tx.sheet.findMany({
-      where: { spaceId, hostId: userId, deleted: false },
-      select: { id: true },
-    }),
+  const sheets = yield* txQuery(
+    (tx) => tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM sheets
+      WHERE space_id = ${spaceId} AND host_id = ${userId} AND NOT deleted
+      ORDER BY id
+      FOR NO KEY UPDATE
+    `,
   );
 
   return {
@@ -390,7 +403,7 @@ const findOwnedContentIds = Effect.fnUntraced(function* ({
     eventIds: events.map(({ id }) => id),
     eventTypeIds: eventTypes.map(({ id }) => id),
     sheetIds: sheets.map(({ id }) => id),
-  };
+  } satisfies SpaceContentIds;
 });
 
 /**
@@ -471,12 +484,85 @@ const reassignSpaceContent = Effect.fnUntraced(function* ({
 });
 
 /**
+ * Cancels the given events that are still ahead and returns their ids. Their
+ * host is leaving the space, and an event doesn't go on without them. Call
+ * `sendMemberEventsCanceledEmails` once the transaction commits.
+ */
+const cancelActiveEvents = Effect.fnUntraced(function* ({
+  spaceId,
+  eventIds,
+  now,
+  timeZone,
+}: {
+  spaceId: string;
+  eventIds: string[];
+  now: Date;
+  timeZone: string;
+}) {
+  const events = yield* txQuery((tx) =>
+    tx.scheduledEvent.updateManyAndReturn({
+      where: {
+        id: { in: eventIds },
+        spaceId,
+        ...activeScheduledEventWhere({ now, timeZone }),
+      },
+      data: { status: "canceled", sequence: { increment: 1 } },
+      select: { id: true },
+    }),
+  );
+  const canceledEventIds = events.map(({ id }) => id);
+  // Removed from the host's calendar by the scheduled run.
+  yield* requestCalendarEntryRemoval({ scheduledEventIds: canceledEventIds });
+  return canceledEventIds;
+});
+
+/**
+ * Tells the attendees of a former member's events that they are canceled. The
+ * member has already left, so a failure is logged and never thrown.
+ */
+export const sendMemberEventsCanceledEmails = Effect.fn(
+  "space.member.sendMemberEventsCanceledEmails",
+)(function* ({
+  eventIds,
+  host,
+}: {
+  eventIds: string[];
+  /** The former member. Calendars only honor a cancellation from them. */
+  host: { name: string; email: string };
+}) {
+  for (const eventId of eventIds) {
+    const logFailure = (error: unknown) =>
+      Effect.sync(() =>
+        logger.error(
+          { error, eventId },
+          "Failed to send cancellation emails for a former member's event",
+        ),
+      );
+    yield* sendScheduledEventCanceledEmails({ eventId, organizer: host }).pipe(
+      Effect.catchTag("DatabaseError", (error) => logFailure(error.cause)),
+      Effect.catchDefect(logFailure),
+    );
+  }
+});
+
+/**
  * Leaves everything a member created in the space without an owner, for an
- * admin to assign. Returns what changed. Their contacts are not included.
+ * admin to assign, and cancels their events that are still ahead. Returns what
+ * changed. Their contacts are not included.
  */
 export const unassignMemberContent = Effect.fn(
   "space.member.unassignMemberContent",
-)(function* ({ spaceId, userId }: { spaceId: string; userId: string }) {
+)(function* ({
+  spaceId,
+  userId,
+  now,
+  timeZone,
+}: {
+  spaceId: string;
+  userId: string;
+  now: Date;
+  timeZone: string;
+}) {
   // Matched by owner, not by ids read earlier, and polls before events: a
   // poll that is being booked is waited for, and its new event found.
   const polls = yield* txQuery((tx) =>
@@ -493,6 +579,12 @@ export const unassignMemberContent = Effect.fn(
       select: { id: true },
     }),
   );
+  const canceledEventIds = yield* cancelActiveEvents({
+    spaceId,
+    eventIds: events.map(({ id }) => id),
+    now,
+    timeZone,
+  });
   const eventTypes = yield* txQuery((tx) =>
     tx.eventType.updateManyAndReturn({
       where: { spaceId, hostId: userId, deleted: false },
@@ -509,44 +601,61 @@ export const unassignMemberContent = Effect.fn(
   );
 
   return {
-    pollIds: polls.map(({ id }) => id),
-    eventIds: events.map(({ id }) => id),
-    eventTypeIds: eventTypes.map(({ id }) => id),
-    sheetIds: sheets.map(({ id }) => id),
-  } satisfies SpaceContentIds;
+    contentIds: {
+      pollIds: polls.map(({ id }) => id),
+      eventIds: events.map(({ id }) => id),
+      eventTypeIds: eventTypes.map(({ id }) => id),
+      sheetIds: sheets.map(({ id }) => id),
+    } satisfies SpaceContentIds,
+    canceledEventIds,
+  };
 });
 
 /**
- * Makes a member the host of an event nobody is assigned to, and the
- * organizer of its poll when that has none either. Fails with
- * `EventNotUnassignedError` when someone else was faster, and with
+ * Makes a member the host of an event, whether or not it has one now, and the
+ * organizer of its poll when the two have the same owner. Fails with
+ * `EventHostChangedError` when the event is no longer `fromUserId`'s, and with
  * `NotSpaceMemberError` when the member can't take it.
+ *
+ * Only Rallly's record changes. An event in the previous host's calendar stays
+ * there, with its video call, and is still removed from there on cancellation.
  */
 export const assignScheduledEvent = Effect.fn(
   "space.member.assignScheduledEvent",
 )(function* ({
   eventId,
   spaceId,
+  fromUserId,
   toUserId,
   actorId,
 }: {
   eventId: string;
   spaceId: AuthorizedSpaceId;
+  /** Null for an event nobody is assigned to. */
+  fromUserId: string | null;
   toUserId: string;
   actorId: string;
 }) {
   yield* transaction(
     Effect.gen(function* () {
       const assignee = yield* lockAssignee({ spaceId, userId: toUserId });
+      const previous = fromUserId
+        ? yield* txQuery((tx) =>
+            tx.user.findUnique({
+              where: { id: fromUserId },
+              select: { id: true, name: true },
+            }),
+          )
+        : null;
 
       // The poll first, the order assigning a poll takes, so the two can't
       // deadlock.
       const polls = yield* txQuery((tx) =>
         tx.poll.updateManyAndReturn({
           where: {
-            scheduledEventId: eventId,
+            events: { some: { id: eventId } },
             spaceId,
-            userId: null,
+            userId: fromUserId,
             deleted: false,
           },
           data: { userId: toUserId },
@@ -556,12 +665,12 @@ export const assignScheduledEvent = Effect.fn(
 
       const { count } = yield* txQuery((tx) =>
         tx.scheduledEvent.updateMany({
-          where: { id: eventId, spaceId, userId: null, deletedAt: null },
+          where: { id: eventId, spaceId, userId: fromUserId, deletedAt: null },
           data: { userId: toUserId },
         }),
       );
       if (count === 0) {
-        return yield* new EventNotUnassignedError();
+        return yield* new EventHostChangedError();
       }
 
       yield* recordPollActivities(
@@ -569,7 +678,11 @@ export const assignScheduledEvent = Effect.fn(
           pollId: poll.id,
           type: "poll_organizer_changed",
           userId: actorId,
-          payload: { to: assignee, reason: "assigned" },
+          payload: {
+            ...(previous && { from: previous }),
+            to: assignee,
+            reason: "assigned",
+          },
         })),
       );
     }),
@@ -578,24 +691,17 @@ export const assignScheduledEvent = Effect.fn(
   yield* Effect.sync(() => updateTag(scheduledEventTag(eventId)));
 });
 
-/**
- * Deletes the given content. Polls, event types and sheets are soft deleted;
- * events are soft deleted too, and the ones still ahead are canceled first.
- * Returns the canceled events: their attendees are told once the caller's
- * transaction commits.
- */
+/** Soft deletes the given content. */
 const deleteSpaceContent = Effect.fnUntraced(function* ({
   spaceId,
   actorId,
   content,
   now,
-  timeZone,
 }: {
   spaceId: string;
   actorId: string;
   content: SpaceContentIds;
   now: Date;
-  timeZone: string;
 }) {
   const polls = yield* txQuery((tx) =>
     tx.poll.findMany({
@@ -619,27 +725,6 @@ const deleteSpaceContent = Effect.fnUntraced(function* ({
     })),
   );
 
-  const activeEvents = yield* txQuery((tx) =>
-    tx.scheduledEvent.findMany({
-      where: {
-        id: { in: content.eventIds },
-        spaceId,
-        ...activeScheduledEventWhere({ now, timeZone }),
-      },
-      select: { id: true },
-    }),
-  );
-  const canceledEventIds = activeEvents.map(({ id }) => id);
-  yield* txQuery((tx) =>
-    tx.scheduledEvent.updateMany({
-      where: { id: { in: canceledEventIds } },
-      data: { status: "canceled", sequence: { increment: 1 } },
-    }),
-  );
-  // Removed from the host's calendar by the scheduled run.
-  yield* requestCalendarEntryRemoval({
-    scheduledEventIds: canceledEventIds,
-  });
   yield* txQuery((tx) =>
     tx.scheduledEvent.updateMany({
       where: { id: { in: content.eventIds }, spaceId, deletedAt: null },
@@ -659,15 +744,13 @@ const deleteSpaceContent = Effect.fnUntraced(function* ({
       data: { deleted: true, deletedAt: now },
     }),
   );
-
-  return { canceledEventIds };
 });
 
 /**
  * Removes the membership and settles everything the member created in the
- * space, in one transaction so a failure leaves the membership in place:
- * reassigned to a current, effective member of the space, left without an owner,
- * or deleted.
+ * space, in one transaction so a failure leaves the membership in place. Their
+ * events that are still ahead are canceled. The rest is reassigned to a
+ * current, effective member of the space, left without an owner, or deleted.
  */
 export const removeMember = Effect.fn("space.member.removeMember")(function* ({
   memberId,
@@ -676,7 +759,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
   timeZone,
 }: {
   memberId: string;
-  actor: { id: string; name: string; email: string };
+  actor: { id: string };
   content: { reassignToUserId: string } | { unassign: true } | { delete: true };
   timeZone: string;
 }) {
@@ -684,10 +767,18 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
 
   const result = yield* transaction(
     Effect.gen(function* () {
-      const { spaceId, userId } = yield* txQuery((tx) =>
+      const {
+        spaceId,
+        userId,
+        user: member,
+      } = yield* txQuery((tx) =>
         tx.spaceMember.findUniqueOrThrow({
           where: { id: memberId },
-          select: { spaceId: true, userId: true },
+          select: {
+            spaceId: true,
+            userId: true,
+            user: { select: { name: true, email: true } },
+          },
         }),
       );
       // Before the delete, as when leaving, so the two can't deadlock.
@@ -698,11 +789,17 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
         }),
       );
 
-      let contentIds = yield* findOwnedContentIds({
+      let contentIds = yield* lockOwnedContent({
         spaceId,
         userId,
       });
-      let canceledEventIds: string[] = [];
+      // Before the rest is settled: none of the outcomes keeps them going.
+      const canceledEventIds = yield* cancelActiveEvents({
+        spaceId,
+        eventIds: contentIds.eventIds,
+        now,
+        timeZone,
+      });
 
       if ("reassignToUserId" in content) {
         // Checked after the delete so the member leaving can't receive it.
@@ -736,16 +833,21 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
           toUserId: content.reassignToUserId,
         });
       } else if ("unassign" in content) {
-        contentIds = yield* unassignMemberContent({ spaceId, userId });
+        // Everything is locked, so this finds no other event to cancel.
+        ({ contentIds } = yield* unassignMemberContent({
+          spaceId,
+          userId,
+          now,
+          timeZone,
+        }));
         yield* deleteMemberContacts({ spaceId, userId });
       } else {
-        ({ canceledEventIds } = yield* deleteSpaceContent({
+        yield* deleteSpaceContent({
           spaceId,
           actorId: actor.id,
           content: contentIds,
           now,
-          timeZone,
-        }));
+        });
         yield* deleteMemberContacts({ spaceId, userId });
       }
 
@@ -758,6 +860,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
       return {
         spaceId,
         removedUserId: userId,
+        member,
         memberCount,
         contentIds,
         canceledEventIds,
@@ -765,24 +868,10 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
     }),
   );
 
-  for (const eventId of result.canceledEventIds) {
-    const logFailure = (error: unknown) =>
-      Effect.sync(() =>
-        logger.error(
-          { error, eventId },
-          "Failed to send cancellation emails for a removed member's event",
-        ),
-      );
-    // The member is already removed: a failed notification is logged, as a
-    // database error or a defect, and never fails the removal.
-    yield* sendScheduledEventCanceledEmails({
-      eventId,
-      organizer: { name: actor.name, email: actor.email },
-    }).pipe(
-      Effect.catchTag("DatabaseError", (error) => logFailure(error.cause)),
-      Effect.catchDefect(logFailure),
-    );
-  }
+  yield* sendMemberEventsCanceledEmails({
+    eventIds: result.canceledEventIds,
+    host: result.member,
+  });
 
   yield* Effect.sync(() => {
     for (const eventId of result.contentIds.eventIds) {
@@ -815,10 +904,7 @@ export const removeMember = Effect.fn("space.member.removeMember")(function* ({
     );
   });
 
-  if (
-    "unassign" in content &&
-    result.contentIds.pollIds.length + result.contentIds.eventIds.length > 0
-  ) {
+  if ("unassign" in content && result.contentIds.pollIds.length > 0) {
     yield* queueContentUnassignedEmails({
       spaceIds: [result.spaceId],
       actorId: actor.id,
@@ -890,8 +976,8 @@ const failWith = (message: string) => () => new QueuedEmailFailed({ message });
 
 /**
  * The queue handler for `content_unassigned`. The subject is the space, whose
- * content is read again now: once it is all assigned or deleted, the owner has
- * nothing to do.
+ * polls are read again now: once they are all assigned or deleted, the owner
+ * has nothing to do.
  */
 export const sendContentUnassigned = Effect.fn(
   "space.member.sendContentUnassigned",
@@ -903,11 +989,11 @@ export const sendContentUnassigned = Effect.fn(
   if (!notice) {
     return yield* new QueuedEmailSkipped({ reason: "Space no longer exists" });
   }
-  const { owner, pollCount, eventCount } = notice;
+  const { owner, pollCount } = notice;
   if (owner.deletedAt || owner.banned) {
     return yield* new QueuedEmailSkipped({ reason: "Owner is not active" });
   }
-  if (pollCount + eventCount === 0) {
+  if (pollCount === 0) {
     return yield* new QueuedEmailSkipped({ reason: "Nothing is unassigned" });
   }
 
@@ -923,10 +1009,7 @@ export const sendContentUnassigned = Effect.fn(
         branding,
         props: {
           spaceName: notice.name,
-          pollsUrl:
-            pollCount > 0 ? absoluteUrl("/polls?member=unassigned") : undefined,
-          eventsUrl:
-            eventCount > 0 ? absoluteUrl("/?member=unassigned") : undefined,
+          pollsUrl: absoluteUrl("/polls?member=unassigned"),
         },
       }),
     catch: failWith("Failed to send the email about unassigned content"),

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { prisma } from "@rallly/database";
-import { getCode } from "@rallly/test-helpers";
+import { getCode, getMessages } from "@rallly/test-helpers";
 import { Effect } from "effect";
 import { deleteSpace } from "@/features/space/mutations";
 import { Database } from "@/lib/effect/db";
@@ -21,9 +21,11 @@ async function createUser(name: string) {
 async function createContent({
   spaceId,
   userId,
+  attendee,
 }: {
   spaceId: string;
   userId: string | null;
+  attendee?: string;
 }) {
   const id = randomUUID();
   await prisma.poll.create({ data: { id, title: "Poll", spaceId, userId } });
@@ -31,11 +33,23 @@ async function createContent({
     data: {
       id,
       uid: id,
+      pollId: id,
       title: "Event",
       start: new Date("2030-01-01T10:00:00Z"),
       end: new Date("2030-01-01T11:00:00Z"),
       spaceId,
       userId,
+      ...(attendee && {
+        invites: {
+          create: {
+            uid: randomUUID(),
+            token: randomUUID(),
+            inviteeName: "Attendee",
+            inviteeEmail: attendee,
+            status: "accepted",
+          },
+        },
+      }),
     },
   });
   await prisma.eventType.create({
@@ -59,7 +73,6 @@ async function ownersOf(id: string) {
 }
 
 const gone = Array(4).fill(undefined);
-const unassigned = Array(4).fill(null);
 
 test.afterAll(async () => {
   await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
@@ -100,9 +113,11 @@ test("deletes the account immediately once the emailed code is entered", async (
   const ownSpace = await prisma.space.findFirstOrThrow({
     where: { ownerId: user.id },
   });
+  const attendee = `attendee-${runId}@example.com`;
   const left = await createContent({
     spaceId: privateSpace.id,
     userId: user.id,
+    attendee,
   });
   const colleagues = await createContent({
     spaceId: sharedSpace.id,
@@ -124,9 +139,10 @@ test("deletes the account immediately once the emailed code is entered", async (
   await page.getByRole("button", { name: "Delete account" }).click();
 
   const dialog = page.getByRole("dialog");
-  // What goes: everyone's in the user's space, and the poll outside one.
+  // What goes: everyone's in the user's space, their event in the colleague's,
+  // and the poll outside a space.
   await expect(dialog.getByText("4 active polls")).toBeVisible();
-  await expect(dialog.getByText("3 upcoming events")).toBeVisible();
+  await expect(dialog.getByText("4 upcoming events")).toBeVisible();
   await expect(dialog.getByText("will stay there")).toBeVisible();
   const sendCode = dialog.getByRole("button", { name: "Send code" });
   const input = dialog.getByRole("textbox", { name: "Verification code" });
@@ -170,7 +186,8 @@ test("deletes the account immediately once the emailed code is entered", async (
     .poll(() => prisma.user.count({ where: { id: user.id } }))
     .toBe(0);
   expect(await prisma.space.count({ where: { ownerId: user.id } })).toBe(0);
-  expect(await ownersOf(left)).toEqual(unassigned);
+  // Only the event goes; the rest stays for an admin to assign.
+  expect(await ownersOf(left)).toEqual([null, undefined, null, null]);
   // The colleague hears about the space where something was left, once.
   await expect
     .poll(() =>
@@ -193,6 +210,12 @@ test("deletes the account immediately once the emailed code is entered", async (
     }),
   ).toEqual([{ spaceId: sharedSpace.id, createdById: null }]);
   await page.waitForURL(/\/login/);
+  // The event is gone without a word to its attendees.
+  expect(
+    (await getMessages()).messages.filter(({ To }) =>
+      To.some(({ Address }) => Address === attendee),
+    ),
+  ).toEqual([]);
 });
 
 test("deletes everything in a space along with it", async () => {

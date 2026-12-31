@@ -4,6 +4,7 @@ import { TRPCError } from "@trpc/server";
 import * as z from "zod";
 import { getInstancePolicy } from "@/features/instance-policy/data";
 import { canUserManagePoll } from "@/features/poll/data";
+import { currentPollEvent } from "@/features/scheduled-event/utils";
 import {
   isSpaceAttributionHidden,
   isSpaceBrandingActive,
@@ -68,7 +69,8 @@ export const polls = router({
             },
           },
           muted: true,
-          scheduledEvent: {
+          events: {
+            ...currentPollEvent,
             select: {
               id: true,
               start: true,
@@ -99,18 +101,18 @@ export const polls = router({
         ? await canUserManagePoll(ctx.user, res)
         : false;
 
-      const event = res.scheduledEvent
+      const [bookedEvent] = res.events;
+      const event = bookedEvent
         ? {
-            id: res.scheduledEvent.id,
-            start: res.scheduledEvent.start,
-            duration: res.scheduledEvent.allDay
+            id: bookedEvent.id,
+            start: bookedEvent.start,
+            duration: bookedEvent.allDay
               ? 0
               : Math.trunc(
-                  (res.scheduledEvent.end.getTime() -
-                    res.scheduledEvent.start.getTime()) /
+                  (bookedEvent.end.getTime() - bookedEvent.start.getTime()) /
                     60_000,
                 ),
-            status: res.scheduledEvent.status,
+            status: bookedEvent.status,
           }
         : null;
 
@@ -122,7 +124,7 @@ export const polls = router({
 
       // `event` above is the shape clients read; the raw row would be a
       // second copy of the same booking in a public payload.
-      const { scheduledEvent: _scheduledEvent, ...pollFields } = res;
+      const { events: _events, ...pollFields } = res;
 
       return {
         ...pollFields,

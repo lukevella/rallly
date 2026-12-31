@@ -92,10 +92,7 @@ export async function getScheduledEventForCancellation({
       userId: true,
       user: { select: { name: true, email: true } },
       space: { select: { owner: { select: { name: true, email: true } } } },
-      polls: {
-        select: { user: { select: { name: true, email: true } } },
-        take: 1,
-      },
+      poll: { select: { user: { select: { name: true, email: true } } } },
     },
   });
 
@@ -105,7 +102,7 @@ export async function getScheduledEventForCancellation({
 
   // Calendars only honor a cancellation from the invite's organizer:
   // the poll's owner, as the invite names them, whoever cancels it.
-  const organizer = event.polls[0]?.user ?? event.user ?? event.space.owner;
+  const organizer = event.poll?.user ?? event.user ?? event.space.owner;
 
   return {
     id: event.id,
@@ -387,10 +384,11 @@ export async function hasUnassignedEvents({
 }
 
 // Get upcoming events (confirmed events in the future)
-// Everything a user hosts, across spaces: the account deletion dialog warns
-// about events that would be lost, wherever they live.
-/** Events ahead in the spaces the user owns, whoever hosts them. */
-export async function getUpcomingEventCountInOwnSpaces({
+/**
+ * Events ahead that go with the user's account: those they host, in any space,
+ * and everyone's in the spaces they own.
+ */
+export async function getUpcomingEventCountForAccountDeletion({
   userId,
   timeZone,
 }: {
@@ -399,8 +397,10 @@ export async function getUpcomingEventCountInOwnSpaces({
 }) {
   return prisma.scheduledEvent.count({
     where: {
-      space: { ownerId: userId },
-      ...upcomingScheduledEventWhere({ now: new Date(), timeZone }),
+      AND: [
+        { OR: [{ userId }, { space: { ownerId: userId } }] },
+        upcomingScheduledEventWhere({ now: new Date(), timeZone }),
+      ],
     },
   });
 }
@@ -658,8 +658,7 @@ export function getInviteEmailData({ uid }: { uid: string }) {
               owner: { select: { name: true, email: true, banned: true } },
             },
           },
-          polls: {
-            take: 1,
+          poll: {
             select: {
               id: true,
               user: { select: { name: true, email: true, banned: true } },

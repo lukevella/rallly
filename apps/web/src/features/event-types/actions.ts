@@ -98,14 +98,14 @@ export const updateEventTypeAction = authActionClient
 export const assignEventTypeAction = authActionClient
   .metadata({ actionName: "assign_event_type" })
   .inputSchema(assignEventTypeSchema)
-  .action(async ({ ctx, parsedInput: { id, userId } }) => {
+  .action(async ({ ctx, parsedInput: { id, userId, currentUserId } }) => {
     const space = await requireEventTypesSpace(ctx.user);
 
-    // The mutation only touches an unassigned event type of this space
+    // The mutation compares the owner again, so a wrong one changes nothing
     if (
       defineAbilityForMember({ user: ctx.user, space }).cannot(
         "assign",
-        subject("EventType", { spaceId: space.id, hostId: null }),
+        subject("EventType", { spaceId: space.id, hostId: currentUserId }),
       )
     ) {
       throw new AppError({
@@ -115,11 +115,16 @@ export const assignEventTypeAction = authActionClient
     }
 
     const result = await runEffect(
-      assignEventType({ spaceId: space.id, id, toUserId: userId }).pipe(
+      assignEventType({
+        spaceId: space.id,
+        id,
+        fromUserId: currentUserId,
+        toUserId: userId,
+      }).pipe(
         Effect.as({ ok: true } as const),
         Effect.catchTags({
-          EventTypeNotUnassignedError: () =>
-            Effect.succeed({ ok: false, reason: "notUnassigned" } as const),
+          EventTypeHostChangedError: () =>
+            Effect.succeed({ ok: false, reason: "ownerChanged" } as const),
           NotSpaceMemberError: () =>
             Effect.succeed({ ok: false, reason: "memberUnavailable" } as const),
         }),

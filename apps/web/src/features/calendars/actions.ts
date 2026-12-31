@@ -6,11 +6,13 @@ import { refresh } from "next/cache";
 import { runEffect } from "@/lib/effect/run";
 import { AppError } from "@/lib/errors/app-error";
 import { authActionClient } from "@/lib/safe-action/server";
+import { CALENDAR_LIST_MAX_AGE_MS } from "./constants";
 import {
   disconnectCalendarConnection,
   setCalendarSelection,
   setDefaultCalendar,
   syncCalendars,
+  syncStaleCalendars,
 } from "./mutations";
 import {
   disconnectCalendarSchema,
@@ -74,6 +76,22 @@ export const syncCalendarAction = authActionClient
     );
 
     refresh();
+  });
+
+/** Runs by itself when the calendar settings open. */
+export const syncStaleCalendarsAction = authActionClient
+  .metadata({ actionName: "sync_stale_calendars" })
+  .action(async ({ ctx }) => {
+    const { synced } = await runEffect(
+      syncStaleCalendars({
+        userId: ctx.user.id,
+        maxAgeMs: CALENDAR_LIST_MAX_AGE_MS,
+      }).pipe(Effect.provide(CalendarProvider.layer)),
+    );
+
+    if (synced > 0) {
+      refresh();
+    }
   });
 
 export const setDefaultCalendarAction = authActionClient

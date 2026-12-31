@@ -34,6 +34,9 @@ model CalendarConnection {
   email             String
   displayName       String? @map("display_name")
 
+  // When the calendar list was last asked for, also if the provider didn't answer
+  lastSyncStartedAt DateTime? @map("last_sync_started_at")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 

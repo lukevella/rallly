@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Prisma, prisma } from "@rallly/database";
+import { prisma } from "@rallly/database";
 import { activeScheduledEventWhere } from "@/features/scheduled-event/utils";
 import { emptyMemberContentSummary } from "@/features/space/member/constants";
 import type {
@@ -141,7 +141,6 @@ export async function listMemberContentSummaries({
     polls,
     activeEvents,
     finishedEvents,
-    videoCallEvents,
     eventTypes,
     sheets,
     contacts,
@@ -164,16 +163,6 @@ export async function listMemberContentSummaries({
         userId: { not: null },
         deletedAt: null,
         NOT: activeEvent,
-      },
-      _count: { _all: true },
-    }),
-    prisma.scheduledEvent.groupBy({
-      by: ["userId"],
-      where: {
-        spaceId,
-        userId: { not: null },
-        ...activeEvent,
-        conferencing: { not: Prisma.AnyNull },
       },
       _count: { _all: true },
     }),
@@ -222,17 +211,12 @@ export async function listMemberContentSummaries({
   }
   for (const row of activeEvents) {
     if (row.userId) {
-      summaryFor(row.userId).active.events = row._count._all;
+      summaryFor(row.userId).upcomingEvents = row._count._all;
     }
   }
   for (const row of finishedEvents) {
     if (row.userId) {
       summaryFor(row.userId).finished.events = row._count._all;
-    }
-  }
-  for (const row of videoCallEvents) {
-    if (row.userId) {
-      summaryFor(row.userId).activeEventsWithVideoCall = row._count._all;
     }
   }
   for (const row of eventTypes) {
@@ -296,13 +280,13 @@ export async function searchSpaceMembers({
   }));
 }
 
-/** What the email about a space's unassigned content says, and to whom. */
+/** What the email about a space's unassigned polls says, and to whom. */
 export async function getUnassignedContentNotice({
   spaceId,
 }: {
   spaceId: string;
 }) {
-  const [space, pollCount, eventCount] = await Promise.all([
+  const [space, pollCount] = await Promise.all([
     prisma.space.findUnique({
       where: { id: spaceId },
       select: {
@@ -313,9 +297,6 @@ export async function getUnassignedContentNotice({
       },
     }),
     prisma.poll.count({ where: { spaceId, userId: null, deleted: false } }),
-    prisma.scheduledEvent.count({
-      where: { spaceId, userId: null, deletedAt: null },
-    }),
   ]);
-  return space && { ...space, pollCount, eventCount };
+  return space && { ...space, pollCount };
 }

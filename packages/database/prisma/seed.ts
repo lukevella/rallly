@@ -155,7 +155,6 @@ async function main() {
         deadline: poll.deadline ? new Date(poll.deadline) : undefined,
         userId: poll.userId,
         spaceId: poll.spaceId,
-        scheduledEventId: poll.scheduledEventId,
         hideParticipants: poll.hideParticipants,
         hideScores: poll.hideScores,
         disableComments: poll.disableComments ?? !poll.comments?.length,
@@ -164,6 +163,12 @@ async function main() {
         createdAt: history.createdAt,
       },
     });
+    if (poll.scheduledEventId) {
+      await prisma.scheduledEvent.update({
+        where: { id: poll.scheduledEventId },
+        data: { pollId },
+      });
+    }
 
     // Options
     await prisma.option.createMany({
