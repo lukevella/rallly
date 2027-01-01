@@ -33,7 +33,7 @@ Rallly legger aldri automatisk til noen i kontaktene dine. De eneste personene d
 
 ## Del kontakter med teamet ditt
 
-Hvis området ditt har mer enn ett medlem, er kontaktene og gruppene dine private for deg. Slå på [samarbeid](https://support.rallly.co/spaces/collaboration), som er en del av Rallly Pro, så kan alle i området bruke og redigere den samme listen.
+Når samarbeid er slått av, er kontaktene og gruppene dine private for deg. Slå på [samarbeid](https://support.rallly.co/spaces/collaboration), som er en del av Rallly Pro, så kan alle i området bruke og redigere den samme listen.
 
 ## Tilgjengelig i alle abonnementer
 

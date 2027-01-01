@@ -33,7 +33,7 @@ Rallly fügt niemals selbstständig jemanden zu deinen Kontakten hinzu. Dort bef
 
 ## Kontakte mit deinem Team teilen
 
-Wenn deine Gruppe mehr als ein Mitglied hat, sind deine Kontakte und Kontaktgruppen nur für dich sichtbar. Aktiviere [Zusammenarbeit](https://support.rallly.co/spaces/collaboration), das Teil von Rallly Pro ist, damit alle Mitglieder der Gruppe dieselbe Liste verwenden und bearbeiten können.
+Wenn die Zusammenarbeit deaktiviert ist, sind deine Kontakte und Kontaktgruppen nur für dich sichtbar. Aktiviere [Zusammenarbeit](https://support.rallly.co/spaces/collaboration), das Teil von Rallly Pro ist, damit alle Mitglieder der Gruppe dieselbe Liste verwenden und bearbeiten können.
 
 ## In jedem Tarif verfügbar
 

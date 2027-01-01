@@ -1,5 +1,5 @@
 ---
-title: Kennismaken met contacten
+title: Maak kennis met contacten
 date: '2026-12-16'
 category: Product
 excerpt: >-
@@ -33,7 +33,7 @@ Rallly voegt nooit uit zichzelf iemand aan je contacten toe. De enige mensen die
 
 ## Contacten delen met je team
 
-Als je Ruimte meer dan één lid heeft, zijn je contacten en groepen privé voor jou. Schakel [samenwerking](https://support.rallly.co/spaces/collaboration) in. Dit is onderdeel van Rallly Pro en zorgt ervoor dat iedereen in de Ruimte dezelfde lijst kan gebruiken en bewerken.
+Als samenwerking is uitgeschakeld, zijn je contacten en groepen privé voor jou. Schakel [samenwerking](https://support.rallly.co/spaces/collaboration) in. Dit is onderdeel van Rallly Pro en zorgt ervoor dat iedereen in de Ruimte dezelfde lijst kan gebruiken en bewerken.
 
 ## Beschikbaar voor elk abonnement
 

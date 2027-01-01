@@ -33,7 +33,7 @@ Rallly n'ajoute jamais personne à vos contacts de sa propre initiative. Les seu
 
 ## Partager vos contacts avec votre équipe
 
-Si votre Espace compte plusieurs membres, vos contacts et vos groupes restent privés. Activez la [collaboration](https://support.rallly.co/spaces/collaboration), incluse dans Rallly Pro, pour que tout le monde dans l'Espace puisse utiliser et modifier la même liste.
+Tant que la collaboration est désactivée, vos contacts et vos groupes restent privés. Activez la [collaboration](https://support.rallly.co/spaces/collaboration), incluse dans Rallly Pro, pour que tout le monde dans l'Espace puisse utiliser et modifier la même liste.
 
 ## Disponible avec tous les forfaits
 

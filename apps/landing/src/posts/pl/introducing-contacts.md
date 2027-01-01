@@ -6,7 +6,6 @@ excerpt: >-
   Zapisuj osoby, z którymi planujesz spotkania, dodawaj je do grup i zapraszaj
   całą grupę do ankiety, wpisując jedną nazwę.
 ---
-
 Jeśli często planujesz spotkania z tymi samymi osobami, prawdopodobnie za każdym razem musisz odszukiwać te same adresy e-mail. Od teraz możesz zapisywać je w Rallly jako kontakty, dodawać do grup i za jednym razem zapraszać całą grupę do ankiety.
 
 ![Strona Kontakty z listą dziewięciu osób, ich adresami e-mail oraz grupami, do których należą](/static/images/contacts/contacts.png)
@@ -33,7 +32,7 @@ Rallly nigdy nie dodaje nikogo do kontaktów samodzielnie. Znajdują się tam ty
 
 ## Udostępnianie kontaktów zespołowi
 
-Jeśli w Twojej Przestrzeni jest więcej niż jeden członek, Twoje kontakty i grupy są prywatne. Włącz [współpracę](https://support.rallly.co/spaces/collaboration), która jest częścią Rallly Pro, a wszyscy członkowie Przestrzeni będą mogli korzystać z tej samej listy i ją edytować.
+Gdy współpraca jest wyłączona, Twoje kontakty i grupy są prywatne. Włącz [współpracę](https://support.rallly.co/spaces/collaboration), która jest częścią Rallly Pro, a wszyscy członkowie Przestrzeni będą mogli korzystać z tej samej listy i ją edytować.
 
 ## Dostępne w każdym planie
 

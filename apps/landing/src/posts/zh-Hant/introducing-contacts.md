@@ -31,7 +31,7 @@ Rallly 絕不會自行將任何人新增到你的聯絡人中。其中只有你�
 
 ## 與團隊共用聯絡人
 
-如果你的空間有多位成員，你的聯絡人和群組只有你能使用，其他人無法查看。開啟[協作](https://support.rallly.co/spaces/collaboration)後，空間中的所有人就能使用及編輯同一份清單；這項功能包含在 Rallly Pro 中。
+在關閉協作功能時，你的聯絡人和群組只有你能使用。開啟[協作](https://support.rallly.co/spaces/collaboration)後，這項功能包含在 Rallly Pro 中，空間中的所有人就能使用及編輯同一份清單。
 
 ## 所有方案皆可使用
 
