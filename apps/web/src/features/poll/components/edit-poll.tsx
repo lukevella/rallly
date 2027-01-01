@@ -71,7 +71,9 @@ function getDefaultValues({
     location: poll.location ?? "",
     description: poll.description ?? "",
     ...toConferencingFormValues(poll.conferencing),
-    navigationDate: firstDate.slice(0, 10),
+    // Midday, because a date on its own is parsed as midnight UTC, which is
+    // still the previous day west of UTC.
+    navigationDate: `${firstDate.slice(0, 10)}T12:00:00`,
     view: "month",
     options: poll.options.map((option) => {
       if (option.duration === 0) {
