@@ -331,7 +331,14 @@ test("another member cannot keep the event out of the owner's default calendar",
   });
   const member = await createUserInDb({ email: MEMBER_EMAIL, name: "Member" });
   await prisma.spaceMember.create({
-    data: { spaceId: host.spaceId, userId: member.id, role: "MEMBER" },
+    data: {
+      spaceId: host.spaceId,
+      userId: member.id,
+      role: "MEMBER",
+      // The active space is the latest selected; the default can tie with the
+      // member's own space.
+      lastSelectedAt: fromNow({ days: 1 }),
+    },
   });
   const { pollId, dialog } = await openDialog({
     page,
@@ -568,7 +575,14 @@ test("another member never sees the owner's conflicts", async ({ page }) => {
   });
   const member = await createUserInDb({ email: MEMBER_EMAIL, name: "Member" });
   await prisma.spaceMember.create({
-    data: { spaceId: host.spaceId, userId: member.id, role: "MEMBER" },
+    data: {
+      spaceId: host.spaceId,
+      userId: member.id,
+      role: "MEMBER",
+      // The active space is the latest selected; the default can tie with the
+      // member's own space.
+      lastSelectedAt: fromNow({ days: 1 }),
+    },
   });
   let requests = 0;
   await stubBusyTimes(page, (period) => {
