@@ -1,10 +1,10 @@
 ---
 icon: calendar
 title: Outlook Calendar
-description: Connect Outlook Calendar to see when you are busy while you schedule
+description: Connect Outlook Calendar to see your conflicts and add finalized events to your calendar
 ---
 
-When you connect Outlook Calendar, Rallly shows when you are busy as you choose times for a poll, and warns you about a conflict when you finalize it.
+When you connect Outlook Calendar, Rallly shows when you are busy as you choose times for a poll, and warns you about a conflict when you finalize it. It can also create the event in your calendar and invite your participants.
 
 Conflicts are for your information. You can still choose a busy time or finalize a poll on one. Only you see your busy times. Participants and other members of your space don't.
 
@@ -49,6 +49,32 @@ The administrator signs in with their administrator account and approves Rallly 
 
 An event counts as busy unless Outlook shows it as **Free** or **Working elsewhere**. **Tentative** and **Out of office** events count.
 
+## Adding events to your calendar
+
+When you finalize a poll that you organize, Rallly can create the event in your Outlook Calendar. Microsoft then sends the invites to the participants you chose to notify, instead of Rallly.
+
+### Choosing the calendar
+
+- **Default calendar**: in Calendars settings, choose where Rallly creates events. When you connect your first account, this is its main calendar. To stop adding events by default, choose **No calendar selected**.
+- **For one poll**: in the **Finalize poll** dialog, choose another calendar under **Add to calendar**, or choose **Don't add to a calendar**. Rallly then emails the invites itself.
+
+You can only choose calendars that you own, not calendars that are shared with you.
+
+If another member of your space finalizes your poll, Rallly uses your default calendar.
+
+If you connected Outlook Calendar before Rallly could create events, you don't need to reconnect. Choose a default calendar in your settings, or choose a calendar when you finalize.
+
+### What the event contains
+
+The event has the title, description, location and time of the poll, and the video call link if there is one. The participants you chose to notify are its guests. They can't see each other unless you select **Show participant list** when you finalize.
+
+If your space [sends its own participant emails](/api-reference/webhooks/self-managed-emails), Rallly creates the event without guests.
+
+### Changes and cancellations
+
+- **In Rallly**: if you [cancel the event](/events/manage#cancel-an-event) or [reopen the poll](/polls/close-or-delete#reopen-a-poll), Rallly removes the event from your calendar and Microsoft notifies the guests.
+- **In Outlook Calendar**: changes you make there do not appear in Rallly. If you move or delete the event in Outlook Calendar, Rallly still shows the original date. To call off the event, cancel it in Rallly.
+
 ## Permissions
 
 When you connect, Rallly asks Microsoft for these permissions:
@@ -69,6 +95,7 @@ For a connected Microsoft account, Rallly stores:
 - Your Microsoft account id and email address.
 - The list of your calendars, with details such as their name and color, and which ones you selected.
 - The access token and refresh token Microsoft issues, encrypted at rest. If the same Microsoft account is also connected for [Microsoft Teams](/integrations/microsoft-teams), both connections share these tokens.
+- For each event Rallly creates: the account and calendar it is in, its Outlook event id, its link, and whether it was created or removed. Rallly keeps this after you disconnect.
 
 Rallly does not store your busy times. It asks Microsoft for them each time it shows them to you.
 
@@ -78,6 +105,8 @@ Rallly does not store your busy times. It asks Microsoft for them each time it s
 2. Next to the account, click the **More options** button and choose **Disconnect calendar**.
 
 Rallly stops reading your busy times and deletes the connection and the list of calendars. It also deletes the tokens, unless Microsoft Teams on the same Microsoft account still uses them.
+
+Events that Rallly already created stay in your calendar. After you disconnect, Rallly can't remove them if you cancel.
 
 Microsoft does not let apps revoke their own access. To remove the permission yourself:
 
@@ -95,5 +124,9 @@ Microsoft does not let apps revoke their own access. To remove the permission yo
 **A calendar is missing from the list.** Rallly updates the list when you open Calendars settings. To load your calendars again, open the **More options** menu next to the account and click **Refresh calendar list**.
 
 **An event does not show as busy.** Check that its calendar is selected under **Check for conflicts**, and that the event is not shown as **Free** or **Working elsewhere** in Outlook.
+
+**"We couldn't add this event to your calendar".** The poll is still finalized, and Rallly emails the invites itself. To add the event to your own calendar, open the file in your confirmation email. Then open Calendars settings to check that the account is still connected.
+
+**A canceled event is still in your calendar.** If Rallly can't remove an event, it emails you a link to it. Delete the event in Outlook yourself.
 
 Still stuck? [Contact support](/contact/support).

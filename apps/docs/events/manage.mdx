@@ -14,6 +14,8 @@ In a space with [collaboration](/spaces/collaboration) turned on, the list inclu
 
 Open the menu at the end of the event's row and choose **Add to calendar**. You can add it to Google Calendar, Microsoft 365, Outlook or Yahoo, or download an ICS file for any other calendar app.
 
+To add events automatically when you finalize a poll, connect [Google Calendar](/integrations/google-calendar#adding-events-to-your-calendar) or [Outlook Calendar](/integrations/outlook-calendar#adding-events-to-your-calendar).
+
 ## Cancel an event
 
 1. Open the menu at the end of the event's row and select **Cancel event**.
@@ -22,6 +24,8 @@ Open the menu at the end of the event's row and choose **Add to calendar**. You 
 If your space [sends its own participant emails](/api-reference/webhooks/self-managed-emails), Rallly doesn't email the attendees. Contact them yourself.
 
 Only the host of an event can cancel it. If the event is [unassigned](/spaces/members#unassigned-polls-and-events), an admin of the space can. A canceled event can't be restored.
+
+If Rallly created the event in the host's connected calendar, canceling also removes it from there. Changes made in that calendar do not appear in Rallly.
 
 <Note>
   If you want to pick a different date, [reopen the
