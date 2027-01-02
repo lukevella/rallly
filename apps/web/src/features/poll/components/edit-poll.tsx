@@ -34,9 +34,9 @@ import { SelectedOptionsCount } from "@/features/poll/components/selected-option
 import { useUpdatePollMutation } from "@/features/poll/components/use-poll-actions";
 import type { PollDetails } from "@/features/poll/types";
 import {
-  filterParticipantsByVote,
   getOptionChanges,
   getStoredOptionDate,
+  shouldWarnOnOptionDelete,
 } from "@/features/poll/utils";
 import { useUser } from "@/features/user/client";
 import { Trans, useTranslation } from "@/i18n/client";
@@ -276,12 +276,10 @@ export function EditPoll({
       );
     };
 
-    const deletesVotedOptions = dateChanges?.optionsToDelete.some(
-      (optionId) =>
-        filterParticipantsByVote(participants, optionId, "yes").length > 0,
-    );
-
-    if (deletesVotedOptions) {
+    if (
+      dateChanges &&
+      shouldWarnOnOptionDelete(participants, dateChanges.optionsToDelete)
+    ) {
       modalContext.render({
         title: t("areYouSure", { defaultValue: "Are you sure?" }),
         content: (
