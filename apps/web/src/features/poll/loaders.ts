@@ -29,13 +29,16 @@ import {
   listPollComments,
   listPollParticipants,
 } from "@/features/poll/data";
-import { getPollInvitePath } from "@/features/poll/invite/utils";
+import { getPollInvitePath, isOptionPast } from "@/features/poll/invite/utils";
 import type { ParticipantContactGroups } from "@/features/poll/participant/types";
 import type { PollStatus } from "@/features/poll/schema";
 import type { PollCalendar } from "@/features/poll/types";
+import { listPollEvents } from "@/features/scheduled-event/data";
+import { toPollEvents } from "@/features/scheduled-event/utils";
 import {
   loadActiveSpace,
   loadActiveSpaceContentScope,
+  loadViewerTimeZone,
 } from "@/features/space/loaders";
 import { getUser } from "@/features/user/data";
 import { getSession, getSessionState } from "@/lib/auth";
@@ -305,6 +308,36 @@ export const loadPollConferencingOptions = cache(async (pollId: string) => {
   const owner = poll.userId ? await getUser(poll.userId) : null;
   const host = owner && !owner.isGuest ? owner : null;
   return loadConferencingOptions({ userId: host?.id ?? null });
+});
+
+/** The poll's events in the active space, sorted by the viewer's clock. */
+export const loadPollEvents = cache(async (pollId: string) => {
+  const [{ poll }, space, timeZone] = await Promise.all([
+    loadManagedPoll(pollId),
+    loadActiveSpace(),
+    loadViewerTimeZone(),
+  ]);
+  const events = await listPollEvents({ pollId: poll.id, spaceId: space.id });
+  return toPollEvents({ events, now: new Date(), timeZone });
+});
+
+/** The poll's dates that can still be attended, by the viewer's clock. */
+export const loadUpcomingPollOptions = cache(async (pollId: string) => {
+  const [{ poll }, viewerTimeZone] = await Promise.all([
+    loadManagedPoll(pollId),
+    loadViewerTimeZone(),
+  ]);
+  const now = new Date();
+  return poll.options.filter(
+    (option) =>
+      !isOptionPast({
+        startTime: option.startTime.toISOString(),
+        isDatePoll: option.duration === 0,
+        isFloating: poll.floating,
+        now,
+        viewerTimeZone,
+      }),
+  );
 });
 
 /** What finalizing can do in the poll owner's calendar. */

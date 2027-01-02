@@ -21,7 +21,7 @@ import { useSpace } from "@/features/space/client";
 import { Trans, useTranslation } from "@/i18n/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 
-/** Reopens a scheduled poll, which cancels its event. */
+/** Reopens a scheduled poll, which cancels its event if it still has one. */
 export function ReopenScheduledPollDialog({
   pollId,
   eventId,
@@ -79,7 +79,12 @@ export function ReopenScheduledPollDialog({
             />
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {space.sendsParticipantEmails ? (
+            {eventId === null ? (
+              <Trans
+                i18nKey="reopenScheduledPollNoEventDescription"
+                defaults="Participants will be able to change their responses again."
+              />
+            ) : space.sendsParticipantEmails ? (
               <Trans
                 i18nKey="reopenScheduledPollDialogDescription"
                 defaults="The event will be canceled and its guests will be notified. Participants will be able to change their responses again."

@@ -30,7 +30,7 @@ afterEach(() => {
   space.sendsParticipantEmails = true;
 });
 
-function Page() {
+function Page({ eventId = "event-1" }: { eventId?: string | null }) {
   const dialog = useDialog();
   return (
     <>
@@ -39,7 +39,7 @@ function Page() {
       </button>
       <ReopenScheduledPollDialog
         pollId="poll-1"
-        eventId="event-1"
+        eventId={eventId}
         {...dialog.dialogProps}
       />
     </>
@@ -81,6 +81,16 @@ it("says that the guests are notified", async () => {
   render(<Page />);
   await userEvent.click(screen.getByRole("button", { name: "Open" }));
   expect(screen.getByText(/its guests will be notified/)).toBeInTheDocument();
+});
+
+it("doesn't mention an event when the poll's event was already canceled", async () => {
+  render(<Page eventId={null} />);
+  await userEvent.click(screen.getByRole("button", { name: "Open" }));
+  expect(
+    screen.getByText(
+      "Participants will be able to change their responses again.",
+    ),
+  ).toBeInTheDocument();
 });
 
 it("says that Rallly emails nobody in a space that sends its own emails", async () => {

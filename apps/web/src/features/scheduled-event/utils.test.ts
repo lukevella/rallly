@@ -5,6 +5,7 @@ import {
   getEventPhase,
   getRegistrationRefusal,
   pastScheduledEventWhere,
+  toPollEvents,
   upcomingScheduledEventWhere,
 } from "./utils";
 
@@ -415,5 +416,96 @@ describe("getRegistrationRefusal", () => {
     expect(getRegistrationRefusal({ event: null, acceptedCount: 0, now })).toBe(
       "not_found",
     );
+  });
+});
+
+describe("toPollEvents", () => {
+  const now = new Date("2026-12-31T12:00:00Z");
+  const timed = (
+    id: string,
+    startsAt: string,
+    status: "confirmed" | "unconfirmed" | "canceled" = "confirmed",
+  ) => ({
+    id,
+    title: id,
+    status,
+    start: new Date(startsAt),
+    end: new Date(new Date(startsAt).getTime() + 60 * 60_000),
+    allDay: false,
+    timeZone: "Europe/London",
+    userId: "user-1",
+  });
+  const list = (
+    events: Parameters<typeof toPollEvents>[0]["events"],
+    timeZone = "UTC",
+  ) => toPollEvents({ events, now, timeZone });
+
+  it("lists upcoming events soonest first, then the rest latest first", () => {
+    const events = list([
+      timed("ended", "2026-12-01T10:00:00Z"),
+      timed("later", "2027-02-01T10:00:00Z"),
+      timed("canceled", "2027-01-20T10:00:00Z", "canceled"),
+      timed("soon", "2027-01-02T10:00:00Z"),
+    ]);
+    expect(events.map(({ id, phase }) => [id, phase])).toEqual([
+      ["soon", "upcoming"],
+      ["later", "upcoming"],
+      ["canceled", "canceled"],
+      ["ended", "past"],
+    ]);
+  });
+
+  it("counts events in progress and unconfirmed ones as upcoming", () => {
+    const events = list([
+      timed("in progress", "2026-12-31T11:30:00Z"),
+      timed("unconfirmed", "2027-01-02T10:00:00Z", "unconfirmed"),
+      timed("unconfirmed and over", "2026-12-02T10:00:00Z", "unconfirmed"),
+    ]);
+    expect(events.map(({ phase }) => phase)).toEqual([
+      "upcoming",
+      "upcoming",
+      "past",
+    ]);
+  });
+
+  it("ends an all-day event with the viewer's day", () => {
+    const allDay = {
+      ...timed("all day", "2026-12-31T00:00:00Z"),
+      end: new Date("2027-01-01T00:00:00Z"),
+      allDay: true,
+      timeZone: null,
+    };
+    expect(list([allDay], "UTC")[0].phase).toBe("upcoming");
+    // Already January 1 there.
+    expect(list([allDay], "Pacific/Kiritimati")[0].phase).toBe("past");
+  });
+
+  it("ends a timed event with no zone by the viewer's own clock", () => {
+    // 11:00 to 12:00 wherever the viewer is. It is 12:00 in UTC now, 04:00 in
+    // Los Angeles and 21:00 in Tokyo.
+    const morning = {
+      ...timed("morning", "2026-12-31T11:00:00Z"),
+      timeZone: null,
+    };
+    expect(list([morning], "UTC")[0].phase).toBe("past");
+    expect(list([morning], "America/Los_Angeles")[0].phase).toBe("upcoming");
+    // 19:00 to 20:00 is over in Tokyo, though not yet in UTC.
+    const evening = {
+      ...timed("evening", "2026-12-31T19:00:00Z"),
+      timeZone: null,
+    };
+    expect(list([evening], "UTC")[0].phase).toBe("upcoming");
+    expect(list([evening], "Asia/Tokyo")[0].phase).toBe("past");
+  });
+
+  it("tells this year's events from the others", () => {
+    const events = list([
+      timed("next year", "2027-01-02T10:00:00Z"),
+      timed("this year", "2026-12-31T15:00:00Z"),
+    ]);
+    expect(events.map(({ id, isThisYear }) => [id, isThisYear])).toEqual([
+      ["this year", true],
+      ["next year", false],
+    ]);
   });
 });

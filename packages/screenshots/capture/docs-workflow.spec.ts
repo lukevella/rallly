@@ -470,7 +470,7 @@ test("finalize", async ({ page, browser }) => {
 
   await dialog.getByRole("button", { name: /^Finalize/ }).click();
   await dialog.getByRole("button", { name: "Back to poll" }).click();
-  await page.getByText("Scheduled for", { exact: false }).first().waitFor();
+  await page.getByText("This poll is closed").waitFor();
 
   // What participants see once the date is set.
   const guest = await browser.newContext({

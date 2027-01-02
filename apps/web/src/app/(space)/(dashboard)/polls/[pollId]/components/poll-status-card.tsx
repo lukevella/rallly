@@ -2,24 +2,13 @@
 
 import { posthog } from "@rallly/posthog/client";
 import { buttonVariants, cn } from "@rallly/ui";
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  AlertTitle,
-} from "@rallly/ui/alert";
+import { Alert, AlertAction, AlertTitle } from "@rallly/ui/alert";
 import { Button } from "@rallly/ui/button";
 import { useDialog } from "@rallly/ui/dialog";
-import {
-  CalendarCheckIcon,
-  ExternalLinkIcon,
-  LockIcon,
-  PlayIcon,
-} from "lucide-react";
+import { ExternalLinkIcon, LockIcon, PlayIcon } from "lucide-react";
 import type React from "react";
-import { AddToCalendarButton } from "@/features/calendars/components/add-to-calendar-button";
 import { reopenPollAction } from "@/features/poll/actions";
-import { PollTimesScope, usePoll } from "@/features/poll/client";
+import { usePoll } from "@/features/poll/client";
 import {
   CopyInviteLinkButton,
   InvitePageCard,
@@ -32,17 +21,15 @@ import {
 import type { PollStatus } from "@/features/poll/schema";
 import { pollEventProperties } from "@/features/poll/utils";
 import { Trans } from "@/i18n/client";
-import { useDateTime } from "@/lib/datetime/client";
 import { useSafeAction } from "@/lib/safe-action/client";
 import { alertBleedClassName, panelClassName } from "./poll-section";
 
-/** The vote page link and the ways to share it, under an alert when the poll is closed or scheduled. */
+/** The vote page link and the ways to share it, under an alert when the poll no longer takes responses. */
 export function PollStatusCard({
   pollId,
   status,
   inviteLink,
-  event,
-  floating,
+  eventId,
   showInviteLink = true,
   preview,
   details,
@@ -50,25 +37,32 @@ export function PollStatusCard({
   pollId: string;
   status: PollStatus;
   inviteLink: string;
-  event: { id: string; start: Date; duration: number } | null;
-  /** Times stored as UTC wall time: an all-day event or a floating poll. */
-  floating: boolean;
-  /** Off where only the closed or scheduled alert belongs, as on Results. */
+  /** The event that reopening cancels, null when there is none. */
+  eventId: string | null;
+  /** Off where only the alert belongs, as on Results. */
   showInviteLink?: boolean;
   /** A thumbnail of the invite page, beside the link from lg. */
   preview?: React.ReactNode;
   /** The event facts, beside the preview. */
   details?: React.ReactNode;
 }) {
-  const alert = status === "closed" || (status === "scheduled" && event);
+  // A scheduled poll is closed too. Its date is in the Events section.
+  const isClosed = status !== "open";
   // Nothing to show takes no space, so it never adds a gap above the page.
-  if (!alert && !showInviteLink) {
+  if (!isClosed && !showInviteLink) {
     return null;
   }
   return (
     <div className="flex flex-col gap-4">
-      {status === "closed" ? (
-        <Alert className={alertBleedClassName}>
+      {isClosed ? (
+        // One line at every width: the title is short enough to share it with
+        // the button on a phone.
+        <Alert
+          className={cn(
+            alertBleedClassName,
+            "has-[>svg]:grid-cols-[auto_1fr_auto]",
+          )}
+        >
           <LockIcon aria-hidden="true" />
           <AlertTitle>
             <Trans
@@ -76,37 +70,12 @@ export function PollStatusCard({
               defaults="This poll is closed"
             />
           </AlertTitle>
-          <AlertDescription>
-            <Trans
-              i18nKey="pollStatusAlertClosedDescription"
-              defaults="Participants can't add or change their responses."
-            />
-          </AlertDescription>
-          <AlertAction>
-            <ReopenButton pollId={pollId} />
-          </AlertAction>
-        </Alert>
-      ) : status === "scheduled" && event ? (
-        <Alert variant="primary" className={alertBleedClassName}>
-          <CalendarCheckIcon aria-hidden="true" />
-          <AlertTitle>
-            <Trans
-              i18nKey="pollStatusAlertScheduled"
-              defaults="Scheduled for <date />"
-              components={{
-                date: <EventDate event={event} floating={floating} />,
-              }}
-            />
-          </AlertTitle>
-          <AlertDescription>
-            <Trans
-              i18nKey="pollStatusAlertScheduledDescription"
-              defaults="Participants can no longer change their responses."
-            />
-          </AlertDescription>
-          <AlertAction className="flex gap-2">
-            <ReopenScheduledButton pollId={pollId} eventId={event.id} />
-            <AddToCalendarButton eventId={event.id} />
+          <AlertAction className="mt-0 flex h-5 items-center group-has-[>svg]/alert:col-start-3">
+            {status === "scheduled" ? (
+              <ReopenScheduledButton pollId={pollId} eventId={eventId} />
+            ) : (
+              <ReopenButton pollId={pollId} />
+            )}
           </AlertAction>
         </Alert>
       ) : null}
@@ -121,30 +90,6 @@ export function PollStatusCard({
       ) : null}
     </div>
   );
-}
-
-/** The scheduled date, a poll time, in the poll's zone. */
-function EventDate(props: React.ComponentProps<typeof EventDateText>) {
-  return (
-    <PollTimesScope>
-      <EventDateText {...props} />
-    </PollTimesScope>
-  );
-}
-
-function EventDateText({
-  event,
-  floating,
-}: {
-  event: { start: Date; duration: number };
-  floating: boolean;
-}) {
-  const { formatDateTime } = useDateTime();
-  const zone = event.duration === 0 || floating ? { timeZone: "UTC" } : {};
-  const date = formatDateTime(event.start, "weekdayMonthDay", zone);
-  const time =
-    event.duration === 0 ? null : formatDateTime(event.start, "time", zone);
-  return <>{time ? `${date}, ${time}` : date}</>;
 }
 
 function ReopenButton({ pollId }: { pollId: string }) {
@@ -177,7 +122,7 @@ function ReopenScheduledButton({
   eventId,
 }: {
   pollId: string;
-  eventId: string;
+  eventId: string | null;
 }) {
   const dialog = useDialog();
   return (
