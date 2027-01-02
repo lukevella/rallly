@@ -19,12 +19,8 @@ import {
 import { Spinner } from "@/components/spinner";
 import {
   loadCalendarConnections,
-  loadDefaultCalendarId,
+  loadEventCalendars,
 } from "@/features/calendars/loaders";
-import {
-  getOwnedCalendarAccounts,
-  hasCalendar,
-} from "@/features/calendars/utils";
 import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
 import { isFeatureEnabled } from "@/lib/feature-flags/server";
@@ -165,18 +161,11 @@ async function CalendarSections() {
 }
 
 async function DefaultCalendar() {
-  const [connections, savedCalendarId] = await Promise.all([
-    loadCalendarConnections(),
-    loadDefaultCalendarId(),
-  ]);
-  // Events can only be created in calendars the user owns.
-  const accounts = getOwnedCalendarAccounts(connections);
+  const { accounts, defaultCalendarId } = await loadEventCalendars();
 
   return (
     <DefaultCalendarSelect
-      defaultCalendarId={
-        hasCalendar(accounts, savedCalendarId) ? savedCalendarId : null
-      }
+      defaultCalendarId={defaultCalendarId}
       accounts={accounts}
     />
   );

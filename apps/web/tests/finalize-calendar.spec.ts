@@ -268,6 +268,24 @@ test("a host without a connected calendar is offered to connect one", async ({
   ).toBeVisible();
 });
 
+test("an account that can't create events isn't offered as the default", async ({
+  page,
+}) => {
+  const host = await createHost();
+  await connectCalendars(host.userId);
+  await prisma.credential.updateMany({
+    where: { userId: host.userId },
+    data: { scopes: GOOGLE_CALENDAR_SCOPES },
+  });
+  await loginWithEmail(page, { email: HOST_EMAIL });
+  await page.goto("/settings/calendars");
+
+  const select = page.getByRole("combobox", { name: "Default calendar" });
+  await expect(select).toContainText("No calendar selected");
+  await select.click();
+  await expect(page.getByRole("option")).toHaveText(["No calendar selected"]);
+});
+
 test("the calendar shown as none stays none when one is connected meanwhile", async ({
   page,
 }) => {
