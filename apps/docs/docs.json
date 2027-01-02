@@ -101,7 +101,8 @@
               "self-hosting/installation/docker",
               "self-hosting/configuration",
               "self-hosting/single-sign-on",
-              "self-hosting/conferencing"
+              "self-hosting/conferencing",
+              "self-hosting/calendars"
             ]
           },
           {

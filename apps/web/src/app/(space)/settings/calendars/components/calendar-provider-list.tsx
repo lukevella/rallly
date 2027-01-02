@@ -5,24 +5,27 @@ import type React from "react";
 import { StackedList, StackedListItem } from "@/components/stacked-list";
 import { connectToCalendar } from "@/features/calendars/client";
 import { CalendarProviderIcon } from "@/features/calendars/components/calendar-provider-icon";
+import type { CalendarProviderId } from "@/features/calendars/types";
 import { Trans } from "@/i18n/client";
 
 /** Every calendar the user can connect, for when there is none yet. */
 export function CalendarProviderList({
-  offersOutlook,
+  providers,
 }: {
-  offersOutlook: boolean;
+  providers: CalendarProviderId[];
 }) {
   return (
     <StackedList variant="plain">
-      <CalendarProviderItem
-        provider="google"
-        integrationId="google-calendar"
-        name={
-          <Trans i18nKey="connectGoogleCalendar" defaults="Google Calendar" />
-        }
-      />
-      {offersOutlook ? (
+      {providers.includes("google") ? (
+        <CalendarProviderItem
+          provider="google"
+          integrationId="google-calendar"
+          name={
+            <Trans i18nKey="connectGoogleCalendar" defaults="Google Calendar" />
+          }
+        />
+      ) : null}
+      {providers.includes("outlook") ? (
         <CalendarProviderItem
           provider="microsoft"
           integrationId="outlook-calendar"

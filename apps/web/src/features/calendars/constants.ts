@@ -1,14 +1,35 @@
-export const isCalendarsEnabled = process.env.CALENDARS_ENABLED === "true";
+import type { CalendarProviderId } from "./types";
 
-// Apart from `isCalendarsEnabled`, because the Microsoft app also needs a
-// redirect URI for this, which having the app for sign in or Teams doesn't
-// tell.
-export const isOutlookCalendarEnabled =
-  isCalendarsEnabled &&
-  process.env.OUTLOOK_CALENDAR_ENABLED === "true" &&
-  Boolean(
+const calendarProviderIds: CalendarProviderId[] = ["google", "outlook"];
+
+const listedCalendarProviders = (process.env.CALENDAR_PROVIDERS ?? "")
+  .split(",")
+  .map((entry) => entry.trim().toLowerCase());
+
+// The providers the operator turned on (`CALENDAR_PROVIDERS=google,outlook`).
+// env.ts rejects unknown ids at boot.
+export const enabledCalendarProviders = calendarProviderIds.filter((id) =>
+  listedCalendarProviders.includes(id),
+);
+
+// Providers whose OAuth app is configured. Both apps are shared with sign in
+// and conferencing, so having one never turns on its calendar: the app also
+// needs the calendar scopes and a redirect URI.
+const isProviderConfigured: Record<CalendarProviderId, boolean> = {
+  google: Boolean(
+    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
+  ),
+  outlook: Boolean(
     process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET,
-  );
+  ),
+};
+
+/** The providers users can connect: turned on, with an OAuth app. */
+export const availableCalendarProviders = enabledCalendarProviders.filter(
+  (id) => isProviderConfigured[id],
+);
+
+export const isCalendarsEnabled = availableCalendarProviders.length > 0;
 
 // Both are non-sensitive, so connecting needs no Google verification. Neither
 // gives access to event details.
