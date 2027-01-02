@@ -2,7 +2,7 @@ import "server-only";
 
 import { createLogger } from "@rallly/logger";
 import { Context, Data, Effect, Layer } from "effect";
-import { getCalendarAccess } from "@/features/calendars/data";
+import { isCalendarsEnabled } from "@/features/calendars/constants";
 import { CalendarProvider } from "@/features/calendars/service";
 import type {
   CalendarEventInput,
@@ -23,15 +23,16 @@ export class CalendarRequestError extends Data.TaggedError(
 )<{ reason: CalendarRequestFailure }> {}
 
 /**
- * Whether events may still be created for the host with this email. Turned
+ * Whether events may still be created in the hosts' calendars. Turned
  * off, an event that was waiting for its create gets Rallly's invites instead;
  * removals go on.
  */
-export const AllowCalendarEventCreation = Context.Reference<
-  (email: string) => boolean
->("rallly/calendars/AllowCalendarEventCreation", {
-  defaultValue: () => (email) => getCalendarAccess(email).calendarEvents,
-});
+export const AllowCalendarEventCreation = Context.Reference<boolean>(
+  "rallly/calendars/AllowCalendarEventCreation",
+  {
+    defaultValue: () => isCalendarsEnabled,
+  },
+);
 
 type CalendarTarget = {
   userId: string;

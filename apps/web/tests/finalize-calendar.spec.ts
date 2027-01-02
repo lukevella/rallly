@@ -21,7 +21,6 @@ import {
  * fails; what is sent to Google is covered by the calendar entries spec.
  */
 
-// The accounts CALENDARS_TEST_USER_EMAILS names in .env.test.
 const HOST_EMAIL = "finalize-calendar-host@rallly.co";
 const MEMBER_EMAIL = "finalize-calendar-member@example.com";
 const GUEST_LIST = "Show participant list";
@@ -267,6 +266,24 @@ test("a host without a connected calendar is offered to connect one", async ({
   await expect(
     page.getByRole("heading", { name: "Calendars", exact: true }),
   ).toBeVisible();
+});
+
+test("an account that can't create events isn't offered as the default", async ({
+  page,
+}) => {
+  const host = await createHost();
+  await connectCalendars(host.userId);
+  await prisma.credential.updateMany({
+    where: { userId: host.userId },
+    data: { scopes: GOOGLE_CALENDAR_SCOPES },
+  });
+  await loginWithEmail(page, { email: HOST_EMAIL });
+  await page.goto("/settings/calendars");
+
+  const select = page.getByRole("combobox", { name: "Default calendar" });
+  await expect(select).toContainText("No calendar selected");
+  await select.click();
+  await expect(page.getByRole("option")).toHaveText(["No calendar selected"]);
 });
 
 test("the calendar shown as none stays none when one is connected meanwhile", async ({

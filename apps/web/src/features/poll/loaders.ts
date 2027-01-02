@@ -4,9 +4,9 @@ import { shareUrl } from "@rallly/utils/absolute-url";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { listPollActivity } from "@/features/activity/data";
+import { isCalendarsEnabled } from "@/features/calendars/constants";
 import { getCalendarDestination } from "@/features/calendars/entry/data";
 import {
-  loadCalendarAccess,
   loadChecksConflicts,
   loadEventCalendars,
 } from "@/features/calendars/loaders";
@@ -317,7 +317,6 @@ export const loadPollCalendar = cache(
     const [
       settings,
       destination,
-      access,
       { accounts, defaultCalendarId },
       checksConflicts,
     ] = await Promise.all([
@@ -325,7 +324,6 @@ export const loadPollCalendar = cache(
       canFinalize && poll.userId
         ? getCalendarDestination({ userId: poll.userId })
         : null,
-      loadCalendarAccess(),
       // Only the owner sees the names of their calendars.
       canPick
         ? loadEventCalendars()
@@ -337,7 +335,7 @@ export const loadPollCalendar = cache(
       hasDefault: destination !== null,
       accounts,
       checksConflicts,
-      canConnect: canPick && access.calendarEvents && accounts.length === 0,
+      canConnect: canPick && isCalendarsEnabled && accounts.length === 0,
       defaultCalendarId,
       sendsInvites: settings?.sendsEventInvites ?? true,
     };
