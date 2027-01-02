@@ -27,12 +27,18 @@ const Toaster = ({ ...props }: ToasterProps) => {
         toastOptions={{
           classNames: {
             toast: "group toast group-[.toaster]:shadow-lg",
+            // As tall as one line of the title (line height 1.5), so the icon
+            // is centered on the first line however long the text is.
+            content: "self-start",
+            icon: "self-start h-[1.5em]!",
             description:
               "group-[.toast]:text-gray-500 dark:group-[.toast]:text-gray-400",
+            // The negative margin keeps the button from making a one line toast
+            // taller than its text, which would put the two off center.
             actionButton:
-              "group-[.toast]:bg-gray-900 group-[.toast]:text-gray-50 dark:group-[.toast]:bg-gray-50 dark:group-[.toast]:text-gray-900",
+              "-my-1 group-[.toast]:bg-gray-900 group-[.toast]:text-gray-50 dark:group-[.toast]:bg-gray-50 dark:group-[.toast]:text-gray-900",
             cancelButton:
-              "group-[.toast]:bg-gray-100 group-[.toast]:text-gray-500 dark:group-[.toast]:bg-gray-800 dark:group-[.toast]:text-gray-400",
+              "-my-1 group-[.toast]:bg-gray-100 group-[.toast]:text-gray-500 dark:group-[.toast]:bg-gray-800 dark:group-[.toast]:text-gray-400",
           },
         }}
         {...props}
