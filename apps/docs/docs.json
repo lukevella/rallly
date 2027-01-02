@@ -68,6 +68,7 @@
             "pages": [
               "integrations/introduction",
               "integrations/google-calendar",
+              "integrations/outlook-calendar",
               {
                 "group": "Video calls",
                 "icon": "video",

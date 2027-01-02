@@ -36,8 +36,9 @@ export const featureFlagConfig: FeatureFlagConfig = {
   // On for everyone. A test user can have both calendar features before that:
   // see `getCalendarAccess` in features/calendars/data.ts.
   calendars: isCalendarsEnabled,
-  // Creating events needs a sensitive Google scope, so it stays off until
-  // Google has verified the app. Reading busy times does not wait for that.
+  // Creating events needs a sensitive Google scope, so it stays off until the
+  // operator's Google app is approved for it, as the cloud's is. Reading busy
+  // times does not wait for that.
   calendarEvents: isCalendarEventsEnabled,
   conferencing: isConferencingEnabled,
   // Public event pages are unreleased: off everywhere but development until
