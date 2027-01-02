@@ -103,10 +103,10 @@ function run<A, E>(
   effect: Effect.Effect<A, E, Database | CalendarEvents>,
   calendar: Calendar = calendarThat(),
   {
-    allowCreation = () => true,
+    allowCreation = true,
     client = prisma,
   }: {
-    allowCreation?: (email: string) => boolean;
+    allowCreation?: boolean;
     client?: typeof prisma;
   } = {},
 ) {
@@ -519,7 +519,7 @@ test("with calendar events turned off, Rallly sends the invites that were waitin
     data: { claimedAt: new Date(0) },
   });
   const calendar = calendarThat();
-  await run(syncCalendarEntries(), calendar, { allowCreation: () => false });
+  await run(syncCalendarEntries(), calendar, { allowCreation: false });
 
   expect(calendar.created).toHaveLength(0);
   // The run that was cut off may have created it.
@@ -560,18 +560,6 @@ test("a poll handed over since the booking stays out of the previous owner's cal
   } finally {
     await prisma.user.delete({ where: { id: newOwner.id } });
   }
-});
-
-test("whether an event may be created depends on its host", async () => {
-  const { scheduledEventId } = await bookEvent();
-  const calendar = calendarThat();
-
-  expect(
-    await run(createCalendarEntry({ scheduledEventId }), calendar, {
-      allowCreation: (email) => email === hostEmail,
-    }),
-  ).toMatchObject({ status: "created" });
-  expect(calendar.created).toHaveLength(1);
 });
 
 test("an event already canceled is not created", async () => {

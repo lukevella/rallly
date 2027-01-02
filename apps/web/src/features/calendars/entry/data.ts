@@ -1,7 +1,7 @@
 import "server-only";
 
 import { prisma } from "@rallly/database";
-import { getCalendarAccess } from "@/features/calendars/data";
+import { isCalendarsEnabled } from "@/features/calendars/constants";
 import { canCreateEventsIn } from "../utils";
 import { CALENDAR_ENTRY_CLAIM_TIMEOUT_MS } from "./constants";
 
@@ -34,14 +34,16 @@ export async function getCalendarDestination({
   userId: string;
   calendarId?: string;
 }) {
+  if (!isCalendarsEnabled) {
+    return null;
+  }
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
-      email: true,
       defaultDestinationCalendar: { select: destinationSelect },
     },
   });
-  if (!user || !getCalendarAccess(user.email).calendarEvents) {
+  if (!user) {
     return null;
   }
   const calendar = calendarId
@@ -93,7 +95,7 @@ export async function getCalendarEntryForCreate(scheduledEventId: string) {
       status: true,
       timeZone: true,
       showGuestList: true,
-      user: { select: { banned: true, email: true } },
+      user: { select: { banned: true } },
       scheduledEvent: {
         select: {
           id: true,

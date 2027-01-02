@@ -21,7 +21,6 @@ import {
  * fails; what is sent to Google is covered by the calendar entries spec.
  */
 
-// The accounts CALENDARS_TEST_USER_EMAILS names in .env.test.
 const HOST_EMAIL = "finalize-calendar-host@rallly.co";
 const MEMBER_EMAIL = "finalize-calendar-member@example.com";
 const GUEST_LIST = "Show participant list";

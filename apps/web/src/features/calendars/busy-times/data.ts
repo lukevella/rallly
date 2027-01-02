@@ -3,7 +3,7 @@ import "server-only";
 import { prisma } from "@rallly/database";
 import { createLogger } from "@rallly/logger";
 import { Effect } from "effect";
-import { getCalendarAccess } from "@/features/calendars/data";
+import { isCalendarsEnabled } from "@/features/calendars/constants";
 import { CalendarProvider } from "@/features/calendars/service";
 import type {
   BusyCalendar,
@@ -39,14 +39,12 @@ const logger = createLogger("calendars/busy-times");
  */
 export async function getBusyTimes({
   userId,
-  email,
   start,
   end,
   timeZone,
   withEvents,
 }: {
   userId: string;
-  email: string;
   start: Date;
   end: Date;
   /** Where the user is, as an all-day event lasts their whole day. */
@@ -58,8 +56,7 @@ export async function getBusyTimes({
   needsEventAccess: boolean;
   unreadableConnectionIds: string[];
 }> {
-  const access = getCalendarAccess(email);
-  if (!access.calendars) {
+  if (!isCalendarsEnabled) {
     return {
       busyTimes: [],
       problem: null,
@@ -67,7 +64,6 @@ export async function getBusyTimes({
       unreadableConnectionIds: [],
     };
   }
-  const wantsEvents = withEvents && access.calendarEvents;
 
   const selected = { isSelected: true, isDeleted: false };
   const connections = await prisma.calendarConnection.findMany({
@@ -133,7 +129,7 @@ export async function getBusyTimes({
             credential,
           });
 
-          const owned = wantsEvents
+          const owned = withEvents
             ? providerCalendars.filter(isOwnedCalendar)
             : [];
           const canReadEvents = canReadCalendarEvents({

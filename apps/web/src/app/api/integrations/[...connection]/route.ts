@@ -5,7 +5,6 @@ import {
   GOOGLE_CALENDAR_SCOPES,
   OUTLOOK_CALENDAR_SCOPES,
 } from "@/features/calendars/constants";
-import { getCalendarAccess } from "@/features/calendars/data";
 import { OutlookMailbox } from "@/features/calendars/microsoft/service";
 import {
   createCalendarConnection,
@@ -32,6 +31,7 @@ import {
 import { saveOAuthCredentials } from "@/features/credentials/mutations";
 import { getSession } from "@/lib/auth";
 import { runEffect } from "@/lib/effect/run";
+import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { OAuthConnectionRefusedError } from "@/lib/oauth/errors";
 import { GoogleOAuthClient } from "@/lib/oauth/providers/google";
 import { MicrosoftOAuthClient } from "@/lib/oauth/providers/microsoft";
@@ -103,11 +103,9 @@ function conferencingOnConnect({
 function calendarOnConnect({
   integrationId,
   displayName,
-  canCreateEvents,
 }: {
   integrationId: Integration;
   displayName: string;
-  canCreateEvents: boolean;
 }): NonNullable<OAuthClient["onConnect"]> {
   return async ({ provider, tokens, providerAccountId, userInfo }) => {
     const userId = await requireSessionUserId();
@@ -136,12 +134,10 @@ function calendarOnConnect({
           Effect.catchTag("CalendarConnectionNotFoundError", Effect.die),
         );
 
-        if (canCreateEvents) {
-          yield* setInitialDefaultCalendar({
-            userId,
-            connectionId: connection.id,
-          });
-        }
+        yield* setInitialDefaultCalendar({
+          userId,
+          connectionId: connection.id,
+        });
       }).pipe(Effect.provide(CalendarProvider.layer)),
     );
   };
@@ -192,9 +188,7 @@ const { handler } = OAuthIntegration<Integration>({
   getIntegration: async ({ integrationId, callbackUrl, flow }) => {
     switch (integrationId) {
       case "google-calendar": {
-        const session = await getSession();
-        const access = getCalendarAccess(session?.user?.email);
-        if (!access.calendars) {
+        if (!isFeatureEnabled("calendars")) {
           return null;
         }
         if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
@@ -207,7 +201,7 @@ const { handler } = OAuthIntegration<Integration>({
           scopes: [
             ...GOOGLE_CALENDAR_SCOPES,
             // Can be left unticked: the calendars then only check for conflicts.
-            ...(access.calendarEvents ? [GOOGLE_CALENDAR_EVENTS_SCOPE] : []),
+            GOOGLE_CALENDAR_EVENTS_SCOPE,
             "https://www.googleapis.com/auth/userinfo.email",
             "https://www.googleapis.com/auth/userinfo.profile",
           ],
@@ -218,7 +212,6 @@ const { handler } = OAuthIntegration<Integration>({
             await calendarOnConnect({
               integrationId,
               displayName: "Google Calendar",
-              canCreateEvents: access.calendarEvents,
             })(params);
           },
         });
@@ -227,10 +220,7 @@ const { handler } = OAuthIntegration<Integration>({
         if (!env.MICROSOFT_CLIENT_ID || !env.MICROSOFT_CLIENT_SECRET) {
           return null;
         }
-        // An administrator who approves the app may have no Rallly account.
-        const session = await getSession();
-        const access = getCalendarAccess(session?.user?.email);
-        if (flow === "connect" && !access.outlookCalendar) {
+        if (flow === "connect" && !isFeatureEnabled("outlookCalendar")) {
           return null;
         }
         return new MicrosoftOAuthClient({
@@ -254,7 +244,6 @@ const { handler } = OAuthIntegration<Integration>({
             await calendarOnConnect({
               integrationId,
               displayName: "Outlook Calendar",
-              canCreateEvents: access.calendarEvents,
             })(params);
           },
         });

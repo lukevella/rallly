@@ -8,7 +8,6 @@ import { CALENDAR_REQUEST_TIMEOUT_MS } from "./constants";
 import { CalendarEvents } from "./service";
 
 vi.mock("@/env", () => ({ env: {} }));
-vi.mock("@/features/calendars/data", () => ({ getCalendarAccess: vi.fn() }));
 vi.mock("./data", () => ({
   getCalendarAccountConnection: async () => ({ credentialId: "credential" }),
 }));

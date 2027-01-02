@@ -14,7 +14,6 @@ export const calendars = router({
       const userId = ctx.user.id;
       const { unreadableConnectionIds, ...result } = await getBusyTimes({
         userId,
-        email: ctx.user.email,
         start: input.start,
         end: input.end,
         timeZone: input.timeZone,

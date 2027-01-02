@@ -6,35 +6,6 @@ import {
 } from "./constants";
 import type { CalendarAccount } from "./types";
 
-/**
- * Which calendar features a user has: those that are on for everyone, or all
- * of them for a test user. Without a user, only what is on for everyone.
- */
-export function resolveCalendarAccess({
-  email,
-  testUserEmails,
-  isCalendarsEnabled,
-  isCalendarEventsEnabled,
-  isOutlookCalendarEnabled,
-  isMicrosoftAppConfigured,
-}: {
-  email: string | undefined;
-  testUserEmails: string[];
-  isCalendarsEnabled: boolean;
-  isCalendarEventsEnabled: boolean;
-  isOutlookCalendarEnabled: boolean;
-  isMicrosoftAppConfigured: boolean;
-}) {
-  const isTestUser =
-    email !== undefined && testUserEmails.includes(email.toLowerCase());
-  return {
-    calendars: isCalendarsEnabled || isTestUser,
-    calendarEvents: isCalendarEventsEnabled || isTestUser,
-    outlookCalendar:
-      isMicrosoftAppConfigured && (isOutlookCalendarEnabled || isTestUser),
-  };
-}
-
 // Google lets the user leave single permissions unticked and still completes
 // the sign in, and a credential shared with Google Meet can be replaced by a
 // grant without the calendar permissions.

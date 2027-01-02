@@ -3,8 +3,8 @@ import { env } from "@/env";
 import { isApiPollQuotaEnabled } from "@/features/api-keys/quota/constants";
 import { isBillingEnabled } from "@/features/billing/constants";
 import {
-  isCalendarEventsEnabled,
   isCalendarsEnabled,
+  isOutlookCalendarEnabled,
 } from "@/features/calendars/constants";
 import { isConferencingEnabled } from "@/features/conferencing/constants";
 import { isEventTypesEnabled } from "@/features/event-types/constants";
@@ -33,13 +33,11 @@ export const featureFlagConfig: FeatureFlagConfig = {
   // on first sign-in, and the create hook in lib/auth.ts enforces this flag
   // on every path that mints an account, social callbacks included.
   registration: isRegistrationEnabled,
-  // On for everyone. A test user can have both calendar features before that:
-  // see `getCalendarAccess` in features/calendars/data.ts.
+  // Connecting Google Calendar needs scopes the operator has to add to their
+  // Google app, so credentials for sign in alone don't turn it on.
   calendars: isCalendarsEnabled,
-  // Creating events needs a sensitive Google scope, so it stays off until the
-  // operator's Google app is approved for it, as the cloud's is. Reading busy
-  // times does not wait for that.
-  calendarEvents: isCalendarEventsEnabled,
+  // The Microsoft app needs its own permission and redirect URI for this.
+  outlookCalendar: isOutlookCalendarEnabled,
   conferencing: isConferencingEnabled,
   // Public event pages are unreleased: off everywhere but development until
   // the operator opts in.

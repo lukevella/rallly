@@ -18,7 +18,6 @@ import {
 } from "@/components/settings-layout";
 import { Spinner } from "@/components/spinner";
 import {
-  loadCalendarAccess,
   loadCalendarConnections,
   loadDefaultCalendarId,
 } from "@/features/calendars/loaders";
@@ -28,6 +27,7 @@ import {
 } from "@/features/calendars/utils";
 import { Trans } from "@/i18n/client";
 import { getTranslation } from "@/i18n/server";
+import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { CalendarConnectionFlash } from "./components/calendar-connection-flash";
 import { CalendarConnectionList } from "./components/calendar-connection-list";
 import { CalendarListSync } from "./components/calendar-list-sync";
@@ -48,9 +48,8 @@ export default function CalendarsPage() {
   );
 }
 
-async function CalendarSettings() {
-  const access = await loadCalendarAccess();
-  if (!access.calendars) {
+function CalendarSettings() {
+  if (!isFeatureEnabled("calendars")) {
     notFound();
   }
 
@@ -81,10 +80,7 @@ async function CalendarSettings() {
 }
 
 async function ConnectCalendarAction() {
-  const [access, connections] = await Promise.all([
-    loadCalendarAccess(),
-    loadCalendarConnections(),
-  ]);
+  const connections = await loadCalendarConnections();
 
   // With no connections, the page content already lists the providers.
   if (connections.length === 0) {
@@ -93,22 +89,23 @@ async function ConnectCalendarAction() {
 
   return (
     <SettingsPageAction>
-      <ConnectCalendarButton offersOutlook={access.outlookCalendar} />
+      <ConnectCalendarButton
+        offersOutlook={isFeatureEnabled("outlookCalendar")}
+      />
     </SettingsPageAction>
   );
 }
 
 async function CalendarSections() {
-  const [access, connections] = await Promise.all([
-    loadCalendarAccess(),
-    loadCalendarConnections(),
-  ]);
+  const connections = await loadCalendarConnections();
 
   if (connections.length === 0) {
     return (
       <PageSection variant="card">
         <PageSectionContent>
-          <CalendarProviderList offersOutlook={access.outlookCalendar} />
+          <CalendarProviderList
+            offersOutlook={isFeatureEnabled("outlookCalendar")}
+          />
         </PageSectionContent>
       </PageSection>
     );
@@ -131,24 +128,22 @@ async function CalendarSections() {
           />
         </PageSectionContent>
       </PageSection>
-      {access.calendarEvents ? (
-        <PageSection variant="card">
-          <PageSectionHeader className={rowHeaderClassName}>
-            <div className="min-w-0">
-              <PageSectionTitle>
-                <Trans i18nKey="defaultCalendar" defaults="Default calendar" />
-              </PageSectionTitle>
-              <PageSectionDescription>
-                <Trans
-                  i18nKey="defaultCalendarDescription"
-                  defaults="Select the calendar that we should create events in"
-                />
-              </PageSectionDescription>
-            </div>
-            <DefaultCalendar />
-          </PageSectionHeader>
-        </PageSection>
-      ) : null}
+      <PageSection variant="card">
+        <PageSectionHeader className={rowHeaderClassName}>
+          <div className="min-w-0">
+            <PageSectionTitle>
+              <Trans i18nKey="defaultCalendar" defaults="Default calendar" />
+            </PageSectionTitle>
+            <PageSectionDescription>
+              <Trans
+                i18nKey="defaultCalendarDescription"
+                defaults="Select the calendar that we should create events in"
+              />
+            </PageSectionDescription>
+          </div>
+          <DefaultCalendar />
+        </PageSectionHeader>
+      </PageSection>
       <ConflictCalendars
         accounts={connections
           .map(({ id, email, providerCalendars }) => ({
