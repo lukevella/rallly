@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { env } from "@/env";
 import {
+  availableCalendarProviders,
   GOOGLE_CALENDAR_EVENTS_SCOPE,
   GOOGLE_CALENDAR_SCOPES,
   OUTLOOK_CALENDAR_SCOPES,
@@ -31,7 +32,6 @@ import {
 import { saveOAuthCredentials } from "@/features/credentials/mutations";
 import { getSession } from "@/lib/auth";
 import { runEffect } from "@/lib/effect/run";
-import { isFeatureEnabled } from "@/lib/feature-flags/server";
 import { OAuthConnectionRefusedError } from "@/lib/oauth/errors";
 import { GoogleOAuthClient } from "@/lib/oauth/providers/google";
 import { MicrosoftOAuthClient } from "@/lib/oauth/providers/microsoft";
@@ -188,7 +188,7 @@ const { handler } = OAuthIntegration<Integration>({
   getIntegration: async ({ integrationId, callbackUrl, flow }) => {
     switch (integrationId) {
       case "google-calendar": {
-        if (!isFeatureEnabled("calendars")) {
+        if (!availableCalendarProviders.includes("google")) {
           return null;
         }
         if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
@@ -220,7 +220,10 @@ const { handler } = OAuthIntegration<Integration>({
         if (!env.MICROSOFT_CLIENT_ID || !env.MICROSOFT_CLIENT_SECRET) {
           return null;
         }
-        if (flow === "connect" && !isFeatureEnabled("outlookCalendar")) {
+        if (
+          flow === "connect" &&
+          !availableCalendarProviders.includes("outlook")
+        ) {
           return null;
         }
         return new MicrosoftOAuthClient({

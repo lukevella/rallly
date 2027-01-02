@@ -1,0 +1,133 @@
+---
+icon: calendar
+title: Calendars
+description: Let users connect Google Calendar and Outlook Calendar to your instance.
+---
+
+<Note>Available from v4.19.0 and later.</Note>
+
+With calendars enabled, users connect a Google or Outlook account in **Settings** > **Calendars**. Rallly shows when they are busy, and can create the event in their calendar when they finalize a poll. See the guides for [Google Calendar](/integrations/google-calendar) and [Outlook Calendar](/integrations/outlook-calendar) for what users see.
+
+Each provider needs an OAuth app that you register with the provider yourself. Rallly cannot ship one for you, because the redirect URI of an OAuth app is tied to your instance's domain. You turn on each provider separately.
+
+## Enable calendars
+
+<Steps>
+  <Step title="Set up an OAuth app">
+    Follow the setup for each provider you want below. You can reuse the app you have for [Single Sign-On](/self-hosting/single-sign-on) or [Video Conferencing](/self-hosting/conferencing).
+  </Step>
+  <Step title="Set the variables">
+    Add the provider's variables to your `.env`, and list it in `CALENDAR_PROVIDERS`, for example `CALENDAR_PROVIDERS=google,outlook`.
+  </Step>
+  <Step title="Restart">
+    Run `./rallly.sh restart`. **Calendars** appears in **Settings** for every user.
+  </Step>
+</Steps>
+
+<ParamField path="CALENDAR_PROVIDERS">
+  A comma separated list of the calendars users can connect: `google`, `outlook`. A listed provider is offered once its OAuth app variables are set. Google and Microsoft credentials used for sign in never turn on calendars by themselves. An unknown value stops Rallly from starting. A listed provider without credentials is not offered, and Rallly logs a warning at startup.
+</ParamField>
+
+Every redirect URI below starts with your instance's public address, written as `https://<YOUR_DOMAIN>`. It must match exactly, including the scheme and without a trailing slash.
+
+## Google Calendar
+
+Google Calendar uses the same Google OAuth app as Google sign in and Google Meet. Finish the steps below, then add `google` to `CALENDAR_PROVIDERS`.
+
+<Accordion title="Setup">
+1. In the [Google Cloud console](https://console.cloud.google.com/), open the project that holds your OAuth client, or create one.
+
+2. Under **APIs & Services** > **Library**, enable the **Google Calendar API**.
+
+3. Under **Google Auth Platform** > **Data Access**, add these scopes:
+
+```
+https://www.googleapis.com/auth/calendar.calendarlist.readonly
+https://www.googleapis.com/auth/calendar.freebusy
+https://www.googleapis.com/auth/calendar.events.owned
+https://www.googleapis.com/auth/userinfo.email
+https://www.googleapis.com/auth/userinfo.profile
+```
+
+4. Under **Google Auth Platform** > **Audience**, choose who can connect:
+   - **Internal** if everyone using your instance is in your Google Workspace organization. Google does not review internal apps and shows no warning.
+   - **External** otherwise. `calendar.events.owned` is a sensitive scope, so until Google verifies your app, users see an "unverified app" warning and the app is limited to 100 users. While the app is in **Testing**, only the test users you list can connect, and each connection expires after 7 days.
+
+5. Under **Google Auth Platform** > **Clients**, open your Web application client (or create one) and add this to **Authorized redirect URIs**:
+
+```
+https://<YOUR_DOMAIN>/api/integrations/callback/google-calendar
+```
+
+Keep the existing redirect URIs if you use Google sign in or Google Meet. To use the client without Google sign in, set `GOOGLE_LOGIN_ENABLED=false` so the Google sign in button is hidden.
+</Accordion>
+
+<ParamField path="GOOGLE_CLIENT_ID">
+  The client ID of your Google OAuth app. Shared with Google sign in and Google Meet.
+</ParamField>
+
+<ParamField path="GOOGLE_CLIENT_SECRET">
+  The client secret of your Google OAuth app.
+</ParamField>
+
+## Outlook Calendar
+
+Outlook Calendar uses the same Microsoft Entra ID registration as Microsoft sign in and Microsoft Teams. Finish the steps below, then add `outlook` to `CALENDAR_PROVIDERS`.
+
+<Accordion title="Setup">
+1. Register an application in the [Microsoft Entra admin center](https://entra.microsoft.com/), or open your existing one. The **Supported account types** and `MICROSOFT_TENANT_ID` decide who can connect. To accept personal accounts (Outlook.com, Hotmail, Live) as well as work and school accounts, allow both account types and use `common`. With a tenant ID, only accounts in that tenant can connect.
+
+2. Under **Authentication**, add a **Web** redirect URI:
+
+```
+https://<YOUR_DOMAIN>/api/integrations/callback/outlook-calendar
+```
+
+3. Under **API permissions**, add the delegated Microsoft Graph permissions `Calendars.ReadWrite`, `User.Read`, `offline_access`, `openid`, `profile` and `email`. If your organization does not let users consent to apps, choose **Grant admin consent**.
+
+Keep the existing redirect URIs if you use Microsoft sign in or Microsoft Teams. To use the registration without Microsoft sign in, set `MICROSOFT_LOGIN_ENABLED=false` so the sign in button is hidden.
+
+Administrators of other organizations can approve the app for their whole organization by opening `https://<YOUR_DOMAIN>/api/integrations/admin-consent/outlook-calendar`.
+</Accordion>
+
+<ParamField path="MICROSOFT_CLIENT_ID">
+  The client ID of your Microsoft registration. Shared with Microsoft sign in and Microsoft Teams.
+</ParamField>
+
+<ParamField path="MICROSOFT_CLIENT_SECRET">
+  The client secret of your Microsoft registration.
+</ParamField>
+
+<ParamField path="MICROSOFT_TENANT_ID" default="common">
+  The tenant of your Microsoft registration.
+</ParamField>
+
+## Troubleshooting
+
+<Accordion title="Rallly does not start after enabling calendars">
+`CALENDAR_PROVIDERS` has a value that is not a provider. Use `google` and `outlook`, not `google-calendar` or `outlook-calendar`. Run `./rallly.sh logs web` to see the value.
+</Accordion>
+
+<Accordion title="Calendars does not appear in Settings, or a provider is missing">
+`CALENDAR_PROVIDERS` does not list the provider, or the provider has no credentials. In the second case, the startup warning in `./rallly.sh logs web` names it. Restart after editing `.env`.
+</Accordion>
+
+<Accordion title="The provider says the redirect URI does not match">
+The URI registered with the provider differs from the one Rallly sends (Google reports this as `redirect_uri_mismatch`). Compare it character by character with the URI above, including `https`, your exact domain and the provider name at the end.
+</Accordion>
+
+<Accordion title='Google shows an "unverified app" warning'>
+Your consent screen is External and Google has not verified the `calendar.events.owned` scope. Users can continue past the warning, or you can make the app Internal or submit it for verification.
+</Accordion>
+
+<Accordion title="Google connections stop working after 7 days">
+Your Google app is in **Testing**. Under **Google Auth Platform** > **Audience**, publish the app, then ask users to connect again.
+</Accordion>
+
+<Accordion title="Connecting works but Rallly can't read calendars">
+For Google, check that the Google Calendar API is enabled in the project that holds your OAuth client.
+</Accordion>
+
+<Accordion title={`Settings shows "Rallly can't create events in this account"`}>
+The user connected Google Calendar without the permission to manage events. Check that `calendar.events.owned` is listed under **Data Access**, then ask the user to click **Reconnect** and select all the calendar permissions.
+</Accordion>

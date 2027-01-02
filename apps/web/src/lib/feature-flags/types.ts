@@ -6,7 +6,6 @@ export interface FeatureFlagConfig {
   captcha: boolean;
   registration: boolean;
   calendars: boolean;
-  outlookCalendar: boolean;
   conferencing: boolean;
   events: boolean;
   eventTypes: boolean;

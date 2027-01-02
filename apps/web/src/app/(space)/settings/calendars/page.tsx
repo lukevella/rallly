@@ -17,6 +17,7 @@ import {
   SettingsPageTitle,
 } from "@/components/settings-layout";
 import { Spinner } from "@/components/spinner";
+import { availableCalendarProviders } from "@/features/calendars/constants";
 import {
   loadCalendarConnections,
   loadEventCalendars,
@@ -85,9 +86,7 @@ async function ConnectCalendarAction() {
 
   return (
     <SettingsPageAction>
-      <ConnectCalendarButton
-        offersOutlook={isFeatureEnabled("outlookCalendar")}
-      />
+      <ConnectCalendarButton providers={availableCalendarProviders} />
     </SettingsPageAction>
   );
 }
@@ -99,9 +98,7 @@ async function CalendarSections() {
     return (
       <PageSection variant="card">
         <PageSectionContent>
-          <CalendarProviderList
-            offersOutlook={isFeatureEnabled("outlookCalendar")}
-          />
+          <CalendarProviderList providers={availableCalendarProviders} />
         </PageSectionContent>
       </PageSection>
     );

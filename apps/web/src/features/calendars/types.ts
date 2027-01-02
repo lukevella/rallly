@@ -1,6 +1,9 @@
 import type { Effect } from "effect";
 import { Data } from "effect";
 
+/** How `CALENDAR_PROVIDERS` names a calendar provider. */
+export type CalendarProviderId = "google" | "outlook";
+
 /**
  * A calendar provider did not do what it was asked. `cause` is its own error,
  * which can hold guests' addresses or tokens: log `details` instead.

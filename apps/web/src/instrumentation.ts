@@ -28,6 +28,20 @@ export async function register() {
       );
     }
 
+    // The same goes for calendars.
+    const { enabledCalendarProviders, availableCalendarProviders } =
+      await import("@/features/calendars/constants");
+    const unavailableCalendars = enabledCalendarProviders.filter(
+      (provider) => !availableCalendarProviders.includes(provider),
+    );
+    if (unavailableCalendars.length > 0) {
+      const { createLogger } = await import("@rallly/logger");
+      createLogger("calendars").warn(
+        { providers: unavailableCalendars },
+        "CALENDAR_PROVIDERS lists providers without OAuth app credentials, so they are not offered.",
+      );
+    }
+
     // On Vercel crons trigger the house-keeping tasks; everywhere else (dev,
     // the self-hosted image) a long-lived server runs them itself. Never
     // during a build, which must not touch the database.

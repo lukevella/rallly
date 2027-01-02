@@ -10,13 +10,14 @@ import {
 import { PlusIcon } from "lucide-react";
 import { connectToCalendar } from "@/features/calendars/client";
 import { CalendarProviderIcon } from "@/features/calendars/components/calendar-provider-icon";
+import type { CalendarProviderId } from "@/features/calendars/types";
 import { Trans } from "@/i18n/client";
 
-/** Goes straight to Google where that is the only calendar on offer. */
+/** Goes straight to the provider where only one is on offer. */
 export function ConnectCalendarButton({
-  offersOutlook,
+  providers,
 }: {
-  offersOutlook: boolean;
+  providers: CalendarProviderId[];
 }) {
   const label = (
     <>
@@ -25,9 +26,9 @@ export function ConnectCalendarButton({
     </>
   );
 
-  if (!offersOutlook) {
+  if (providers.length === 1) {
     return (
-      <Button onClick={() => connectToCalendar("google-calendar")}>
+      <Button onClick={() => connectToCalendar(`${providers[0]}-calendar`)}>
         {label}
       </Button>
     );

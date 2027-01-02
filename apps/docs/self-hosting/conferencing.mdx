@@ -32,7 +32,7 @@ Every redirect URI below starts with your instance's public address, written as 
 
 ## Google Meet
 
-Google Meet uses the same Google OAuth app as Google sign in and Google Calendar. Setting the Google variables for sign in does not turn on Google Meet: finish the steps below, then add `google-meet` to `CONFERENCING_PROVIDERS`.
+Google Meet uses the same Google OAuth app as Google sign in and [Google Calendar](/self-hosting/calendars#google-calendar). Setting the Google variables for sign in does not turn on Google Meet: finish the steps below, then add `google-meet` to `CONFERENCING_PROVIDERS`.
 
 <Accordion title="Setup">
 1. In the [Google Cloud console](https://console.cloud.google.com/), open the project that holds your OAuth client, or create one.
@@ -108,7 +108,7 @@ https://<YOUR_DOMAIN>/api/integrations/zoom/deauthorize
 
 ## Microsoft Teams
 
-Microsoft Teams uses the same Microsoft Entra ID registration as Microsoft sign in and Outlook Calendar, with an extra redirect URI and Graph permissions. Setting the Microsoft variables for sign in does not turn on Teams: finish the steps below, then add `microsoft-teams` to `CONFERENCING_PROVIDERS`. To use the registration without Microsoft sign in, set `MICROSOFT_LOGIN_ENABLED=false` so the sign in button is hidden.
+Microsoft Teams uses the same Microsoft Entra ID registration as Microsoft sign in and [Outlook Calendar](/self-hosting/calendars#outlook-calendar), with an extra redirect URI and Graph permissions. Setting the Microsoft variables for sign in does not turn on Teams: finish the steps below, then add `microsoft-teams` to `CONFERENCING_PROVIDERS`. To use the registration without Microsoft sign in, set `MICROSOFT_LOGIN_ENABLED=false` so the sign in button is hidden.
 
 <Accordion title="Setup">
 1. Register an application in the [Microsoft Entra admin center](https://entra.microsoft.com/), or open your existing one. See [Single Sign-On](/self-hosting/single-sign-on#microsoft) for sign in.

@@ -117,6 +117,12 @@ export const env = createEnv({
     GOOGLE_LOGIN_ENABLED: z.enum(["true", "false"]).default("true"),
 
     /**
+     * Calendar providers turned on, as a comma separated list of google and
+     * outlook. Each is offered once the Google or Microsoft app is set too.
+     */
+    CALENDAR_PROVIDERS: z.string().optional(),
+
+    /**
      * Conferencing integrations (Google Meet, Zoom, Microsoft Teams, Webex).
      * CONFERENCING_PROVIDERS lists the ones turned on by integration id; each
      * is offered once its OAuth app below is set too.
@@ -334,6 +340,7 @@ export const env = createEnv({
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     GOOGLE_LOGIN_ENABLED: process.env.GOOGLE_LOGIN_ENABLED,
+    CALENDAR_PROVIDERS: process.env.CALENDAR_PROVIDERS,
     CONFERENCING_PROVIDERS: process.env.CONFERENCING_PROVIDERS,
     ZOOM_CLIENT_ID: process.env.ZOOM_CLIENT_ID,
     ZOOM_CLIENT_SECRET: process.env.ZOOM_CLIENT_SECRET,
@@ -389,6 +396,19 @@ export const env = createEnv({
           path: [env.ZOOM_CLIENT_ID ? "ZOOM_CLIENT_SECRET" : "ZOOM_CLIENT_ID"],
           message:
             "ZOOM_CLIENT_ID and ZOOM_CLIENT_SECRET must be set together.",
+        });
+      }
+
+      const calendarIds = ["google", "outlook"];
+      const unknownCalendars = (env.CALENDAR_PROVIDERS ?? "")
+        .split(",")
+        .map((entry) => entry.trim().toLowerCase())
+        .filter((entry) => entry && !calendarIds.includes(entry));
+      if (unknownCalendars.length > 0) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["CALENDAR_PROVIDERS"],
+          message: `CALENDAR_PROVIDERS has unknown values: ${unknownCalendars.join(", ")}. Use a comma separated list of ${calendarIds.join(", ")}.`,
         });
       }
 
